@@ -128,6 +128,7 @@
   body.portrait #fuelTrack { height: 8px; margin-top: 8px; }
   body.touch.portrait #thumbZone { top: calc(var(--bandH) * 0.6); }
   body.portrait #pauseBtn { left: calc(8px + env(safe-area-inset-left)); bottom: calc(10px + env(safe-area-inset-bottom)); width: 48px; height: 48px; border-radius: 12px; font-size: 16px; }
+  body.touch.bikeRide #thumbZone { top: 0 !important; } /* bike: a finger held anywhere = throttle */
   body.portrait #jumpBtn { right: calc(8px + env(safe-area-inset-right)); bottom: calc(4px + env(safe-area-inset-bottom)); width: 64px; height: 64px; font-size: 15px; }
 </style>
 </head>
@@ -164,7 +165,7 @@
     <h1>Sltera Coast Run</h1>
     <p id="introText">슬테라로 달려라. 차를 피하고 좀비는 날려버리자. 체크포인트를 지나면 시간과 연료가 늘어난다.</p>
     <p>필살기: 점프해서 옆으로 한 바퀴! (남은 연료의 1/5 소모)</p>
-    <p class="small" style="opacity:.75;white-space:normal">폰: 한 손 엄지로 — 좌우로 밀어 조향 · 위로 튕겨 필살 · 아래로 당겨 브레이크<br>PC: ← → / A D 조향 · ↓ / S 브레이크 · Space 점프 · Esc 일시정지</p>
+    <p class="small" id="ctrlText" style="opacity:.75;white-space:normal">폰: 한 손 엄지로 — 좌우로 밀어 조향 · 위로 튕겨 필살 · 아래로 당겨 브레이크<br>PC: ← → / A D 조향 · ↓ / S 브레이크 · Space 점프 · Esc 일시정지</p>
     <div class="pbtns"><button class="btn2" id="tMuteBtn" type="button">소리 꺼짐</button></div>
     <button class="btn" id="startBtn" type="button">시작</button>
   </div>
@@ -2005,18 +2006,18 @@ for (const id of MUTE_IDS) $(id).addEventListener('click', (e) => {
 });
 
 // ───────────────────────────── input ─────────────────────────────
-const input = { keyL: false, keyR: false, keyBrake: false, touchSteer: 0, touchBrake: false };
-const KEYS_L = ['ArrowLeft', 'KeyA'], KEYS_R = ['ArrowRight', 'KeyD'], KEYS_B = ['ArrowDown', 'KeyS'];
+const input = { keyL: false, keyR: false, keyBrake: false, keyGas: false, touchSteer: 0, touchBrake: false };
+const KEYS_L = ['ArrowLeft', 'KeyA'], KEYS_R = ['ArrowRight', 'KeyD'], KEYS_B = ['ArrowDown', 'KeyS'], KEYS_G = ['ArrowUp', 'KeyW'];
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' || e.code === 'KeyP') { if (!e.repeat) togglePause(); e.preventDefault(); return; }
   if (e.code === 'Space') { if (!e.repeat) requestJump(); e.preventDefault(); return; }
-  if (KEYS_L.includes(e.code)) input.keyL = true; else if (KEYS_R.includes(e.code)) input.keyR = true; else if (KEYS_B.includes(e.code)) input.keyBrake = true; else return;
+  if (KEYS_L.includes(e.code)) input.keyL = true; else if (KEYS_R.includes(e.code)) input.keyR = true; else if (KEYS_B.includes(e.code)) input.keyBrake = true; else if (KEYS_G.includes(e.code)) input.keyGas = true; else return;
   e.preventDefault();
 });
 window.addEventListener('keyup', (e) => {
-  if (KEYS_L.includes(e.code)) input.keyL = false; else if (KEYS_R.includes(e.code)) input.keyR = false; else if (KEYS_B.includes(e.code)) input.keyBrake = false;
+  if (KEYS_L.includes(e.code)) input.keyL = false; else if (KEYS_R.includes(e.code)) input.keyR = false; else if (KEYS_B.includes(e.code)) input.keyBrake = false; else if (KEYS_G.includes(e.code)) input.keyGas = false;
 });
-window.addEventListener('blur', () => { input.keyL = input.keyR = input.keyBrake = false; });
+window.addEventListener('blur', () => { input.keyL = input.keyR = input.keyBrake = input.keyGas = false; });
 if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
 window.addEventListener('touchstart', () => document.body.classList.add('touch'), { passive: true, once: true });
 window.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -2358,6 +2359,9 @@ function update(dt) {
   let steerIn = 0, brake = false;
   let brakeK = 0;
   if (playing) { steerIn = (input.keyR ? 1 : 0) - (input.keyL ? 1 : 0) + input.touchSteer; steerIn = Math.max(-1, Math.min(1, steerIn)); brakeK = input.keyBrake ? 1 : input.touchBrake > 0 ? Math.max(0.35, input.touchBrake) : 0; brake = brakeK > 0; }
+  // Terry 11-28 "오토바이 자동주행 없애": on the bike the engine pulls only while the player holds throttle (↑ / W, or a finger held
+  // on the play area); let go and it coasts with the normal coast drag. ?ride=car keeps the old always-on engine.
+  const gas = playing && (!RIDE_BIKE || input.keyGas || thumb.id !== null);
   if (st.spin > 0) steerIn = 0;
   st.steer += (steerIn - st.steer) * Math.min(1, dt * (steerIn === 0 ? 7 : 5));
   st.brake = brake;
@@ -2366,7 +2370,7 @@ function update(dt) {
   // speed (no engine without fuel; in the air the car keeps its speed)
   const engineOn = playing && st.spin <= 0 && st.fuel > 0;
   if (airborne) { /* ballistic */ }
-  else if (engineOn) { if (brake) st.v -= 32 * brakeK * dt; else st.v += (st.v < 30 ? 13 : 9 * (1 - st.v / MAX_V) + 1.2) * dt; }
+  else if (engineOn && (brake || gas)) { if (brake) st.v -= 32 * brakeK * dt; else st.v += (st.v < 30 ? 13 : 9 * (1 - st.v / MAX_V) + 1.2) * dt; }
   else st.v -= (ending ? (st.overReason === 'clear' ? 40 : 14) : st.fuel <= 0 && playing ? 4.5 : 6) * dt;
   if (offroad && !airborne && st.v > OFFROAD_V) st.v -= 26 * dt;
   st.v = Math.max(0, Math.min(MAX_V, st.v));
@@ -2377,7 +2381,7 @@ function update(dt) {
   st.x = Math.max(-STAGE.clampL, Math.min(STAGE.clampR, st.x));
   if (st.spin > 0) { st.spin = Math.max(0, st.spin - dt); st.x += st.spinDir * 3 * dt; }
   // fuel: burns with distance, more at high speed / full throttle, almost nothing braking or coasting
-  const throttle = engineOn && !brake && !airborne ? 1 : 0;
+  const throttle = engineOn && gas && !brake && !airborne ? 1 : 0;
   if (playing) {
     st.fuel = Math.max(0, st.fuel - st.v * dt * FUEL_PER_M * (0.05 + 0.95 * throttle) * (1 + 0.6 * (st.v / MAX_V) ** 2));
     if (st.fuel <= 0 && !st.fuelWarned) { st.fuelWarned = true; showBanner('연료 부족! 연료통을 찾아라', 2); flashFuel(); }
@@ -2422,8 +2426,9 @@ function update(dt) {
   car.matrixWorldNeedsUpdate = true;
   car.userData.setTail(brake ? 2.6 : airborne ? 2.0 : 1);
   carRight.set(carS.rx, 0, carS.rz);
-  if (RIDE_BIKE) { // lean into turns about the tyre contact line: track curve + steering, upright in the air; wheels roll with speed
-    const target = airborne ? 0 : NIKUO_BIKE.lean(st.v, -(carS.c * st.v + st.steer * 1.2));
+  if (RIDE_BIKE) { // lean about the tyre contact line from the player's steering only, upright in the air; wheels roll with speed
+    // Terry 11-28 "자동기울어짐 없애": lean comes only from the player's steering (no track-curve part) — upright when not steering
+    const target = airborne ? 0 : NIKUO_BIKE.lean(st.v, -st.steer * 1.2);
     rideLean += (target - rideLean) * Math.min(1, dt * 6); car.userData.setLean(rideLean); car.userData.spinWheels(st.v, dt);
   }
 
@@ -2635,7 +2640,7 @@ function showGestureHint() {
 let paused = false;
 function pauseGame() {
   if (paused || (state.mode !== 'play' && state.mode !== 'ending')) return;
-  paused = true; input.keyL = input.keyR = input.keyBrake = false; resetThumb();
+  paused = true; input.keyL = input.keyR = input.keyBrake = input.keyGas = false; resetThumb();
   $('pauseScreen').hidden = false; syncMuteLabels(); SA()?.pause();
 }
 function resumeGame() {
@@ -2669,7 +2674,14 @@ function exitToSchool() { try { parent.postMessage({ type: 'sltera-run:exit', ki
 for (const id of ['exitBtn', 'pExitBtn']) $(id).addEventListener('click', exitToSchool);
 if (EMBED) window.__slteraRunKills = () => state.kills; // 실패 탈출 스크립트가 현재 처치 수를 읽는다
 document.body.classList.toggle('embed', EMBED);
-if (RIDE_BIKE) $('introText').textContent = '니쿠오의 바이크로 달려라. 차를 피하고 좀비는 날려버리자. 체크포인트를 지나면 시간과 연료가 늘어난다.';
+if (RIDE_BIKE) { // bike = manual throttle: the control texts say so (portrait phones still hide them, Terry 11-27)
+  $('introText').textContent = '니쿠오의 바이크로 달려라. 차를 피하고 좀비는 날려버리자. 체크포인트를 지나면 시간과 연료가 늘어난다.';
+  $('ctrlText').innerHTML = '폰: 화면을 누르고 있으면 가속 — 누른 채 좌우로 밀어 조향 · 위로 튕겨 필살 · 아래로 당겨 브레이크<br>PC: ↑ / W 가속 · ← → / A D 조향 · ↓ / S 브레이크 · Space 점프 · Esc 일시정지';
+  $('hint').textContent = '↑ / W 가속 · ← → / A D 조향 · ↓ / S 브레이크 · Space 필살 점프 · Esc / P 일시정지';
+  $('zoneGuide').innerHTML = '누르고 있으면 가속<br>좌우로 밀어 조향 · 위로 튕겨 필살 · 아래로 당겨 브레이크';
+  $('gestureHint').innerHTML = '누르고 있으면 가속 · 좌우로 밀어 조향<br>위로 튕겨 필살 · 아래로 당겨 브레이크';
+  document.body.classList.add('bikeRide'); // the whole play area takes the throttle finger
+}
 applyStage(selStage);
 resetGame();
 renderer.setAnimationLoop(frame);
