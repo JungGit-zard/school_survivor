@@ -126,14 +126,14 @@ describe('RosariRoom screen-space outline CSS pixel math', () => {
 })
 
 describe('RosariRoom bedroom props: toon ramp and outlines', () => {
-  const OUTLINED_PROPS = ['room', 'wardrobe', 'bed', 'nightstand', 'radio', 'vanity', 'pouf', 'plush', 'window', 'art']
+  const OUTLINED_PROPS = ['room', 'wardrobe', 'bed', 'nightstand', 'radio', 'vanity', 'pouf', 'plush', 'window', 'art', 'shelf']
   // Only true flat decals / inner panels skip the hull; each sits on an outlined parent.
   const FLAT_TOON = ['canvas', 'mirrorFrame', 'cream']
-  it('outlines every real prop and keeps all room meshes to 4 draw calls', () => {
+  it('outlines every real prop and keeps all room meshes to 5 draw calls', () => {
     const room = Room.createRosariBedroom(() => ({ width: 640, height: 480 }))
     try {
       const meshes = room.group.children
-      expect(meshes.map((m) => m.name)).toEqual(['rosari_bedroom_toon', 'rosari_bedroom_unlit', 'rosari_bedroom_shadows', 'rosari_bedroom_outline'])
+      expect(meshes.map((m) => m.name)).toEqual(['rosari_bedroom_toon', 'rosari_bedroom_unlit', 'rosari_bedroom_shadows', 'rosari_bedroom_outline', 'rosari_bedroom_floor'])
       for (const prop of OUTLINED_PROPS) {
         expect(room.parts.some((part) => part.prop === prop && part.outline), prop).toBe(true)
       }

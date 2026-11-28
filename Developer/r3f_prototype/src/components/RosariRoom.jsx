@@ -1,17 +1,27 @@
-import { Component, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useStore, useThree } from '@react-three/fiber'
 import { Html, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import {
+  ROSARI_BED_SEAT,
   ROSARI_ROOM_FURNITURE,
   capRosariFrameDelta,
+  getRosariNearbyProp,
+  roomRecordsKey,
+  selectRoomRecords,
+  windowSceneFor,
   isNearRosariRadio,
   isRosariNearWardrobe,
   isRosariTextEntryTarget,
   moveRosariRoomPosition,
   resolveRosariMoveVector,
 } from '../lib/rosariRoom.js'
-import { buildRosariBedroom } from '../lib/rosariBedroomMesh.js'
+import { buildRosariBedroom, createRosariWoodFloorTexture } from '../lib/rosariBedroomMesh.js'
+import { createRosariRoomDecor, createRosariWindowOverlay } from '../lib/rosariWindowView.js'
+import RosariRecordPanel, { RosariRecordButton } from './RosariRecordPanel.jsx'
+import { load as loadPlayerRecords } from '../lib/playerRecords.js'
+import { buildLocalPlayerRankingEntry } from '../lib/userRanking.js'
+import { useAuthStore } from '../store/useAuthStore.js'
 import { ROSARI_FOLLOW_TARGET_Y, clampRosariFollowTarget, getRosariCameraLayout } from '../lib/rosariRoomCamera.js'
 import RosariRadioPanel, { RosariRadioButton } from './RosariRadioPanel.jsx'
 import { roomRadio } from '../lib/roomRadio.js'
@@ -39,6 +49,25 @@ export { getRosariCameraLayout }
 export const ROSARI_VIEW_ANGLES = Object.freeze({ front: 0, threeQuarter: Math.PI / 4, side: Math.PI / 2, back: Math.PI })
 export const ROSARI_VIEW_KEY_STEP = Math.PI / 12
 export const ROSARI_VIEW_DRAG_RAD_PER_PX = 0.012
+// Vanity ribbon box (리본 상자): look-only swatches. Nothing is saved and Rosari's model is not changed.
+export const ROSARI_RIBBON_COLORS = Object.freeze([
+  Object.freeze({ id: 'red', color: '#e2334b' }),
+  Object.freeze({ id: 'pink', color: '#ff8fbd' }),
+  Object.freeze({ id: 'sky', color: '#8fd0ff' }),
+  Object.freeze({ id: 'yellow', color: '#ffd86b' }),
+  Object.freeze({ id: 'lilac', color: '#c49bff' }),
+  Object.freeze({ id: 'mint', color: '#7fd3c0' }),
+])
+
+// Shelf records: read only from what the game already keeps (account records + ranking personal best).
+export function readRosariRoomRecords() {
+  try {
+    const records = loadPlayerRecords()
+    return selectRoomRecords({ records, bestScore: buildLocalPlayerRankingEntry(records)?.score ?? 0 })
+  } catch {
+    return selectRoomRecords()
+  }
+}
 
 export default function RosariRoom({ onBack }) {
   const t = useT()
@@ -81,6 +110,40 @@ export default function RosariRoom({ onBack }) {
   // The wardrobe and the radio panel share the same screen area: one at a time.
   useEffect(() => { if (wardrobeOpen) setRadioOpen(false) }, [wardrobeOpen])
   useEffect(() => { if (radioOpen) setWardrobeOpen(false) }, [radioOpen])
+  // Record shelf + furniture reactions (bed / dolls / vanity mirror + ribbon box).
+  const progressStatus = useAuthStore((s) => s.progressStatus)
+  const authUser = useAuthStore((s) => s.user)
+  const roomRecords = useMemo(() => readRosariRoomRecords(), [progressStatus, authUser])
+  const [nearbyProp, setNearbyProp] = useState(null)
+  const [recordOpen, setRecordOpen] = useState(false)
+  const recordButtonRef = useRef(null)
+  const [seated, setSeated] = useState(false)
+  const [mirrorOpen, setMirrorOpen] = useState(false)
+  const [ribbonOpen, setRibbonOpen] = useState(false)
+  const [pickedRibbon, setPickedRibbon] = useState(null)
+  const [petCount, setPetCount] = useState(0)
+  const viewOpen = wardrobeOpen || mirrorOpen
+  // Read by the window key handler. A ref, so walking past furniture (which changes these) never
+  // re-subscribes the handler and drops a held movement key.
+  const reactionRef = useRef(null)
+  reactionRef.current = { ribbonOpen, recordOpen, seated, nearbyProp }
+  // Walking up to the shelf opens the record panel; walking away closes it (same as the radio).
+  useEffect(() => { setRecordOpen(nearbyProp === 'shelf') }, [nearbyProp])
+  useEffect(() => {
+    if (nearbyProp !== 'vanity') { setMirrorOpen(false); setRibbonOpen(false) }
+    if (nearbyProp !== 'bed') setSeated(false)
+  }, [nearbyProp])
+  useEffect(() => { if (recordOpen) { setRadioOpen(false); setWardrobeOpen(false) } }, [recordOpen])
+  useEffect(() => { if (radioOpen || wardrobeOpen) setRecordOpen(false) }, [radioOpen, wardrobeOpen])
+  useEffect(() => { if (mirrorOpen) { setWardrobeOpen(false); setRibbonOpen(false) } }, [mirrorOpen])
+  useEffect(() => { if (ribbonOpen) setMirrorOpen(false) }, [ribbonOpen])
+  const standUp = useCallback(() => setSeated(false), [])
+  const runPropAction = useCallback((prop) => {
+    if (prop === 'shelf') setRecordOpen((open) => !open)
+    else if (prop === 'bed') setSeated((value) => !value)
+    else if (prop === 'plush') setPetCount((count) => count + 1)
+    else if (prop === 'vanity') setMirrorOpen((open) => !open)
+  }, [])
   const [overview, setOverview] = useState(false)
   const [pressedKeys, setPressedKeys] = useState(EMPTY_KEYS)
   const mobileKeysRef = useRef({ ...EMPTY_KEYS })
@@ -150,7 +213,7 @@ export default function RosariRoom({ onBack }) {
     const applyKey = (event, pressed) => {
       const key = keyToDirection(event.key)
       if (!key) return
-      if (wardrobeOpen) return
+      if (wardrobeOpen || mirrorOpen) return
       // Typing in a text field must never walk Rosari (keyup still releases a held key).
       if (pressed && isRosariTextEntryTarget(event.target)) return
       const physicalKey = event.code || event.key.toLowerCase()
@@ -166,8 +229,18 @@ export default function RosariRoom({ onBack }) {
         if (event.repeat) return
         if (featureTableOpen) closeFeatureTable()
         else if (wardrobeOpen) setWardrobeOpen(false)
+        else if (mirrorOpen) setMirrorOpen(false)
+        else if (reactionRef.current.ribbonOpen) setRibbonOpen(false)
+        else if (reactionRef.current.recordOpen) setRecordOpen(false)
         else if (radioOpen) setRadioOpen(false)
+        else if (reactionRef.current.seated) setSeated(false)
         else onBack?.()
+        return
+      }
+      // E: the nearby furniture's main action (sit, pet, mirror, records).
+      if ((event.key === 'e' || event.key === 'E') && !event.repeat && !wardrobeOpen && reactionRef.current.nearbyProp && !isRosariTextEntryTarget(event.target)) {
+        runPropAction(reactionRef.current.nearbyProp)
+        event.preventDefault()
         return
       }
       // While the wardrobe is open, the left/right arrows turn Rosari instead of walking her.
@@ -182,7 +255,7 @@ export default function RosariRoom({ onBack }) {
     const up = (event) => applyKey(event, false)
     window.addEventListener('keydown', down)
     const visibility = () => { if (document.hidden) clearAllKeys() }
-    if (wardrobeOpen) clearAllKeys()
+    if (wardrobeOpen || mirrorOpen) clearAllKeys()
     window.addEventListener('keyup', up)
     window.addEventListener('blur', clearAllKeys)
     document.addEventListener('visibilitychange', visibility)
@@ -195,7 +268,7 @@ export default function RosariRoom({ onBack }) {
       window.removeEventListener('pointercancel', clearAllKeys)
       clearAllKeys()
     }
-  }, [onBack, wardrobeOpen, radioOpen, featureTableOpen, closeFeatureTable, rotateView])
+  }, [onBack, wardrobeOpen, mirrorOpen, runPropAction, radioOpen, featureTableOpen, closeFeatureTable, rotateView])
 
   const clearMobileKeys = useCallback(() => {
     for (const [id, held] of heldPointers.current) {
@@ -221,9 +294,9 @@ export default function RosariRoom({ onBack }) {
     }
     return {
       'aria-pressed': Boolean(pressedKeys[key]),
-      disabled: wardrobeOpen,
+      disabled: viewOpen,
       onPointerDown: (event) => {
-        if (event.button !== 0 || wardrobeOpen) return
+        if (event.button !== 0 || viewOpen) return
         event.preventDefault()
         heldPointers.current.set(event.pointerId, { key, target: event.currentTarget })
         refreshMobileKeys()
@@ -234,7 +307,7 @@ export default function RosariRoom({ onBack }) {
       onLostPointerCapture: release,
       onKeyDown: (event) => {
         if (event.key !== ' ' && event.key !== 'Enter') return
-        if (wardrobeOpen) return
+        if (viewOpen) return
         event.preventDefault()
         padKeyboard.current.set(event.code || event.key, key)
         refreshMobileKeys()
@@ -247,7 +320,7 @@ export default function RosariRoom({ onBack }) {
       },
       onBlur: clearMobileKeys,
     }
-  }, [clearMobileKeys, refreshMobileKeys, wardrobeOpen, pressedKeys])
+  }, [clearMobileKeys, refreshMobileKeys, viewOpen, pressedKeys])
   const canUseWardrobeButton = canRosariWardrobeToggle({ wardrobeOpen, nearWardrobe })
   const bottomSheet = layout.wardrobeSheet === 'bottom'
   const endViewDrag = (event) => {
@@ -279,7 +352,14 @@ export default function RosariRoom({ onBack }) {
               keyboardKeysRef={keyboardKeysRef}
               mobileKeysRef={mobileKeysRef}
               wardrobeOpen={wardrobeOpen}
+              mirrorOpen={mirrorOpen}
               wardrobeSheet={layout.wardrobeSheet}
+              seated={seated}
+              onStandUp={standUp}
+              petCount={petCount}
+              records={roomRecords}
+              scoreLabel={t('roomRecord.bestScore')}
+              onNearbyPropChange={setNearbyProp}
               viewYawRef={viewYawRef}
               outfitId={currentOutfit.id}
               onNearWardrobeChange={setNearWardrobe}
@@ -290,8 +370,8 @@ export default function RosariRoom({ onBack }) {
         </Canvas>
         </RoomErrorBoundary>
         {/* Same floating joystick as gameplay: touch the 3D scene anywhere and drag. */}
-        <VirtualJoystick enabled={!wardrobeOpen} phase="playing" playAreaRef={stageRef} />
-        {!wardrobeOpen && <button type="button" aria-pressed={overview} style={styles.cameraButton} onClick={() => setOverview((value) => !value)}>{t(overview ? 'rosariRoom.followCamera' : 'rosariRoom.overviewCamera')}</button>}
+        <VirtualJoystick enabled={!viewOpen} phase="playing" playAreaRef={stageRef} />
+        {!viewOpen && <button type="button" aria-pressed={overview} style={styles.cameraButton} onClick={() => setOverview((value) => !value)}>{t(overview ? 'rosariRoom.followCamera' : 'rosariRoom.overviewCamera')}</button>}
         {wardrobeOpen && (
           // Drag/swipe anywhere on the scene to turn Rosari. Pointer-only; the angle buttons and the
           // arrow keys are the keyboard/screen-reader route, so this layer stays out of the a11y tree.
@@ -318,6 +398,37 @@ export default function RosariRoom({ onBack }) {
           />
         )}
         <RosariRadioPanel open={radioOpen} onClose={() => { setRadioOpen(false); radioButtonRef.current?.focus() }} sheet={layout.wardrobeSheet} />
+        <RosariRecordPanel open={recordOpen} records={roomRecords} sheet={layout.wardrobeSheet} onClose={() => { setRecordOpen(false); recordButtonRef.current?.focus() }} />
+        {mirrorOpen && (
+          <div role="status" data-room-mirror-caption style={styles.mirrorCaption}>
+            <span style={{ minWidth: 0 }}>{t('rosariRoom.mirror.caption', { name: t(`outfit.${currentOutfit.id}.name`, null, currentOutfit.id) })}</span>
+            <button type="button" data-ui-sfx="close" aria-label={t('rosariRoom.react.mirrorClose')} style={styles.smallClose} onClick={() => setMirrorOpen(false)}>×</button>
+          </div>
+        )}
+        {ribbonOpen && (
+          <section role="dialog" aria-modal="false" aria-label={t('rosariRoom.ribbon.title')} data-room-ribbon-panel style={styles.ribbonPanel}>
+            <div style={styles.ribbonHeader}>
+              <h2 style={styles.ribbonTitle}>{t('rosariRoom.ribbon.title')}</h2>
+              <button type="button" data-ui-sfx="close" aria-label={t('rosariRoom.ribbon.closeAria')} style={styles.smallClose} onClick={() => setRibbonOpen(false)}>×</button>
+            </div>
+            <div role="group" aria-label={t('rosariRoom.ribbon.title')} style={styles.ribbonRow}>
+              {ROSARI_RIBBON_COLORS.map((ribbon) => (
+                <button
+                  key={ribbon.id}
+                  type="button"
+                  data-room-ribbon={ribbon.id}
+                  aria-pressed={pickedRibbon === ribbon.id}
+                  aria-label={t(`rosariRoom.ribbon.color.${ribbon.id}`)}
+                  style={{ ...styles.ribbonSwatch, background: ribbon.color, ...(pickedRibbon === ribbon.id ? styles.ribbonSwatchPicked : {}) }}
+                  onClick={() => setPickedRibbon(ribbon.id)}
+                >
+                  <RibbonIcon />
+                </button>
+              ))}
+            </div>
+            <p aria-live="polite" style={styles.ribbonNote}>{pickedRibbon ? t('rosariRoom.ribbon.picked', { color: t(`rosariRoom.ribbon.color.${pickedRibbon}`) }) : t('rosariRoom.ribbon.note')}</p>
+          </section>
+        )}
         {wardrobeOpen && (
           <WardrobeAngleControls
             active={viewAngle}
@@ -366,7 +477,7 @@ export default function RosariRoom({ onBack }) {
           <PadButton direction="right" style={styles.padButton} handlers={makePadHandlers('right')}>▶</PadButton>
         </div>
         <div style={styles.actionPanel}>
-          <p style={styles.hint} title={t('rosariRoom.hintTitle')}>{t(nearRadio && !nearWardrobe ? 'roomRadio.hintNear' : nearWardrobe ? 'rosariRoom.hintNear' : 'rosariRoom.hintFar')}{!layout.compact && <><br />{t('rosariRoom.hintKeys')}</>}</p>
+          <p style={styles.hint} title={t('rosariRoom.hintTitle')}>{t(nearRadio && !nearWardrobe ? 'roomRadio.hintNear' : nearWardrobe ? 'rosariRoom.hintNear' : nearbyProp ? `rosariRoom.react.hint.${nearbyProp}` : 'rosariRoom.hintFar')}{!layout.compact && <><br />{t('rosariRoom.hintKeys')}</>}</p>
           <button
             ref={wardrobeButtonRef}
             type="button"
@@ -380,6 +491,31 @@ export default function RosariRoom({ onBack }) {
           <div style={styles.radioButtonSlot}>
             <RosariRadioButton near={nearRadio} open={radioOpen} buttonRef={radioButtonRef} onToggle={() => { if (radioOpen || nearRadio) setRadioOpen((open) => !open) }} />
           </div>
+          {(nearbyProp === 'shelf' || recordOpen) && (
+            <div style={styles.radioButtonSlot}>
+              <RosariRecordButton near={nearbyProp === 'shelf'} open={recordOpen} buttonRef={recordButtonRef} onToggle={() => { if (recordOpen || nearbyProp === 'shelf') setRecordOpen((open) => !open) }} />
+            </div>
+          )}
+          {nearbyProp === 'bed' && (
+            <button type="button" data-room-action="bed" aria-pressed={seated} style={styles.actionButton} onClick={() => setSeated((value) => !value)}>
+              {t(seated ? 'rosariRoom.react.standUp' : 'rosariRoom.react.sit')}
+            </button>
+          )}
+          {nearbyProp === 'plush' && (
+            <button type="button" data-room-action="pet" style={styles.actionButton} onClick={() => setPetCount((count) => count + 1)}>
+              {t('rosariRoom.react.pet')}
+            </button>
+          )}
+          {nearbyProp === 'vanity' && (
+            <div style={styles.actionRow}>
+              <button type="button" data-room-action="mirror" aria-pressed={mirrorOpen} style={styles.actionButton} onClick={() => setMirrorOpen((open) => !open)}>
+                {t(mirrorOpen ? 'rosariRoom.react.mirrorClose' : 'rosariRoom.react.mirror')}
+              </button>
+              <button type="button" data-room-action="ribbons" aria-expanded={ribbonOpen} style={styles.actionButton} onClick={() => setRibbonOpen((open) => !open)}>
+                {t('rosariRoom.react.ribbons')}
+              </button>
+            </div>
+          )}
         </div>
       </div>
       {wardrobeOpen && featureTableOpen && <OutfitFeatureTable onClose={closeFeatureTable} />}
@@ -403,6 +539,15 @@ export class RoomErrorBoundary extends Component {
     )
     return this.props.children
   }
+}
+
+function RibbonIcon() {
+  return (
+    <svg aria-hidden="true" width="26" height="18" viewBox="0 0 26 18">
+      <path d="M13 9L3 2v14zM13 9l10-7v14z" fill="rgba(255,255,255,0.35)" stroke="#4e2449" strokeWidth="1.6" strokeLinejoin="round" />
+      <circle cx="13" cy="9" r="3" fill="#fff" stroke="#4e2449" strokeWidth="1.6" />
+    </svg>
+  )
 }
 
 function PadButton({ direction, style, handlers, children }) {
@@ -449,7 +594,8 @@ export function getRosariWardrobeViewInsets(size, sheet) {
   return {
     top: Math.min(ROSARI_VIEW_ANGLE_BAR_PX, height * 0.2),
     right: sheet === 'side' ? Math.min(292, width - 8) + 8 : 0,
-    bottom: sheet === 'bottom' ? height * 0.4 + 8 : 0,
+    // 'mirror' (vanity mirror view) keeps only its caption strip at the bottom.
+    bottom: sheet === 'bottom' ? height * 0.4 + 8 : sheet === 'mirror' ? Math.min(64, height * 0.2) : 0,
     left: 0,
   }
 }
@@ -531,7 +677,10 @@ export function updateRosariViewFacing(root, state, { wardrobeOpen, targetYaw, d
   }
 }
 
-function RoomScene({ keyboardKeysRef, mobileKeysRef, wardrobeOpen, wardrobeSheet = 'side', viewYawRef, overview, outfitId, onNearWardrobeChange, onNearRadioChange, onWardrobeToggle }) {
+function RoomScene({ keyboardKeysRef, mobileKeysRef, wardrobeOpen, mirrorOpen = false, wardrobeSheet = 'side', viewYawRef, overview, outfitId, seated = false, onStandUp, petCount = 0, records = null, scoreLabel, onNearWardrobeChange, onNearRadioChange, onNearbyPropChange, onWardrobeToggle }) {
+  const viewOpen = wardrobeOpen || mirrorOpen
+  const lastNearbyPropRef = useRef(null)
+  const seatRef = useRef({ hipHeight: null, standRequested: false })
   const characterRef = useRef(null)
   const positionRef = useRef({ x: 0, z: 0.65 })
   const walkTimeRef = useRef(0)
@@ -568,24 +717,34 @@ function RoomScene({ keyboardKeysRef, mobileKeysRef, wardrobeOpen, wardrobeSheet
 
   // Wardrobe view mode camera. Declared after the room camera effect: on a resize while open, React
   // runs this cleanup (restore), then the room layout for the new size, then a fresh snapshot here.
+  // The vanity mirror reuses this close-up (no list panel, so no side/bottom inset): Rosari turns to
+  // face the camera as if seen in the mirror.
+  const viewSheet = mirrorOpen ? 'mirror' : wardrobeSheet
   useEffect(() => {
-    if (!wardrobeOpen) return undefined
-    const layout = getRosariWardrobeViewLayout(size, { position: positionRef.current, sheet: wardrobeSheet })
+    if (!viewOpen) return undefined
+    const layout = getRosariWardrobeViewLayout(size, { position: positionRef.current, sheet: viewSheet })
     return enterRosariWardrobeView(camera, layout)
-  }, [camera, size.height, size.width, wardrobeOpen, wardrobeSheet])
+  }, [camera, size.height, size.width, viewOpen, viewSheet])
+  useEffect(() => { seatRef.current.standRequested = false }, [seated])
 
   useFrame((_, rawDelta) => {
     const delta = capRosariFrameDelta(rawDelta)
     const keyboard = keyboardKeysRef.current
     const pad = mobileKeysRef.current
-    const vector = wardrobeOpen
+    const vector = viewOpen
       ? resolveRosariMoveVector(EMPTY_KEYS, null, moveVectorRef.current)
       : resolveRosariMoveVector(
         mergeKeysInto(MERGED_KEYS, keyboard, pad),
         joystickDir,
         moveVectorRef.current,
       )
-    const moving = vector.x !== 0 || vector.z !== 0
+    const wantsMove = vector.x !== 0 || vector.z !== 0
+    // Any move input while sitting gets her up first (she stays put this frame).
+    if (seated && wantsMove && !seatRef.current.standRequested) {
+      seatRef.current.standRequested = true
+      onStandUp?.()
+    }
+    const moving = wantsMove && !seated
     if (moving) {
       positionRef.current = moveRosariRoomPosition(positionRef.current, {
         x: vector.x * MOVE_SPEED * delta,
@@ -595,7 +754,7 @@ function RoomScene({ keyboardKeysRef, mobileKeysRef, wardrobeOpen, wardrobeSheet
     }
     const root = characterRef.current
     const follow = followRef.current
-    if (!overview && !wardrobeOpen && follow) {
+    if (!overview && !viewOpen && follow) {
       // Translation-only follow keeps the orientation set on resize. The aim is clamped so the view
       // stays inside the room; the camera moves only when the aim does (an idle frame leaves it be).
       const aim = clampRosariFollowTarget(follow, positionRef.current, followScratch.current)
@@ -608,20 +767,28 @@ function RoomScene({ keyboardKeysRef, mobileKeysRef, wardrobeOpen, wardrobeSheet
     }
     const blob = blobRef.current
     if (blob) {
+      blob.visible = !seated
       blob.position.x = positionRef.current.x
       blob.position.z = positionRef.current.z
     }
-    if (root) {
+    if (root && seated) {
+      seatRosari(root, limbRefs.current, seatRef.current)
+    } else if (root) {
       root.position.set(positionRef.current.x, ROSARI_FLOOR_Y + (moving ? Math.sin(walkTimeRef.current * 2) * 0.015 : 0), positionRef.current.z)
       if (moving) root.rotation.y = Math.atan2(vector.x, vector.z)
       animateNamedLimbs(limbRefs.current, moving ? walkTimeRef.current : 0, moving)
     }
-    updateRosariViewFacing(root, viewFacingRef.current, { wardrobeOpen, targetYaw: viewYawRef?.current ?? 0, delta })
+    updateRosariViewFacing(root, viewFacingRef.current, { wardrobeOpen: viewOpen, targetYaw: mirrorOpen ? 0 : viewYawRef?.current ?? 0, delta })
     updateOutlineUniforms(root, size)
     const nearRadio = isNearRosariRadio(positionRef.current)
     if (nearRadio !== lastNearRadioRef.current) {
       lastNearRadioRef.current = nearRadio
       onNearRadioChange?.(nearRadio)
+    }
+    const nearbyProp = getRosariNearbyProp(positionRef.current)
+    if (nearbyProp !== lastNearbyPropRef.current) {
+      lastNearbyPropRef.current = nearbyProp
+      onNearbyPropChange?.(nearbyProp)
     }
     const nearWardrobe = isRosariNearWardrobe(positionRef.current)
     canToggleWardrobeRef.current = canRosariWardrobeToggle({ wardrobeOpen, nearWardrobe })
@@ -633,12 +800,14 @@ function RoomScene({ keyboardKeysRef, mobileKeysRef, wardrobeOpen, wardrobeSheet
 
   return (
     <>
-      <color attach="background" args={[wardrobeOpen ? '#ffe7ef' : '#f4e2ef']} />
+      <color attach="background" args={[viewOpen ? '#ffe7ef' : '#f4e2ef']} />
       {/* Same key light direction and fill Rosari always had; the warm point light (floor banding) is
           gone. The room itself is unlit / vertex-coloured toon and not tone-mapped, so it keeps its colours. */}
       <ambientLight intensity={1.2} />
       <directionalLight position={[-2.5, 5.5, 3.5]} intensity={2.15} />
-      <RosariBedroom wardrobeOpen={wardrobeOpen} canToggleWardrobeRef={canToggleWardrobeRef} onWardrobeToggle={onWardrobeToggle} />
+      <RosariBedroom wardrobeOpen={wardrobeOpen} canToggleWardrobeRef={canToggleWardrobeRef} onWardrobeToggle={onWardrobeToggle} records={records} />
+      <RoomWindowDecor bestScore={records?.bestScore ?? 0} label={scoreLabel} />
+      <PetHearts trigger={petCount} />
       {/* Fake contact shadow under Rosari (no shadow map). */}
       <mesh ref={blobRef} position={[0, 0.021, 0.65]} rotation={[-Math.PI / 2, 0, 0]} scale={[1, 0.8, 1]} renderOrder={2}>
         <circleGeometry args={[0.3, 20]} />
@@ -732,11 +901,16 @@ export function disposeRosariModel(root) {
 // outline hulls). Room surfaces never write the stencil: Rosari's surfaces own stencil 3, and her hull
 // must still draw over furniture behind her. Room hulls likewise skip the stencil test so a prop in
 // front of Rosari keeps its outline across her.
-function RosariBedroom({ wardrobeOpen, canToggleWardrobeRef, onWardrobeToggle }) {
+// The trophies and boss miniatures are part of the merged room, so a records change (rare: the account's
+// progress arriving) rebuilds it once; nothing is rebuilt per frame.
+function RosariBedroom({ wardrobeOpen, canToggleWardrobeRef, onWardrobeToggle, records = null }) {
   const { size } = useThree()
   const sizeRef = useRef(size)
   sizeRef.current = size
-  const [room] = useState(() => createRosariBedroom(() => sizeRef.current))
+  const recordsKey = records ? roomRecordsKey(records) : ''
+  const recordsRef = useRef(records)
+  recordsRef.current = records
+  const room = useMemo(() => createRosariBedroom(() => sizeRef.current, recordsRef.current), [recordsKey])
   useEffect(() => room.dispose, [room])
   useFrame(() => {
     const uniforms = room.hullMaterial.userData.outlineUniforms
@@ -767,12 +941,139 @@ function RosariBedroom({ wardrobeOpen, canToggleWardrobeRef, onWardrobeToggle })
   )
 }
 
-export function createRosariBedroom(getSize = () => null) {
+export function createRosariBedroom(getSize = () => null, records = null) {
   return buildRosariBedroom({
     gradientMap: ARCHIVE_TOON_GRADIENT(),
     hullMaterial: makeRoomOutlineMaterial(getSize),
     weldOutlineNormals: computeWeldedOutlineNormals,
+    records,
+    floorTexture: ROOM_WOOD_TEXTURE(),
   })
+}
+
+// One shared procedural plank texture (256 KB) for every room mount.
+const ROOM_WOOD_TEXTURE = (() => {
+  let texture
+  return () => {
+    if (!texture) texture = createRosariWoodFloorTexture()
+    return texture
+  }
+})()
+
+// Window view (real local time of day + snow / Santa season), the window's light on the bed and the
+// best-score card: one atlas mesh, repainted only when the phase/season/score changes. Snow and the
+// sleigh are a small overlay that exists only in season.
+const WINDOW_SCENE_CHECK_SEC = 30
+function RoomWindowDecor({ bestScore = 0, label = 'BEST' }) {
+  const [decor] = useState(() => createRosariRoomDecor())
+  const [overlay] = useState(() => createRosariWindowOverlay())
+  const sceneRef = useRef(null)
+  const checkRef = useRef(-Infinity)
+  useEffect(() => () => { decor.dispose(); overlay.dispose() }, [decor, overlay])
+  useEffect(() => {
+    const scene = windowSceneFor(new Date())
+    sceneRef.current = scene
+    decor.update(scene, { bestScore, label })
+    overlay.setScene(scene)
+  }, [decor, overlay, bestScore, label])
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime
+    if (t - checkRef.current >= WINDOW_SCENE_CHECK_SEC) {
+      checkRef.current = t
+      const scene = windowSceneFor(new Date())
+      sceneRef.current = scene
+      decor.update(scene, { bestScore, label })
+      overlay.setScene(scene)
+    }
+    overlay.tick(t)
+  })
+  return (
+    <>
+      <primitive object={decor.mesh} />
+      <primitive object={overlay.mesh} />
+    </>
+  )
+}
+
+// Petting the dolls: a few hearts float up from them. One instanced draw call, hidden when idle.
+const PET_HEART_COUNT = 7
+const PET_HEART_SEC = 1.6
+function PetHearts({ trigger = 0 }) {
+  const [hearts] = useState(() => {
+    const shape = new THREE.Shape()
+    const s = 0.075
+    shape.moveTo(0, -s)
+    shape.bezierCurveTo(-s * 1.6, s * 0.1, -s * 0.7, s * 1.3, 0, s * 0.55)
+    shape.bezierCurveTo(s * 0.7, s * 1.3, s * 1.6, s * 0.1, 0, -s)
+    const geometry = new THREE.ExtrudeGeometry(shape, { depth: 0.015, bevelEnabled: false, curveSegments: 5 })
+    const material = new THREE.MeshBasicMaterial({ color: '#ff5fa2', toneMapped: false })
+    const mesh = new THREE.InstancedMesh(geometry, material, PET_HEART_COUNT)
+    mesh.name = 'rosari_pet_hearts'
+    mesh.frustumCulled = false
+    mesh.visible = false
+    mesh.renderOrder = 4
+    return mesh
+  })
+  const startRef = useRef(null)
+  const scratch = useRef(new THREE.Object3D())
+  useEffect(() => () => { hearts.geometry.dispose(); hearts.material.dispose() }, [hearts])
+  useEffect(() => { if (trigger > 0) startRef.current = -1 }, [trigger])
+  useFrame(({ clock }) => {
+    if (startRef.current === null) return
+    if (startRef.current < 0) startRef.current = clock.elapsedTime
+    const age = clock.elapsedTime - startRef.current
+    if (age > PET_HEART_SEC) {
+      hearts.visible = false
+      startRef.current = null
+      return
+    }
+    hearts.visible = true
+    const plush = ROSARI_ROOM_FURNITURE.plush
+    const dummy = scratch.current
+    for (let i = 0; i < PET_HEART_COUNT; i += 1) {
+      const delay = i * 0.08
+      const p = Math.min(1, Math.max(0, (age - delay) / (PET_HEART_SEC - delay)))
+      const spread = (i / (PET_HEART_COUNT - 1) - 0.5) * 0.9
+      dummy.position.set(plush.x - 0.27 + spread + Math.sin(p * 9 + i) * 0.04, 0.55 + p * 0.75, plush.z + 0.12)
+      dummy.rotation.set(0, 0, Math.sin(p * 6 + i) * 0.3)
+      const scale = p <= 0 ? 0.0001 : Math.sin(Math.min(1, p * 1.4) * Math.PI) * (0.8 + (i % 3) * 0.2)
+      dummy.scale.setScalar(Math.max(0.0001, scale))
+      dummy.updateMatrix()
+      hearts.setMatrixAt(i, dummy.matrix)
+    }
+    hearts.instanceMatrix.needsUpdate = true
+  })
+  return <primitive object={hearts} />
+}
+
+// Sitting on the bed edge: hips on the quilt, thighs forward, shins hanging, hands on the lap.
+const SEAT_SCRATCH = new THREE.Vector3()
+export function seatRosari(root, limbs, seat) {
+  if (seat.hipHeight === null && limbs.leftHip) {
+    // Measured once from the standing pose; a hip's own rotation never moves its pivot.
+    limbs.leftHip.getWorldPosition(SEAT_SCRATCH)
+    seat.hipHeight = Math.max(0.2, SEAT_SCRATCH.y - root.position.y)
+  }
+  const hipHeight = seat.hipHeight ?? 0.62
+  root.position.set(ROSARI_BED_SEAT.x, ROSARI_BED_SEAT.seatTop - hipHeight + ROSARI_SIT_HIP_LIFT, ROSARI_BED_SEAT.z)
+  root.rotation.y = ROSARI_BED_SEAT.yaw
+  applyRosariSitPose(limbs)
+}
+
+export const ROSARI_SIT_HIP_LIFT = 0.06
+export function applyRosariSitPose(limbs) {
+  setLimbRotationX(limbs.leftHip, -1.45)
+  setLimbRotationX(limbs.rightHip, -1.45)
+  setLimbRotationX(limbs.leftKnee, 1.4)
+  setLimbRotationX(limbs.rightKnee, 1.4)
+  setLimbRotationX(limbs.leftAnkle, 0)
+  setLimbRotationX(limbs.rightAnkle, 0)
+  setLimbRotationX(limbs.leftShoulder, -0.45)
+  setLimbRotationX(limbs.rightShoulder, -0.45)
+  setLimbRotationX(limbs.leftElbow, -0.35)
+  setLimbRotationX(limbs.rightElbow, -0.35)
+  setLimbRotationZ(limbs.leftWrist, 0)
+  setLimbRotationZ(limbs.rightWrist, 0)
 }
 
 export function makeRoomOutlineMaterial(getSize) {
@@ -1107,6 +1408,17 @@ const styles = {
   actionPanel: { ...panel, justifySelf: 'stretch', padding: 4, minWidth: 0, boxSizing: 'border-box', overflowWrap: 'anywhere' },
   hint: { margin: '0 0 4px', fontSize: 14, fontWeight: 900, lineHeight: 1.3 },
   radioButtonSlot: { marginTop: 4 },
+  actionRow: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(96px, 1fr))', gap: 4, marginTop: 4 },
+  actionButton: { width: '100%', minHeight: 44, marginTop: 4, border: '3px solid #7c416e', borderRadius: 14, background: '#ffe39a', color: '#4e2449', fontWeight: 1000, cursor: 'pointer', touchAction: 'manipulation', userSelect: 'none', overflowWrap: 'anywhere' },
+  mirrorCaption: { ...panel, position: 'absolute', zIndex: 3, left: 6, right: 6, bottom: 6, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, padding: '4px 4px 4px 10px', fontWeight: 900, fontSize: 14, lineHeight: 1.3, boxSizing: 'border-box', overflowWrap: 'anywhere' },
+  smallClose: { minWidth: 44, minHeight: 44, flexShrink: 0, border: '3px solid #7c416e', borderRadius: 999, background: '#fff3cd', color: '#4e2449', fontSize: 22, fontWeight: 1000, cursor: 'pointer', touchAction: 'manipulation', userSelect: 'none' },
+  ribbonPanel: { ...panel, position: 'absolute', zIndex: 4, top: 4, left: 4, width: 'min(280px, calc(100% - 8px))', maxHeight: 'calc(100% - 8px)', overflowY: 'auto', boxSizing: 'border-box', padding: 6, touchAction: 'pan-y' },
+  ribbonHeader: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 4 },
+  ribbonTitle: { margin: 0, fontSize: 18, lineHeight: 1.1, fontWeight: 1000 },
+  ribbonRow: { display: 'flex', flexWrap: 'wrap', gap: 6 },
+  ribbonSwatch: { width: 44, height: 44, minWidth: 44, minHeight: 44, display: 'grid', placeItems: 'center', border: '3px solid #7c416e', borderRadius: 12, cursor: 'pointer', touchAction: 'manipulation', padding: 0 },
+  ribbonSwatchPicked: { outline: '3px solid #ffcf4a', outlineOffset: 1, transform: 'scale(1.08)' },
+  ribbonNote: { margin: '6px 0 0', fontSize: 14, fontWeight: 800, lineHeight: 1.3 },
   wardrobeButton: { width: '100%', minHeight: 44, border: '3px solid #7c416e', borderRadius: 14, background: '#ffacd0', color: '#4e2449', fontWeight: 1000, cursor: 'pointer', touchAction: 'manipulation', userSelect: 'none' },
   wardrobeButtonDisabled: { width: '100%', minHeight: 44, border: '3px solid #b991ab', borderRadius: 14, background: '#eadfe7', color: '#8b7286', fontWeight: 900, cursor: 'not-allowed', touchAction: 'manipulation', userSelect: 'none' },
   wardrobePanel: { ...panel, position: 'absolute', zIndex: 4, top: 4, right: 4, width: 'min(292px, calc(100% - 8px))', maxHeight: 'calc(100% - 8px)', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', overflow: 'hidden', padding: 6, touchAction: 'pan-y' },

@@ -1,3 +1,7 @@
+import { VISIBLE_STAGE_IDS, getStageBossType } from './stageConfig.js'
+import { isTitleSnowActive } from './seasonalSnow.js'
+import { isSantaEventActive } from './santaEvent.js'
+
 export const ROSARI_ROOM_BOUNDS = Object.freeze({
   minX: -3.6,
   maxX: 3.6,
@@ -34,6 +38,9 @@ export const ROSARI_ROOM_FURNITURE = Object.freeze({
   rug: Object.freeze({ x: 0, z: 0.75 }),
   window: Object.freeze({ x: 2.88, y: 1.78 }),
   art: Object.freeze({ x: -0.75, y: 1.75 }),
+  // Record shelf (기록 선반): a low bookcase under the picture, back 1.5 cm off the back wall.
+  // Its top (1.18) stays under the picture's bottom edge (1.42) even with the trophies on it.
+  shelf: Object.freeze({ x: -0.75, z: -2.795, width: 1.3, depth: 0.36, top: 1.18 }),
 })
 
 const F = ROSARI_ROOM_FURNITURE
@@ -50,6 +57,8 @@ export const ROSARI_ROOM_COLLIDERS = Object.freeze([
   { id: 'vanity', x: F.vanity.x, z: F.vanity.z + 0.0275, halfX: 0.66, halfZ: 0.305 },
   { id: 'plush', x: F.plush.x - 0.24, z: F.plush.z + 0.03, halfX: 0.48, halfZ: 0.22 },
   { id: 'pouf', x: F.pouf.x, z: F.pouf.z, halfX: F.pouf.radius + 0.01, halfZ: F.pouf.radius + 0.01 },
+  // bookcase body + crown/plinth lip
+  { id: 'shelf', x: F.shelf.x, z: F.shelf.z + 0.01, halfX: 0.69, halfZ: 0.2 },
 ].map((collider) => Object.freeze(collider)))
 
 export function clampRosariRoomPosition(position) {
@@ -152,4 +161,94 @@ export function isRosariTextEntryTarget(target) {
   if (target.isContentEditable) return true
   const tag = typeof target.tagName === 'string' ? target.tagName.toLowerCase() : ''
   return tag === 'input' || tag === 'textarea' || tag === 'select'
+}
+
+// ---- furniture reactions (record shelf, bed, dolls, vanity) --------------------------------------
+function colliderDistance(id, position) {
+  const c = ROSARI_ROOM_COLLIDERS.find((candidate) => candidate.id === id)
+  const dx = Math.max(Math.abs(position.x - c.x) - c.halfX, 0)
+  const dz = Math.max(Math.abs(position.z - c.z) - c.halfZ, 0)
+  return Math.hypot(dx, dz)
+}
+
+export const ROOM_PROP_INTERACT_MARGIN = 0.6
+// Props with a reaction; the nearest one wins. The wardrobe and the radio keep their own checks above.
+export const ROSARI_REACTION_PROPS = Object.freeze(['shelf', 'bed', 'plush', 'vanity'])
+
+export function getRosariNearbyProp(position) {
+  let best = null
+  let bestDistance = ROOM_PROP_INTERACT_MARGIN
+  for (const id of ROSARI_REACTION_PROPS) {
+    const distance = colliderDistance(id, position)
+    if (distance <= bestDistance) {
+      best = id
+      bestDistance = distance
+    }
+  }
+  return best
+}
+
+// Where Rosari sits on the bed: on the front edge of the quilt, facing the room. seatTop is the quilt's
+// top surface; the room lowers her so her hips rest on it. Her standing spot is put back when she gets up.
+export const ROSARI_BED_SEAT = Object.freeze({ x: F.bed.x - 0.3, z: F.bed.z + F.bed.depth / 2 - 0.22, seatTop: 0.72, yaw: 0 })
+
+// ---- record shelf data (read only) ---------------------------------------------------------------
+// The room only reads records the game already keeps (progress.records via playerRecords.load()) and
+// the ranking's personal best. Nothing here is saved.
+// stagesCleared: stage numbers with stageNClears > 0. bossesDefeated: boss ids of stages with
+// stageNBossDefeats > 0 (S1-4 = B01-B04, S5 = B10, S6 = B05). Released stages only.
+export function selectRoomRecords({ records = {}, bestScore = 0, stageIds = VISIBLE_STAGE_IDS, bossTypeOf = getStageBossType } = {}) {
+  const stagesCleared = []
+  const bossesDefeated = []
+  for (const stageId of stageIds) {
+    const number = Number(String(stageId).replace(/\D/g, ''))
+    if (!Number.isInteger(number) || number <= 0) continue
+    if (positiveCount(records?.[`stage${number}Clears`])) stagesCleared.push(number)
+    if (positiveCount(records?.[`stage${number}BossDefeats`])) bossesDefeated.push(bossTypeOf(stageId))
+  }
+  const score = Number(bestScore)
+  return { stagesCleared, bossesDefeated, bestScore: Number.isFinite(score) && score > 0 ? Math.floor(score) : 0 }
+}
+
+function positiveCount(value) {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+}
+
+export function roomRecordsKey(records) {
+  return `${records.stagesCleared.join(',')}|${records.bossesDefeated.join(',')}|${records.bestScore}`
+}
+
+// ---- window view (real local time + seasonal events) ---------------------------------------------
+// The device's local hour picks the sky. Snow uses the title snow window (until Feb 20), the Santa
+// sleigh the Santa zombie event window (until Dec 25). `light` tints the window's light on the bed.
+export const WINDOW_SKIES = Object.freeze({
+  dawn: Object.freeze({ top: '#8ea4ec', bottom: '#ffc7b4', light: '#ffd7c0', lightOpacity: 0.2 }),
+  day: Object.freeze({ top: '#7fcbff', bottom: '#d8f1ff', light: '#fff1b0', lightOpacity: 0.28 }),
+  evening: Object.freeze({ top: '#6f63cc', bottom: '#ffa66c', light: '#ffad6e', lightOpacity: 0.28 }),
+  night: Object.freeze({ top: '#131848', bottom: '#373b84', light: '#9db4ff', lightOpacity: 0.16 }),
+})
+
+export function windowPhaseForHour(hour) {
+  if (hour >= 7 && hour < 17) return 'day'
+  if (hour >= 17 && hour < 19) return 'evening'
+  if (hour >= 5 && hour < 7) return 'dawn'
+  return 'night'
+}
+
+export function windowSceneFor(date = new Date()) {
+  const valid = date instanceof Date && Number.isFinite(date.getTime())
+  const phase = valid ? windowPhaseForHour(date.getHours()) : 'day'
+  return {
+    phase,
+    sky: WINDOW_SKIES[phase],
+    sun: phase === 'day' || phase === 'evening',
+    moon: phase === 'night' || phase === 'dawn',
+    stars: phase === 'night',
+    snow: valid && isTitleSnowActive(date),
+    santa: valid && isSantaEventActive(date),
+  }
+}
+
+export function windowSceneKey(scene) {
+  return `${scene.phase}|${scene.snow ? 1 : 0}|${scene.santa ? 1 : 0}`
 }

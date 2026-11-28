@@ -6,10 +6,13 @@
 //   - one unlit mesh (floor/walls, glass, sky, flat decals: exact authored colours),
 //   - one outline hull mesh (every outlined part, screen-space 2 px like Rosari),
 //   - one contact-shadow mesh (dark footprints under the floor props).
-// Draw calls stay at 4 no matter how many parts the room has.
+//   - one wood floor mesh (procedural plank texture, vertex-colour corner shading).
+// Draw calls stay at 5 no matter how many parts the room has. The record shelf's trophies and boss
+// miniatures are parts too: the room is rebuilt when the records change (rare), never per frame.
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { ROSARI_ROOM_FURNITURE as F, ROSARI_ROOM_SHELL as SHELL } from './rosariRoom.js'
+import { VISIBLE_STAGE_IDS, getStageBossType } from './stageConfig.js'
 
 export const ROSARI_BEDROOM_COLORS = Object.freeze({
   // unlit shell
@@ -29,6 +32,17 @@ export const ROSARI_BEDROOM_COLORS = Object.freeze({
   glassSky: '#bfe6ff', cloud: '#ffffff', mirrorGlass: '#d8f1ff', shine: '#ffffff', seam: '#8c4a7f',
   rug: '#ef8cbc', rugInner: '#f9b9d6', outline: '#050209', dotPink: '#ff8fbd', dotBlue: '#8fd0ff', dotYellow: '#ffd86b',
   dial: '#fff3da', needle: '#e8403f', grille: '#4a2c45',
+  // polish (2026-11-29): wallpaper, wainscot, fairy lights, quilt hearts
+  backStripe: '#ffe3ee', sideStripe: '#f4ebff', backWainscot: '#f9c4da', sideWainscot: '#dccbf6',
+  wire: '#7a4a6e', bulbPink: '#ff9ccb', bulbYellow: '#ffe27a', bulbBlue: '#9ed8ff', bulbMint: '#a8f0c8',
+  quiltHeart: '#ffc9df', doorPanel: '#f7c5dd', ribbonBox: '#ff9ccb',
+  // record shelf
+  shelfWhite: '#fff6ea', gold: '#ffcf4a', goldDark: '#e2a62e', zombieSkin: '#a9cf8e',
+  bossB01: '#8b6a4f', bossB02: '#4c5d8f', bossB03: '#e2554f', bossB04: '#fffaf0', bossB10: '#8c8a99', bossB05: '#3a3658',
+  tie: '#d8344a', whiteTrim: '#ffffff',
+  stage1: '#ff8fbd', stage2: '#8fd0ff', stage3: '#ffb35c', stage4: '#a8e07a', stage5: '#c49bff', stage6: '#ff7a6b',
+  // wood floor tint (the plank texture carries the grain)
+  floorWood: '#ffffff',
 })
 
 const C = ROSARI_BEDROOM_COLORS
@@ -75,14 +89,133 @@ function curtainPanel(side) {
   return new THREE.ExtrudeGeometry(shape, { depth: 0.05, bevelEnabled: false, curveSegments: 4 })
 }
 
+// Soft ambient occlusion baked into vertex colours (world-space factor, 1 = untouched).
+function floorAO(x, y, z) {
+  const back = Math.max(0, z - SHELL.backZ)
+  const side = Math.max(0, SHELL.sideX - Math.abs(x))
+  return 1 - 0.17 * Math.exp(-back / 0.45) - 0.13 * Math.exp(-side / 0.45)
+}
+
+function wallAO(x, y, z) {
+  const low = 0.86 + 0.14 * Math.min(1, Math.max(0, y) / 1.5)
+  const corner = Math.min(SHELL.sideX - Math.abs(x), z - SHELL.backZ)
+  return low * (1 - 0.08 * Math.exp(-Math.max(0, corner) / 0.35))
+}
+
+// ---- record shelf (기록 선반) ----------------------------------------------------------------------
+// Slot i (0..5) holds stage i+1's trophy on the top and that stage's boss miniature in the top
+// compartment. The best-score card stands in the middle compartment (its picture is a live canvas
+// texture drawn by rosariWindowView.js at ROSARI_SCORE_CARD).
+export const ROSARI_SHELF_LEVELS = Object.freeze({ plinthTop: 0.08, lowerTop: 0.47, upperTop: 0.83, top: F.shelf.top })
+export const ROSARI_SHELF_SLOTS = Object.freeze(VISIBLE_STAGE_IDS.map((stageId, index) => Object.freeze({
+  stageId,
+  number: Number(stageId.replace(/\D/g, '')),
+  bossType: getStageBossType(stageId),
+  x: (index - (VISIBLE_STAGE_IDS.length - 1) / 2) * 0.2,
+})))
+export const ROSARI_SCORE_CARD = Object.freeze({
+  position: Object.freeze([F.shelf.x, ROSARI_SHELF_LEVELS.lowerTop + 0.135, F.shelf.z + 0.0315]),
+  width: 0.3,
+  height: 0.15,
+})
+
+const BOSS_MINI_LOOKS = Object.freeze({
+  B01: 'math', B02: 'hall', B03: 'gym', B04: 'chef', B10: 'vice', B05: 'principal',
+})
+
+function describeRecordShelf(add, decal, flat, shadowRect, setProp, records) {
+  const L = ROSARI_SHELF_LEVELS
+  setProp('shelf', [F.shelf.x, 0, F.shelf.z])
+  add('wardrobeCrown', box(1.3, 0.08, 0.34), [0, 0.04, 0])
+  add('shelfWhite', box(0.05, 1.12, 0.36), [-0.625, 0.6, 0])
+  add('shelfWhite', box(0.05, 1.12, 0.36), [0.625, 0.6, 0])
+  add('shelfWhite', box(1.2, 0.03, 0.34), [0, L.lowerTop - 0.015, 0])
+  add('shelfWhite', box(1.2, 0.03, 0.34), [0, L.upperTop - 0.015, 0])
+  add('wardrobeCrown', box(1.38, 0.04, 0.39), [0, L.top - 0.02, 0.005])
+  flat('cream', box(1.2, 1.08, 0.02), [0, 0.62, -0.165])
+  // lower compartment: a row of books and a storage box with a heart label
+  const books = [['bookBlue', 0.26], ['bookYellow', 0.3], ['stage1', 0.24], ['pillowLilac', 0.28], ['bookBlue', 0.22], ['stage4', 0.27], ['bookYellow', 0.25]]
+  books.forEach(([color, h], i) => add(color, box(0.055, h, 0.22), [-0.55 + i * 0.065, L.plinthTop + h / 2, 0.02]))
+  add('pouf', box(0.42, 0.26, 0.26), [0.31, L.plinthTop + 0.13, 0.02])
+  flat('cream', new THREE.ExtrudeGeometry(heartShape(0.09), { depth: 0.006, bevelEnabled: false, curveSegments: 4 }), [0.31, L.plinthTop + 0.15, 0.151])
+  // middle compartment: the best-score card (frame + stand) between leaning books and a little plant
+  const card = ROSARI_SCORE_CARD
+  add('artFrame', box(card.width + 0.05, card.height + 0.05, 0.025), [0, card.position[1], 0.0175])
+  add('artFrame', box(0.12, 0.04, 0.06), [0, L.lowerTop + 0.02, 0.0])
+  add('bookYellow', box(0.05, 0.24, 0.2), [-0.5, L.lowerTop + 0.12, 0.02])
+  add('stage2', box(0.05, 0.22, 0.2), [-0.44, L.lowerTop + 0.112, 0.02], { r: [0, 0, -0.18] })
+  add('vase', cylinder(0.05, 0.04, 0.09, 10), [0.46, L.lowerTop + 0.045, 0.03])
+  add('stem', sphere(0.075, 10, 8), [0.46, L.lowerTop + 0.14, 0.03])
+  add('flower', sphere(0.025, 8, 6), [0.49, L.lowerTop + 0.18, 0.08])
+  shadowRect(-0.65, 0.65, -0.18, 0.18)
+
+  const cleared = new Set(records?.stagesCleared ?? [])
+  const defeated = new Set(records?.bossesDefeated ?? [])
+  for (const slot of ROSARI_SHELF_SLOTS) {
+    // every slot has a little stand so the empty ones read as "still to win"
+    add('woodDark', box(0.13, 0.03, 0.11), [slot.x, L.top + 0.015, 0.03])
+    add('woodLight', cylinder(0.06, 0.065, 0.02, 12), [slot.x, L.upperTop + 0.01, 0.02])
+    if (cleared.has(slot.number)) describeTrophy(add, decal, slot.x, L.top + 0.03, 0.03, `stage${slot.number}`)
+    if (defeated.has(slot.bossType) || defeated.has(slot.stageId)) describeBossMini(add, slot.x, L.upperTop + 0.02, 0.02, slot.bossType)
+  }
+}
+
+function describeTrophy(add, decal, x, y, z, bandColor) {
+  add('goldDark', cylinder(0.022, 0.032, 0.03, 10), [x, y + 0.015, z])
+  add('gold', cylinder(0.01, 0.016, 0.045, 8), [x, y + 0.05, z])
+  add('gold', cylinder(0.05, 0.022, 0.08, 12), [x, y + 0.11, z])
+  add('gold', new THREE.TorusGeometry(0.024, 0.0075, 5, 10), [x - 0.052, y + 0.115, z])
+  add('gold', new THREE.TorusGeometry(0.024, 0.0075, 5, 10), [x + 0.052, y + 0.115, z])
+  decal(bandColor, cylinder(0.0455, 0.039, 0.016, 12), [x, y + 0.1, z])
+  add('cream', sphere(0.014, 8, 6), [x, y + 0.158, z])
+}
+
+function describeBossMini(add, x, y, z, bossType) {
+  const look = BOSS_MINI_LOOKS[bossType] ?? 'generic'
+  const body = C[`boss${bossType}`] ? `boss${bossType}` : 'bossB02'
+  add(body, cylinder(0.034, 0.045, 0.09, 10), [x, y + 0.045, z])
+  add('zombieSkin', sphere(0.046, 10, 8), [x, y + 0.135, z])
+  add('face', sphere(0.009, 6, 4), [x - 0.017, y + 0.14, z + 0.041])
+  add('face', sphere(0.009, 6, 4), [x + 0.017, y + 0.14, z + 0.041])
+  // zombie arms reaching forward
+  add('zombieSkin', box(0.018, 0.018, 0.06), [x - 0.042, y + 0.075, z + 0.035])
+  add('zombieSkin', box(0.018, 0.018, 0.06), [x + 0.042, y + 0.075, z + 0.035])
+  if (look === 'math') {
+    // glasses + a big yellow set square
+    add('face', box(0.07, 0.008, 0.008), [x, y + 0.145, z + 0.044])
+    const tri = new THREE.Shape()
+    tri.moveTo(0, 0); tri.lineTo(0.07, 0); tri.lineTo(0, 0.07); tri.lineTo(0, 0)
+    add('bookYellow', new THREE.ExtrudeGeometry(tri, { depth: 0.008, bevelEnabled: false }), [x + 0.045, y + 0.02, z + 0.02])
+  } else if (look === 'hall') {
+    add('woodDark', box(0.09, 0.022, 0.085), [x, y + 0.175, z])
+    add('plum', cylinder(0.005, 0.005, 0.12, 5), [x + 0.055, y + 0.08, z + 0.03], { r: [0.5, 0, -0.3] })
+  } else if (look === 'gym') {
+    add('whiteTrim', box(0.012, 0.085, 0.012), [x, y + 0.045, z + 0.04])
+    add('stage1', box(0.095, 0.018, 0.09), [x, y + 0.165, z])
+    add('cream', sphere(0.012, 6, 4), [x, y + 0.095, z + 0.045])
+  } else if (look === 'chef') {
+    add('whiteTrim', cylinder(0.038, 0.034, 0.06, 10), [x, y + 0.2, z])
+    add('whiteTrim', sphere(0.048, 10, 6), [x, y + 0.235, z], { s: [1, 0.55, 1] })
+  } else if (look === 'vice') {
+    add('tie', box(0.016, 0.05, 0.008), [x, y + 0.06, z + 0.042])
+    add('whiteTrim', sphere(0.012, 6, 4), [x - 0.02, y + 0.165, z + 0.03])
+  } else if (look === 'principal') {
+    add('gold', cylinder(0.016, 0.016, 0.006, 10), [x, y + 0.06, z + 0.045], { r: [Math.PI / 2, 0, 0] })
+    add('face', box(0.05, 0.012, 0.01), [x, y + 0.118, z + 0.043])
+    add('woodDark', box(0.1, 0.012, 0.1), [x, y + 0.176, z])
+  }
+}
+
 // Part list. Positions are in the prop's local frame; `at` is the prop's world origin.
 // layer: 'toon' (lit, outlined unless outline:false), 'unlit' (exact colour), 'shadow' (contact shadow).
-export function describeRosariBedroomParts() {
+// layer 'floor' is the textured wood floor. `ao` (optional) darkens vertex colours by world position.
+// `records` = selectRoomRecords() output; it decides which trophies and boss miniatures stand on the shelf.
+export function describeRosariBedroomParts(records = null) {
   const parts = []
   let at = [0, 0, 0]
   let prop = 'room'
-  const add = (color, geometry, p = [0, 0, 0], { r = [0, 0, 0], s = [1, 1, 1], layer = 'toon', outline = layer !== 'shadow' } = {}) => {
-    parts.push({ prop, color, geometry, position: [at[0] + p[0], at[1] + p[1], at[2] + p[2]], rotation: r, scale: s, layer, outline })
+  const add = (color, geometry, p = [0, 0, 0], { r = [0, 0, 0], s = [1, 1, 1], layer = 'toon', outline = layer !== 'shadow', ao = null } = {}) => {
+    parts.push({ prop, color, geometry, position: [at[0] + p[0], at[1] + p[1], at[2] + p[2]], rotation: r, scale: s, layer, outline, ao })
   }
   const decal = (color, geometry, p, options = {}) => add(color, geometry, p, { layer: 'unlit', outline: false, ...options })
   const flat = (color, geometry, p, options = {}) => add(color, geometry, p, { outline: false, ...options })
@@ -98,10 +231,43 @@ export function describeRosariBedroomParts() {
   // ---- room shell --------------------------------------------------------------------------------
   prop = 'room'
   const floorDepth = SHELL.frontZ + 3.15
-  decal('floor', box(8.3, 0.08, floorDepth), [0, -0.03, (SHELL.frontZ - 3.15) / 2], { outline: true })
-  decal('backWall', box(SHELL.sideX * 2, 3.05, 0.12), [0, 1.5, SHELL.backZ - 0.06], { outline: true })
-  decal('leftWall', box(0.12, 3.05, 6.3), [-SHELL.sideX - 0.06, 1.5, 0], { outline: true })
-  decal('rightWall', box(0.12, 3.05, 6.3), [SHELL.sideX + 0.06, 1.5, 0], { outline: true })
+  // Wood plank floor: its own textured mesh. Subdivided so the corners can darken (soft room AO).
+  add('floorWood', new THREE.BoxGeometry(8.3, 0.08, floorDepth, 28, 1, 22), [0, -0.03, (SHELL.frontZ - 3.15) / 2], { layer: 'floor', ao: floorAO })
+  // Walls get the same soft darkening toward the floor and the corners.
+  decal('backWall', new THREE.BoxGeometry(SHELL.sideX * 2, 3.05, 0.12, 8, 8, 1), [0, 1.5, SHELL.backZ - 0.06], { outline: true, ao: wallAO })
+  decal('leftWall', new THREE.BoxGeometry(0.12, 3.05, 6.3, 1, 8, 8), [-SHELL.sideX - 0.06, 1.5, 0], { outline: true, ao: wallAO })
+  decal('rightWall', new THREE.BoxGeometry(0.12, 3.05, 6.3, 1, 8, 8), [SHELL.sideX + 0.06, 1.5, 0], { outline: true, ao: wallAO })
+  // Wallpaper: a darker wainscot below a chair rail, soft stripes above it.
+  const railY = 0.96
+  const backFace = SHELL.backZ + 0.004
+  decal('backWainscot', box(SHELL.sideX * 2 - 0.02, railY - 0.14, 0.004), [0, (railY + 0.14) / 2, backFace], { ao: wallAO })
+  decal('sideWainscot', box(0.004, railY - 0.14, 6.05), [-SHELL.sideX + 0.004, (railY + 0.14) / 2, 0.125], { ao: wallAO })
+  decal('sideWainscot', box(0.004, railY - 0.14, 6.05), [SHELL.sideX - 0.004, (railY + 0.14) / 2, 0.125], { ao: wallAO })
+  add('baseboard', box(SHELL.sideX * 2 - 0.06, 0.05, 0.035), [0, railY, SHELL.backZ + 0.0175])
+  add('baseboard', box(0.035, 0.05, 6.05), [-SHELL.sideX + 0.0175, railY, 0.125])
+  add('baseboard', box(0.035, 0.05, 6.05), [SHELL.sideX - 0.0175, railY, 0.125])
+  const stripeH = SHELL.wallTop - railY - 0.06
+  const stripeY = railY + 0.03 + stripeH / 2
+  for (let x = -SHELL.sideX + 0.2; x < SHELL.sideX - 0.1; x += 0.4) decal('backStripe', box(0.13, stripeH, 0.004), [x, stripeY, backFace], { ao: wallAO })
+  for (let z = SHELL.backZ + 0.25; z < 3.1; z += 0.4) {
+    decal('sideStripe', box(0.004, stripeH, 0.13), [-SHELL.sideX + 0.004, stripeY, z], { ao: wallAO })
+    decal('sideStripe', box(0.004, stripeH, 0.13), [SHELL.sideX - 0.004, stripeY, z], { ao: wallAO })
+  }
+  // Fairy lights swooping along the top of the back wall.
+  const bulbColors = ['bulbPink', 'bulbYellow', 'bulbBlue', 'bulbMint']
+  const lightPoint = (x) => {
+    const swoop = Math.abs(Math.sin((x + SHELL.sideX) / (SHELL.sideX * 2) * Math.PI * 4))
+    return [x, 2.86 - swoop * 0.16, SHELL.backZ + 0.05]
+  }
+  let previous = lightPoint(-SHELL.sideX + 0.15)
+  for (let i = 1; i <= 40; i += 1) {
+    const point = lightPoint(-SHELL.sideX + 0.15 + (SHELL.sideX * 2 - 0.3) * i / 40)
+    const dx = point[0] - previous[0]
+    const dy = point[1] - previous[1]
+    decal('wire', box(Math.hypot(dx, dy), 0.012, 0.012), [(point[0] + previous[0]) / 2, (point[1] + previous[1]) / 2, point[2]], { r: [0, 0, Math.atan2(dy, dx)] })
+    if (i % 2 === 0) decal(bulbColors[(i / 2) % bulbColors.length], sphere(0.032, 8, 6), [point[0], point[1] - 0.045, point[2] + 0.01], { s: [1, 1.3, 1] })
+    previous = point
+  }
   // Baseboards stand 1.5 cm off the walls so their top edge gets an outline.
   add('baseboard', box(SHELL.sideX * 2 - 0.06, 0.14, 0.05), [0, 0.07, SHELL.backZ + 0.04])
   add('baseboard', box(0.05, 0.14, 6.05), [-SHELL.sideX + 0.04, 0.07, 0.125])
@@ -116,6 +282,10 @@ export function describeRosariBedroomParts() {
   add('wardrobeDoor', box(0.6, 1.5, 0.03), [-0.315, 0.96, 0.36])
   add('wardrobeDoor', box(0.6, 1.5, 0.03), [0.315, 0.96, 0.36])
   decal('seam', box(0.03, 1.5, 0.012), [0, 0.96, 0.36])
+  for (const x of [-0.315, 0.315]) {
+    decal('doorPanel', box(0.44, 0.56, 0.004), [x, 1.3, 0.377])
+    decal('doorPanel', box(0.44, 0.56, 0.004), [x, 0.62, 0.377])
+  }
   add('cream', sphere(0.045, 10, 6), [-0.07, 0.98, 0.39])
   add('cream', sphere(0.045, 10, 6), [0.07, 0.98, 0.39])
   // a little heart on the crown
@@ -141,6 +311,9 @@ export function describeRosariBedroomParts() {
   add('bow', box(0.05, 0.02, 0.2), [-0.06, 0.725, 0.42], { r: [0, -0.35, 0] })
   add('bow', box(0.05, 0.02, 0.2), [0.06, 0.725, 0.42], { r: [0, 0.35, 0] })
   add('bow', sphere(1, 10, 6), [0, 0.745, 0.3], { s: [0.06, 0.04, 0.06] })
+  // stitched quilt hearts and a hem band on the blanket front
+  for (const [x, z] of [[-0.62, 0.66], [0.62, 0.66], [-0.62, 0.02], [0.62, 0.02]]) decal('quiltHeart', floorHeart(0.24, 0.003), [x, 0.7205, z])
+  decal('quiltHeart', box(2.065, 0.045, 0.004), [0, 0.53, 0.8875])
   shadowRect(-1.0, 1.0, -1.03, 0.875)
 
   // ---- nightstand + retro radio --------------------------------------------------------------------
@@ -192,6 +365,12 @@ export function describeRosariBedroomParts() {
   add('stem', cylinder(0.008, 0.008, 0.12, 5), [0.42, 0.86, 0.1])
   add('flower', sphere(0.085, 10, 8), [0.42, 0.95, 0.1])
   add('flowerCenter', sphere(0.032, 8, 6), [0.42, 0.95, 0.172])
+  // ribbon box (리본 상자) between the mirror and the vase
+  add('ribbonBox', box(0.17, 0.08, 0.12), [0.18, 0.665, 0.14])
+  add('cream', box(0.18, 0.02, 0.13), [0.18, 0.715, 0.14])
+  add('bow', box(0.03, 0.025, 0.135), [0.18, 0.72, 0.14])
+  add('bow', sphere(1, 8, 6), [0.15, 0.735, 0.14], { r: [0, 0, 0.4], s: [0.035, 0.018, 0.02] })
+  add('bow', sphere(1, 8, 6), [0.21, 0.735, 0.14], { r: [0, 0, -0.4], s: [0.035, 0.018, 0.02] })
   shadowRect(-0.64, 0.64, -0.275, 0.275)
 
   // ---- pouf (front-left corner) --------------------------------------------------------------------
@@ -245,12 +424,8 @@ export function describeRosariBedroomParts() {
   prop = 'window'
   const wz = SHELL.backZ
   at = [F.window.x, F.window.y, 0]
+  // Glass backing only; the live window view (rosariWindowView.js) draws the sky in front of it.
   decal('glassSky', box(1.2, 0.84, 0.02), [0, 0, wz - 0.005])
-  decal('cloud', disc(0.09, 14), [-0.28, 0.16, wz + 0.006])
-  decal('cloud', disc(0.12, 14), [-0.15, 0.2, wz + 0.006])
-  decal('cloud', disc(0.08, 14), [-0.03, 0.15, wz + 0.006])
-  decal('cloud', disc(0.07, 14), [0.3, -0.12, wz + 0.006])
-  decal('cloud', disc(0.09, 14), [0.4, -0.09, wz + 0.006])
   add('windowFrame', box(1.34, 0.07, 0.06), [0, 0.455, wz + 0.025])
   add('windowFrame', box(1.34, 0.07, 0.06), [0, -0.455, wz + 0.025])
   add('windowFrame', box(0.07, 0.98, 0.06), [-0.635, 0, wz + 0.025])
@@ -276,6 +451,8 @@ export function describeRosariBedroomParts() {
   decal('dotPink', disc(0.12, 16), [-0.16, -0.05, wz + 0.0705])
   decal('dotBlue', disc(0.15, 16), [0.12, -0.08, wz + 0.071])
 
+  describeRecordShelf(add, decal, flat, shadowRect, (p, a) => { prop = p; at = a }, records)
+
   return parts
 }
 
@@ -287,19 +464,22 @@ function bakePart(part) {
     new THREE.Vector3(...part.scale),
   )
   geometry.applyMatrix4(matrix)
-  geometry.deleteAttribute('uv')
+  if (part.layer === 'floor') projectFloorUV(geometry)
+  else geometry.deleteAttribute('uv')
   geometry.clearGroups()
   return geometry
 }
 
-function colorize(geometry, hex) {
+function colorize(geometry, hex, ao = null) {
   const color = new THREE.Color(hex)
-  const count = geometry.attributes.position.count
+  const position = geometry.attributes.position
+  const count = position.count
   const array = new Float32Array(count * 3)
   for (let i = 0; i < count; i += 1) {
-    array[i * 3] = color.r
-    array[i * 3 + 1] = color.g
-    array[i * 3 + 2] = color.b
+    const f = ao ? ao(position.getX(i), position.getY(i), position.getZ(i)) : 1
+    array[i * 3] = color.r * f
+    array[i * 3 + 1] = color.g * f
+    array[i * 3 + 2] = color.b * f
   }
   geometry.setAttribute('color', new THREE.BufferAttribute(array, 3))
   return geometry
@@ -316,20 +496,79 @@ export function measureRosariBedroomParts(parts = describeRosariBedroomParts()) 
   })
 }
 
+// World-space plank UVs: one texture tile = ROSARI_FLOOR_TILE units, planks run front-to-back (z).
+export const ROSARI_FLOOR_TILE = 1.3
+function projectFloorUV(geometry) {
+  const position = geometry.attributes.position
+  const uv = new Float32Array(position.count * 2)
+  for (let i = 0; i < position.count; i += 1) {
+    uv[i * 2] = position.getX(i) / ROSARI_FLOOR_TILE
+    uv[i * 2 + 1] = -position.getZ(i) / ROSARI_FLOOR_TILE
+  }
+  geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+}
+
+// Procedural honey-wood planks (no image asset): 4 planks per tile, staggered end joints, grain lines,
+// knots and a slight per-plank tone change. A DataTexture so it builds in any environment.
+export function createRosariWoodFloorTexture(size = 256) {
+  const data = new Uint8Array(size * size * 4)
+  const planks = 4
+  const plankW = size / planks
+  const base = [[247, 214, 168], [243, 207, 160], [249, 219, 175], [241, 204, 157]]
+  const hash = (n) => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v) }
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const plank = Math.floor(x / plankW)
+      const px = x - plank * plankW
+      const joint = Math.floor(hash(plank + 1) * size)
+      const segment = (y - joint + size) % size < size / 2 ? 0 : 1
+      const tone = base[(plank + segment * 2) % base.length]
+      const grain = Math.sin((px * 0.24) + Math.sin(y * 0.045 + plank * 3.1) * 2.4 + hash(plank * 7 + segment) * 6) * 0.5 + 0.5
+      let shade = 1 - grain * 0.045 - hash(x * 0.37 + y * 1.13) * 0.02
+      // knot
+      const kx = plankW * (0.3 + hash(plank * 3 + segment) * 0.4)
+      const ky = ((joint + size / 4 + segment * size / 2) % size)
+      const kd = Math.hypot(px - kx, Math.min(Math.abs(y - ky), size - Math.abs(y - ky)) * 0.55)
+      if (kd < 4) shade -= (4 - kd) * 0.025
+      // seams between planks and at the end joints
+      const sideSeam = px < 1.5 || px > plankW - 1.5
+      const endSeam = Math.min(Math.abs(y - joint), Math.abs(y - (joint + size / 2) % size)) < 1.2
+      if (sideSeam || endSeam) shade = 0.8
+      const i = (y * size + x) * 4
+      data[i] = Math.max(0, Math.min(255, tone[0] * shade))
+      data[i + 1] = Math.max(0, Math.min(255, tone[1] * shade))
+      data[i + 2] = Math.max(0, Math.min(255, tone[2] * shade))
+      data[i + 3] = 255
+    }
+  }
+  const texture = new THREE.DataTexture(data, size, size, THREE.RGBAFormat)
+  texture.wrapS = THREE.RepeatWrapping
+  texture.wrapT = THREE.RepeatWrapping
+  texture.magFilter = THREE.LinearFilter
+  texture.minFilter = THREE.LinearMipmapLinearFilter
+  texture.generateMipmaps = true
+  texture.anisotropy = 4
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.needsUpdate = true
+  return texture
+}
+
 /**
  * Build the bedroom meshes.
  * @param {{ gradientMap: THREE.Texture, hullMaterial: THREE.Material, weldOutlineNormals: (g: THREE.BufferGeometry) => THREE.BufferGeometry }} deps
  */
-export function buildRosariBedroom({ gradientMap, hullMaterial, weldOutlineNormals }) {
-  const parts = describeRosariBedroomParts()
-  const layers = { toon: [], unlit: [], shadow: [] }
+export function buildRosariBedroom({ gradientMap, hullMaterial, weldOutlineNormals, records = null, floorTexture = null, disposeHullMaterial = true }) {
+  const parts = describeRosariBedroomParts(records)
+  const layers = { toon: [], unlit: [], shadow: [], floor: [] }
   const hulls = []
   for (const part of parts) {
     const baked = bakePart(part)
     if (part.outline) {
-      hulls.push(weldOutlineNormals(baked.clone()))
+      const hull = baked.clone()
+      if (hull.attributes.uv) hull.deleteAttribute('uv')
+      hulls.push(weldOutlineNormals(hull))
     }
-    layers[part.layer].push(colorize(baked, C[part.color]))
+    layers[part.layer].push(colorize(baked, C[part.color], part.ao))
     part.geometry.dispose()
   }
   const merge = (list) => {
@@ -343,12 +582,14 @@ export function buildRosariBedroom({ gradientMap, hullMaterial, weldOutlineNorma
     new THREE.MeshToonMaterial({ name: 'rosari_bedroom_toon', vertexColors: true, gradientMap, toneMapped: false }),
     new THREE.MeshBasicMaterial({ name: 'rosari_bedroom_unlit', vertexColors: true, toneMapped: false }),
     new THREE.MeshBasicMaterial({ name: 'rosari_bedroom_shadow', color: '#4a2142', transparent: true, opacity: 0.14, depthWrite: false, toneMapped: false }),
+    new THREE.MeshBasicMaterial({ name: 'rosari_bedroom_floor', vertexColors: true, map: floorTexture, toneMapped: false }),
   ]
   const meshes = [
     new THREE.Mesh(merge(layers.toon), materials[0]),
     new THREE.Mesh(merge(layers.unlit), materials[1]),
     new THREE.Mesh(merge(layers.shadow), materials[2]),
     new THREE.Mesh(merge(hulls), hullMaterial),
+    new THREE.Mesh(merge(layers.floor), materials[3]),
   ]
   meshes[0].name = 'rosari_bedroom_toon'
   meshes[1].name = 'rosari_bedroom_unlit'
@@ -357,6 +598,7 @@ export function buildRosariBedroom({ gradientMap, hullMaterial, weldOutlineNorma
   meshes[3].name = 'rosari_bedroom_outline'
   meshes[3].userData.isOutline = true
   meshes[3].frustumCulled = false
+  meshes[4].name = 'rosari_bedroom_floor'
   for (const mesh of meshes) {
     mesh.matrixAutoUpdate = false
     group.add(mesh)
@@ -364,7 +606,7 @@ export function buildRosariBedroom({ gradientMap, hullMaterial, weldOutlineNorma
   const dispose = () => {
     for (const mesh of meshes) mesh.geometry.dispose()
     for (const material of materials) material.dispose()
-    hullMaterial.dispose()
+    if (disposeHullMaterial) hullMaterial.dispose()
   }
   return { group, parts, hullMaterial, dispose }
 }

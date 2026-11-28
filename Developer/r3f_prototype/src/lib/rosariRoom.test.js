@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   RADIO_INTERACT_MARGIN,
+  ROSARI_BED_SEAT,
+  WINDOW_SKIES,
   ROSARI_MAX_FRAME_DELTA,
   ROSARI_RADIO_POSITION,
   ROSARI_RADIUS,
@@ -12,12 +14,16 @@ import {
   WARDROBE_OPEN_MIN_Z,
   capRosariFrameDelta,
   clampRosariRoomPosition,
+  getRosariNearbyProp,
   getRosariRadioProximity,
   getRosariWardrobeProximity,
   isNearRosariRadio,
   isRosariNearWardrobe,
   isRosariRoomPositionBlocked,
   moveRosariRoomPosition,
+  selectRoomRecords,
+  windowPhaseForHour,
+  windowSceneFor,
 } from './rosariRoom.js'
 import { measureRosariBedroomParts } from './rosariBedroomMesh.js'
 
@@ -32,8 +38,9 @@ const COLLIDER_PROPS = {
   vanity: ['vanity'],
   plush: ['plush'],
   pouf: ['pouf'],
+  shelf: ['shelf'],
 }
-const FLOOR_PROPS = ['wardrobe', 'bed', 'nightstand', 'radio', 'vanity', 'plush', 'pouf']
+const FLOOR_PROPS = ['wardrobe', 'bed', 'nightstand', 'radio', 'vanity', 'plush', 'pouf', 'shelf']
 const parts = measureRosariBedroomParts()
 // Visible footprint pieces: every drawn part of a floor prop that reaches below Rosari's head.
 const footprints = parts
@@ -228,5 +235,55 @@ describe('rosari room radio spot', () => {
     expect(getRosariRadioProximity(end)).toBeLessThanOrEqual(RADIO_INTERACT_MARGIN)
     expect(isNearRosariRadio({ x: 0, z: 0.65 })).toBe(false)
     expect(isNearRosariRadio({ x: -3, z: 2 })).toBe(false)
+  })
+})
+
+describe('rosari room furniture reactions', () => {
+  it('finds the nearest reaction prop only when standing next to it', () => {
+    expect(getRosariNearbyProp({ x: 0, z: 0.65 })).toBe(null)
+    for (const id of ['shelf', 'bed', 'plush', 'vanity']) {
+      const c = collider(id)
+      const end = walkToward({ x: 0, z: 0.65 }, { x: c.x, z: c.z })
+      expect(isRosariRoomPositionBlocked(end), id).toBe(false)
+      expect(getRosariNearbyProp(end), id).toBe(id)
+    }
+  })
+
+  it('stands the record shelf against the back wall under the picture', () => {
+    const shelf = parts.filter((part) => part.prop === 'shelf' && part.layer === 'toon')
+    // the crown is the shelf top; only the little trophy stands rise above it, still under the picture
+    expect(shelf.some((part) => Math.abs(part.bounds.max.y - ROSARI_ROOM_FURNITURE.shelf.top) < 1e-3)).toBe(true)
+    expect(Math.max(...shelf.map((part) => part.bounds.max.y))).toBeLessThan(ROSARI_ROOM_FURNITURE.art.y - 0.33)
+    expect(Math.min(...shelf.map((part) => part.bounds.min.z)) - ROSARI_ROOM_SHELL.backZ).toBeLessThan(0.03)
+    expect(ROSARI_BED_SEAT.z).toBeLessThan(ROSARI_ROOM_FURNITURE.bed.z + ROSARI_ROOM_FURNITURE.bed.depth / 2)
+  })
+})
+
+describe('selectRoomRecords (read only)', () => {
+  it('lists cleared stages, the bosses of stages with a boss defeat, and the best score', () => {
+    const records = { stage1Clears: 3, stage2Clears: 0, stage4Clears: 1, stage1BossDefeats: 2, stage5BossDefeats: 1, stage6BossDefeats: 1, stage7Clears: 9 }
+    expect(selectRoomRecords({ records, bestScore: 1234.9 })).toEqual({ stagesCleared: [1, 4], bossesDefeated: ['B01', 'B10', 'B05'], bestScore: 1234 })
+  })
+  it('is empty for a fresh account or bad input', () => {
+    expect(selectRoomRecords()).toEqual({ stagesCleared: [], bossesDefeated: [], bestScore: 0 })
+    expect(selectRoomRecords({ records: { stage1Clears: Number.NaN, stage2Clears: '3' }, bestScore: -5 })).toEqual({ stagesCleared: [], bossesDefeated: [], bestScore: 0 })
+  })
+})
+
+describe('windowSceneFor (local time + seasons)', () => {
+  it.each([[3, 'night'], [5, 'dawn'], [7, 'day'], [12, 'day'], [16, 'day'], [17, 'evening'], [18, 'evening'], [19, 'night'], [23, 'night']])('hour %s is %s', (hour, phase) => {
+    expect(windowPhaseForHour(hour)).toBe(phase)
+    const scene = windowSceneFor(new Date(2027, 5, 1, hour, 30))
+    expect(scene.phase).toBe(phase)
+    expect(scene.sky).toBe(WINDOW_SKIES[phase])
+    expect(scene.stars).toBe(phase === 'night')
+    expect(scene.sun).toBe(phase === 'day' || phase === 'evening')
+  })
+  it('snows through Feb 20 and shows the Santa sleigh through Dec 25 (local dates)', () => {
+    expect(windowSceneFor(new Date(2026, 11, 25, 23, 59))).toMatchObject({ snow: true, santa: true })
+    expect(windowSceneFor(new Date(2026, 11, 26, 0, 0))).toMatchObject({ snow: true, santa: false })
+    expect(windowSceneFor(new Date(2027, 1, 20, 23, 59))).toMatchObject({ snow: true, santa: false })
+    expect(windowSceneFor(new Date(2027, 1, 21, 0, 0))).toMatchObject({ snow: false, santa: false })
+    expect(windowSceneFor(new Date(Number.NaN))).toMatchObject({ phase: 'day', snow: false, santa: false })
   })
 })
