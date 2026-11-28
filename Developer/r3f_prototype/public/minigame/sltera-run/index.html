@@ -690,6 +690,39 @@ const NIKUO_BIKE = (() => {
   }
   const glowMat = (color, base) => { const m = stencilWrite(new THREE.MeshToonMaterial({ color: new THREE.Color(color).multiplyScalar(base), gradientMap: TOON_GRADIENT, emissive: color, emissiveIntensity: 1 })); m.toneMapped = false; return m; };
 
+  // Terry 11-29 "기어가 상승할때 마다 마후라에서 불을 뿜는 연출": a short cartoon flame out of the muffler tip on every upshift
+  // (fired by SlteraAudio.onUpshift = the same gear decision as the shift sound, also when muted). Tip = the 'exhaustTip' part's
+  // rear end; pitch = the pipe's upward tilt. One merged lathe mesh (blue root, orange shell, yellow core, flat vertex-colour bands)
+  // + one camera-facing spiky burst sprite (the chase cam looks straight down the pipe, so the cone alone reads as a dot from behind)
+  // = 2 draw calls only while burning, hidden when idle. No outline (effects never get one). Built once; per frame only
+  // scale/opacity/sprite rotation change (no allocations).
+  const EXHAUST = { tip: [0, 0.834, -0.992], pitch: 0.26 };
+  const FLAME = { dur: 0.3, len: 0.7, burst: 0.62 };
+  const FLAME_TEX = canvasTex(128, 128, (g) => { // flat cartoon bands: red-orange spikes, orange, yellow, pale core
+    const star = (n, r0, r1, rot, color) => {
+      g.beginPath();
+      for (let i = 0; i < n * 2; i++) { const a = rot + (i * Math.PI) / n, r = (i % 2 ? r1 : r0) * (1 + 0.14 * Math.sin(i * 2.3)); g.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); }
+      g.closePath(); g.fillStyle = color; g.fill();
+    };
+    star(9, 61, 30, 0, '#ff5014'); star(9, 47, 25, 0.35, '#ff961e'); star(7, 31, 17, 0.1, '#ffe45c');
+    g.beginPath(); g.arc(64, 64, 11, 0, Math.PI * 2); g.fillStyle = '#fff6cf'; g.fill();
+  });
+  function flameGeometry() {
+    const c = new THREE.Color();
+    const layer = (pts, segs, colorAt) => {
+      const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), segs);
+      g.rotateX(-Math.PI / 2); // lathe axis +Y → backward (-Z), length 0..1
+      const p = g.attributes.position, col = new Float32Array(p.count * 4);
+      for (let i = 0; i < p.count; i++) { const a = colorAt(-p.getZ(i)); c.toArray(col, i * 4); col[i * 4 + 3] = a; }
+      g.deleteAttribute('normal'); g.deleteAttribute('uv'); g.setAttribute('color', new THREE.BufferAttribute(col, 4)); return g;
+    };
+    return mergeAndDispose([ // draw order = list order: shell, then core on top, then the blue root
+      layer([[0.03, 0], [0.058, 0.1], [0.085, 0.3], [0.078, 0.52], [0.05, 0.76], [0, 1]], 7, (y) => { c.setHex(y < 0.56 ? 0xff7a14 : 0xff3c12); return y < 0.56 ? 0.95 : 0.85; }),
+      layer([[0.022, 0], [0.044, 0.1], [0.054, 0.28], [0.034, 0.48], [0, 0.64]], 7, () => { c.setHex(0xffe45c); return 1; }),
+      layer([[0.034, 0], [0.042, 0.05], [0.032, 0.11], [0, 0.16]], 7, () => { c.setHex(0x4fa6ff); return 0.9; }),
+    ]);
+  }
+
   // outer group (matrix driven by the game loop, like the Sltera) → lean group (rotation.z about the tyre contact line, uniform scale)
   function create(scale = 1) {
     const geo = buildGeometries();
@@ -716,6 +749,26 @@ const NIKUO_BIKE = (() => {
     // nikuoWheelSpin: angle = speed / radius × dt (world radius = radius × scale); +X spin = rolling forward
     g.userData.spinWheels = (v, dt) => { if (!v) return; frontW.rotation.x += v / (FW.radius * scale) * dt; rearW.rotation.x += v / (RW.radius * scale) * dt; };
     g.userData.lean = leanG; // riders sit in here so they lean with the bike
+    // exhaust flame (in the lean group: follows lean, jump and barrel roll with the bike)
+    const flame = new THREE.Group(); flame.position.set(...EXHAUST.tip); flame.rotation.x = EXHAUST.pitch; flame.visible = false; leanG.add(flame);
+    const flameMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, fog: false });
+    const flameMesh = add(flame, flameGeometry(), flameMat, 6);
+    const burstMat = new THREE.SpriteMaterial({ map: FLAME_TEX, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, fog: false });
+    const burst = new THREE.Sprite(burstMat); burst.renderOrder = 7; burst.frustumCulled = false; flame.add(burst);
+    let flameT = -1; // < 0 = idle
+    g.userData.fireExhaust = () => { flameT = 0; flame.visible = true; };
+    g.userData.stepExhaust = (dt) => {
+      if (flameT < 0) return;
+      flameT += dt; const u = flameT / FLAME.dur;
+      if (u >= 1) { flameT = -1; flame.visible = false; return; }
+      const k = u < 0.12 ? u / 0.12 : 1 - ((u - 0.12) / 0.88) ** 2, j = 0.78 + Math.random() * 0.44; // fast pop, ease out, flicker
+      const w = (0.65 + 0.35 * k) * (0.9 + 0.2 * Math.random());
+      flameMesh.scale.set(w, w, FLAME.len * Math.max(0.05, k) * j);
+      flameMat.opacity = Math.min(1, 0.35 + k);
+      const b = FLAME.burst * Math.max(0.05, k) * j;
+      burst.position.z = -0.06 - 0.14 * k; burst.scale.set(b * (0.9 + 0.2 * Math.random()), b * (0.9 + 0.2 * Math.random()), 1);
+      burstMat.rotation = (Math.random() - 0.5) * 0.7; burstMat.opacity = Math.min(1, 0.3 + k);
+    };
     g.userData.setHead(1);
     return g;
   }
@@ -1991,6 +2044,8 @@ const trail = createTrail(); scene.add(trail);
 // ───────────────────────────── audio (optional, muted by default) ─────────────────────────────
 const SA = () => window.SlteraAudio;
 SA()?.setRide?.(RIDE_BIKE ? 'bike' : 'car'); // Terry 11-29: the bike gets its own heavier engine voice; the car keeps the V8
+// Terry 11-29: every upshift (the same gear decision as the shift sound, tracked even while muted) spits fire from the bike's muffler
+if (RIDE_BIKE) SA()?.onUpshift?.(() => car.userData.fireExhaust());
 const MUTE_IDS = ['tMuteBtn', 'oMuteBtn', 'pMuteBtn'];
 function syncMuteLabels() { const on = !!SA()?.isEnabled(); for (const id of MUTE_IDS) $(id).textContent = on ? '소리 켜짐' : '소리 꺼짐'; }
 // Sound is ON by default: the first tap/key (a user gesture) unlocks it unless the player muted it.
@@ -2336,6 +2391,7 @@ window.addEventListener('pointerdown', () => { if (state.mode === 'cine' && cine
 window.addEventListener('keydown', () => { if (state.mode === 'cine' && cine.t > 0.3) cine.skip = true; });
 
 function update(dt) {
+  car.userData.stepExhaust?.(dt); // bike exhaust flame (idle = no-op; the Sltera has none)
   if (state.mode === 'cine') { cineUpdate(dt); return; }
   const st = state; st.now += dt;
   const playing = st.mode === 'play', ending = st.mode === 'ending';

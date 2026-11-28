@@ -1,5 +1,5 @@
 /* Sltera Coast Run - procedural audio (WebAudio only, no files, no CDN).
- * Public: window.SlteraAudio = { init, setEnabled, isEnabled, engine, crash, zombieHit,
+ * Public: window.SlteraAudio = { init, setEnabled, isEnabled, setRide, engine, onUpshift, gear, crash, zombieHit,
  *   zombieDeath, checkpoint, gameOver, jump, land, pickup, skid, pause, resume }  (+ _render/_selftest for testing)
  * Usage: on the sound-toggle click -> SlteraAudio.init(); SlteraAudio.setEnabled(true);
  *        every frame -> SlteraAudio.engine(kmh, throttle01, braking)   (kmh < 0 or null = engine silent)
@@ -31,6 +31,14 @@
     { name: 'gwaa',  f0: 265, f1: 170, dur: 0.38, v0: V.u, v1: V.a, gargle: 0.3, vib: 25 }
   ];
 
+  // THE gear decision (single source): one step per call, upshift past the gear's top, downshift with 8 km/h hysteresis.
+  // st.gear is updated in place; returns +1 (upshift), -1 (downshift) or 0. Used by the live wrapper (sound + visuals) and offline renders.
+  function gearStep(st, gears, v) {
+    var g = st.gear, s = 0;
+    if (g < 6 && v > gears[g]) { g++; s = 1; }
+    else if (g > 1 && v < gears[g - 1] - 8) { g--; s = -1; }
+    st.gear = g; return s;
+  }
   function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
   function rnd(a, b) { return a + Math.random() * (b - a); }
 
@@ -158,17 +166,17 @@
       es.on = true;
     }
 
-    function engine(kmh, throttle, braking, when) {
+    // gb (optional) = the live wrapper's gearbox { gear, shifted } already stepped this frame; without it (offline renders) step es here.
+    function engine(kmh, throttle, braking, when, gb) {
       var t = when != null ? when : ctx.currentTime;
       if (kmh == null || kmh < 0 || !(kmh === kmh)) {
         if (es.on) { engBus.gain.setTargetAtTime(0, t, 0.08); es.on = false; }
         return;
       }
       var thr = clamp(+throttle || 0, 0, 1), v = kmh;
-      var g = es.gear, shifted = 0, fOld = es.rpm / P.div, GT = P.gears;
-      if (g < 6 && v > GT[g]) { g++; shifted = 1; }
-      else if (g > 1 && v < GT[g - 1] - 8) { g--; shifted = -1; }
-      es.gear = g;
+      var fOld = es.rpm / P.div, GT = P.gears, shifted;
+      if (gb) { es.gear = gb.gear; shifted = gb.shifted; } else shifted = gearStep(es, GT, v);
+      var g = es.gear;
       if (shifted) shiftEvent(t, shifted > 0, thr, fOld);
       if (es.thr > 0.5 && thr < 0.2 && es.rpm > 2500 && t - es.lastCrackle > (bike ? 1.2 : 0.8)) {     // lift-off burble (bike: sparser)
         es.lastCrackle = t; crackle(t, (bike ? 2 : 4) + Math.floor(Math.random() * (bike ? 3 : 4)), 0.6 + 0.4 * (es.rpm / P.limit));
@@ -349,6 +357,9 @@
   // ---------- public live wrapper ----------
   var rig = null, enabled = false, suspendTimer = 0;
   function ready() { return rig && enabled && rig.ctx.state === 'running'; }
+  // live gearbox: stepped on every engine() call even while muted / before the first touch, so the shift visuals
+  // (bike exhaust flame) never depend on audio playing; the sound rig consumes the same decision (no second gear model).
+  var gbox = { gear: 1, shifted: 0 }, upshiftFns = [];
 
   var API = {
     init: function () {
@@ -369,8 +380,18 @@
     },
     isEnabled: function () { return enabled; },
     // 'bike' = Nikuo's bike engine voice, anything else = the Sltera car (default). Call once at load (before or after init).
-    setRide: function (kind) { rideKind = kind === 'bike' ? 'bike' : 'car'; if (rig) rig.setVoice(rideKind); },
-    engine: function (kmh, throttle01, braking) { if (ready()) rig.engine(kmh, throttle01, braking); },
+    setRide: function (kind) { rideKind = kind === 'bike' ? 'bike' : 'car'; gbox.gear = 1; gbox.shifted = 0; if (rig) rig.setVoice(rideKind); },
+    engine: function (kmh, throttle01, braking) {
+      gbox.shifted = 0;
+      if (kmh != null && kmh >= 0 && kmh === kmh) {
+        gbox.shifted = gearStep(gbox, (rideKind === 'bike' ? BIKE : CAR).gears, kmh);
+        if (gbox.shifted > 0) for (var i = 0; i < upshiftFns.length; i++) upshiftFns[i](gbox.gear);
+      }
+      if (ready()) rig.engine(kmh, throttle01, braking, null, gbox);
+    },
+    // fn(newGear) runs on every upshift, in the same engine() call that schedules the shift sound (also when muted)
+    onUpshift: function (fn) { if (typeof fn === 'function') upshiftFns.push(fn); },
+    gear: function () { return gbox.gear; },
     crash: function (intensity01) { if (ready()) rig.crash(intensity01); },
     zombieHit: function (combo) { if (ready()) rig.zombieHit(combo); },
     zombieDeath: function () { if (ready()) rig.zombieDeath(); },
