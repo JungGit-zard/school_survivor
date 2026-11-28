@@ -162,7 +162,7 @@
 <div class="overlay" id="titleScreen">
   <div class="card">
     <h1>Sltera Coast Run</h1>
-    <p>슬테라로 달려라. 차를 피하고 좀비는 날려버리자. 체크포인트를 지나면 시간과 연료가 늘어난다.</p>
+    <p id="introText">슬테라로 달려라. 차를 피하고 좀비는 날려버리자. 체크포인트를 지나면 시간과 연료가 늘어난다.</p>
     <p>필살기: 점프해서 옆으로 한 바퀴! (남은 연료의 1/5 소모)</p>
     <p class="small" style="opacity:.75;white-space:normal">폰: 한 손 엄지로 — 좌우로 밀어 조향 · 위로 튕겨 필살 · 아래로 당겨 브레이크<br>PC: ← → / A D 조향 · ↓ / S 브레이크 · Space 점프 · Esc 일시정지</p>
     <div class="pbtns"><button class="btn2" id="tMuteBtn" type="button">소리 꺼짐</button></div>
@@ -180,14 +180,14 @@
       <span>체크포인트</span><b id="oCp">0</b>
       <span>최고 콤보</span><b id="oCombo">0</b>
     </div>
-    <div class="pbtns"><button class="btn2 noEmbed" hidden id="stageSelBtn" type="button">스테이지 선택</button><button class="btn2 noEmbed" id="restartBtn" type="button">다시 시작</button><button class="btn2" id="oMuteBtn" type="button">소리 꺼짐</button></div>
+    <div class="pbtns"><button class="btn2 noEmbed" id="stageSelBtn" hidden type="button">스테이지 선택</button><button class="btn2 noEmbed" id="restartBtn" type="button">다시 시작</button><button class="btn2" id="oMuteBtn" type="button">소리 꺼짐</button></div>
     <button class="btn embedOnly" id="exitBtn" type="button">학교로 돌아가기</button>
     <button class="btn noEmbed" hidden id="overOkBtn" type="button">스테이지 선택으로</button>
   </div>
 </div>
 <div class="overlay" id="pauseScreen" hidden>
   <div class="card"><h2>일시정지</h2>
-    <div class="pbtns"><button class="btn2 noEmbed" id="pRestartBtn" type="button">다시 시작</button><button class="btn2 noEmbed" hidden id="pStageBtn" type="button">스테이지 선택</button><button class="btn2 embedOnly" id="pExitBtn" type="button">학교로 돌아가기</button><button class="btn2" id="pMuteBtn" type="button">소리 꺼짐</button></div>
+    <div class="pbtns"><button class="btn2 noEmbed" id="pRestartBtn" type="button">다시 시작</button><button class="btn2 noEmbed" id="pStageBtn" hidden type="button">스테이지 선택</button><button class="btn2 embedOnly" id="pExitBtn" type="button">학교로 돌아가기</button><button class="btn2" id="pMuteBtn" type="button">소리 꺼짐</button></div>
     <button class="btn" id="resumeBtn" type="button">계속</button>
   </div>
 </div>
@@ -524,6 +524,199 @@ function createSltera() {
   g.userData.setHead(1);
   return g;
 }
+
+// ───────────────────────────── Nikuo's bike (port of NikuoBike.jsx @ 6e928dc0, Terry 11-28 "아주좋다") ─────────────────────────────
+// Terry 11-28 "슬테라 게임에 오토바이 적용해": the ride is Nikuo's CBR-style white/red/blue supersport, Rosari on the pillion.
+// Same conventions as the Sltera port: +Z forward, +X left, +Y up, origin on the ground; toon ramp + inverted-hull outline.
+// Visual only — every hit/kill/pickup test in update() works on state.d/state.x with fixed numbers, never on this mesh.
+const NIKUO_BIKE = (() => {
+  const C = {
+    white: 0xf2f3f6, red: 0xd2202e, blue: 0x1f3f9e, seat: 0x1a1a1f, frame: 0x26282e, glass: 0x2a3644, tire: 0x17171a, rim: 0x1f2126,
+    spoke: 0xd2202e, hub: 0xb9bec6, disc: 0xa9aeb6, gold: 0xd4a63a, forkLower: 0x202226, pipe: 0x9aa0a8, pipeTip: 0x141418,
+    skin: SC.skin, coat: SC.coat, band: SC.band, hair: SC.hair, shades: SC.shades, lens: SC.lens, glint: SC.glint, pants: 0x1b1c22, boot: 0x0e0e12,
+    headlight: 0xeaf4ff, tailLight: 0xff2a2a,
+  };
+  const FW = { z: 0.72, radius: 0.31, width: 0.13 }, RW = { z: -0.7, radius: 0.32, width: 0.19 };
+  const PROFILE = [
+    [0.88, 0.8], [0.8, 0.9], [0.64, 0.99], [0.5, 0.97], [0.4, 0.94], [0.3, 0.98], [0.16, 1.07], [-0.06, 1.03],
+    [-0.22, 0.92], [-0.48, 0.88], [-0.62, 0.93], [-0.86, 1.04], [-1.02, 1.04], [-0.98, 0.96], [-0.74, 0.84],
+    [-0.4, 0.72], [-0.2, 0.48], [-0.1, 0.28], [0.18, 0.22], [0.34, 0.3], [0.4, 0.52], [0.58, 0.7], [0.76, 0.72],
+  ];
+  const BEVEL = 0.03, LIVERY_LIFT = 0.008, BASE_WIDTH = 0.44, OUT_T = 0.022;
+  const LIVERY = [
+    ['red', [[0.85, 0.85], [0.8, 0.9], [0.64, 0.99], [0.5, 0.97], [0.4, 0.94], [0.3, 0.98], [0.16, 1.07],
+      [-0.06, 1.03], [-0.15, 0.96], [-0.04, 0.94], [0.16, 0.97], [0.34, 0.88], [0.62, 0.89], [0.8, 0.84]]],
+    ['red', [[-0.62, 0.93], [-0.86, 1.04], [-1.02, 1.04], [-1.0, 0.99], [-0.86, 0.97], [-0.66, 0.89]]],
+    ['blue', [[0.36, 0.44], [0.54, 0.68], [0.74, 0.75], [0.72, 0.79], [0.4, 0.81], [0.06, 0.79], [0.0, 0.72],
+      [0.02, 0.46], [0.08, 0.38], [0.22, 0.36]]],
+    ['seat', [[-0.22, 0.92], [-0.48, 0.88], [-0.62, 0.93], [-0.6, 0.86], [-0.46, 0.83], [-0.24, 0.87]]],
+    ['frame', [[-0.1, 0.3], [-0.2, 0.48], [-0.4, 0.72], [-0.58, 0.81], [-0.3, 0.82], [-0.1, 0.74], [-0.04, 0.36]]],
+  ];
+  const lerp = (a, b, t) => a + (b - a) * Math.min(1, Math.max(0, t));
+  function halfWidth(y, z) {
+    let w;
+    if (z >= 0.6) w = lerp(0.2, 0.09, (z - 0.6) / 0.31);
+    else if (z >= -0.1) w = 0.21;
+    else if (z >= -0.6) w = lerp(0.21, 0.16, (-0.1 - z) / 0.5);
+    else w = lerp(0.16, 0.075, (-0.6 - z) / 0.45);
+    const belly = y < 0.42 ? 0.72 + 0.28 * smooth01((y - 0.19) / 0.23) : 1;
+    const tumble = 1 - 0.3 * smooth01((y - 0.88) / 0.2);
+    return w * belly * tumble;
+  }
+  function profileSolid(points, hwFn, bevel = BEVEL) {
+    const shape = new THREE.Shape(); shape.moveTo(points[0][0], points[0][1]);
+    for (let i = 1; i < points.length; i++) shape.lineTo(points[i][0], points[i][1]);
+    shape.closePath();
+    const depth = BASE_WIDTH - bevel * 2;
+    const g = new THREE.ExtrudeGeometry(shape, { depth, steps: 1, curveSegments: 6, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2 });
+    g.rotateY(-Math.PI / 2); g.translate(depth / 2, 0, 0);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const hw = typeof hwFn === 'function' ? hwFn(p.getY(i), p.getZ(i)) : hwFn; p.setX(i, p.getX(i) * (hw / (BASE_WIDTH / 2))); }
+    const w = weld(g); g.dispose(); return w;
+  }
+  function inflate(geometry, d) {
+    const p = geometry.attributes.position, n = geometry.attributes.normal;
+    for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + n.getX(i) * d, p.getY(i) + n.getY(i) * d, p.getZ(i) + n.getZ(i) * d);
+    return geometry;
+  }
+  const UP = new THREE.Vector3(0, 1, 0);
+  function seg(key, shape, from, to, dims, colorKey, outlined = true) {
+    const a = new THREE.Vector3(...from), b = new THREE.Vector3(...to);
+    const dir = b.clone().sub(a); const len = dir.length();
+    const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, dir.normalize()));
+    const c = a.add(b).multiplyScalar(0.5);
+    let size;
+    if (shape === 'capsule') size = [dims[0], len, 1, 6];
+    else if (shape === 'cyl') size = [dims[0], dims[1] ?? dims[0], len, dims[2] ?? 8];
+    else if (shape === 'box') size = [dims[0], len, dims[1]];
+    else size = [dims[0], len / 2 + (dims[2] ?? 0), dims[1], dims[3] ?? 1];
+    return [key, shape, size, [c.x, c.y, c.z], [e.x, e.y, e.z], colorKey, outlined];
+  }
+  const mirrorX = ([x, y, z]) => [-x, y, z];
+  const pair = (key, shape, from, to, dims, colorKey, outlined) => [seg(key + 'R', shape, from, to, dims, colorKey, outlined), seg(key + 'L', shape, mirrorX(from), mirrorX(to), dims, colorKey, outlined)];
+  const pairPart = ([key, shape, size, [x, y, z], [rx, ry, rz], colorKey, outlined]) => [[key + 'R', shape, size, [x, y, z], [rx, ry, rz], colorKey, outlined], [key + 'L', shape, size, [-x, y, z], [rx, -ry, -rz], colorKey, outlined]];
+  const FORK_X = 0.135, FORK_TOP = [FORK_X, 0.97, 0.47];
+  const forkAt = (t) => [FORK_X, lerp(0.31, FORK_TOP[1], t), lerp(FW.z, FORK_TOP[2], t)];
+  const PARTS = [
+    ['windscreen', 'box', [0.26, 0.24, 0.018], [0, 1.065, 0.585], [-0.78, 0, 0], 'glass', true],
+    ['ramAir', 'box', [0.075, 0.045, 0.03], [0, 0.79, 0.905], [-0.3, 0, 0], 'frame', false],
+    ...pair('forkLower', 'cyl', [FORK_X, 0.31, FW.z], forkAt(0.42), [0.04, 0.04, 8], 'forkLower', true),
+    ...pair('forkUpper', 'cyl', forkAt(0.36), FORK_TOP, [0.047, 0.047, 8], 'gold', true),
+    ['topClamp', 'box', [0.32, 0.035, 0.09], [0, 0.975, 0.47], [-0.36, 0, 0], 'frame', false],
+    ...pair('clipOn', 'cyl', [FORK_X, 0.965, 0.45], [0.3, 0.975, 0.4], [0.017, 0.017, 6], 'frame', false),
+    ...pair('grip', 'cyl', [0.22, 0.975, 0.42], [0.315, 0.98, 0.395], [0.028, 0.028, 8], 'seat', true),
+    ...pairPart(['caliperFront', 'box', [0.04, 0.11, 0.055], [0.083, 0.46, 0.6], [0.65, 0, 0], 'gold', false]),
+    ...pairPart(['mirror', 'ellip', [0.065, 0.032, 0.04, 1], [0.25, 1.035, 0.57], [0, 0.25, 0], 'white', true]),
+    ...pair('mirrorStalk', 'cyl', [0.17, 0.98, 0.58], [0.23, 1.03, 0.57], [0.012, 0.012, 5], 'frame', false),
+    seg('swingarm', 'box', [0.15, 0.5, -0.16], [0.15, RW.radius, RW.z], [0.055, 0.11], 'frame', true),
+    ['rearHubNut', 'cyl', [0.055, 0.055, 0.04, 8], [0.19, RW.radius, RW.z], [0, 0, Math.PI / 2], 'gold', false],
+    ['caliperRear', 'box', [0.035, 0.09, 0.05], [-0.105, 0.2, -0.56], [-0.6, 0, 0], 'gold', false],
+    seg('exhaust', 'cyl', [0, 0.76, -0.74], [0, 0.83, -0.97], [0.052, 0.048, 10], 'pipe', true),
+    seg('exhaustTip', 'cyl', [0, 0.827, -0.962], [0, 0.834, -0.99], [0.036, 0.036, 10], 'pipeTip', false),
+    ...pair('peg', 'cyl', [0.11, 0.44, -0.13], [0.25, 0.44, -0.13], [0.016, 0.016, 6], 'frame', false),
+  ];
+  const FENDER = { radiusIn: 0.335, radiusOut: 0.365, from: 0.55, to: 1.95, halfWidth: 0.07 };
+  // rider: the Sltera driver's head bundle as is (same 1.5× Nikuo), body re-posed in a tuck
+  const RIDER_POSE_ONLY_KEYS = new Set(['coatBody', 'armWheel', 'handWheel', 'armSillUpper', 'armSillFore', 'handSill']);
+  const HEAD = { pivot: DRIVER_BASE_PARTS.find((p) => p[0] === 'head')[3], scale: DRIVER_SCALE, position: [0, 1.37, 0.2], pitch: 0 };
+  const headMatrix = () => new THREE.Matrix4().makeTranslation(...HEAD.position).multiply(new THREE.Matrix4().makeRotationX(HEAD.pitch))
+    .multiply(new THREE.Matrix4().makeScale(HEAD.scale, HEAD.scale, HEAD.scale)).multiply(new THREE.Matrix4().makeTranslation(-HEAD.pivot[0], -HEAD.pivot[1], -HEAD.pivot[2]));
+  const J = { hip: [0.11, 0.98, -0.34], knee: [0.235, 0.8, 0.03], ankle: [0.215, 0.53, -0.16], shoulder: [0.17, 1.22, 0.07], elbow: [0.29, 1.08, 0.22], hand: [0.27, 0.985, 0.41], neck: [0, 1.25, 0.15], pelvis: [0, 0.98, -0.36] };
+  const RIDER_BODY = [
+    seg('coatTorso', 'ellip', J.pelvis, J.neck, [0.2, 0.15, 0.03, 1], 'coat', true),
+    ['hips', 'ellip', [0.16, 0.1, 0.14, 1], [0, 0.97, -0.37], [0, 0, 0], 'pants', true],
+    ...pair('upperArm', 'capsule', J.shoulder, J.elbow, [0.062], 'coat', true),
+    ...pair('foreArm', 'capsule', J.elbow, J.hand, [0.056], 'coat', true),
+    ...pairPart(['hand', 'ball', [0.054, 0], J.hand, [0, 0, 0], 'skin', true]),
+    ...pair('thigh', 'capsule', J.hip, J.knee, [0.072], 'pants', true),
+    ...pair('shin', 'capsule', J.knee, J.ankle, [0.062], 'pants', true),
+    ...pairPart(['boot', 'box', [0.1, 0.085, 0.2], [0.215, 0.475, -0.12], [0.12, 0, 0], 'boot', true]),
+  ];
+  const GLOW = [
+    ...pairPart(['headlight', 'box', [0.12, 0.024, 0.05], [0.06, 0.85, 0.845], [-0.55, 0.45, -0.34], 'headlight', 'head']),
+    ['tailLight', 'box', [0.1, 0.03, 0.03], [0, 1.0, -1.04], [0, 0, 0], 'tailLight', 'tail'],
+  ];
+  const TAIL = new THREE.Vector3(0, 1.0, -1.04); // NIKUO_BIKE_TAIL_LIGHT.position (lean-group local)
+  const TRAIL_HW = 0.085; // NIKUO_BIKE_TAIL_LIGHT.trailHalfWidth: one narrow red streak (the Sltera bar is 0.59)
+  // NIKUO_BIKE_LEAN / nikuoBikeLean: tan(lean) = speed × yawRate / g, capped; yawRate + = turning toward local +X (left)
+  const lean = (speed, yawRate) => { const a = Math.atan((speed * yawRate) / 9.8); return -Math.max(-0.6, Math.min(0.6, a)); };
+
+  function annulusDisc(rOut, rIn, thickness, segments = 14) {
+    const t = thickness / 2;
+    const g = new THREE.LatheGeometry([new THREE.Vector2(rIn, -t), new THREE.Vector2(rOut, -t), new THREE.Vector2(rOut, t), new THREE.Vector2(rIn, t), new THREE.Vector2(rIn, -t)], segments);
+    g.rotateZ(Math.PI / 2); return g;
+  }
+  function buildWheel({ radius, width }, discXs, discOut, discIn) {
+    const pieces = [], hulls = [];
+    const tire = new THREE.TorusGeometry(radius - width / 2, width / 2, 6, 18); tire.rotateY(Math.PI / 2);
+    hulls.push(buildHull(tire, OUT_T)); pieces.push(withColor(tire, C.tire));
+    const rimR = radius - width * 0.92, rimW = width * 0.7;
+    pieces.push(withColor(placed(new THREE.CylinderGeometry(rimR, rimR, rimW, 14), [0, 0, 0], [0, 0, Math.PI / 2]), C.rim));
+    for (let i = 0; i < 5; i++) {
+      const len = rimR * 0.95; const spoke = new THREE.BoxGeometry(rimW + 0.02, len, 0.045);
+      spoke.translate(0, len / 2, 0); spoke.rotateX((i / 5) * Math.PI * 2); pieces.push(withColor(spoke, C.spoke));
+    }
+    pieces.push(withColor(placed(new THREE.CylinderGeometry(0.05, 0.05, rimW + 0.05, 8), [0, 0, 0], [0, 0, Math.PI / 2]), C.hub));
+    for (const x of discXs) { const disc = annulusDisc(discOut, discIn, 0.012); disc.translate(x, 0, 0); pieces.push(withColor(disc, C.disc)); }
+    return { mesh: mergeAndDispose(pieces), hull: mergeAndDispose(hulls) };
+  }
+  function buildMudguard() {
+    const { radiusIn, radiusOut, from, to, halfWidth: hw } = FENDER; const pts = [], n = 8;
+    for (let i = 0; i <= n; i++) { const a = lerp(from, to, i / n); pts.push([FW.z + Math.cos(a) * radiusOut, FW.radius + Math.sin(a) * radiusOut]); }
+    for (let i = n; i >= 0; i--) { const a = lerp(from, to, i / n); pts.push([FW.z + Math.cos(a) * radiusIn, FW.radius + Math.sin(a) * radiusIn]); }
+    return profileSolid(pts, hw, 0.008);
+  }
+  function buildGeometries() {
+    const pieces = [], hulls = [];
+    const push = (geometry, colorKey, outlined, t = OUT_T) => { if (outlined) hulls.push(buildHull(geometry, t)); pieces.push(withColor(geometry, C[colorKey])); };
+    push(profileSolid(PROFILE, halfWidth), 'white', true);
+    for (const [colorKey, poly] of LIVERY) push(inflate(profileSolid(poly, halfWidth), LIVERY_LIFT), colorKey, false);
+    push(buildMudguard(), 'red', true);
+    for (const [, shape, size, position, rotation, colorKey, outlined] of PARTS) push(placed(partGeometry(shape, size), position, rotation), colorKey, outlined);
+    const hm = headMatrix();
+    for (const [key, shape, size, position, rotation, colorKey, outlined] of DRIVER_BASE_PARTS) {
+      if (RIDER_POSE_ONLY_KEYS.has(key)) continue;
+      const g = placed(partGeometry(shape, size), position, rotation).applyMatrix4(hm);
+      if (outlined) hulls.push(buildHull(g, DRIVER_OUT_T)); pieces.push(withColor(g, SC[colorKey]));
+    }
+    for (const [, shape, size, position, rotation, colorKey, outlined] of RIDER_BODY) push(placed(partGeometry(shape, size), position, rotation), colorKey, outlined, DRIVER_OUT_T);
+    const front = buildWheel(FW, [0.075, -0.075], 0.205, 0.155), rear = buildWheel(RW, [-0.098], 0.165, 0.125);
+    const glowGeo = (list) => { const g = mergeAndDispose(list.map(([, , size, position, rotation]) => positionsOnly(placed(new THREE.BoxGeometry(...size), position, rotation)))); g.computeVertexNormals(); return g; };
+    return { body: mergeAndDispose(pieces), bodyHull: mergeAndDispose(hulls), front, rear, head: glowGeo(GLOW.filter((p) => p[6] === 'head')), tail: glowGeo(GLOW.filter((p) => p[6] === 'tail')) };
+  }
+  const glowMat = (color, base) => { const m = stencilWrite(new THREE.MeshToonMaterial({ color: new THREE.Color(color).multiplyScalar(base), gradientMap: TOON_GRADIENT, emissive: color, emissiveIntensity: 1 })); m.toneMapped = false; return m; };
+
+  // outer group (matrix driven by the game loop, like the Sltera) → lean group (rotation.z about the tyre contact line, uniform scale)
+  function create(scale = 1) {
+    const geo = buildGeometries();
+    const mats = { body: toonMat({ color: 0xffffff, emissive: 0x08080a, emissiveIntensity: 0.06, vertexColors: true }), head: glowMat(C.headlight, 0.6), tail: glowMat(C.tailLight, 0.3) };
+    const g = new THREE.Group(); g.matrixAutoUpdate = false;
+    const leanG = new THREE.Group(); leanG.name = 'nikuoBikeLean'; leanG.scale.setScalar(scale); leanG.updateMatrix(); g.add(leanG);
+    const add = (parent, geom, mat, order) => { const m = new THREE.Mesh(geom, mat); m.renderOrder = order; m.frustumCulled = false; parent.add(m); return m; };
+    add(leanG, geo.body, mats.body, 2); add(leanG, geo.bodyHull, OUTLINE, 1); add(leanG, geo.head, mats.head, 2); add(leanG, geo.tail, mats.tail, 2);
+    const wheel = (w, W) => { const wg = new THREE.Group(); wg.position.set(0, W.radius, W.z); add(wg, w.mesh, mats.body, 2); add(wg, w.hull, OUTLINE, 1); leanG.add(wg); return wg; };
+    const frontW = wheel(geo.front, FW), rearW = wheel(geo.rear, RW);
+    const halo = new THREE.SpriteMaterial({ map: HALO_TEX, color: 0xfff4d6, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false });
+    const tailHalo = new THREE.SpriteMaterial({ map: HALO_TEX, color: 0xff2a2a, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false });
+    for (const [, , , [x, y, z], , , kind] of GLOW) {
+      const s = new THREE.Sprite(kind === 'head' ? halo : tailHalo); s.renderOrder = 5; leanG.add(s);
+      if (kind === 'head') { s.position.set(x, y, z + 0.05); s.scale.setScalar(0.34); } else { s.position.set(x, y, z - 0.04); s.scale.set(0.34, 0.16, 1); }
+    }
+    // headlight pool on the road ahead + faint red spill behind (stay flat on the ground: outer group, not the lean group)
+    const beam = additive(BEAM_TEX, 0xfff4d6, 0.3), spill = additive(BEAM_TEX, 0xff2a2a, 0.26);
+    add(g, beamGeometry(0.88 * scale, 1, 2.2, 0.12, 0.85, 0.02), beam, 4);
+    add(g, beamGeometry(-1.04 * scale - 0.05, -1, 0.8, 0.12, 0.42, 0.022), spill, 4);
+    g.userData.setTail = (k) => { mats.tail.emissiveIntensity = 0.8 * k; tailHalo.opacity = Math.min(1, 0.5 * k); spill.opacity = 0.26 * k; };
+    g.userData.setHead = (k) => { mats.head.emissiveIntensity = k; halo.opacity = 0.55 * k; beam.opacity = 0.3 * k; };
+    g.userData.setLean = (rad) => { if (leanG.rotation.z !== rad) { leanG.rotation.z = rad; leanG.updateMatrix(); } };
+    // nikuoWheelSpin: angle = speed / radius × dt (world radius = radius × scale); +X spin = rolling forward
+    g.userData.spinWheels = (v, dt) => { if (!v) return; frontW.rotation.x += v / (FW.radius * scale) * dt; rearW.rotation.x += v / (RW.radius * scale) * dt; };
+    g.userData.lean = leanG; // riders sit in here so they lean with the bike
+    g.userData.setHead(1);
+    return g;
+  }
+  return { create, FW, RW, TAIL, TRAIL_HW, lean };
+})();
 
 // ───────────────────────────── tail-light trail (port of SlteraTailTrail.jsx) ─────────────────────────────
 const TRAIL = { maxPoints: 64, lifeSec: 0.42, holdFrac: 0.45, peakOpacity: 0.5, minStep: 0.06 };
@@ -1678,9 +1871,29 @@ const cans = Array.from({ length: CAN_MAX }, () => ({ active: false, d: 0, x: 0 
 function spawnCan(d, x) { const c = cans.find((q) => !q.active); if (!c) return; c.active = true; c.d = d; c.x = x ?? LANES[(Math.random() * 3) | 0]; }
 
 // ───────────────────────────── player ─────────────────────────────
-const car = createSltera(); scene.add(car);
-// Rosari rides shotgun next to Nikuo: the game's own Rosari GLB (embedded below), seated pose, toon + outline.
-const ROSARI = { scale: 0.304, pos: [-0.22, 0.43, -0.47], outline: 0.06 };
+// Terry 11-28: the ride is Nikuo's bike by default; ?ride=car brings back the Sltera (kept intact for a quick revert).
+const RIDE_BIKE = new URLSearchParams(location.search).get('ride') !== 'car';
+const BIKE_SCALE = 1.15; // uniform: same shapes/proportions as NikuoBike.jsx, a touch bigger so it reads in the chase cam
+const car = RIDE_BIKE ? NIKUO_BIKE.create(BIKE_SCALE) : createSltera(); scene.add(car);
+// per-ride visual hooks (gameplay numbers never come from here)
+const RIDE = RIDE_BIKE
+  ? { tail: NIKUO_BIKE.TAIL, trailHW: NIKUO_BIKE.TRAIL_HW * BIKE_SCALE, blob: [0.9 * BIKE_SCALE, 2.5 * BIKE_SCALE], roll: 0,
+      skid: [[0, NIKUO_BIKE.RW.z * BIKE_SCALE]], smoke: [[0, 0.25, NIKUO_BIKE.RW.z * BIKE_SCALE]] }
+  : { tail: TAIL_BAR_POS, trailHW: 0.59, blob: [2.3, 4.4], roll: 0.04, skid: [[0.66, -1.08], [-0.66, -1.08]], smoke: [[0.7, 0.3, -1.1], [-0.7, 0.3, -1.1]] };
+let rideLean = 0;
+// tail-light world position (+ the bike's lean) and the ribbon's flat side axis → trail sample
+function sampleTrail(active, now) {
+  tailWorld.copy(RIDE.tail); if (car.userData.lean) tailWorld.applyMatrix4(car.userData.lean.matrix); tailWorld.applyMatrix4(car.matrix);
+  tailRight.set(-1, 0, 0).transformDirection(car.matrix).negate();
+  trail.userData.sample(tailWorld, tailRight, RIDE.trailHW, active, now);
+}
+// Rosari: the game's own Rosari GLB (embedded below), toon + outline. Car: shotgun next to Nikuo. Bike: pillion on the tail hump
+// behind him (bike-local, inside the lean group so she leans with the bike), straddling, hands at his waist.
+const ROSARI = RIDE_BIKE ? { scale: 0.304, pos: [0, 0.69, -0.6], outline: 0.06 } : { scale: 0.304, pos: [-0.22, 0.43, -0.47], outline: 0.06 };
+// seated pose offsets on the rig joints (car = the original shotgun pose, unchanged)
+const SEAT_POSE = RIDE_BIKE
+  ? { hip: -1.25, spread: 0.7, knee: 1.5, shL: [-0.5, 0, 0.3], shR: [-0.5, 0, -0.3], elbow: -0.15, torso: 0.45, neck: [-0.25, 0.22, 0] }
+  : { hip: -1.5, spread: 0, knee: 1.45, shL: [-0.55, 0, 0.12], shR: [-0.35, 0, -0.08], elbow: 0, torso: 0, neck: [0.05, -0.12, 0] };
 function seatRosari() {
   try {
     const bin = Uint8Array.from(atob(ROSARI_GLB_B64), (c) => c.charCodeAt(0));
@@ -1698,22 +1911,25 @@ function seatRosari() {
         if (o.geometry.index) { const h = new THREE.Mesh(buildHull(o.geometry, ROSARI.outline), OUTLINE); h.renderOrder = 1; h.frustumCulled = false; o.add(h); }
       }
       root.scale.setScalar(ROSARI.scale); root.position.set(...ROSARI.pos); root.name = 'rosariPassenger';
-      car.add(root);
+      (car.userData.lean || car).add(root);
     }, (err) => console.warn('Rosari model failed to load', err));
   } catch (err) { console.warn('Rosari model failed to load', err); }
 }
 let rosariRig = null;
-const ROSARI_JOINTS = ['left_hip_pivot', 'right_hip_pivot', 'left_knee_pivot', 'right_knee_pivot', 'left_shoulder_pivot', 'right_shoulder_pivot', 'head_neck_pivot'];
-// seat 1 = seated in the car, 0 = standing; walk = stride phase; wave = right arm raised (0..1)
+const ROSARI_JOINTS = ['left_hip_pivot', 'right_hip_pivot', 'left_knee_pivot', 'right_knee_pivot', 'left_shoulder_pivot', 'right_shoulder_pivot', 'head_neck_pivot',
+  'left_elbow_pivot', 'right_elbow_pivot', 'torso_spine_pivot'];
+// seat 1 = seated (car seat / bike pillion), 0 = standing; walk = stride phase; wave = right arm raised (0..1)
 function poseRosari(seat, walk = 0, wave = 0, time = 0) {
   const r = rosariRig; if (!r) return;
   const set = (n, x, y, z) => { const o = r.p[n], b = r.base[n]; if (o) o.rotation.set(b.x + x, b.y + y, b.z + z); };
-  const sw = Math.sin(walk) * 0.45 * (1 - seat);
-  set('left_hip_pivot', -1.5 * seat + sw, 0, 0); set('right_hip_pivot', -1.5 * seat - sw, 0, 0);
-  set('left_knee_pivot', 1.45 * seat + Math.max(0, -sw) * 0.7, 0, 0); set('right_knee_pivot', 1.45 * seat + Math.max(0, sw) * 0.7, 0, 0);
-  set('left_shoulder_pivot', -0.55 * seat - sw * 0.6, 0, 0.12 * seat);
-  set('right_shoulder_pivot', -0.35 * seat + sw * 0.6, 0, -0.08 * seat + wave * (2.5 + Math.sin(time * 14) * 0.25));
-  set('head_neck_pivot', 0.05 * seat - wave * 0.12, -0.12 * seat, 0);
+  const P = SEAT_POSE, sw = Math.sin(walk) * 0.45 * (1 - seat), wv = Math.min(1, wave);
+  set('left_hip_pivot', P.hip * seat + sw, 0, -P.spread * seat); set('right_hip_pivot', P.hip * seat - sw, 0, P.spread * seat);
+  set('left_knee_pivot', P.knee * seat + Math.max(0, -sw) * 0.7, 0, 0); set('right_knee_pivot', P.knee * seat + Math.max(0, sw) * 0.7, 0, 0);
+  set('left_shoulder_pivot', P.shL[0] * seat - sw * 0.6, 0, P.shL[2] * seat);
+  set('right_shoulder_pivot', P.shR[0] * seat + sw * 0.6, 0, P.shR[2] * seat + wave * (2.5 + Math.sin(time * 14) * 0.25));
+  set('left_elbow_pivot', P.elbow * seat, 0, 0); set('right_elbow_pivot', P.elbow * seat * (1 - wv), 0, 0);
+  set('torso_spine_pivot', P.torso * seat, 0, 0);
+  set('head_neck_pivot', P.neck[0] * seat - wave * 0.12, P.neck[1] * seat, 0);
 }
 function resetRosari() { if (!rosariRig) return; rosariRig.root.position.set(...ROSARI.pos); rosariRig.root.rotation.set(0, 0, 0); poseRosari(1); }
 seatRosari();
@@ -1829,7 +2045,7 @@ function resetGame() {
   for (const z of zombies) z.active = false;
   for (const p of puffs) p.active = false;
   for (const c of cans) c.active = false;
-  resetJump(); skidN = 0; skidMesh.count = 0; resetRosari();
+  resetJump(); skidN = 0; skidMesh.count = 0; resetRosari(); rideLean = 0; car.userData.setLean?.(0);
   trail.userData.clear();
   for (const row of propRows) row.slotK.fill(-1);
   for (let i = 0; i < 4; i++) spawnTraffic(state.d + (STAGE.id === 3 ? 160 : 90) + i * 85);
@@ -2007,24 +2223,42 @@ function cineUpdate(dt) {
   const yaw = cine.yaw0 + CINE.spinAngle * (1 - Math.pow(1 - u, 2.2));
   st.d = d; st.x = x; st.v = u < 1 ? cine.v0 * (1 - e) : 0;
   sample(d, _cs); const y = groundHeight(x, _cs.y);
-  trackMatrix(car.matrix, _cs, x, y, yaw);
   const settle = t > CINE.spin ? Math.sin(Math.min(1, (t - CINE.spin) / CINE.settle) * Math.PI) * 0.06 : 0;
-  car.matrix.multiply(_m.makeRotationZ((u < 1 ? Math.sin(Math.PI * u) * 0.14 : 0) - settle)); car.matrixWorldNeedsUpdate = true;
-  carBlob.matrix.copy(car.matrix).scale(_sc.set(2.3, 1, 4.4)); carBlob.matrix.elements[13] = y + 0.03; carBlob.matrixWorldNeedsUpdate = true;
+  if (RIDE_BIKE) {
+    // bike: rear-wheel skid stop — hard brake, the rear steps out and the bike pivots on its front tyre to stop broadside
+    // in the same spot (nose to the right), leaning into the slide, then sits upright with a little wobble
+    const fz = NIKUO_BIKE.FW.z * BIKE_SCALE;
+    trackMatrix(car.matrix, _cs, x, y, 0);
+    car.matrix.multiply(_m.makeTranslation(0, 0, fz)).multiply(_m2.makeRotationY(cine.yaw0 + (-Math.PI / 2 - cine.yaw0) * (1 - Math.pow(1 - u, 2.2)))).multiply(_m.makeTranslation(0, 0, -fz));
+    car.matrixWorldNeedsUpdate = true;
+    car.userData.setLean(u < 1 ? Math.sin(Math.PI * u) * 0.42 : settle * 1.5); car.userData.spinWheels(st.v * 0.35, dt);
+  } else {
+    trackMatrix(car.matrix, _cs, x, y, yaw);
+    car.matrix.multiply(_m.makeRotationZ((u < 1 ? Math.sin(Math.PI * u) * 0.14 : 0) - settle)); car.matrixWorldNeedsUpdate = true;
+  }
+  carBlob.matrix.copy(car.matrix).scale(_sc.set(RIDE.blob[0], 1, RIDE.blob[1])); carBlob.matrix.elements[13] = y + 0.03; carBlob.matrixWorldNeedsUpdate = true;
   car.userData.setTail(u < 1 ? 2.6 : 1);
-  tailWorld.copy(TAIL_BAR_POS).applyMatrix4(car.matrix); tailRight.set(-1, 0, 0).transformDirection(car.matrix).negate();
-  trail.userData.sample(tailWorld, tailRight, 0.59, u < 1, st.now); // the tail-light trail swirls with the spin
-  if (u < 1) { // skid marks under the rear tyres + tyre smoke
-    for (const sx of [0.66, -0.66]) {
-      _wheel.set(sx, 0, -1.08).applyMatrix4(car.matrix);
+  sampleTrail(u < 1, st.now); // the tail-light trail swirls with the spin / slide
+  if (u < 1) { // skid marks under the rear tyre(s) + tyre smoke
+    for (const [sx, sz] of RIDE.skid) {
+      _wheel.set(sx, 0, sz).applyMatrix4(car.matrix);
       if (skidN < SKID_MAX) { _m.copy(car.matrix).setPosition(_wheel.x, y + 0.025, _wheel.z); skidMesh.setMatrixAt(skidN++, _m); }
     }
     skidMesh.count = skidN; skidMesh.instanceMatrix.needsUpdate = true;
-    cine.smokeT -= dt; if (cine.smokeT <= 0) { cine.smokeT = 0.06; _wheel.set(Math.random() < 0.5 ? 0.7 : -0.7, 0.3, -1.1).applyMatrix4(car.matrix); puffBurst(_wheel, SMOKE_COLS, 3); }
+    cine.smokeT -= dt; if (cine.smokeT <= 0) { cine.smokeT = 0.06; _wheel.set(...RIDE.smoke[(Math.random() * RIDE.smoke.length) | 0]).applyMatrix4(car.matrix); puffBurst(_wheel, SMOKE_COLS, 3); }
   }
-  // Rosari: rise out of the seat, hop over the passenger side, land, stand, walk toward the door, wave
+  // Rosari: car = rise out of the seat, hop over the passenger side, walk toward the door, wave
+  //         bike = swing off the back of the pillion, land behind the tail, walk past it toward the door, wave
   const r = rosariRig;
-  if (r) {
+  if (r && RIDE_BIKE) {
+    const h0 = CINE.spin + CINE.settle, h = Math.min(1, Math.max(0, (t - h0) / CINE.hop));
+    const w = Math.min(1, Math.max(0, (t - h0 - CINE.hop) / CINE.walk)), wv = Math.max(0, (t - h0 - CINE.hop - CINE.walk) / CINE.wave);
+    const [px, py, pz] = ROSARI.pos, he = h * h * (3 - 2 * h), we = w * w * (3 - 2 * w);
+    // bike-local (lean group): local +X = toward the 급식실 door once parked, -X = toward the camera
+    r.root.position.set(px + (-0.45 - px) * he + 2.0 * we, py * (1 - he) + Math.sin(Math.PI * h) * 0.5, pz + (-1.5 - pz) * he);
+    r.root.rotation.y = Math.PI / 2 * Math.min(1, h * 1.3);
+    poseRosari(1 - Math.min(1, h * 1.3), w > 0 && w < 1 ? w * Math.PI * 5 : 0, Math.min(1, wv * 3), t);
+  } else if (r) {
     const h0 = CINE.spin + CINE.settle, h = Math.min(1, Math.max(0, (t - h0) / CINE.hop));
     const w = Math.min(1, Math.max(0, (t - h0 - CINE.hop) / CINE.walk)), wv = Math.max(0, (t - h0 - CINE.hop - CINE.walk) / CINE.wave);
     // car-local path: hop over the passenger side → walk past the rear → turn to the 급식실 door and wave
@@ -2127,20 +2361,24 @@ function update(dt) {
   car.matrix.makeBasis(_v1, _v2, carFwd);
   car.matrix.setPosition(carPos.x, carPos.y + (offroad && !airborne ? Math.sin(st.now * 40) * 0.025 * Math.min(1, st.v / 20) : 0), carPos.z);
   const yaw = -st.steer * 0.14 * (airborne ? 0.4 : 1) + (st.spin > 0 ? st.spinDir * (1 - st.spin / 0.9) * Math.PI * 2 : 0);
-  const roll = st.steer * 0.04 * Math.min(1, st.v / 40);
+  const roll = st.steer * RIDE.roll * Math.min(1, st.v / 40); // car body roll (the bike leans in its own group below)
   car.matrix.multiply(_m2.makeRotationY(yaw)).multiply(_m.makeRotationZ(roll));
   const shadowK = Math.max(0.35, 1 - jh / 7);
-  carBlob.matrix.copy(car.matrix).scale(_sc.set(2.3 * shadowK, 1, 4.4 * shadowK)); carBlob.matrix.elements[13] = carPos.y + 0.03; carBlob.matrixWorldNeedsUpdate = true;
-  if (jh || jroll || sqy !== 1) car.matrix.multiply(_m.makeTranslation(0, jh + 0.6, 0)).multiply(_m2.makeRotationZ(jroll)).multiply(_m.makeTranslation(0, -0.6, 0)).scale(_sc.set(sqx, sqy, sqx));
+  carBlob.matrix.copy(car.matrix).scale(_sc.set(RIDE.blob[0] * shadowK, 1, RIDE.blob[1] * shadowK)); carBlob.matrix.elements[13] = carPos.y + 0.03; carBlob.matrixWorldNeedsUpdate = true;
+  // barrel roll: the whole ride (bike + both riders) spins about its middle
+  const rp = RIDE_BIKE ? 0.95 : 0.6;
+  if (jh || jroll || sqy !== 1) car.matrix.multiply(_m.makeTranslation(0, jh + rp, 0)).multiply(_m2.makeRotationZ(jroll)).multiply(_m.makeTranslation(0, -rp, 0)).scale(_sc.set(sqx, sqy, sqx));
   car.matrixWorldNeedsUpdate = true;
   car.userData.setTail(brake ? 2.6 : airborne ? 2.0 : 1);
   carRight.set(carS.rx, 0, carS.rz);
+  if (RIDE_BIKE) { // lean into turns about the tyre contact line: track curve + steering, upright in the air; wheels roll with speed
+    const target = airborne ? 0 : NIKUO_BIKE.lean(st.v, -(carS.c * st.v + st.steer * 1.2));
+    rideLean += (target - rideLean) * Math.min(1, dt * 6); car.userData.setLean(rideLean); car.userData.spinWheels(st.v, dt);
+  }
 
   // tail trail: high speed, braking, or spiralling through the barrel roll
-  tailWorld.copy(TAIL_BAR_POS).applyMatrix4(car.matrix);
-  tailRight.set(-1, 0, 0).transformDirection(car.matrix).negate();
   const trailOn = airborne || (st.v * 3.6 > 200) || (brake && st.v * 3.6 > 30);
-  trail.userData.sample(tailWorld, tailRight, 0.59, trailOn, st.now);
+  sampleTrail(trailOn, st.now);
   if (jump.phase === 'air' && airU >= 1) landJump();
 
   // traffic
@@ -2380,6 +2618,7 @@ function exitToSchool() { try { parent.postMessage({ type: 'sltera-run:exit', ki
 for (const id of ['exitBtn', 'pExitBtn']) $(id).addEventListener('click', exitToSchool);
 if (EMBED) window.__slteraRunKills = () => state.kills; // 실패 탈출 스크립트가 현재 처치 수를 읽는다
 document.body.classList.toggle('embed', EMBED);
+if (RIDE_BIKE) $('introText').textContent = '니쿠오의 바이크로 달려라. 차를 피하고 좀비는 날려버리자. 체크포인트를 지나면 시간과 연료가 늘어난다.';
 applyStage(selStage);
 resetGame();
 renderer.setAnimationLoop(frame);
