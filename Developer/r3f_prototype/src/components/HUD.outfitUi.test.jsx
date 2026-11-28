@@ -45,7 +45,9 @@ describe('escape result outfit unlock card', () => {
     expect(useGameStore.getState().newlyUnlockedOutfitIds).toEqual(['winter'])
     const card = container.querySelector('[data-testid="outfit-unlock-card"]')
     expect(card).not.toBeNull()
-    expect(card.textContent).toContain('새 옷 획득: 동복')
+    expect(card.textContent).toContain('새 옷을 얻었다!')
+    expect(card.querySelector('[data-outfit-unlocked="winter"]').textContent).toContain('동복')
+    expect(card.querySelector('[data-outfit-icon="winter"]')).not.toBeNull()
     expect(card.textContent).toContain('받는 피해 -8%')
     expect(card.textContent).toContain('이동속도 -4%')
     expect(card.textContent).toContain('로자리 방 옷장에서 갈아입을 수 있어요')
@@ -55,9 +57,9 @@ describe('escape result outfit unlock card', () => {
     act(() => useGameStore.getState().clearStage())
     setLocale('en')
     render()
-    expect(container.querySelector('[data-testid="outfit-unlock-card"]').textContent).toContain('New outfit: Winter Uniform')
+    expect(container.querySelector('[data-testid="outfit-unlock-card"]').textContent).toContain('You got a new outfit!Winter Uniform')
     act(() => setLocale('ja'))
-    expect(container.querySelector('[data-testid="outfit-unlock-card"]').textContent).toContain('新しい服を入手：冬服')
+    expect(container.querySelector('[data-testid="outfit-unlock-card"]').textContent).toContain('新しい服を手に入れた！冬服')
   })
 
   it('shows no card when nothing new was unlocked', () => {
@@ -66,6 +68,44 @@ describe('escape result outfit unlock card', () => {
     render()
     expect(container.querySelector('[data-testid="escape-success-screen"]')).not.toBeNull()
     expect(container.querySelector('[data-testid="outfit-unlock-card"]')).toBeNull()
+  })
+})
+
+describe('escape result "방에서 입어보기" button', () => {
+  it('a signed-in player goes straight to the room', () => {
+    act(() => useGameStore.getState().clearStage())
+    useAuthStore.setState({ user: { uid: 'u1' }, status: 'signedIn' })
+    const onOpenRosariRoom = vi.fn()
+    act(() => root.render(<HUD onGoToTitle={() => {}} onOpenCoinShop={() => {}} onOpenRosariRoom={onOpenRosariRoom} />))
+    const button = container.querySelector('[data-testid="outfit-unlock-try-on"]')
+    expect(button.textContent).toBe('방에서 입어보기')
+    expect(parseInt(button.style.minHeight, 10)).toBeGreaterThanOrEqual(44)
+    act(() => button.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    expect(onOpenRosariRoom).toHaveBeenCalledTimes(1)
+    expect(container.querySelector('[data-testid="rosari-room-signin-popup"]')).toBeNull()
+  })
+
+  it('a guest gets the same sign-in popup as the lobby room button, and the run is not left', () => {
+    act(() => useGameStore.getState().clearStage())
+    const onOpenRosariRoom = vi.fn()
+    const back = vi.spyOn(window.history, 'back')
+    act(() => root.render(<HUD onGoToTitle={() => {}} onOpenCoinShop={() => {}} onOpenRosariRoom={onOpenRosariRoom} />))
+    act(() => container.querySelector('[data-testid="outfit-unlock-try-on"]').dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    expect(onOpenRosariRoom).not.toHaveBeenCalled()
+    expect(container.querySelector('[data-testid="rosari-room-signin-popup"]')).not.toBeNull()
+    act(() => container.querySelector('[data-testid="rosari-room-signin-cancel"]').dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    expect(container.querySelector('[data-testid="rosari-room-signin-popup"]')).toBeNull()
+    expect(back).not.toHaveBeenCalled()
+    back.mockRestore()
+  })
+
+  it('no notice (and no button) after a game over that unlocked nothing', () => {
+    act(() => useGameStore.getState().killPlayer?.())
+    if (useGameStore.getState().phase !== 'gameover') act(() => useGameStore.setState({ phase: 'gameover' }))
+    act(() => root.render(<HUD onGoToTitle={() => {}} onOpenCoinShop={() => {}} onOpenRosariRoom={() => {}} />))
+    expect(useGameStore.getState().newlyUnlockedOutfitIds ?? []).toEqual([])
+    expect(container.querySelector('[data-testid="outfit-unlock-card"]')).toBeNull()
+    expect(container.querySelector('[data-testid="outfit-unlock-try-on"]')).toBeNull()
   })
 })
 

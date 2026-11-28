@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as THREE from 'three'
 import {
+  PLAYER_V9_OUTFIT_DETAIL_IDS,
+  addPlayerV9OutfitDetails,
   applyPlayerV9Outfit,
   getPlayerV9GarmentSlot,
   PLAYER_V9_DECAL_RULES,
@@ -9,7 +11,9 @@ import {
   resolvePlayerV9OutfitId,
   resolvePlayerV9DecalTargets,
 } from './playerV9Outfits.js'
-import { resolveRosariOutfit } from './rosariOutfits.js'
+import { getRosariOutfitAccessoryColor, resolveRosariOutfit } from './rosariOutfits.js'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { clonePlayerV9Scene } from '../components/PlayerV9Model.jsx'
 
 const WINTER = resolveRosariOutfit('winter').colors
@@ -54,6 +58,86 @@ function snapshotMaterials(root) {
     const m = node.material
     out.push([node.name, m.name, m.color.getHex(), m.map?.uuid ?? null, m.emissiveMap?.uuid ?? null, m.stencilRef, m.version])
   })
+  return out
+}
+
+// The real PLAYER_v9_final.glb node tree (names, TRS, mesh positions + indices), no textures,
+// so outfit details are checked against the shipped shape rather than a hand-made fixture.
+const V9_GLB = (() => {
+  const glb = readFileSync(path.join(process.cwd(), 'src/assets/models/PLAYER_v9_final.glb'))
+  const jsonLength = glb.readUInt32LE(12)
+  return { glb, gltf: JSON.parse(glb.toString('utf8', 20, 20 + jsonLength)), binStart: 20 + jsonLength + 8 }
+})()
+
+function readAccessor(index) {
+  const { glb, gltf, binStart } = V9_GLB
+  const accessor = gltf.accessors[index]
+  const view = gltf.bufferViews[accessor.bufferView]
+  const start = binStart + (view.byteOffset || 0) + (accessor.byteOffset || 0)
+  if (accessor.type === 'VEC3') {
+    const stride = view.byteStride || 12
+    const out = new Float32Array(accessor.count * 3)
+    for (let i = 0; i < accessor.count; i += 1) for (let k = 0; k < 3; k += 1) out[i * 3 + k] = glb.readFloatLE(start + i * stride + k * 4)
+    return out
+  }
+  const size = accessor.componentType === 5125 ? 4 : 2
+  return Array.from({ length: accessor.count }, (_, i) => (size === 4 ? glb.readUInt32LE(start + i * 4) : glb.readUInt16LE(start + i * 2)))
+}
+
+function buildV9GlbScene() {
+  const { gltf } = V9_GLB
+  const build = (index) => {
+    const node = gltf.nodes[index]
+    let object
+    if (node.mesh !== undefined) {
+      const primitives = gltf.meshes[node.mesh].primitives
+      const geometries = primitives.map((primitive) => {
+        const geometry = new THREE.BufferGeometry()
+        geometry.setAttribute('position', new THREE.BufferAttribute(readAccessor(primitive.attributes.POSITION), 3))
+        if (primitive.indices !== undefined) geometry.setIndex(readAccessor(primitive.indices))
+        return geometry
+      })
+      const material = new THREE.MeshStandardMaterial()
+      material.name = gltf.materials[primitives[0].material].name
+      object = new THREE.Mesh(geometries[0], material)
+      object.userData.extraGeometries = geometries.slice(1)
+    } else {
+      object = new THREE.Group()
+    }
+    object.name = node.name
+    if (node.translation) object.position.fromArray(node.translation)
+    if (node.rotation) object.quaternion.fromArray(node.rotation)
+    if (node.scale) object.scale.fromArray(node.scale)
+    for (const child of node.children || []) object.add(build(child))
+    return object
+  }
+  const root = new THREE.Group()
+  for (const index of gltf.scenes[0].nodes) root.add(build(index))
+  return root
+}
+
+// Surface samples (vertices + a barycentric grid on every triangle) of the v9 hair and face, in
+// grp_head space (their nodes are pure translations under grp_head).
+function v9HeadSurfaceSamples(head) {
+  const out = []
+  for (const child of head.children) {
+    if (!child.isMesh || !/Fringe|Hair|Head_skin/.test(child.name)) continue
+    for (const geometry of [child.geometry, ...(child.userData.extraGeometries || [])]) {
+      const position = geometry.attributes.position
+      const index = geometry.index ? geometry.index.array : Array.from({ length: position.count }, (_, i) => i)
+      const v = (i) => new THREE.Vector3().fromBufferAttribute(position, i).add(child.position)
+      for (let t = 0; t < index.length; t += 3) {
+        const [a, b, c] = [v(index[t]), v(index[t + 1]), v(index[t + 2])]
+        const n = 6
+        for (let i = 0; i <= n; i += 1) {
+          for (let j = 0; j <= n - i; j += 1) {
+            const u = i / n; const w = j / n
+            out.push(a.clone().multiplyScalar(1 - u - w).addScaledVector(b, u).addScaledVector(c, w))
+          }
+        }
+      }
+    }
+  }
   return out
 }
 
@@ -161,15 +245,14 @@ describe('v9 player outfit (동복)', () => {
   })
 })
 
-// ── S6 임시안 (2026-11-01): v9 can only recolor, so it wears the two recolor looks and falls
-// back to the school uniform for the two whose identity is added geometry (scarf/bib, cap).
-describe('v9 player outfit (S6 placeholders)', () => {
-  it('knows every wardrobe id, but renders apron/grad as the default uniform', () => {
-    for (const id of ['raincoat', 'gym', 'apron', 'grad']) expect(resolvePlayerOutfitId(id)).toBe(id)
-    expect(resolvePlayerV9OutfitId('raincoat')).toBe('raincoat')
-    expect(resolvePlayerV9OutfitId('gym')).toBe('gym')
-    expect(resolvePlayerV9OutfitId('apron')).toBe('default')
-    expect(resolvePlayerV9OutfitId('grad')).toBe('default')
+// ── Stage-clear outfits on v9 (finished 2026-11-29): v9 is the default gameplay player, so it
+// wears every wardrobe look — palette + the same silhouette details the room shows.
+describe('v9 player outfit (stage-clear outfits)', () => {
+  it('knows and renders every wardrobe id', () => {
+    for (const id of ['raincoat', 'gym', 'apron', 'grad', 'prefect', 'sportsDay']) {
+      expect(resolvePlayerOutfitId(id)).toBe(id)
+      expect(resolvePlayerV9OutfitId(id)).toBe(id)
+    }
     expect(resolvePlayerV9OutfitId('winter')).toBe('winter')
     expect(resolvePlayerV9OutfitId('nope')).toBe('default')
   })
@@ -218,11 +301,82 @@ describe('v9 player outfit (S6 placeholders)', () => {
     expect(target('raincoat', [212, 32, 32])).toEqual([201, 162, 39]) // lapels -> coat #c9a227
   })
 
-  it.each(['apron', 'grad'])('%s on the real clone path is byte-for-byte the default uniform', (id) => {
-    const source = buildV9LikeScene()
-    const strip = (rows) => rows.map(([n, m, c, map, em, s, v]) => [n, m, c, map === null, em === null, s, v])
-    expect(strip(snapshotMaterials(clonePlayerV9Scene(source, true, id)))).toEqual(strip(snapshotMaterials(clonePlayerV9Scene(source, true, 'default'))))
-    expect(applyPlayerV9Outfit(buildV9LikeScene(), id)).toEqual([])
-    expect(resolvePlayerV9DecalTargets(PLAYER_V9_DECAL_RULES.Surface_source_uniform_front, id)).toEqual([])
+  it('the default uniform and 동복 add no details', () => {
+    for (const id of ['default', 'winter']) {
+      expect(addPlayerV9OutfitDetails(buildV9GlbScene(), id), id).toEqual([])
+    }
+  })
+
+  it.each(Object.keys(PLAYER_V9_OUTFIT_DETAIL_IDS))('%s puts its room details on the real v9 nodes, room colors, <=100 tris', (id) => {
+    const scene = buildV9GlbScene()
+    const added = addPlayerV9OutfitDetails(scene, id)
+    // Every detail is one of the room's details for the same outfit (same id => same color source).
+    expect(added.map((mesh) => mesh.name)).toEqual(PLAYER_V9_OUTFIT_DETAIL_IDS[id].map((detail) => `outfit_${id}_${detail}`))
+    for (const detail of PLAYER_V9_OUTFIT_DETAIL_IDS[id]) expect(resolveRosariOutfit(id).accessories, detail).toContain(detail)
+    let triangles = 0
+    for (const mesh of added) {
+      const detail = mesh.name.slice(`outfit_${id}_`.length)
+      expect(`#${mesh.material.color.getHexString()}`, mesh.name).toBe(getRosariOutfitAccessoryColor(detail))
+      expect(mesh.material).toBeInstanceOf(THREE.MeshToonMaterial)
+      expect(mesh.material.stencilRef).toBe(3)
+      expect(mesh.userData.ownedGeometry).toBe(true)
+      expect(mesh.parent?.parent, mesh.name).toBeTruthy() // attached inside the model, not at its root
+      const count = (mesh.geometry.index ? mesh.geometry.index.count : mesh.geometry.attributes.position.count) / 3
+      expect(count, mesh.name).toBeGreaterThan(0)
+      triangles += count
+    }
+    expect(triangles).toBeLessThanOrEqual(100)
+  })
+
+  it('applyPlayerV9Outfit attaches the details before the clone path builds outlines, so each gets its own hull', () => {
+    const scene = buildV9GlbScene()
+    const applied = applyPlayerV9Outfit(scene, 'raincoat')
+    expect(applied.filter((row) => row.slot === 'detail').map((row) => row.mesh)).toEqual(PLAYER_V9_OUTFIT_DETAIL_IDS.raincoat.map((d) => `outfit_raincoat_${d}`))
+    const cloned = clonePlayerV9Scene(buildV9GlbScene(), true, 'raincoat')
+    const hood = cloned.getObjectByName('outfit_raincoat_hood')
+    expect(hood.children.some((child) => child.userData.studioRenderOutline)).toBe(true)
+  })
+
+  // Same check as the room's hood/scarf test: a shell sized to a bounding box can still let the
+  // hair poke through, so every hair/face surface sample inside the shell's height must sit
+  // inside it (rays from the head axis must hit the shell beyond the sample), except where the
+  // face window is deliberately open.
+  it.each([['raincoat', 'hood'], ['apron', 'headScarf'], ['grad', 'capCrown'], ['sportsDay', 'headband']])('%s %s encloses the v9 hair it spans', (id, detail) => {
+    const scene = buildV9GlbScene()
+    const shell = addPlayerV9OutfitDetails(scene, id).find((mesh) => mesh.name === `outfit_${id}_${detail}`)
+    const head = scene.getObjectByName('grp_head')
+    const solid = new THREE.Mesh(shell.geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }))
+    shell.geometry.computeBoundingBox()
+    const { min, max } = shell.geometry.boundingBox
+    const ray = new THREE.Raycaster()
+    let covered = 0
+    for (const point of v9HeadSurfaceSamples(head)) {
+      if (point.y < min.y || point.y > max.y) continue
+      const direction = new THREE.Vector3(point.x, 0, point.z - 0.05)
+      const distance = direction.length()
+      if (distance < 1e-6) continue
+      ray.set(new THREE.Vector3(0, point.y, 0.05), direction.normalize())
+      const hit = ray.intersectObject(solid, false)[0]
+      if (!hit) continue // open face window
+      expect(hit.distance, `${detail}: hair at ${point.toArray().map((n) => n.toFixed(3))} pokes through`).toBeGreaterThan(distance + 0.005)
+      covered += 1
+    }
+    expect(covered).toBeGreaterThan(200)
+  })
+
+  it('hand props hang from the right hand and stay above the floor', () => {
+    for (const [id, details] of [['raincoat', ['umbrellaCanopy', 'umbrellaTip']], ['apron', ['ladleHandle', 'ladleBowl']], ['grad', ['diplomaScroll']]]) {
+      const scene = buildV9GlbScene()
+      scene.updateMatrixWorld(true)
+      for (const mesh of addPlayerV9OutfitDetails(scene, id).filter((m) => details.some((d) => m.name.endsWith(d)))) {
+        expect(mesh.parent.name).toBe('grp_armR')
+        mesh.updateMatrixWorld(true)
+        const box = new THREE.Box3().setFromObject(mesh)
+        expect(box.min.y, mesh.name).toBeGreaterThan(0.015) // v9 sole bottom
+        // within reach of the hand (Hand_R center x 0.69, y 1.163 in model space)
+        expect(box.max.y, mesh.name).toBeLessThan(1.6)
+        expect(Math.abs((box.min.x + box.max.x) / 2 - 0.69), mesh.name).toBeLessThan(0.3)
+      }
+    }
   })
 })

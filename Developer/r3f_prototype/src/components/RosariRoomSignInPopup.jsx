@@ -7,7 +7,8 @@ import { useT } from '../lib/i18n.js'
 // (타이틀 계정 패널과 같은 경로)만 부른다. ESC·뒤로가기·닫기 버튼·바깥 탭으로 닫힌다.
 const HISTORY_KEY = 'ezsRosariGate'
 
-export default function RosariRoomSignInPopup({ onClose }) {
+// manageHistory=false: used over the run result screen, where the run's own back handler owns history.
+export default function RosariRoomSignInPopup({ onClose, manageHistory = true }) {
   const t = useT()
   const signInWithGoogle = useAuthStore((s) => s.signInWithGoogle)
   const signingIn = useAuthStore((s) => s.signingIn)
@@ -19,18 +20,18 @@ export default function RosariRoomSignInPopup({ onClose }) {
   useEffect(() => {
     signInButtonRef.current?.focus()
     // 뒤로가기(안드로이드 back 포함)는 팝업만 닫는다: 열 때 기록 하나를 쌓고 popstate에서 닫는다.
-    window.history.pushState({ ...(window.history.state || {}), [HISTORY_KEY]: true }, '')
+    if (manageHistory) window.history.pushState({ ...(window.history.state || {}), [HISTORY_KEY]: true }, '')
     const onPopState = () => onCloseRef.current?.()
     const onKey = (event) => { if (event.key === 'Escape') onCloseRef.current?.() }
-    window.addEventListener('popstate', onPopState)
+    if (manageHistory) window.addEventListener('popstate', onPopState)
     window.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('popstate', onPopState)
       window.removeEventListener('keydown', onKey)
       // 버튼·ESC로 닫혔으면 쌓아 둔 기록을 걷어 낸다(뒤로가기로 닫혔으면 이미 빠져 있다).
-      if (window.history.state?.[HISTORY_KEY]) window.history.back()
+      if (manageHistory && window.history.state?.[HISTORY_KEY]) window.history.back()
     }
-  }, [])
+  }, [manageHistory])
 
   const handleSignIn = async () => {
     const user = await signInWithGoogle?.()

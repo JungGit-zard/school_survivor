@@ -104,7 +104,18 @@ describe('PlayerMesh garment colors come from the shared wardrobe palette', () =
     expect(resolvePlayerMeshGarmentColor('legwear', 0xebebf2, 'winter')).toBe(hex(winter.legwear))
   })
 
-  it.each(['default', undefined, 'summer', 'raincoat', 'gym', 'apron', 'grad'])('keeps every original block color for outfit %s', (outfit) => {
+  // Terry 2026-11-29: the title shows the same outfit as the room and gameplay.
+  it.each(['raincoat', 'gym', 'apron', 'grad', 'prefect', 'sportsDay'])('dresses the title player in %s with the room palette', (outfit) => {
+    saveGuestSessionSettings({ playerOutfit: outfit })
+    act(() => root.render(<TitleScene3D />))
+    expect(titlePlayerOutfit()).toBe(outfit)
+    const colors = resolveRosariOutfit(outfit).colors
+    for (const [slot, base] of [['blazer', 0xd42020], ['shirt', 0xf4f4f4], ['skirt', 0x2d8cff], ['legwear', 0xebebf2]]) {
+      expect(resolvePlayerMeshGarmentColor(slot, base, outfit), `${outfit}.${slot}`).toBe(colors[slot] ? hex(colors[slot]) : base)
+    }
+  })
+
+  it.each(['default', undefined, 'summer'])('keeps every original block color for outfit %s', (outfit) => {
     for (const [slot, base] of [['blazer', 0xd42020], ['shirt', 0xf4f4f4], ['skirt', 0x2d8cff], ['legwear', 0xebebf2]]) {
       expect(resolvePlayerMeshGarmentColor(slot, base, outfit)).toBe(base)
     }

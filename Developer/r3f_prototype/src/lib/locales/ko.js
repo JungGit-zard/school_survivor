@@ -817,6 +817,8 @@ export default {
   'outfit.guestSaveHint': "로그인하면 옷이 계정에 저장돼요",
   'outfit.newUnlock.title': "새 옷 획득: {name}",
   'outfit.newUnlock.body': "로자리 방 옷장에서 갈아입을 수 있어요",
+  'outfit.newUnlock.heading': "새 옷을 얻었다!",
+  'outfit.newUnlock.tryOn': "방에서 입어보기",
   'outfit.wearing': "현재 착용: {name}",
   'outfit.ability.damageTaken': "받는 피해 {v}%",
   'outfit.ability.projectileDamage': "투사체 피해 {v}%",

@@ -44,7 +44,7 @@ describe('Rosari wardrobe outfit selection', () => {
     expect(options[0].textContent).toBe('학교 교복')
     expect(options[1].textContent).toBe('동복')
     expect(options[0].getAttribute('aria-pressed')).toBe('true')
-    for (const option of options) expect(option.style.minHeight).toBe('44px')
+    for (const option of options) expect(parseInt(option.style.minHeight, 10)).toBeGreaterThanOrEqual(44)
     // prefect(Stage 5 클리어)·sportsDay(Stage 6 클리어)는 임시 외형으로 목록에 오르지만 기록이 없으면 잠겨 있다.
     for (const id of ['raincoat', 'gym', 'apron', 'grad', 'prefect', 'sportsDay']) expect(optionFor(id).getAttribute('aria-disabled')).toBe('true')
 
@@ -155,8 +155,8 @@ describe('mountRosariModel outfit lifecycle', () => {
     ['gym', [ROSARI_OUTFIT_TORSO_NODE]],
     // kerchief + nape knot on the hair, ladle handle + bowl in the hand
     ['apron', ['removable_hair_pivot', 'removable_hair_pivot', HAND, HAND]],
-    // crown, board, tassel and the tassel cord
-    ['grad', ['removable_hair_pivot', 'removable_hair_pivot', 'removable_hair_pivot', 'removable_hair_pivot']],
+    // crown, board, tassel and the tassel cord, then the diploma scroll + ribbon in the hand
+    ['grad', ['removable_hair_pivot', 'removable_hair_pivot', 'removable_hair_pivot', 'removable_hair_pivot', HAND, HAND]],
   ])('%s details get toon materials + outline hulls and are fully disposed on cleanup', (outfitId, parents) => {
     const f = fixture()
     const parent = new THREE.Group()

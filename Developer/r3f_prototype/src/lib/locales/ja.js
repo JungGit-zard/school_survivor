@@ -1530,6 +1530,8 @@ export default {
   'outfit.guestSaveHint': "ログインすると服がアカウントに保存されます",
   'outfit.newUnlock.title': "新しい服を入手：{name}",
   'outfit.newUnlock.body': "ロザリの部屋のクローゼットで着替えられます",
+  'outfit.newUnlock.heading': "新しい服を手に入れた！",
+  'outfit.newUnlock.tryOn': "部屋で着てみる",
   'outfit.wearing': "着用中：{name}",
   'outfit.ability.damageTaken': "被ダメージ {v}%",
   'outfit.ability.projectileDamage': "飛び道具ダメージ {v}%",

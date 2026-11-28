@@ -20,6 +20,7 @@ export default function GameplayScreen({
   onGoToRanking,
   onOpenMissionCenter,
   onOpenWeaponEncyclopedia,
+  onOpenRosariRoom,
   devCheatsVisible,
   showGameoverResultImmediately,
 }) {
@@ -89,6 +90,7 @@ export default function GameplayScreen({
           onGoToRanking={onGoToRanking}
           onOpenMissionCenter={onOpenMissionCenter}
           onOpenWeaponEncyclopedia={onOpenWeaponEncyclopedia}
+          onOpenRosariRoom={onOpenRosariRoom}
           devCheatsVisible={devCheatsVisible}
           showGameoverResultImmediately={showGameoverResultImmediately}
         />}

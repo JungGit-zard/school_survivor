@@ -25,7 +25,7 @@ import { ROSARI_OUTFITS } from './rosariOutfits.js'
 const rules = JSON.parse(readFileSync(fileURLToPath(new URL('../../database.rules.json', import.meta.url)), 'utf8'))
 const quotedIds = (expr) => [...expr.matchAll(/'([A-Za-z]+)'/g)].map((m) => m[1])
 
-// Stage 5·6 클리어 의상은 2026-11-08 외형(rosariOutfits.js 임시안)이 생겨 공개됐다. 숨김 의상 없음.
+// Stage 5·6 클리어 의상은 2026-11-08 외형(rosariOutfits.js, 2026-11-29 완성)이 생겨 공개됐다. 숨김 의상 없음.
 const UNRELEASED_OUTFIT_IDS = []
 
 describe('Stage 5·6 clear outfits (spec56 B §9, C-9-4)', () => {

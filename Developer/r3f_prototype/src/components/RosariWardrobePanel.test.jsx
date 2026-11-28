@@ -28,6 +28,8 @@ afterEach(() => {
 })
 
 const optionFor = (id) => container.querySelector(`[role="group"] [data-outfit-id="${id}"]`)
+// Owned cards describe the condition via aria-describedby; locked cards hold it inside the button.
+const conditionFor = (option) => option.querySelector('[data-outfit-condition]') ?? document.getElementById(option.getAttribute('aria-describedby'))
 const click = (node) => act(() => node.dispatchEvent(new MouseEvent('click', { bubbles: true })))
 
 function renderBody(props = {}) {
@@ -35,6 +37,33 @@ function renderBody(props = {}) {
   act(() => root.render(<RosariWardrobeBody currentOutfitId="default" onSelect={onSelect} saveFailed={false} {...props} />))
   return { onSelect }
 }
+
+describe('wardrobe outfit cards (picture + how to get it)', () => {
+  it('every card shows a picture and its unlock condition; locked ones are a dark silhouette', () => {
+    renderBody()
+    for (const outfit of listOutfits()) {
+      const option = optionFor(outfit.id)
+      const icon = option.querySelector(`[data-outfit-icon="${outfit.id}"]`)
+      expect(icon).not.toBeNull()
+      const locked = outfit.id !== 'default'
+      expect(icon.dataset.outfitIconLocked).toBe(locked ? 'true' : 'false')
+      expect(conditionFor(option).textContent).toBe(t(outfit.unlock.labelKey ?? 'outfit.unlock.always', outfit.unlock.labelParams))
+    }
+    expect(optionFor('default').textContent).toBe('학교 교복')
+    expect(conditionFor(optionFor('default')).textContent).toBe('처음부터 있어요')
+    expect(optionFor('grad').textContent).toContain('Stage 1~4 모두 탈출')
+  })
+
+  it('an owned outfit shows its picture in colour', () => {
+    grantOutfitUnlocksFromRecords({ stage2Clears: 1 })
+    renderBody()
+    const icon = optionFor('raincoat').querySelector('[data-outfit-icon="raincoat"]')
+    expect(icon.dataset.outfitIconLocked).toBe('false')
+    expect(optionFor('raincoat').hasAttribute('aria-disabled')).toBe(false)
+    expect(optionFor('raincoat').textContent).toBe('비옷')
+    expect(conditionFor(optionFor('raincoat')).textContent).toBe('Stage 2 탈출 1회')
+  })
+})
 
 describe('wardrobe locked state', () => {
   it('a new guest owns only the school uniform; the other five show a lock and their condition', () => {
@@ -50,7 +79,7 @@ describe('wardrobe locked state', () => {
       expect(option.querySelector('svg')).not.toBeNull()
       expect(option.textContent).toContain(condition)
       expect(option.getAttribute('aria-label')).toContain(condition)
-      expect(option.style.minHeight).toBe('44px')
+      expect(parseInt(option.style.minHeight, 10)).toBeGreaterThanOrEqual(44)
     }
     // Pressing a locked outfit previews it but never wears it.
     click(optionFor('gym'))

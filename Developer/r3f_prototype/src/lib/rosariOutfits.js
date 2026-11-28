@@ -114,24 +114,25 @@ export const ROSARI_OUTFITS = Object.freeze([
     accessories: Object.freeze(['shirtV', 'lapels', 'buttons']),
     models: Object.freeze(['rosari', 'v9', 'legacy']),
   }),
-  // ── S6 임시안 4벌 (2026-11-01) ─────────────────────────────────────────────────────
-  // No approved 2D concept exists for any of these (threemini_rosari_school_costume_design
-  // _2026-10-28.md §0 blocker). Terry ordered all four built anyway ("모두 구현해"), so they
-  // ship as clearly temporary looks: palette swaps on the existing garment slots plus at most
-  // ~100 triangles of low-poly detail each. Replace when the 2D art lands.
+  // ── Stage-clear outfits (S6 four 2026-11-01, Stage 5·6 pair 2026-11-08, finished 2026-11-29) ──
+  // Each look is a palette on the existing garment slots plus <=100 triangles of low-poly
+  // detail, built around ONE silhouette cue that still reads at gameplay camera distance
+  // (Terry 2026-11-29): 비옷 hood + furled umbrella, 체육복 track-pant side stripes,
+  // 급식 당번복 kerchief + ladle, 졸업 mortarboard + tassel + diploma, 선도부 red armband +
+  // white gloves + whistle, 운동회 red hachimaki + zekken.
   //
-  // `models` lists the player appearances that can actually render the look. Any other
-  // appearance shows the school uniform (resolveRosariOutfitForModel) — v9 has no geometry
-  // channel (recolor + decal texel remap only, so geometry-identity looks are unsupported
-  // there), and the legacy PlayerMesh is also the title-screen player, which the title canon
-  // lock keeps on default/동복 only.
+  // `models` lists the player appearances that can render the look. Every appearance renders
+  // every outfit: rosari through the accessories below, v9 through playerV9Outfits.js (same
+  // palette, the same cues refit to the v9 GLB), and the block player (also the title-screen
+  // player) through playerMeshOutfits.js (same palette, the same cues as blocks), so the room,
+  // the title and gameplay all show the same outfit.
   Object.freeze({
     // 비옷: mustard raincoat (D-4: muted mustard, not primary yellow). The coat replaces the
     // blazer color, the tie becomes the darker front closure, and a hood covers the pink bob,
     // which is the strongest cue at 20px. The skirt shows below the coat as on a real commute.
     id: 'raincoat',
     label: '비옷',
-    note: '비옷 임시안이에요. 원화가 나오면 다시 다듬을 거예요.',
+    note: '후드와 접은 우산이 포인트인 비옷이에요.',
     colors: Object.freeze({
       blazer: '#c9a227',
       shirt: '#c9a227',
@@ -143,16 +144,19 @@ export const ROSARI_OUTFITS = Object.freeze([
     // A raincoat has no tie: the dark placket strip replaces it as the front closure.
     hide: Object.freeze(['yellow_tie_knot', 'yellow_tie_long_drop']),
     accessories: Object.freeze(['hood', 'coatPlacket', 'umbrellaHandle', 'umbrellaCanopy', 'umbrellaStrap', 'umbrellaTip']),
-    models: Object.freeze(['rosari', 'v9']),
+    models: Object.freeze(['rosari', 'v9', 'legacy']),
   }),
   Object.freeze({
     // 체육복: white jersey + navy track pants. The tie is hidden (a jersey has none) and a navy
     // zipper line takes its place. The skirt cannot be hidden — it is the only surface between
     // the torso hem (y 1.233) and the thigh tops (y 0.891) — so it turns navy with the legs and
-    // the lower body reads as one navy block under the white top.
+    // the lower body reads as one navy block under the white top. The silhouette cue is the
+    // navy track-jacket stripe down the outside of each white sleeve: from the gameplay camera
+    // the arms are the part of the body that stays in view (the legs hide under the hem), so
+    // the stripe sits there rather than on the trouser legs.
     id: 'gym',
     label: '체육복',
-    note: '체육복 임시안이에요. 원화가 나오면 다시 다듬을 거예요.',
+    note: '옆선 줄무늬 트레이닝 바지가 포인트인 체육복이에요.',
     colors: Object.freeze({
       blazer: '#f2f4f8',
       shirt: '#1b3f8c',
@@ -163,8 +167,8 @@ export const ROSARI_OUTFITS = Object.freeze([
       legwear: '#1b3f8c',
     }),
     hide: Object.freeze(['yellow_tie_knot', 'yellow_tie_long_drop']),
-    accessories: Object.freeze(['zipper']),
-    models: Object.freeze(['rosari', 'v9']),
+    accessories: Object.freeze(['zipper', 'gymStripeSleeveLeft', 'gymStripeSleeveRight']),
+    models: Object.freeze(['rosari', 'v9', 'legacy']),
   }),
   Object.freeze({
     // 급식 당번복 (Terry 2026-11-14: 흰 가운): the white lunch-duty smock (給食当番の白衣) worn over
@@ -174,36 +178,38 @@ export const ROSARI_OUTFITS = Object.freeze([
     // hand, parented to the hand so it swings with the arm.
     id: 'apron',
     label: '급식 당번복',
-    note: '급식 당번복 임시안이에요. 원화가 나오면 다시 다듬을 거예요.',
+    note: '머릿수건과 국자가 포인트인 급식 당번복이에요.',
     colors: Object.freeze({
       blazer: '#f4f4f0',
       shirt: '#f4f4f0',
       collar: '#f4f4f0',
       skirt: '#ecece6', // smock hem, a step darker so the waist line still reads
+      tie: '#f4f4f0', // v9 decal only: the closed smock covers the drawn tie (rosari hides its tie)
+      buttons: '#f4f4f0', // v9 decal only
     }),
     hide: Object.freeze(['yellow_tie_knot', 'yellow_tie_long_drop']),
     accessories: Object.freeze(['headScarf', 'scarfKnot', 'ladleHandle', 'ladleBowl']),
-    models: Object.freeze(['rosari']),
+    models: Object.freeze(['rosari', 'v9', 'legacy']),
   }),
   Object.freeze({
     // 졸업: the default uniform with a black mortarboard and a gold tassel (D-6: no long gown).
-    // The cap changes the head *shape*, which no other outfit does.
+    // The cap changes the head *shape*, which no other outfit does; a rolled white diploma with
+    // a red ribbon sticks forward out of the right fist as the second cue.
     id: 'grad',
     label: '졸업 모자',
-    note: '졸업 모자 임시안이에요. 원화가 나오면 다시 다듬을 거예요.',
+    note: '학사모와 졸업장이 포인트인 졸업 의상이에요.',
     colors: Object.freeze({}),
-    accessories: Object.freeze(['capCrown', 'capBoard', 'capTassel', 'capCord']),
-    models: Object.freeze(['rosari']),
+    accessories: Object.freeze(['capCrown', 'capBoard', 'capTassel', 'capCord', 'diplomaScroll', 'diplomaRibbon']),
+    models: Object.freeze(['rosari', 'v9', 'legacy']),
   }),
-  // ── Stage 5·6 클리어 의상 임시안 (2026-11-08, spec56 B §9 · C-9-4) ──────────────────────
-  // Same rule as the S6 four: no approved 2D concept yet, palette on the existing garment slots
-  // plus <=100 triangles of low-poly detail. Replace when the 2D art lands.
+  // ── Stage 5·6 클리어 의상 (2026-11-08, spec56 B §9 · C-9-4) ───────────────────────────
   Object.freeze({
     // 선도부 교복: navy blazer and skirt over the white shirt, a red tie, a red "선도" armband on
-    // the upper sleeve and white gloves. The armband and gloves are the 20px identity cues.
+    // the upper sleeve and white gloves. The armband and gloves are the 20px identity cues; a
+    // silver whistle on a white cord hangs on the left chest for the close-up views.
     id: 'prefect',
     label: '선도부 교복',
-    note: '선도부 교복 임시안이에요. 원화가 나오면 다시 다듬을 거예요.',
+    note: '빨간 완장과 흰 장갑, 호루라기가 포인트인 선도부 교복이에요.',
     colors: Object.freeze({
       blazer: '#1f2a4d',
       shirt: '#fffaf4',
@@ -211,8 +217,8 @@ export const ROSARI_OUTFITS = Object.freeze([
       tie: '#b3202c',
       skirt: '#2a3558',
     }),
-    accessories: Object.freeze(['prefectArmband', 'gloveLeft', 'gloveRight']),
-    models: Object.freeze(['rosari', 'v9']),
+    accessories: Object.freeze(['prefectArmband', 'gloveLeft', 'gloveRight', 'whistleCord', 'whistle']),
+    models: Object.freeze(['rosari', 'v9', 'legacy']),
   }),
   Object.freeze({
     // 운동회 체육복 (Terry 2026-11-14: 일본 중학교 체육복, 남색 반바지). White short-sleeve gym T-shirt
@@ -225,7 +231,7 @@ export const ROSARI_OUTFITS = Object.freeze([
     // (Accessory ids still say `buruma*`: they are pinned ids, the shape is plain gym shorts.)
     id: 'sportsDay',
     label: '운동회 체육복',
-    note: '운동회 체육복 임시안이에요. 원화가 나오면 다시 다듬을 거예요.',
+    note: '빨간 머리띠와 이름표가 포인트인 운동회 체육복이에요.',
     colors: Object.freeze({
       blazer: '#f2f2ee', // white gym T-shirt
       shirt: '#ffe0c9', // wrist cuff band = bare wrist
@@ -240,7 +246,7 @@ export const ROSARI_OUTFITS = Object.freeze([
       'forearmLeft', 'forearmRight', 'sleeveHemLeft', 'sleeveHemRight',
       'headband',
     ]),
-    models: Object.freeze(['rosari', 'v9']),
+    models: Object.freeze(['rosari', 'v9', 'legacy']),
   }),
 ])
 
@@ -284,7 +290,7 @@ const BUTTON_Z = 0.334
 
 const nonIndexed = (geometry) => (geometry.index ? geometry.toNonIndexed() : geometry)
 
-function extrudedTriangle(points, z) {
+export function extrudedTriangle(points, z) {
   const shape = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)))
   const geometry = new THREE.ExtrudeGeometry(shape, { depth: ACCESSORY_DEPTH, bevelEnabled: false, curveSegments: 1 })
   geometry.translate(0, 0, z)
@@ -320,6 +326,22 @@ function buildZipper() {
   return extrudedTriangle([[-0.014, 1.25], [0.014, 1.25], [0.014, 1.8], [-0.014, 1.8]], SHIRT_V_Z)
 }
 
+// A thin box (12 tris) laid along the segment p0→p1, `thick` deep toward `out` (unit vector,
+// starting at the segment) and `wide` across. Basis (out, along, out×along) stays right-handed
+// for either side of the body, so the faces keep their outward winding.
+export function slabAlong(p0, p1, out, thick, wide) {
+  const a = new THREE.Vector3(...p0)
+  const b = new THREE.Vector3(...p1)
+  const along = new THREE.Vector3().subVectors(b, a)
+  const o = new THREE.Vector3(...out).normalize()
+  const across = new THREE.Vector3().crossVectors(o, along).normalize().multiplyScalar(wide)
+  const geometry = new THREE.BoxGeometry(1, 1, 1)
+  const center = a.clone().add(b).multiplyScalar(0.5).addScaledVector(o, thick / 2)
+  geometry.applyMatrix4(new THREE.Matrix4().makeBasis(o.clone().multiplyScalar(thick), along, across).setPosition(center))
+  return geometry
+}
+
+
 // 비옷 placket: same strip as the 체육복 zipper, in the dark coat color, where the hidden tie was.
 function buildCoatPlacket() {
   return buildZipper()
@@ -327,7 +349,7 @@ function buildCoatPlacket() {
 
 // 운동회 zekken (name patch): a flat white rectangle on the chest over a slightly larger navy one,
 // which shows as a thin border. Flat shapes (2 tris each): the chest front is the only view.
-function flatRect(x0, y0, x1, y1, z) {
+export function flatRect(x0, y0, x1, y1, z) {
   const shape = new THREE.Shape([new THREE.Vector2(x0, y0), new THREE.Vector2(x1, y0), new THREE.Vector2(x1, y1), new THREE.Vector2(x0, y1)])
   const geometry = new THREE.ShapeGeometry(shape, 1)
   geometry.translate(0, 0, z)
@@ -461,6 +483,37 @@ const buildForearmLeft = (parent) => sleeveBand(parent, 0.08, 1, 1.05, 1, 1)
 const buildForearmRight = (parent) => sleeveBand(parent, 0.08, 1, 1.05, -1, 1)
 const buildSleeveHemLeft = (parent) => sleeveBand(parent, -0.06, 0.1, 1.1, 1, 2)
 const buildSleeveHemRight = (parent) => sleeveBand(parent, -0.06, 0.1, 1.1, -1, 2)
+
+// 체육복 sleeve stripe: in the sleeve mesh's own space, along its outermost corner column (the
+// ring vertex furthest from the torso on the shoulder, mid and wrist rings, read from the sleeve
+// geometry like the 운동회 short sleeves), as two slabs shoulder→mid→wrist merged into one mesh
+// (24 tris), each pushed out from its ring center. `bodyDir` is the sleeve-local x toward the torso.
+export const GYM_STRIPE_THICK = 0.022
+export const GYM_STRIPE_WIDE = 0.08
+function buildGymSleeveStripe(parent, bodyDir) {
+  const rings = readSleeveRings(parent)
+  if (!rings) {
+    // Not the shipped six-sided sleeve: one straight slab down the outer side of its bounds.
+    const box = new THREE.Box3()
+    if (parent?.geometry?.attributes?.position) box.setFromBufferAttribute(parent.geometry.attributes.position)
+    else box.set(new THREE.Vector3(-0.1, -0.3, -0.1), new THREE.Vector3(0.1, 0.3, 0.1))
+    const x = bodyDir > 0 ? box.min.x : box.max.x
+    const z = (box.min.z + box.max.z) / 2
+    return slabAlong([x, box.max.y, z], [x, box.min.y, z], [-bodyDir, 0, 0], GYM_STRIPE_THICK, GYM_STRIPE_WIDE)
+  }
+  const outer = rings.map(({ c, verts }) => {
+    const v = verts.reduce((best, p) => (-bodyDir * (p[0] - c[0]) > -bodyDir * (best[0] - c[0]) ? p : best))
+    return { v, out: new THREE.Vector3(v[0] - c[0], 0, v[2] - c[2]).normalize() }
+  })
+  const [wrist, mid, shoulder] = outer
+  const slab = (a, b) => slabAlong(a.v, b.v, a.out.clone().add(b.out).normalize().toArray(), GYM_STRIPE_THICK, GYM_STRIPE_WIDE)
+  const parts = [slab(shoulder, mid), slab(mid, wrist)]
+  const merged = mergeGeometries(parts)
+  for (const part of parts) part.dispose()
+  return merged
+}
+const buildGymStripeSleeveLeft = (parent) => buildGymSleeveStripe(parent, 1)
+const buildGymStripeSleeveRight = (parent) => buildGymSleeveStripe(parent, -1)
 
 // 비옷 folded umbrella (Terry's reference), held like the ladle in right_simple_lowpoly_hand_mitten's
 // own space: a dark J-hook rises out of the fist and curls outward; right under the hand the
@@ -676,11 +729,42 @@ function buildCapTassel() {
   return geometry
 }
 
+// 졸업장: a rolled white diploma held like a baton in the right mitten's own space (hand center
+// x 0.106, y 0.24, z 0.075), its axis along +z so it sticks forward out of the fist and reads
+// from the top-down camera. Capped 6-sided tube (24 tris) + an open red ribbon ring (12 tris)
+// on the part in front of the fist.
+function buildDiplomaScroll() {
+  const geometry = new THREE.CylinderGeometry(0.062, 0.062, 0.6, 6, 1, false)
+  geometry.rotateX(Math.PI / 2)
+  geometry.translate(0.106, 0.235, 0.2)
+  return geometry
+}
+
+function buildDiplomaRibbon() {
+  const geometry = new THREE.CylinderGeometry(0.072, 0.072, 0.06, 6, 1, true)
+  geometry.rotateX(Math.PI / 2)
+  geometry.translate(0.106, 0.235, 0.38)
+  return geometry
+}
+
+// 선도부 whistle: a white cord from under the left collar point down the left chest (between the
+// tie x ±0.067 and the left backpack strap x ≤ −0.169) to a small silver whistle, torso space.
+function buildWhistleCord() {
+  return slabAlong([-0.09, 1.83, 0.326], [-0.13, 1.585, 0.326], [0, 0, 1], 0.012, 0.02)
+}
+
+function buildWhistle() {
+  const geometry = new THREE.BoxGeometry(0.07, 0.045, 0.05)
+  geometry.translate(-0.13, 1.56, 0.352)
+  return geometry
+}
+
 // 선도부 armband: an uncapped 8-sided ring around the upper sleeve, in the sleeve mesh's own
 // space (left_upper_sleeve_continuous_to_white_cuff local bounds x −0.214..0.154,
 // y −0.349..0.284, z −0.071..0.325 → axis x −0.03, z 0.127, half width ≤ 0.198).
+// 0.14 tall (was 0.1) so the red band stays a readable block on the swinging arm.
 function buildPrefectArmband() {
-  const geometry = new THREE.CylinderGeometry(0.215, 0.215, 0.1, 8, 1, true)
+  const geometry = new THREE.CylinderGeometry(0.215, 0.215, 0.14, 8, 1, true)
   geometry.translate(-0.03, -0.12, 0.127)
   return geometry
 }
@@ -755,9 +839,28 @@ const ACCESSORY_BUILDERS = Object.freeze({
   gloveLeft: { build: buildGloveLeft, color: '#fbfbf7', attach: 'left_simple_lowpoly_hand_mitten' },
   gloveRight: { build: buildGloveRight, color: '#fbfbf7', attach: 'right_simple_lowpoly_hand_mitten' },
   headband: { build: buildHeadband, color: '#d1242f', attach: ROSARI_OUTFIT_HAIR_NODE, doubleSided: true },
+  gymStripeSleeveLeft: { build: buildGymStripeSleeveLeft, color: '#1b3f8c', attach: 'left_upper_sleeve_continuous_to_white_cuff' },
+  gymStripeSleeveRight: { build: buildGymStripeSleeveRight, color: '#1b3f8c', attach: 'right_upper_sleeve_continuous_to_white_cuff' },
+  diplomaScroll: { build: buildDiplomaScroll, color: '#fbf6e8', attach: 'right_simple_lowpoly_hand_mitten' },
+  diplomaRibbon: { build: buildDiplomaRibbon, color: '#c8202f', attach: 'right_simple_lowpoly_hand_mitten', doubleSided: true },
+  whistleCord: { build: buildWhistleCord, color: '#fbfbf7' },
+  whistle: { build: buildWhistle, color: '#c9ced8' },
 })
 
 export const ROSARI_OUTFIT_ACCESSORY_IDS = Object.freeze(Object.keys(ACCESSORY_BUILDERS))
+
+// The one color table for every outfit detail. playerV9Outfits.js and playerMeshOutfits.js
+// build the same details for their own models and read the color from here, so the room,
+// the title and gameplay can never disagree on a detail's color.
+export function getRosariOutfitAccessoryColor(accessoryId) {
+  return ACCESSORY_BUILDERS[accessoryId]?.color ?? null
+}
+
+// A fresh geometry for a hand-held detail (umbrella, ladle, diploma) in the Rosari right
+// mitten's own space, so playerV9Outfits.js can reuse the exact shape on the v9 hand.
+export function buildRosariOutfitAccessoryGeometry(accessoryId) {
+  return ACCESSORY_BUILDERS[accessoryId]?.build() ?? null
+}
 
 export function getRosariOutfitAccessoryAttachNode(accessoryId) {
   return ACCESSORY_BUILDERS[accessoryId]?.attach || ROSARI_OUTFIT_TORSO_NODE

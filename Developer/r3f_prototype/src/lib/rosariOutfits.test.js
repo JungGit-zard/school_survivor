@@ -230,8 +230,8 @@ describe('applyRosariOutfit', () => {
   })
 })
 
-// ── S6 임시안 4벌 (raincoat, gym, apron, grad) ────────────────────────────────────────────
-describe('S6 placeholder outfits', () => {
+// ── Stage-clear outfits (raincoat, gym, apron, grad, prefect, sportsDay) ─────────────────────
+describe('Stage-clear outfits', () => {
   const NEW_IDS = ['raincoat', 'gym', 'apron', 'grad']
   // removable_hair_pivot is the bob's parent in the GLB; the bob mesh space is the pivot space.
   function fixtureWithHairPivot() {
@@ -250,7 +250,11 @@ describe('S6 placeholder outfits', () => {
   it('uses exactly the eight ids of the outfit plan, in unlock order', () => {
     expect(ROSARI_OUTFIT_IDS).toEqual(['default', 'winter', 'raincoat', 'gym', 'apron', 'grad', 'prefect', 'sportsDay'])
     expect(ROSARI_OUTFITS.map((outfit) => outfit.label)).toEqual(['학교 교복', '동복', '비옷', '체육복', '급식 당번복', '졸업 모자', '선도부 교복', '운동회 체육복'])
-    for (const id of [...NEW_IDS, 'prefect', 'sportsDay']) expect(resolveRosariOutfit(id).note, id).toContain('임시안')
+    // Finished looks (Terry 2026-11-29): no outfit is marked as a draft any more (동복 stays 1차).
+    for (const id of [...NEW_IDS, 'prefect', 'sportsDay']) {
+      expect(resolveRosariOutfit(id).note, id).not.toMatch(/임시|시안/)
+      expect(resolveRosariOutfit(id).note.length, id).toBeGreaterThan(0)
+    }
   })
 
   it('every outfit only names garment slots the wardrobe knows (plus the v9-only buttons decal)', () => {
@@ -275,13 +279,22 @@ describe('S6 placeholder outfits', () => {
       ['umbrellaHandle', 'rightHand', '#2a2a30'], ['umbrellaCanopy', 'rightHand', '#1f2a4d'],
       ['umbrellaStrap', 'rightHand', '#e9edf5'], ['umbrellaTip', 'rightHand', '#2a2a30'],
     ]],
-    ['gym', [['zipper', 'torso', '#1b3f8c']]],
+    ['gym', [
+      ['zipper', 'torso', '#1b3f8c'],
+      ['gymStripeSleeveLeft', 'sleeve', '#1b3f8c'], ['gymStripeSleeveRight', 'rightSleeve', '#1b3f8c'],
+    ]],
     ['apron', [
       ['headScarf', 'hair', '#fbfbf7'], ['scarfKnot', 'hair', '#fbfbf7'],
       ['ladleHandle', 'rightHand', '#b8bec8'], ['ladleBowl', 'rightHand', '#b8bec8'],
     ]],
-    ['grad', [['capCrown', 'hair', '#1d1d26'], ['capBoard', 'hair', '#1d1d26'], ['capTassel', 'hair', '#d4a53a'], ['capCord', 'hair', '#d4a53a']]],
-    ['prefect', [['prefectArmband', 'sleeve', '#c8202f'], ['gloveLeft', 'hand', '#fbfbf7'], ['gloveRight', 'rightHand', '#fbfbf7']]],
+    ['grad', [
+      ['capCrown', 'hair', '#1d1d26'], ['capBoard', 'hair', '#1d1d26'], ['capTassel', 'hair', '#d4a53a'], ['capCord', 'hair', '#d4a53a'],
+      ['diplomaScroll', 'rightHand', '#fbf6e8'], ['diplomaRibbon', 'rightHand', '#c8202f'],
+    ]],
+    ['prefect', [
+      ['prefectArmband', 'sleeve', '#c8202f'], ['gloveLeft', 'hand', '#fbfbf7'], ['gloveRight', 'rightHand', '#fbfbf7'],
+      ['whistleCord', 'torso', '#fbfbf7'], ['whistle', 'torso', '#c9ced8'],
+    ]],
     ['sportsDay', [
       ['burumaHips', 'torso', '#1f2a4d'], ['burumaWaistband', 'torso', '#141c36'],
       ['burumaLegLeft', 'leftUpperLeg', '#1f2a4d'], ['burumaLegRight', 'upperLeg', '#1f2a4d'],
@@ -397,31 +410,24 @@ describe('S6 placeholder outfits', () => {
     expect(applyRosariOutfit(rosariFixture().root, 'raincoat', makeMaterial).map((mesh) => mesh.name)).toEqual([
       'outfit_raincoat_coatPlacket', 'outfit_raincoat_umbrellaHandle', 'outfit_raincoat_umbrellaCanopy', 'outfit_raincoat_umbrellaStrap', 'outfit_raincoat_umbrellaTip',
     ])
-    expect(applyRosariOutfit(rosariFixture().root, 'grad', makeMaterial)).toEqual([])
+    expect(applyRosariOutfit(rosariFixture().root, 'grad', makeMaterial).map((mesh) => mesh.name)).toEqual(['outfit_grad_diplomaScroll', 'outfit_grad_diplomaRibbon'])
   })
 
-  it('declares which player models can render each look; everything else wears the default', () => {
+  it('every player model renders every outfit (room, title and gameplay wear the same look)', () => {
     const matrix = Object.fromEntries(ROSARI_OUTFIT_IDS.map((id) => [id, ['rosari', 'v9', 'legacy'].filter((model) => isRosariOutfitSupportedOn(id, model))]))
-    expect(matrix).toEqual({
-      default: ['rosari', 'v9', 'legacy'],
-      winter: ['rosari', 'v9', 'legacy'],
-      raincoat: ['rosari', 'v9'],
-      gym: ['rosari', 'v9'],
-      apron: ['rosari'],
-      grad: ['rosari'],
-      prefect: ['rosari', 'v9'],
-      sportsDay: ['rosari', 'v9'],
-    })
-    expect(resolveRosariOutfitForModel('apron', 'v9').id).toBe('default')
-    expect(resolveRosariOutfitForModel('gym', 'legacy').id).toBe('default')
+    for (const id of ROSARI_OUTFIT_IDS) expect(matrix[id], id).toEqual(['rosari', 'v9', 'legacy'])
+    expect(resolveRosariOutfitForModel('apron', 'v9').id).toBe('apron')
+    expect(resolveRosariOutfitForModel('gym', 'legacy').id).toBe('gym')
     expect(resolveRosariOutfitForModel('gym', 'v9').id).toBe('gym')
     expect(resolveRosariOutfitForModel('nope', 'rosari').id).toBe('default')
   })
 
-  it('the legacy block player (also the title player) keeps its original colors for every S6 outfit', () => {
-    for (const id of NEW_IDS) {
+  it('the legacy block player (also the title player) wears the same palette as the room', () => {
+    for (const id of [...NEW_IDS, 'prefect', 'sportsDay']) {
+      const { colors } = resolveRosariOutfit(id)
       for (const slot of ['blazer', 'shirt', 'collar', 'tie', 'skirt', 'legwear']) {
-        expect(resolvePlayerMeshGarmentColor(slot, 0x123456, id), `${id}.${slot}`).toBe(0x123456)
+        const expected = colors[slot] ? parseInt(colors[slot].slice(1), 16) : 0x123456
+        expect(resolvePlayerMeshGarmentColor(slot, 0x123456, id), `${id}.${slot}`).toBe(expected)
       }
     }
   })

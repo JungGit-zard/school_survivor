@@ -81,7 +81,7 @@ function defineOutfit({ id, order, unlock, stats = {}, visualReady = true }) {
     nameKey: `outfit.${id}.name`,
     unlock,
     stats: Object.freeze({ ...NEUTRAL_OUTFIT_STATS, ...stats }),
-    // Terry 2026-11-01: 6벌 모두 연다. 4벌 새 옷은 threemini 임시 외형으로 visualReady.
+    // Terry 2026-11-01: 6벌 모두 연다. 외형은 rosariOutfits.js(2026-11-29 완성안)라 visualReady.
     // 외형이 없는 옷을 능력만으로 열지 않는다 — 옷장은 visualReady && available만 보여 준다.
     // visualReady:false인 옷은 목록에서 빠지고(listOutfits), 지급되지 않고(evaluateOutfitUnlocks),
     // 판 시작 때 입지도 않는다(outfitUnlocks.resolveRunOutfitId). 외형이 생기면 true로 바꾼다.
@@ -113,8 +113,8 @@ export const OUTFIT_CATALOG = Object.freeze({
     id: 'grad', order: 5, unlock: stageClearsUnlock([1, 2, 3, 4]),
     stats: { xpMult: 1.08, damageTakenMult: 1.08 },
   }),
-  // Stage 5·6 클리어 의상 (spec56 B §9, C-9-4). 외형은 rosariOutfits.js ROSARI_OUTFITS의 같은 id(임시안,
-  // 2026-11-08). 로그인 소급 지급(syncOutfitUnlocksFromRecords)이 이미 탈출한 계정에 알림 없이 풀어 준다.
+  // Stage 5·6 클리어 의상 (spec56 B §9, C-9-4). 외형은 rosariOutfits.js ROSARI_OUTFITS의 같은 id(2026-11-08,
+  // 2026-11-29 완성). 로그인 소급 지급(syncOutfitUnlocksFromRecords)이 이미 탈출한 계정에 알림 없이 풀어 준다.
   prefect: defineOutfit({
     id: 'prefect', order: 6, unlock: stageClearsUnlock([5]),
     stats: { maxHpDelta: 10, speedMult: 0.95 },

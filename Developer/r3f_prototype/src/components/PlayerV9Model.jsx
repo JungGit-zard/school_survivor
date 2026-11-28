@@ -83,7 +83,8 @@ export function clonePlayerV9Scene(scene, gameplay, outfit = 'default') {
     for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
       if (material) materials.add(material)
     }
-    if (object.userData.studioRenderOutline) geometries.add(object.geometry)
+    // 외곽선 헐 + 의상 디테일(applyPlayerV9Outfit이 만든 후드·우산 등)은 이 복제 소유 지오메트리다.
+    if (object.userData.studioRenderOutline || object.userData.ownedGeometry) geometries.add(object.geometry)
   })
   playerV9CloneResources.set(cloned, { materials, geometries })
   return cloned

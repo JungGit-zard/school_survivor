@@ -305,7 +305,8 @@ export default function ReadyGameApp({
   // 모든 런 종료 출구(결과창·탈출 성공·일시정지 로비 복귀·뒤로가기)는 무조건 로비로 간다.
   // 저장 실패(false)·예외·무응답 어느 것도 이동을 막지 않는다. 실패 경고는 store가 이미 띄운다.
   const leavingGameplayRef = useRef(false)
-  const leaveGameplay = async () => {
+  // target: 'lobby' (every run exit) or 'rosariRoom' (escape result "방에서 입어보기", signed-in only).
+  const leaveGameplay = async (target = 'lobby') => {
     if (leavingGameplayRef.current) return
     leavingGameplayRef.current = true
     let timer = null
@@ -322,7 +323,7 @@ export default function ReadyGameApp({
     } finally {
       if (timer) window.clearTimeout(timer)
       leavingGameplayRef.current = false
-      setScreen('lobby')
+      setScreen(target === 'rosariRoom' ? 'rosariRoom' : 'lobby')
     }
   }
 
@@ -482,6 +483,7 @@ export default function ReadyGameApp({
                 onGoToRanking={() => openRankingFrom('game')}
                 onOpenMissionCenter={() => openMissionCenterFrom('game')}
                 onOpenWeaponEncyclopedia={openWeaponEncyclopedia}
+                onOpenRosariRoom={() => leaveGameplay('rosariRoom')}
                 devCheatsVisible={devCheatsVisible}
                 showGameoverResultImmediately={showGameoverResultImmediately}
               />

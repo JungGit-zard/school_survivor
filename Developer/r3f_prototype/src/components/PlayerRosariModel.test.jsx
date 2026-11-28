@@ -538,8 +538,8 @@ describe('Player rosari gameplay outfit', () => {
   })
 })
 
-// S6 임시안 4벌 (2026-11-01) — 게임플레이 클론 경로에서도 방과 같은 색·디테일·숨김이 나오는지.
-describe('Player rosari gameplay outfit — S6 placeholders', () => {
+// 스테이지 의상(2026-11-01 4벌, 2026-11-29 완성) — 게임플레이 클론 경로에서도 방과 같은 색·디테일·숨김이 나오는지.
+describe('Player rosari gameplay outfit — stage-clear outfits', () => {
   const hex = (material) => `#${material.color.getHexString()}`
   const outfitDetails = (model) => {
     const out = []
@@ -570,7 +570,11 @@ describe('Player rosari gameplay outfit — S6 placeholders', () => {
       outfit_raincoat_umbrellaStrap: 'right_simple_lowpoly_hand_mitten',
       outfit_raincoat_umbrellaTip: 'right_simple_lowpoly_hand_mitten',
     }],
-    ['gym', { outfit_gym_zipper: ROSARI_OUTFIT_TORSO_NODE }],
+    ['gym', {
+      outfit_gym_zipper: ROSARI_OUTFIT_TORSO_NODE,
+      outfit_gym_gymStripeSleeveLeft: 'left_upper_sleeve_continuous_to_white_cuff',
+      outfit_gym_gymStripeSleeveRight: 'right_upper_sleeve_continuous_to_white_cuff',
+    }],
     ['apron', {
       outfit_apron_headScarf: 'removable_hair_pivot',
       outfit_apron_scarfKnot: 'removable_hair_pivot',
@@ -582,6 +586,8 @@ describe('Player rosari gameplay outfit — S6 placeholders', () => {
       outfit_grad_capBoard: 'removable_hair_pivot',
       outfit_grad_capTassel: 'removable_hair_pivot',
       outfit_grad_capCord: 'removable_hair_pivot',
+      outfit_grad_diplomaScroll: 'right_simple_lowpoly_hand_mitten',
+      outfit_grad_diplomaRibbon: 'right_simple_lowpoly_hand_mitten',
     }],
   ])('%s details use game toon materials, stencil 3 and their own outline hull', (id, parents) => {
     const { model } = renderPlayer({ outfit: id, gameplay: true })

@@ -7,6 +7,7 @@ import { getOwnedOutfitIds } from '../lib/outfitUnlocks.js'
 import { getFirebaseProgressRuntimeSnapshot, isFirebaseProgressHydrated } from '../lib/firebaseProgress.js'
 import { outfitAbilityLines, outfitEffectSummary, outfitName, outfitUnlockText } from '../lib/outfitDisplay.js'
 import { useT } from '../lib/i18n.js'
+import OutfitIcon from './OutfitIcon.jsx'
 
 const PRO_COLOR = '#16703a'
 const CON_COLOR = '#b3261e'
@@ -97,22 +98,29 @@ export default function RosariWardrobeBody({ currentOutfitId, onSelect, saveFail
                 style={previewId === outfit.id ? styles.outfitButtonLockedFocused : styles.outfitButtonLocked}
                 onClick={() => setPreviewId(outfit.id)}
               >
+                <OutfitIcon outfitId={outfit.id} size={36} locked />
                 <span style={styles.lockedName}><LockIcon />{outfitName(outfit.id)}</span>
-                <span style={styles.lockedCondition}>{outfitUnlockText(outfit.id)}</span>
+                <span data-outfit-condition style={styles.lockedCondition}>{outfitUnlockText(outfit.id)}</span>
               </button>
             )
           }
           return (
-            <button
-              key={outfit.id}
-              type="button"
-              data-outfit-id={outfit.id}
-              aria-pressed={active}
-              style={active ? styles.outfitButtonActive : styles.outfitButton}
-              onClick={() => { setPreviewId(null); onSelect(outfit.id) }}
-            >
-              {outfitName(outfit.id)}
-            </button>
+            // The condition sits over the card's bottom edge as a sibling (pointer-events none), so the
+            // button's own text and accessible name stay just the outfit name; the condition is its description.
+            <div key={outfit.id} style={styles.ownedCard}>
+              <button
+                type="button"
+                data-outfit-id={outfit.id}
+                aria-pressed={active}
+                aria-describedby={`wardrobe-outfit-condition-${outfit.id}`}
+                style={active ? styles.outfitButtonActive : styles.outfitButton}
+                onClick={() => { setPreviewId(null); onSelect(outfit.id) }}
+              >
+                <OutfitIcon outfitId={outfit.id} size={36} />
+                <span>{outfitName(outfit.id)}</span>
+              </button>
+              <span id={`wardrobe-outfit-condition-${outfit.id}`} data-outfit-condition style={styles.ownedCondition}>{outfitUnlockText(outfit.id)}</span>
+            </div>
           )
         })}
       </div>
@@ -222,6 +230,8 @@ export function OutfitFeatureTable({ onClose }) {
 }
 
 const buttonBase = { minHeight: 44, padding: '6px 8px', borderRadius: 12, cursor: 'pointer', touchAction: 'manipulation', userSelect: 'none', boxSizing: 'border-box' }
+// Outfit list card: picture on top, name, then how to get it.
+const cardBase = { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-start', gap: 2, minHeight: 92, padding: '6px 4px', lineHeight: 1.2 }
 const badgeBase = { display: 'inline-flex', alignItems: 'center', gap: 3, marginTop: 2, padding: '1px 6px', borderRadius: 999, fontSize: 11, fontWeight: 900, lineHeight: 1.4, whiteSpace: 'nowrap' }
 
 const styles = {
@@ -234,12 +244,14 @@ const styles = {
   currentOutfit: { padding: 8, border: '2px solid #8a4a73', borderRadius: 12, background: '#fff3fa', fontWeight: 1000, lineHeight: 1.3 },
   currentEffect: { display: 'block', marginTop: 2, fontSize: 12, fontWeight: 800, color: '#6d4f66' },
   outfitList: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(96px, 1fr))', gap: 6, marginTop: 8 },
-  outfitButton: { ...buttonBase, border: '2px solid #b991ab', background: '#fff7fb', color: '#5f2d58', fontWeight: 900 },
-  outfitButtonActive: { ...buttonBase, border: '3px solid #7c416e', background: '#ffacd0', color: '#4e2449', fontWeight: 1000 },
-  outfitButtonLocked: { ...buttonBase, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, border: '2px dashed #a99aa4', background: '#ece6ea', color: '#5e5560', fontWeight: 900, cursor: 'help' },
-  outfitButtonLockedFocused: { ...buttonBase, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, border: '2px solid #6f6570', background: '#e2dae0', color: '#4a424c', fontWeight: 900, cursor: 'help' },
+  outfitButton: { ...buttonBase, ...cardBase, paddingBottom: 30, border: '2px solid #b991ab', background: '#fff7fb', color: '#5f2d58', fontWeight: 900 },
+  outfitButtonActive: { ...buttonBase, ...cardBase, paddingBottom: 30, border: '3px solid #7c416e', background: '#ffacd0', color: '#4e2449', fontWeight: 1000 },
+  outfitButtonLocked: { ...buttonBase, ...cardBase, border: '2px dashed #a99aa4', background: '#ece6ea', color: '#5e5560', fontWeight: 900, cursor: 'help' },
+  outfitButtonLockedFocused: { ...buttonBase, ...cardBase, border: '2px solid #6f6570', background: '#e2dae0', color: '#4a424c', fontWeight: 900, cursor: 'help' },
   lockedName: { display: 'inline-flex', alignItems: 'center', gap: 4 },
-  lockedCondition: { fontSize: 11, fontWeight: 800, lineHeight: 1.2 },
+  lockedCondition: { fontSize: 11, fontWeight: 800, lineHeight: 1.2, textAlign: 'center', wordBreak: 'keep-all', overflowWrap: 'anywhere' },
+  ownedCard: { position: 'relative', display: 'grid' },
+  ownedCondition: { position: 'absolute', left: 6, right: 6, bottom: 6, pointerEvents: 'none', fontSize: 10, fontWeight: 700, lineHeight: 1.2, color: '#7a5a72', textAlign: 'center', wordBreak: 'keep-all', overflowWrap: 'anywhere' },
   detail: { marginTop: 8, padding: 8, border: '2px solid #d6b3c8', borderRadius: 12, background: '#fffaf0' },
   detailHeader: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' },
   detailLocked: { margin: '4px 0 0', fontSize: 12, fontWeight: 800, color: '#5e5560' },

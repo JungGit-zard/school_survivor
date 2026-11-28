@@ -842,6 +842,7 @@ export default function HUD({
   onGoToRanking,
   onOpenMissionCenter,
   onOpenWeaponEncyclopedia,
+  onOpenRosariRoom,
   devCheatsVisible = false,
   showGameoverResultImmediately = false,
 }) {
@@ -2081,7 +2082,7 @@ export default function HUD({
                   {t('hud.part1Complete.endlessTeaser')}
                 </div>
               )}
-              <OutfitUnlockCard outfitIds={newlyUnlockedOutfitIds} />
+              <OutfitUnlockCard outfitIds={newlyUnlockedOutfitIds} onOpenRosariRoom={onOpenRosariRoom} />
               <div data-testid="result-primary-actions" style={styles.escapeActions}>
                 {/* Stage 3은 니쿠오 컷 → 선택 → (레이서) → 로비가 유일한 출구라 이어 가기를 띄우지 않는다(첫 프레임 포함). */}
                 {continuationStageId && !isPart1Finale && !isNikuoCutStage && (

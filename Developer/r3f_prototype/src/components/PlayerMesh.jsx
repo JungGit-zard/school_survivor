@@ -6,7 +6,7 @@ import { bagSwingState, playerArmActionState } from '../lib/refs.js'
 import { getActivePlayerArmAction, getPlayerArmPose } from '../lib/playerArmAction.js'
 import { outlineMat, toonMat, inflateScale, getCachedChamferedBoxGeo } from '../lib/toon.js'
 import { PLAYER_MESH_SCALE } from '../lib/characterVisualScale.js'
-import { resolvePlayerMeshGarmentColor } from '../lib/playerMeshOutfits.js'
+import { resolvePlayerMeshGarmentColor, resolvePlayerMeshOutfitDetails } from '../lib/playerMeshOutfits.js'
 import StudioTunedGroup, {
   captureStudioPartBaseTransform,
   composeStudioPartPosition,
@@ -117,6 +117,32 @@ function OutlineBlock({ size, position, rotation, scale = 1.08, crowdVisible = f
   return <mesh renderOrder={PLAYER_OCCLUSION_SAFE_OUTLINE_RENDER_ORDER} geometry={geo} material={mat} position={position} rotation={rotation} scale={[s, s, s]} />
 }
 
+// 의상 디테일(후드·학사모·우산 등) 블록. 모양·색은 playerMeshOutfits.js(색은 rosariOutfits.js)가 정한다.
+// 단위 상자 지오메트리 하나를 모든 디테일이 공유하고 크기는 scale로 준다(디테일당 12 tris).
+const OUTFIT_DETAIL_BOX = new THREE.BoxGeometry(1, 1, 1)
+const OUTFIT_DETAIL_OUTLINE_SCALE = inflateScale(1.06)
+
+function OutfitDetailOutline({ size }) {
+  const material = usePlayerStencilMaterial(createPlayerOcclusionSafeOutlineMaterial, [])
+  return <mesh renderOrder={PLAYER_OCCLUSION_SAFE_OUTLINE_RENDER_ORDER} geometry={OUTFIT_DETAIL_BOX} material={material} scale={size.map((v) => v * OUTFIT_DETAIL_OUTLINE_SCALE)} />
+}
+
+function OutfitDetailBlock({ size, position, rotation, color, outline }) {
+  const mat = usePlayerStencilMaterial(() => createPlayerOcclusionSafeToonMaterial(color, 0.1), [color])
+  return (
+    <group position={position} rotation={rotation}>
+      {outline && <OutfitDetailOutline size={size} />}
+      <mesh name="player-outfit-detail" renderOrder={PLAYER_OCCLUSION_SAFE_SURFACE_RENDER_ORDER} geometry={OUTFIT_DETAIL_BOX} material={mat} scale={size} />
+    </group>
+  )
+}
+
+function OutfitDetails({ outfit, group }) {
+  return resolvePlayerMeshOutfitDetails(outfit, group).map((detail, i) => (
+    <OutfitDetailBlock key={`${detail.detail}-${i}`} {...detail} />
+  ))
+}
+
 function PlayerLanternLight() {
   const mat = useMemo(() => new THREE.MeshBasicMaterial({
     color: 0xffdf72,
@@ -178,7 +204,8 @@ function setPlayerBodyFlash(root, flashMat, active) {
 }
 
 export default function PlayerMesh({ groupRef, movingRef, hitFlashToken = 0, previewArmAction = null, outfit = 'default', idleRig = null }) {
-  // 동복 등 의상(titleSettings.playerOutfit)은 옷 블록의 기본색만 바꾼다. default는 원래 색 그대로.
+  // 의상(titleSettings.playerOutfit)은 옷 블록의 기본색을 바꾸고, 스테이지 의상은 디테일 블록을 더한다.
+  // default는 원래 색 그대로, 디테일 없음.
   const garment = (slot, baseColor) => resolvePlayerMeshGarmentColor(slot, baseColor, outfit)
   const rootRef = useRef()
   const p = useRef({})
@@ -311,6 +338,7 @@ export default function PlayerMesh({ groupRef, movingRef, hitFlashToken = 0, pre
 
       <group ref={reg('head')} position={[0, PLAYER_MESH_LAYOUT.head.baseY, 0]}>
         <Block size={PLAYER_MESH_LAYOUT.head.size} position={[0, 0, 0]} color={0xffc39b} emissive={0.1} />
+        <OutfitDetails outfit={outfit} group="head" />
       </group>
 
       <group ref={reg('hairTop')} position={[0, PLAYER_MESH_LAYOUT.head.baseY + 0.48, 0]}>
@@ -349,6 +377,7 @@ export default function PlayerMesh({ groupRef, movingRef, hitFlashToken = 0, pre
       <group ref={reg('slvL')} position={[-0.6, 0.72, 0]}>
         <Block size={[0.36, 0.66, 0.36]} position={[0, -0.33, 0]} color={garment('blazer', 0xd42020)} emissive={0.2} />
         <Block size={[0.26, 0.26, 0.26]} position={[0, -0.76, 0]} color={0xffc39b} emissive={0.1} />
+        <OutfitDetails outfit={outfit} group="slvL" />
       </group>
 
       <group ref={reg('slvR')} position={[0.6, 0.72, 0]}>
@@ -357,6 +386,7 @@ export default function PlayerMesh({ groupRef, movingRef, hitFlashToken = 0, pre
         <group ref={reg('lantern')} position={PLAYER_MESH_LAYOUT.lantern.position} visible={false}>
           <PlayerLanternModel />
         </group>
+        <OutfitDetails outfit={outfit} group="slvR" />
       </group>
 
       <group ref={reg('legL')} position={[-0.22, -0.34, 0]}>
@@ -380,6 +410,9 @@ export default function PlayerMesh({ groupRef, movingRef, hitFlashToken = 0, pre
           <Block size={[0.4, 0.1, 0.46]} position={[0, -0.15, 0]} color={0x4a5566} emissive={0.08} />
         </group>
       </group>
+      {/* 의상 디테일은 항상 각 그룹의 마지막 자식으로 붙인다: Studio 파츠 튜닝이 자식 인덱스 경로로 적용되므로
+          중간에 끼우면 뒤 파츠(머리·머리카락 등)의 튜닝이 엉뚱한 블록에 걸린다. */}
+      <OutfitDetails outfit={outfit} group="body" />
         </group>
       </StudioTunedGroup>
     </group>
