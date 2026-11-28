@@ -2421,9 +2421,9 @@ function update(dt) {
   car.matrix.multiply(_m2.makeRotationY(yaw)).multiply(_m.makeRotationZ(roll));
   const shadowK = Math.max(0.35, 1 - jh / 7);
   carBlob.matrix.copy(car.matrix).scale(_sc.set(RIDE.blob[0] * shadowK, 1, RIDE.blob[1] * shadowK)); carBlob.matrix.elements[13] = carPos.y + 0.03; carBlob.matrixWorldNeedsUpdate = true;
-  // jump spin about the ride's middle: car = barrel roll; bike = FRONT flip, nose over forward (Terry "오토바이는 정면 1회전")
+  // jump spin = barrel roll (side roll) for bike and car; Terry 11-29 rolled the bike front flip back: "점프 회전은 측면회전으로 롤백"
   const rp = RIDE_BIKE ? 0.95 : 0.6;
-  if (jh || jroll || sqy !== 1) car.matrix.multiply(_m.makeTranslation(0, jh + rp, 0)).multiply(RIDE_BIKE ? _m2.makeRotationX(Math.abs(jroll)) : _m2.makeRotationZ(jroll)).multiply(_m.makeTranslation(0, -rp, 0)).scale(_sc.set(sqx, sqy, sqx));
+  if (jh || jroll || sqy !== 1) car.matrix.multiply(_m.makeTranslation(0, jh + rp, 0)).multiply(_m2.makeRotationZ(jroll)).multiply(_m.makeTranslation(0, -rp, 0)).scale(_sc.set(sqx, sqy, sqx));
   car.matrixWorldNeedsUpdate = true;
   car.userData.setTail(brake ? 2.6 : airborne ? 2.0 : 1);
   carRight.set(carS.rx, 0, carS.rz);
@@ -2675,7 +2675,7 @@ function exitToSchool() { try { parent.postMessage({ type: 'sltera-run:exit', ki
 for (const id of ['exitBtn', 'pExitBtn']) $(id).addEventListener('click', exitToSchool);
 if (EMBED) window.__slteraRunKills = () => state.kills; // 실패 탈출 스크립트가 현재 처치 수를 읽는다
 document.body.classList.toggle('embed', EMBED);
-if (RIDE_BIKE) $('introText').textContent = '니쿠오의 바이크로 달려라. 차를 피하고 좀비는 날려버리자. 체크포인트를 지나면 시간과 연료가 늘어난다.';
+if (RIDE_BIKE) $('introText').textContent = '니쿠오의 비씨알로 달려라. 차를 피하고 좀비는 날려버리자. 체크포인트를 지나면 시간과 연료가 늘어난다.';
 { // bike and car = manual throttle: the control texts say so (portrait phones still hide them, Terry 11-27)
   $('ctrlText').innerHTML = '폰: 화면을 누르고 있으면 가속 — 누른 채 좌우로 밀어 조향 · 위로 튕겨 필살 · 아래로 당겨 브레이크<br>PC: ↑ / W 가속 · ← → / A D 조향 · ↓ / S 브레이크 · Space 점프 · Esc 일시정지';
   $('hint').textContent = '↑ / W 가속 · ← → / A D 조향 · ↓ / S 브레이크 · Space 필살 점프 · Esc / P 일시정지';
