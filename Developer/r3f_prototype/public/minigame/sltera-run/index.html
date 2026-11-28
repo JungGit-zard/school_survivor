@@ -1990,6 +1990,7 @@ const trail = createTrail(); scene.add(trail);
 
 // ───────────────────────────── audio (optional, muted by default) ─────────────────────────────
 const SA = () => window.SlteraAudio;
+SA()?.setRide?.(RIDE_BIKE ? 'bike' : 'car'); // Terry 11-29: the bike gets its own heavier engine voice; the car keeps the V8
 const MUTE_IDS = ['tMuteBtn', 'oMuteBtn', 'pMuteBtn'];
 function syncMuteLabels() { const on = !!SA()?.isEnabled(); for (const id of MUTE_IDS) $(id).textContent = on ? '소리 켜짐' : '소리 꺼짐'; }
 // Sound is ON by default: the first tap/key (a user gesture) unlocks it unless the player muted it.

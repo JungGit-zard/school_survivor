@@ -15,6 +15,12 @@
   var GEAR_TOP = [0, 50, 92, 138, 185, 235, 295];   // km/h top of gear 1..6
   var RPM_IDLE = 800, RPM_MAX = 6800, RPM_LIMIT = 7100;
   var MAX_DEATH_VOICES = 4, MAX_HIT_VOICES = 6, MAX_CRASH_VOICES = 2;
+  // engine voices. car = the Sltera GT V8 (values above, untouched). bike = Nikuo's bike (Terry 11-29 "오토바이 배기음 더 육중하게"):
+  // big-bore twin character - firing pitch ~an octave under the car, uneven-firing lope (AM at half the firing rate),
+  // darker filter, more drive under throttle, lower/fewer exhaust pops. Same nodes, only different numbers.
+  var CAR = { gears: GEAR_TOP, idle: RPM_IDLE, max: RPM_MAX, limit: RPM_LIMIT, div: 15 };
+  var BIKE = { gears: [0, 55, 95, 135, 178, 225, 285], idle: 950, max: 8200, limit: 8500, div: 34 };
+  var rideKind = 'car';
   // formant tables (F1, F2, F3) Hz - generic vowel acoustics, not sampled from anything
   var V = { u: [300, 870, 2240], er: [490, 1350, 1690], e: [530, 1840, 2480], schwa: [500, 1500, 2500],
             o: [570, 840, 2410], a: [730, 1090, 2440] };
@@ -31,8 +37,8 @@
   function makeCurve(n, fn) { var c = new Float32Array(n); for (var i = 0; i < n; i++) c[i] = fn(i * 2 / (n - 1) - 1); return c; }
 
   // ---------- one complete sound rig bound to a (live or offline) context ----------
-  function createRig(ctx) {
-    var sr = ctx.sampleRate;
+  function createRig(ctx, kind) {
+    var sr = ctx.sampleRate, bike = kind === 'bike', P = bike ? BIKE : CAR;
     // final safety ceiling: linear to 0.6, soft above, hard max ~0.885 (-1.06 dBFS)
     var ceilCurve = makeCurve(2048, function (x) { var a = Math.abs(x); return a < 0.6 ? x : Math.sign(x) * (0.6 + 0.35 * Math.tanh((a - 0.6) / 0.35)); });
     var driveCurve = makeCurve(1024, function (x) { return Math.tanh(2.5 * x) / Math.tanh(2.5); });
@@ -79,9 +85,9 @@
     E.mix = gain(0.5, E.drive);
     E.sawG = gain(0.22, E.mix); E.saw = osc('sawtooth', 50, 0, 1e9, E.sawG);
     E.bass = gain(1, E.mix);                           // bass bus (also feeds the exciter)
-    E.sub = osc('sine', 25, 0, 1e9, gain(0.9, E.bass));
-    E.crank = osc('triangle', 12.5, 0, 1e9, gain(0.4, E.bass));
-    E.fund = osc('sine', 53, 0, 1e9, gain(0.5, E.bass));        // firing fundamental (idle body)
+    E.subG = gain(0.9, E.bass); E.sub = osc('sine', 25, 0, 1e9, E.subG);
+    E.crankG = gain(0.4, E.bass); E.crank = osc('triangle', 12.5, 0, 1e9, E.crankG);
+    E.fundG = gain(0.5, E.bass); E.fund = osc('sine', 53, 0, 1e9, E.fundG);   // firing fundamental (idle body)
     E.smG = gain(0, E.mix); E.sm = osc('sine', 100, 0, 1e9, E.smG);
     E.exG = gain(0.3, E.lpf); E.exHp = filt('highpass', 95, 0.7, E.exG); E.ex = shaper(exciteCurve, E.exHp); E.bass.connect(E.ex);
     E.nG = gain(0.02, E.mix); E.nLp = filt('lowpass', 300, 0.7, E.nG);
@@ -90,11 +96,23 @@
     E.lopeG = gain(25, E.saw.detune); E.lopeG.connect(E.sub.detune); E.lope = osc('sine', 1.3, 0, 1e9, E.lopeG);
     var es = { gear: 1, rpm: RPM_IDLE, lastT: -1, on: false, thr: 0, lastCrackle: -9 };
 
-    // exhaust crackle/burble on lift-off and downshifts: short band-passed pops + low thuds
+    // static settings per voice (car values = the original ones above)
+    function setVoice(k) {
+      bike = k === 'bike'; P = bike ? BIKE : CAR; es.gear = 1; es.rpm = P.idle;
+      E.hp.frequency.value = bike ? 30 : 38;                 // bike: let the low thump through
+      E.shelf.frequency.value = bike ? 95 : 120; E.shelf.gain.value = bike ? 7 : 5;   // bike: more chest
+      E.mix.gain.value = 0.5;
+      E.subG.gain.value = bike ? 1.0 : 0.9; E.crankG.gain.value = bike ? 0.35 : 0.4; E.fundG.gain.value = bike ? 0.7 : 0.5;
+      E.exHp.frequency.value = bike ? 70 : 95;               // bike: exciter reaches the lower firing pitch (phone speakers)
+      E.lope.frequency.value = bike ? 0.8 : 1.3;             // bike: slower, wider idle lope
+    }
+    if (bike) setVoice('bike');
+
+    // exhaust crackle/burble on lift-off and downshifts: short band-passed pops + low thuds (bike: lower pops, more thuds)
     function crackle(t, n, amt) {
-      var bus = gain(0.5 * amt, sfxBus), hb = filt('bandpass', 1200, 0.9, shaper(crunchCurve, bus)), lb = filt('lowpass', 220, 0.8, shaper(crunchCurve, bus));
+      var bus = gain(0.5 * amt, sfxBus), hb = filt('bandpass', bike ? 700 : 1200, 0.9, shaper(crunchCurve, bus)), lb = filt('lowpass', bike ? 170 : 220, 0.8, shaper(crunchCurve, bus));
       for (var i = 0; i < n; i++) {
-        var ct = t + 0.03 + Math.random() * 0.55 * (i + 1) / n, low = Math.random() < 0.45, g = ctx.createGain();
+        var ct = t + 0.03 + Math.random() * 0.55 * (i + 1) / n, low = Math.random() < (bike ? 0.65 : 0.45), g = ctx.createGain();
         g.connect(low ? lb : hb); env(g.gain, ct, low ? 0.9 : rnd(0.25, 0.6), 0.001, low ? rnd(0.04, 0.08) : rnd(0.008, 0.025));
         noise(ct, 0.09, g);
       }
@@ -107,13 +125,37 @@
         var bg = ctx.createGain(); bg.connect(shaper(driveCurve, gain(0.45 + 0.25 * thr, sfxBus)));
         bg.gain.setValueAtTime(0.0001, t + 0.05); bg.gain.exponentialRampToValueAtTime(0.8, t + 0.08); bg.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
         var lp = filt('lowpass', 900, 2, bg); lp.frequency.setValueAtTime(900, t + 0.05); lp.frequency.exponentialRampToValueAtTime(260, t + 0.32);
-        var f0 = clamp(fOld * 0.5, 40, 260), b1 = osc('sawtooth', f0, t + 0.05, t + 0.36, lp), b2 = osc('square', f0 * 0.5, t + 0.05, t + 0.36, gain(0.6, lp));
+        var f0 = clamp(fOld * 0.5, bike ? 28 : 40, 260), b1 = osc('sawtooth', f0, t + 0.05, t + 0.36, lp), b2 = osc('square', f0 * 0.5, t + 0.05, t + 0.36, gain(0.6, lp));
         b1.frequency.exponentialRampToValueAtTime(f0 * 0.68, t + 0.3); b2.frequency.exponentialRampToValueAtTime(f0 * 0.34, t + 0.3);
         if (thr > 0.6 && Math.random() < 0.6) crackle(t + 0.04, 2, 0.6);
       } else {
         g.setTargetAtTime(1.35, t, 0.03); g.setTargetAtTime(1, t + 0.16, 0.08);    // rev-match blip
-        if (t - es.lastCrackle > 0.5) { es.lastCrackle = t; crackle(t, 3 + Math.floor(Math.random() * 3), 0.8); }
+        if (t - es.lastCrackle > (bike ? 0.9 : 0.5)) { es.lastCrackle = t; crackle(t, (bike ? 2 : 3) + Math.floor(Math.random() * (bike ? 2 : 3)), 0.8); }
       }
+    }
+
+    // bike per-update params: firing f = rpm/34 (idle ~28 Hz, top ~250 Hz), AM at f/2 = uneven twin "potato" lope,
+    // crank at 3f/2 fills the odd half-order; dark low-pass that opens and more drive (thicker) while throttle is held;
+    // coasting = lower filter + deeper lope (burble). No allocations: only setTargetAtTime on existing params.
+    function bikeEngine(t, f, rn, il, thr, off, braking, tau) {
+      E.saw.frequency.setTargetAtTime(f, t, tau);
+      E.sub.frequency.setTargetAtTime(f * 0.5, t, tau);
+      E.fund.frequency.setTargetAtTime(f, t, tau);
+      E.crank.frequency.setTargetAtTime(f * 1.5, t, tau);
+      E.sm.frequency.setTargetAtTime(f * 2, t, tau);
+      E.lfo.frequency.setTargetAtTime(f * 0.5, t, tau);
+      E.mix.gain.setTargetAtTime(0.42 + thr * 0.2, t, 0.08);
+      E.sawG.gain.setTargetAtTime(0.3 + thr * 0.1 + rn * 0.04, t, 0.08);
+      E.smG.gain.setTargetAtTime(rn * rn * 0.035 * (0.5 + thr * 0.5), t, 0.1);
+      E.exG.gain.setTargetAtTime(0.45 + thr * 0.2 + 1.1 * il * il, t, 0.1);   // exciter = what phone speakers hear
+      E.nG.gain.setTargetAtTime(0.016 + thr * rn * 0.025 + (off ? 0.008 : 0), t, 0.1);
+      E.nLp.frequency.setTargetAtTime(200 + rn * 330, t, 0.1);
+      E.lfoG.gain.setTargetAtTime(0.16 + 0.34 * il + (off ? 0.12 : 0), t, 0.1);
+      E.lopeG.gain.setTargetAtTime(40 * il * il, t, 0.2);
+      E.lpf.frequency.setTargetAtTime(clamp(340 + rn * 700 + thr * 380 - (off ? 60 : 0) - (braking ? 100 : 0), 200, 1500), t, 0.08);
+      var vol = (0.31 + rn * 0.23 + thr * 0.2) * (off ? 0.72 + 0.28 * il * il : 1);
+      engBus.gain.setTargetAtTime(vol * ENGINE_LEVEL, t, es.on ? 0.07 : 0.2);
+      es.on = true;
     }
 
     function engine(kmh, throttle, braking, when) {
@@ -123,22 +165,23 @@
         return;
       }
       var thr = clamp(+throttle || 0, 0, 1), v = kmh;
-      var g = es.gear, shifted = 0, fOld = es.rpm / 15;
-      if (g < 6 && v > GEAR_TOP[g]) { g++; shifted = 1; }
-      else if (g > 1 && v < GEAR_TOP[g - 1] - 8) { g--; shifted = -1; }
+      var g = es.gear, shifted = 0, fOld = es.rpm / P.div, GT = P.gears;
+      if (g < 6 && v > GT[g]) { g++; shifted = 1; }
+      else if (g > 1 && v < GT[g - 1] - 8) { g--; shifted = -1; }
       es.gear = g;
       if (shifted) shiftEvent(t, shifted > 0, thr, fOld);
-      if (es.thr > 0.5 && thr < 0.2 && es.rpm > 2500 && t - es.lastCrackle > 0.8) {     // lift-off burble
-        es.lastCrackle = t; crackle(t, 4 + Math.floor(Math.random() * 4), 0.6 + 0.4 * (es.rpm / RPM_LIMIT));
+      if (es.thr > 0.5 && thr < 0.2 && es.rpm > 2500 && t - es.lastCrackle > (bike ? 1.2 : 0.8)) {     // lift-off burble (bike: sparser)
+        es.lastCrackle = t; crackle(t, (bike ? 2 : 4) + Math.floor(Math.random() * (bike ? 3 : 4)), 0.6 + 0.4 * (es.rpm / P.limit));
       }
       es.thr = thr;
       if (!shifted && t - es.lastT < 1 / 30 && es.on) return;   // throttle timeline writes to ~30 Hz
       es.lastT = t;
-      var rpm = Math.max(RPM_IDLE + thr * (g === 1 ? 600 : 0), RPM_MAX * v / GEAR_TOP[g]);
-      if (rpm > RPM_LIMIT) rpm = RPM_LIMIT - (Math.random() * 200);          // rev-limiter flutter
+      var rpm = Math.max(P.idle + thr * (g === 1 ? 600 : 0), P.max * v / GT[g]);
+      if (rpm > P.limit) rpm = P.limit - (Math.random() * 200);          // rev-limiter flutter
       es.rpm = rpm;
-      var rn = (rpm - RPM_IDLE) / (RPM_LIMIT - RPM_IDLE), f = rpm / 15, il = (1 - rn) * (1 - rn);
+      var rn = (rpm - P.idle) / (P.limit - P.idle), f = rpm / P.div, il = (1 - rn) * (1 - rn);
       var tau = shifted ? 0.12 : 0.06, off = braking || thr < 0.2;
+      if (bike) { bikeEngine(t, f, rn, il, thr, off, braking, tau); return; }
       E.saw.frequency.setTargetAtTime(f, t, tau);
       E.sub.frequency.setTargetAtTime(f * 0.5, t, tau);
       E.fund.frequency.setTargetAtTime(f, t, tau);
@@ -299,7 +342,7 @@
       track('skid', to);
     }
 
-    return { ctx: ctx, master: master, engBus: engBus, engine: engine, crash: crash, zombieHit: zombieHit,
+    return { ctx: ctx, master: master, engBus: engBus, engine: engine, setVoice: setVoice, crash: crash, zombieHit: zombieHit,
              zombieDeath: zombieDeath, checkpoint: checkpoint, gameOver: gameOver, jump: jump, land: land, pickup: pickup, skid: skid, live: live, es: es };
   }
 
@@ -310,7 +353,7 @@
   var API = {
     init: function () {
       if (!AC) return false;
-      if (!rig) { try { rig = createRig(new AC({ latencyHint: 'interactive' })); } catch (e) { try { rig = createRig(new AC()); } catch (e2) { return false; } } }
+      if (!rig) { try { rig = createRig(new AC({ latencyHint: 'interactive' }), rideKind); } catch (e) { try { rig = createRig(new AC(), rideKind); } catch (e2) { return false; } } }
       if (enabled && rig.ctx.state !== 'running') rig.ctx.resume();
       return true;
     },
@@ -325,6 +368,8 @@
       }
     },
     isEnabled: function () { return enabled; },
+    // 'bike' = Nikuo's bike engine voice, anything else = the Sltera car (default). Call once at load (before or after init).
+    setRide: function (kind) { rideKind = kind === 'bike' ? 'bike' : 'car'; if (rig) rig.setVoice(rideKind); },
     engine: function (kmh, throttle01, braking) { if (ready()) rig.engine(kmh, throttle01, braking); },
     crash: function (intensity01) { if (ready()) rig.crash(intensity01); },
     zombieHit: function (combo) { if (ready()) rig.zombieHit(combo); },
@@ -339,11 +384,11 @@
     resume: function () { if (rig && enabled) rig.ctx.resume(); },
 
     // ---------- test helpers (offline render; not needed by the game) ----------
-    _render: function (kind, arg) {
+    _render: function (kind, arg, ride) {   // ride: 'bike' renders the bike engine voice
       if (!OAC) return Promise.reject(new Error('no OfflineAudioContext'));
-      var lens = { engineSweep: 12, engineIdle: 2, crash: 1.2, crashSoft: 1.2, zombieHit: 0.4, zombieHitCombo: 0.4,
+      var lens = { engineSweep: 12, engineIdle: 2, engineHold: 2, engineCoast: 2, crash: 1.2, crashSoft: 1.2, zombieHit: 0.4, zombieHitCombo: 0.4,
                    zombieDeath: 1, checkpoint: 0.9, gameOver: 1.6, massKill: 1.5, everything: 3, skid: 1, engineLift: 4 };
-      var len = lens[kind] || 1.5, sr = 44100, oc = new OAC(1, Math.ceil(sr * len), sr), r = createRig(oc), t0 = 0.02;
+      var len = lens[kind] || 1.5, sr = 44100, oc = new OAC(1, Math.ceil(sr * len), sr), r = createRig(oc, ride), t0 = 0.02;
       r.master.gain.value = MASTER_VOL;
       if (kind === 'engineSweep') {          // full throttle 0 -> 295 km/h in 9 s, then brake to 120
         for (var t = 0; t < len; t += 1 / 60) {
@@ -351,6 +396,9 @@
           r.engine(v, t < 9 ? 1 : 0, t >= 9, t);
         }
       } else if (kind === 'engineIdle') { for (var u = 0; u < len; u += 1 / 60) r.engine(0, 0, false, u); }
+      else if (kind === 'engineHold' || kind === 'engineCoast') {   // steady arg km/h, throttle held / released
+        for (var h = 0; h < len; h += 1 / 60) r.engine(+arg || 0, kind === 'engineHold' ? 1 : 0, false, h);
+      }
       else if (kind === 'crash') r.crash(1, t0);
       else if (kind === 'crashSoft') r.crash(0.2, t0);
       else if (kind === 'zombieHit') r.zombieHit(0, t0);
