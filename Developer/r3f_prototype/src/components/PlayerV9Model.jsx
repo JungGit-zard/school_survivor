@@ -214,7 +214,10 @@ function PlayerV9LanternModel() {
   )
 }
 
-export default function PlayerV9Model({ groupRef, movingRef, animateRef = null, hitFlashToken = 0, previewArmAction = null, gameplay = false, outfit = 'default', sharedClone = false }) {
+// pose(선택): (parts, scene, elapsedSec) => void. 주면 걷기·팔 동작·가방·머리 흔들기 대신 매 프레임 이 함수가 자세를 잡는다
+//   (니쿠오 바이크 뒷자리처럼 고정 자세 연출용). 파츠 값은 composeStudioPart*로 합성해 Studio 값을 덮어쓰지 않는다.
+// shadow=false: 발밑 블롭 그림자를 그리지 않는다(바닥에 서 있지 않은 연출용).
+export default function PlayerV9Model({ groupRef, movingRef, animateRef = null, hitFlashToken = 0, previewArmAction = null, gameplay = false, outfit = 'default', sharedClone = false, pose = null, shadow = true }) {
   const modelScale = PLAYER_V9_SCALE * (gameplay ? 0.9 : 1)
   const floorY = -0.32 - PLAYER_V9_RAW_MIN_Y * modelScale
   const gltf = useGLTF(PLAYER_V9_MODEL_URL)
@@ -272,6 +275,11 @@ export default function PlayerV9Model({ groupRef, movingRef, animateRef = null, 
     }
     setPlayerV9Flash(scene, flashMat, hitFlashFrames.current > 0)
     if (hitFlashFrames.current > 0) hitFlashFrames.current -= 1
+
+    if (pose) {
+      pose(p, scene, clock.elapsedTime)
+      return
+    }
 
     const isMoving = movingRef?.current ?? false
     blend.current += ((isMoving ? 1 : 0) - blend.current) * Math.min(1, delta * 10)
@@ -332,7 +340,7 @@ export default function PlayerV9Model({ groupRef, movingRef, animateRef = null, 
     <group ref={setRoot}>
       <StudioTunedGroup itemId="player-v9">
         <group name="player-v9-model" ref={modelRef} position={[0, floorY, 0]} scale={[modelScale, modelScale, modelScale]}>
-          <PlayerV9Shadow />
+          {shadow && <PlayerV9Shadow />}
           <primitive object={scene} />
           <group name="player-v9-lantern" ref={lanternRef} visible={false}>
             <PlayerV9LanternModel />

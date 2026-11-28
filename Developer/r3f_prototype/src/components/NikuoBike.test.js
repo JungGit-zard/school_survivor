@@ -7,7 +7,7 @@ import { SLTERA_COLORS, SLTERA_DRIVER_BASE_PARTS, SLTERA_DRIVER_SCALE } from './
 import {
   NIKUO_BIKE_COLORS, NIKUO_BIKE_GLOW, NIKUO_BIKE_LIVERY, NIKUO_BIKE_PARTS, NIKUO_BIKE_PROFILE, NIKUO_BIKE_WHEELS,
   NIKUO_RIDER_BODY_PARTS, NIKUO_RIDER_HEAD, NIKUO_RIDER_HEAD_KEYS, NIKUO_RIDER_JOINTS,
-  NIKUO_BIKE_LEAN, NIKUO_BIKE_TAIL_LIGHT, getNikuoBikeGeometries, nikuoBikeLean, nikuoBikeTailLightWorld, nikuoRiderHeadMatrix,
+  NIKUO_BIKE_LEAN, NIKUO_BIKE_PILLION, NIKUO_BIKE_TAIL_LIGHT, getNikuoBikeGeometries, nikuoBikeHalfWidth, nikuoBikeLean, nikuoBikeTailLightWorld, nikuoRiderHeadMatrix,
   nikuoWheelSpin, sampleNikuoBikeTailTrail,
 } from './NikuoBike.jsx'
 import { SLTERA_GLOW_PARTS } from './SlteraCar.jsx'
@@ -180,6 +180,34 @@ describe('Nikuo supersport bike', () => {
     const leanOpen = source.indexOf('name="nikuoBikeLean"')
     expect(source.indexOf('name="nikuoBikeBody"')).toBeGreaterThan(leanOpen)
     expect(source.indexOf('name="nikuoBikeRearWheel"')).toBeGreaterThan(leanOpen)
+  })
+
+  it('has a pillion seat on the tail hump, rear pegs, and a passenger slot that leans with the bike', () => {
+    const { seat, pegs, holds } = NIKUO_BIKE_PILLION
+    // the seat anchor sits on the actual top surface of the tail hump, behind the rider's hips
+    const body = new THREE.Mesh(getNikuoBikeGeometries().body, new THREE.MeshBasicMaterial())
+    const hit = new THREE.Raycaster(new THREE.Vector3(0, 3, seat[2]), new THREE.Vector3(0, -1, 0)).intersectObject(body)[0]
+    expect(Math.abs(hit.point.y - seat[1])).toBeLessThan(0.015)
+    const hips = part(NIKUO_RIDER_BODY_PARTS, 'hips')
+    expect(seat[2]).toBeLessThan(hips[3][2] - hips[2][2] - 0.2)
+    expect(seat[2]).toBeGreaterThan(Math.min(...NIKUO_BIKE_PROFILE.map(([z]) => z)))
+    // mirrored rear pegs, outside the bodywork, with real peg parts under them
+    expect(pegs[1]).toEqual([-pegs[0][0], pegs[0][1], pegs[0][2]])
+    for (const side of ['R', 'L']) {
+      const peg = part(NIKUO_BIKE_PARTS, `pillionPeg${side}`)
+      const want = side === 'R' ? pegs[0] : pegs[1]
+      expect(Math.abs(peg[3][1] - want[1])).toBeLessThan(0.005)
+      expect(Math.abs(peg[3][2] - want[2])).toBeLessThan(0.005)
+      expect(part(NIKUO_BIKE_PARTS, `pillionStay${side}`)).toBeTruthy()
+    }
+    expect(Math.abs(pegs[0][0])).toBeGreaterThan(nikuoBikeHalfWidth(pegs[0][1], pegs[0][2]))
+    expect(holds[1]).toEqual([-holds[0][0], holds[0][1], holds[0][2]])
+    // the slot is a child of the lean group, placed at the seat anchor, and only exists when a passenger is given
+    const leanOpen = source.indexOf('name="nikuoBikeLean"')
+    const slot = source.indexOf('{passenger && <group name="nikuoBikePillion" position={NIKUO_BIKE_PILLION.seat}>{passenger}</group>}')
+    expect(slot).toBeGreaterThan(leanOpen)
+    expect(slot).toBeLessThan(source.lastIndexOf('      </group>\n    </group>'))
+    expect(source).toMatch(/passenger = null/)
   })
 
   it('carries no real brand text, badge or number plate', () => {

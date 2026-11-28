@@ -290,6 +290,26 @@ describe('Player v9 hit flash', () => {
     expect(surface.userData.playerV9BaseMaterial).toBeUndefined()
   })
 
+  it('lets a pose callback replace the walk animation and can drop the floor shadow (Nikuo bike pillion)', () => {
+    const calls = []
+    const pose = (parts, scene, t) => {
+      calls.push([parts, scene, t])
+      parts.legR.rotation.x = -1.2
+    }
+    const { model } = renderPlayer({ pose, shadow: false })
+    expect(model.getObjectByName('player-v9-shadow')).toBeUndefined()
+    runtime.frame({ clock: { elapsedTime: 2.5 } }, 1 / 60)
+    expect(calls).toHaveLength(1)
+    const [parts, scene, t] = calls[0]
+    expect(t).toBe(2.5)
+    expect(parts.legR.name).toBe('grp_legR')
+    expect(scene.getObjectByName('grp_legR')).toBe(parts.legR)
+    expect(parts.legR.rotation.x).toBe(-1.2) // the walk swing (movingRef true) did not overwrite it
+    expect(parts.legL.rotation.x).toBeCloseTo(0, 12)
+    // defaults are unchanged for every other caller
+    expect(renderPlayer().model.getObjectByName('player-v9-shadow')).toBeTruthy()
+  })
+
   it('drives the flash from the cloned GLB scene, not the model group with shadow and lantern', () => {
     const source = readFileSync(new URL('./PlayerV9Model.jsx', import.meta.url), 'utf8')
     expect(source).toContain('setPlayerV9Flash(scene, flashMat')

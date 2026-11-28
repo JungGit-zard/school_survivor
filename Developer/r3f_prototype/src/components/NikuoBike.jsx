@@ -188,7 +188,21 @@ export const NIKUO_BIKE_PARTS = Object.freeze([
   seg('exhaustTip', 'cyl', [0, 0.827, -0.962], [0, 0.834, -0.99], [0.036, 0.036, 10], 'pipeTip', false),
   // 리어셋 발판
   ...pair('peg', 'cyl', [0.11, 0.44, -0.13], [0.25, 0.44, -0.13], [0.016, 0.016, 6], 'frame', false),
+  // 뒷자리(동승자) 발판: 꼬리 밑 서브프레임에서 내려온 짧은 스테이 + 바깥으로 뻗은 작은 페그(NIKUO_BIKE_PILLION.pegs)
+  ...pair('pillionStay', 'cyl', [0.1, 0.83, -0.71], [0.15, 0.77, -0.6], [0.014, 0.014, 5], 'frame', false),
+  ...pair('pillionPeg', 'cyl', [0.13, 0.77, -0.6], [0.3, 0.77, -0.6], [0.015, 0.015, 6], 'frame', false),
 ])
+
+// ── 뒷자리(동승자) 자리 ─────────────────────────────────────────────────────────
+// seat = 꼬리 혹 윗면(가운데) 한 점: 동승자 엉덩이가 닿는 곳. passenger 슬롯 그룹이 이 점에 놓인다(기울기 그룹 안쪽).
+// pegs = 동승자 발판 중심(오른쪽 +X, 왼쪽 대칭). holds = 손을 두는 곳: 숙인 니쿠오의 등 양옆(옆구리 위).
+// 모두 바이크 로컬(+Z 앞, 접지선 y=0). 슬롯 안의 동승자는 seat 기준 좌표로 놓는다.
+// seat z는 니쿠오 머리띠 꼬리(뒤로 z -0.31까지 날린다)에 동승자 얼굴이 닿지 않는 자리다.
+export const NIKUO_BIKE_PILLION = Object.freeze({
+  seat: Object.freeze([0, 1.035, -0.79]),
+  pegs: Object.freeze([Object.freeze([0.25, 0.77, -0.6]), Object.freeze([-0.25, 0.77, -0.6])]),
+  holds: Object.freeze([Object.freeze([0.2, 1.24, -0.26]), Object.freeze([-0.2, 1.24, -0.26])]),
+})
 
 // 앞 흙받이: 바퀴 위 앞쪽을 감싸는 빨간 호(속이 찬 띠).
 export const NIKUO_BIKE_FENDER = Object.freeze({ radiusIn: 0.335, radiusOut: 0.365, from: 0.55, to: 1.95, halfWidth: 0.07 })
@@ -398,7 +412,8 @@ function glowMaterial(color, base) {
 
 // props: speed(단위/초) 또는 speedRef.current로 바퀴가 돈다. headlight=false면 헤드램프·후광이 꺼진다.
 // lean(라디안) 또는 leanRef.current로 바이크 전체(라이더 포함)가 바닥 접지선을 축으로 옆으로 눕는다(nikuoBikeLean 참고).
-export default function NikuoBike({ speed = 0, speedRef = null, lean = 0, leanRef = null, headlight = true, ...props }) {
+// passenger(선택): 뒷자리에 태울 노드. 기울기 그룹 안 NIKUO_BIKE_PILLION.seat 위치의 슬롯 그룹에 들어가 바이크와 같이 눕는다.
+export default function NikuoBike({ speed = 0, speedRef = null, lean = 0, leanRef = null, headlight = true, passenger = null, ...props }) {
   const geo = getNikuoBikeGeometries()
   const materials = useMemo(() => ({
     body: toonVertexMaterial(),
@@ -445,6 +460,7 @@ export default function NikuoBike({ speed = 0, speedRef = null, lean = 0, leanRe
           <mesh geometry={geo.rearWheel} material={materials.body} renderOrder={2} dispose={null} />
           <mesh geometry={geo.rearWheelHull} material={materials.outline} renderOrder={1} userData={hullData} dispose={null} />
         </group>
+        {passenger && <group name="nikuoBikePillion" position={NIKUO_BIKE_PILLION.seat}>{passenger}</group>}
       </group>
     </group>
   )
