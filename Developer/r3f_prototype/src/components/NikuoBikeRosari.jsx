@@ -19,7 +19,7 @@ import { SLTERA_SIZE_SCALE } from '../lib/slteraEvent.js'
 // 바이크는 SlteraCar와 같은 로컬 스케일로 만들었고, 게임에서 Sltera는 SLTERA_SIZE_SCALE(0.56)배로 로자리 옆을 지나간다.
 // 같은 비율을 지키려고 게임플레이 크기의 로자리(gameplay → 0.9배)를 바이크 단위로 1/0.56배 해서 태운다.
 export const ROSARI_PILLION_MODEL_SCALE = PLAYER_V9_SCALE * 0.9 // PlayerV9Model gameplay 배율(GLB 원본 → 모델 그룹)
-export const ROSARI_PILLION_SIZE = 0.7 // Terry 11-28 "로자리 크기 70퍼센트로"
+export const ROSARI_PILLION_SIZE = 0.6 // Terry 11-28 "로자리 크기 70퍼센트로" → "10퍼센트 더 줄여" (원래의 60%)
 export const ROSARI_PILLION_SCALE = ROSARI_PILLION_SIZE / SLTERA_SIZE_SCALE // 월드 크기 로자리 → 바이크 로컬 단위
 const K = ROSARI_PILLION_SCALE * ROSARI_PILLION_MODEL_SCALE // GLB 원본 단위 → 바이크 단위
 const FLOOR_Y = -0.32 - PLAYER_V9_RAW_MIN_Y * ROSARI_PILLION_MODEL_SCALE // PlayerV9Model 모델 그룹 y
@@ -44,11 +44,11 @@ const LOWER_LEG_MESHES = Object.freeze({
 
 // ── 자리·자세 ─────────────────────────────────────────────────────────────────
 export const ROSARI_PILLION = Object.freeze({
-  // 70% 로자리는 팔이 짧아 더 숙여야 니쿠오 등에 손이 닿는다. 대신 고개를 더 들어(headPitch) 얼굴은 거의 똑바로 앞을 보고,
+  // 60% 로자리는 팔이 짧아 더 숙여야 니쿠오 등에 손이 닿는다. 대신 고개를 더 들어(headPitch) 얼굴은 거의 똑바로 앞을 보고,
   // 머리띠 꼬리(머리 높이와 비슷해졌다) 뒤에 남는다.
-  pitch: 0.58, // 엉덩이를 축으로 앞으로 숙임(라디안)
+  pitch: 0.59, // 엉덩이를 축으로 앞으로 숙임(라디안)
   hipLift: ROSARI_V9_JOINTS.thighRadius * K, // 시트 윗면 → 엉덩이 피벗
-  headPitch: -0.68, // 숙인 몸에서 고개를 들어 니쿠오 어깨 너머 앞을 본다(얼굴이 머리띠 꼬리에 닿지 않게)
+  headPitch: -0.7, // 숙인 몸에서 고개를 들어 니쿠오 어깨 너머 앞을 본다(얼굴이 머리띠 꼬리에 닿지 않게)
   headYaw: 0.24, // 니쿠오 어깨 너머로 살짝 고개를 돌려 앞을 본다(+X 쪽)
   headRoll: 0.06,
   kneePole: Object.freeze([0.45, 0.25, 1]), // 무릎이 굽는 쪽: 앞 + 바깥 + 조금 위(바이크 좌표, 오른쪽 기준)
