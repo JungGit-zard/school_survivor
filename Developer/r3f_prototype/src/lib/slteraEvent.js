@@ -15,6 +15,9 @@
 //   단, 탈출구·마틸다 예고 시각 앞뒤 12초 안에 시작하는 자연 질주는 건너뛴다(예고와 겹치지 않게 —
 //   예: 예고 205초면 193초 이후 시작분). consumeSlteraPassStart / isSlteraNaturalStartAllowed.
 //   오너 치트 '슬테라 즉시 출현'(lib/slteraInstantSpawn.js)은 이 일정과 별개로 한 번 더 달리게 한다.
+//   11-28 Terry: 니쿠오 바이크(NikuoBike)도 이 질주 자리로 나온다 — 질주마다 탈것이 차/바이크로 번갈아(첫 질주는 판 해시로
+//   ≈50:50, getSlteraPassVehicle). 바이크 질주 = 차 질주와 같은 로직(경로·지그재그·점프·착지 쿵·퇴장·치기 규칙),
+//   다른 것은 판정박스 크기(NIKUO_BIKE_HALF_*)와 점프 회전축(옆 1회전 대신 정면 1회전, getSlteraJumpSpinInto)뿐이다.
 // 한 번의 질주(예고 없음 — "갑자기 나타나"):
 //   화면 한 모서리 근처 바로 밖(여유 ≈1.08u — 차 귀퉁이 거리 + 0.11u)에서 출발해 반대편 모서리 근처 바로 밖까지 '사선'으로 지나간다.
 //   직진하지 않는다: 사선 위에 불규칙한 지그재그 경유점(좌우 폭 0.5~1.8u, 간격 1.0~2.6u, 15%는 같은 쪽
@@ -99,6 +102,22 @@ export const SLTERA_BASE_HALF_WIDTH = 0.95 // 11-07판 차 폭 1.9u의 절반
 export const SLTERA_HALF_LENGTH = SLTERA_BASE_HALF_LENGTH * SLTERA_SIZE_SCALE // ≈1.036u(길이 2.07u)
 export const SLTERA_HALF_WIDTH = SLTERA_BASE_HALF_WIDTH * SLTERA_SIZE_SCALE // ≈0.532u(폭 1.06u)
 export const SLTERA_PLAYER_RADIUS = 0.3 // 로자리 몸통 판정 반경
+
+// 니쿠오 바이크(11-28 Terry "이 오토바이도 게임에 등장시키고 슬테라처럼 등장한 뒤 1회전 연출해", "오토바이는 정면 1회전이야").
+// 바이크는 Sltera 질주 자리를 번갈아 쓴다 — 새 질주를 더하지 않는다(일정·스테이지·건너뛰기 규칙 그대로, getSlteraPassVehicle).
+// 비주얼(components/NikuoBike.jsx, 니쿠오만 탄다)은 차와 같은 SLTERA_SIZE_SCALE(0.56)로 그린다. 판정박스만 바이크 실제 크기:
+//   NikuoBike 메시(바퀴 포함, 외곽선 제외) 바이크 로컬 길이 ≈2.10 × 폭 ≈0.69(클립온 그립·팔꿈치 끝) × 0.56
+//   = 길이 ≈1.18u × 폭 ≈0.39u(차 2.07u × 1.06u). 장애물 충돌·좀비 치기·로자리 피격·밀어내기가 모두 이 상자를 쓴다(pass.halfLength/halfWidth).
+//   그 밖의 규칙(65% 치기 굴림, 60 피해, 보스·마틸다 20, 로자리 질주당 1회 최대 HP 15%, 무적, 화면 밖 치기 없음)과 경로·화면
+//   여유(SLTERA_EDGE_MARGIN 등, 차 크기 기준 — 바이크는 조금 더 밖에서 출발할 뿐)는 차와 같다. NikuoBike.test.js가 메시 크기와 맞춰 본다.
+export const NIKUO_BIKE_BASE_HALF_LENGTH = 1.05 // 바이크 로컬(+Z 앞): 뒤 꼬리등 -1.06 ~ 앞바퀴 1.04
+export const NIKUO_BIKE_BASE_HALF_WIDTH = 0.35 // 바이크 로컬: 좌우 ±0.346
+export const NIKUO_BIKE_HALF_LENGTH = NIKUO_BIKE_BASE_HALF_LENGTH * SLTERA_SIZE_SCALE // ≈0.588u(길이 1.18u)
+export const NIKUO_BIKE_HALF_WIDTH = NIKUO_BIKE_BASE_HALF_WIDTH * SLTERA_SIZE_SCALE // ≈0.196u(폭 0.39u)
+export const SLTERA_VEHICLE = Object.freeze({ CAR: 'sltera', BIKE: 'nikuoBike' })
+// 이 질주의 판정박스 반길이·반폭(필드가 없는 옛 모양의 pass 객체는 차 크기).
+const slteraBodyHalfLength = (pass) => pass.halfLength || SLTERA_HALF_LENGTH
+const slteraBodyHalfWidth = (pass) => pass.halfWidth || SLTERA_HALF_WIDTH
 
 // 차 중심→귀퉁이 거리(≈1.16u). 화면 밖 여유들은 이 값에서 뽑는다 — 크기를 바꾸면 함께 따라간다.
 export const SLTERA_BODY_CORNER = Math.hypot(SLTERA_HALF_LENGTH, SLTERA_HALF_WIDTH)
@@ -204,7 +223,7 @@ export const SLTERA_WEDGE_SEC = 1.2
 export const SLTERA_CAR_LENGTH = SLTERA_HALF_LENGTH * 2 // ≈2.07u
 export const SLTERA_JUMP_HEIGHT = SLTERA_CAR_LENGTH * 1.25 // ≈2.59u(꼭대기 차 바닥 높이)
 export const SLTERA_JUMP_AIR_SEC = 0.8
-export const SLTERA_JUMP_ROLL_RAD = Math.PI * 2 // 옆 1회전
+export const SLTERA_JUMP_ROLL_RAD = Math.PI * 2 // 옆 1회전(바이크는 같은 각으로 정면 1회전 — getSlteraJumpSpinInto)
 export const SLTERA_JUMP_DISTANCE = SLTERA_SPEED * SLTERA_JUMP_AIR_SEC // 공중 직진 ≈3.36u
 export const SLTERA_JUMP_PATIENCE_SEC = 0.6 // 차 전체가 화면 안인데 꼭대기·착지점이 화면 밖이면 이만큼까지 기다린다
 export const SLTERA_JUMP_TOP = 1.1 * SLTERA_SIZE_SCALE // 차 지붕(운전자 머리) 높이(u) — 꼭대기에서 떠 보이는 자리 판정
@@ -309,6 +328,10 @@ export function createSlteraPass() {
   return {
     phase: SLTERA_PHASE.DONE,
     elapsedMs: 0,
+    // 탈것(11-28): 차 또는 니쿠오 바이크. 판정박스 반길이·반폭은 탈것마다(beginSlteraPass의 vehicle).
+    vehicle: SLTERA_VEHICLE.CAR,
+    halfLength: SLTERA_HALF_LENGTH,
+    halfWidth: SLTERA_HALF_WIDTH,
     // 사선: 출발(entry) → 도착(exit), 방향 단위벡터(dir), 길이, 사선 방향 각(diagHeading).
     entryX: 0, entryZ: 0, exitX: 0, exitZ: 0, dirX: 0, dirZ: 1, length: 0, diagHeading: 0,
     view: { minX: 0, maxX: 0, minZ: 0, maxZ: 0 }, // 출발 순간 화면 범위(경로가 맞춰진 화면 — 끝 판정용)
@@ -475,7 +498,12 @@ function planSlteraZigzag(pass, bounds, uStart, playerX, playerZ, rand) {
  * 로자리 반대쪽으로 비키는 데만 쓴다), rand = [0,1) 난수. 무작위는 전부 여기서 소비하고
  * stepSlteraPass는 결정론적이다(같은 rand·같은 dt면 같은 경로).
  */
-export function beginSlteraPass(pass, { bounds, playerX = NaN, playerZ = NaN, obstacles = null, rand = Math.random }) {
+export function beginSlteraPass(pass, { bounds, playerX = NaN, playerZ = NaN, obstacles = null, rand = Math.random, vehicle = SLTERA_VEHICLE.CAR }) {
+  // 0) 탈것(rand를 쓰지 않는다 — 경로 난수 순서는 차와 같다). 바이크는 판정박스만 작다.
+  const bike = vehicle === SLTERA_VEHICLE.BIKE
+  pass.vehicle = bike ? SLTERA_VEHICLE.BIKE : SLTERA_VEHICLE.CAR
+  pass.halfLength = bike ? NIKUO_BIKE_HALF_LENGTH : SLTERA_HALF_LENGTH
+  pass.halfWidth = bike ? NIKUO_BIKE_HALF_WIDTH : SLTERA_HALF_WIDTH
   // 1) 출발 모서리(4곳 중 하나)와 반대편 도착 모서리.
   const corner = Math.min(3, Math.floor(rand() * 4))
   const su = corner & 1 ? 1 : -1
@@ -617,7 +645,7 @@ const _probe = { nx: 0, nz: 0, depth: 0 }
  * 반환하고 out.nx/nz = 장애물에서 차 쪽으로 미는 단위 법선. 안 겹치면 0.
  * 장애물 로컬 축은 enemySimulation collidesEnemyObstacle과 같다: X' = (cos, -sin), Z' = (sin, cos).
  */
-function slteraObstacleOverlap(cx, cz, heading, o, out) {
+function slteraObstacleOverlap(cx, cz, heading, o, out, halfLength = SLTERA_HALF_LENGTH, halfWidth = SLTERA_HALF_WIDTH) {
   if (!o || !Number.isFinite(o.x) || !Number.isFinite(o.z) || !Number.isFinite(o.halfX) || !Number.isFinite(o.halfZ)) return 0
   const dx = cx - o.x
   const dz = cz - o.z
@@ -632,7 +660,7 @@ function slteraObstacleOverlap(cx, cz, heading, o, out) {
   for (let i = 0; i < 4; i += 1) {
     const ux = i === 0 ? fx : i === 1 ? rx : i === 2 ? ax : bx
     const uz = i === 0 ? fz : i === 1 ? rz : i === 2 ? az : bz
-    const carR = SLTERA_HALF_LENGTH * Math.abs(fx * ux + fz * uz) + SLTERA_HALF_WIDTH * Math.abs(rx * ux + rz * uz)
+    const carR = halfLength * Math.abs(fx * ux + fz * uz) + halfWidth * Math.abs(rx * ux + rz * uz)
     const obsR = o.halfX * Math.abs(ax * ux + az * uz) + o.halfZ * Math.abs(bx * ux + bz * uz)
     const dist = dx * ux + dz * uz
     const overlap = carR + obsR - Math.abs(dist)
@@ -654,7 +682,7 @@ function findDeepestSlteraContact(pass, out) {
   let deepest = 0
   let nx = 0; let nz = 0
   for (let i = 0; i < obstacles.length; i += 1) {
-    const depth = slteraObstacleOverlap(pass.x, pass.z, pass.heading, obstacles[i], out)
+    const depth = slteraObstacleOverlap(pass.x, pass.z, pass.heading, obstacles[i], out, slteraBodyHalfLength(pass), slteraBodyHalfWidth(pass))
     if (depth > deepest) { deepest = depth; nx = out.nx; nz = out.nz }
   }
   out.nx = nx
@@ -691,7 +719,7 @@ function slteraClearRun(pass, x, z, heading) {
     const cz = z + dz * d
     if (!isSlteraPointOnScreen(pass.view, cx, cz)) return SLTERA_BOUNCE_CLEAR_ENOUGH // 화면 밖이면 트인 것
     for (let i = 0; i < obstacles.length; i += 1) {
-      if (slteraObstacleOverlap(cx, cz, heading, obstacles[i], _probe) > 0) return d - CLEAR_RUN_STEP
+      if (slteraObstacleOverlap(cx, cz, heading, obstacles[i], _probe, slteraBodyHalfLength(pass), slteraBodyHalfWidth(pass)) > 0) return d - CLEAR_RUN_STEP
     }
   }
   return SLTERA_BOUNCE_CLEAR_ENOUGH
@@ -1132,6 +1160,23 @@ export function getSlteraJumpRoll(p) {
   return SLTERA_JUMP_ROLL_RAD * p * p * (3 - 2 * p)
 }
 
+/**
+ * 등장 점프 회전을 비주얼 회전축 그룹의 오일러 각(out.x, out.z)으로. 각은 탈것과 무관하게 pass.jumpRoll(0 → 정확히 2π).
+ *   차: 진행축(차 앞뒤 = 로컬 Z) 옆 1회전, 방향은 질주 시드(jumpRollSign). out.x = 0.
+ *   바이크(11-28 Terry "오토바이는 정면 1회전이야"): 좌우축(로컬 X) 정면 1회전 — 코가 앞으로 숙여 넘어가는 앞돌기.
+ *     +Z 앞·+Y 위에서 X축 양(+) 회전이 코를 아래로 숙이므로 늘 +jumpRoll. out.z = 0.
+ */
+export function getSlteraJumpSpinInto(pass, out) {
+  if (pass.vehicle === SLTERA_VEHICLE.BIKE) {
+    out.x = pass.jumpRoll
+    out.z = 0
+  } else {
+    out.x = 0
+    out.z = pass.jumpRollSign * pass.jumpRoll
+  }
+  return out
+}
+
 /** 착지 눌림 세기(1 = 막 착지, 0 = 없음). 눌렸다가(1→0) 살짝 되튀고(음수, 작게) 가라앉는다. */
 export function getSlteraLandingSquash(pass) {
   const since = (pass.elapsedMs - pass.landedMs) / 1000
@@ -1419,14 +1464,14 @@ export function getSlteraBodyBox(pass, out) {
   out.centerX = pass.x
   out.centerZ = pass.z
   out.yaw = pass.heading
-  out.halfWidth = SLTERA_HALF_WIDTH
-  out.halfDepth = SLTERA_HALF_LENGTH
+  out.halfWidth = slteraBodyHalfWidth(pass)
+  out.halfDepth = slteraBodyHalfLength(pass)
   return out
 }
 
 /** 차체 판정박스가 장애물 하나와 겹치는 깊이(u, 0 = 안 겹침). 테스트·진단용. */
 export function getSlteraObstacleOverlap(pass, obstacle) {
-  return slteraObstacleOverlap(pass.x, pass.z, pass.heading, obstacle, _contact)
+  return slteraObstacleOverlap(pass.x, pass.z, pass.heading, obstacle, _contact, slteraBodyHalfLength(pass), slteraBodyHalfWidth(pass))
 }
 
 /**
@@ -1443,8 +1488,8 @@ export function getSlteraSweepBox(pass, out, screen = null) {
   out.centerX = (pass.x + pass.prevX) / 2
   out.centerZ = (pass.z + pass.prevZ) / 2
   out.yaw = pass.heading // isPointInOrientedBox2D: halfDepth 축 = (sin yaw, cos yaw)
-  out.halfWidth = SLTERA_HALF_WIDTH + Math.abs(dx * fz - dz * fx) / 2
-  out.halfDepth = SLTERA_HALF_LENGTH + Math.abs(dx * fx + dz * fz) / 2
+  out.halfWidth = slteraBodyHalfWidth(pass) + Math.abs(dx * fz - dz * fx) / 2
+  out.halfDepth = slteraBodyHalfLength(pass) + Math.abs(dx * fx + dz * fz) / 2
   return !screen || isSlteraPointOnScreen(screen, pass.x, pass.z)
 }
 
@@ -1559,8 +1604,8 @@ export function pushOutOfSlteraBody(pass, x, z, radius, out) {
   const dx = x - pass.x; const dz = z - pass.z
   const lw = dx * rx + dz * rz // 옆(폭) 축
   const ll = dx * fx + dz * fz // 앞뒤(길이) 축
-  const ew = SLTERA_HALF_WIDTH + radius
-  const el = SLTERA_HALF_LENGTH + radius
+  const ew = slteraBodyHalfWidth(pass) + radius
+  const el = slteraBodyHalfLength(pass) + radius
   const sideGap = ew - Math.abs(lw)
   const endGap = el - Math.abs(ll)
   const sideward = sideGap / ew < endGap / el
@@ -1584,8 +1629,8 @@ export function isCircleInSlteraBody(pass, x, z, radius) {
   const dx = x - pass.x; const dz = z - pass.z
   const lw = dx * fz - dz * fx
   const ll = dx * fx + dz * fz
-  const cw = lw - clampAbs(lw, SLTERA_HALF_WIDTH)
-  const cl = ll - clampAbs(ll, SLTERA_HALF_LENGTH)
+  const cw = lw - clampAbs(lw, slteraBodyHalfWidth(pass))
+  const cl = ll - clampAbs(ll, slteraBodyHalfLength(pass))
   return cw * cw + cl * cl < radius * radius - 1e-9
 }
 
@@ -1699,8 +1744,8 @@ export function pushOutOfSlteraBodyWithin(pass, x, z, radius, bounds, out) {
   const dx = x - pass.x; const dz = z - pass.z
   const lw = dx * rx + dz * rz
   const ll = dx * fx + dz * fz
-  const ew = SLTERA_HALF_WIDTH + radius + SLTERA_PUSH_SKIN
-  const el = SLTERA_HALF_LENGTH + radius + SLTERA_PUSH_SKIN
+  const ew = slteraBodyHalfWidth(pass) + radius + SLTERA_PUSH_SKIN
+  const el = slteraBodyHalfLength(pass) + radius + SLTERA_PUSH_SKIN
   _faceW[0] = ew; _faceL[0] = ll
   _faceW[1] = -ew; _faceL[1] = ll
   _faceW[2] = lw; _faceL[2] = el
@@ -1884,7 +1929,33 @@ export function resetSlteraPlayerLaunch(state) {
 // ── 런 단위 스케줄 상태(SlteraEvent가 판마다 하나) ──────────────────────────────
 
 export function createSlteraRunState() {
-  return { pass: createSlteraPass(), passIndex: 0, instantRequested: false }
+  return { pass: createSlteraPass(), passIndex: 0, instantRequested: false, vehicleIndex: 0 }
+}
+
+/**
+ * 이 판 n번째(0부터, 실제로 달린 질주 — 자연·즉시 출현 모두) 질주의 탈것(11-28). 첫 질주는 gameKey·스테이지 해시(같은
+ * slteraRunSeed, 탈것 전용 소금)로 차/바이크 ≈50:50, 그 뒤로는 번갈아 — 즉시 출현 치트를 두 번 누르면 둘 다 본다.
+ * 탈것은 질주 일정을 바꾸지 않는다(바이크는 차의 질주 자리를 나눠 쓸 뿐 질주가 늘지 않는다).
+ */
+export function getSlteraPassVehicle(stageId, gameKey, n) {
+  // FNV-1a만으로는 끝 글자만 다른 연속 gameKey(다시 시작할 때마다 +1)의 위쪽 비트가 거의 안 바뀌어, 첫 탈것이 10판 넘게
+  // 같은 쪽으로 몰렸다(stage1: 0~10판 차, 11~23판 바이크). murmur3 fmix32로 섞은 뒤 맨 위 비트를 쓴다.
+  let h = Math.floor(slteraRunSeed(gameKey, `${stageId}:vehicle`) * 4294967296) >>> 0
+  h ^= h >>> 16
+  h = Math.imul(h, 0x85ebca6b)
+  h ^= h >>> 13
+  h = Math.imul(h, 0xc2b2ae35)
+  h ^= h >>> 16
+  const bikeFirst = (h >>> 31) === 1
+  const odd = (Math.max(0, Math.floor(n)) & 1) === 1
+  return bikeFirst !== odd ? SLTERA_VEHICLE.BIKE : SLTERA_VEHICLE.CAR
+}
+
+/** 지금 시작하는 질주의 탈것을 받고 다음 차례로 넘긴다(consumeSlteraPassStart가 true일 때 한 번). */
+export function takeSlteraPassVehicle(run, stageId, gameKey) {
+  const vehicle = getSlteraPassVehicle(stageId, gameKey, run.vehicleIndex)
+  run.vehicleIndex += 1
+  return vehicle
 }
 
 /** 오너 치트 '슬테라 즉시 출현' 요청. 이미 질주 중(또는 요청 대기 중)이면 무시하고 false. */
