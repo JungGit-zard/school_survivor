@@ -614,6 +614,9 @@ const NIKUO_BIKE = (() => {
     seg('exhaust', 'cyl', [0, 0.76, -0.74], [0, 0.83, -0.97], [0.052, 0.048, 10], 'pipe', true),
     seg('exhaustTip', 'cyl', [0, 0.827, -0.962], [0, 0.834, -0.99], [0.036, 0.036, 10], 'pipeTip', false),
     ...pair('peg', 'cyl', [0.11, 0.44, -0.13], [0.25, 0.44, -0.13], [0.016, 0.016, 6], 'frame', false),
+    // pillion stays + pegs (NikuoBike.jsx @ 68e2c650, NIKUO_BIKE_PILLION.pegs ±0.225, 0.889, -0.66)
+    ...pair('pillionStay', 'cyl', [0.1, 0.82, -0.72], [0.15, 0.889, -0.66], [0.014, 0.014, 5], 'frame', false),
+    ...pair('pillionPeg', 'cyl', [0.13, 0.889, -0.66], [0.3, 0.889, -0.66], [0.015, 0.015, 6], 'frame', false),
   ];
   const FENDER = { radiusIn: 0.335, radiusOut: 0.365, from: 0.55, to: 1.95, halfWidth: 0.07 };
   // rider: the Sltera driver's head bundle as is (same 1.5× Nikuo), body re-posed in a tuck
@@ -1889,11 +1892,57 @@ function sampleTrail(active, now) {
 }
 // Rosari: the game's own Rosari GLB (embedded below), toon + outline. Car: shotgun next to Nikuo. Bike: pillion on the tail hump
 // behind him (bike-local, inside the lean group so she leans with the bike), straddling, hands at his waist.
-const ROSARI = RIDE_BIKE ? { scale: 0.304, pos: [0, 0.69, -0.6], outline: 0.06 } : { scale: 0.304, pos: [-0.22, 0.43, -0.47], outline: 0.06 };
-// seated pose offsets on the rig joints (car = the original shotgun pose, unchanged)
+const ROSARI = RIDE_BIKE ? { scale: 0.274, pos: [0, 0.83, -0.88], pitch: 0, outline: 0.065 } : { scale: 0.304, pos: [-0.22, 0.43, -0.47], pitch: 0, outline: 0.06 };
+// seated pose offsets on the rig joints (car = the original shotgun pose, unchanged). The bike pose is solved instead (PILLION below).
 const SEAT_POSE = RIDE_BIKE
-  ? { hip: -1.25, spread: 0.7, knee: 1.5, shL: [-0.5, 0, 0.3], shR: [-0.5, 0, -0.3], elbow: -0.15, torso: 0.45, neck: [-0.25, 0.22, 0] }
+  ? { hip: 0, spread: 0, knee: 0, shL: [0, 0, 0], shR: [0, 0, 0], elbow: 0, torso: 0, neck: [0, 0, 0] }
   : { hip: -1.5, spread: 0, knee: 1.45, shL: [-0.55, 0, 0.12], shR: [-0.35, 0, -0.08], elbow: 0, torso: 0, neck: [0.05, -0.12, 0] };
+// Terry 11-28 "됐어 이제 게임씬에 적용하고 띄워": the pillion look approved in the viewer (NikuoBikeRosari.jsx / NIKUO_BIKE_PILLION @ 68e2c650).
+// Bike-local (pre-scale) points: seat on the tail hump, feet on the pillion pegs, hands on Nikuo's lower back.
+// Size: the viewer's Rosari is the gameplay Rosari (0.89244 × 0.9) at 60% ÷ SLTERA_SIZE_SCALE 0.56 → 0.8605 bike units tall.
+// The racer's own Rosari rig is fitted to that height, leaned forward 0.59 rad about the hips, head raised 0.7, and its legs/arms
+// are solved (two-bone) onto the same pegs and holds.
+const PILLION = {
+  height: 0.89244 * 0.9 * 0.6 / 0.56, seat: [0, 1.007, -0.73], hipLift: 0.036, pitch: 0.59, head: [-0.7, 0.24, 0.06],
+  pegs: [[0.225, 0.889, -0.66], [-0.225, 0.889, -0.66]], holds: [[0.12, 1.057, -0.447], [-0.12, 1.057, -0.447]],
+};
+const PILLION_JOINTS = ['left_hip_pivot', 'right_hip_pivot', 'left_knee_pivot', 'right_knee_pivot', 'left_shoulder_pivot', 'right_shoulder_pivot', 'left_elbow_pivot', 'right_elbow_pivot', 'head_neck_pivot'];
+// fit the rig to the pillion height and solve the seated pose once (root detached, so world = bike-local)
+function solvePillion(rig) {
+  const root = rig.root, V = THREE.Vector3;
+  root.position.set(0, 0, 0); root.rotation.set(0, 0, 0); root.scale.setScalar(1); root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(root), hipRaw = rig.p.left_hip_pivot.getWorldPosition(new V()).y;
+  const s = PILLION.height / (box.max.y - box.min.y);
+  const hip = new V(PILLION.seat[0], PILLION.seat[1] + PILLION.hipLift, PILLION.seat[2]);
+  const rootPos = hip.clone().sub(new V(0, hipRaw * s, 0).applyAxisAngle(new V(1, 0, 0), PILLION.pitch));
+  Object.assign(ROSARI, { scale: s, pos: rootPos.toArray(), pitch: PILLION.pitch });
+  root.scale.setScalar(s); root.position.copy(rootPos); root.rotation.set(PILLION.pitch, 0, 0); root.updateMatrixWorld(true);
+  const b = rig.base.head_neck_pivot; rig.p.head_neck_pivot.rotation.set(b.x + PILLION.head[0], b.y + PILLION.head[1], b.z + PILLION.head[2]);
+  const aimJoint = (j, from, to) => { // rotate joint j so world direction `from` turns into `to`
+    const q = new THREE.Quaternion().setFromUnitVectors(from.normalize(), to.normalize()).multiply(j.getWorldQuaternion(new THREE.Quaternion()));
+    j.quaternion.copy(j.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q)); j.updateMatrixWorld(true);
+  };
+  const twoBone = (upper, lower, endLocal, target, pole) => {
+    lower.updateWorldMatrix(true, false);
+    const A = upper.getWorldPosition(new V()), B = lower.getWorldPosition(new V()), C = lower.localToWorld(endLocal.clone());
+    const a = A.distanceTo(B), c = B.distanceTo(C), toT = target.clone().sub(A);
+    const d = Math.min(a + c - 1e-4, Math.max(Math.abs(a - c) + 1e-4, toT.length())), u = toT.normalize();
+    const w = pole.clone().sub(u.clone().multiplyScalar(pole.dot(u))).normalize(), cosA = (a * a + d * d - c * c) / (2 * a * d);
+    const K = A.clone().addScaledVector(u, a * cosA).addScaledVector(w, a * Math.sqrt(Math.max(0, 1 - cosA * cosA)));
+    aimJoint(upper, B.sub(A), K.sub(A));
+    const B2 = lower.getWorldPosition(new V()), C2 = lower.localToWorld(endLocal.clone());
+    aimJoint(lower, C2.sub(B2), target.clone().sub(B2));
+  };
+  for (const side of ['left', 'right']) {
+    const sx = Math.sign(rig.p[side + '_hip_pivot'].getWorldPosition(new V()).x) || 1;
+    const peg = PILLION.pegs[sx > 0 ? 0 : 1], hold = PILLION.holds[sx > 0 ? 0 : 1];
+    // foot: ankle (knee-local) + sole under the shoe's middle, set on top of the peg; knee bends forward, out and a little up
+    twoBone(rig.p[side + '_hip_pivot'], rig.p[side + '_knee_pivot'], new V(0, -0.55, 0.12), new V(peg[0], peg[1] + 0.015, peg[2]), new V(0.45 * sx, 0.25, 1).normalize());
+    // hand: wrist + mitten (elbow-local) onto Nikuo's lower back; elbow points out and down
+    twoBone(rig.p[side + '_shoulder_pivot'], rig.p[side + '_elbow_pivot'], new V(0, -0.41, 0.03), new V(...hold), new V(0.8 * sx, -0.6, -0.2).normalize());
+  }
+  rig.seated = Object.fromEntries(PILLION_JOINTS.filter((n) => rig.p[n]).map((n) => [n, rig.p[n].quaternion.clone()]));
+}
 function seatRosari() {
   try {
     const bin = Uint8Array.from(atob(ROSARI_GLB_B64), (c) => c.charCodeAt(0));
@@ -1903,6 +1952,7 @@ function seatRosari() {
       for (const n of ROSARI_JOINTS) { const o = root.getObjectByName(n); if (o) { rig.p[n] = o; rig.base[n] = o.rotation.clone(); } }
       rosariRig = rig; poseRosari(1); // seated
       const pack = root.getObjectByName('backpack_pivot'); if (pack) pack.visible = false; // the backpack would sink into the seat
+      if (RIDE_BIKE) { solvePillion(rig); poseRosari(1); } // before the outline hulls are added (they'd pad the height measure)
       const meshes = []; root.traverse((o) => { if (o.isMesh) meshes.push(o); });
       for (const o of meshes) {
         const src = o.material;
@@ -1910,7 +1960,7 @@ function seatRosari() {
         o.renderOrder = 2; o.frustumCulled = false;
         if (o.geometry.index) { const h = new THREE.Mesh(buildHull(o.geometry, ROSARI.outline), OUTLINE); h.renderOrder = 1; h.frustumCulled = false; o.add(h); }
       }
-      root.scale.setScalar(ROSARI.scale); root.position.set(...ROSARI.pos); root.name = 'rosariPassenger';
+      root.scale.setScalar(ROSARI.scale); root.position.set(...ROSARI.pos); root.rotation.set(ROSARI.pitch, 0, 0); root.name = 'rosariPassenger';
       (car.userData.lean || car).add(root);
     }, (err) => console.warn('Rosari model failed to load', err));
   } catch (err) { console.warn('Rosari model failed to load', err); }
@@ -1930,8 +1980,9 @@ function poseRosari(seat, walk = 0, wave = 0, time = 0) {
   set('left_elbow_pivot', P.elbow * seat, 0, 0); set('right_elbow_pivot', P.elbow * seat * (1 - wv), 0, 0);
   set('torso_spine_pivot', P.torso * seat, 0, 0);
   set('head_neck_pivot', P.neck[0] * seat - wave * 0.12, P.neck[1] * seat, 0);
+  if (r.seated && seat > 0) for (const n in r.seated) r.p[n].quaternion.slerp(r.seated[n], seat); // bike: blend toward the solved pillion pose
 }
-function resetRosari() { if (!rosariRig) return; rosariRig.root.position.set(...ROSARI.pos); rosariRig.root.rotation.set(0, 0, 0); poseRosari(1); }
+function resetRosari() { if (!rosariRig) return; rosariRig.root.position.set(...ROSARI.pos); rosariRig.root.rotation.set(ROSARI.pitch, 0, 0); poseRosari(1); }
 seatRosari();
 const carBlob = new THREE.Mesh(blobGeo, blobMat); carBlob.matrixAutoUpdate = false; scene.add(carBlob);
 const trail = createTrail(); scene.add(trail);
@@ -2256,7 +2307,7 @@ function cineUpdate(dt) {
     const [px, py, pz] = ROSARI.pos, he = h * h * (3 - 2 * h), we = w * w * (3 - 2 * w);
     // bike-local (lean group): local +X = toward the 급식실 door once parked, -X = toward the camera
     r.root.position.set(px + (-0.45 - px) * he + 2.0 * we, py * (1 - he) + Math.sin(Math.PI * h) * 0.5, pz + (-1.5 - pz) * he);
-    r.root.rotation.y = Math.PI / 2 * Math.min(1, h * 1.3);
+    r.root.rotation.set(ROSARI.pitch * (1 - Math.min(1, h * 1.3)), Math.PI / 2 * Math.min(1, h * 1.3), 0); // straighten up while getting off
     poseRosari(1 - Math.min(1, h * 1.3), w > 0 && w < 1 ? w * Math.PI * 5 : 0, Math.min(1, wv * 3), t);
   } else if (r) {
     const h0 = CINE.spin + CINE.settle, h = Math.min(1, Math.max(0, (t - h0) / CINE.hop));
