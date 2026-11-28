@@ -28,10 +28,13 @@ describe('GameCanvas reset ownership', () => {
     expect(source).toContain("paused={phase !== 'playing'}")
   })
 
-  it('freezes the Matilda contact frame and greys it immediately without changing other gameovers', () => {
+  it('freezes the Matilda contact frame, plays the kiss heart over it, then greys it after the heart bursts', () => {
     expect(source).toContain("const isMatildaContactDeath = phase === 'gameover' && deathCause === 'matilda'")
+    // 월드는 접촉 프레임에 얼린다(게임 로직 useFrame이 돌지 않는다 = 점수·XP 불변).
     expect(source).toContain("frameloop={isMatildaContactDeath || warmupPending || racerOverlayOpen ? 'never' : 'always'}")
-    expect(source).toContain("filter: isMatildaContactDeath ? 'grayscale(1)' : 'none'")
+    expect(source).toContain('const matildaGrayscale = isMatildaContactDeath && isMatildaKissGrayscale(matildaKissStage)')
+    expect(source).toContain("filter: matildaGrayscale ? 'grayscale(1)' : 'grayscale(0)'")
+    expect(source).toContain('<MatildaKissDeathFx active={isMatildaContactDeath} />')
   })
 
   it('redraws the frozen Matilda frame on resize without running the frame loop', () => {

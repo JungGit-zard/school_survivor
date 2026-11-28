@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { getMatildaKissStage } from '../lib/matildaKissDeath.js'
 import { seedStageEntryForTests } from '../../test/progressTransactionClient.js'
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -1445,21 +1446,19 @@ describe('result action layout', () => {
       expect(container.querySelector('[data-testid="matilda-dialogue"]')).not.toBeNull()
       expect(container.textContent).toContain('오호호호!!!!! 맛있게 먹을게!!!!')
       expect(container.querySelector('[data-testid="gameover-result-overlay"]')).toBeNull()
-      // 부딪힌 프레임을 먼저 보여준다 — 홀드 동안에는 흑백 레이어가 아예 없다.
+      // 손키스·하트 비행 동안에는 흑백 레이어가 아예 없다.
       expect(container.querySelector('[data-testid="gameover-grayscale-transition"]')).toBeNull()
 
       act(() => {
-        vi.advanceTimersByTime(320)
+        vi.advanceTimersByTime(940)
       })
       const grayscale = container.querySelector('[data-testid="gameover-grayscale-transition"]')
       expect(grayscale).not.toBeNull()
-      expect(grayscale.style.animation).toContain('gameoverGrayscaleFade 480ms')
+      expect(grayscale.style.animation).toContain('gameoverGrayscaleFade 520ms')
 
-      // 결과창은 접촉 기준 1000ms에 뜬다(이미 320ms 진행했으므로 679ms 더 = 999ms).
-      // 예전에는 MATILDA_DIALOGUE_MS(5000)를 더해 6초를 기다렸고, 즉사인데 화면이
-      // 멈춘 것처럼 보였다(2026-08-14 사용자 지시로 제거).
+      // 결과창은 접촉 기준 1500ms(손키스 하트 연출 끝)에 뜬다.
       act(() => {
-        vi.advanceTimersByTime(679)
+        vi.advanceTimersByTime(559)
       })
       expect(container.querySelector('[data-testid="gameover-result-overlay"]')).toBeNull()
       expect(container.querySelector('[data-testid="matilda-dialogue"]')).not.toBeNull()
@@ -1502,7 +1501,7 @@ describe('matilda contact death impact presentation', () => {
     return { container, root, sfxIds, shakes, cleanup }
   }
 
-  it('freezes on the collision frame, then fires sting + crit shake, then fades to grayscale', () => {
+  it('plays the blown-kiss heart: sparkle at the blow, pop + sting + shake when it bursts, then grayscale, then the result', () => {
     vi.useFakeTimers()
     seedStageEntryForTests('stage3'); useGameStore.getState().resetGame('stage3')
     useGameStore.setState({ phase: 'gameover', deathCause: 'matilda' })
@@ -1513,35 +1512,65 @@ describe('matilda contact death impact presentation', () => {
         root.render(<HUD onOpenCoinShop={() => {}} onGoToTitle={() => {}} onGoToRanking={() => {}} />)
       })
 
-      // 0ms — 부딪힌 그림만 보인다. 아직 효과음도 흔들림도 흑백도 없다.
+      // 0ms — 판정은 이미 끝났고 연출 시계가 시작됐다. 아직 효과음·흔들림·흑백·결과창 없음.
+      expect(getMatildaKissStage()).toBe('kiss')
+      expect(sfxIds).not.toContain('gagBuffSparkle')
       expect(sfxIds).not.toContain('matildaDeath')
-      expect(shakes).toHaveLength(0)
       expect(container.querySelector('[data-testid="gameover-grayscale-transition"]')).toBeNull()
 
-      act(() => { vi.advanceTimersByTime(199) })
-      expect(sfxIds).not.toContain('matildaDeath')
+      // 380ms — 손키스(반짝).
+      act(() => { vi.advanceTimersByTime(380) })
+      expect(sfxIds).toContain('gagBuffSparkle')
+      expect(sfxIds).not.toContain('gagBlinkPop')
       expect(shakes).toHaveLength(0)
 
-      // 200ms — 효과음 + 크리티컬 흔들림. 흑백은 아직.
+      // 820ms — 하트가 로사리에게 닿아 터진다.
+      act(() => { vi.advanceTimersByTime(439) })
+      expect(sfxIds).not.toContain('gagBlinkPop')
       act(() => { vi.advanceTimersByTime(1) })
+      expect(sfxIds).toContain('gagBlinkPop')
       expect(sfxIds).toContain('matildaDeath')
       expect(shakes).toHaveLength(1)
       expect(shakes[0].strong).toBe(false)
+      expect(getMatildaKissStage()).toBe('hit')
       expect(container.querySelector('[data-testid="gameover-grayscale-transition"]')).toBeNull()
 
-      // 흔들림(90ms)이 끝난 뒤에야 흑백이 시작한다 — 289ms까지는 아직 컬러다.
-      act(() => { vi.advanceTimersByTime(89) })
-      expect(container.querySelector('[data-testid="gameover-grayscale-transition"]')).toBeNull()
-
-      // 320ms — 흑백 페이드 시작.
-      act(() => { vi.advanceTimersByTime(31) })
+      // 940ms — 흑백 페이드.
+      act(() => { vi.advanceTimersByTime(120) })
       const grayscale = container.querySelector('[data-testid="gameover-grayscale-transition"]')
       expect(grayscale).not.toBeNull()
-      expect(grayscale.style.animation).toContain('gameoverGrayscaleFade 480ms')
+      expect(grayscale.style.animation).toContain('gameoverGrayscaleFade 520ms')
+      expect(getMatildaKissStage()).toBe('grayscale')
+      expect(container.querySelector('[data-testid="gameover-result-overlay"]')).toBeNull()
 
-      // 1000ms — 결과창. 접촉부터 1.5초 상한 안이다.
-      act(() => { vi.advanceTimersByTime(680) })
+      // 1500ms — 결과창.
+      act(() => { vi.advanceTimersByTime(560) })
       expect(container.querySelector('[data-testid="gameover-result-overlay"]')).not.toBeNull()
+      expect(getMatildaKissStage()).toBe('done')
+    } finally {
+      cleanup()
+    }
+    // 언마운트(재시작·로비 복귀)하면 흑백·연출 상태가 남지 않는다.
+    expect(getMatildaKissStage()).toBe('none')
+  })
+
+  it('clears the kiss sequence when a new run starts during it', () => {
+    vi.useFakeTimers()
+    seedStageEntryForTests('stage3'); useGameStore.getState().resetGame('stage3')
+    useGameStore.setState({ phase: 'gameover', deathCause: 'matilda' })
+    const { container, root, sfxIds, cleanup } = renderMatildaDeath()
+
+    try {
+      act(() => {
+        root.render(<HUD onOpenCoinShop={() => {}} onGoToTitle={() => {}} onGoToRanking={() => {}} />)
+      })
+      act(() => { vi.advanceTimersByTime(300) })
+      act(() => { useGameStore.getState().resetGame('stage3') })
+      expect(getMatildaKissStage()).toBe('none')
+      act(() => { vi.advanceTimersByTime(2000) })
+      expect(sfxIds).not.toContain('gagBlinkPop')
+      expect(container.querySelector('[data-testid="gameover-grayscale-transition"]')).toBeNull()
+      expect(container.querySelector('[data-testid="gameover-result-overlay"]')).toBeNull()
     } finally {
       cleanup()
     }
@@ -1557,7 +1586,7 @@ describe('matilda contact death impact presentation', () => {
       act(() => {
         root.render(<HUD onOpenCoinShop={() => {}} onGoToTitle={() => {}} onGoToRanking={() => {}} />)
       })
-      act(() => { vi.advanceTimersByTime(320) })
+      act(() => { vi.advanceTimersByTime(940) })
 
       expect(shakes).toHaveLength(0)
       expect(sfxIds).toContain('matildaDeath')
@@ -1586,6 +1615,8 @@ describe('matilda contact death impact presentation', () => {
       act(() => { vi.advanceTimersByTime(1000) })
       expect(shakes).toHaveLength(0)
       expect(sfxIds).not.toContain('matildaDeath')
+      expect(sfxIds).not.toContain('gagBlinkPop')
+      expect(getMatildaKissStage()).toBe('none')
       expect(container.querySelector('[data-testid="gameover-result-overlay"]')).not.toBeNull()
     } finally {
       cleanup()

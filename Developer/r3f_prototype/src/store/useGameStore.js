@@ -626,6 +626,10 @@ export const useGameStore = create(
         if (isProjectMaster(useAuthStore.getState().user)) return
         set({ godMode: false })
       }
+      // ── 마틸다 즉사 판정 지점(단일). "한 판에 한 번 막아 주는 의상" 같은 예외는 여기,
+      //    phase를 바꾸기 전에 return으로 끼운다. 이 아래부터는 사망 확정이다: 점수·기록·저장(_onRunEnd)이
+      //    이 프레임에 끝나고, 손키스 하트 연출(HUD + MatildaKissDeathFx, lib/matildaKissDeath.js)은
+      //    그 뒤에 보여 주기만 한다.
       set({ player: { ...player, hp: 0 }, phase: 'gameover', pauseSource: null, deathCause: source })
       emitSfx({ id: 'playerDeath' })
       vibrateRuntimeFeedback([40, 60, 40])

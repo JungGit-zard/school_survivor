@@ -1,4 +1,5 @@
-import { useRef, useEffect, useState } from 'react'
+import { useRef, useEffect, useState, useSyncExternalStore } from 'react'
+import { getMatildaKissStage, isMatildaKissPlayerFallen, subscribeMatildaKissStage } from '../lib/matildaKissDeath.js'
 import { useFrame } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import { RigidBody, CuboidCollider } from '@react-three/rapier'
@@ -84,8 +85,9 @@ const PLAYER_MATILDA_FAINTED_POSE = Object.freeze({
   position: Object.freeze([0, MATILDA_FAINTED_POSE_Y_OFFSET, 0]),
 })
 
-export function getPlayerVisualPoseTransform({ phase, deathCause }) {
-  return phase === 'gameover' && deathCause === 'matilda'
+// 마틸다 즉사: 손키스 하트가 터지는 순간(kissStage가 'kiss'를 지나면) 쓰러진다. 연출이 없으면 기존대로 바로 쓰러짐.
+export function getPlayerVisualPoseTransform({ phase, deathCause, kissStage = 'none' }) {
+  return phase === 'gameover' && deathCause === 'matilda' && isMatildaKissPlayerFallen(kissStage)
     ? PLAYER_MATILDA_FAINTED_POSE
     : PLAYER_UPRIGHT_POSE
 }
@@ -201,7 +203,8 @@ export default function Player() {
   const endInvulnerable = useGameStore((s) => s.endInvulnerable)
   const damagePlayer    = useGameStore((s) => s.damagePlayer)
   const currentStageId  = useGameStore((s) => s.currentStageId)
-  const visualPose = getPlayerVisualPoseTransform({ phase, deathCause })
+  const kissStage = useSyncExternalStore(subscribeMatildaKissStage, getMatildaKissStage)
+  const visualPose = getPlayerVisualPoseTransform({ phase, deathCause, kissStage })
   if (gameplayClockRef.current === null) gameplayClockRef.current = createGameplayFixedStepClock()
 
   // The arm/bag pose globals are shared with every other player model (title, Studio

@@ -5,6 +5,7 @@ import matildaFaceTextureUrl from '../assets/character/matilda_face_texture.webp
 import { PLAYER_MESH_RAW_HEIGHT, PLAYER_MESH_SCALE, PLAYER_MESH_WORLD_HEIGHT } from '../lib/characterVisualScale.js'
 import { inflateScale, outlineMat, toonMat } from '../lib/toon.js'
 import StudioTunedGroup, { composeStudioPartPosition, composeStudioPartRotation } from './StudioTunedGroup.jsx'
+import { registerMatildaKissRig } from '../lib/matildaKissDeath.js'
 
 export const MATILDA_VISUAL_SCALE = PLAYER_MESH_SCALE * 2
 export const MATILDA_WORLD_HEIGHT = PLAYER_MESH_RAW_HEIGHT * MATILDA_VISUAL_SCALE
@@ -140,6 +141,17 @@ export const MATILDA_ARM_LAYOUT = {
   },
 }
 
+// 손키스 연출(마틸다 접촉 즉사, Terry 2026-11-29) 오른팔 자세. 노드는 새로 만들지 않고 기존 오른팔
+// 파츠 그룹을 스튜디오 오프셋 위에 애니메이션 오프셋으로만 움직인다(모델 트리·스튜디오 키 불변).
+// 팔 박스는 중심 피벗이고 손은 로컬 -Y 끝(0, -0.36, 0)이다.
+export const MATILDA_KISS_ARM_POSES = Object.freeze({
+  lips: Object.freeze({ position: Object.freeze([0.25, 1.05, 0.06]), rotation: Object.freeze([-2.3, 0, -0.5]) }),
+  blow: Object.freeze({ position: Object.freeze([0.47, 1.09, 0.38]), rotation: Object.freeze([-1.78, 0, 0.25]) }),
+})
+const MATILDA_KISS_HAND_LOCAL = Object.freeze([0, -0.36, 0])
+const MATILDA_KISS_MOUTH_LOCAL = Object.freeze([0, -0.13, 0.3])
+const AXES = ['x', 'y', 'z']
+
 function Part({ groupRef = null, size, position, rotation = [0, 0, 0], color, emissive = 0.1, outlineScale = 1.06 }) {
   const geo = useMemo(() => new THREE.BoxGeometry(...size), [size.join(',')])
   const mat = useMemo(() => toonMat(color, emissive), [color, emissive])
@@ -176,11 +188,60 @@ function FaceSlot({ faceTextureUrl, local = false }) {
   return null
 }
 
-export default function MatildaMesh({ faceTextureUrl = matildaFaceTextureUrl, movementPose = MATILDA_DEFAULT_MOVEMENT_POSE }) {
+export default function MatildaMesh({ faceTextureUrl = matildaFaceTextureUrl, movementPose = MATILDA_DEFAULT_MOVEMENT_POSE, kissRig = false }) {
   const pal = MATILDA_PALETTE
   const idleRef = useRef()
   const upperRef = useRef()
   const headRef = useRef()
+  const rightArmRef = useRef()
+
+  // 게임 안 마틸다만 손키스 리그를 등록한다(타이틀·스튜디오 미리보기는 kissRig=false).
+  useEffect(() => {
+    if (!kissRig) return undefined
+    const base = MATILDA_ARM_LAYOUT.right
+    const baseRotation = [0, 0, base.rotationZ]
+    const { lips, blow } = MATILDA_KISS_ARM_POSES
+    return registerMatildaKissRig({
+      applyPose(lipsBlend, blowBlend) {
+        // 돌진 중 앞으로 숙인 상체를 손을 입술로 가져가는 동안 세운다(손키스가 위에서도 읽히게).
+        const upper = upperRef.current
+        if (upper && movementPose) {
+          const keep = 1 - lipsBlend
+          upper.position.y = composeStudioPartPosition(upper, 'y', 0, MATILDA_MOVEMENT_POSE.upperPivotOffsetY * keep)
+          upper.position.z = composeStudioPartPosition(upper, 'z', 0, MATILDA_MOVEMENT_POSE.upperPivotOffsetZ * keep)
+          upper.rotation.x = composeStudioPartRotation(upper, 'x', 0, MATILDA_MOVEMENT_POSE.upperLeanX * keep)
+        }
+        const arm = rightArmRef.current
+        if (!arm) return
+        for (let i = 0; i < 3; i += 1) {
+          const axis = AXES[i]
+          const pos = base.center[i] + (lips.position[i] - base.center[i]) * lipsBlend
+          const rot = baseRotation[i] + (lips.rotation[i] - baseRotation[i]) * lipsBlend
+          const posTarget = pos + (blow.position[i] - pos) * blowBlend
+          const rotTarget = rot + (blow.rotation[i] - rot) * blowBlend
+          arm.position[axis] = composeStudioPartPosition(arm, axis, base.center[i], posTarget - base.center[i])
+          arm.rotation[axis] = composeStudioPartRotation(arm, axis, baseRotation[i], rotTarget - baseRotation[i])
+        }
+        arm.updateWorldMatrix(true, false)
+      },
+      handWorldPosition(out) {
+        const arm = rightArmRef.current
+        if (!arm) return false
+        out.set(MATILDA_KISS_HAND_LOCAL[0], MATILDA_KISS_HAND_LOCAL[1], MATILDA_KISS_HAND_LOCAL[2])
+        arm.updateWorldMatrix(true, false)
+        arm.localToWorld(out)
+        return true
+      },
+      mouthWorldPosition(out) {
+        const head = headRef.current
+        if (!head) return false
+        out.set(MATILDA_KISS_MOUTH_LOCAL[0], MATILDA_KISS_MOUTH_LOCAL[1], MATILDA_KISS_MOUTH_LOCAL[2])
+        head.updateWorldMatrix(true, false)
+        head.localToWorld(out)
+        return true
+      },
+    })
+  }, [kissRig, movementPose])
   const leftFootRef = useRef()
   const rightFootRef = useRef()
 
@@ -239,7 +300,7 @@ export default function MatildaMesh({ faceTextureUrl = matildaFaceTextureUrl, mo
         <Part size={[0.30, 0.28, 0.28]} position={[-0.50, 0.94, 0.04]} color={pal.dress} emissive={0.10} />
         <Part size={[0.30, 0.28, 0.28]} position={[0.50, 0.94, 0.04]} color={pal.dress} emissive={0.10} />
         <Part size={[0.22, 0.72, 0.18]} position={MATILDA_ARM_LAYOUT.left.center} rotation={[0, 0, MATILDA_ARM_LAYOUT.left.rotationZ]} color={pal.skin} emissive={0.08} />
-        <Part size={[0.22, 0.72, 0.18]} position={MATILDA_ARM_LAYOUT.right.center} rotation={[0, 0, MATILDA_ARM_LAYOUT.right.rotationZ]} color={pal.skin} emissive={0.08} />
+        <Part groupRef={rightArmRef} size={[0.22, 0.72, 0.18]} position={MATILDA_ARM_LAYOUT.right.center} rotation={[0, 0, MATILDA_ARM_LAYOUT.right.rotationZ]} color={pal.skin} emissive={0.08} />
         <Part size={[0.82, 0.66, 0.08]} position={[-0.72, 0.94, -0.18]} rotation={[0.12, 0.20, 0.32]} color={pal.wingMembrane} emissive={0.12} outlineScale={1.04} />
         <Part size={[0.82, 0.66, 0.08]} position={[0.72, 0.94, -0.18]} rotation={[0.12, -0.20, -0.32]} color={pal.wingMembrane} emissive={0.12} outlineScale={1.04} />
         <Part size={[0.32, 0.18, 0.08]} position={[-0.96, 1.20, -0.12]} rotation={[0, 0, -0.42]} color={pal.horn} emissive={0.05} outlineScale={1.02} />

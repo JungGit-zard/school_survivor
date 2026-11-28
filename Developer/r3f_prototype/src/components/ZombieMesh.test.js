@@ -189,7 +189,7 @@ describe('B03 muscular PE teacher boss', () => {
   it('uses Matilda idle by default but enables her movement pose in the enemy runtime path', () => {
     const source = zombieMeshSource
 
-    expect(source).toContain('<MatildaMesh movementPose={animPhase !== \'stun\'} />')
+    expect(source).toContain('<MatildaMesh movementPose={animPhase !== \'stun\'} kissRig />')
   })
 
   it('keeps the B01 eye area clear of the old square side-hair blocks', () => {

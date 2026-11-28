@@ -26,6 +26,8 @@ import { useGameStore } from '../store/useGameStore.js'
 import { isRacerOverlayOpen, subscribeRacerOverlay } from '../lib/racerOverlayState.js'
 import { EXPANSION_STAGE_VISUALS } from '../lib/expansionVisuals.js'
 import { t } from '../lib/i18n.js'
+import MatildaKissDeathFx from './MatildaKissDeathFx.jsx'
+import { getMatildaKissStage, isMatildaKissGrayscale, MATILDA_KISS_GRAYSCALE_FADE_MS, subscribeMatildaKissStage } from '../lib/matildaKissDeath.js'
 
 // ponytail: dev-only QA handle. window.gameThree.getState() lets QA read gameplay materials
 // directly instead of inferring colors from tone-mapped pixels. Live store, not a snapshot.
@@ -67,6 +69,9 @@ function RedrawFrozenOnResize({ active }) {
 export default function GameCanvas({ gameKey, phase }) {
   const deathCause = useGameStore((state) => state.deathCause)
   const isMatildaContactDeath = phase === 'gameover' && deathCause === 'matilda'
+  // 손키스 하트가 터진 뒤에야 흑백으로 넘어간다(Terry 2026-11-29). 그 전까지는 컬러 정지 화면 + 하트.
+  const matildaKissStage = useSyncExternalStore(subscribeMatildaKissStage, getMatildaKissStage)
+  const matildaGrayscale = isMatildaContactDeath && isMatildaKissGrayscale(matildaKissStage)
   // 야외 스테이지는 맵 밖 바닥 너머를 잔디색으로 칠한다(Stage 6 운동장). 실내 스테이지는 기존 회색.
   const canvasBackground = useGameStore((state) => EXPANSION_STAGE_VISUALS[state.currentStageId]?.canvasBackground ?? '#c8c4bc')
   const currentStageId = useGameStore((state) => state.currentStageId)
@@ -88,7 +93,7 @@ export default function GameCanvas({ gameKey, phase }) {
       shadows
       gl={{ stencil: true }}
       frameloop={isMatildaContactDeath || warmupPending || racerOverlayOpen ? 'never' : 'always'}
-      style={{ width: '100%', height: '100%', background: canvasBackground, display: 'block', filter: isMatildaContactDeath ? 'grayscale(1)' : 'none' }}
+      style={{ width: '100%', height: '100%', background: canvasBackground, display: 'block', filter: matildaGrayscale ? 'grayscale(1)' : 'grayscale(0)', transition: isMatildaContactDeath ? `filter ${MATILDA_KISS_GRAYSCALE_FADE_MS}ms ease` : 'none' }}
     >
       {import.meta.env.DEV && <DevQaHandle />}
       <RedrawFrozenOnResize active={isMatildaContactDeath} />
@@ -128,6 +133,8 @@ export default function GameCanvas({ gameKey, phase }) {
       <PooledEnemyProjectileLayer resetKey={gameKey} />
       <ExpansionHazardLayer events={expansionAttackSnapshots} resetKey={gameKey} />
       <StageEntryRuntimeDiagnostics gameKey={gameKey} />
+      {/* 마틸다 즉사 손키스 하트(frameloop='never' 동안 자기 rAF로만 그린다). */}
+      <MatildaKissDeathFx active={isMatildaContactDeath} />
     </Canvas>
     </>
   )

@@ -70,6 +70,15 @@ describe('player hit knockback', () => {
       position: [0, 0, 0],
     })
 
+    // 손키스 하트가 날아오는 동안('kiss')은 아직 서 있고, 터진 뒤에 쓰러진다.
+    expect(getPlayerVisualPoseTransform({ phase: 'gameover', deathCause: 'matilda', kissStage: 'kiss' })).toEqual({
+      rotation: [0, 0, 0],
+      position: [0, 0, 0],
+    })
+    expect(getPlayerVisualPoseTransform({ phase: 'gameover', deathCause: 'matilda', kissStage: 'hit' }).rotation)
+      .toEqual([0, 0, MATILDA_FAINTED_POSE_ROTATION_Z])
+    expect(getPlayerVisualPoseTransform({ phase: 'gameover', deathCause: 'enemy', kissStage: 'hit' }).rotation).toEqual([0, 0, 0])
+
     const matildaPose = getPlayerVisualPoseTransform({ phase: 'gameover', deathCause: 'matilda' })
     expect(matildaPose.rotation).toEqual([0, 0, MATILDA_FAINTED_POSE_ROTATION_Z])
     expect(matildaPose.position).toEqual([0, MATILDA_FAINTED_POSE_Y_OFFSET, 0])
@@ -82,7 +91,7 @@ describe('player hit knockback', () => {
     const source = readFileSync(new URL('./Player.jsx', import.meta.url), 'utf8')
 
     expect(source).toContain('const deathCause = useGameStore((s) => s.deathCause)')
-    expect(source).toContain('const visualPose = getPlayerVisualPoseTransform({ phase, deathCause })')
+    expect(source).toContain('const visualPose = getPlayerVisualPoseTransform({ phase, deathCause, kissStage })')
     expect(source).toContain('<group position={visualPose.position} rotation={visualPose.rotation}>')
     expect(source).toContain('movingRef.current = false')
   })

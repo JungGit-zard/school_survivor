@@ -1420,7 +1420,7 @@ export default function ZombieMesh({ type = 'E01', animPhase = 'normal', hitFlas
   }
 
   if (isMatilda) {
-    return <MatildaMesh movementPose={animPhase !== 'stun'} />
+    return <MatildaMesh movementPose={animPhase !== 'stun'} kissRig />
   }
 
   if (type === 'B01') {

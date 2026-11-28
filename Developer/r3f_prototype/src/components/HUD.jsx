@@ -11,6 +11,16 @@ import { getAccountUnlockableWeaponIds, WEAPON_CATALOG } from '../lib/weaponCata
 import { isUnlocked as isWeaponUnlocked } from '../lib/weaponUnlocks.js'
 import { buildPlaytestSummary, sendPlaytestSummaryToAssistant } from '../lib/playtestLogger.js'
 import { emitSfx } from '../lib/sfxEvents.js'
+import {
+  MATILDA_KISS_BLOW_MS,
+  MATILDA_KISS_GRAYSCALE_DELAY_MS,
+  MATILDA_KISS_GRAYSCALE_FADE_MS,
+  MATILDA_KISS_HEART_HIT_MS,
+  MATILDA_KISS_RESULT_MS,
+  beginMatildaKissDeath,
+  resetMatildaKissDeath,
+  setMatildaKissStage,
+} from '../lib/matildaKissDeath.js'
 import { emitUiSfx } from '../lib/uiSfx.js'
 import { playDialogueVoice, stopDialogueVoice } from '../lib/dialogueVoice.js'
 import { PART1_FINAL_STAGE_ID, getClearContinuationStageId, getNextStageId, getStageConfig } from '../lib/stageConfig.js'
@@ -19,7 +29,7 @@ import { getE04IntroSec } from '../lib/stage2ProjectileRules.js'
 import { getAdminOperationsConfig } from '../lib/adminConfig.js'
 import { getRankingScore } from '../lib/rankingScorePolicy.js'
 import { formatRunClock, useGameNumber } from '../lib/numberFormat.js'
-import { CRITICAL_SHAKE_NORMAL_DURATION_MS, emitCriticalHitScreenShake, isCriticalScreenShakeReduced } from '../lib/criticalScreenShake.js'
+import { emitCriticalHitScreenShake, isCriticalScreenShakeReduced } from '../lib/criticalScreenShake.js'
 import { MATILDA_DIALOGUE_MS } from '../lib/matildaEntryGrace.js'
 import { BOSS_TELEGRAPH_LEAD_SEC } from '../lib/spawnCatchUp.js'
 import { getDialogueText } from '../dialogues/dialogueStore.js'
@@ -109,24 +119,18 @@ const QUEST_TRANSIENT_HALF_MS = QUEST_TRANSIENT_BASE_MS / 2
 const MATILDA_COUNTDOWN_SECONDS = 5
 const MATILDA_DIALOGUE_NAME = '마틸다'
 
-// 마틸다 접촉 사망 연출 타임라인 (2026-08-16 사용자 지시: "맞닿은 지점에서 화면이
-// 정지 → 효과음과 함께 크리티컬처럼 흔들기 → 그걸 보여주고 흑백 → 게임오버 ui").
-//   0ms   즉사 판정은 접촉 프레임 그대로(Enemy.jsx → killPlayer). phase가 gameover가
-//         되면 <Physics paused>로 월드가 그 자리에 멈춘다(GameCanvas.jsx). 화면에는
-//         아직 아무 후처리도 걸지 않아 부딪힌 그림이 컬러로 정지해 보인다.
-// 200ms   임팩트: 효과음 + 크리티컬 히트와 동일한 화면 흔들림(90ms).
-// 320ms   흑백 페이드 시작(480ms) → 800ms에 완전 흑백.
-// 1000ms  결과창(GAMEOVER_TRANSITION_MS, 일반 사망과 동일).
-// 접촉~결과창 총합은 1000ms로 1.5초 상한 안에 있다.
-const MATILDA_DEATH_IMPACT_HOLD_MS = 200
-// 흑백은 흔들림이 "끝난 뒤에" 시작한다("그걸 보여주고 흑백으로 바꿔"). 홀드에서 파생시켜
-// 두면 홀드를 나중에 튜닝해도 흔들림이 흑백에 잘려 들어가지 않는다. 30ms는 사이 여백.
-const MATILDA_DEATH_GRAYSCALE_DELAY_MS = MATILDA_DEATH_IMPACT_HOLD_MS + CRITICAL_SHAKE_NORMAL_DURATION_MS + 30
-const MATILDA_DEATH_GRAYSCALE_FADE_MS = 480
-// 새 오디오를 만들지 않는다. matildaDeath는 레지스트리의 마틸다 전용 사망 스팅인데
-// 마틸다가 죽지 않는 적이라(2026-08-13 즉사 추격자 확정) 실제로는 한 번도 울리지 않는
-// 자산이다. 추격 내내 반복되는 matildaDash/matildaLaugh와 달리 이 순간에만 들리므로
-// 충돌 임팩트음으로 겹치지 않는다.
+// 마틸다 접촉 사망 연출 — 손키스 하트 (Terry 2026-11-29, 2026-08-16 정지→흔들림→흑백 연출을 대체).
+//   0ms   즉사 판정은 접촉 프레임 그대로(Enemy.jsx → killPlayer). phase가 gameover가 되면 월드가
+//         그 자리에서 멈춘다(GameCanvas frameloop='never'). 점수·기록·저장은 이 순간 끝났다.
+//   0~380 마틸다가 손을 입술로 → 380ms 손키스(반짝 효과음), 하트가 로사리에게 날아간다.
+//   820   하트가 터진다: 팝 + 기존 마틸다 사망 스팅 + 크리티컬 흔들림, 로사리 쓰러짐.
+//   940   흑백 페이드(520ms).
+//   1500  결과창 — 기존 게임오버 흐름 그대로.
+// 시간표 정본은 lib/matildaKissDeath.js 하나다(캔버스 하트 렌더도 같은 시작 시각을 읽는다).
+const MATILDA_DEATH_GRAYSCALE_FADE_MS = MATILDA_KISS_GRAYSCALE_FADE_MS
+// 새 오디오를 만들지 않는다. 기존 귀여운 효과음 두 개(반짝·팝)를 재사용한다.
+const MATILDA_KISS_BLOW_SFX = Object.freeze({ id: 'gagBuffSparkle', volume: 0.8 })
+const MATILDA_KISS_POP_SFX = Object.freeze({ id: 'gagBlinkPop', volume: 0.9 })
 const MATILDA_DEATH_IMPACT_SFX = Object.freeze({ id: 'matildaDeath', volume: 0.95 })
 const DEV_CHEATS_ENABLED = true
 
@@ -1154,7 +1158,7 @@ export default function HUD({
   const [isPauseSettingsOpen, setIsPauseSettingsOpen] = useState(false)
   const [weaponCheatOpen, setWeaponCheatOpen] = useState(false)
   const [matildaDialogueVisible, setMatildaDialogueVisible] = useState(false)
-  // 'idle' → 'impact'(충돌 프레임 노출) → 'shake'(효과음+흔들림) → 'grayscale'(흑백)
+  // 'idle' → 'kiss'(손키스·하트 비행) → 'hit'(버스트+흔들림) → 'grayscale'(흑백)
   const [matildaDeathStage, setMatildaDeathStage] = useState('idle')
   const [portalObjective, setPortalObjective] = useState(null)
   const previousMatildaSpawnedRef = useRef(matildaSpawned)
@@ -1317,37 +1321,44 @@ export default function HUD({
     // 마틸다 사망도 다른 사망과 같은 대기시간을 쓴다. 예전에는 MATILDA_DIALOGUE_MS(5000)를
     // 더해 결과창이 6초 뒤에야 떴다 — 즉사인데 화면이 6초간 멈춘 것처럼 보였다.
     // 마틸다 대사는 흑백 페이드 동안 그대로 나온다(showMatildaDialogue). 2026-08-14 사용자 지시.
+    // 마틸다 즉사는 손키스 하트 연출(MATILDA_KISS_RESULT_MS)이 끝난 뒤에 결과창을 띄운다.
     setGameoverModalReady(false)
-    const timer = setTimeout(() => setGameoverModalReady(true), GAMEOVER_TRANSITION_MS)
+    const timer = setTimeout(() => setGameoverModalReady(true), isMatildaGameover ? MATILDA_KISS_RESULT_MS : GAMEOVER_TRANSITION_MS)
     return () => clearTimeout(timer)
   }, [isGameover, isMatildaGameover, showGameoverResultImmediately])
 
-  // 마틸다 접촉 사망 연출: 정지(충돌 프레임 노출) → 효과음 → 흑백.
-  // 즉사 판정 자체는 접촉 프레임에 이미 끝났고(store가 phase를 gameover로 바꾼 뒤),
-  // 여기서는 그 뒤에 붙는 연출 순서만 잡는다.
+  // 마틸다 접촉 사망 연출: 손키스 → 하트 버스트 → 흑백. 즉사 판정은 접촉 프레임에 이미 끝났다.
+  // 이 effect가 연출 시계를 시작하고(lib/matildaKissDeath), 언마운트·재시작·로비 복귀 때 반드시 되돌린다.
   useEffect(() => {
     if (!isMatildaGameover || showGameoverResultImmediately) {
       setMatildaDeathStage('idle')
+      resetMatildaKissDeath()
       return undefined
     }
 
-    setMatildaDeathStage('impact')
-    const impactTimer = setTimeout(() => {
-      setMatildaDeathStage('sting')
+    beginMatildaKissDeath(performance.now())
+    setMatildaDeathStage('kiss')
+    const blowTimer = setTimeout(() => emitSfx(MATILDA_KISS_BLOW_SFX), MATILDA_KISS_BLOW_MS)
+    const hitTimer = setTimeout(() => {
+      setMatildaDeathStage('hit')
+      setMatildaKissStage('hit')
+      emitSfx(MATILDA_KISS_POP_SFX)
       emitSfx(MATILDA_DEATH_IMPACT_SFX)
-      // 크리티컬 히트와 똑같은 흔들림(strong 아님 = 90ms, 일반 크리 진폭)을 쓴다.
-      // 접근성 설정(reducedEffects / prefers-reduced-motion / 히트 카메라 흔들림 끔)
-      // 에서는 내보내지 않는다 — 전체화면 구독자(GameplayScreen)는 자체 게이트가 없다.
+      // 크리티컬 히트와 똑같은 흔들림(strong 아님 = 90ms). 접근성 설정에서는 내보내지 않는다.
       if (!isCriticalScreenShakeReduced()) emitCriticalHitScreenShake(0, 0)
-    }, MATILDA_DEATH_IMPACT_HOLD_MS)
-    const grayscaleTimer = setTimeout(
-      () => setMatildaDeathStage('grayscale'),
-      MATILDA_DEATH_GRAYSCALE_DELAY_MS,
-    )
+    }, MATILDA_KISS_HEART_HIT_MS)
+    const grayscaleTimer = setTimeout(() => {
+      setMatildaDeathStage('grayscale')
+      setMatildaKissStage('grayscale')
+    }, MATILDA_KISS_GRAYSCALE_DELAY_MS)
+    const doneTimer = setTimeout(() => setMatildaKissStage('done'), MATILDA_KISS_RESULT_MS)
 
     return () => {
-      clearTimeout(impactTimer)
+      clearTimeout(blowTimer)
+      clearTimeout(hitTimer)
       clearTimeout(grayscaleTimer)
+      clearTimeout(doneTimer)
+      resetMatildaKissDeath()
     }
   }, [isMatildaGameover, showGameoverResultImmediately])
 
@@ -1837,8 +1848,8 @@ export default function HUD({
         </div>
       )}
 
-      {/* 마틸다 사망은 홀드 구간 동안 흑백 레이어를 아예 걸지 않는다. 부딪힌 프레임이
-          컬러로 그대로 보여야 하기 때문이다. 'grayscale' 단계에서 페이드로 들어온다. */}
+      {/* 마틸다 사망은 손키스·하트 버스트 동안 흑백 레이어를 걸지 않는다(컬러로 보여야 한다).
+          'grayscale' 단계에서 페이드로 들어온다. */}
       {isGameover && (!isMatildaGameover || matildaDeathStage === 'grayscale') && (
         <div
           data-testid="gameover-grayscale-transition"

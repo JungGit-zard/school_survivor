@@ -1815,7 +1815,7 @@ describe('pooled standard enemy runtime wiring', () => {
     expect(matildaBranch).not.toContain('spawnBoss()')
     expect(isPooledEnemyType('B01')).toBe(false)
     expect(zombieMeshSource).toContain("import MatildaMesh from './MatildaMesh.jsx'")
-    expect(zombieMeshSource).toContain('<MatildaMesh movementPose={animPhase !== \'stun\'} />')
+    expect(zombieMeshSource).toContain('<MatildaMesh movementPose={animPhase !== \'stun\'} kissRig />')
     expect(matildaMeshSource).toContain("import matildaFaceTextureUrl from '../assets/character/matilda_face_texture.webp'")
   })
 })

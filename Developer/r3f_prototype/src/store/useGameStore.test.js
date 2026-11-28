@@ -753,4 +753,32 @@ describe('이누콘 대신 맞기', () => {
     expect(s.phase).toBe('gameover')
     expect(s.inucon).toBeNull()
   })
+
+  it('마틸다 즉사 판정은 접촉 즉시 확정되고, 손키스 연출 동안 들어오는 피해·재판정은 아무것도 바꾸지 않는다', () => {
+    const originalOnRunEnd = useGameStore.getState()._onRunEnd
+    const onRunEnd = vi.fn((...args) => originalOnRunEnd(...args))
+    useGameStore.setState({ _onRunEnd: onRunEnd })
+    useGameStore.getState().killPlayer('matilda')
+    // 판정 프레임에 결과 처리(점수·기록·저장)가 한 번 끝난다 — 연출을 기다리지 않는다.
+    expect(onRunEnd).toHaveBeenCalledTimes(1)
+    expect(onRunEnd).toHaveBeenCalledWith('gameover')
+    const before = useGameStore.getState()
+    const snapshot = { runKills: before.runKills, goldSession: before.goldSession, deathCause: before.deathCause, hp: before.player.hp }
+    expect(snapshot.deathCause).toBe('matilda')
+
+    // 연출 중(phase 'gameover')에 다른 사망 경로가 와도 결과가 두 번 처리되거나 사인이 바뀌지 않는다.
+    expect(useGameStore.getState().damagePlayer(999, { source: 'zombie' })).toBe(false)
+    useGameStore.getState().killPlayer('matilda')
+    const after = useGameStore.getState()
+    expect(onRunEnd).toHaveBeenCalledTimes(1)
+    expect({ runKills: after.runKills, goldSession: after.goldSession, deathCause: after.deathCause, hp: after.player.hp }).toEqual(snapshot)
+    useGameStore.setState({ _onRunEnd: originalOnRunEnd })
+  })
+
+  it('일반 사망은 마틸다 사인을 쓰지 않는다(손키스 연출은 마틸다 접촉에만)', () => {
+    useGameStore.getState().damagePlayer(useGameStore.getState().player.hp + 50, { source: 'zombie' })
+    const s = useGameStore.getState()
+    expect(s.phase).toBe('gameover')
+    expect(s.deathCause).not.toBe('matilda')
+  })
 })
