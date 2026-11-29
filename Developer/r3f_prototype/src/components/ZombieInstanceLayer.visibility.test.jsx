@@ -239,6 +239,48 @@ describe('ZombieInstanceLayer body visibility after studio hydrate', () => {
     })
   })
 
+  // 2026-11-29 Terry: 상단 중간보스(치프) 게이지를 없앴으니 머리 위 체력바는 반드시 있어야 한다.
+  describe('chief (mid-boss) overhead HP bar', () => {
+    const bar = () => meshes.find((mesh) => mesh instanceof THREE.InstancedMesh && mesh.material?.type === 'MeshBasicMaterial' && mesh.material.color.getHex() === 0xd72832)
+    const fill = () => meshes.find((mesh) => mesh instanceof THREE.InstancedMesh && mesh.material?.type === 'MeshBasicMaterial' && mesh.material.color.getHex() === 0xffd23c)
+    function spawnAt(type, x, z, hp = 10) {
+      const handle = { index: -1, generation: 0 }
+      enemyPool.spawnInto(handle, { type, x, y: 0, z, hp, maxHp: 10, visualScale: 1.5, runDirX: 1, runDirZ: 0, spawnTimer: 5000 })
+      expect(handle.index).toBeGreaterThanOrEqual(0)
+    }
+
+    it.each(['E89', 'E92', 'E95', 'E98', 'E101', 'E104'])('%s near the player: one overhead bar, fill follows HP', (type) => {
+      clearPool(); spawnAt(type, 1, 1, 5)
+      instanceFrame({}, 0.016)
+      expect(bar().count).toBe(1)
+      expect(nonZeroInstances(bar())).toBe(1)
+      fill().getMatrixAt(0, mm)
+      const fillW = Math.hypot(mm.elements[0], mm.elements[1], mm.elements[2])
+      bar().getMatrixAt(0, mm)
+      const trackW = Math.hypot(mm.elements[0], mm.elements[1], mm.elements[2])
+      expect(fillW / trackW).toBeCloseTo(0.5, 2)
+    })
+
+    it.each(['E89', 'E92', 'E95', 'E98', 'E101', 'E104'])('%s on screen but past 11u (top of a portrait phone): the bar still shows', (type) => {
+      clearPool(); spawnAt(type, 0, -12)
+      instanceFrame({}, 0.016)
+      expect(bar().count).toBe(1)
+    })
+
+    it('a regular zombie at the same far spot keeps the old far-tier rule (no bar)', () => {
+      clearPool(); spawnAt('E90', 0, -12)
+      instanceFrame({}, 0.016)
+      expect(bar().count).toBe(0)
+    })
+
+    it('E95 two-body chief: each body carries its own bar', () => {
+      clearPool(); spawnAt('E95', 1, 1); spawnAt('E95', 2, 1)
+      instanceFrame({}, 0.016)
+      expect(bar().count).toBe(2)
+      expect(nonZeroInstances(bar())).toBe(2)
+    })
+  })
+
   it('MiniZombieLayer draws nothing for zombies outside 94-111', () => {
     clearPool(); spawn('E01', 1); spawn(BLOCKY_ZOMBIE_TYPES[0], 2)
     miniFrame({}, 0.016)

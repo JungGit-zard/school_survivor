@@ -526,6 +526,7 @@ export default {
   'hud.questBagCloseAria': '퀘스트 가방 닫기',
   'hud.newQuestItemAria': '새 퀘스트 아이템',
   'hud.levelUp': '레벨 업! Lv.{level}',
+  'hud.levelUpOwned': '보유중',
   'hud.score': '점수',
   'hud.scoreAria': '현재 점수 {score}점',
   'hud.survivalTime': '생존 시간: {time}',
@@ -710,7 +711,7 @@ export default {
   // 크리스마스 한정 산타 좀비(lib/santaEvent.js, 2026-11-24). 도감·조우 저장 밖(규칙 허용 목록 미등록) — 이름만 둔다.
   'zombie.XSG': '산타 좀비',
   'zombie.XSL': '썰매 산타',
-  'hud.chief.badge': '치프',
+  'hud.chief.incoming': '중간보스 등장!',
   'missions.title': '미션 센터',
   'missions.subtitle': '평소처럼 플레이하면 미션이 완료돼요. 보상을 받으면 다음 미션이 열려요.',
   'missions.close': '미션 센터 닫기',
@@ -792,6 +793,7 @@ export default {
   // Stage 5·6 보상 (backendmini 2026-11-08): 클리어 의상 2벌, 보스 패시브 2개, B10 도감명
   'outfit.prefect.name': "선도부 교복",
   'outfit.sportsDay.name': "운동회 체육복",
+  'outfit.santa.name': "산타 코트",
   'bossPassive.b01SetSquare.name': '삼각자',
   'bossPassive.b01SetSquare.description': '커터칼·30cm 자·바이키티 공격력 +5%',
   'bossPassive.b02CorridorPass.name': '복도 통제선',
@@ -808,6 +810,7 @@ export default {
   'outfit.unlock.always': "처음부터 있어요",
   'outfit.unlock.stageClear': "Stage {n} 탈출 1회",
   'outfit.unlock.stagesClear': "Stage {from}~{to} 모두 탈출",
+  'outfit.unlock.santaSeason': "12월 25일까지 누구나",
   'outfit.locked': "아직 없는 옷이에요",
   'outfit.owned': "보유",
   'outfit.lockedBadge': "잠김",

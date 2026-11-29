@@ -7,7 +7,8 @@
 //    두 몸 치프(E95 긴줄넘기 듀오)는 행 하나가 몸 bodyCount(2)개를 낸다 — 데뷔 장부도 몸 수만큼만 받는다.
 //  - 보상 = 엘리트 보상 행(교과서 2권 × 45XP + 골드 2). E06(1권 56XP + 골드 1)보다 크고 B01(3권 × 40 + 골드 5)보다 작다.
 //    두 몸 치프는 몸마다 나눠 준다(E95: 몸마다 교과서 1 × 45XP + 골드 1 → 둘 다 잡으면 같은 2 + 2).
-//  - 화면 상단에 이름표 + 미니 HP바(ChiefStatusBar). 두 몸 치프는 살아 있는 몸 HP 합 / (몸 하나 최대 HP × 몸 수).
+//  - 등장 때 '중간보스 등장!' 배너 1초(ChiefStatusBar.jsx의 ChiefSpawnBanner). 별도 HP 게이지는 없다(2026-11-29 Terry).
+//    findLiveChiefInto의 두 몸 HP 합은 Stage 6 응원 판정(chiefStatusView)이 쓴다.
 import { NOVEL2_CHIEF_IDS, NOVEL2_ROWS, NOVEL2_TYPE_CODES } from './novelZombie2Content.js'
 
 export const CHIEF_IDS = NOVEL2_CHIEF_IDS

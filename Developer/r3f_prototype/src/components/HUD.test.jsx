@@ -741,6 +741,44 @@ describe('gameover presentation', () => {
 })
 
 describe('level-up upgrade layout', () => {
+  it('marks only cards for already-owned weapons with a small owned badge on the icon', () => {
+    useGameStore.getState().resetGame('stage1')
+    setUnlocked('scienceFlask')
+    const activeWeaponIds = new Set(['pencilThrow', 'schoolBag', 'boxCutter', 'tumbler', 'bell', 'stunGun', 'onigiri', 'guidedMissile', 'sharkMissile', 'chibiko'])
+    useGameStore.setState((state) => ({
+      phase: 'levelup',
+      pendingLevelUps: 1,
+      player: { ...state.player, level: 8 },
+      levelUpChoiceSerial: state.levelUpChoiceSerial + 1,
+      pendingGuaranteedUpgradeChoiceKeys: ['bagDamage'],
+      weapons: Object.fromEntries(Object.entries(state.weapons).map(([id, weapon]) => [
+        id,
+        activeWeaponIds.has(id) ? { ...weapon, active: true, level: 1 } : weapon,
+      ])),
+    }))
+    const container = document.createElement('div')
+    const root = createRoot(container)
+    try {
+      act(() => {
+        root.render(<HUD onOpenCoinShop={() => {}} onGoToTitle={() => {}} />)
+      })
+      const cards = [...container.querySelectorAll('[data-testid="levelup-upgrade-choice"]')]
+      const newWeaponCard = cards.find((card) => card.getAttribute('aria-label').includes('과학 플라스크 획득'))
+      // bagDamage is guaranteed on this level-up and the bag is already owned.
+      const ownedWeaponCard = cards.find((card) => card.querySelector('[data-testid="levelup-owned-badge"]'))
+      expect(newWeaponCard).toBeTruthy()
+      expect(ownedWeaponCard).toBeTruthy()
+      expect(ownedWeaponCard.getAttribute('aria-label')).not.toContain('획득')
+      expect(newWeaponCard.querySelector('[data-testid="levelup-owned-badge"]')).toBeNull()
+      const badge = ownedWeaponCard.querySelector('[data-testid="levelup-owned-badge"]')
+      expect(badge?.textContent).toBe('보유중')
+      expect(badge.style.position).toBe('absolute')
+      expect(badge.style.fontSize).toBe('9px')
+    } finally {
+      act(() => root.unmount())
+    }
+  })
+
   it('fullCapReplacement shows an acquire card at ten weapons, cancels unchanged, then replaces the chosen weapon', () => {
     useGameStore.getState().resetGame('stage1')
     setUnlocked('scienceFlask')

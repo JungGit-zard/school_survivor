@@ -26,8 +26,9 @@
 //                               옆에 복사본 1기(HP 40%, XP·드롭 0, 20초 뒤 소멸, 동시 2기)를 만든다. 복사기가 죽으면 복사본도 사라진다.
 //                               2.5u 안이면 1.0초 빨간 부채꼴(60°·r 2.4u) 뒤 피해 12. 4초 안에 최대 HP 20%를 맞으면 2.5초 "용지 걸림"(제자리·피해 0).
 //   E104 공굴리기 대장(Stage 6 치프) — 8초마다(HP 50% 이하 6초) 1.3초 빨간 선(폭 1.8u, 맵 끝까지 최대 20u) 뒤 지름 1.8u 공을 6u/s로 굴린다.
-//                               공은 플레이어 1회 10, 지나가는 일반 좀비 60(굴림당 6기까지, 플레이어 처치로 계산 — drainBallHits).
-//                               멈춘 공은 0.8u/s로 주우러 간다.
+//                               공은 플레이어 1회 50, 지나가는 일반 좀비 300(Terry 11-29 ×5, 굴림당 3기까지, 플레이어 처치로 계산 — drainBallHits).
+//                               멈춘 공은 0.8u/s로 주우러 간다. 멈춘 공·대장이 죽어 남은 공은 물리 공(lib/looseBallPhysics.js)이 되어
+//                               로자리·좀비가 밀면 굴러간다 — 피해 0(Terry 11-29: 공격력은 대장이 굴렸을 때만).
 //
 // 불변식(테스트가 못박는다):
 //  1. 예고(TELEGRAPH, 상태 8) 중에는 이 종의 피해가 0이다 — 접촉 피해도 끈다(noContact).
@@ -45,6 +46,10 @@ import { advanceExpansionSnapshot, emitExpansionHazardSnapshot, expansionAttackC
 import { EXPANSION_PLAYER_RADIUS, buildExpansionSafetyGeometry, certifyExpansionEscape, novel2NearSafetyObstacles } from './expansionAttackSafety.js'
 import { isStageObjectSightBlocked } from '../components/StageObjects/stageObjectColliders.js'
 import { markSupportImmune } from './projectileZombieBehavior.js'
+import {
+  LOOSE_BALL, clearLooseBalls, createLooseBallWorld, findOwnedLooseBall, pushBallByBody, removeLooseBall, shoveBodyByBall,
+  spawnLooseBall, stepLooseBalls,
+} from './looseBallPhysics.js'
 import { findStealableTextbookInto, getTextbookTheftMagnetRadius, isStealableTextbook, stealTextbook, textbookPositionInto } from './textbookTheftBridge.js'
 
 export const N2_STATE_APPROACH = 7
@@ -326,10 +331,11 @@ export const E104_BALL = Object.freeze({
   minLength: 4,
   edgeMargin: 0.2,
   rollSpeed: 6,
-  // 공 피해 10 = 스6 E19 접촉 10(교장 B05 훈화 9보다 1 높다). 설계 14는 스6 짝비교(연필 봇 60시드, 치프 있음/없음)에서
-  // 사망 27 대 15(+20%p)였다 — 그 판들에서 늘어난 피해의 대부분이 공(판당 약 18)이었다.
-  damage: 10,
-  zombieDamage: 60,       // 지나가는 일반 좀비(치프·E08·런 크루 제외). 처치는 플레이어 처치로 계산된다(Enemies.jsx drainBallHits)
+  // 공 피해 = 옛 10(스6 E19 접촉 10과 같던 값) × 5 = 50. Terry 2026-11-29 "큰공에 의한 피해량은 5배로 늘려".
+  // 공격력은 대장이 굴리는 동안(구름 단계)만 있다 — 바닥에 놓인 공·밀린 공(looseBallPhysics)은 누구에게도 피해 0.
+  // (옛 기록: 설계 14는 스6 짝비교(연필 봇 60시드)에서 사망 27 대 15(+20%p) — 50은 그보다 훨씬 세다. balanceqa 재확인 항목.)
+  damage: 50,
+  zombieDamage: 300,      // 옛 60 × 5. 지나가는 일반 좀비(치프·E08·런 크루 제외). 처치는 플레이어 처치로 계산된다(Enemies.jsx drainBallHits)
   zombieHitPad: 0.3,
   // 굴림 한 번에 좀비를 이만큼만 친다(그 뒤로는 공이 좀비를 그냥 지나간다). 상한이 없으면 공이 쫓아오는 무리를 매번 쓸어
   // XP가 폭주한다 — 스6 프로브(연필 봇, 치프가 끝까지 산다) 6시드: 공 처치 판당 106~169 · 레벨 7~11(공 처치 없으면 1~6 · 레벨 1~2).
@@ -340,6 +346,7 @@ export const E104_BALL = Object.freeze({
   pickupReach: 0.8,
   pickupDelayMs: 1000,    // 주운 뒤 이만큼은 다시 굴리지 않는다
   retrieveTimeoutMs: 12000, // 굴린 뒤 이만큼 지나도 못 주우면 새 공을 꺼낸다(막힌 자리 대비)
+  heldAhead: 1.2,         // 든 공 중심: 대장 앞 1.2u(표 miniZombieRoster loose offset과 같다) — 대장이 들고 죽으면 공이 여기 떨어진다
 })
 
 // ── E100 찹쌀떡(Stage 4) ──────────────────────────────────────────────────────
@@ -556,6 +563,26 @@ export class Novel2Runtime {
     this.ballHitRoll = new Int32Array(capacity).fill(-1)
     this.ballHitGen = new Int32Array(capacity)
     this.balls = []
+    // 바닥에 놓인 공(물리, 피해 0): 굴림이 끝난 공(주인 = 주우러 오는 대장)과 대장이 죽어 남은 공(주인 없음). 최대 4개.
+    this.looseBalls = createLooseBallWorld()
+    // 살아 있는 대장 목록(죽는 순간 든 공·굴러가던 공을 바닥에 남기려고): 슬롯·세대·든 공 자리.
+    this.captainIdx = new Int16Array(8).fill(-1)
+    this.captainGen = new Int32Array(8)
+    this.captainHeldX = new Float32Array(8)
+    this.captainHeldZ = new Float32Array(8)
+    this.enemyGrid = null // 시뮬레이션 런타임이 넣어 준다(EnemySpatialGrid — 공 주변 좀비 조회)
+    this._ballPrevPX = NaN
+    this._ballPrevPZ = NaN
+    this._shoveOut = { x: 0, z: 0 }
+    this._cellRange = { minX: 0, minZ: 0, maxX: 0, maxZ: 0 }
+    this._blockFrom = { x: 0, z: 0 }
+    this._blockTo = { x: 0, z: 0 }
+    this._isBallBlocked = (fx, fz, tx, tz) => {
+      const obstacles = this.obstacles
+      if (!obstacles || !obstacles.length) return false
+      this._blockFrom.x = fx; this._blockFrom.z = fz; this._blockTo.x = tx; this._blockTo.z = tz
+      return isStageObjectSightBlocked(this._blockFrom, this._blockTo, obstacles, LOOSE_BALL.radius * 0.5)
+    }
     this.rollSeq = 0
     // 공에 맞은 좀비: [index, generation, damage, ballX, ballZ] 다섯 개씩. 매 스텝 머리말에 비운다 — 필드(Enemies.jsx)가 스텝 직후
     // drainBallHits로 가져가 무기 히트 브리지(처치 보상·XP 포함)로 넘긴다. 가져가는 쪽이 없으면(프로브·테스트) 좀비 피해는 없다.
@@ -644,6 +671,9 @@ export class Novel2Runtime {
     this.ballPhase.fill(0); this.ballRetrieveMs.fill(0); this.ballKey.fill(null); this.ballHitRoll.fill(-1)
     this.balls.length = 0
     this.ballHits.length = 0
+    clearLooseBalls(this.looseBalls)
+    this.captainIdx.fill(-1)
+    this._ballPrevPX = NaN; this._ballPrevPZ = NaN
     this.mochiPhase.fill(0); this.clingMs.fill(0); this.clingMoved.fill(0); this.mochiKey.fill(null)
     this.clingers.length = 0
     this.clingImmuneUntil = 0; this.clingSlowMul = 1; this.lastPlayerX = NaN; this.lastPlayerZ = NaN; this.elapsedSec = 0
@@ -770,10 +800,12 @@ export class Novel2Runtime {
     this._onDamage = onDamage ?? null
     this._recordPlayer(context.playerX, context.playerZ, deltaMs)
     const highest = Math.min(pool.highestActive, this.capacity - 1)
+    this._releaseDeadCaptains(pool)
     let dormantCount = 0
     for (let index = 0; index <= highest; index += 1) {
       if (pool.active[index] !== 1) continue
       this._claimSlot(pool, index)
+      if (pool.type[index] === E104_CODE) this._trackCaptain(pool, index)
       if (this.buffMs[index] > 0) this.buffMs[index] = Math.max(0, this.buffMs[index] - deltaMs)
       if (this.dormant[index]) dormantCount += 1
     }
@@ -788,6 +820,7 @@ export class Novel2Runtime {
     this._stepBursts(context.playerX, context.playerZ, deltaMs, onDamage)
     this._stepAttacks(pool, context.playerX, context.playerZ, deltaMs, onDamage)
     this._stepBalls(pool, context.playerX, context.playerZ, deltaMs, onDamage)
+    this._stepLooseBalls(pool, context.playerX, context.playerZ, deltaMs)
   }
 
   /** 보상 없이 퇴장시킨다(먹힘·복사본 소멸). 시뮬레이션 런타임이 연결을 넣어 주면 그쪽 퇴장 이벤트 경로를 탄다. */
@@ -2295,12 +2328,25 @@ export class Novel2Runtime {
     pool.state[index] = N2_STATE_APPROACH
     const phase = this.ballPhase[index]
     if (phase === 2 || phase === 3) {
-      // 공을 주우러 간다(0.8u/s). 굴리지 못하는 동안이 처치 기회다.
+      // 공을 주우러 간다(0.8u/s). 굴리지 못하는 동안이 처치 기회다. 바닥의 공(3)은 물리 공이라 로자리·좀비가 밀면 움직인다.
       this.ballRetrieveMs[index] += a.deltaMs
+      let loose = -1
+      if (phase === 3) {
+        loose = findOwnedLooseBall(this.looseBalls, index, pool.generation[index])
+        if (loose < 0) {
+          // 바닥 공 상한으로 공이 사라졌다: 새 공을 꺼낸다(시간 초과와 같은 처리).
+          this.ballPhase[index] = 0
+          pool.attackCooldown[index] = Math.max(pool.attackCooldown[index], B.pickupDelayMs)
+          return out
+        }
+        this.ballX[index] = this.looseBalls.x[loose]
+        this.ballZ[index] = this.looseBalls.z[loose]
+      }
       const dx = this.ballX[index] - a.posX
       const dz = this.ballZ[index] - a.posZ
       const dist = Math.hypot(dx, dz)
       if (phase === 3 && (dist <= B.pickupReach || this.ballRetrieveMs[index] >= B.retrieveTimeoutMs)) {
+        removeLooseBall(this.looseBalls, loose)
         this.ballPhase[index] = 0
         pool.attackCooldown[index] = Math.max(pool.attackCooldown[index], B.pickupDelayMs)
         return out
@@ -2365,8 +2411,9 @@ export class Novel2Runtime {
         this._ballHitZombies(pool, owner, s, cx, cz)
         continue
       }
-      // 굴림 끝: 공은 멈춘 자리에 놓인다(대장이 주우러 간다).
+      // 굴림 끝: 공은 멈춘 자리에 놓인다(대장이 주우러 간다). 이제부터 물리 공 — 피해 0.
       this.ballPhase[owner] = 3
+      spawnLooseBall(this.looseBalls, this.ballX[owner], this.ballZ[owner], 0, 0, owner, pool.generation[owner], owner)
       this.ballKey[owner] = null
       this._removeSnapshot(s.key)
       this.balls.splice(i, 1)
@@ -2391,6 +2438,131 @@ export class Novel2Runtime {
       this.ballHits.push(index, pool.generation[index], B.zombieDamage, cx, cz)
       s.zombieHits += 1
     }
+  }
+
+  _trackCaptain(pool, index) {
+    const generation = pool.generation[index]
+    let free = -1
+    for (let k = 0; k < this.captainIdx.length; k += 1) {
+      if (this.captainIdx[k] === index && this.captainGen[k] === generation) { free = k; break }
+      if (free < 0 && this.captainIdx[k] < 0) free = k
+    }
+    if (free < 0) return
+    this.captainIdx[free] = index
+    this.captainGen[free] = generation
+    const yaw = pool.yaw[index]
+    this.captainHeldX[free] = pool.posX[index] + Math.sin(yaw) * E104_BALL.heldAhead
+    this.captainHeldZ[free] = pool.posZ[index] + Math.cos(yaw) * E104_BALL.heldAhead
+  }
+
+  // 지난 스텝 뒤 죽은(사라진) 대장의 공을 바닥에 남긴다 — 피해 없는 물리 공. 대장 보조 상태를 새 슬롯이 덮기 전(머리말 처음)에 부른다.
+  _releaseDeadCaptains(pool) {
+    for (let k = 0; k < this.captainIdx.length; k += 1) {
+      const index = this.captainIdx[k]
+      if (index < 0) continue
+      const generation = this.captainGen[k]
+      if (slotAlive(pool, index, generation) && pool.type[index] === E104_CODE) continue
+      this.captainIdx[k] = -1
+      if (this.slotGen[index] !== generation) continue
+      const phase = this.ballPhase[index]
+      if (phase === 3) {
+        const slot = findOwnedLooseBall(this.looseBalls, index, generation)
+        if (slot >= 0) this.looseBalls.owner[slot] = -1
+      } else if (phase === 2) {
+        // 굴러가던 공: 그 자리에서 같은 방향·속도로 계속 구른다(마찰로 멈춘다).
+        const s = this.ballKey[index] ? expansionAttackSnapshots.get(this.ballKey[index]) : null
+        const vx = s ? s.directionXZ[0] * E104_BALL.rollSpeed : 0
+        const vz = s ? s.directionXZ[1] * E104_BALL.rollSpeed : 0
+        spawnLooseBall(this.looseBalls, this.ballX[index], this.ballZ[index], vx, vz, -1, 0, index)
+      } else {
+        // 든 공(0)·겨눈 공(1): 대장 앞에 떨어진다.
+        spawnLooseBall(this.looseBalls, this.captainHeldX[k], this.captainHeldZ[k], 0, 0, -1, 0, index)
+      }
+      this.ballPhase[index] = 0
+    }
+  }
+
+  // 바닥의 공 물리(피해 0): 로자리·좀비가 밀면 구르고, 빠르게 굴러오는 공은 좀비를 옆으로 밀어낸다(자리만 바뀐다).
+  _stepLooseBalls(pool, playerX, playerZ, deltaMs) {
+    const W = this.looseBalls
+    const L = LOOSE_BALL
+    let any = false
+    for (let i = 0; i < W.capacity; i += 1) if (W.active[i]) { any = true; break }
+    const prevX = this._ballPrevPX
+    const prevZ = this._ballPrevPZ
+    this._ballPrevPX = playerX
+    this._ballPrevPZ = playerZ
+    if (!any || !(deltaMs > 0)) return
+    const dt = deltaMs / 1000
+    let pvx = 0
+    let pvz = 0
+    if (Number.isFinite(prevX) && Number.isFinite(prevZ)) {
+      const mx = playerX - prevX
+      const mz = playerZ - prevZ
+      if (Math.hypot(mx, mz) < L.teleportGuard) { pvx = mx / dt; pvz = mz / dt }
+    }
+    let shoved = false
+    for (let i = 0; i < W.capacity; i += 1) {
+      if (!W.active[i]) continue
+      if (W.owner[i] >= 0 && !slotAlive(pool, W.owner[i], W.ownerGen[i])) W.owner[i] = -1
+      pushBallByBody(W, i, playerX, playerZ, pvx, pvz, L.playerRadius, L.playerKickMin, L.playerKickGain)
+      if (this._ballVsZombies(pool, i)) shoved = true
+    }
+    if (shoved) pool.markSpatialChanged?.()
+    const hx = this.halfX > 0 ? this.halfX : 12
+    const hz = this.halfZ > 0 ? this.halfZ : 20
+    stepLooseBalls(W, dt, hx, hz, this.obstacles ? this._isBallBlocked : null)
+    for (let i = 0; i < W.capacity; i += 1) {
+      const owner = W.owner[i]
+      if (W.active[i] && owner >= 0) { this.ballX[owner] = W.x[i]; this.ballZ[owner] = W.z[i] }
+    }
+  }
+
+  // 공 i 주변 좀비(공간 격자 3×3 근처 칸만, 격자가 없으면 풀 전체). 반환 true = 누군가를 밀어냈다.
+  _ballVsZombies(pool, slot) {
+    const W = this.looseBalls
+    const reach = LOOSE_BALL.radius + LOOSE_BALL.zombieRadius
+    const grid = this.enemyGrid
+    let shoved = false
+    if (grid && grid.pool === pool && grid.cellsX > 0 && grid.getCellRangeInto(this._cellRange, W.x[slot] - reach, W.z[slot] - reach, W.x[slot] + reach, W.z[slot] + reach)) {
+      const r = this._cellRange
+      const axis = grid.axisSize
+      for (let cz = r.minZ; cz <= r.maxZ; cz += 1) {
+        for (let cx = r.minX; cx <= r.maxX; cx += 1) {
+          let other = grid.head[cz * axis + cx]
+          while (other >= 0) {
+            if (this._ballVsZombie(pool, slot, other)) shoved = true
+            other = grid.next[other]
+          }
+        }
+      }
+      return shoved
+    }
+    const highest = Math.min(pool.highestActive, this.capacity - 1)
+    for (let index = 0; index <= highest; index += 1) if (this._ballVsZombie(pool, slot, index)) shoved = true
+    return shoved
+  }
+
+  _ballVsZombie(pool, slot, index) {
+    if (pool.active[index] !== 1) return false
+    const type = pool.type[index]
+    if (type === E104_CODE) return false // 대장은 공을 밀지 않는다(주우러 가는 공이 도망가지 않게)
+    const W = this.looseBalls
+    const L = LOOSE_BALL
+    const zx = pool.posX[index]
+    const zz = pool.posZ[index]
+    const dx = W.x[slot] - zx
+    const dz = W.z[slot] - zz
+    const reach = L.radius + L.zombieRadius
+    if (dx * dx + dz * dz >= reach * reach) return false
+    const canShove = isBallTargetTypeCode(type) && !this.isLineLocked(pool, index) && !this.ignoresCrowd(pool, index) && !(this.eatenBy[index] >= 0)
+    if (canShove && shoveBodyByBall(W, slot, zx, zz, L.zombieRadius, this._shoveOut)) {
+      pool.posX[index] = this._shoveOut.x
+      pool.posZ[index] = this._shoveOut.z
+      return true
+    }
+    pushBallByBody(W, slot, zx, zz, pool.velX[index], pool.velZ[index], L.zombieRadius, L.zombiePushMin, L.zombiePushGain)
+    return false
   }
 
   /** 이번 스텝에 공에 맞은 좀비를 넘기고 목록을 비운다. cb(index, generation, damage, ballX, ballZ). */

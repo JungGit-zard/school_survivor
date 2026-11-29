@@ -80,7 +80,7 @@ import WaveDebutToast from './WaveDebutToast.jsx'
 import Stage6HudCues from './Stage6HudCues.jsx'
 import Stage6Programme from './Stage6Programme.jsx'
 import { useStage6ClearPanelHold } from './useStage6ClearPanelHold.js'
-import ChiefStatusBar from './ChiefStatusBar.jsx'
+import ChiefSpawnBanner from './ChiefStatusBar.jsx'
 import LobbySettingsModal from './LobbySettingsModal.jsx'
 import { milestoneLabel, missionTitle, t as translate, useLocale, useT, weaponLabel } from '../lib/i18n.js'
 import { dispatchStarlinkCheatCrash } from './Weapons/Starlink.jsx'
@@ -694,7 +694,7 @@ function QuestItemPictureIcon({ visualKind, size = 62.4 }) {
   )
 }
 
-export function UpgradeIcon({ type }) {
+export function UpgradeIcon({ type, ownedBadge = null }) {
   const imageSrc = getWeaponUpgradeIconSrc(type)
   const studioItemId = WEAPON_ICON_STUDIO_ITEMS[type]
   const studioTuning = useDomStudioTuning(studioItemId)
@@ -716,6 +716,9 @@ export function UpgradeIcon({ type }) {
           style={{ ...styles.weaponIconImage, ...studioStyle }}
           onError={() => setImageFailed(true)}
         />
+      )}
+      {ownedBadge && (
+        <span data-testid="levelup-owned-badge" style={styles.ownedBadge}>{ownedBadge}</span>
       )}
       {(!imageSrc || imageFailed) && (
         <span data-upgrade-fallback-icon={type} style={styles.fallbackIconWrap}>
@@ -1709,7 +1712,7 @@ export default function HUD({
           || showMatildaDialogue || portalFlash || !!recentMilestone
           || isTitleReturnConfirmOpen || (devToolsVisible && weaponCheatOpen)}
       />
-      <ChiefStatusBar
+      <ChiefSpawnBanner
         phase={phase}
         hidden={!Number.isFinite(player.hp) || player.hp <= 0
           || !!studentDialogue || !!introDialogue || questInventoryOpen
@@ -1804,7 +1807,7 @@ export default function HUD({
                   onAnimationEnd={(event) => handleLevelupChoiceAnimationEnd(event, i)}
                   disabled={isLevelupChoiceDisabled(c)}
                 >
-                  <UpgradeIcon type={c.icon} />
+                  <UpgradeIcon type={c.icon} ownedBadge={isOwnedWeaponUpgradeKey(c.key, weapons) ? t('hud.levelUpOwned') : null} />
                   <div className="levelup-choice-label" style={styles.choiceLabel}>{getUpgradeChoiceLabel(c, weapons)}</div>
                   <div className="levelup-choice-desc" style={styles.choiceDesc}>{getUpgradeChoiceDesc(c)}</div>
                 </button>
@@ -3359,6 +3362,14 @@ const styles = {
   iconBox: {
     position: 'relative', width: 62, height: 54, margin: '0 auto 10px',
     display: 'flex', alignItems: 'center', justifyContent: 'center',
+  },
+  // 레벨업 카드: 이미 가진 무기의 카드에만 아이콘 우상단 작은 '보유중' 알약 (Terry 11-29).
+  ownedBadge: {
+    position: 'absolute', top: -4, right: -10, zIndex: 2,
+    padding: '1px 4px', borderRadius: 999,
+    background: '#1f6f3f', color: '#ffffff', border: '1px solid #ffffff',
+    fontSize: 9, fontWeight: 800, lineHeight: '11px', letterSpacing: 0,
+    whiteSpace: 'nowrap', pointerEvents: 'none', boxShadow: '0 1px 2px rgba(0,0,0,0.35)',
   },
   fallbackIconWrap: {
     display: 'flex',

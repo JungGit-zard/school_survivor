@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-// 치프(정예) 좀비 이름표 + 미니 HP바(간이판).
+// 치프(중간보스) 등장 배너 — 별도 HP 게이지 없이 '중간보스 등장!' 1초(2026-11-29 Terry).
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import ChiefStatusBar, { CHIEF_STATUS_POLL_MS, chiefStatusView } from './ChiefStatusBar.jsx'
+import ChiefSpawnBanner, { CHIEF_BANNER_MS, CHIEF_STATUS_POLL_MS, chiefStatusView } from './ChiefStatusBar.jsx'
 import { EnemyEntityPool } from '../lib/enemyEntityPool.js'
 import { enemyPool } from '../lib/refs.js'
 import { setLocale } from '../lib/i18n.js'
@@ -22,7 +22,7 @@ describe('chiefStatusView', () => {
   })
 })
 
-describe('ChiefStatusBar', () => {
+describe('ChiefSpawnBanner', () => {
   let host
   let root
   beforeEach(() => {
@@ -40,28 +40,41 @@ describe('ChiefStatusBar', () => {
     vi.useRealTimers()
   })
 
-  it('치프가 있으면 이름(치프 배지 + 반장 좀비)과 HP 비율을 보이고, 죽으면 사라진다', () => {
-    const handle = enemyPool.spawn({ type: 'E89', x: 0, y: 0, z: 0, hp: 200, maxHp: 400, visualScale: 1 })
-    act(() => root.render(<ChiefStatusBar phase="playing" />))
-    const bar = host.querySelector('[data-testid="chief-status-bar"]')
-    expect(bar).not.toBeNull()
-    expect(bar.textContent).toContain('치프')
-    expect(bar.textContent).toContain('반장 좀비')
-    expect(host.querySelector('[data-testid="chief-status-fill"]').style.width).toBe('50%')
-    // 390px 폰: 폭이 화면을 넘지 않고 터치를 막지 않는다.
-    expect(bar.style.width).toBe('240px')
-    expect(bar.style.maxWidth).toBe('calc(100% - 32px)')
-    expect(bar.style.pointerEvents).toBe('none')
-    enemyPool.despawnIndex(handle.index, handle.generation)
-    act(() => { vi.advanceTimersByTime(CHIEF_STATUS_POLL_MS + 1) })
-    expect(host.querySelector('[data-testid="chief-status-bar"]')).toBeNull()
+  const banner = () => host.querySelector('[data-testid="chief-spawn-banner"]')
+
+  it('치프가 나타나면 "중간보스 등장!"을 1초만 보이고, HP 게이지는 그리지 않는다', () => {
+    act(() => root.render(<ChiefSpawnBanner phase="playing" />))
+    expect(banner()).toBeNull()
+    enemyPool.spawn({ type: 'E89', x: 0, y: 0, z: 0, hp: 200, maxHp: 400, visualScale: 1 })
+    act(() => { vi.advanceTimersByTime(CHIEF_STATUS_POLL_MS) })
+    expect(banner()?.textContent).toBe('중간보스 등장!')
+    expect(banner().style.pointerEvents).toBe('none')
+    expect(banner().style.maxWidth).toBe('calc(100% - 32px)')
+    expect(host.querySelector('[data-testid="chief-status-bar"], [data-testid="chief-status-fill"]')).toBeNull()
+    act(() => { vi.advanceTimersByTime(CHIEF_BANNER_MS) })
+    expect(banner()).toBeNull()
+    // 치프가 살아 있는 동안 다시 뜨지 않는다(일시정지 후 재개 포함).
+    act(() => root.render(<ChiefSpawnBanner phase="paused" />))
+    act(() => root.render(<ChiefSpawnBanner phase="playing" />))
+    act(() => { vi.advanceTimersByTime(CHIEF_STATUS_POLL_MS * 5) })
+    expect(banner()).toBeNull()
   })
 
   it('플레이 중이 아니거나 숨김이면 그리지 않는다', () => {
     enemyPool.spawn({ type: 'E89', x: 0, y: 0, z: 0, hp: 400, maxHp: 400, visualScale: 1 })
-    act(() => root.render(<ChiefStatusBar phase="paused" />))
-    expect(host.querySelector('[data-testid="chief-status-bar"]')).toBeNull()
-    act(() => root.render(<ChiefStatusBar phase="playing" hidden />))
-    expect(host.querySelector('[data-testid="chief-status-bar"]')).toBeNull()
+    act(() => root.render(<ChiefSpawnBanner phase="paused" />))
+    expect(banner()).toBeNull()
+    act(() => root.render(<ChiefSpawnBanner phase="playing" hidden />))
+    expect(banner()).toBeNull()
+  })
+
+  it('영어·일본어 문구', () => {
+    setLocale('en')
+    enemyPool.spawn({ type: 'E89', x: 0, y: 0, z: 0, hp: 400, maxHp: 400, visualScale: 1 })
+    act(() => root.render(<ChiefSpawnBanner phase="playing" />))
+    expect(banner()?.textContent).toBe('Mid-boss incoming!')
+    act(() => setLocale('ja'))
+    expect(banner()?.textContent).toBe('中ボス出現!')
+    setLocale('ko')
   })
 })

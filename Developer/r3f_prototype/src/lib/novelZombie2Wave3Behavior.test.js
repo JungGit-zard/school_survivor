@@ -21,6 +21,7 @@ import {
 } from './novelZombie2Behavior.js'
 import { NOVEL2_ROWS, NOVEL2_WAVE3B_IDS, NOVEL2_WAVE3_IDS, NOVEL2_ZOMBIE_STATS, isNovel2AbsoluteHp } from './novelZombie2Content.js'
 import { runStageRuntimeProbe } from './stageRuntimeProbe.js'
+import { looseBallCount, spawnLooseBall } from './looseBallPhysics.js'
 import { isSupportImmune } from './projectileZombieBehavior.js'
 import { CHIEF_ELITE_BONUS, admitChiefSpawn, createChiefDebutLedger, findLiveChiefInto, isChiefType } from './stageChiefContent.js'
 import { getStageRotationRoster } from './stageRosterRotation.js'
@@ -580,17 +581,113 @@ describe('E104 공굴리기 대장(치프, 스6)', () => {
     expect(blocked).toBeGreaterThan(4 + 7.7 - 2)
   })
 
-  it('굴리는 중 대장이 죽으면 공은 피해 없이 사라진다', () => {
+  it('굴리는 중 대장이 죽으면 공은 피해 없이 바닥의 물리 공이 되어 같은 방향으로 계속 구르다 멈춘다', () => {
     const ctx = setup()
     const player = { x: 0, z: 0 }
     expect(toTelegraph(ctx, player)).toBe(true)
     for (let f = 0; f < (E104_BALL.telegraphMs + 200) / 1000 / DT; f += 1) ctx.step({ x: 5, z: 0 })
-    expect(snapshotOf('E104').phase).toBe('active')
+    const line = snapshotOf('E104')
+    expect(line.phase).toBe('active')
+    const dirZ = line.directionXZ[1]
     ctx.runtime.applyHitIndex(ctx.pool, ctx.captain.index, ctx.captain.generation, 1e9)
+    const W = ctx.runtime.novel2.looseBalls
     let damage = 0
-    for (let f = 0; f < 4 / DT; f += 1) damage += ctx.step(player)
-    expect(damage).toBe(0)
+    damage += ctx.step(player)
     expect(snapshotOf('E104')).toBeUndefined()
+    expect(looseBallCount(W)).toBe(1)
+    const slot = W.active.indexOf(1)
+    expect(W.owner[slot]).toBe(-1)
+    expect(Math.sign(W.vz[slot])).toBe(Math.sign(dirZ))
+    for (let f = 0; f < 6 / DT; f += 1) damage += ctx.step(player) // 공이 가만히 선 로자리에게 굴러와도 피해 0
+    expect(damage).toBe(0)
+    expect(W.vx[slot]).toBe(0); expect(W.vz[slot]).toBe(0)
+  })
+
+  it('들고 있던 대장이 죽으면 공은 대장 앞(1.2u)에 떨어져 남는다', () => {
+    const ctx = setup()
+    ctx.step({ x: 0, z: 30 })
+    const i = ctx.captain.index
+    const hx = ctx.pool.posX[i] + Math.sin(ctx.pool.yaw[i]) * E104_BALL.heldAhead
+    const hz = ctx.pool.posZ[i] + Math.cos(ctx.pool.yaw[i]) * E104_BALL.heldAhead
+    ctx.runtime.applyHitIndex(ctx.pool, i, ctx.captain.generation, 1e9)
+    ctx.step({ x: 0, z: 30 })
+    const W = ctx.runtime.novel2.looseBalls
+    expect(looseBallCount(W)).toBe(1)
+    const slot = W.active.indexOf(1)
+    expect(Math.hypot(W.x[slot] - hx, W.z[slot] - hz)).toBeLessThan(0.1)
+  })
+
+  it('방치된 공을 로자리가 밀면 굴러가고, 닿은 좀비는 밀려나 자리만 바뀐다 — 좀비 hp·로자리 피해·공 타격 모두 0', () => {
+    const ctx = setup(-10, -18) // 대장은 멀리(굴리지 않는다)
+    const { pool, runtime } = ctx
+    ctx.step({ x: 0, z: 0 })
+    const W = runtime.novel2.looseBalls
+    const slot = spawnLooseBall(W, 0, 1.3, 0, 0)
+    const zombie = spawn(pool, 'E01', 0.15, 4, { hp: 30 })
+    const z0x = pool.posX[zombie.index]
+    let damage = 0
+    let ballHits = 0
+    const player = { x: 0, z: 0 }
+    let shovedAside = false
+    for (let f = 0; f < 2.5 / DT; f += 1) {
+      if (f < 12) player.z += PLAYER_SPEED * DT // 로자리가 공 쪽(+z)으로 걸어 들어가 민다
+      damage += ctx.step(player)
+      runtime.novel2.drainBallHits(() => { ballHits += 1 })
+      if (Math.abs(pool.posX[zombie.index] - z0x) > 0.5) shovedAside = true
+    }
+    expect(W.z[slot]).toBeGreaterThan(4) // 공이 굴러갔다
+    expect(shovedAside).toBe(true)
+    expect(pool.active[zombie.index]).toBe(1)
+    expect(pool.hp[zombie.index]).toBe(30)
+    expect(damage).toBe(0)
+    expect(ballHits).toBe(0)
+  })
+
+  it('좀비가 걸어 들어오면 방치된 공을 민다(피해 0)', () => {
+    const ctx = setup(-10, -18)
+    const { pool, runtime } = ctx
+    ctx.step({ x: 0, z: 10 })
+    const W = runtime.novel2.looseBalls
+    const slot = spawnLooseBall(W, 0, 2, 0, 0)
+    spawn(pool, 'E01', 0, 0.9, { hp: 30 })
+    let damage = 0
+    for (let f = 0; f < 1 / DT; f += 1) damage += ctx.step({ x: 0, z: 10 })
+    expect(W.z[slot]).toBeGreaterThan(2.2)
+    expect(damage).toBe(0)
+  })
+
+  it('공격력은 대장이 굴리는 동안만: 공 피해 = 옛 10·60 × 5(Terry 11-29) = 로자리 50 · 좀비 300', () => {
+    expect(E104_BALL.damage).toBe(50)
+    expect(E104_BALL.zombieDamage).toBe(300)
+  })
+
+  it('굴림이 끝나 바닥에 놓인 공도 로자리가 밀 수 있고, 대장은 밀려난 자리까지 주우러 간다', () => {
+    const ctx = setup(-6, 0)
+    expect(toTelegraph(ctx, { x: -9, z: 0 })).toBe(true)
+    const line = snapshotOf('E104')
+    for (let f = 0; f < (rollMs(line) + 50) / 1000 / DT; f += 1) ctx.step({ x: -9, z: 6 })
+    const { pool, runtime, captain } = ctx
+    expect(runtime.novel2.ballPhase[captain.index]).toBe(3)
+    const W = runtime.novel2.looseBalls
+    const slot = W.active.indexOf(1)
+    expect(W.owner[slot]).toBe(captain.index)
+    const bx = W.x[slot]
+    const bz = W.z[slot]
+    // 로자리가 공 바로 아래(−z 쪽)에서 +z로 걸어 들어가 민다
+    const player = { x: bx, z: bz - 1.6 }
+    let damage = 0
+    for (let f = 0; f < 20; f += 1) { player.z += PLAYER_SPEED * DT; damage += ctx.step(player) }
+    expect(W.z[slot]).toBeGreaterThan(bz + 0.5)
+    expect(runtime.novel2.ballZ[captain.index]).toBe(W.z[slot])
+    let picked = false
+    for (let f = 0; f < 12 / DT; f += 1) {
+      damage += ctx.step({ x: 0, z: 12 })
+      if (runtime.novel2.ballPhase[captain.index] === 0) { picked = true; break }
+    }
+    expect(picked).toBe(true)
+    expect(looseBallCount(W)).toBe(0)
+    expect(damage).toBe(0)
+    expect(pool.active[captain.index]).toBe(1)
   })
 
   it('HP 50% 이하에서는 굴림 간격이 8초 → 6초', () => {

@@ -703,6 +703,7 @@ export class EnemySimulationRuntime {
     this._playerMoveZ = 0
     // 2차 신규 좀비(E89~E106) 보조 상태: 지휘·커피·짝·메트로놈·플레이어 경로·사망 폭발.
     this._novel2 = createNovel2Runtime()
+    this._novel2.enemyGrid = this.grid // 바닥의 공(looseBallPhysics)이 주변 좀비를 찾을 때 쓴다(읽기 전용)
     this._novel2Result = createNovel2Result()
     this._novel2Context = null
     // 3차 치프 연결: E98에게 먹힌 개체·소멸하는 E101 복사본은 보상 없이 퇴장(DESPAWN 이벤트), 먹힌 개체 XP는 이 표에서 읽는다.

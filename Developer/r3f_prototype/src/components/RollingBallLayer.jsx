@@ -7,6 +7,8 @@
 // 툰 규칙: MeshToonMaterial(공용 그라디언트·몸 레이어와 같은 아틀라스·발광 0.16) + 외곽선. 외곽선은 같은 지오메트리에 합친
 // 뒤집힌 껍질(aOutline=1 → 프래그먼트에서 #050209)이라 드로콜이 늘지 않는다(LongRopeLayer와 같은 방식).
 // 피해·타이머는 여기 없다(읽기 전용 뷰).
+// 2026-11-29(levelmini): 바닥에 놓인 공(굴림 끝 · 대장이 죽어 남은 공)은 behavior의 물리 공 세계(novel2.looseBalls,
+// lib/looseBallPhysics.js)가 움직이고, 이 레이어는 대장 단계 0·1·2를 대장 자리에서, 바닥의 공은 그 세계에서 그린다.
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
@@ -19,6 +21,7 @@ import { getToonGradient } from '../lib/toon.js'
 import { getMiniZombieAssets } from '../lib/miniZombieGeometry.js'
 import { createOutlineGeometry } from '../lib/projectileZombieShotGeometry.js'
 import { E104_BALL_VISUAL, rollingBallInto } from '../lib/novelZombie2Wave3Visuals.js'
+import { rollQuaternionInto } from '../lib/looseBallPhysics.js'
 import { SPAWN_REVEAL_MS } from './PooledEnemyVisuals.js'
 
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0)
@@ -89,11 +92,13 @@ export function createRollingBallMaterial(atlas) {
 
 const ball = { phase: 0, x: 0, z: 0, radius: 0, held: true }
 const pos = new THREE.Vector3(); const quat = new THREE.Quaternion(); const scl = new THREE.Vector3(); const mat = new THREE.Matrix4()
-const delta = new THREE.Quaternion(); const axis = new THREE.Vector3()
 
-/** 굴림 상태(대장 슬롯마다): 마지막으로 그린 공 중심·회전·세대. */
-export function createRollingBallState(capacity = 200) {
-  return { x: new Float32Array(capacity), z: new Float32Array(capacity), q: new Float32Array(capacity * 4), generation: new Int32Array(capacity).fill(-1) }
+/** 굴림 상태(대장 슬롯마다 + 바닥 공 슬롯마다): 마지막으로 그린 공 중심·회전·세대(바닥 공은 공 id). */
+export function createRollingBallState(capacity = 200, looseCapacity = 8) {
+  return {
+    x: new Float32Array(capacity), z: new Float32Array(capacity), q: new Float32Array(capacity * 4), generation: new Int32Array(capacity).fill(-1),
+    lx: new Float32Array(looseCapacity), lz: new Float32Array(looseCapacity), lq: new Float32Array(looseCapacity * 4), lid: new Int32Array(looseCapacity),
+  }
 }
 
 /**
@@ -111,6 +116,7 @@ export function syncRollingBalls(mesh, pool, runtime, state, dt = 1 / 60, clockS
       if (pool.active[i] !== 1 || pool.type[i] !== V.type) continue
       if (!(pool.spawnTimer[i] >= SPAWN_REVEAL_MS)) continue
       if (!rollingBallInto(ball, pool, i, runtime, clockSec)) continue
+      if (ball.phase === 3 && runtime?.novel2?.looseBalls) continue // 바닥의 공은 아래 물리 공 세계에서 그린다
       const generation = pool.generation ? pool.generation[i] : 0
       const fresh = state.generation[i] !== generation
       let x = ball.x; let z = ball.z
@@ -122,28 +128,48 @@ export function syncRollingBalls(mesh, pool, runtime, state, dt = 1 / 60, clockS
         x = state.x[i] + (ball.x - state.x[i]) * k
         z = state.z[i] + (ball.z - state.z[i]) * k
       }
+      // 굴림: 진행 방향(dx, dz)에 수직인 수평 축(위 × 진행)으로 dist / r. 한 프레임 3u 넘게 뛰면(판 리셋 등) 돌리지 않는다.
+      if (!fresh) rollQuaternionInto(state.q, i * 4, x - state.x[i], z - state.z[i], radius)
       quat.fromArray(state.q, i * 4)
-      if (!fresh) {
-        const dx = x - state.x[i]; const dz = z - state.z[i]
-        const dist = Math.hypot(dx, dz)
-        // 굴림: 진행 방향(dx, dz)에 수직인 수평 축(위 × 진행)으로 dist / r. 한 프레임 3u 넘게 뛰면(판 리셋 등) 돌리지 않는다.
-        if (dist > 1e-5 && dist < 3) {
-          axis.set(dz / dist, 0, -dx / dist)
-          delta.setFromAxisAngle(axis, dist / radius)
-          quat.premultiply(delta).normalize()
-          quat.toArray(state.q, i * 4)
-        }
-      }
       state.x[i] = x; state.z[i] = z
       pos.set(x, radius, z); scl.set(radius * 2, radius * 2, radius * 2)
       mesh.setMatrixAt(count, mat.compose(pos, quat, scl))
       count += 1
     }
   }
+  count = syncLooseBalls(mesh, runtime?.novel2?.looseBalls, state, count, radius)
   mesh.count = count
   mesh.visible = count > 0
   if (count > 0) {
     mesh.instanceMatrix.clearUpdateRanges(); mesh.instanceMatrix.addUpdateRange(0, count * 16); mesh.instanceMatrix.needsUpdate = true
+  }
+  return count
+}
+
+// 바닥의 공(물리 세계): 새 공(id 다름)은 굴렸던 대장의 회전을 이어받는다(바닥에 놓이는 순간 무늬가 튀지 않게).
+function syncLooseBalls(mesh, world, state, count, radius) {
+  if (!world || !state.lid) return count
+  const n = Math.min(world.capacity, state.lid.length)
+  for (let k = 0; k < n && count < mesh.instanceMatrix.count; k += 1) {
+    if (!world.active[k]) continue
+    const x = world.x[k]; const z = world.z[k]
+    if (!Number.isFinite(x + z)) continue
+    if (state.lid[k] !== world.id[k]) {
+      state.lid[k] = world.id[k]
+      const src = world.source[k]
+      if (src >= 0 && src < state.generation.length && state.generation[src] >= 0) {
+        for (let c = 0; c < 4; c += 1) state.lq[k * 4 + c] = state.q[src * 4 + c]
+      } else {
+        state.lq[k * 4] = 0; state.lq[k * 4 + 1] = 0; state.lq[k * 4 + 2] = 0; state.lq[k * 4 + 3] = 1
+      }
+    } else {
+      rollQuaternionInto(state.lq, k * 4, x - state.lx[k], z - state.lz[k], radius)
+    }
+    state.lx[k] = x; state.lz[k] = z
+    quat.fromArray(state.lq, k * 4)
+    pos.set(x, radius, z); scl.set(radius * 2, radius * 2, radius * 2)
+    mesh.setMatrixAt(count, mat.compose(pos, quat, scl))
+    count += 1
   }
   return count
 }
@@ -173,7 +199,7 @@ function RollingBallLayerInner({ resetKey }) {
   const state = useMemo(() => createRollingBallState(), [])
   const frame = useRef(0)
   useEffect(() => () => { mesh.geometry.dispose(); mesh.material.dispose(); mesh.dispose() }, [mesh])
-  useLayoutEffect(() => { mesh.count = 0; state.generation.fill(-1) }, [mesh, state, resetKey])
+  useLayoutEffect(() => { mesh.count = 0; state.generation.fill(-1); state.lid.fill(0) }, [mesh, state, resetKey])
   useFrame((_, dt) => {
     frame.current += 1
     const ms = enemySimulationRuntime?.novel2?.clockMs

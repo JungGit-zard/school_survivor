@@ -164,7 +164,7 @@ describe('E104 공굴리기 대장의 공', () => {
     expect(top.z).toBeGreaterThan(0.4)
   })
 
-  it('대장이 없거나(0개) 죽으면 visible=false(드로콜 0), 공 레이어는 InstancedMesh 1개·재질 1개(외곽선 껍질 합침)', async () => {
+  it('대장이 없거나(0개) 판이 리셋되면 visible=false(드로콜 0), 공 레이어는 InstancedMesh 1개·재질 1개(외곽선 껍질 합침)', async () => {
     const { syncRollingBalls, createRollingBallState, createRollingBallGeometry } = await import('../components/RollingBallLayer.jsx')
     const raw = await loadRaw()
     const geometry = createRollingBallGeometry(raw.props.giantBall)
@@ -187,8 +187,13 @@ describe('E104 공굴리기 대장의 공', () => {
     expect(mesh.visible).toBe(false)
     expect(syncRollingBalls(mesh, ctx.pool, ctx.runtime, state)).toBe(1)
     expect(mesh.visible).toBe(true)
+    // 2026-11-29: 대장이 죽으면 든 공은 바닥에 남는다(물리 공, 피해 0) — 공은 계속 그려지고, 판 리셋이면 사라진다.
+    ctx.step({ x: 0, z: 30 })
     ctx.runtime.applyHitIndex(ctx.pool, ctx.captain.index, ctx.captain.generation, 1e9)
     ctx.step({ x: 0, z: 0 })
+    expect(syncRollingBalls(mesh, ctx.pool, ctx.runtime, state)).toBe(1)
+    expect(mesh.visible).toBe(true)
+    ctx.runtime.novel2.reset()
     expect(syncRollingBalls(mesh, ctx.pool, ctx.runtime, state)).toBe(0)
     expect(mesh.visible).toBe(false)
   })

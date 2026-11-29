@@ -33,7 +33,7 @@ export const E104_BALL_VISUAL = Object.freeze({
   aimShakeHz: 9,
   heldFollowRate: 18,                       // 든 공이 대장 자리로 따라붙는 속도(1/s) — 주운 순간 순간이동 대신 짧게 미끄러진다
   outlineWidth: 0.03,                       // 외곽선(월드 u)
-  capacity: 4,
+  capacity: 8,                              // 대장 공 4 + 바닥의 물리 공 4(LOOSE_BALL.maxBalls)
 })
 
 /**

@@ -109,6 +109,13 @@ export function fillEnemyHealthBarLayout(out, visualScale) {
   return out
 }
 
+// 머리 위 미니 체력바를 그릴지. 먼 등급(ENEMY_RENDER_FAR, 플레이어에서 11u 밖)은 화면 안이어도 바를 생략하지만
+// 치프(중간보스)는 항상 그린다 — 2026-11-29 Terry: 상단 중간보스 게이지를 없앴으니 "머리 위 체력바는 반드시 있어야 한다".
+// (세로 폰 화면 위쪽은 플레이어에서 약 12.4u, 가로 PC 좌우는 약 16u까지 보여 먼 등급 치프가 화면에 남는다.)
+export function shouldDrawPooledHealthBar(tier, chief) {
+  return tier > 0 && (chief || tier !== ENEMY_RENDER_FAR)
+}
+
 export function getPooledChargeCueY(baseY, visualScale) {
   const cs = Number.isFinite(visualScale) && visualScale > 0 ? visualScale : 1
   return baseY + CHARGE_CUE_LOCAL_Y * cs * ENEMY_VISUAL_WORLD_SCALE
