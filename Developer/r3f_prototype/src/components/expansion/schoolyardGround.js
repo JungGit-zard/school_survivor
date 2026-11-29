@@ -43,6 +43,16 @@ const GRASS_MACRO = Object.freeze({ scale: 0.19, scale2: 0.071, mean: 0.1054, ga
 
 // Heights (top faces) — all below the telegraph decals (y 0.035+).
 const Y = Object.freeze({ outfield: -0.03, paving: -0.022, dirt: -0.012, track: -0.004, kerb: -0.0035, turf: -0.004, sand: -0.0025, marks: 0.0015, digits: 0.002 })
+// Opaque draw order (2026-11-29, Terry-approved fill fix): the surfaces that sit on top of the grass floor draw
+// first, so the depth test rejects the outfield grass hidden under them instead of shading it and painting over
+// it. Among themselves they keep the old bottom-to-top order (each one drawn after the one it overlaps), so the
+// thin height gaps (sand 1.5 mm over turf) resolve exactly as before. The outfield stays at the default 0.
+// Lane numbers are transparent (their own pass after all opaque surfaces) and keep renderOrder 2.
+export const SCHOOLYARD_GROUND_RENDER_ORDER = Object.freeze({
+  'schoolyard-ground-gate-walk': -6, 'schoolyard-ground-track': -6, 'schoolyard-ground-kerb': -6,
+  'schoolyard-ground-turf': -5, 'schoolyard-ground-sand': -4, 'schoolyard-ground-markings': -3,
+  'schoolyard-ground-outfield': 0, 'schoolyard-ground-dirt': 0, 'schoolyard-ground-lane-numbers': 2,
+})
 
 // ── Shared layout of the track and pitch (also used for claims/tests) ──
 export function getSchoolyardTrackLayout({ halfX, halfZ, trackX = null }, goals = []) {
@@ -210,6 +220,7 @@ export function createSchoolyardGround({ halfX, halfZ, goals = [], trackX = null
     const g = flatGeometry(P, I, { y: Y[opts.y ?? surface], tile: TILE[opts.tile ?? surface] ?? 3, colors: opts.colors ?? null })
     const mesh = new THREE.Mesh(g, opts.material ?? getSchoolyardGroundMaterial(surface, opts.matOpts))
     mesh.name = name; mesh.userData.schoolyardOwnedGeometry = true; mesh.matrixAutoUpdate = false
+    mesh.renderOrder = SCHOOLYARD_GROUND_RENDER_ORDER[name] ?? 0
     group.add(mesh); pieces += I.length / 6
     return mesh
   }
@@ -218,8 +229,11 @@ export function createSchoolyardGround({ halfX, halfZ, goals = [], trackX = null
   { const P = [], I = []; rect(P, I, 0, 0, halfX * 2 + 80, halfZ * 2 + 80); add('schoolyard-ground-outfield', 'grass', P, I, { y: 'outfield' }) }
   { const P = [], I = []; rect(P, I, 0, halfZ + 4.2, 3.4, 8); add('schoolyard-ground-gate-walk', 'paving', P, I) }
   // Surround (the whole playable rectangle; track, turf and sand sit on top): the same Grass004 floor as the
-  // outfield (world-space UVs, so no seam at the arena edge).
-  { const P = [], I = []; rect(P, I, 0, 0, halfX * 2, halfZ * 2); add('schoolyard-ground-dirt', 'grass', P, I, { y: 'dirt' }) }
+  // outfield (world-space UVs, so no seam at the arena edge). Not drawn since 2026-11-29: it is the outfield's
+  // material over the outfield's own grass (same world UVs, same flat normal), so the outfield underneath shows
+  // the identical pixels and the second full-screen grass layer was pure overdraw. The mesh stays as group
+  // child 2 so Graphics Studio numeric part paths for the later ground children keep resolving.
+  { const P = [], I = []; rect(P, I, 0, 0, halfX * 2, halfZ * 2); add('schoolyard-ground-dirt', 'grass', P, I, { y: 'dirt' }).visible = false }
   // Track surface and the concrete kerb against the infield.
   { const P = [], I = []; ringStrip(P, I, zc, Ri, Ro); add('schoolyard-ground-track', 'track', P, I) }
   { const P = [], I = []; ringStrip(P, I, zc, turfR, Ri); add('schoolyard-ground-kerb', 'kerb', P, I) }
@@ -302,7 +316,6 @@ export function createSchoolyardGround({ halfX, halfZ, goals = [], trackX = null
     }
     const mesh = add('schoolyard-ground-lane-numbers', 'line', P, I, { y: 'digits', material: digits })
     mesh.geometry.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(uvs), 2))
-    mesh.renderOrder = 2
   }
   group.updateMatrixWorld(true)
   for (const m of group.children) m.updateMatrix()

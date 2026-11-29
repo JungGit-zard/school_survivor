@@ -76,4 +76,37 @@ describe('stage6 textured ground', () => {
     disposeSchoolyardGround(ground)
     for (const l of listeners) expect(l).toHaveBeenCalledTimes(1)
   })
+
+  it('draws the top surfaces before the grass floor and keeps the hidden dirt in its child slot', () => {
+    const ground = createSchoolyardGround(CASES[2][1])
+    // Child order is the Graphics Studio numeric part path order: it must not shift.
+    // (The lane-number decal is appended last only when a 2D canvas can draw text; jsdom here cannot.)
+    expect(ground.children.map((m) => m.name).filter((n) => n !== 'schoolyard-ground-lane-numbers')).toEqual([
+      'schoolyard-ground-outfield', 'schoolyard-ground-gate-walk', 'schoolyard-ground-dirt', 'schoolyard-ground-track',
+      'schoolyard-ground-kerb', 'schoolyard-ground-turf', 'schoolyard-ground-sand', 'schoolyard-ground-markings',
+    ])
+    const at = (name) => ground.children.find((m) => m.name === name)
+    // The dirt surround (same grass material as the outfield, fully over it) is no longer drawn, but stays a
+    // full mesh at child 2 with its geometry, and still counts in the static piece total.
+    const dirt = ground.children[2]
+    expect(dirt.name).toBe('schoolyard-ground-dirt')
+    expect(dirt.visible).toBe(false)
+    expect(dirt.isMesh).toBe(true)
+    expect(dirt.geometry.index.count).toBe(6)
+    expect(dirt.material).toBe(at('schoolyard-ground-outfield').material)
+    expect(ground.children.filter((m) => !m.visible).map((m) => m.name)).toEqual(['schoolyard-ground-dirt'])
+    expect(ground.userData.pieces).toBe(ground.children.reduce((t, m) => t + m.geometry.index.count / 6, 0))
+    // Opaque top surfaces draw before the outfield grass (early depth rejection of the hidden grass), in their
+    // old bottom-to-top order among themselves so overlapping thin layers resolve as before.
+    expect(at('schoolyard-ground-outfield').renderOrder).toBe(0)
+    const tops = ['schoolyard-ground-gate-walk', 'schoolyard-ground-track', 'schoolyard-ground-kerb', 'schoolyard-ground-turf', 'schoolyard-ground-sand', 'schoolyard-ground-markings']
+    for (const name of tops) {
+      expect(at(name).renderOrder, name).toBeLessThan(at('schoolyard-ground-outfield').renderOrder)
+      expect(at(name).material.transparent, name).toBe(false)
+    }
+    expect(at('schoolyard-ground-turf').renderOrder).toBeGreaterThan(at('schoolyard-ground-track').renderOrder)
+    expect(at('schoolyard-ground-sand').renderOrder).toBeGreaterThan(at('schoolyard-ground-turf').renderOrder)
+    expect(at('schoolyard-ground-markings').renderOrder).toBeGreaterThan(at('schoolyard-ground-sand').renderOrder)
+    disposeSchoolyardGround(ground)
+  })
 })
