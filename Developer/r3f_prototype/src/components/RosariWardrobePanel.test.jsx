@@ -3,7 +3,7 @@
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import RosariWardrobeBody, { OutfitFeatureTable, OutfitTableButton, WardrobeAngleControls } from './RosariWardrobePanel.jsx'
+import RosariWardrobeBody, { OutfitFeatureTable, OutfitStatSidePanel, OutfitTableButton, WardrobeAngleControls } from './RosariWardrobePanel.jsx'
 import { OUTFIT_IDS, getOutfit, getOutfitAbilities, listOutfits } from '../lib/outfitCatalog.js'
 import { _resetGuestOutfitUnlocksForTests, grantOutfitUnlocksFromRecords } from '../lib/outfitUnlocks.js'
 import { _resetFirebaseProgressForTests, _seedHydratedFirebaseProgressForTests } from '../lib/firebaseProgress.js'
@@ -106,7 +106,11 @@ describe('wardrobe locked state', () => {
     expect(winter.hasAttribute('aria-disabled')).toBe(false)
     expect(winter.getAttribute('aria-pressed')).toBe('false')
     click(winter)
-    expect(onSelect).toHaveBeenCalledWith('winter')
+    // Selecting only previews: nothing is worn until 착용 is pressed.
+    expect(onSelect).not.toHaveBeenCalled()
+    expect(winter.getAttribute('aria-pressed')).toBe('true')
+    click(container.querySelector('[data-outfit-wear="winter"]'))
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith('winter')
     act(() => root.render(<RosariWardrobeBody currentOutfitId="winter" onSelect={onSelect} saveFailed={false} />))
     expect(container.querySelector('[data-outfit-wearing]').textContent).toBe('현재 착용: 동복받는 피해 -8% / 이동속도 -4%')
     const detail = container.querySelector('[data-outfit-detail]')
@@ -115,6 +119,27 @@ describe('wardrobe locked state', () => {
       ['con', '단점이동속도 -4%'],
     ])
     expect(optionFor('raincoat').getAttribute('aria-disabled')).toBe('true')
+  })
+
+  it('a locked outfit never gets a 착용 button; the worn one shows 착용 중 instead', () => {
+    const { onSelect } = renderBody()
+    expect(container.querySelector('[data-outfit-wear]')).toBeNull()
+    expect(container.querySelector('[data-outfit-worn-label]').textContent).toBe('착용 중')
+    click(optionFor('gym'))
+    expect(container.querySelector('[data-outfit-detail]').dataset.outfitDetail).toBe('gym')
+    expect(container.querySelector('[data-outfit-wear]')).toBeNull()
+    expect(container.querySelector('[data-outfit-worn-label]')).toBeNull()
+    expect(container.querySelector('[data-outfit-detail]').textContent).toContain('아직 없는 옷이에요')
+    expect(onSelect).not.toHaveBeenCalled()
+  })
+
+  it('the stat card beside Rosari reads the same ability lines and says whether it is worn', () => {
+    act(() => root.render(<OutfitStatSidePanel outfitId="winter" worn={false} />))
+    const card = container.querySelector('[data-outfit-stat-side="winter"]')
+    expect(card.querySelector('[data-outfit-stat-side-state]').textContent).toBe('미리보기')
+    expect([...card.querySelectorAll('[data-outfit-ability]')].map((n) => n.textContent)).toEqual(['장점받는 피해 -8%', '단점이동속도 -4%'])
+    act(() => root.render(<OutfitStatSidePanel outfitId="winter" worn />))
+    expect(container.querySelector('[data-outfit-stat-side-state]').textContent).toBe('착용 중')
   })
 
   it('the feature-table device is a 44px button', () => {

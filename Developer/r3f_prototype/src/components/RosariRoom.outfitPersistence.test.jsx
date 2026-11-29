@@ -23,6 +23,11 @@ describe('Rosari wardrobe persists titleSettings.playerOutfit', () => {
   let container, root
   const buttonByText = (text) => [...container.querySelectorAll('button')].find((node) => node.textContent === text)
   const mount = () => act(() => root.render(<RosariRoom onBack={vi.fn()} />))
+  // Card = select, 착용 = wear (Terry 2026-11-29).
+  const wear = async (text) => {
+    act(() => buttonByText(text).dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    await act(async () => container.querySelector('[data-outfit-wear]').dispatchEvent(new MouseEvent('click', { bubbles: true })))
+  }
   const openWardrobe = () => {
     act(() => scene.props.onNearWardrobeChange(true))
     act(() => buttonByText('옷장 열기').dispatchEvent(new MouseEvent('click', { bubbles: true })))
@@ -49,19 +54,25 @@ describe('Rosari wardrobe persists titleSettings.playerOutfit', () => {
     mount()
     openWardrobe()
     act(() => buttonByText('학교 교복').dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    expect(container.querySelector('[data-outfit-wear]')).toBeNull()
+    act(() => buttonByText('동복').dispatchEvent(new MouseEvent('click', { bubbles: true })))
     expect(outfit.save).not.toHaveBeenCalled()
-    await act(async () => buttonByText('동복').dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    await wear('동복')
     expect(outfit.save).toHaveBeenCalledExactlyOnceWith('winter')
     expect(scene.props.outfitId).toBe('winter')
     expect(container.querySelector('[role="alert"]')).toBeNull()
   })
 
-  it('reverts the room and shows an alert when the save fails', async () => {
+  // Terry 2026-11-29: an owned outfit snapped back to the old one whenever the cloud save failed
+  // (e.g. live Rules rejecting the whole progress write). The choice must stay; only a note shows.
+  it('keeps the chosen owned outfit when the save fails (no snap-back) and notes it was not saved', async () => {
     outfit.save.mockResolvedValue(false)
     mount()
     openWardrobe()
-    await act(async () => buttonByText('동복').dispatchEvent(new MouseEvent('click', { bubbles: true })))
-    expect(scene.props.outfitId).toBe('default')
+    await wear('동복')
+    expect(scene.props.outfitId).toBe('winter')
+    expect(container.textContent).toContain('현재 착용: 동복')
+    expect(buttonByText('동복').getAttribute('aria-pressed')).toBe('true')
     expect(container.querySelector('[role="alert"]').textContent).toContain('저장하지 못했어요')
   })
 })

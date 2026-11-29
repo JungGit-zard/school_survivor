@@ -67,16 +67,32 @@ describe('player outfit round trip', () => {
     expect(loadPlayerOutfit()).toBe('default')
   })
 
-  it('account: a failed cloud save rolls the runtime back so later saves do not carry it', async () => {
+  // A failed save rolls the saved runtime value back (later whole-progress saves must not carry a
+  // value the server refused) but the chosen outfit stays worn in this tab — no snap-back (Terry 11-29).
+  it('account: a failed cloud save rolls the runtime back but keeps wearing the choice this tab', async () => {
     _seedHydratedFirebaseProgressForTests()
     cloud.save.mockResolvedValueOnce(false)
     await expect(savePlayerOutfit('winter')).resolves.toBe(false)
     expect(getFirebaseProgressRuntimeSnapshot().progress.titleSettings).not.toHaveProperty('playerOutfit')
-    expect(loadPlayerOutfit()).toBe('default')
-    await savePlayerOutfit('winter')
-    cloud.save.mockRejectedValueOnce(new Error('PERMISSION_DENIED'))
-    await expect(savePlayerOutfit('default')).resolves.toBe(false)
     expect(loadPlayerOutfit()).toBe('winter')
+    await expect(savePlayerOutfit('winter')).resolves.toBe(true)
+    expect(getFirebaseProgressRuntimeSnapshot().progress.titleSettings.playerOutfit).toBe('winter')
+    cloud.save.mockRejectedValueOnce(new Error('PERMISSION_DENIED'))
+    await expect(savePlayerOutfit('raincoat')).resolves.toBe(false)
+    expect(getFirebaseProgressRuntimeSnapshot().progress.titleSettings.playerOutfit).toBe('winter')
+    expect(loadPlayerOutfit()).toBe('raincoat')
+    // A later successful pick replaces the unsaved one.
+    await expect(savePlayerOutfit('default')).resolves.toBe(true)
+    expect(loadPlayerOutfit()).toBe('default')
+  })
+
+  it('account: the unsaved choice belongs to that account only', async () => {
+    _seedHydratedFirebaseProgressForTests()
+    cloud.save.mockResolvedValueOnce(false)
+    await savePlayerOutfit('winter')
+    expect(loadPlayerOutfit()).toBe('winter')
+    _resetFirebaseProgressForTests()
+    expect(loadPlayerOutfit()).toBe('default')
   })
 
   // threemini 2026-11-01: the four new outfits used to fail to save because this allow-list had only

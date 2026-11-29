@@ -60,14 +60,42 @@ describe('Rosari wardrobe outfit selection', () => {
     act(() => optionFor('gym').dispatchEvent(new MouseEvent('click', { bubbles: true })))
     expect(scene.props.outfitId).toBe('default')
 
+    // Tapping a card only selects it: Rosari previews it, nothing is worn yet, a 착용 button appears.
     act(() => optionFor('winter').dispatchEvent(new MouseEvent('click', { bubbles: true })))
     expect(scene.props.outfitId).toBe('winter')
-    expect(dialog.textContent).toContain('현재 착용: 동복')
+    expect(dialog.textContent).toContain('현재 착용: 학교 교복')
     expect(optionFor('winter').getAttribute('aria-pressed')).toBe('true')
     expect(optionFor('default').getAttribute('aria-pressed')).toBe('false')
+    expect(dialog.querySelector('[data-outfit-worn-badge]').closest('div').querySelector('[data-outfit-id]').dataset.outfitId).toBe('default')
+    const wear = dialog.querySelector('[data-outfit-wear="winter"]')
+    expect(wear.textContent).toBe('착용')
+    expect(parseInt(wear.style.minHeight, 10)).toBeGreaterThanOrEqual(44)
+
+    // 착용 wears it: 착용 중 badge + label, a short 입었어요! confirmation.
+    act(() => wear.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    expect(scene.props.outfitId).toBe('winter')
+    expect(dialog.textContent).toContain('현재 착용: 동복')
+    expect(dialog.querySelector('[data-outfit-wear]')).toBeNull()
+    expect(dialog.querySelector('[data-outfit-worn-label]').textContent).toContain('착용 중')
+    expect(dialog.querySelector('[data-outfit-worn-toast]').textContent).toBe('입었어요!')
+    expect(dialog.querySelector('[data-outfit-worn-badge]').closest('div').querySelector('[data-outfit-id]').dataset.outfitId).toBe('winter')
 
     act(() => optionFor('default').dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    act(() => dialog.querySelector('[data-outfit-wear="default"]').dispatchEvent(new MouseEvent('click', { bubbles: true })))
     expect(scene.props.outfitId).toBe('default')
+  })
+
+  it('closing the wardrobe without 착용 puts Rosari back in what she is wearing', () => {
+    act(() => scene.props.onNearWardrobeChange(true))
+    act(() => buttonByText('옷장 열기').dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    act(() => optionFor('winter').dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    expect(scene.props.outfitId).toBe('winter')
+    act(() => buttonByText('옷장 닫기').dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    expect(scene.props.outfitId).toBe('default')
+    act(() => buttonByText('옷장 열기').dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    expect(scene.props.outfitId).toBe('default')
+    expect(optionFor('default').getAttribute('aria-pressed')).toBe('true')
+    expect(container.querySelector('[data-outfit-wear]')).toBeNull()
   })
 
   it('opens the outfit feature table from inside the wardrobe and closes it with Escape before the wardrobe', () => {
@@ -110,7 +138,8 @@ describe('Rosari wardrobe 산타 코트 (seasonal, never saved)', () => {
     mount()
     expect(optionFor('santa')).not.toBeNull()
     expect(optionFor('santa').getAttribute('aria-disabled')).toBeNull()
-    await act(async () => { optionFor('santa').dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+    act(() => optionFor('santa').dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    await act(async () => { container.querySelector('[data-outfit-wear="santa"]').dispatchEvent(new MouseEvent('click', { bubbles: true })) })
     expect(scene.props.outfitId).toBe('santa')
     expect(container.querySelector('[role="alert"]')).toBeNull()
     expect(getFirebaseProgressRuntimeSnapshot().progress.titleSettings?.playerOutfit).toBeUndefined()

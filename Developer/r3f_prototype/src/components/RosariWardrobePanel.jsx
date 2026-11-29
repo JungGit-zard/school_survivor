@@ -158,14 +158,34 @@ export function ButtonBalance() {
   )
 }
 
-export default function RosariWardrobeBody({ currentOutfitId, onSelect, saveFailed }) {
+// Choosing an outfit is two steps (Terry 2026-11-29): tapping a card only selects it (the room previews it),
+// then the 착용 button wears it (onSelect = wear + save). The worn card shows a 착용 중 badge.
+// previewId/onPreview may be lifted to the room so its model can preview the selection; without them the
+// panel keeps the selection itself.
+const WORN_TOAST_MS = 1200
+export default function RosariWardrobeBody({ currentOutfitId, onSelect, saveFailed, previewId: controlledPreviewId, onPreview }) {
   const t = useT()
   const owned = getOwnedOutfitIds()
   const outfits = listOutfits()
-  const [previewId, setPreviewId] = useState(null)
+  const [ownPreviewId, setOwnPreviewId] = useState(null)
+  const previewId = controlledPreviewId !== undefined ? controlledPreviewId : ownPreviewId
+  const setPreviewId = onPreview ?? setOwnPreviewId
   const focusedId = previewId ?? currentOutfitId
   const focusedOwned = owned.has(focusedId)
+  const focusedWorn = focusedId === currentOutfitId
   const { shop, start, cancel, confirm } = useButtonShop((id) => setPreviewId(id))
+  const [wornToast, setWornToast] = useState(null)
+  useEffect(() => {
+    if (!wornToast) return undefined
+    const timer = setTimeout(() => setWornToast(null), WORN_TOAST_MS)
+    return () => clearTimeout(timer)
+  }, [wornToast])
+  const wear = (id) => {
+    if (!owned.has(id) || id === currentOutfitId) return
+    onSelect(id)
+    setPreviewId(null)
+    setWornToast({ id, at: Date.now() })
+  }
 
   return (
     <>
@@ -225,14 +245,16 @@ export default function RosariWardrobeBody({ currentOutfitId, onSelect, saveFail
               <button
                 type="button"
                 data-outfit-id={outfit.id}
-                aria-pressed={active}
+                data-outfit-selected={outfit.id === focusedId ? 'true' : 'false'}
+                aria-pressed={outfit.id === focusedId}
                 aria-describedby={`wardrobe-outfit-condition-${outfit.id}`}
-                style={active ? styles.outfitButtonActive : styles.outfitButton}
-                onClick={() => { setPreviewId(null); onSelect(outfit.id) }}
+                style={outfit.id === focusedId ? styles.outfitButtonActive : styles.outfitButton}
+                onClick={() => setPreviewId(outfit.id === currentOutfitId ? null : outfit.id)}
               >
                 <OutfitIcon outfitId={outfit.id} size={36} />
                 <span>{outfitName(outfit.id)}</span>
               </button>
+              {active && <span data-outfit-worn-badge style={styles.wornBadge}>{t('outfit.worn')}</span>}
               <span id={`wardrobe-outfit-condition-${outfit.id}`} data-outfit-condition style={styles.ownedCondition}>{outfitUnlockText(outfit.id)}</span>
             </div>
           )
@@ -247,10 +269,47 @@ export default function RosariWardrobeBody({ currentOutfitId, onSelect, saveFail
         </div>
         {!focusedOwned && <p style={styles.detailLocked}>{t('outfit.locked')} · {outfitUnlockText(focusedId)}</p>}
         <OutfitAbilityList outfitId={focusedId} />
+        {focusedOwned && !focusedWorn && (
+          <button
+            type="button"
+            data-outfit-wear={focusedId}
+            data-ui-sfx="confirm"
+            aria-label={t('outfit.wearAria', { name: outfitName(focusedId) })}
+            style={styles.wearButton}
+            onClick={() => wear(focusedId)}
+          >
+            {t('outfit.wear')}
+          </button>
+        )}
+        {focusedOwned && focusedWorn && (
+          <p data-outfit-worn-label style={styles.wornLabel}>
+            {t('outfit.worn')}
+            {wornToast?.id === focusedId && <span role="status" data-outfit-worn-toast style={styles.wornToast}>{t('outfit.wornToast')}</span>}
+          </p>
+        )}
       </div>
       {isGuest() && <p style={styles.note}>{t('outfit.guestSaveHint')}</p>}
       {saveFailed && <p role="alert" style={{ ...styles.note, color: CON_COLOR }}>{t('outfit.saveFailed')}</p>}
     </>
+  )
+}
+
+// Compact stat card shown on screen to the right of Rosari while the wardrobe is open (Terry 2026-11-29).
+// Same ability source as the wardrobe detail and the feature table (outfitAbilityLines); nothing typed twice.
+export function OutfitStatSidePanel({ outfitId, worn, style, compact = false }) {
+  const t = useT()
+  return (
+    <aside
+      data-outfit-stat-side={outfitId}
+      aria-label={t('outfit.statSide.aria', { name: outfitName(outfitId) })}
+      style={{ ...styles.statSide, ...(compact ? styles.statSideCompact : null), ...style }}
+    >
+      <strong style={{ display: 'block', fontSize: compact ? 12 : 14, lineHeight: 1.2 }}>{outfitName(outfitId)}</strong>
+      <span data-outfit-stat-side-state={worn ? 'worn' : 'preview'} style={worn ? styles.statSideWorn : styles.statSidePreview}>
+        {t(worn ? 'outfit.worn' : 'outfit.statSide.preview')}
+      </span>
+      <OutfitAbilityList outfitId={outfitId} compact />
+    </aside>
   )
 }
 
@@ -365,6 +424,14 @@ const styles = {
   lockedName: { display: 'inline-flex', alignItems: 'center', gap: 4 },
   lockedCondition: { fontSize: 11, fontWeight: 800, lineHeight: 1.2, textAlign: 'center', wordBreak: 'keep-all', overflowWrap: 'anywhere' },
   ownedCard: { position: 'relative', display: 'grid' },
+  wornBadge: { ...badgeBase, position: 'absolute', top: 2, right: 2, marginTop: 0, pointerEvents: 'none', background: '#7c416e', color: '#fff', fontSize: 10 },
+  wearButton: { ...buttonBase, width: '100%', minHeight: 48, marginTop: 8, border: '3px solid #7c416e', background: '#ffacd0', color: '#4e2449', fontSize: 18, fontWeight: 1000 },
+  wornLabel: { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, flexWrap: 'wrap', minHeight: 44, margin: '8px 0 0', padding: '4px 8px', boxSizing: 'border-box', borderRadius: 12, background: '#d9f2df', color: '#14572d', fontSize: 16, fontWeight: 1000 },
+  wornToast: { padding: '1px 8px', borderRadius: 999, background: '#fff', border: '2px solid #16703a', color: '#16703a', fontSize: 14, fontWeight: 1000 },
+  statSide: { position: 'absolute', zIndex: 3, boxSizing: 'border-box', padding: 8, border: '2px solid #8a4a73', borderRadius: 12, background: 'rgba(255,250,240,0.94)', color: '#5f2d58', pointerEvents: 'none', overflowWrap: 'anywhere', wordBreak: 'keep-all', boxShadow: '0 4px 0 rgba(85,45,75,0.18)' },
+  statSideCompact: { padding: 5, borderRadius: 10 },
+  statSideWorn: { ...badgeBase, background: '#7c416e', color: '#fff' },
+  statSidePreview: { ...badgeBase, background: '#fff3cd', color: '#6b4a00' },
   ownedCondition: { position: 'absolute', left: 6, right: 6, bottom: 6, pointerEvents: 'none', fontSize: 10, fontWeight: 700, lineHeight: 1.2, color: '#7a5a72', textAlign: 'center', wordBreak: 'keep-all', overflowWrap: 'anywhere' },
   detail: { marginTop: 8, padding: 8, border: '2px solid #d6b3c8', borderRadius: 12, background: '#fffaf0' },
   detailHeader: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' },

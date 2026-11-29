@@ -1,4 +1,4 @@
-import { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Component, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useStore, useThree } from '@react-three/fiber'
 import { Html, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
@@ -29,7 +29,7 @@ import { DEFAULT_ROSARI_OUTFIT_ID, applyRosariOutfit, resolveRosariOutfit } from
 import { loadPlayerOutfit, savePlayerOutfit } from '../lib/titleSettings.js'
 import { getOwnedOutfitIds } from '../lib/outfitUnlocks.js'
 import { t as translate, useT } from '../lib/i18n.js'
-import RosariWardrobeBody, { OutfitFeatureTable, OutfitTableButton, WardrobeAngleControls } from './RosariWardrobePanel.jsx'
+import RosariWardrobeBody, { OutfitFeatureTable, OutfitStatSidePanel, OutfitTableButton, WardrobeAngleControls } from './RosariWardrobePanel.jsx'
 import { joystickDir } from '../lib/refs.js'
 import { emitUiSfx } from '../lib/uiSfx.js'
 import VirtualJoystick from './VirtualJoystick.jsx'
@@ -85,15 +85,19 @@ export default function RosariRoom({ onBack }) {
   const [outfitSaveFailed, setOutfitSaveFailed] = useState(false)
   const outfitSaveSeq = useRef(0)
   const currentOutfit = resolveRosariOutfit(outfitId)
+  // Card the wardrobe has selected but not worn yet (any card, owned or locked). The room model previews
+  // an owned selection; closing the wardrobe drops it, so Rosari goes back to what she is wearing.
+  const [wardrobePreviewId, setWardrobePreviewId] = useState(null)
+  const previewOutfitId = wardrobePreviewId && getOwnedOutfitIds().has(wardrobePreviewId) ? resolveRosariOutfit(wardrobePreviewId).id : currentOutfit.id
+  // An owned outfit stays on even when the cloud save fails (Terry 2026-11-29: no snap-back);
+  // savePlayerOutfit keeps it worn for this tab and the note only says it was not saved.
   const selectOutfit = (nextId) => {
     if (nextId === currentOutfit.id) return
-    const previous = currentOutfit.id
     const seq = ++outfitSaveSeq.current
     setOutfitId(nextId)
     setOutfitSaveFailed(false)
     void savePlayerOutfit(nextId).then((saved) => {
       if (saved || seq !== outfitSaveSeq.current) return
-      setOutfitId(previous)
       setOutfitSaveFailed(true)
     })
   }
@@ -156,6 +160,8 @@ export default function RosariRoom({ onBack }) {
   const heldPointers = useRef(new Map())
   const padKeyboard = useRef(new Map())
   const [roomSize, setRoomSize] = useState({ width: 0, height: 0 })
+  // The 3D stage (= canvas) size: the stat card beside Rosari is placed in stage pixels.
+  const [stageSize, setStageSize] = useState({ width: 0, height: 0 })
   const layout = getRosariRoomLayout(roomSize)
   // Wardrobe view mode yaw target. A ref, not state: a drag updates it every pointermove and the
   // scene reads it per frame, so the room does not re-render on every pixel.
@@ -174,6 +180,7 @@ export default function RosariRoom({ onBack }) {
   useEffect(() => {
     if (wasWardrobeOpen.current && !wardrobeOpen) {
       setFeatureTableOpen(false)
+      setWardrobePreviewId(null)
       // Every opening starts from the front view.
       viewYawRef.current = 0
       viewDragRef.current = null
@@ -197,6 +204,12 @@ export default function RosariRoom({ onBack }) {
     observer.observe(element)
     return () => observer.disconnect()
   }, [])
+  // The stage is sized by the room layout, so re-read it whenever the room size changes (no second observer).
+  useLayoutEffect(() => {
+    const rect = stageRef.current?.getBoundingClientRect()
+    if (!rect) return
+    setStageSize((prev) => (prev.width === rect.width && prev.height === rect.height ? prev : { width: rect.width, height: rect.height }))
+  }, [roomSize.width, roomSize.height, wardrobeOpen])
 
   useEffect(() => {
     const clearAllKeys = () => {
@@ -323,6 +336,7 @@ export default function RosariRoom({ onBack }) {
   }, [clearMobileKeys, refreshMobileKeys, viewOpen, pressedKeys])
   const canUseWardrobeButton = canRosariWardrobeToggle({ wardrobeOpen, nearWardrobe })
   const bottomSheet = layout.wardrobeSheet === 'bottom'
+  const statSide = wardrobeOpen ? getRosariWardrobeStatPanelLayout(stageSize, layout.wardrobeSheet) : null
   const endViewDrag = (event) => {
     if (viewDragRef.current?.id !== event.pointerId) return
     viewDragRef.current = null
@@ -361,7 +375,7 @@ export default function RosariRoom({ onBack }) {
               scoreLabel={t('roomRecord.bestScore')}
               onNearbyPropChange={setNearbyProp}
               viewYawRef={viewYawRef}
-              outfitId={currentOutfit.id}
+              outfitId={wardrobeOpen ? previewOutfitId : currentOutfit.id}
               onNearWardrobeChange={setNearWardrobe}
               onNearRadioChange={setNearRadio}
               onWardrobeToggle={() => setWardrobeOpen((open) => !open)}
@@ -429,6 +443,14 @@ export default function RosariRoom({ onBack }) {
             <p aria-live="polite" style={styles.ribbonNote}>{pickedRibbon ? t('rosariRoom.ribbon.picked', { color: t(`rosariRoom.ribbon.color.${pickedRibbon}`) }) : t('rosariRoom.ribbon.note')}</p>
           </section>
         )}
+        {wardrobeOpen && statSide && (
+          <OutfitStatSidePanel
+            outfitId={wardrobePreviewId ?? currentOutfit.id}
+            worn={(wardrobePreviewId ?? currentOutfit.id) === currentOutfit.id}
+            compact={statSide.compact}
+            style={{ left: statSide.left, top: statSide.top, width: statSide.width, maxHeight: statSide.maxHeight, overflow: 'hidden' }}
+          />
+        )}
         {wardrobeOpen && (
           <WardrobeAngleControls
             active={viewAngle}
@@ -464,6 +486,8 @@ export default function RosariRoom({ onBack }) {
                 currentOutfitId={currentOutfit.id}
                 onSelect={selectOutfit}
                 saveFailed={outfitSaveFailed}
+                previewId={wardrobePreviewId}
+                onPreview={setWardrobePreviewId}
               />
             </div>
           </section>
@@ -625,6 +649,32 @@ export function getRosariWardrobeViewLayout(size, { position = { x: 0, z: 0.65 }
     fov,
     near: Math.max(0.1, distance - 0.9),
     viewOffset: { fullWidth: width, fullHeight: height, x: width / 2 - centerX, y: height / 2 - centerY, width, height },
+  }
+}
+
+// Where the wardrobe stat card goes: in the free stage area, just right of Rosari's close-up body
+// (half width ~0.48 world units: arms at any yaw, feet nearer the tilted camera) and left of the side list panel. Uses the same
+// camera framing as getRosariWardrobeViewLayout, so it follows her on every screen size. null when the
+// strip is too narrow to be readable (the wardrobe detail still lists the same stats).
+export const ROSARI_STAT_SIDE_MIN_PX = 92
+export function getRosariWardrobeStatPanelLayout(size, sheet = 'side') {
+  if (!(size?.width > 0) || !(size?.height > 0)) return null
+  const { width, height } = getRosariOutlineViewport(size)
+  const insets = getRosariWardrobeViewInsets(size, sheet)
+  const view = getRosariWardrobeViewLayout(size, { sheet })
+  const distance = Math.hypot(...view.position.map((value, index) => value - view.target[index]))
+  const pxPerUnit = height / (2 * Math.tan(THREE.MathUtils.degToRad(view.fov / 2)) * distance)
+  const centerX = insets.left + (width - insets.left - insets.right) / 2
+  const left = Math.round(centerX + 0.48 * pxPerUnit + 8)
+  const right = width - insets.right - 6
+  const panelWidth = Math.min(220, right - left)
+  if (panelWidth < ROSARI_STAT_SIDE_MIN_PX) return null
+  return {
+    left,
+    top: Math.round(insets.top + 6),
+    width: Math.floor(panelWidth),
+    maxHeight: Math.max(60, Math.floor(height - insets.top - insets.bottom - 12)),
+    compact: panelWidth < 150,
   }
 }
 

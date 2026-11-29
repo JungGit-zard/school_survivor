@@ -37,6 +37,7 @@ export function saveGuestSessionSettings(patch) {
 export function _resetGuestSessionSettingsForTests() {
   guestSessionSettings = {}
   sessionSeasonalOutfit = null
+  sessionUnsavedOutfit = null
 }
 
 // 기간 한정 의상(산타 코트) 선택은 이번 탭 메모리에만 둔다 — 로그인 여부와 무관하게 클라우드·저장소에 쓰지 않는다
@@ -44,9 +45,22 @@ export function _resetGuestSessionSettingsForTests() {
 // 기간이 끝나거나 다른 옷을 고르면 다시 쓰인다.
 let sessionSeasonalOutfit = null
 
-// 지금 입기로 고른 기간 한정 의상 id. 기간이 닫혔으면 null (→ 저장된 옷으로 돌아간다).
+// 옷장에서 고른 (보유한) 옷인데 서버 저장이 실패한 경우(규칙 거절·오프라인·미수화). 2026-11-29 Terry:
+// 바꿀 수 있는 옷은 바뀌어야 한다 — 저장 실패가 고른 옷을 되돌리면 안 된다. 그래서 이번 탭 메모리에서 계속 입히고,
+// 런타임 titleSettings는 이전 값으로 되돌려 둔다(이후 통째 저장이 거절된 값을 다시 싣지 않도록 — 저장 시점·내용은 그대로).
+// 고른 계정(uid)에서만 유효하다. 다른 옷 저장이 성공하거나 계정이 바뀌면 사라진다.
+let sessionUnsavedOutfit = null
+
+function currentProgressUid() {
+  return getFirebaseProgressRuntimeSnapshot().uid ?? null
+}
+
+// 지금 이 탭에서 입기로 고른, 저장되지 않은 옷 id: 기간 한정 의상(기간이 닫혔으면 무시) 또는 저장이 실패한
+// 보유 옷. 없으면 null (→ 저장된 옷).
 export function loadSessionSeasonalOutfit(date = new Date()) {
-  return sessionSeasonalOutfit && isOutfitSeasonOpen(sessionSeasonalOutfit, date) ? sessionSeasonalOutfit : null
+  if (sessionSeasonalOutfit && isOutfitSeasonOpen(sessionSeasonalOutfit, date)) return sessionSeasonalOutfit
+  if (sessionUnsavedOutfit && sessionUnsavedOutfit.uid === currentProgressUid()) return sessionUnsavedOutfit.id
+  return null
 }
 
 export function loadTitleSettings() {
@@ -103,7 +117,8 @@ export function loadPlayerOutfit() {
 
 // Resolves true when the choice is stored where it belongs (account cloud save or guest
 // session memory), false when it could not be stored (unknown id, account not hydrated,
-// cloud save rejected/failed).
+// cloud save rejected/failed). A known id that could not be stored is still worn for this tab
+// (loadPlayerOutfit returns it) — only its persistence failed.
 // A seasonal id (santa) is kept in session memory only and resolves true without any write.
 export async function savePlayerOutfit(playerOutfit) {
   if (isSeasonalOutfitId(playerOutfit)) {
@@ -113,6 +128,7 @@ export async function savePlayerOutfit(playerOutfit) {
   }
   if (!isPlayerOutfit(playerOutfit)) return false
   sessionSeasonalOutfit = null
+  sessionUnsavedOutfit = null
   if (isFirebaseProgressHydrated()) {
     const uid = getFirebaseProgressRuntimeSnapshot().uid
     const previous = readFirebasePlayerProgressOrDefault().titleSettings?.playerOutfit
@@ -128,9 +144,14 @@ export async function savePlayerOutfit(playerOutfit) {
         return progress
       })
     }
+    // Keep wearing it in this tab either way (the wardrobe never snaps back on a failed save).
+    if (!saved && currentProgressUid() === uid) sessionUnsavedOutfit = { id: playerOutfit, uid }
     return saved
   }
-  if (getFirebaseProgressRuntimeSnapshot().uid) return false
+  if (getFirebaseProgressRuntimeSnapshot().uid) {
+    sessionUnsavedOutfit = { id: playerOutfit, uid: currentProgressUid() }
+    return false
+  }
   saveGuestSessionSettings({ playerOutfit })
   return true
 }

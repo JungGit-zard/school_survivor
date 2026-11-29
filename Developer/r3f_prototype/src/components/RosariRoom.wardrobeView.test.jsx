@@ -19,6 +19,7 @@ import RosariRoom, {
   enterRosariWardrobeView,
   getRosariCameraLayout,
   getRosariRoomLayout,
+  getRosariWardrobeStatPanelLayout,
   getRosariWardrobeViewInsets,
   getRosariWardrobeViewLayout,
   updateRosariViewFacing,
@@ -230,6 +231,35 @@ describe('wardrobe view camera', () => {
       expect(layout.near).toBeLessThan(distance - 0.5)
       expect(layout.near).toBeGreaterThan(0.1)
     }
+  })
+
+  // Terry 2026-11-29: the outfit stat card sits on screen to the RIGHT of the front-facing Rosari,
+  // never over her and never under the side list panel.
+  it.each([
+    [{ width: 390, height: 600 }, 'bottom'],
+    [{ width: 360, height: 560 }, 'bottom'],
+    [{ width: 1280, height: 700 }, 'side'],
+    [{ width: 844, height: 300 }, 'side'],
+  ])('places the stat card right of Rosari inside the free area of a %o stage (%s)', (size, sheet) => {
+    const card = getRosariWardrobeStatPanelLayout(size, sheet)
+    expect(card).not.toBeNull()
+    const position = { x: 0, z: 0.65 }
+    const layout = getRosariWardrobeViewLayout(size, { position, sheet })
+    const camera = new THREE.PerspectiveCamera(50, size.width / size.height, 0.1, 1000)
+    const restore = enterRosariWardrobeView(camera, layout)
+    camera.updateMatrixWorld()
+    let rosariRight = -Infinity
+    for (const y of [0, 0.72, 1.55]) {
+      const ndc = new THREE.Vector3(position.x + 0.42, y, position.z).project(camera)
+      rosariRight = Math.max(rosariRight, (ndc.x + 1) / 2 * size.width)
+    }
+    restore()
+    const insets = getRosariWardrobeViewInsets(size, sheet)
+    expect(card.left).toBeGreaterThanOrEqual(rosariRight)
+    expect(card.left + card.width).toBeLessThanOrEqual(size.width - insets.right)
+    expect(card.top).toBeGreaterThanOrEqual(insets.top)
+    expect(card.top + card.maxHeight).toBeLessThanOrEqual(size.height - insets.bottom)
+    expect(card.width).toBeGreaterThanOrEqual(92)
   })
 
   it('restores the exact previous room camera on exit', () => {

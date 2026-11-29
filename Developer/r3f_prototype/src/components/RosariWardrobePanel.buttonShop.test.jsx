@@ -96,6 +96,8 @@ describe('wardrobe button shop', () => {
     expect($('[data-button-balance]').dataset.buttonBalance).toBe('10')
     expect($('[data-outfit-detail]').dataset.outfitDetail).toBe('labcoat')
     click(card)
+    expect(onSelect).not.toHaveBeenCalled()
+    click($('[data-outfit-wear="labcoat"]'))
     expect(onSelect).toHaveBeenCalledWith('labcoat')
   })
 
