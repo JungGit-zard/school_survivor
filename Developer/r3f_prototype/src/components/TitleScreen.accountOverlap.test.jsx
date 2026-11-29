@@ -61,16 +61,36 @@ describe('signed-in title account card vs the KO language button', () => {
     const logoutStyle = inlineStyle(logout)
     expect(cssPx(logoutStyle['min-height'], frameWidth)).toBeGreaterThanOrEqual(44)
     expect(cssPx(logoutStyle['min-width'], frameWidth)).toBeGreaterThanOrEqual(44)
-    // 카드 안쪽 폭(테두리 2px*2 + 좌우 패딩 6px*2 = 16px)
-    const inner = cardWidth - 16
-    if (frameWidth <= NARROW_BREAKPOINT) {
-      // 한 열로 접히면 로그아웃이 안쪽 폭 전체를 쓴다.
-      expect(inner).toBeGreaterThanOrEqual(44)
-    } else {
-      // 두 열: 아바타(28)+간격(7) | 이름 | 간격(8) + 로그아웃(min 58). 이름 칸이 사라지면 안 된다.
-      const nameColumn = inner - 35 - 8 - cssPx(logoutStyle['min-width'], frameWidth)
-      expect(nameColumn).toBeGreaterThanOrEqual(40)
-    }
+    // 폰 폭(<=480)의 타이틀 카드는 한 줄이다: 테두리 2px*2 + 좌우 패딩(5+4) = 13px,
+    // 아바타(22)+간격(7) | 이름 | 간격(6) + 로그아웃(min 58). 360px 이하에서도 한 열로 접지 않는다.
+    const inner = cardWidth - 13
+    const nameColumn = inner - 29 - 6 - cssPx(logoutStyle['min-width'], frameWidth)
+    expect(nameColumn).toBeGreaterThanOrEqual(frameWidth >= 360 ? 40 : 20)
+  })
+
+  // 2026-11-30 실폰(Galaxy A24, 384x700) QA: 3줄 카드가 y=77까지 내려와 "탈출! 좀비학교" 리본(y=64~)을 덮었다.
+  it.each([360, 384, 390, 430])('at %ipx the one-line card ends above the chalkboard name ribbon', () => {
+    const doc = renderTitle()
+    const css = doc.querySelector('style[data-google-account-accessibility-css]').textContent
+    const phone = mediaBlock(css, '@media (max-width: 480px) {', /google-account-detail \{ display: none/)
+    expect(phone).toMatch(/\.google-account-avatar \{ width: 22px !important; height: 22px !important;/)
+    expect(phone).toMatch(/grid-template-columns: minmax\(0, 1fr\) auto !important;/)
+    const padding = phone.match(/padding: (\d+)px \d+px (\d+)px \d+px !important;/)
+    expect(padding).not.toBeNull()
+    const card = doc.querySelector('[data-account-title-card]')
+    const cardTop = cssPx(inlineStyle(card).top, 384)
+    // 한 줄 카드 높이 = 가장 큰 칸(로그아웃 min-height 44) + 위아래 패딩 + 테두리 2px*2.
+    const logout = Array.from(card.querySelectorAll('button')).find((button) => button.textContent.trim() === '로그아웃')
+    const cardBottom = cardTop + cssPx(inlineStyle(logout)['min-height'], 384) + Number(padding[1]) + Number(padding[2]) + 4
+    expect(cardBottom).toBeLessThanOrEqual(68)
+
+    // 로그인 상태면 칠판(리본 포함)이 폰 폭에서 내려간다 — 리본 회전(2.2deg)분 여유를 두고 6px 이상 띄운다.
+    const content = doc.querySelector('.title-content')
+    expect(content.classList.contains('title-content--account')).toBe(true)
+    const titleCss = doc.querySelector('style[data-title-intro-css]').textContent
+    const shift = titleCss.match(/@media \(max-width: 480px\) and \(min-height: 481px\) \{\s*\.title-content\.title-content--account \{ top: (calc\([^;]+\)) !important; \}/)
+    expect(shift).not.toBeNull()
+    expect(cssPx(shift[1], 384)).toBeGreaterThanOrEqual(cardBottom + 6)
   })
 
   it('uses the shared width constants and one-line ellipsis rules for the title card', () => {
@@ -105,6 +125,18 @@ function renderTitle() {
   const doc = document.implementation.createHTMLDocument('title')
   doc.body.innerHTML = html
   return doc
+}
+
+function mediaBlock(css, opener, mustMatch) {
+  let from = 0
+  for (;;) {
+    const start = css.indexOf(opener, from)
+    expect(start).toBeGreaterThanOrEqual(0)
+    const next = css.indexOf('@media', start + 1)
+    const block = css.slice(start, next < 0 ? undefined : next)
+    if (mustMatch.test(block)) return block
+    from = start + 1
+  }
 }
 
 function narrowTitleCardWidth(doc) {

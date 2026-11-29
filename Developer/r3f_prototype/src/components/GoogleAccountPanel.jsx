@@ -75,16 +75,16 @@ export function GoogleAccountPanelView({ status, user, error, signingIn, onSignI
       <style data-google-account-accessibility-css>{GOOGLE_ACCOUNT_ACCESSIBILITY_CSS}</style>
       <div style={styles.identity}>
         {signedIn && user.photoURL ? (
-          <img src={user.photoURL} alt="" style={styles.avatar} />
+          <img className="google-account-avatar" src={user.photoURL} alt="" style={styles.avatar} />
         ) : (
-          <span style={styles.avatarFallback}>G</span>
+          <span className="google-account-avatar" style={styles.avatarFallback}>G</span>
         )}
-        <span style={styles.copy}>
+        <span className="google-account-copy" style={styles.copy}>
           <strong style={styles.title}>{signedIn ? (user.displayName || t('account.google')) : label}</strong>
           <span className="google-account-detail" style={styles.detail}>
             {signedIn ? (user.email || t('account.linked')) : getPanelDetail(status, error)}
           </span>
-          {signedIn && isProjectMaster(user) && <span style={styles.masterBadge}>{t('account.master')}</span>}
+          {signedIn && isProjectMaster(user) && <span className="google-account-badge" style={styles.masterBadge}>{t('account.master')}</span>}
         </span>
       </div>
       {signedIn ? (
@@ -132,6 +132,27 @@ const GOOGLE_ACCOUNT_ACCESSIBILITY_CSS = `
       overflow: hidden !important;
       -webkit-line-clamp: 1 !important;
     }
+  }
+  /* 2026-11-30 실폰(384x700) QA: 3줄 카드(이름·이메일·배지)가 y=77까지 내려와 칠판 이름표 리본(y=64~)을 덮었다.
+     폰 폭에서는 한 줄 카드로 줄인다 — 이메일은 숨기고(전체 주소는 로비 계정 설정에 있다), 배지는 이름 옆에,
+     아바타는 22px. 카드 높이 = 로그아웃 44 + 패딩 3*2 + 테두리 2*2 = 54px → 위 14px에서 68px에 끝난다.
+     좁은 폭(<=360)에서도 한 열로 접지 않는다(접으면 카드가 두 배로 길어져 리본을 다시 덮는다). */
+  @media (max-width: 480px) {
+    .google-account-panel.google-account-panel--title {
+      grid-template-columns: minmax(0, 1fr) auto !important;
+      gap: 6px !important;
+      padding: 3px 4px 3px 5px !important;
+    }
+    .google-account-panel.google-account-panel--title .google-account-action {
+      grid-column: auto;
+      justify-self: auto;
+      width: auto;
+    }
+    .google-account-panel.google-account-panel--title .google-account-detail { display: none !important; }
+    .google-account-panel.google-account-panel--title .google-account-avatar { width: 22px !important; height: 22px !important; border-radius: 6px !important; }
+    .google-account-panel.google-account-panel--title .google-account-copy { display: flex !important; align-items: center; gap: 4px; min-width: 0; }
+    .google-account-panel.google-account-panel--title strong { min-width: 0; white-space: nowrap !important; text-overflow: ellipsis !important; display: block !important; }
+    .google-account-panel.google-account-panel--title .google-account-badge { flex: 0 0 auto; margin-top: 0 !important; }
   }
   @media (max-width: 360px) and (max-height: 600px) {
     .google-account-panel {

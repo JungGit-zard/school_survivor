@@ -22,6 +22,7 @@ import RosariRoom, {
   getRosariWardrobeStatPanelLayout,
   getRosariWardrobeViewInsets,
   getRosariWardrobeViewLayout,
+  ROSARI_WARDROBE_SHEET_RATIO,
   updateRosariViewFacing,
 } from './RosariRoom.jsx'
 import { _resetGuestOutfitUnlocksForTests, grantOutfitUnlocksFromRecords } from '../lib/outfitUnlocks.js'
@@ -153,7 +154,7 @@ describe('wardrobe view mode controls', () => {
 })
 
 describe('wardrobe sheet layout', () => {
-  it('portrait rooms use a bottom sheet capped at 40%; landscape and desktop use the side panel', () => {
+  it('portrait rooms use a bottom sheet capped at 52%; landscape and desktop use the side panel', () => {
     expect(getRosariRoomLayout({ width: 390, height: 844 }).wardrobeSheet).toBe('bottom')
     expect(getRosariRoomLayout({ width: 1280, height: 800 }).wardrobeSheet).toBe('side')
     expect(getRosariRoomLayout({ width: 844, height: 390 }).wardrobeSheet).toBe('side')
@@ -162,7 +163,8 @@ describe('wardrobe sheet layout', () => {
     openWardrobe()
     let dialog = container.querySelector('[role="dialog"][aria-label="로자리 옷장"]')
     expect(dialog.dataset.wardrobeSheet).toBe('bottom')
-    expect(dialog.style.maxHeight).toBe('40%')
+    expect(dialog.style.maxHeight).toBe('52%')
+    expect(dialog.style.maxHeight).toBe(`${ROSARI_WARDROBE_SHEET_RATIO * 100}%`)
     expect(dialog.style.bottom).toBe('4px')
     expect(dialog.style.left).toBe('4px')
     expect(dialog.style.right).toBe('4px')
@@ -177,7 +179,7 @@ describe('wardrobe sheet layout', () => {
     expect(dialog.style.top).toBe('4px')
     expect(dialog.style.right).toBe('4px')
     expect(dialog.style.bottom).toBe('')
-    expect(dialog.style.maxHeight).not.toBe('40%')
+    expect(dialog.style.maxHeight).not.toBe('52%')
     expect(scene.props.wardrobeSheet).toBe('side')
     // Existing behaviour is untouched: outfit choice still works in the side panel.
     fire(dialog.querySelector('[data-outfit-id="winter"]'), 'click')
@@ -198,6 +200,66 @@ function projectRosari(size, layout, position) {
   restore()
   return points
 }
+
+// 2026-11-30 phone QA (Galaxy A24, 384x700): the 40% sheet left a ~115px list and the 착용 button ~460px
+// below it. The inert move pad / hint collapse while the portrait sheet is open, and the action is pinned.
+describe('portrait wardrobe on a phone', () => {
+  it('collapses the bottom HUD to one button row while the bottom sheet is open, and restores it on close', () => {
+    act(() => scene.resize([{ contentRect: { width: 384, height: 700 } }]))
+    const hud = () => container.querySelector('[data-room-hud]')
+    expect(hud().dataset.roomHud).toBe('full')
+    openWardrobe()
+    expect(hud().dataset.roomHud).toBe('collapsed')
+    expect(hud().firstElementChild.hidden).toBe(true)
+    // 옷장 닫기 (focus target when the sheet closes) stays mounted and tappable.
+    const close = buttonByText('옷장 닫기')
+    expect(close).toBeTruthy()
+    expect(close.style.minHeight).toBe('44px')
+    fire(close, 'click')
+    expect(hud().dataset.roomHud).toBe('full')
+    expect(hud().firstElementChild.hidden).toBe(false)
+
+    // Landscape / desktop side panel keeps the full HUD.
+    act(() => scene.resize([{ contentRect: { width: 1280, height: 800 } }]))
+    openWardrobe()
+    expect(hud().dataset.roomHud).toBe('full')
+  })
+
+  it('pins the selected outfit action (착용 / 착용 중 / locked) as the last, sticky child of the scroll area', () => {
+    act(() => scene.resize([{ contentRect: { width: 384, height: 700 } }]))
+    openWardrobe()
+    const scroll = container.querySelector('[data-wardrobe-scroll]')
+    const bar = () => scroll.querySelector('[data-outfit-action-bar]')
+    expect(bar().style.position).toBe('sticky')
+    expect(bar().style.bottom).toBe('0px')
+    expect(bar().parentElement.lastElementChild).toBe(bar())
+    expect(bar().querySelector('[data-outfit-worn-label]').textContent).toBe('착용 중')
+    fire(scroll.querySelector('[data-outfit-id="winter"]'), 'click')
+    expect(scene.props.outfitId).toBe('winter')
+    const wear = bar().querySelector('[data-outfit-wear="winter"]')
+    expect(parseInt(wear.style.minHeight, 10)).toBeGreaterThanOrEqual(44)
+    fire(wear, 'click')
+    expect(bar().querySelector('[data-outfit-worn-label]').textContent).toContain('착용 중')
+    expect(bar().querySelector('[data-outfit-worn-toast]')).not.toBeNull()
+    fire(scroll.querySelector('[data-outfit-id="gym"]'), 'click')
+    expect(bar().querySelector('[data-outfit-wear]')).toBeNull()
+    expect(bar().querySelector('[data-outfit-action-locked]')).not.toBeNull()
+  })
+
+  // Stages measured in the real room (agent-browser, HUD collapsed): 384x700 → 368x533, 360x640 → 344x473, 390x844 → 374x677.
+  it.each([
+    [{ width: 368, height: 533 }],
+    [{ width: 344, height: 473 }],
+    [{ width: 374, height: 677 }],
+  ])('the %o sheet fits a full card row above the action bar and Rosari stays framed', (size) => {
+    const sheet = size.height * ROSARI_WARDROBE_SHEET_RATIO
+    // panel padding 6*2 + border 3*2, header 44 + 6, balance ~22, grid margin 4, card 92, action bar ~54.
+    expect(sheet - 18 - 50 - 22 - 4 - 92 - 54).toBeGreaterThanOrEqual(0)
+    const insets = getRosariWardrobeViewInsets(size, 'bottom')
+    expect(size.height - insets.top - insets.bottom).toBeGreaterThanOrEqual(130)
+    expect(getRosariWardrobeStatPanelLayout(size, 'bottom')).not.toBeNull()
+  })
+})
 
 describe('wardrobe view camera', () => {
   it.each([

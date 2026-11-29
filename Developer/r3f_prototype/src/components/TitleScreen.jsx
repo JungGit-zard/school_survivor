@@ -116,6 +116,10 @@ const TITLE_INTRO_CSS = `
   .title-start-tag:active:not(:disabled) { transform: rotate(-1.6deg) translate3d(2px, 4px, 0); box-shadow: 1px 1px 0 ${P.line}; }
   .title-sticker:active { transform: translate3d(1px, 2px, 0) !important; box-shadow: 0 1px 0 ${P.line} !important; }
   .title-main-action:focus-visible, .title-language-action:focus-visible { outline: 3px solid ${P.line}; outline-offset: 3px; }
+  /* 로그인 카드(폰 폭에서 54px, 위 14px → 68px)와 칠판 이름표 리본이 겹치지 않게 칠판만 12px 내린다. 3D 카메라는 그대로. */
+  @media (max-width: 480px) and (min-height: 481px) {
+    .title-content.title-content--account { top: calc(env(safe-area-inset-top, 0px) + 78px) !important; }
+  }
   @media (max-height: 480px) {
     [data-title-language] { top: max(66px, calc(env(safe-area-inset-top, 0px) + 60px)) !important; right: max(12px, calc(env(safe-area-inset-right, 0px) + 8px)) !important; }
     .title-content { top: calc(env(safe-area-inset-top, 0px) + 116px) !important; }
@@ -425,7 +429,7 @@ export default function TitleScreen({
         </button>
       )}
       {slteraToggleRevealed && <SlteraMasterTitleToggle />}
-      <div className="title-content" style={styles.content}>
+      <div className={authUser?.uid ? 'title-content title-content--account' : 'title-content'} style={styles.content}>
         <div aria-hidden="true" data-title-service-name style={styles.serviceName}>{t('title.serviceName')}</div>
         <div data-title-board style={styles.board}>
           <h1 aria-label={t('title.serviceName')} style={{ ...styles.title, fontSize: titleHeadingFontSize(t('title.fontSize'), titleWords) }}>

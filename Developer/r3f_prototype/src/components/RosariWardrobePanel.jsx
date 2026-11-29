@@ -190,10 +190,6 @@ export default function RosariWardrobeBody({ currentOutfitId, onSelect, saveFail
   return (
     <>
       <ButtonBalance />
-      <div data-outfit-wearing style={styles.currentOutfit}>
-        {t('outfit.wearing', { name: outfitName(currentOutfitId) })}
-        <span style={styles.currentEffect}>{outfitEffectSummary(currentOutfitId)}</span>
-      </div>
       <div role="group" aria-label={t('outfit.wardrobe.listAria')} style={styles.outfitList}>
         {outfits.map((outfit) => {
           const isOwned = owned.has(outfit.id)
@@ -269,6 +265,17 @@ export default function RosariWardrobeBody({ currentOutfitId, onSelect, saveFail
         </div>
         {!focusedOwned && <p style={styles.detailLocked}>{t('outfit.locked')} · {outfitUnlockText(focusedId)}</p>}
         <OutfitAbilityList outfitId={focusedId} />
+      </div>
+      <div data-outfit-wearing style={styles.currentOutfit}>
+        {t('outfit.wearing', { name: outfitName(currentOutfitId) })}
+        <span style={styles.currentEffect}>{outfitEffectSummary(currentOutfitId)}</span>
+      </div>
+      {isGuest() && <p style={styles.note}>{t('outfit.guestSaveHint')}</p>}
+      {saveFailed && <p role="alert" style={{ ...styles.note, color: CON_COLOR }}>{t('outfit.saveFailed')}</p>}
+      {/* Sticky action bar (2026-11-30 phone QA): the selected card's 착용 / 착용 중 / locked state stays pinned to the
+          bottom of the scroll area, so on a short phone sheet it is never ~460px below the visible list. */}
+      <div data-outfit-action-bar={focusedId} style={styles.actionBar}>
+        <span style={styles.actionName}>{!focusedOwned && <LockIcon size={12} />}{outfitName(focusedId)}</span>
         {focusedOwned && !focusedWorn && (
           <button
             type="button"
@@ -287,9 +294,8 @@ export default function RosariWardrobeBody({ currentOutfitId, onSelect, saveFail
             {wornToast?.id === focusedId && <span role="status" data-outfit-worn-toast style={styles.wornToast}>{t('outfit.wornToast')}</span>}
           </p>
         )}
+        {!focusedOwned && <span data-outfit-action-locked style={styles.actionLocked}>{outfitUnlockText(focusedId)}</span>}
       </div>
-      {isGuest() && <p style={styles.note}>{t('outfit.guestSaveHint')}</p>}
-      {saveFailed && <p role="alert" style={{ ...styles.note, color: CON_COLOR }}>{t('outfit.saveFailed')}</p>}
     </>
   )
 }
@@ -414,9 +420,9 @@ const styles = {
   angleButton: { ...buttonBase, minWidth: 48, padding: '6px 10px', border: '2px solid #7c416e', background: 'rgba(255,247,251,0.94)', color: '#5f2d58', fontSize: 15, fontWeight: 900 },
   angleButtonActive: { ...buttonBase, minWidth: 48, padding: '6px 10px', border: '3px solid #7c416e', background: '#ffacd0', color: '#4e2449', fontSize: 15, fontWeight: 1000 },
   angleHint: { margin: 0, padding: '1px 8px', borderRadius: 999, background: 'rgba(255,247,230,0.88)', color: '#5f2d58', fontSize: 12, fontWeight: 800, lineHeight: 1.4 },
-  currentOutfit: { padding: 8, border: '2px solid #8a4a73', borderRadius: 12, background: '#fff3fa', fontWeight: 1000, lineHeight: 1.3 },
+  currentOutfit: { marginTop: 8, padding: 8, border: '2px solid #8a4a73', borderRadius: 12, background: '#fff3fa', fontWeight: 1000, lineHeight: 1.3 },
   currentEffect: { display: 'block', marginTop: 2, fontSize: 12, fontWeight: 800, color: '#6d4f66' },
-  outfitList: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(96px, 1fr))', gap: 6, marginTop: 8 },
+  outfitList: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(96px, 1fr))', gap: 6, marginTop: 4 },
   outfitButton: { ...buttonBase, ...cardBase, paddingBottom: 30, border: '2px solid #b991ab', background: '#fff7fb', color: '#5f2d58', fontWeight: 900 },
   outfitButtonActive: { ...buttonBase, ...cardBase, paddingBottom: 30, border: '3px solid #7c416e', background: '#ffacd0', color: '#4e2449', fontWeight: 1000 },
   outfitButtonLocked: { ...buttonBase, ...cardBase, border: '2px dashed #a99aa4', background: '#ece6ea', color: '#5e5560', fontWeight: 900, cursor: 'help' },
@@ -425,8 +431,12 @@ const styles = {
   lockedCondition: { fontSize: 11, fontWeight: 800, lineHeight: 1.2, textAlign: 'center', wordBreak: 'keep-all', overflowWrap: 'anywhere' },
   ownedCard: { position: 'relative', display: 'grid' },
   wornBadge: { ...badgeBase, position: 'absolute', top: 2, right: 2, marginTop: 0, pointerEvents: 'none', background: '#7c416e', color: '#fff', fontSize: 10 },
-  wearButton: { ...buttonBase, width: '100%', minHeight: 48, marginTop: 8, border: '3px solid #7c416e', background: '#ffacd0', color: '#4e2449', fontSize: 18, fontWeight: 1000 },
-  wornLabel: { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, flexWrap: 'wrap', minHeight: 44, margin: '8px 0 0', padding: '4px 8px', boxSizing: 'border-box', borderRadius: 12, background: '#d9f2df', color: '#14572d', fontSize: 16, fontWeight: 1000 },
+  // Sticky footer of the wardrobe scroll area: name on the left, 착용 / 착용 중 / lock condition on the right.
+  actionBar: { position: 'sticky', bottom: 0, zIndex: 2, display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, padding: '4px 2px 2px', borderTop: '2px solid #d6b3c8', background: '#fff7e6', boxShadow: '0 -6px 8px -6px rgba(85,45,75,0.25)' },
+  actionName: { flex: '1 1 auto', minWidth: 0, display: 'inline-flex', alignItems: 'center', gap: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 14, fontWeight: 1000, color: '#4e2449' },
+  actionLocked: { flex: '0 1 auto', maxWidth: '60%', minHeight: 44, display: 'inline-flex', alignItems: 'center', padding: '2px 10px', boxSizing: 'border-box', borderRadius: 12, background: '#e5e0e3', color: '#4f4751', fontSize: 12, fontWeight: 900, lineHeight: 1.25, wordBreak: 'keep-all', overflowWrap: 'anywhere' },
+  wearButton: { ...buttonBase, flex: '0 0 auto', minWidth: 120, minHeight: 44, border: '3px solid #7c416e', background: '#ffacd0', color: '#4e2449', fontSize: 18, fontWeight: 1000 },
+  wornLabel: { flex: '0 0 auto', minWidth: 120, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, flexWrap: 'wrap', minHeight: 44, margin: 0, padding: '4px 8px', boxSizing: 'border-box', borderRadius: 12, background: '#d9f2df', color: '#14572d', fontSize: 16, fontWeight: 1000 },
   wornToast: { padding: '1px 8px', borderRadius: 999, background: '#fff', border: '2px solid #16703a', color: '#16703a', fontSize: 14, fontWeight: 1000 },
   statSide: { position: 'absolute', zIndex: 3, boxSizing: 'border-box', padding: 8, border: '2px solid #8a4a73', borderRadius: 12, background: 'rgba(255,250,240,0.94)', color: '#5f2d58', pointerEvents: 'none', overflowWrap: 'anywhere', wordBreak: 'keep-all', boxShadow: '0 4px 0 rgba(85,45,75,0.18)' },
   statSideCompact: { padding: 5, borderRadius: 10 },
@@ -443,7 +453,7 @@ const styles = {
   badgeLocked: { ...badgeBase, background: '#e5e0e3', color: '#4f4751' },
   tableButton: { ...buttonBase, minWidth: 44, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, padding: '6px 10px', border: '3px solid #7c416e', borderRadius: 999, background: '#fff3cd', color: '#4e2449', fontSize: 14, fontWeight: 1000, whiteSpace: 'nowrap' },
   note: { margin: '8px 0 0', fontSize: 12, lineHeight: 1.4, fontWeight: 800 },
-  balance: { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 4, marginBottom: 6, fontSize: 13, fontWeight: 900, color: '#5f2d58' },
+  balance: { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 4, marginBottom: 2, fontSize: 13, fontWeight: 900, color: '#5f2d58' },
   balanceNum: { minWidth: 18, padding: '0 7px', borderRadius: 999, background: '#ffe1ea', border: '1.5px solid #b9506a', color: '#5a1d31', fontSize: 14, fontWeight: 1000, lineHeight: 1.4, textAlign: 'center' },
   shopCard: { display: 'flex', flexDirection: 'column', gap: 4 },
   priceChip: { display: 'inline-flex', alignItems: 'center', gap: 3, padding: '1px 6px', borderRadius: 999, background: '#fff', border: '1.5px solid #b9506a', color: '#5a1d31', fontSize: 12, fontWeight: 1000, lineHeight: 1.3, whiteSpace: 'nowrap' },

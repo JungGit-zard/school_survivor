@@ -336,6 +336,7 @@ export default function RosariRoom({ onBack }) {
   }, [clearMobileKeys, refreshMobileKeys, viewOpen, pressedKeys])
   const canUseWardrobeButton = canRosariWardrobeToggle({ wardrobeOpen, nearWardrobe })
   const bottomSheet = layout.wardrobeSheet === 'bottom'
+  const hudCollapsed = wardrobeOpen && bottomSheet
   const statSide = wardrobeOpen ? getRosariWardrobeStatPanelLayout(stageSize, layout.wardrobeSheet) : null
   const endViewDrag = (event) => {
     if (viewDragRef.current?.id !== event.pointerId) return
@@ -493,15 +494,17 @@ export default function RosariRoom({ onBack }) {
           </section>
         )}
       </section>
-      <div style={{ ...styles.bottomHud, gridTemplateColumns: layout.sideRail ? 'minmax(0, 1fr)' : styles.bottomHud.gridTemplateColumns, alignContent: layout.sideRail ? 'space-between' : 'end' }}>
-        <div style={styles.controlPanel} aria-label={t('rosariRoom.moveControlsAria')}>
+      {/* Portrait wardrobe: the move pad is inert in view mode, so the HUD collapses to its buttons in one row
+          and the stage (Rosari + the outfit sheet) gets that height back (2026-11-30 phone QA). */}
+      <div data-room-hud={hudCollapsed ? 'collapsed' : 'full'} style={{ ...styles.bottomHud, gridTemplateColumns: layout.sideRail || hudCollapsed ? 'minmax(0, 1fr)' : styles.bottomHud.gridTemplateColumns, alignContent: layout.sideRail ? 'space-between' : 'end' }}>
+        <div hidden={hudCollapsed} style={hudCollapsed ? styles.hidden : styles.controlPanel} aria-label={t('rosariRoom.moveControlsAria')}>
           <PadButton direction="up" style={styles.padButton} handlers={makePadHandlers('up')}>▲</PadButton>
           <PadButton direction="down" style={styles.padButton} handlers={makePadHandlers('down')}>▼</PadButton>
           <PadButton direction="left" style={styles.padButton} handlers={makePadHandlers('left')}>◀</PadButton>
           <PadButton direction="right" style={styles.padButton} handlers={makePadHandlers('right')}>▶</PadButton>
         </div>
-        <div style={styles.actionPanel}>
-          <p style={styles.hint} title={t('rosariRoom.hintTitle')}>{t(nearRadio && !nearWardrobe ? 'roomRadio.hintNear' : nearWardrobe ? 'rosariRoom.hintNear' : nearbyProp ? `rosariRoom.react.hint.${nearbyProp}` : 'rosariRoom.hintFar')}{!layout.compact && <><br />{t('rosariRoom.hintKeys')}</>}</p>
+        <div style={hudCollapsed ? styles.actionPanelRow : styles.actionPanel}>
+          <p hidden={hudCollapsed} style={hudCollapsed ? styles.hidden : styles.hint} title={t('rosariRoom.hintTitle')}>{t(nearRadio && !nearWardrobe ? 'roomRadio.hintNear' : nearWardrobe ? 'rosariRoom.hintNear' : nearbyProp ? `rosariRoom.react.hint.${nearbyProp}` : 'rosariRoom.hintFar')}{!layout.compact && <><br />{t('rosariRoom.hintKeys')}</>}</p>
           <button
             ref={wardrobeButtonRef}
             type="button"
@@ -512,7 +515,7 @@ export default function RosariRoom({ onBack }) {
           >
             {t(wardrobeOpen ? 'rosariRoom.wardrobeClose' : 'rosariRoom.wardrobeOpen')}
           </button>
-          <div style={styles.radioButtonSlot}>
+          <div style={hudCollapsed ? styles.radioButtonSlotRow : styles.radioButtonSlot}>
             <RosariRadioButton near={nearRadio} open={radioOpen} buttonRef={radioButtonRef} onToggle={() => { if (radioOpen || nearRadio) setRadioOpen((open) => !open) }} />
           </div>
           {(nearbyProp === 'shelf' || recordOpen) && (
@@ -613,13 +616,16 @@ export function rosariViewKeyStep(event) {
 // Stage pixels the wardrobe UI covers in view mode. Mirrors styles.wardrobeSheet / wardrobePanel and
 // the angle bar: bottom sheet at most 40% (+ gap); side panel min(292px, 100% - 8px) (+ gap).
 export const ROSARI_VIEW_ANGLE_BAR_PX = 76
+// Portrait wardrobe sheet height cap (share of the stage). 40% left a ~115px list on a 384x700 phone
+// (2026-11-30 QA); the bottom HUD collapses while the sheet is open, so 52% keeps Rosari about as big as before.
+export const ROSARI_WARDROBE_SHEET_RATIO = 0.52
 export function getRosariWardrobeViewInsets(size, sheet) {
   const { width, height } = getRosariOutlineViewport(size)
   return {
     top: Math.min(ROSARI_VIEW_ANGLE_BAR_PX, height * 0.2),
     right: sheet === 'side' ? Math.min(292, width - 8) + 8 : 0,
     // 'mirror' (vanity mirror view) keeps only its caption strip at the bottom.
-    bottom: sheet === 'bottom' ? height * 0.4 + 8 : sheet === 'mirror' ? Math.min(64, height * 0.2) : 0,
+    bottom: sheet === 'bottom' ? height * ROSARI_WARDROBE_SHEET_RATIO + 8 : sheet === 'mirror' ? Math.min(64, height * 0.2) : 0,
     left: 0,
   }
 }
@@ -1458,6 +1464,9 @@ const styles = {
   actionPanel: { ...panel, justifySelf: 'stretch', padding: 4, minWidth: 0, boxSizing: 'border-box', overflowWrap: 'anywhere' },
   hint: { margin: '0 0 4px', fontSize: 14, fontWeight: 900, lineHeight: 1.3 },
   radioButtonSlot: { marginTop: 4 },
+  radioButtonSlotRow: { minWidth: 0 },
+  actionPanelRow: { ...panel, justifySelf: 'stretch', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 4, padding: 4, minWidth: 0, boxSizing: 'border-box', overflowWrap: 'anywhere' },
+  hidden: { display: 'none' },
   actionRow: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(96px, 1fr))', gap: 4, marginTop: 4 },
   actionButton: { width: '100%', minHeight: 44, marginTop: 4, border: '3px solid #7c416e', borderRadius: 14, background: '#ffe39a', color: '#4e2449', fontWeight: 1000, cursor: 'pointer', touchAction: 'manipulation', userSelect: 'none', overflowWrap: 'anywhere' },
   mirrorCaption: { ...panel, position: 'absolute', zIndex: 3, left: 6, right: 6, bottom: 6, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, padding: '4px 4px 4px 10px', fontWeight: 900, fontSize: 14, lineHeight: 1.3, boxSizing: 'border-box', overflowWrap: 'anywhere' },
@@ -1472,8 +1481,8 @@ const styles = {
   wardrobeButton: { width: '100%', minHeight: 44, border: '3px solid #7c416e', borderRadius: 14, background: '#ffacd0', color: '#4e2449', fontWeight: 1000, cursor: 'pointer', touchAction: 'manipulation', userSelect: 'none' },
   wardrobeButtonDisabled: { width: '100%', minHeight: 44, border: '3px solid #b991ab', borderRadius: 14, background: '#eadfe7', color: '#8b7286', fontWeight: 900, cursor: 'not-allowed', touchAction: 'manipulation', userSelect: 'none' },
   wardrobePanel: { ...panel, position: 'absolute', zIndex: 4, top: 4, right: 4, width: 'min(292px, calc(100% - 8px))', maxHeight: 'calc(100% - 8px)', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', overflow: 'hidden', padding: 6, touchAction: 'pan-y' },
-  // Portrait: the list is a bottom sheet capped at 40% of the stage so Rosari stays visible above it.
-  wardrobeSheet: { ...panel, position: 'absolute', zIndex: 4, left: 4, right: 4, bottom: 4, maxHeight: '40%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', overflow: 'hidden', padding: 6, touchAction: 'pan-y' },
+  // Portrait: the list is a bottom sheet capped at ROSARI_WARDROBE_SHEET_RATIO of the stage so Rosari stays visible above it.
+  wardrobeSheet: { ...panel, position: 'absolute', zIndex: 4, left: 4, right: 4, bottom: 4, maxHeight: `${ROSARI_WARDROBE_SHEET_RATIO * 100}%`, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', overflow: 'hidden', padding: 6, touchAction: 'pan-y' },
   rotateSurface: { position: 'absolute', inset: 0, zIndex: 1, cursor: 'grab', touchAction: 'none', userSelect: 'none' },
   angleBarTop: { position: 'absolute', zIndex: 3, top: 6, left: 6, right: 6 },
   angleBarSide: { position: 'absolute', zIndex: 3, top: 6, left: 6, right: 'calc(min(292px, 100% - 8px) + 12px)' },
