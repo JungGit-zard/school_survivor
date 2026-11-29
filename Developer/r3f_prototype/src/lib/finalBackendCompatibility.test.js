@@ -23,7 +23,8 @@ describe('final minimal backend and Stage5 compatibility',()=>{
  it('permits only accepted expansion encounter IDs with the existing value validation',()=>{
   const expression=rules.users.$uid.progress.encounteredZombieTypes.$zombieType['.validate']
   const accept=(type,value=1)=>Function('$zombieType','newData',`return (${expression})`)(type,{val:()=>value})
-  for(const e of [...Object.values(EXPANSION_ENEMIES),...Object.values(EXPANSION_BOSSES)])expect(accept(e.id),e.id).toBe(true)
+  // B11(Stage 7 학원 원장, 2026-11-29)은 확장 DATA.bosses 끝 행이지만 공개 전이라 조우 저장 허용 목록에 없다(아래 false 단언).
+  for(const e of [...Object.values(EXPANSION_ENEMIES),...Object.values(EXPANSION_BOSSES).filter(b=>b.id!=='B11')])expect(accept(e.id),e.id).toBe(true)
   // B10 = Stage 5 교감 좀비 (2026-11-08). 'E59M' 미니는 도감·조우 대상이 아니다.
   expect(accept('B10')).toBe(true)
   // E89~E106 = 2차 신규 좀비 18종(2026-11-14).

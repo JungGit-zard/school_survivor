@@ -62,6 +62,7 @@ const { MeshoptDecoder } = await import('three/examples/jsm/libs/meshopt_decoder
 }
 const { default: MiniZombieLayer, pickMiniVariant } = await import('./MiniZombieLayer.jsx')
 const { NOVEL2_TYPE_IDS, NOVEL2_TYPE_CODES } = await import('../lib/novelZombie2Content.js')
+const { VILLAGE_TYPE_IDS: VILLAGE_IDS } = await import('../lib/villageZombieContent.js')
 const miniOuter = MiniZombieLayer({ resetKey: 0 })
 const miniInner = miniOuter.props.children.props.children // ErrorBoundary > Suspense > inner
 const miniRoot = miniInner.type(miniInner.props).props.object
@@ -109,7 +110,8 @@ describe('ZombieInstanceLayer body visibility after studio hydrate', () => {
   // 보스(B01~B10)는 보스 전용 컴포넌트가 그린다(풀 경로 아님).
   const blocky = new Set(BLOCKY_ZOMBIE_TYPES)
   // 2차 신규 좀비(E89~E106)는 MiniZombieLayer가 몸을 그린다(아래 블록).
-  const novel2 = new Set(NOVEL2_TYPE_IDS)
+  // 2026-11-29 Stage 7 마을 좀비(E107~E112)도 MiniZombieLayer가 몸을 그린다(임시 몸 lib/villageZombieVisuals.js — 아래 블록).
+  const novel2 = new Set([...NOVEL2_TYPE_IDS, ...VILLAGE_IDS])
   // 크리스마스 산타 좀비(XSG·XSL)는 SantaZombieLayer가 몸과 그림자를 그린다(아래 블록).
   const santa = new Set(['XSG', 'XSL'])
   const types = ENEMY_TYPE_NAMES.filter((name, code) => name && !/^B\d+$/.test(name) && name !== 'E07' && !isExpansionNormalCode(code) && !blocky.has(name) && !novel2.has(name) && !santa.has(name))
@@ -175,7 +177,7 @@ describe('ZombieInstanceLayer body visibility after studio hydrate', () => {
     expect(resolvePooledZombieVisual(93).mini).toBe(false)
   })
 
-  it.each(NOVEL2_TYPE_IDS)('%s: the instance layer skips the body (shadow only) and MiniZombieLayer draws its Kenney body with outlines', (type) => {
+  it.each([...NOVEL2_TYPE_IDS, ...VILLAGE_IDS])('%s: the instance layer skips the body (shadow only) and MiniZombieLayer draws its Kenney body with outlines', (type) => {
     clearPool(); spawn(type, 1)
     instanceFrame({}, 0.016)
     expect(drawnBodyInstances()).toBe(0)

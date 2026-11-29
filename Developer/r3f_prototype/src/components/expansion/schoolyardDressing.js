@@ -170,41 +170,49 @@ const triangles = (g) => (g.index ? g.index.count : g.attributes.position.count)
 export function attachSchoolyardDressing(root, scene) {
   const slot = root?.userData.schoolyardDressingSlot
   if (!slot || !scene) return null
-  if (slot.userData.dressingStats) return slot.userData.dressingStats
   const { halfX, halfZ } = slot.userData.bounds
+  return buildDressingChunks(slot, scene, getSchoolyardDressingLayout({ halfX, halfZ }), SCHOOLYARD_DRESSING_CHUNKS, { jointHullChunks: JOINT_HULL_CHUNKS })
+}
+
+// Shared by every stage that dresses its edges with the same CC0 GLB (Stage 6 운동장, Stage 7 학교 앞 마을 —
+// villageDressing.js): merges `items` ({chunk, node, p, s, r}) into one solid + one outline mesh per chunk,
+// appended to `slot` in `chunks` order (Studio child order). Idempotent; returns the stats.
+export function buildDressingChunks(slot, scene, items, chunks, { jointHullChunks = new Set(), namePrefix = 'schoolyard-dressing' } = {}) {
+  if (!slot || !scene) return null
+  if (slot.userData.dressingStats) return slot.userData.dressingStats
   scene.updateMatrixWorld(true)
   const baked = new Map()
   const nodeGeometry = (name) => {
     if (!baked.has(name)) baked.set(name, bakeNodeGeometry(scene.getObjectByName(name)))
     return baked.get(name)
   }
-  const perChunk = new Map(SCHOOLYARD_DRESSING_CHUNKS.map((chunk) => [chunk, { solids: [], hulls: [] }]))
+  const perChunk = new Map(chunks.map((chunk) => [chunk, { solids: [], hulls: [] }]))
   const missing = []
-  for (const item of getSchoolyardDressingLayout({ halfX, halfZ })) {
+  for (const item of items) {
     const source = nodeGeometry(item.node)
     if (!source) { missing.push(item.node); continue }
     const solid = source.clone()
     solid.applyMatrix4(_m.compose(_p.fromArray(item.p), _q.setFromAxisAngle(_up, item.r), _s.fromArray(item.s)))
     const bucket = perChunk.get(item.chunk)
     bucket.solids.push(solid)
-    if (JOINT_HULL_CHUNKS.has(item.chunk)) continue // one hull for the whole merged chunk (below)
+    if (jointHullChunks.has(item.chunk)) continue // one hull for the whole merged chunk (below)
     const hull = createOutlineGeometry(solid, SCHOOLYARD_DRESSING_OUTLINE)
     hull.deleteAttribute('normal')
     bucket.hulls.push(hull)
   }
   for (const geometry of baked.values()) geometry?.dispose()
   const stats = { solid: 0, outline: 0, meshes: 0, missing, chunks: {} }
-  for (const chunk of SCHOOLYARD_DRESSING_CHUNKS) {
+  for (const chunk of chunks) {
     const { solids, hulls } = perChunk.get(chunk)
-    const group = new THREE.Group(); group.name = `schoolyard-dressing-${chunk}`
+    const group = new THREE.Group(); group.name = `${namePrefix}-${chunk}`
     if (solids.length) {
       const solidGeo = mergeGeometries(solids)
-      if (JOINT_HULL_CHUNKS.has(chunk)) { const joint = createOutlineGeometry(solidGeo, SCHOOLYARD_DRESSING_OUTLINE); joint.deleteAttribute('normal'); hulls.push(joint) }
+      if (jointHullChunks.has(chunk)) { const joint = createOutlineGeometry(solidGeo, SCHOOLYARD_DRESSING_OUTLINE); joint.deleteAttribute('normal'); hulls.push(joint) }
       const hullGeo = mergeGeometries(hulls)
       solids.forEach((g) => g.dispose()); hulls.forEach((g) => g.dispose())
       solidGeo.computeBoundingSphere(); hullGeo.computeBoundingSphere()
-      const solid = new THREE.Mesh(solidGeo, getSchoolyardPropMaterial()); solid.name = `schoolyard-dressing-${chunk}-solid`
-      const hull = new THREE.Mesh(hullGeo, getSchoolyardOutlineMaterial()); hull.name = `schoolyard-dressing-${chunk}-outline`; hull.renderOrder = 1
+      const solid = new THREE.Mesh(solidGeo, getSchoolyardPropMaterial()); solid.name = `${namePrefix}-${chunk}-solid`
+      const hull = new THREE.Mesh(hullGeo, getSchoolyardOutlineMaterial()); hull.name = `${namePrefix}-${chunk}-outline`; hull.renderOrder = 1
       for (const mesh of [solid, hull]) { mesh.userData.schoolyardOwnedGeometry = true; mesh.matrixAutoUpdate = false; group.add(mesh) }
       stats.chunks[chunk] = { solid: triangles(solidGeo), outline: triangles(hullGeo) }
       stats.solid += triangles(solidGeo); stats.outline += triangles(hullGeo); stats.meshes += 2
@@ -222,7 +230,9 @@ export function attachSchoolyardDressing(root, scene) {
 const _frustum = new THREE.Frustum(), _pv = new THREE.Matrix4(), _box = new THREE.Box3()
 export const SCHOOLYARD_DRESSING_CULL_MARGIN = 1.0
 export function cullSchoolyardDressing(root, camera) {
-  const slot = root?.userData.schoolyardDressingSlot
+  return cullDressingSlot(root?.userData.schoolyardDressingSlot, camera)
+}
+export function cullDressingSlot(slot, camera) {
   if (!slot?.children.length || !camera) return 0
   camera.updateMatrixWorld()
   _frustum.setFromProjectionMatrix(_pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))

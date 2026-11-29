@@ -17,7 +17,7 @@
 //  - E106 기마전: 네 몸이 한 변형(드로콜 공유) — 역할별 포즈 문법(miniPoseStyleFor), 기수 모자(머리 loose, hook riderCap),
 //    말 손 → 기수 엉덩이 "엮은 팔"(Wave3bMotionLayer).
 import {
-  E100_CODE, E100_MOCHI, E102_CHAIR, E102_CODE, E104_BALL, E104_CODE, E106_CODE, E101_CODE, E98_CODE, E98_EATER,
+  E100_CODE, E100_MOCHI, E102_CHAIR, E102_CODE, E104_BALL, E104_CODE, E112_CODE, E106_CODE, E101_CODE, E98_CODE, E98_EATER,
   N2_STATE_ATTACK, N2_STATE_STUN,
 } from './novelZombie2Behavior.js'
 import { MINI_MODEL_HEIGHT, MINI_ZOMBIE_VISUALS } from './miniZombieRoster.js'
@@ -43,9 +43,13 @@ export const E104_BALL_VISUAL = Object.freeze({
  */
 export function rollingBallInto(out, pool, index, runtime, clockSec = 0) {
   const novel2 = runtime?.novel2
-  if (!novel2 || pool.active[index] !== 1 || pool.type[index] !== E104_CODE) return false
+  // Stage 7 E112 붕어빵 리어카(임시, 2026-11-29): 밀려 나간 리어카(구름·멈춤)만 이 공 모양으로 그린다 — 든 리어카는 몸 레이어 소품
+  // (lib/villageZombieVisuals.js, hook ballHeld). 리어카 전용 메시는 threemini 차례.
+  const cart = pool.type[index] === E112_CODE
+  if (!novel2 || pool.active[index] !== 1 || (pool.type[index] !== E104_CODE && !cart)) return false
   const state = novel2.ballStateInto(pool, index, out)
   if (!state) return false
+  if (cart && out.phase < 2) return false
   const V = E104_BALL_VISUAL
   if (out.phase >= 2) {
     out.held = false

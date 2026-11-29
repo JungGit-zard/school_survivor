@@ -34,7 +34,8 @@ export function readSlteraRunResult(data) {
   })
 }
 
-export default function SlteraRunOverlay({ onExit }) {
+// src: 레이서 코스 주소. 기본은 Stage 3 체육관 → 식당 코스. QA 전환 컷(Stage 6 → 7)은 다른 코스를 넘긴다.
+export default function SlteraRunOverlay({ onExit, src = SLTERA_RUN_SRC }) {
   const t = useT()
   const frameRef = useRef(null)
   const onExitRef = useRef(onExit)
@@ -87,7 +88,7 @@ export default function SlteraRunOverlay({ onExit }) {
         ref={frameRef}
         data-testid="sltera-run-frame"
         title={t('hud.slteraRun.title')}
-        src={SLTERA_RUN_SRC}
+        src={src}
         allow="autoplay; fullscreen"
         onLoad={focusFrame}
         style={styles.frame}

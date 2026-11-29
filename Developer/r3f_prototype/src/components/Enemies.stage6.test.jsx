@@ -21,10 +21,12 @@ describe('Stage6 enemy data and overtime', () => {
     expect(stageHpOverride('B05', 'stage6')).toBeUndefined()
   })
 
-  it('오버타임 보강은 S6도 240초부터(S1~S5와 같다), 회차마다 +10% 상한 없음. 2부 후보 7~10은 300초 그대로', async () => {
+  it('오버타임 보강은 S6도 240초부터(S1~S5와 같다), 회차마다 +10% 상한 없음. 스7 마을 240초, 2부 초안 8~10은 300초 그대로', async () => {
     const { getOvertimeReinforcementStartSec, overtimeReinforcementCountForTick, shouldScheduleOvertimeReinforcement } = await import('./Enemies.jsx')
     for (const id of ['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6']) expect(getOvertimeReinforcementStartSec(id), id).toBe(240)
-    for (const id of ['stage7', 'stage8', 'stage9', 'stage10']) expect(getOvertimeReinforcementStartSec(id), id).toBe(300)
+    // 2026-11-29: stage7 학교 앞 마을은 기획대로 240초(스6과 같게 — 210~300초 압박 공백 제거). 초안 8~10은 300초 그대로.
+    expect(getOvertimeReinforcementStartSec('stage7')).toBe(240)
+    for (const id of ['stage8', 'stage9', 'stage10']) expect(getOvertimeReinforcementStartSec(id), id).toBe(300)
     expect(overtimeReinforcementCountForTick(3)).toBe(39)
     expect(shouldScheduleOvertimeReinforcement(-1, 240, 'stage6')).toEqual({ shouldSchedule: true, tick: 0 })
     expect(shouldScheduleOvertimeReinforcement(-1, 239.9, 'stage6').shouldSchedule).toBe(false)

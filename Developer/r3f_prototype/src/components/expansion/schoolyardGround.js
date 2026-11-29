@@ -59,7 +59,7 @@ export function getSchoolyardTrackLayout({ halfX, halfZ, trackX = null }, goals 
 }
 
 // ── geometry helpers (flat, y-up, world-xz UVs) ──
-function flatGeometry(positions, indices, { y, tile, colors = null }) {
+export function flatGeometry(positions, indices, { y, tile, colors = null }) {
   const n = positions.length / 2, pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), nor = new Float32Array(n * 3)
   for (let i = 0; i < n; i++) {
     const x = positions[i * 2], z = positions[i * 2 + 1]
@@ -75,7 +75,7 @@ function flatGeometry(positions, indices, { y, tile, colors = null }) {
   return g
 }
 // Ensure upward winding (counter-clockwise seen from +y) for a triangle list.
-function upTris(P, idx) {
+export function upTris(P, idx) {
   const out = []
   for (let i = 0; i < idx.length; i += 3) {
     const [a, b, c] = [idx[i], idx[i + 1], idx[i + 2]]
@@ -105,12 +105,12 @@ function ringStrip(P, I, zc, r1, r2, samples = stadiumSamples(zc)) {
   }
   I.push(...upTris(P, tris))
 }
-function quad(P, I, corners) { // 4 [x,z] corners in order
+export function quad(P, I, corners) { // 4 [x,z] corners in order
   const b = P.length / 2
   for (const c of corners) P.push(...c)
   I.push(...upTris(P, [b, b + 1, b + 2, b, b + 2, b + 3]))
 }
-function rect(P, I, cx, cz, w, d, yaw = 0) {
+export function rect(P, I, cx, cz, w, d, yaw = 0) {
   const c = Math.cos(yaw), s = Math.sin(yaw), hw = w / 2, hd = d / 2
   const pt = (x, z) => [cx + x * c + z * s, cz - x * s + z * c]
   quad(P, I, [pt(-hw, -hd), pt(hw, -hd), pt(hw, hd), pt(-hw, hd)])

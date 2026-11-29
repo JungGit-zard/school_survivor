@@ -160,7 +160,8 @@ describe('등록된 모든 적 코드의 도감 표시명', () => {
   // 조우 허용 목록(firebaseProgress.js)과 DB 규칙(encounteredZombieTypes)이 RDZ를 모른다 — 도감에 넣으면 조우 저장이
   // 규칙에 막힐 수 있다. Terry가 배치를 정하면 백엔드(허용 목록·규칙)와 ko/en/ja 이름을 함께 넣고 이 예외를 지운다.
   // XSG·XSL(크리스마스 한정 산타, 2026-11-24)도 같은 이유로 도감·조우 저장 밖이다. 이름은 ko/en/ja 사전 키(zombie.XSG/XSL)만 둔다.
-  const NOT_YET_IN_ENCYCLOPEDIA = new Set(['RDZ', 'XSG', 'XSL'])
+  // 2026-11-29 Stage 7 마을 좀비 E107~E112·B11: 이름 표시만(공개 전 — 조우 저장 없음), 도감에 넣지 않는다.
+  const NOT_YET_IN_ENCYCLOPEDIA = new Set(['RDZ', 'XSG', 'XSL', 'E107', 'E108', 'E109', 'E110', 'E111', 'E112', 'B11'])
   const ALL = ENEMY_TYPE_NAMES.filter((id) => id && !NOT_YET_IN_ENCYCLOPEDIA.has(id))
   it('RDZ stays out of the encyclopedia until it is placed (no encounter save for an unknown key)', () => {
     for (const id of NOT_YET_IN_ENCYCLOPEDIA) expect(isKnownZombieType(id)).toBe(false)

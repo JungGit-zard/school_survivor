@@ -440,8 +440,9 @@ describe('투사체 좀비 스폰 배치', () => {
   })
 
   // 2026-11-16: 스6은 출시 스테이지가 됐고(운동회 총출동으로 E55를 받음 — 위 단언), 7~10 초안 울타리는 그대로 지킨다.
-  it('스7~10 초안 표는 건드리지 않았다', () => {
-    for (const stage of ['stage7', 'stage8', 'stage9', 'stage10']) {
+  // 2026-11-29: 스7은 학교 앞 마을(보건실 E56 지원 특수를 다시 쓴다, 기획 §3). 초안 울타리는 스8~10.
+  it('스8~10 초안 표는 건드리지 않았다', () => {
+    for (const stage of ['stage8', 'stage9', 'stage10']) {
       for (const evt of getBurstEventsForStage(stage)) expect(IDS).not.toContain(evt.type)
     }
   })

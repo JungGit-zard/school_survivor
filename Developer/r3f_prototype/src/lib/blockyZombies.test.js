@@ -237,8 +237,10 @@ describe('블록 좀비 스테이지 배분', () => {
     }
   })
 
-  it('스7~스10 초안 표에는 블록 좀비가 없다', () => {
-    for (const stageId of ['stage7', 'stage8', 'stage9', 'stage10']) {
+  // 2026-11-29: 스7 학교 앞 마을은 기획대로 블록 좀비 E72·E79·E81·E85를 다시 쓴다(기획 §3 "다시 쓰는 기존 종"). 초안 울타리는 스8~10.
+  it('스8~스10 초안 표에는 블록 좀비가 없다', () => {
+    expect(getBurstEventsForStage('stage7').filter((evt) => IDS.includes(evt.type)).map((evt) => evt.type).sort()).toEqual(['E72', 'E72', 'E72', 'E72', 'E72', 'E79', 'E79', 'E81', 'E81', 'E81', 'E85'])
+    for (const stageId of ['stage8', 'stage9', 'stage10']) {
       expect(getBurstEventsForStage(stageId).filter((evt) => IDS.includes(evt.type)), stageId).toEqual([])
     }
   })

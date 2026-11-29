@@ -50,3 +50,4 @@ ending.part1.003	ゾンビ学校脱出、第1部 完。でも学校はまだ終�
 ending.stage3.nikuo.001	乗りたきゃ乗れ。
 ending.stage3.nikuo.002	だ、誰ですか？ この車…まさかスルテラ？！
 ending.stage3.nikuo.fail.001	ニクオの運転はめちゃくちゃだったけど、その日、なんとか食堂にたどり着いた。
+transition.stage7.nikuo.001	乗りたきゃ乗れ。

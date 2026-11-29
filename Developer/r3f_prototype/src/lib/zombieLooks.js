@@ -300,6 +300,19 @@ export const ZOMBIE_LOOKS = Object.freeze({
     L(ROAD.uniforms[3], ROAD.pants, ROAD.skins[3], ROAD_ACC, [1.06, 1]),
     L(ROAD.uniforms[4], ROAD.pants, ROAD.skins[0], ROAD_ACC, [0.95, 1.05]),
     L(ROAD.uniforms[5], ROAD.pants, ROAD.skins[2], ROAD_ACC, [1, 1.06]),
+    // 2026-11-29 Stage 7 「학교 앞 마을」: RDZ가 밥줄(웨이브 몸의 ≈72%)이 되며 6벌(동시 60마리)로는 "같은 모습 10마리" 규칙이 모자라
+    // 16벌(MAX_ZOMBIE_LOOKS)로 늘렸다 — 동시 150(풀 천장)까지 한 모습 10마리 이하. 하굣길 학생 소품(학원가방·목도리·긴머리·헤드폰·
+    // 머리띠·리본)을 레이서 실루엣(머리 캡·입·칼라+넥타이) 위에 하나씩 더한다. 상자 수 ≤ 8(4 + 소품 ≤ 3), 바지는 그대로.
+    L(ROAD.uniforms[0], ROAD.pants, ROAD.skins[3], [...ROAD_ACC, acc('bag', 0xf2c94c, 0x8a6a10)], [1.02, 1]),
+    L(ROAD.uniforms[1], ROAD.pants, ROAD.skins[0], [...ROAD_ACC, acc('scarf', 0xf2efe4)], [0.97, 1.03]),
+    L(ROAD.uniforms[2], ROAD.pants, ROAD.skins[1], [...ROAD_ACC, acc('longhair', 0x141418)], [1, 1.05]),
+    L(ROAD.uniforms[3], ROAD.pants, ROAD.skins[2], [...ROAD_ACC, acc('headphones', 0xd23a2e, 0x1d1d24)], [1.05, 0.98]),
+    L(ROAD.uniforms[4], ROAD.pants, ROAD.skins[3], [...ROAD_ACC, acc('bag', 0x2f5fa8, 0x1f3a6a)], [0.96, 1.02]),
+    L(ROAD.uniforms[5], ROAD.pants, ROAD.skins[1], [...ROAD_ACC, acc('longhair', 0x6b4a2e)], [1.03, 1.04]),
+    L(ROAD.uniforms[0], ROAD.pants, ROAD.skins[2], [...ROAD_ACC, acc('scarf', 0xd23a2e)], [1.06, 0.96]),
+    L(ROAD.uniforms[1], ROAD.pants, ROAD.skins[3], [...ROAD_ACC, acc('band', 0xff5fa2)], [0.95, 1.06]),
+    L(ROAD.uniforms[2], ROAD.pants, ROAD.skins[0], [...ROAD_ACC, acc('bag', 0xe07b39, 0x8a4a1a)], [1.04, 1.02]),
+    L(ROAD.uniforms[4], ROAD.pants, ROAD.skins[1], [...ROAD_ACC, acc('headphones', 0x7ec8f0, 0x24324a)], [1, 0.97]),
   ],
 })
 

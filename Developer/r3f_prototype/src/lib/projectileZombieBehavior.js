@@ -27,6 +27,7 @@ import {
 } from './projectileZombieVisuals.js'
 import { SHOT_KIND, SHOT_MOTION, createShotSpec } from './projectileZombieShotPool.js'
 import { BLOCKY_ZOMBIE_LAST_TYPE_CODE, blockyZombieTelegraphMs, isBlockyZombieTypeCode } from './blockyZombieRoster.js'
+import { E107_KICKBOARD, E108_TTEOKBOKKI, E109_CLERK, VILLAGE_ROAD_CENTERS_Z, VILLAGE_ROAD_HALF_WIDTH, VILLAGE_TYPE_CODES } from './villageZombieContent.js'
 
 export const PZ_STATE = PROJECTILE_ZOMBIE_STATE
 export const PZ_TYPE_MIN = PROJECTILE_ZOMBIE_FIRST_TYPE_CODE
@@ -405,15 +406,57 @@ export const PROJECTILE_ZOMBIE_BEHAVIORS = Object.freeze({
     telegraphDecal: 'line', decalSize: 1.5, cooldownMs: 3600, recoverMs: 800, shot: null }),
 })
 
+// ── Stage 7 마을 좀비(2026-11-29, typeCode 115~117) ──────────────────────────
+// 같은 공용 경로의 파라미터 행. 수치 정본은 lib/villageZombieContent.js(E107_KICKBOARD·E108_TTEOKBOKKI·E109_CLERK).
+// 위 표(49~93)와 따로 두는 이유: 그 표는 투사체 좀비 비주얼 표(PROJECTILE_ZOMBIE_VISUALS)·사수 목록과 한 벌이라 행을 더하면
+// 마을 종이 투사체 좀비 몸·사수 계층으로 잘못 잡힌다. 마을 종의 예고 길이는 행의 telegraphMs가 정본이다.
+// 더한 문법(마을 종만 쓴다 — 기존 행은 이 필드가 없어 그대로다):
+//   chargeHitOnce   돌진(charge) 한 번에 플레이어를 1회만 친다(그 돌진 동안 몸 접촉도 0).
+//   roadChargeMs    예고 시작 자리가 도로 위(z가 도로 가운데 ±반폭 안)면 돌진 시간을 이 값으로(같은 속도 → 더 멀리). 예고선도 그 길이.
+//   move 'lurk'     처음 공격 전에는 제자리(예고 없음). fireRange 안에 오면 예고 → 돌진 1번, 그 뒤로는 평범한 추격만(다시 공격하지 않는다).
+const E107 = E107_KICKBOARD
+const E108 = E108_TTEOKBOKKI
+const E109 = E109_CLERK
+export const VILLAGE_PROJECTILE_BEHAVIORS = Object.freeze({
+  // E107 전동킥보드: 7u 안이면 1.0초 빨간 조준선(6u) → 고정 방향 5u/s × 1.2초 = 6u 돌진(도로 위 출발이면 1.6초 = 8u), 닿으면 1회 10.
+  [VILLAGE_TYPE_CODES.E107]: Object.freeze({ ...base, id: 'E107', name: '전동킥보드', telegraphMs: E107.telegraphMs,
+    move: 'chase', fireRange: E107.triggerDistance, minFireDist: 0.8,
+    volley: 'charge', chargeSpeed: E107.dashSpeed, chargeMs: E107.dashLength / E107.dashSpeed * 1000, chargeLegs: 1, chargeDamage: E107.damage,
+    chargeHitOnce: true, roadChargeMs: E107.roadDashLength / E107.dashSpeed * 1000,
+    telegraphDecal: 'line', decalSize: E107.dashLength, cooldownMs: E107.cooldownMs, recoverMs: 600, shot: null }),
+  // E108 떡볶이: 예고 시작 때 플레이어 자리로 국물을 포물선으로 던진다. 착지 원 r 1.2u가 확정부터 1.2초 보이고,
+  //   착지하면 빨간 떡볶이 웅덩이(r 1.2u) 3초 — 안에서 이동 −30%. 피해 0.
+  [VILLAGE_TYPE_CODES.E108]: Object.freeze({ ...base, id: 'E108', name: '떡볶이', telegraphMs: E108.telegraphMs,
+    prefDist: 4.0, minDist: 2.0, fireRange: E108.fireRange, target: 'player', telegraphDecal: 'ring', decalSize: E108.landingRadius,
+    cooldownMs: E108.cooldownMs, recoverMs: 500,
+    shot: shot({ kind: SHOT_KIND.ZONE_TTEOKBOKKI, motion: SHOT_MOTION.LOB, speed: 1, damage: 0, lifeMs: 5000, hitRadius: 0,
+      p2: E108.flightMs, p3: E108.landingRadius, endZoneKind: SHOT_KIND.ZONE_TTEOKBOKKI, endZoneRadius: E108.landingRadius,
+      endZoneMs: E108.puddleMs, endZoneSlow: E108.puddleSlowMul }) }),
+  // E109 편의점 알바: 가게 문 앞에 서 있다가(예고 없음) 3u 안이면 0.85초 빨간 선(2.4u) → 6u/s × 0.4초 덤빔(닿으면 1회 8) → 그 뒤 추격.
+  [VILLAGE_TYPE_CODES.E109]: Object.freeze({ ...base, id: 'E109', name: '편의점 알바', telegraphMs: E109.telegraphMs,
+    move: 'lurk', fireRange: E109.triggerDistance, minFireDist: 0, firstDelayMs: 0,
+    volley: 'charge', chargeSpeed: E109.lungeSpeed, chargeMs: E109.lungeMs, chargeLegs: 1, chargeDamage: E109.damage, chargeHitOnce: true,
+    telegraphDecal: 'line', decalSize: E109.lungeSpeed * E109.lungeMs / 1000, cooldownMs: 0, recoverMs: 500, shot: null }),
+})
+// 'lurk' 종이 한 번 덤빈 뒤의 attackCooldown 표식(다시는 예고하지 않는다). 유한한 값이어야 풀 유효성 검사를 지난다.
+export const PZ_LURK_SPENT_MS = 1e9
+
+function behaviorOf(typeCode) {
+  return PROJECTILE_ZOMBIE_BEHAVIORS[typeCode] ?? VILLAGE_PROJECTILE_BEHAVIORS[typeCode]
+}
+
 export function isProjectileZombieType(typeCode) {
-  return typeCode >= PZ_TYPE_MIN && typeCode <= PZ_TYPE_MAX && PROJECTILE_ZOMBIE_BEHAVIORS[typeCode] !== undefined
+  return (typeCode >= PZ_TYPE_MIN && typeCode <= PZ_TYPE_MAX && PROJECTILE_ZOMBIE_BEHAVIORS[typeCode] !== undefined)
+    || VILLAGE_PROJECTILE_BEHAVIORS[typeCode] !== undefined
 }
 
 export function projectileZombieBehavior(typeCode) {
-  return PROJECTILE_ZOMBIE_BEHAVIORS[typeCode] ?? null
+  return behaviorOf(typeCode) ?? null
 }
 
 export function projectileZombieTelegraphMs(typeCode) {
+  const village = VILLAGE_PROJECTILE_BEHAVIORS[typeCode]
+  if (village) return village.telegraphMs
   if (isBlockyZombieTypeCode(typeCode)) return blockyZombieTelegraphMs(typeCode)
   const id = PROJECTILE_ZOMBIE_TYPES[projectileZombieIndex(typeCode) - 1]
   return PROJECTILE_ZOMBIE_VISUALS[id]?.telegraphMs ?? 500
@@ -421,14 +464,14 @@ export function projectileZombieTelegraphMs(typeCode) {
 
 /** 한 번의 공격이 화면에 올리는 "맞을 수 있는" 탄 수. 상한 판정에 쓴다. */
 export function projectileZombieShotCost(typeCode) {
-  const p = PROJECTILE_ZOMBIE_BEHAVIORS[typeCode]
+  const p = behaviorOf(typeCode)
   if (!p || !p.shot) return 0
   if (p.shot.motion === SHOT_MOTION.SPLIT) return Math.round(p.shot.p1)
   return p.volley === 'single' ? 1 : p.count
 }
 
 export function isProjectileZombieHidden(pool, index) {
-  const p = PROJECTILE_ZOMBIE_BEHAVIORS[pool.type[index]]
+  const p = behaviorOf(pool.type[index])
   return Boolean(p && p.move === 'ambush' && pool.state[index] === PZ_STATE.APPROACH)
 }
 
@@ -449,6 +492,9 @@ export function isHealableTypeCode(typeCode) {
 
 const healBudget = new Float32Array(256)
 const healGeneration = new Uint16Array(256)
+// 마을 종(lib/villageZombieContent.js)의 슬롯별 돌진 길이(ms)·이번 돌진 적중 여부. 상태가 다시 시작될 때(APPROACH 초기화)·예고 시작에 새로 쓴다.
+const chargeMsBySlot = new Float32Array(256)
+const chargeHitBySlot = new Uint8Array(256)
 
 // 회복·방패를 받지 않는 개체(슬롯 세대 기록, -1 = 없음). 같은 타입이라도 개체 단위로 뺀다 —
 // 2차 신규 E92 기관사의 객차(E01)가 E56·E84 회복과 E67·E78·E86 방패를 받지 않게 한다(치프 기차가 연필을 더 오래 받아 내지 않게).
@@ -578,6 +624,8 @@ const splitGeneration = new Uint16Array(256)
 export function resetProjectileZombieBehaviorState() {
   healBudget.fill(0)
   healGeneration.fill(0)
+  chargeMsBySlot.fill(0)
+  chargeHitBySlot.fill(0)
   shieldedGeneration.fill(0)
   supportImmuneGeneration.fill(-1)
   splitGeneration.fill(0)
@@ -678,7 +726,7 @@ export function stepProjectileZombieBehavior(pool, index, a, out) {
   out.cost = 0
 
   const type = pool.type[index]
-  const p = PROJECTILE_ZOMBIE_BEHAVIORS[type]
+  const p = behaviorOf(type)
   if (!p) {
     out.state = PZ_STATE.APPROACH
     return out
@@ -694,7 +742,9 @@ export function stepProjectileZombieBehavior(pool, index, a, out) {
     pool.runDirX[index] = 1
     pool.runDirZ[index] = 0
     // 분열형은 공격 주기가 없어(체력 조건) 위상을 흩지 않는다 — 흩으면 슬롯에 따라 분열이 늦어진다.
-    pool.attackCooldown[index] = p.firstDelayMs + (p.split ? 0 : phaseFraction(index) * p.cooldownMs * 0.5)
+    pool.attackCooldown[index] = p.move === 'lurk' ? 0 : p.firstDelayMs + (p.split ? 0 : phaseFraction(index) * p.cooldownMs * 0.5)
+    chargeMsBySlot[index] = p.chargeMs
+    chargeHitBySlot[index] = 0
     // 매복형 숨김 높이의 기준점(스폰 높이)을 기억해 둔다. lastContactY는 이 15종에서 다른 용도가 없다.
     pool.lastContactY[index] = pool.posY[index]
     pool.knockbackY[index] = 0
@@ -710,7 +760,7 @@ export function stepProjectileZombieBehavior(pool, index, a, out) {
   const cost = projectileZombieShotCost(type)
 
   // ── 상태 전이 ─────────────────────────────────────────────────────────────
-  if (state === PZ_STATE.APPROACH && pool.attackCooldown[index] <= 0) {
+  if (state === PZ_STATE.APPROACH && pool.attackCooldown[index] <= 0 && !(p.move === 'lurk' && pool.attackCooldown[index] >= PZ_LURK_SPENT_MS)) {
     const inRange = p.split
       ? splitReady(pool, index, p.split)
       : p.move === 'ambush'
@@ -726,6 +776,9 @@ export function stepProjectileZombieBehavior(pool, index, a, out) {
       pool.stateTimer[index] = telegraphMs
       pool.knockbackY[index] = 0 // 이번 공격에서 발사한 탄 수(일제사격 진행도)
       lockAim(pool, index, p, a)
+      // 돌진 길이는 예고 시작 자리로 정한다(예고선이 그 길이로 그려진다 — lib/villageZombieContent.js 도로 연장).
+      chargeMsBySlot[index] = p.roadChargeMs > 0 && isOnVillageRoad(a.posZ) ? p.roadChargeMs : p.chargeMs
+      chargeHitBySlot[index] = 0
       out.cost = cost
       if (p.aim === 'lockStart') out.telegraph = 1
     }
@@ -738,13 +791,13 @@ export function stepProjectileZombieBehavior(pool, index, a, out) {
     if (pool.stateTimer[index] <= 0) {
       state = PZ_STATE.FIRE
       pool.state[index] = state
-      pool.stateTimer[index] = fireStateMs(p)
+      pool.stateTimer[index] = fireStateMsAt(p, index)
       pool.knockbackY[index] = 0
     }
   }
 
   if (state === PZ_STATE.FIRE) {
-    const elapsed = fireStateMs(p) - pool.stateTimer[index]
+    const elapsed = fireStateMsAt(p, index) - pool.stateTimer[index]
     const shots = p.volley === 'salvo' ? p.count : 1
     const fired = pool.knockbackY[index]
     if (fired < shots && elapsed >= fired * p.intervalMs) {
@@ -756,7 +809,7 @@ export function stepProjectileZombieBehavior(pool, index, a, out) {
       state = PZ_STATE.RECOVER
       pool.state[index] = state
       pool.stateTimer[index] = p.recoverMs
-      pool.attackCooldown[index] = p.cooldownMs
+      pool.attackCooldown[index] = p.move === 'lurk' ? PZ_LURK_SPENT_MS : p.cooldownMs
     }
   } else if (state === PZ_STATE.RECOVER && pool.stateTimer[index] <= 0) {
     state = PZ_STATE.APPROACH
@@ -770,7 +823,7 @@ export function stepProjectileZombieBehavior(pool, index, a, out) {
   let charging = false
   if (state === PZ_STATE.FIRE && p.volley === 'charge') {
     // 몸 돌진: 확정 방향으로 chargeMs 달린다. 왕복(chargeLegs 2)이면 같은 선으로 되돌아온다.
-    const elapsed = fireStateMs(p) - pool.stateTimer[index]
+    const elapsed = fireStateMsAt(p, index) - pool.stateTimer[index]
     const back = p.chargeLegs > 1 && elapsed >= p.chargeMs
     const sign = back ? -1 : 1
     out.velocityX = pool.runDirX[index] * p.chargeSpeed * sign
@@ -780,10 +833,14 @@ export function stepProjectileZombieBehavior(pool, index, a, out) {
     out.yaw = back ? facing + Math.PI : facing
     charging = true
   } else if (state === PZ_STATE.APPROACH) {
-    if (p.move === 'chase') {
+    if (p.move === 'chase' || (p.move === 'lurk' && pool.attackCooldown[index] >= PZ_LURK_SPENT_MS)) {
       out.velocityX = nx * speed
       out.velocityZ = nz * speed
       out.moving = true
+    } else if (p.move === 'lurk') {
+      // 덤비기 전: 제자리에 서서 플레이어 쪽만 본다(예고 표시 없음).
+      out.hasYaw = true
+      out.yaw = Math.atan2(nx, nz)
     } else if (p.move === 'ambush') {
       out.velocityX = nx * speed * p.creepMul
       out.velocityZ = nz * speed * p.creepMul
@@ -831,7 +888,17 @@ export function stepProjectileZombieBehavior(pool, index, a, out) {
   const hidden = p.move === 'ambush' && state === PZ_STATE.APPROACH
   const baseY = pool.lastContactY[index]
   pool.posY[index] = hidden ? baseY - ambushSinkDepth(pool.visualScale[index]) : baseY
-  if (!hidden && a.hitReady && distance <= a.contactDist) out.damage = charging && p.chargeDamage > 0 ? p.chargeDamage : a.damage
+  if (!hidden && a.hitReady && distance <= a.contactDist) {
+    if (charging && p.chargeHitOnce) {
+      // 돌진 1회 1타: 이미 맞혔으면 이 돌진이 끝날 때까지 몸 접촉도 0.
+      if (chargeHitBySlot[index] === 0) {
+        chargeHitBySlot[index] = 1
+        out.damage = p.chargeDamage
+      }
+    } else {
+      out.damage = charging && p.chargeDamage > 0 ? p.chargeDamage : a.damage
+    }
+  }
 
   return out
 }
@@ -840,6 +907,22 @@ export function stepProjectileZombieBehavior(pool, index, a, out) {
 function fireStateMs(p) {
   if (p.volley === 'charge') return p.chargeMs * p.chargeLegs
   return (p.volley === 'salvo' ? (p.count - 1) * p.intervalMs : 0) + 120
+}
+// 슬롯별 돌진 길이(마을 킥보드의 도로 연장만 기본값과 다르다). 슬롯 값이 없으면 행의 값.
+function fireStateMsAt(p, index) {
+  if (p.volley === 'charge' && p.roadChargeMs > 0) return (chargeMsBySlot[index] || p.chargeMs) * p.chargeLegs
+  return fireStateMs(p)
+}
+function isOnVillageRoad(z) {
+  for (let k = 0; k < VILLAGE_ROAD_CENTERS_Z.length; k += 1) if (Math.abs(z - VILLAGE_ROAD_CENTERS_Z[k]) <= VILLAGE_ROAD_HALF_WIDTH) return true
+  return false
+}
+/** 이번 예고가 정한 돌진 거리(u). 예고선·테스트가 읽는다. */
+export function projectileZombieChargeLength(pool, index) {
+  const p = behaviorOf(pool.type[index])
+  if (!p || p.volley !== 'charge') return 0
+  const ms = p.roadChargeMs > 0 ? (chargeMsBySlot[index] || p.chargeMs) : p.chargeMs
+  return p.chargeSpeed * ms / 1000
 }
 
 // ── 이벤트 → 탄 생성 ──────────────────────────────────────────────────────────
@@ -855,7 +938,7 @@ function copySpec(src) {
 export function spawnProjectileZombieTelegraphDecal(shotPool, enemyPool, index, generation) {
   if (!shotPool || !enemyPool || !enemyPool.isIndexGenerationAlive(index, generation)) return false
   const type = enemyPool.type[index]
-  const p = PROJECTILE_ZOMBIE_BEHAVIORS[type]
+  const p = behaviorOf(type)
   if (!p || p.telegraphDecal === 'none') return false
   const x = enemyPool.posX[index]
   const z = enemyPool.posZ[index]
@@ -865,7 +948,7 @@ export function spawnProjectileZombieTelegraphDecal(shotPool, enemyPool, index, 
   // 확정 → 발사까지 남은 시간. lockLate는 lockLeftMs, 나머지는 예고 전체.
   const leadMs = p.aim === 'lockLate' ? p.lockLeftMs : telegraphMs
   if (p.telegraphDecal === 'line') {
-    const len = p.decalSize
+    const len = p.roadChargeMs > 0 ? projectileZombieChargeLength(enemyPool, index) : p.decalSize
     return shotPool.spawnDecal(x + dirX * len * 0.5, z + dirZ * len * 0.5, SHOT_KIND.DECAL_AIM_LINE, 0.09, leadMs + 120, len, Math.atan2(dirX, dirZ)) >= 0
   }
   if (p.telegraphDecal === 'self') {
@@ -889,7 +972,7 @@ export function spawnProjectileZombieTelegraphDecal(shotPool, enemyPool, index, 
 export function spawnProjectileZombieVolley(shotPool, enemyPool, index, generation) {
   if (!shotPool || !enemyPool || !enemyPool.isIndexGenerationAlive(index, generation)) return 0
   const type = enemyPool.type[index]
-  const p = PROJECTILE_ZOMBIE_BEHAVIORS[type]
+  const p = behaviorOf(type)
   if (!p) return 0
   const x = enemyPool.posX[index]
   const z = enemyPool.posZ[index]

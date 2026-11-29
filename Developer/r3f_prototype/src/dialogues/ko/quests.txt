@@ -50,3 +50,4 @@ dialogue.unavailable	대사를 불러올 수 없어요.
 ending.stage3.nikuo.001	타려면 타라.
 ending.stage3.nikuo.002	누, 누구세요? 이 차… 설마 슬테라?!
 ending.stage3.nikuo.fail.001	니쿠오의 운전은 엉망진창이었지만 결국 그날 어떻게든 식당에 도착하였다.
+transition.stage7.nikuo.001	타려면 타라.

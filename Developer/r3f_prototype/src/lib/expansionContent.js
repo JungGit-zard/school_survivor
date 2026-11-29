@@ -482,172 +482,158 @@ const DATA = {
         "trackLaneSecondLapZOffsetBlocks": 0.525
       }
     },
+    // ── Stage 7 「학교 앞 마을」(2026-11-29 Terry "스테이지7 만들기 시작해", 기획 정본 Planner/stage7_village_plan_20261129.md) ──
+    // 옛 「프리즘 과학실」 초안은 lib/expansionStage7LabArchive.js로 보관(E22~E24·B06 행은 typeCode 때문에 아래 DATA에 그대로 있다).
+    // id·기록 키(stage7Clears·stage7BestSurvivalSec)·order 7·기존 종 HP 배율 2.986(1.2^6)·마일스톤·점수 보너스 360은 초안 값 그대로.
+    // ⚠ 공개 전(VISIBLE_STAGE_IDS 밖): 일반 플레이어는 들어올 수 없고, 개발 QA 진입(?qaStage=stage7)만 저장 없이 돈다(Terry 저장 결정 대기).
+    // 좌표: 맵 가운데 (0, 0), −Z = 화면 위(학교 쪽), 1블록 = 4u. 구역(위→아래): ① 학교 담장 −16~−13 · ② 도로 A 스쿨존 −13~−9 ·
+    //   ③ 상가 골목 −9~+3(시작점 (0, 0)) · ④ 도로 B 큰길 +3~+7 · ⑤ 마을 안쪽 +7~+16(놀이터·편의점·버스정류장·탈출구).
     {
       "id": "stage7",
       "order": 7,
-      "nameKo": "프리즘 과학실",
-      "themeKey": "laboratory",
-      "palette": "청록·자홍",
-      "spectacle": "거대 유리 반응탑, 천장 프리즘 광선, 벽 밖 회전 분자 구조물",
-      "lesson": "지면 잔류 위험 → 고정 방향 돌진",
+      "nameKo": "학교 앞 마을",
+      "descriptionKo": "노란 학원 버스를 피해 마을 끝 니쿠오의 바이크까지 달려가세요.",
+      "themeKey": "village",
+      "palette": "노을 주황·스쿨존 빨강·아스팔트 회색",
+      "spectacle": "학교 정문과 담장, 빨간 스쿨존 도로와 신호등, 문방구·분식집 골목, 마을 큰길, 놀이터·편의점·버스정류장",
+      "lesson": "버스 박자를 보고 무리를 도로로 끌어들였다가 빠지기 → 도로 B를 건너 탈출",
       "enemyIds": [
-        "E22",
-        "E23",
-        "E24"
+        "RDZ",
+        "E107",
+        "E108",
+        "E109",
+        "E110",
+        "E111"
       ],
-      "bossId": "B06",
+      "chiefId": "E112",
+      "bossId": "B11",
       "durationSec": 240,
       "bossSec": 150,
       "portalSec": 210,
       "matildaWarningSec": 205,
       "matildaSec": 210,
-      "mapHalfXUnits": 7.5,
-      "mapHalfXBlocks": 1.875,
-      "mapHalfZUnits": 19.2,
-      "mapHalfZBlocks": 4.8,
+      "e04IntroSec": 6,
+      // 스테이지 4·5와 같은 18.72 × 32u(4.68 × 8블록) — 같은 카메라 줌으로 이미 두 스테이지를 돌린 크기. 카메라 줌은 그대로.
+      "mapHalfXUnits": 9.36,
+      "mapHalfXBlocks": 2.34,
+      "mapHalfZUnits": 16,
+      "mapHalfZBlocks": 4,
       "unlockClearsKey": "stage6Clears",
       "unlockClearsRequired": 1,
       "clearRecordKey": "stage7Clears",
       "bestRecordKey": "stage7BestSurvivalSec",
       "nextStageId": "stage8",
       "spawnClock": "gameplayElapsedSec",
+      // 풀 좀비 접촉 피해 × 0.7(스6 A8 보정 0.6에서 한 걸음만 올림 — 기획 §4). 보스·마틸다·버스·탄은 그대로.
+      "contactDamageMultiplier": 0.7,
+      "earlyRowStagger": {
+        "beforeSec": 90,
+        "spreadSec": 2
+      },
       "stageHpMultiplier": 1,
       "newEnemyHpMode": "absolute",
       "existingEnemyHpMultiplier": 2.9859839999999993,
+      // 밥줄 RDZ는 스테이지 7에서 절대 HP 36 = 스6 밥줄 E19 절대 30 × 1.2(사다리 한 칸). 속도·접촉 피해·XP는 E01 그대로(빨라지지 않는다).
+      // 보스 소환(보충수업 출석 체크) RDZ도 같은 값. 이 표에 있는 종만 기존 종 배율 대신 이 값을 쓴다.
+      "absoluteHpOverrides": {
+        "RDZ": 36
+      },
       "milestones": [
         {
           "sec": 48,
-          "gold": 7
+          "gold": 7,
+          "label": "하굣길 적응 보너스"
         },
         {
           "sec": 144,
-          "gold": 9
+          "gold": 9,
+          "label": "버스 박자 보너스"
         },
         {
           "sec": 192,
-          "gold": 13
+          "gold": 13,
+          "label": "학원 원장 조우 보너스"
         },
         {
           "sec": 240,
-          "gold": 24
+          "gold": 24,
+          "label": "마을 탈출 보너스"
         }
       ],
+      // 30초 웨이브 W1~W8(웨이브 표준 lib/waveStandard.js stage7, 밥줄 RDZ ≈ 72%). 일반 적 203마리·HP 12,422(치프 E112 제외).
+      // 사다리 목표 3,710 × 1.3^6 = 17,907: 보스 B11 4,860 + 소환 RDZ 6 × 36 × 3~4회 → 17,930(+0.13%) · 18,146(+1.33%), 둘 다 ±2% 안.
+      // 30초 창 HP [852, 890, 1658, 1752, 2076, 1419, 2486, 1289] — 60~150초 오르막, 보스 창이 오프닝보다 붐빈다.
+      // 'row' = 하굣길 행렬(assembly_row 재사용), 'shop_doors' = 가게 문 앞 기습 앵커(layout.ambushAnchorsUnits).
+      // 버스는 이벤트가 아니라 아래 busHazard(20초부터 30초마다 A·B 번갈아)가 낸다.
       "events": [
-        {
-          "sec": 5,
-          "type": "E22",
-          "count": 6
-        },
-        {
-          "sec": 24,
-          "type": "E22",
-          "count": 8
-        },
-        {
-          "sec": 40,
-          "type": "E23",
-          "count": 2
-        },
-        {
-          "sec": 60,
-          "type": "E22",
-          "count": 8
-        },
-        {
-          "sec": 60,
-          "type": "E23",
-          "count": 3
-        },
-        {
-          "sec": 72,
-          "type": "E24",
-          "count": 1
-        },
-        {
-          "sec": 96,
-          "type": "E22",
-          "count": 8
-        },
-        {
-          "sec": 96,
-          "type": "E23",
-          "count": 4
-        },
-        {
-          "sec": 110,
-          "type": "E07",
-          "count": 3
-        },
-        {
-          "sec": 110,
-          "type": "E02",
-          "count": 3
-        },
-        {
-          "sec": 120,
-          "type": "E22",
-          "count": 8
-        },
-        {
-          "sec": 120,
-          "type": "E24",
-          "count": 2
-        },
-        {
-          "sec": 144,
-          "type": "E23",
-          "count": 4
-        },
-        {
-          "sec": 144,
-          "type": "E24",
-          "count": 2
-        },
-        {
-          "sec": 150,
-          "type": "B06",
-          "count": 1
-        },
-        {
-          "sec": 168,
-          "type": "E22",
-          "count": 8
-        },
-        {
-          "sec": 168,
-          "type": "E23",
-          "count": 3
-        },
-        {
-          "sec": 184,
-          "type": "E22",
-          "count": 8
-        },
-        {
-          "sec": 184,
-          "type": "E24",
-          "count": 2
-        },
-        {
-          "sec": 200,
-          "type": "E23",
-          "count": 4
-        },
-        {
-          "sec": 216,
-          "type": "E22",
-          "count": 8
-        },
-        {
-          "sec": 216,
-          "type": "E23",
-          "count": 3
-        },
-        {
-          "sec": 216,
-          "type": "E24",
-          "count": 2
-        }
+        { "sec": 5, "type": "RDZ", "count": 10, "formation": "assembly_row", "side": "top" },
+        { "sec": 6, "type": "E04", "count": 1 },
+        { "sec": 10, "type": "E72", "count": 1 },
+        { "sec": 14, "type": "RDZ", "count": 2 },
+        { "sec": 16, "type": "E107", "count": 1 },
+        { "sec": 20, "type": "E72", "count": 1 },
+        { "sec": 24, "type": "RDZ", "count": 3 },
+        { "sec": 26, "type": "E107", "count": 1 },
+        { "sec": 32, "type": "RDZ", "count": 6 },
+        { "sec": 36, "type": "E109", "count": 1, "formation": "shop_doors" },
+        { "sec": 40, "type": "E107", "count": 1 },
+        { "sec": 40, "type": "E81", "count": 1 },
+        { "sec": 44, "type": "RDZ", "count": 6 },
+        { "sec": 48, "type": "E107", "count": 1 },
+        { "sec": 52, "type": "RDZ", "count": 6 },
+        { "sec": 56, "type": "E81", "count": 2 },
+        { "sec": 62, "type": "E02", "count": 1 },
+        { "sec": 64, "type": "RDZ", "count": 9, "formation": "assembly_row", "side": "top" },
+        { "sec": 64, "type": "RDZ", "count": 9, "formation": "assembly_row", "side": "bottom" },
+        { "sec": 68, "type": "E108", "count": 1 },
+        { "sec": 72, "type": "E112", "count": 1 },
+        { "sec": 76, "type": "E93", "count": 3 },
+        { "sec": 80, "type": "E110", "count": 1 },
+        { "sec": 82, "type": "E02", "count": 1 },
+        { "sec": 84, "type": "E108", "count": 1 },
+        { "sec": 86, "type": "RDZ", "count": 2 },
+        { "sec": 88, "type": "E108", "count": 1 },
+        { "sec": 92, "type": "RDZ", "count": 6 },
+        { "sec": 96, "type": "E109", "count": 2, "formation": "shop_doors" },
+        { "sec": 100, "type": "E79", "count": 1 },
+        { "sec": 104, "type": "E85", "count": 2 },
+        { "sec": 104, "type": "RDZ", "count": 6 },
+        { "sec": 110, "type": "E02", "count": 3 },
+        { "sec": 110, "type": "RDZ", "count": 3 },
+        { "sec": 114, "type": "E79", "count": 1 },
+        { "sec": 116, "type": "RDZ", "count": 5 },
+        { "sec": 118, "type": "E05", "count": 1 },
+        { "sec": 122, "type": "RDZ", "count": 6 },
+        { "sec": 124, "type": "E111", "count": 1 },
+        { "sec": 126, "type": "E107", "count": 2 },
+        { "sec": 132, "type": "RDZ", "count": 8 },
+        { "sec": 134, "type": "E108", "count": 2 },
+        { "sec": 140, "type": "E107", "count": 1 },
+        { "sec": 144, "type": "E06", "count": 1 },
+        { "sec": 146, "type": "RDZ", "count": 6 },
+        { "sec": 150, "type": "B11", "count": 1 },
+        { "sec": 150, "type": "RDZ", "count": 6 },
+        { "sec": 154, "type": "E56", "count": 1 },
+        { "sec": 158, "type": "E72", "count": 1 },
+        { "sec": 164, "type": "RDZ", "count": 6 },
+        { "sec": 166, "type": "E72", "count": 1 },
+        { "sec": 168, "type": "E56", "count": 1 },
+        { "sec": 170, "type": "E56", "count": 1 },
+        { "sec": 172, "type": "E72", "count": 1 },
+        { "sec": 176, "type": "RDZ", "count": 6 },
+        { "sec": 184, "type": "E06", "count": 1 },
+        { "sec": 186, "type": "RDZ", "count": 6 },
+        { "sec": 188, "type": "E110", "count": 2 },
+        { "sec": 192, "type": "RDZ", "count": 8, "formation": "assembly_row", "side": "gate" },
+        { "sec": 196, "type": "E81", "count": 1 },
+        { "sec": 200, "type": "E05", "count": 2 },
+        { "sec": 204, "type": "RDZ", "count": 4 },
+        { "sec": 212, "type": "E108", "count": 2 },
+        { "sec": 216, "type": "RDZ", "count": 12, "formation": "assembly_row", "side": "auto" },
+        { "sec": 220, "type": "E109", "count": 2, "formation": "shop_doors" },
+        { "sec": 224, "type": "E04", "count": 2 },
+        { "sec": 228, "type": "RDZ", "count": 6 },
+        { "sec": 232, "type": "E05", "count": 1 }
       ],
       "bonusEvents": [
         {
@@ -661,14 +647,15 @@ const DATA = {
           "count": 1
         }
       ],
+      // 오버타임 240초부터(초안 300초 → 스6과 같게, 210~300초 압박 공백 제거). 탈출 뒤 반복 웨이브 +10%/회는 공용 규칙 그대로.
       "overtime": {
-        "startSec": 300,
+        "startSec": 240,
         "intervalSec": 30,
         "count": 30,
         "mixedTypes": [
-          "E22",
-          "E23",
-          "E24"
+          "RDZ",
+          "E107",
+          "E108"
         ],
         "scaleStartSec": 300,
         "scaleIntervalSec": 90,
@@ -680,74 +667,124 @@ const DATA = {
         "minDistanceBlocks": 2.125,
         "maxDistanceUnits": 12.5,
         "maxDistanceBlocks": 3.125,
-        "maxAttempts": 16,
+        "maxAttempts": 24,
         "unsafeAction": "skip_individual",
         "introSpecialDelayMs": 2500,
         "formation": "ring_safe_candidates",
         "bossSpawnDistanceUnits": 6,
-        "bossSpawnDistanceBlocks": 1.5
+        "bossSpawnDistanceBlocks": 1.5,
+        "offscreenMarginUnits": 1.0,
+        "offscreenMarginBlocks": 0.25
+      },
+      // 노란 학원 버스(H07, 스테이지 위험 요소 — 기획 §4). DATA.hazards(스6 훈화 고리 스케줄러가 도는 표)에 넣지 않고 여기 둔다.
+      // 런타임: lib/villageBus.js(규칙) + components/VillageBus.jsx(판정·그림). 마틸다에게는 아무 영향이 없다(막지도 늦추지도 않음).
+      "busHazard": {
+        "id": "H07",
+        "nameKo": "노란 학원 버스",
+        "firstSec": 20,
+        "intervalSec": 30,
+        "laneOrder": ["A", "B"],
+        "lanes": {
+          "A": { "zUnits": -11, "zBlocks": -2.75, "roadHalfWidthUnits": 2, "roadHalfWidthBlocks": 0.5, "direction": 1 },
+          "B": { "zUnits": 5, "zBlocks": 1.25, "roadHalfWidthUnits": 2, "roadHalfWidthBlocks": 0.5, "direction": -1 }
+        },
+        "warningMs": 2000,
+        "speedUnitsPerSec": 8,
+        "speedBlocksPerSec": 2,
+        "busLengthUnits": 4,
+        "busLengthBlocks": 1,
+        "busWidthUnits": 2,
+        "busWidthBlocks": 0.5,
+        "playerDamageMaxHpRatio": 0.12,
+        "zombieDamage": 60,
+        "bossDamage": 20,
+        "killCapPerPass": 8,
+        "affectsMatilda": false,
+        // 보스 B11 '학원 차량 호출': 보스가 살아 있는 동안 세로 길(로사리 x, 폭 3u = 0.75블록, 맵 세로 전체)로 버스를 부른다.
+        "bossCall": {
+          "bossId": "B11",
+          "nameKo": "학원 차량 호출",
+          "firstDelayMs": 6000,
+          "cooldownMs": 20000,
+          "warningMs": 1500,
+          "laneHalfWidthUnits": 1.5,
+          "laneHalfWidthBlocks": 0.375,
+          "minGapFromRoadPassMs": 3000
+        }
       },
       "layout": {
-        "layoutId": "expansion_laboratory",
-        "centralSafeHalfXUnits": 2,
-        "centralSafeHalfXBlocks": 0.5,
+        "layoutId": "expansion_village",
+        "centralSafeHalfXUnits": 0,
+        "centralSafeHalfXBlocks": 0.0,
         "clearLaneWidthUnits": 2,
         "clearLaneWidthBlocks": 0.5,
+        // 구역 경계(바닥·버스 길·테스트가 같은 값을 읽는다).
+        "zonesUnits": {
+          "schoolWall": [-16, -13],
+          "roadA": [-13, -9],
+          "alley": [-9, 3],
+          "roadB": [3, 7],
+          "village": [7, 16]
+        },
+        // 장애물 7개(몸만 막고 투사체는 막지 않는다). 도로 위에는 없다. 최소 통로 2u(0.5블록).
         "obstacles": [
-          {
-            "id": "exp_s7_prop_1",
-            "xUnits": -4,
-            "xBlocks": -1.0,
-            "zUnits": -10,
-            "zBlocks": -2.5,
-            "halfXUnits": 0.6,
-            "halfXBlocks": 0.15,
-            "halfZUnits": 1,
-            "halfZBlocks": 0.25
-          },
-          {
-            "id": "exp_s7_prop_2",
-            "xUnits": 4,
-            "xBlocks": 1.0,
-            "zUnits": -5,
-            "zBlocks": -1.25,
-            "halfXUnits": 0.6,
-            "halfXBlocks": 0.15,
-            "halfZUnits": 1,
-            "halfZBlocks": 0.25
-          },
-          {
-            "id": "exp_s7_prop_3",
-            "xUnits": -4,
-            "xBlocks": -1.0,
-            "zUnits": 2,
-            "zBlocks": 0.5,
-            "halfXUnits": 0.6,
-            "halfXBlocks": 0.15,
-            "halfZUnits": 1,
-            "halfZBlocks": 0.25
-          },
-          {
-            "id": "exp_s7_prop_4",
-            "xUnits": 4,
-            "xBlocks": 1.0,
-            "zUnits": 9,
-            "zBlocks": 2.25,
-            "halfXUnits": 0.6,
-            "halfXBlocks": 0.15,
-            "halfZUnits": 1,
-            "halfZBlocks": 0.25
-          }
+          { "id": "exp_s7_planter_west", "xUnits": -3.5, "xBlocks": -0.875, "zUnits": -3, "zBlocks": -0.75, "halfXUnits": 0.6, "halfXBlocks": 0.15, "halfZUnits": 0.6, "halfZBlocks": 0.15 },
+          { "id": "exp_s7_planter_east", "xUnits": 3.5, "xBlocks": 0.875, "zUnits": -3, "zBlocks": -0.75, "halfXUnits": 0.6, "halfXBlocks": 0.15, "halfZUnits": 0.6, "halfZBlocks": 0.15 },
+          { "id": "exp_s7_gacha_north", "xUnits": -8.2, "xBlocks": -2.05, "zUnits": -6, "zBlocks": -1.5, "halfXUnits": 0.4, "halfXBlocks": 0.1, "halfZUnits": 0.4, "halfZBlocks": 0.1 },
+          { "id": "exp_s7_gacha_south", "xUnits": -8.2, "xBlocks": -2.05, "zUnits": -4, "zBlocks": -1, "halfXUnits": 0.4, "halfXBlocks": 0.1, "halfZUnits": 0.4, "halfZBlocks": 0.1 },
+          { "id": "exp_s7_bus_stop_bench", "xUnits": 7, "xBlocks": 1.75, "zUnits": 8.2, "zBlocks": 2.05, "halfXUnits": 1.2, "halfXBlocks": 0.3, "halfZUnits": 0.3, "halfZBlocks": 0.075 },
+          { "id": "exp_s7_playground_slide", "xUnits": -6, "xBlocks": -1.5, "zUnits": 11, "zBlocks": 2.75, "halfXUnits": 0.8, "halfXBlocks": 0.2, "halfZUnits": 1.4, "halfZBlocks": 0.35 },
+          { "id": "exp_s7_parasol_table", "xUnits": 6, "xBlocks": 1.5, "zUnits": 12.5, "zBlocks": 3.125, "halfXUnits": 0.5, "halfXBlocks": 0.125, "halfZUnits": 0.5, "halfZBlocks": 0.125 }
         ],
+        // 기습 좀비(편의점 알바 E109)가 서 있는 가게 문 앞: 문방구 · 분식집 · 편의점. 자판기(8.55, 10)와 3u 넘게 떨어진다.
+        "ambushAnchorsUnits": [
+          [-6.8, -5],
+          [6.8, -5],
+          [7, 13.4]
+        ],
+        "ambushAnchorsBlocks": [
+          [-1.7, -1.25],
+          [1.7, -1.25],
+          [1.75, 3.35]
+        ],
+        // 랜드마크(Terry 2026-11-29 "실제 맵 구성에서는 랜드마크를 만들어") — 구역마다 하나, 보통 줌 플레이 화면에서 바로 읽히는 큰 물건.
+        // 비주얼 전용 좌표(콜라이더는 위 obstacles만). 경계 밖(|x| > 9.36 또는 |z| > 16)에 선 몸통은 걷는 땅을 줄이지 않는다.
+        "landmarksUnits": {
+          "schoolGate": [0, -16.8],
+          "schoolZoneCrosswalk": [0, -11],
+          "trafficLightWest": [-8.7, -13.5],
+          "trafficLightEast": [8.7, -13.5],
+          "stationeryShop": [-10.6, -5],
+          "snackBar": [10.6, -5],
+          "villageCrosswalk": [-3, 5],
+          "utilityPole": [-8.8, 3.3],
+          "playground": [-6.5, 11.5],
+          "convenienceStore": [10.6, 11.5],
+          "busStopShelter": [7, 8.4],
+          "exitBike": [0, 12.5]
+        },
+        "portalMode": "anchor",
+        // 탈출구 = 마을 끝 니쿠오가 세워 둔 바이크 「비씨알」(끝에서 3.5u 안쪽, 스6 규칙과 같다). 도로 B를 건너야 닿는다.
         "portalAnchorUnits": [
           0,
           0,
-          -16
+          12.5
         ],
         "portalAnchorBlocks": [
           0,
           0,
-          -4
+          3.125
+        ],
+        // 보스 B11 학원 원장: 도로 B와 탈출구 사이(탈출구 쪽을 지키는 보스).
+        "bossAnchorUnits": [
+          0,
+          0,
+          9
+        ],
+        "bossAnchorBlocks": [
+          0,
+          0,
+          2.25
         ]
       }
     },
@@ -2246,6 +2283,88 @@ const DATA = {
           "targetLockedAtWindupStart": true
         }
       ]
+    },
+    // ── Stage 7 보스 B11 「학원 원장 좀비」(2026-11-29, 기획 정본 Planner/stage7_village_plan_20261129.md §5) ──
+    // typeCode 121 = ENEMY_TYPE_NAMES 끝(115~120 마을 좀비 E107~E112 다음). 17~36 자리에는 들어가지 않는다(enemyEntityPool이 거른다).
+    // 패턴은 '전단지 폭풍' 하나지만 확장 보스 런타임이 두 패턴을 번갈아 쓰므로 같은 수치 두 행(p1·p2)으로 둔다.
+    // phase2MirrorSector: 격노(HP 30% 이하)에 같은 부채꼴을 반대쪽(180°)에도 하나 더 낸다(두 방향 전단지 폭풍).
+    // '학원 차량 호출'(세로 버스)은 stage7 busHazard.bossCall — components/VillageBus.jsx가 낸다.
+    {
+      "id": "B11",
+      "typeCode": 121,
+      "nameKo": "학원 원장 좀비",
+      "stageId": "stage7",
+      "hp": 4860,
+      "speedUnitsPerSec": 0.5,
+      "speedBlocksPerSec": 0.125,
+      "contactDamage": 22,
+      "scale": 2.2,
+      "contactDistUnits": 0.4,
+      "contactDistBlocks": 0.1,
+      "xp": 0,
+      "studioItemId": "zombie-b11",
+      "modelKey": "expansion-b11",
+      "silhouette": "남색 정장과 노란 학원 배지, 안경, 서류 가방",
+      "enrageHpRatio": 0.3,
+      "enrageTransitionMs": 1500,
+      "firstAttackDelayMs": 2500,
+      "textbooks": 4,
+      "textbookXp": 50,
+      "gold": 11,
+      "patterns": [
+        {
+          "id": "b11_p1",
+          "nameKo": "전단지 폭풍",
+          "windupMs": 1000,
+          "activeMs": 350,
+          "recoveryMs": 1000,
+          "cooldownMs": 7000,
+          "phase2CooldownMs": 6000,
+          "rangeUnits": 6,
+          "rangeBlocks": 1.5,
+          "widthUnits": 0,
+          "widthBlocks": 0.0,
+          "damage": 10,
+          "maxHitsPerTarget": 1,
+          "shape": "sector",
+          "origin": "boss_snapshot",
+          "angleDeg": 60,
+          "targetLockedAtWindupStart": true,
+          "phase2MirrorSector": true
+        },
+        {
+          "id": "b11_p2",
+          "nameKo": "전단지 폭풍",
+          "windupMs": 1000,
+          "activeMs": 350,
+          "recoveryMs": 1000,
+          "cooldownMs": 7000,
+          "phase2CooldownMs": 6000,
+          "rangeUnits": 6,
+          "rangeBlocks": 1.5,
+          "widthUnits": 0,
+          "widthBlocks": 0.0,
+          "damage": 10,
+          "maxHitsPerTarget": 1,
+          "shape": "sector",
+          "origin": "boss_snapshot",
+          "angleDeg": 60,
+          "targetLockedAtWindupStart": true,
+          "phase2MirrorSector": true
+        }
+      ],
+      "summon": {
+        "id": "b11_summon",
+        "nameKo": "보충수업 출석 체크",
+        "type": "RDZ",
+        "count": 6,
+        "formation": "assembly_row",
+        "warningMs": 1000,
+        "firstDelayMs": 12000,
+        "intervalMs": 30000,
+        "phase2IntervalMs": 25000,
+        "summonOnEnrage": true
+      }
     }
   ],
   "hazards": [

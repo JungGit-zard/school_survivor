@@ -106,7 +106,10 @@ import {
   isNovel2ExpansionTypeCode,
   isNovel2ImplementedTypeCode,
 } from './novelZombie2Content.js'
-import { E90_CODE, E91_CODE, E98_CODE, E99_CODE, E101_CODE, E104_CODE, N2_STATE_ATTACK, N2_STATE_STUN, N2_STATE_TELEGRAPH, createNovel2Result, createNovel2Runtime } from './novelZombie2Behavior.js'
+// 115~120 = Stage 7 마을 좀비 E107~E112(2026-11-29). E107·E108·E109는 투사체 좀비 공용 경로(isProjectileZombieType),
+// E110·E111·E112는 2차 신규 좀비 런타임을 탄다. 수치 정본 lib/villageZombieContent.js — 여기서는 배선만 한다.
+import { VILLAGE_LAST_TYPE_CODE, VILLAGE_TYPE_CODES, VILLAGE_TYPE_IDS, VILLAGE_ZOMBIE_STATS, isVillageNovel2TypeCode } from './villageZombieContent.js'
+import { E90_CODE, E91_CODE, E98_CODE, E99_CODE, E101_CODE, E104_CODE, E112_CODE, N2_STATE_ATTACK, N2_STATE_STUN, N2_STATE_TELEGRAPH, createNovel2Result, createNovel2Runtime } from './novelZombie2Behavior.js'
 // 행동 신호음(2026-11-14). 시뮬레이션은 "무슨 일이 일어났다"만 알리고 소리 선택·간격·거리 감쇠는
 // enemyAbilitySfx.js가 소유한다. 그 모듈은 throw하지 않고 Math.random을 쓰지 않는다(결정성 유지).
 import {
@@ -143,7 +146,7 @@ const NOVEL_RUNTIME_ROWS = [
 // 49~63·65~74 = 투사체 좀비 25종(E46~E70). 수치 정본은 projectileZombieBehavior.js 한 곳이다(복사본 없음).
 const extendRuntime = (values, key, novelKey) => {
   // 94~111 = 2차 신규 좀비(구현분만 값이 있다. 예약 id는 0 — 스폰되면 아래 유효성 검사가 격리한다).
-  const table = new Float32Array(Math.max(PZ_TYPE_MAX, NOVEL2_LAST_TYPE_CODE, ROAD_ZOMBIE_TYPE_CODE, SANTA_GIFT_TYPE_CODE, SANTA_SLEIGH_TYPE_CODE) + 1)
+  const table = new Float32Array(Math.max(PZ_TYPE_MAX, NOVEL2_LAST_TYPE_CODE, ROAD_ZOMBIE_TYPE_CODE, SANTA_GIFT_TYPE_CODE, SANTA_SLEIGH_TYPE_CODE, VILLAGE_LAST_TYPE_CODE) + 1)
   const head = [...values, ...expansionRows.map(e => e[key])]
   table.set(head, 0)
   for (let i = 0; i < NOVEL_RUNTIME_ROWS.length; i += 1) table[NOVEL_TYPE_MIN + i] = NOVEL_RUNTIME_ROWS[i][novelKey]
@@ -155,6 +158,7 @@ const extendRuntime = (values, key, novelKey) => {
   table[ROAD_ZOMBIE_TYPE_CODE] = ROAD_ZOMBIE_STATS[novelKey]
   table[SANTA_GIFT_TYPE_CODE] = SANTA_GIFT_STATS[novelKey]
   table[SANTA_SLEIGH_TYPE_CODE] = SANTA_SLEIGH_STATS[novelKey]
+  for (const id of VILLAGE_TYPE_IDS) table[VILLAGE_TYPE_CODES[id]] = VILLAGE_ZOMBIE_STATS[id][novelKey]
   return table
 }
 
@@ -216,7 +220,7 @@ export function ignoresObstacles(type) {
 // "예고 중 피해 없음" 불변식이 깨진다. 접근 중 접촉에서 멈추는 처리도 각 루프가 직접 한다.
 // 2차 신규 좀비 구현분(94~111)은 공통 접촉 경로를 탄다. 단 자기 예고(상태 8) 중에는 noContact로 끈다(novelZombie2Behavior 불변식 1).
 function isMelee(type) {
-  return type >= 17 && type <= 31 || isNovel2ImplementedTypeCode(type) || type === ROAD_ZOMBIE_TYPE_CODE || type === SANTA_SLEIGH_TYPE_CODE || type === 1 || type === 2 || type === 3 || type === 5 || type === 6 || type === 7 || type === 8 || type === 13 || type === 14 || type === 15
+  return type >= 17 && type <= 31 || isNovel2ImplementedTypeCode(type) || isVillageNovel2TypeCode(type) || type === ROAD_ZOMBIE_TYPE_CODE || type === SANTA_SLEIGH_TYPE_CODE || type === 1 || type === 2 || type === 3 || type === 5 || type === 6 || type === 7 || type === 8 || type === 13 || type === 14 || type === 15
 }
 
 export function enemyContactDistance(type) {
@@ -829,10 +833,10 @@ export class EnemySimulationRuntime {
       // 유효 타입 = 1~8(E01~E06/RZL/RZC), 13~16(RZT/RZG/E07/E08), 17~31(확장 E19~E33),
       // 37~48(Track B E34~E45), 49~63·65~74(투사체 E46~E70). 9~12와 32~36은 보스라 이 런타임을 타지 않는다.
       // 76~93 = 블록 좀비 18종(투사체 좀비 공용 경로). 94~111 = 2차 신규 좀비 중 구현분(예약 id는 격리). 112 = RDZ(E01 경로).
-      // 113 = XSG 산타(E08 경로), 114 = XSL 썰매 산타(화면 종단 러너 경로).
+      // 113 = XSG 산타(E08 경로), 114 = XSL 썰매 산타(화면 종단 러너 경로). 115~120 = 마을 좀비(위 import 주석). 121 = B11 보스(풀 밖).
       if (pool.type[index] < 1 || pool.type[index] > 8 && pool.type[index] < 13
         || pool.type[index] > 31 && pool.type[index] < NOVEL_TYPE_MIN
-        || pool.type[index] > NOVEL_TYPE_MAX && !isProjectileZombieType(pool.type[index]) && !isNovel2ImplementedTypeCode(pool.type[index]) && pool.type[index] !== ROAD_ZOMBIE_TYPE_CODE
+        || pool.type[index] > NOVEL_TYPE_MAX && !isProjectileZombieType(pool.type[index]) && !isNovel2ImplementedTypeCode(pool.type[index]) && !isVillageNovel2TypeCode(pool.type[index]) && pool.type[index] !== ROAD_ZOMBIE_TYPE_CODE
           && pool.type[index] !== SANTA_GIFT_TYPE_CODE && pool.type[index] !== SANTA_SLEIGH_TYPE_CODE
         || !hasFiniteSlot(pool, index)) {
         this._despawn(pool, index, ENEMY_EVENT_ERROR, 0, null)
@@ -1045,7 +1049,7 @@ export class EnemySimulationRuntime {
           pool.lastContactZ[index] = playerZ
           this._emit(ENEMY_EVENT_CONTACT, pool, index, playerX, 0, playerZ, novel.damage, context.onContact)
         }
-      } else if (isNovel2ImplementedTypeCode(type)) {
+      } else if (isNovel2ImplementedTypeCode(type) || isVillageNovel2TypeCode(type)) {
         const args = this._novel2Args ??= { playerX: 0, playerZ: 0, posX: 0, posZ: 0, distance: 0, nx: 0, nz: 0, speed: 0, deltaMs: 0 }
         args.playerX = playerX; args.playerZ = playerZ; args.posX = posX; args.posZ = posZ
         args.distance = distance; args.nx = nx; args.nz = nz
@@ -1256,7 +1260,7 @@ export class EnemySimulationRuntime {
         continue
       }
       // 3차 치프: 넉백으로 행동 걸음을 건너뛴 프레임에도 예고(8)·E98 흡입(9)·E101 용지 걸림(4) 중에는 몸 접촉 피해 0(예고 중 피해 0 불변식).
-      if ((type === E98_CODE || type === E101_CODE || type === E104_CODE) && (pool.state[index] === N2_STATE_TELEGRAPH
+      if ((type === E98_CODE || type === E101_CODE || type === E104_CODE || type === E112_CODE) && (pool.state[index] === N2_STATE_TELEGRAPH
         || type === E98_CODE && pool.state[index] === N2_STATE_ATTACK || type === E101_CODE && (pool.state[index] === N2_STATE_STUN || pool.state[index] === N2_STATE_ATTACK))) novel2NoContact = true
       // 3차 둘째 묶음(E100 떡·E102 의자·E106 기마전): 예고·매달림·말 위 기수·기절 중 몸 접촉 0(lib/novelZombie2Behavior.js forcesNoContact).
       if (novel2.forcesNoContact(pool, index)) novel2NoContact = true

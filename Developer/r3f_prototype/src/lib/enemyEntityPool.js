@@ -5,6 +5,7 @@ import { BLOCKY_ZOMBIE_TYPE_CODES, BLOCKY_ZOMBIE_TYPE_NAME_SLOTS } from './block
 import { NOVEL2_TYPE_CODES, NOVEL2_TYPE_IDS } from './novelZombie2Content.js'
 import { ROAD_ZOMBIE_TYPE, ROAD_ZOMBIE_TYPE_CODE } from './roadZombieRoster.js'
 import { SANTA_GIFT_TYPE, SANTA_GIFT_TYPE_CODE, SANTA_SLEIGH_TYPE, SANTA_SLEIGH_TYPE_CODE } from './santaEvent.js'
+import { VILLAGE_BOSS_ID, VILLAGE_BOSS_TYPE_CODE, VILLAGE_TYPE_CODES, VILLAGE_TYPE_IDS } from './villageZombieContent.js'
 import { MAX_ZOMBIE_LOOKS, pickLeastUsedLook, zombieLookCount } from './zombieLooks.js'
 import { waveRoleCode } from './waveRoleMarker.js'
 // 적 런타임의 정적 슬롯 풀. React/Three/Rapier 및 저장소에 의존하지 않는다.
@@ -12,6 +13,9 @@ export const MAX_ENEMIES = 150
 export const MAX_ENEMY_GENERATION = 0xffff
 
 const expansionRows = [...Object.values(EXPANSION_ENEMIES), ...Object.values(EXPANSION_BOSSES)]
+// 17~36 자리에 펼치는 확장 행. 2026-11-29 B11(Stage 7 보스, typeCode 121)처럼 뒤에 붙은 확장 행은 자기 번호 자리(배열 끝)에 따로 붙인다.
+const EXPANSION_LEGACY_MAX_TYPE_CODE = 36
+const expansionLegacyRows = expansionRows.filter((e) => e.typeCode <= EXPANSION_LEGACY_MAX_TYPE_CODE)
 export const ENEMY_TYPE_CODES = Object.freeze({
   E01: 1,
   E02: 2,
@@ -34,7 +38,7 @@ export const ENEMY_TYPE_CODES = Object.freeze({
   // E08 "동전 짤랑 좀비" — 아직 스폰 스케줄에는 넣지 않고 치트 소환/시각 검수 전용으로 등록한다.
   E08: 16,
   // 17~36 = 확장 콘텐츠(E19~E33 = 17~31, B05~B09 = 32~36). expansionContent.js가 소유한다.
-  ...Object.fromEntries(expansionRows.map(e => [e.id, e.typeCode])),
+  ...Object.fromEntries(expansionLegacyRows.map(e => [e.id, e.typeCode])),
   // 37~48 = Track B 신규 일반 좀비 12종(2026-10-25 승인).
   // 설계 정본: Planner/stage_zombie_original_concepts_20261025.md, 행동 런타임: lib/novelZombieBehavior.js.
   // 이 할당은 메시/팔레트 담당(ZombieMesh/ZombieInstanceLayer)과 사전 합의된 고정 번호다 — 재배열 금지.
@@ -68,10 +72,14 @@ export const ENEMY_TYPE_CODES = Object.freeze({
   // 113·114 = 크리스마스 한정 산타 좀비(2026-11-24, ~12-25 로컬). lib/santaEvent.js. 고정 번호 — 재배열 금지.
   [SANTA_GIFT_TYPE]: SANTA_GIFT_TYPE_CODE,
   [SANTA_SLEIGH_TYPE]: SANTA_SLEIGH_TYPE_CODE,
+  // 115~120 = Stage 7 마을 좀비 E107~E112(2026-11-29, lib/villageZombieContent.js). 121 = B11(확장 DATA.bosses 끝 행, 학원 원장 좀비).
+  ...VILLAGE_TYPE_CODES,
+  [VILLAGE_BOSS_ID]: VILLAGE_BOSS_TYPE_CODE,
 })
 
 // 인덱스 = typeCode. 리터럴 17개(0~16) + 확장 20개(17~36) + Track B 12개(37~48) + 투사체 25개(49~74, 64 예약) + B10(75)
-// + 블록 좀비 18개(76~93) + 2차 신규 18종(94~111) + RDZ(112) + 산타 XSG(113)·XSL(114).
+// + 블록 좀비 18개(76~93) + 2차 신규 18종(94~111) + RDZ(112) + 산타 XSG(113)·XSL(114)
+// + 마을 좀비 E107~E112(115~120) + B11(121).
 // ⚠ 순서를 바꾸면 모든 typeCode가 밀린다. 새 타입은 반드시 배열 끝에만 붙인다.
 export const NOVEL_ZOMBIE_TYPE_IDS = Object.freeze([
   'E34', 'E35', 'E36', 'E37', 'E38', 'E39', 'E40', 'E41', 'E42', 'E43', 'E44', 'E45',
@@ -79,7 +87,7 @@ export const NOVEL_ZOMBIE_TYPE_IDS = Object.freeze([
 
 export const ENEMY_TYPE_NAMES = Object.freeze([
   '', 'E01', 'E02', 'E03', 'E04', 'E05', 'E06', 'RZL', 'RZC', 'B01', 'B02', 'B03', 'B04', 'RZT', 'RZG', 'E07', 'E08',
-  ...expansionRows.map(e => e.id),
+  ...expansionLegacyRows.map(e => e.id),
   ...NOVEL_ZOMBIE_TYPE_IDS,
   // 49~74. 예약 슬롯 64는 빈 문자열이라 알 수 없는 코드로 취급된다.
   ...PROJECTILE_ZOMBIE_TYPE_NAME_SLOTS,
@@ -94,7 +102,19 @@ export const ENEMY_TYPE_NAMES = Object.freeze([
   // 113 = XSG 산타 좀비(선물보따리), 114 = XSL 썰매 산타. 끝에만 붙인다.
   SANTA_GIFT_TYPE,
   SANTA_SLEIGH_TYPE,
+  // 115~120 = Stage 7 마을 좀비 E107~E112, 121 = B11 학원 원장(보스 — 풀 슬롯을 쓰지 않는다). 끝에만 붙인다.
+  ...VILLAGE_TYPE_IDS,
+  VILLAGE_BOSS_ID,
 ])
+
+// 번호 자리 검사: 모든 확장 행·마을 행이 자기 typeCode 자리에 있어야 한다(어긋나면 저장·도감·시뮬레이션이 다른 종을 가리킨다).
+for (const row of expansionRows) {
+  if (ENEMY_TYPE_NAMES[row.typeCode] !== row.id) throw new Error(`enemyEntityPool: ${row.id} must sit at typeCode ${row.typeCode}`)
+}
+if (ENEMY_TYPE_NAMES[VILLAGE_BOSS_TYPE_CODE] !== VILLAGE_BOSS_ID) throw new Error('enemyEntityPool: B11 typeCode mismatch')
+for (const id of VILLAGE_TYPE_IDS) {
+  if (ENEMY_TYPE_NAMES[VILLAGE_TYPE_CODES[id]] !== id) throw new Error(`enemyEntityPool: ${id} typeCode mismatch`)
+}
 
 const MAX_GENERATION = MAX_ENEMY_GENERATION
 

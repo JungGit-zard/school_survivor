@@ -42,6 +42,8 @@
 import { ENEMY_TYPE_NAMES, MAX_ENEMIES } from './enemyEntityPool.js'
 import { NOVEL2_TYPE_CODES, NOVEL2_ZOMBIE_STATS } from './novelZombie2Content.js'
 import { isChiefTypeCode } from './stageChiefContent.js'
+// Stage 7 마을 좀비(2026-11-29): E110 택배 상자(단순 추격) · E111 전단지 알바(오라) · E112 붕어빵 리어카(치프, E104 공 경로 복제).
+import { E111_FLYER_AURA, E112_CART, VILLAGE_TYPE_CODES, isVillageTypeCode } from './villageZombieContent.js'
 import { advanceExpansionSnapshot, emitExpansionHazardSnapshot, expansionAttackContains, expansionAttackSnapshots, expansionChannelFree } from './expansionAttackRuntime.js'
 import { EXPANSION_PLAYER_RADIUS, buildExpansionSafetyGeometry, certifyExpansionEscape, novel2NearSafetyObstacles } from './expansionAttackSafety.js'
 import { isStageObjectSightBlocked } from '../components/StageObjects/stageObjectColliders.js'
@@ -81,6 +83,10 @@ export const E100_CODE = CODE.E100
 export const E102_CODE = CODE.E102
 export const E106_CODE = CODE.E106
 export const E01_CODE = 1
+export const E110_CODE = VILLAGE_TYPE_CODES.E110
+export const E111_CODE = VILLAGE_TYPE_CODES.E111
+export const E112_CODE = VILLAGE_TYPE_CODES.E112
+const ROAD_ZOMBIE_CODE = 112
 
 // ── E89 반장 좀비 "차렷! 경례!" ─────────────────────────────────────────────
 export const E89_COMMAND = Object.freeze({
@@ -157,6 +163,29 @@ export function isBallTargetTypeCode(typeCode) {
   if (typeCode === 16 || typeCode === 7 || typeCode === 8 || typeCode === 13 || typeCode === 14) return false
   if (isChiefTypeCode(typeCode)) return false
   return isBuffableTypeCode(typeCode) || typeCode === E103_CODE
+}
+
+// E112 붕어빵 리어카에 맞는 타입 = 공 대상 + Stage 7 밥줄 RDZ(112) + 마을 일반 종(115~119, 치프 E112 제외).
+export function isCartTargetTypeCode(typeCode) {
+  if (isBallTargetTypeCode(typeCode)) return true
+  return typeCode === ROAD_ZOMBIE_CODE || (isVillageTypeCode(typeCode) && !isChiefTypeCode(typeCode))
+}
+
+// E111 전단지 알바 오라를 받는 타입 = 풀 안의 일반 좀비(E111 자신 포함 — 다른 E111 곁이면 받는다). 치프·E08·런 크루·산타는 제외.
+// 마틸다·보스는 풀에 없다.
+export function isFlyerAuraTargetTypeCode(typeCode) {
+  if (!Number.isInteger(typeCode) || typeCode <= 0) return false
+  if (typeCode === 16 || typeCode === 7 || typeCode === 8 || typeCode === 13 || typeCode === 14 || typeCode === 113 || typeCode === 114) return false
+  if (isChiefTypeCode(typeCode)) return false
+  return isBuffableTypeCode(typeCode) || typeCode === E103_CODE || typeCode === ROAD_ZOMBIE_CODE || isVillageTypeCode(typeCode)
+}
+
+// 공 경로 파라미터: E104 공 / E112 리어카(lib/villageZombieContent.js — 같은 키).
+function ballParamsFor(typeCode) {
+  return typeCode === E112_CODE ? E112_CART : E104_BALL
+}
+function isBallOwnerCode(typeCode) {
+  return typeCode === E104_CODE || typeCode === E112_CODE
 }
 
 // ── E105 2인3각 ───────────────────────────────────────────────────────────────
@@ -501,6 +530,8 @@ export class Novel2Runtime {
     this.chiefCenterZ = new Float32Array(capacity)
     // 커피(E103) — 받은 쪽에 기록한다.
     this.buffMs = new Float32Array(capacity)
+    // 전단지 알바(E111) 오라 — 이번 스텝에 오라 안에 있는 슬롯(1). beginStep이 매 스텝 다시 칠한다.
+    this.auraMark = new Uint8Array(capacity)
     // 커피 셔틀 자신의 목표(예고 시작에 고정).
     this.coffeeTarget = new Int16Array(capacity).fill(-1)
     this.coffeeTargetGen = new Int32Array(capacity)
@@ -821,6 +852,29 @@ export class Novel2Runtime {
     this._stepAttacks(pool, context.playerX, context.playerZ, deltaMs, onDamage)
     this._stepBalls(pool, context.playerX, context.playerZ, deltaMs, onDamage)
     this._stepLooseBalls(pool, context.playerX, context.playerZ, deltaMs)
+    this._stepFlyerAura(pool, highest)
+  }
+
+  // E111 전단지 알바: 반경 3u 안 일반 좀비에 오라 표식(이동 +15%, 겹쳐도 한 번). 자기 자신은 받지 않는다.
+  _stepFlyerAura(pool, highest) {
+    this.auraMark.fill(0, 0, Math.min(this.capacity, highest + 2))
+    const r2 = E111_FLYER_AURA.radius * E111_FLYER_AURA.radius
+    for (let flyer = 0; flyer <= highest; flyer += 1) {
+      if (pool.active[flyer] !== 1 || pool.type[flyer] !== E111_CODE) continue
+      const fx = pool.posX[flyer]
+      const fz = pool.posZ[flyer]
+      for (let index = 0; index <= highest; index += 1) {
+        if (index === flyer || pool.active[index] !== 1 || this.auraMark[index] || !isFlyerAuraTargetTypeCode(pool.type[index])) continue
+        const dx = pool.posX[index] - fx
+        const dz = pool.posZ[index] - fz
+        if (dx * dx + dz * dz <= r2) this.auraMark[index] = 1
+      }
+    }
+  }
+
+  /** 전단지 알바 오라 안인가(비주얼·테스트용). */
+  inFlyerAura(index) {
+    return index >= 0 && index < this.capacity && this.auraMark[index] === 1
   }
 
   /** 보상 없이 퇴장시킨다(먹힘·복사본 소멸). 시뮬레이션 런타임이 연결을 넣어 주면 그쪽 퇴장 이벤트 경로를 탄다. */
@@ -1196,7 +1250,9 @@ export class Novel2Runtime {
   }
 
   speedMultiplier(index) {
-    return this.buffMs[index] > 0 ? E103_COFFEE.buffSpeedMul : 1
+    // 커피(×1.35)와 전단지 오라(×1.15)는 겹치지 않는다 — 큰 쪽 하나만.
+    if (this.buffMs[index] > 0) return E103_COFFEE.buffSpeedMul
+    return this.auraMark[index] === 1 ? E111_FLYER_AURA.speedMul : 1
   }
 
   countBuffed(pool) {
@@ -1221,7 +1277,7 @@ export class Novel2Runtime {
     if (type === E95_CODE) return this._stepE95(pool, index, a, out)
     if (type === E98_CODE) return this._stepE98(pool, index, a, out)
     if (type === E101_CODE) return this._stepE101(pool, index, a, out)
-    if (type === E104_CODE) return this._stepE104(pool, index, a, out)
+    if (type === E104_CODE || type === E112_CODE) return this._stepE104(pool, index, a, out)
     if (type === E100_CODE) return this._stepE100(pool, index, a, out)
     if (type === E102_CODE) return this._stepE102(pool, index, a, out)
     if (type === E106_CODE) return this._stepE106(pool, index, a, out)
@@ -2237,8 +2293,7 @@ export class Novel2Runtime {
 
   // ── E104 공굴리기 대장 ─────────────────────────────────────────────────────────
   /** 공이 굴러갈 길이: 대장 → 맵 끝(여백 0.2u, 최대 20u). 장애물(골대)에 막히면 그 앞까지. */
-  _ballLaneLength(ox, oz, dirX, dirZ) {
-    const B = E104_BALL
+  _ballLaneLength(ox, oz, dirX, dirZ, B = E104_BALL) {
     const hx = this.halfX > 0 ? this.halfX : 12
     const hz = this.halfZ > 0 ? this.halfZ : 20
     let edge = Infinity
@@ -2271,12 +2326,13 @@ export class Novel2Runtime {
   }
 
   _startRoll(pool, index, a) {
-    const B = E104_BALL
-    const length = this._ballLaneLength(a.posX, a.posZ, a.nx, a.nz)
+    const cart = pool.type[index] === E112_CODE
+    const B = ballParamsFor(pool.type[index])
+    const length = this._ballLaneLength(a.posX, a.posZ, a.nx, a.nz, B)
     if (!(length >= B.minLength)) return false
     const rollMs = (length - 2 * B.ballRadius) / B.rollSpeed * 1000
     const key = `${BALL_KEY_PREFIX}${index}:${pool.generation[index]}:${++this.seq}`
-    const snapshot = this._buildCertifiedSnapshot(key, 'E104', 'e104_ball', 'line', a.posX, a.posZ, a.nx, a.nz,
+    const snapshot = this._buildCertifiedSnapshot(key, cart ? 'E112' : 'E104', cart ? 'e112_cart' : 'e104_ball', 'line', a.posX, a.posZ, a.nx, a.nz,
       length, B.lineWidth, B.telegraphMs, rollMs, 0, B.damage)
     if (!snapshot) return false
     snapshot.n2OwnerA = index
@@ -2305,7 +2361,7 @@ export class Novel2Runtime {
   }
 
   _stepE104(pool, index, a, out) {
-    const B = E104_BALL
+    const B = ballParamsFor(pool.type[index])
     let state = pool.state[index]
     if (state === N2_STATE_TELEGRAPH) {
       // 겨눔: 제자리, 피해 0. 공 경로(선)는 예고 시작 자리·방향으로 고정 — 대장이 밀려도 공은 그려진 선 위로만 간다.
@@ -2378,7 +2434,6 @@ export class Novel2Runtime {
 
   // 공 진행(머리말). 공 중심은 [r, 길이 − r]만 지난다. 플레이어 피해 = 공 원 안 + 그려진 선 안(1회). 지나가는 일반 좀비는 굴림마다 1회 60.
   _stepBalls(pool, playerX, playerZ, deltaMs, onDamage) {
-    const B = E104_BALL
     for (let i = this.balls.length - 1; i >= 0; i -= 1) {
       const s = this.balls[i]
       const owner = s.n2OwnerA
@@ -2390,6 +2445,7 @@ export class Novel2Runtime {
         if (alive && this.ballKey[owner] === s.key) { this.ballKey[owner] = null; this.ballPhase[owner] = 0 }
         continue
       }
+      const B = ballParamsFor(pool.type[owner])
       s.elapsedMs += deltaMs
       const end = s.windupMs + s.activeMs
       s.phase = s.elapsedMs < s.windupMs ? 'windup' : s.elapsedMs < end ? 'active' : 'recovery'
@@ -2421,14 +2477,15 @@ export class Novel2Runtime {
   }
 
   _ballHitZombies(pool, owner, s, cx, cz) {
-    const B = E104_BALL
+    const B = ballParamsFor(pool.type[owner])
+    const isTarget = pool.type[owner] === E112_CODE ? isCartTargetTypeCode : isBallTargetTypeCode
     if (s.zombieHits >= B.maxZombieHitsPerRoll) return
     const rollId = s.rollId
     const reach = B.ballRadius + B.zombieHitPad
     const reach2 = reach * reach
     const highest = Math.min(pool.highestActive, this.capacity - 1)
     for (let index = 0; index <= highest && s.zombieHits < B.maxZombieHitsPerRoll; index += 1) {
-      if (index === owner || pool.active[index] !== 1 || !isBallTargetTypeCode(pool.type[index])) continue
+      if (index === owner || pool.active[index] !== 1 || !isTarget(pool.type[index])) continue
       if (this.ballHitRoll[index] === rollId && this.ballHitGen[index] === pool.generation[index]) continue
       const dx = pool.posX[index] - cx
       const dz = pool.posZ[index] - cz
@@ -2546,7 +2603,7 @@ export class Novel2Runtime {
   _ballVsZombie(pool, slot, index) {
     if (pool.active[index] !== 1) return false
     const type = pool.type[index]
-    if (type === E104_CODE) return false // 대장은 공을 밀지 않는다(주우러 가는 공이 도망가지 않게)
+    if (type === E104_CODE || type === E112_CODE) return false // 대장(스7 리어카 치프 포함)은 공을 밀지 않는다(주우러 가는 공이 도망가지 않게)
     const W = this.looseBalls
     const L = LOOSE_BALL
     const zx = pool.posX[index]
@@ -2574,17 +2631,17 @@ export class Novel2Runtime {
 
   /** 소품 배율 훅 'ballHeld'(MiniZombieLayer): 공을 들고 있거나 겨누는 동안 1, 굴러가거나 바닥에 있으면 0(숨김). */
   ballHeldScale(pool, index) {
-    if (index < 0 || index >= this.capacity || pool.type[index] !== E104_CODE || this.slotGen[index] !== pool.generation[index]) return 1
+    if (index < 0 || index >= this.capacity || !isBallOwnerCode(pool.type[index]) || this.slotGen[index] !== pool.generation[index]) return 1
     return this.ballPhase[index] <= 1 ? 1 : 0
   }
 
   /** 공 상태(비주얼용): phase 0 듦 · 1 겨눔 · 2 구름 · 3 바닥. x·z = 공 중심(구름·바닥일 때 의미가 있다), radius = 0.9u. */
   ballStateInto(pool, index, out) {
-    const valid = index >= 0 && index < this.capacity && pool.type[index] === E104_CODE && this.slotGen[index] === pool.generation[index]
+    const valid = index >= 0 && index < this.capacity && isBallOwnerCode(pool.type[index]) && this.slotGen[index] === pool.generation[index]
     out.phase = valid ? this.ballPhase[index] : 0
     out.x = valid ? this.ballX[index] : 0
     out.z = valid ? this.ballZ[index] : 0
-    out.radius = E104_BALL.ballRadius
+    out.radius = valid ? ballParamsFor(pool.type[index]).ballRadius : E104_BALL.ballRadius
     return out
   }
 

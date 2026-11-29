@@ -13,6 +13,7 @@ import { MiniBossModel, MINI_BOSS_FACE_PLANE } from './MiniBossMesh.jsx'
 import { buildMiniBoss } from '../lib/miniBossGeometry.js'
 import { B05_CHANT_STRIKE, MINI_BOSS_POSES, MINI_BOSS_TYPES, MINI_BOSS_VISUALS, getMiniBossVisual } from '../lib/miniBossRoster.js'
 import MINI_BOSS_PROPS from '../lib/miniBossProps.data.js'
+import { VILLAGE_BOSS_PROPS } from '../lib/villageBossProps.js'
 import { MINI_BODY_IDS, MINI_PALETTE_SLOT_INDEX, miniPaletteKeyAt } from '../lib/miniZombieRoster.js'
 import { readMiniZombieScene } from '../lib/miniZombieGeometry.js'
 import { createOutlineGeometry } from '../lib/projectileZombieShotGeometry.js'
@@ -62,7 +63,8 @@ afterEach(async () => {
 
 describe('Mini boss data (B10 male-a, B05 male-d)', () => {
   it('uses bodies and palette slots that are already baked into mini_zombies_kenney.glb (no rebake)', () => {
-    expect(MINI_BOSS_TYPES).toEqual(['B10', 'B05'])
+    // 2026-11-29 B11(Stage 7 학원 원장, levelmini 임시 몸 — male-d + 코드 상자 소품 lib/villageBossProps.js)이 끝에 붙었다.
+    expect(MINI_BOSS_TYPES).toEqual(['B10', 'B05', 'B11'])
     expect(MINI_BOSS_VISUALS.B10.body).toBe('male-a')
     expect(MINI_BOSS_VISUALS.B05.body).toBe('male-d')
     const slots = new Set()
@@ -73,7 +75,9 @@ describe('Mini boss data (B10 male-a, B05 male-d)', () => {
       Object.values(v.partRecolor).forEach((m) => Object.values(m).forEach((s) => slots.add(s)))
       v.splits.forEach((s) => { slots.add(s.then); slots.add(s.otherwise) })
     }
-    for (const type of MINI_BOSS_TYPES) for (const p of [...MINI_BOSS_PROPS[type].props, ...MINI_BOSS_PROPS[type].stunProps]) slots.add(p.slot)
+    // B11 소품은 코드 상자(lib/villageBossProps.js) — 같은 모양·같은 슬롯 규칙.
+    const propsOf = (type) => MINI_BOSS_PROPS[type] ?? VILLAGE_BOSS_PROPS[type]
+    for (const type of MINI_BOSS_TYPES) for (const p of [...propsOf(type).props, ...propsOf(type).stunProps]) slots.add(p.slot)
     for (const slot of slots) expect(MINI_PALETTE_SLOT_INDEX[slot], slot).toBeTypeOf('number')
   })
 

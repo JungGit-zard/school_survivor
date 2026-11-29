@@ -50,3 +50,4 @@ ending.part1.003	Escape from Zombie School: Part 1 complete. But school isn't ov
 ending.stage3.nikuo.001	Get on if you want.
 ending.stage3.nikuo.002	W-who are you? Wait… is that a Sltera?!
 ending.stage3.nikuo.fail.001	Nikuo's driving was a total mess, but somehow we made it to the cafeteria that day.
+transition.stage7.nikuo.001	Get on if you want.

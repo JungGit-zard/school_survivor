@@ -21,6 +21,7 @@ import { getToonGradient } from '../lib/toon.js'
 import { getMiniZombieAssets } from '../lib/miniZombieGeometry.js'
 import { createOutlineGeometry } from '../lib/projectileZombieShotGeometry.js'
 import { E104_BALL_VISUAL, rollingBallInto } from '../lib/novelZombie2Wave3Visuals.js'
+import { E112_CODE } from '../lib/novelZombie2Behavior.js'
 import { rollQuaternionInto } from '../lib/looseBallPhysics.js'
 import { SPAWN_REVEAL_MS } from './PooledEnemyVisuals.js'
 
@@ -113,7 +114,8 @@ export function syncRollingBalls(mesh, pool, runtime, state, dt = 1 / 60, clockS
   if (pool) {
     const max = Math.min(state.generation.length - 1, Number.isInteger(pool.highestActive) ? pool.highestActive : state.generation.length - 1)
     for (let i = 0; i <= max && count < mesh.instanceMatrix.count; i += 1) {
-      if (pool.active[i] !== 1 || pool.type[i] !== V.type) continue
+      // Stage 7 E112 붕어빵 리어카(2026-11-29 임시): 밀려 구르는 리어카도 같은 공 모양으로 그린다(rollingBallInto가 구름 단계만 낸다).
+      if (pool.active[i] !== 1 || (pool.type[i] !== V.type && pool.type[i] !== E112_CODE)) continue
       if (!(pool.spawnTimer[i] >= SPAWN_REVEAL_MS)) continue
       if (!rollingBallInto(ball, pool, i, runtime, clockSec)) continue
       if (ball.phase === 3 && runtime?.novel2?.looseBalls) continue // 바닥의 공은 아래 물리 공 세계에서 그린다

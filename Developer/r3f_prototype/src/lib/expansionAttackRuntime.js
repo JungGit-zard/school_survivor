@@ -14,6 +14,21 @@ export function expansionNormalEnemy(type) { return EXPANSION_ENEMIES[type]??NOV
 export function cancelExpansionAttack(state) {
  if(!state)return
  expansionAttackSnapshots.delete(state.key); state.snapshot=null; state.cancelled=true
+ if(state.mirror){expansionAttackSnapshots.delete(state.mirror.key);state.mirror=null}
+}
+// R5(2026-11-29 Stage 7 B11 '전단지 폭풍' 격노): phase2MirrorSector 패턴은 격노 중 같은 부채꼴을 반대쪽(180°)에도 하나 더 낸다.
+// 따로 키를 가진 스냅샷이라 텔레그래프 레이어(ExpansionHazardLayer)가 그대로 그리고, 진행·판정은 주 스냅샷과 같은 프레임에 한다.
+// 안전 인증에 실패하면 거울 부채꼴만 빠진다(주 공격은 그대로).
+function buildMirrorSnapshot(state,s,p,context,a) {
+ const dir=[-s.directionXZ[0],-s.directionXZ[1]]
+ const o=s.originXZ
+ const key=`${state.key}:mirror`
+ const m={...s,key,attackId:`${s.attackId}:mirror`,sourceEntityId:key,directionXZ:dir,yaw:Math.atan2(dir[0],dir[1]),
+  targetXZ:[o[0]*2-s.targetXZ[0],o[1]*2-s.targetXZ[1]],elapsedMs:0,phase:'windup',hit:false,mirrorOf:state.key}
+ // 탈출 인증은 주 부채꼴을 빼고 한다(주 부채꼴은 이미 인증됐고 거울은 보스 등 뒤 — 플레이어가 주 부채꼴 안에 서 있어도 거울은 막지 않는다).
+ const others=[];for(const snap of expansionAttackSnapshots.values())if(snap!==s)others.push(snap)
+ buildSnapshotSafety(m,p,context,a,others)
+ return m.safetyPolygons.length && m.escapeChannel ? m : null
 }
 export function createExpansionAttackState(type,key,gameKey=0) {
  return {type,key,gameKey,ageMs:0,nextMs:2500,nextSafetyMs:0,safetyAttempts:0,patternIndex:0,snapshot:null,cancelled:false,enraged:false,enrageRemainingMs:0,hit:false,velocityX:0,velocityZ:0,moveRemaining:0,result:{damage:0,velocityX:0,velocityZ:0,stop:false,noContact:false}}
@@ -104,7 +119,7 @@ export function stepExpansionAttack(state,a) {
     state.nextSafetyMs=state.ageMs+EXPANSION_SAFETY_LIMITS.retryMs;return out
    }
   }
-  const p=boss?boss.patterns[state.patternIndex%2]:normalPattern(enemy)
+  const p=boss?boss.patterns[state.patternIndex%boss.patterns.length]:normalPattern(enemy)
   s=buildSnapshot(state,p,a)
   // R2: 격노(2페이즈) 보스 고리는 같은 스냅샷에 바깥 고리를 더한다(B05 훈화 고리 +2.4u).
   if(boss && state.enraged && p.phase2ExtraRingOffsetsUnits) s.extraRingOffsetsUnits=p.phase2ExtraRingOffsetsUnits
@@ -117,6 +132,11 @@ export function stepExpansionAttack(state,a) {
   if(!s.safetyPolygons.length || !s.escapeChannel)return out
   state.patternIndex++;state.snapshot=s;state.hit=false
   expansionAttackSnapshots.set(state.key,s)
+  if(state.mirror){expansionAttackSnapshots.delete(state.mirror.key);state.mirror=null}
+  if(boss && state.enraged && p.phase2MirrorSector){
+   const m=buildMirrorSnapshot(state,s,p,context,a)
+   if(m){state.mirror=m;expansionAttackSnapshots.set(m.key,m)}
+  }
   // 일반 확장 적(E20 국민체조·E21 계주 등) 특수행동 예고음. 보스 패턴은 Enemy.jsx가 따로 낸다.
   if(enemy && !boss) cueExpansionBehaviorSfx(enemy.behaviorId,'windup',a.x,a.z,a.playerX,a.playerZ)
   state.nextMs=state.ageMs+(boss?(state.enraged?p.phase2CooldownMs:p.cooldownMs):p.cooldownMs)
@@ -124,7 +144,8 @@ export function stepExpansionAttack(state,a) {
  }
  const total=snapshotTotalMs(s)
  const prevPhase=s.phase
- const damage=advanceSnapshotPhase(s,a)
+ let damage=advanceSnapshotPhase(s,a)
+ if(state.mirror){const md=advanceSnapshotPhase(state.mirror,a);if(md>damage)damage=md}
  if(enemy && !boss && prevPhase==='windup' && s.phase!=='windup') cueExpansionBehaviorSfx(enemy.behaviorId,'active',a.x,a.z,a.playerX,a.playerZ)
  if(damage>0){out.damage=damage;state.hit=true}
  const behavior=enemy?.behaviorId
@@ -138,7 +159,10 @@ export function stepExpansionAttack(state,a) {
   }
  }
  out.stop=s.phase!=='recovery'
- if(s.elapsedMs>=total){expansionAttackSnapshots.delete(state.key);state.snapshot=null}
+ if(s.elapsedMs>=total){
+  expansionAttackSnapshots.delete(state.key);state.snapshot=null
+  if(state.mirror){expansionAttackSnapshots.delete(state.mirror.key);state.mirror=null}
+ }
  return out
 }
 export function stepExpansionPooledAttack(pool,index,a) {

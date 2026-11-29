@@ -27,7 +27,10 @@ import { markInstanceUpload } from '../lib/templateInstanceLayer.js'
 import { getBurstEventsForStage } from '../lib/burstEvents.js'
 import { useGameStore } from '../store/useGameStore.js'
 import { NOVEL2_FIRST_TYPE_CODE, NOVEL2_LAST_TYPE_CODE, NOVEL2_ROWS, novel2IdFromCode } from '../lib/novelZombie2Content.js'
-import { MINI_MODEL_HEIGHT, MINI_ZOMBIE_VISUALS, miniBodyWorldScale, miniDefaultVariantIndex } from '../lib/miniZombieRoster.js'
+import { MINI_MODEL_HEIGHT, MINI_ZOMBIE_VISUALS as NOVEL2_MINI_VISUALS, miniBodyWorldScale, miniDefaultVariantIndex } from '../lib/miniZombieRoster.js'
+// Stage 7 마을 좀비 E107~E112 임시 몸(2026-11-29, lib/villageZombieVisuals.js). 2차 표와 합쳐 같은 경로로 그린다.
+import { VILLAGE_MINI_VISUALS } from '../lib/villageZombieVisuals.js'
+import { VILLAGE_LAST_TYPE_CODE, VILLAGE_ROWS, VILLAGE_TYPE_CODES } from '../lib/villageZombieContent.js'
 import { getMiniZombieAssets } from '../lib/miniZombieGeometry.js'
 import { MINI_POSE_BOB, MINI_POSE_LIFT, MINI_POSE_OFFSET, MINI_POSE_PROP_LIFT, MINI_POSE_PROP_SPIN, MINI_POSE_ROOT_ROLL, MINI_POSE_ROOT_YAW, createMiniPose, fillMiniZombiePose } from '../lib/miniZombiePose.js'
 import { createMiniBodyTransform, createMochiDrawMemory, miniBodyTransformInto, miniInstanceTintInto, miniPoseStyleFor, novel2ReducedMotion } from '../lib/novelZombie2Wave3Visuals.js'
@@ -47,12 +50,14 @@ const CHIEF_CAPACITY = 8
 const WARM_FRAMES = 2
 const NO_OFFSET = Object.freeze([0, 0, 0])
 
-// typeCode → visualId(행 표가 정본: NOVEL2_ROWS[id].visualId). Kenney 몸이 없는 visualId는 0으로 둔다.
-const VISUAL_BY_CODE = new Array(NOVEL2_LAST_TYPE_CODE + 1).fill(null)
+const MINI_ZOMBIE_VISUALS = Object.freeze({ ...NOVEL2_MINI_VISUALS, ...VILLAGE_MINI_VISUALS })
+// typeCode → visualId(행 표가 정본: NOVEL2_ROWS[id].visualId · VILLAGE_ROWS[id].visualId). Kenney 몸이 없는 visualId는 0으로 둔다.
+const VISUAL_BY_CODE = new Array(Math.max(NOVEL2_LAST_TYPE_CODE, VILLAGE_LAST_TYPE_CODE) + 1).fill(null)
 for (let code = NOVEL2_FIRST_TYPE_CODE; code <= NOVEL2_LAST_TYPE_CODE; code += 1) {
   const visualId = NOVEL2_ROWS[novel2IdFromCode(code)]?.visualId
   if (MINI_ZOMBIE_VISUALS[visualId]) VISUAL_BY_CODE[code] = visualId
 }
+for (const row of Object.values(VILLAGE_ROWS)) if (MINI_ZOMBIE_VISUALS[row.visualId]) VISUAL_BY_CODE[VILLAGE_TYPE_CODES[row.id]] = row.visualId
 export function miniZombieVisualIdForCode(typeCode) { return VISUAL_BY_CODE[typeCode] ?? null }
 
 // 스테이지가 낼 수 있는 2차 좀비 몸 [visualId, 몸 번호] 목록 — 프레임 루프 밖에서 미리 만들 대상(하드코딩 없음).
@@ -62,8 +67,9 @@ const stageVariantCache = new Map()
 export function miniZombieStageVariants(stageId) {
   if (stageVariantCache.has(stageId)) return stageVariantCache.get(stageId)
   const visualIds = new Set()
-  const addId = (id) => { const visualId = NOVEL2_ROWS[id]?.visualId; if (MINI_ZOMBIE_VISUALS[visualId]) visualIds.add(visualId) }
+  const addId = (id) => { const visualId = NOVEL2_ROWS[id]?.visualId ?? VILLAGE_ROWS[id]?.visualId; if (MINI_ZOMBIE_VISUALS[visualId]) visualIds.add(visualId) }
   for (const row of Object.values(NOVEL2_ROWS)) if (row.stageId === stageId) addId(row.id)
+  for (const row of Object.values(VILLAGE_ROWS)) if (row.stageId === stageId) addId(row.id)
   for (const evt of getBurstEventsForStage(stageId) ?? []) {
     if (evt?.type) addId(evt.type)
     for (const type of evt?.mixedTypes ?? []) addId(type)

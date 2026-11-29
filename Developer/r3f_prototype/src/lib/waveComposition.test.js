@@ -26,9 +26,11 @@ function spawn(state, hostType, sec) {
 const hpOfEntry = (entry) => entry.statOverride?.hp ?? ENEMY_STATS[entry.type].hp
 
 describe('웨이브 표준 표 (2026-11-21 Terry: 밥줄 1종 70% + 특수 2~3종)', () => {
-  it('스테이지 1~6만 표가 있고 7~10은 옛 순환 그대로', () => {
+  // 2026-11-29: 스테이지 7(학교 앞 마을)도 표를 받았다. 8~10은 옛 순환 그대로.
+  it('스테이지 1~7만 표가 있고 8~10은 옛 순환 그대로', () => {
     for (const id of STAGES) expect(hasWaveStandard(id), id).toBe(true)
-    for (const id of ['stage7', 'stage8', 'stage9', 'stage10']) expect(hasWaveStandard(id), id).toBe(false)
+    expect(hasWaveStandard('stage7')).toBe(true)
+    for (const id of ['stage8', 'stage9', 'stage10']) expect(hasWaveStandard(id), id).toBe(false)
   })
 
   it('스테이지마다 웨이브 10칸, 특수 3종 이하·역할 중복 없음', () => {

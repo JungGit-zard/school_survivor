@@ -29,9 +29,9 @@ afterEach(clearExpansionAttacks)
 const args=(deltaMs=2500)=>({deltaMs,playing:true,alive:true,gameKey:1,x:0,z:0,playerX:0,playerZ:.5,hpRatio:1})
 describe('expansion real integrations',()=>{
  // 2026-11-08: stage6(운동장)은 경계 12×20(2026-11-18 축소 → 8.5×14), 줄(assembly_row)·트랙(track_lanes) 포메이션, 보스 앵커(조회대 앞 (0,−17)),
- // 일반 적 190마리를 쓴다. 링 거리(8.5u) 규칙은 포메이션 없는 행에만 적용한다. stage7~10은 기존 그대로.
+ // 일반 적 190마리를 쓴다. 링 거리(8.5u) 규칙은 포메이션 없는 행에만 적용한다. stage7(2026-11-29 학교 앞 마을)은 18.72×32u·가게 문 앞 기습(shop_doors, 3u). 8~10은 기존 그대로.
  it.each(Object.values(EXPANSION_STAGES))('$id safe scheduled events reach actual pool and special boss route without fallback',stage=>{
-  const cache={id:stage.id,bounds:stage.id==='stage6'?getStageBounds('stage6'):{halfX:7.5,halfZ:19.2},obstacles:getStageObjectSightObstacles(stage.id)}
+  const cache={id:stage.id,bounds:stage.id==='stage6'||stage.id==='stage7'?getStageBounds(stage.id):{halfX:7.5,halfZ:19.2},obstacles:getStageObjectSightObstacles(stage.id)}
   const expectedNormal=stage.events.filter(e=>!e.type.startsWith('B')).reduce((n,e)=>n+e.count,0)
   let pool=createEnemyEntityPool();const random=randomSeed();let bossCount=0,normal=0,coin=0
   const saved=playerPos.clone();playerPos.set(0,0,0)
@@ -40,7 +40,7 @@ describe('expansion real integrations',()=>{
    if(pool.activeCount>130){expect(pool.validateInvariants()).toBe(true);pool=createEnemyEntityPool()}
    const batch=buildExpansionBurstBatch(cache,evt,{pooledActive:0,specialActive:0,pooledQueued:0},random)
    expect(batch.length).toBeGreaterThan(0)
-   const minDistance=row=>row.type.startsWith('B')?5.999:evt.formation==='assembly_row'?3:evt.formation==='track_lanes'?4:8.499
+   const minDistance=row=>row.type.startsWith('B')?5.999:evt.formation==='assembly_row'?3:evt.formation==='track_lanes'?4:evt.formation==='shop_doors'?3:8.499
    for(const row of batch){expect(row.pos.every(Number.isFinite)).toBe(true);expect(Math.hypot(row.pos[0],row.pos[2])).toBeGreaterThanOrEqual(minDistance(row))
     if(row.type.startsWith('B')){bossCount++;continue}
     expect(pool.spawn({type:row.type,hp:row.statOverride?.hp??ENEMY_STATS[row.type].hp,maxHp:row.statOverride?.hp??ENEMY_STATS[row.type].hp,x:row.pos[0],z:row.pos[2],spawnTimer:300})).toBeTruthy()
@@ -55,7 +55,8 @@ describe('expansion real integrations',()=>{
  // stage6 운동장은 solid가 축구 골대 2개뿐인 개방지다(중앙 안전지대 규칙 없음, 스펙 Part C C-3-4). stage7~10은 4개·중앙 비움 그대로.
  it('keeps actual physical/sight blockers on every new map (4 + clear centre for 7-10, 2 goals for the stage6 schoolyard)',()=>{
   for(const stage of Object.values(EXPANSION_STAGES)){
-   const count=stage.id==='stage6'?2:4
+   // 2026-11-29 stage7 학교 앞 마을: 작은 덩어리 7개(가로수 화단 2·뽑기 기계 2·벤치·미끄럼틀·파라솔 테이블), 가운데 2u 이상 비움.
+   const count=stage.id==='stage6'?2:stage.id==='stage7'?7:4
    // stage6은 퀘스트 의뢰 학생 2명(비 solid)이 배치에 더해진다(2026-11-13). solid·시야 장애물 수는 골대 2개 그대로.
    const placements=getStageObjectPlacements(stage.id).filter(p=>p.type==='expansionObstacle');expect(placements).toHaveLength(count)
    expect(getStageObjectColliders(stage.id)).toHaveLength(count);expect(getStageObjectSightObstacles(stage.id)).toHaveLength(count)

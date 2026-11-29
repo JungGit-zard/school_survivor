@@ -13,6 +13,7 @@ import {
   ENEMY_EVENT_ERROR, ENEMY_SIZE_MULTIPLIER, createEnemySimulationRuntime,
 } from './enemySimulation.js'
 import { ROAD_ZOMBIE_COLORS, ROAD_ZOMBIE_PALETTE, ROAD_ZOMBIE_STATS, ROAD_ZOMBIE_TYPE, ROAD_ZOMBIE_TYPE_CODE } from './roadZombieRoster.js'
+import { getBurstEventsForStage } from './burstEvents.js'
 import { ZOMBIE_BASE_LOOKS, ZOMBIE_LOOKS, accessoryBoxes, zombieLookCount } from './zombieLooks.js'
 import { isKnownZombieType } from './zombieEncyclopedia.js'
 
@@ -25,7 +26,8 @@ describe('RDZ road zombie registration', () => {
     expect(ROAD_ZOMBIE_TYPE_CODE).toBe(112)
     expect(ENEMY_TYPE_NAMES[112]).toBe('RDZ')
     // 2026-11-24: 113·114 = 크리스마스 산타 XSG·XSL이 RDZ 뒤에 붙었다(lib/santaEvent.js). RDZ 자리는 그대로다.
-    expect(ENEMY_TYPE_NAMES.length).toBe(115)
+    // 2026-11-29: 115~120 = Stage 7 마을 좀비 E107~E112, 121 = B11(lib/villageZombieContent.js)이 그 뒤에 붙었다.
+    expect(ENEMY_TYPE_NAMES.length).toBe(122)
     expect(enemyTypeFromCode(112)).toBe('RDZ')
     // the novel2 set before it is untouched
     expect(ENEMY_TYPE_NAMES[111]).toBe('E106')
@@ -62,11 +64,18 @@ describe('RDZ road zombie registration', () => {
     expect(pool.posX[index]).toBeLessThan(4) // walked toward the player
   })
 
-  it('is not placed in any stage wave, burst or roster (Terry decides placement)', () => {
+  // 2026-11-29 Terry "스테이지7 만들기 시작해": RDZ는 Stage 7 학교 앞 마을의 밥줄이 됐다(기획 §3). 스테이지 1~6 웨이브·버스트에는
+  // 여전히 없고, 이름을 쓰는 파일은 아래 목록(스테이지 7 데이터·웨이브 표 포함)뿐이다.
+  it('is placed only in Stage 7 (village fodder) — never in stage 1-6 waves, bursts or rosters', () => {
+    for (const id of ['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6']) {
+      expect(getBurstEventsForStage(id).some((evt) => evt.type === 'RDZ'), id).toBe(false)
+    }
+    expect(getBurstEventsForStage('stage7').some((evt) => evt.type === 'RDZ')).toBe(true)
     const root = join(__dirname, '..')
     const allowed = new Set([
       'lib/roadZombieRoster.js', 'lib/enemyEntityPool.js', 'lib/enemySimulation.js', 'lib/zombieLooks.js',
       'components/Enemy.jsx', 'components/Enemies.jsx', 'components/ZombieMesh.jsx', 'components/ZombieInstanceLayer.jsx',
+      'lib/expansionContent.js', 'lib/waveStandard.js', 'lib/villageZombieContent.js',
     ])
     const hits = []
     const walk = (dir) => {
@@ -105,23 +114,27 @@ describe('RDZ road zombie look (cheap instanced path)', () => {
     expect(ZOMBIE_PALETTE.RDZ).toEqual({ body: 0x2c3a66, skin: 0x7fae5a, eye: 0xd8353a, bottom: 0x2a2a36 })
   })
 
-  it('has a base look plus five uniform/skin variants, all wearing hair cap, mouth, collar + tie (≤ 8 boxes)', () => {
-    expect(zombieLookCount('RDZ')).toBe(6)
-    expect(LOOK_COUNT_BY_CODE[112]).toBe(6)
+  // 2026-11-29: Stage 7 밥줄이 되며 6벌 → 16벌(MAX_ZOMBIE_LOOKS). 새 10벌은 레이서 실루엣 위에 하굣길 소품 하나씩.
+  it('has a base look plus fifteen variants, all wearing hair cap, mouth, collar + tie first (≤ 8 boxes)', () => {
+    expect(zombieLookCount('RDZ')).toBe(16)
+    expect(LOOK_COUNT_BY_CODE[112]).toBe(16)
     expect(ZOMBIE_LOOKS.RDZ[0]).toEqual({})
     const looks = [ZOMBIE_BASE_LOOKS.RDZ, ...ZOMBIE_LOOKS.RDZ.slice(1)]
     const uniforms = new Set(looks.map((look) => look.shirt))
     expect([...uniforms].sort()).toEqual([...ROAD_ZOMBIE_COLORS.uniforms].sort())
     const frames = { head: { hx: 0.26, hy: 0.24, hz: 0.23 }, body: { bx: 0.28, by: 0.29, bz: 0.2 } }
     for (const look of looks) {
-      expect(look.acc.map((item) => item.kind)).toEqual(['roadHair', 'roadMouth', 'roadCollar'])
+      expect(look.acc.slice(0, 3).map((item) => item.kind)).toEqual(['roadHair', 'roadMouth', 'roadCollar'])
+      expect(look.acc.length).toBeLessThanOrEqual(4)
       expect(ROAD_ZOMBIE_COLORS.skins).toContain(look.skin)
       expect(look.pants).toBe(ROAD_ZOMBIE_COLORS.pants)
       const boxes = look.acc.flatMap((item) => accessoryBoxes(item.kind, frames))
       expect(boxes.length).toBeLessThanOrEqual(8)
       // mouth sits under the eyes on the face front; collar/tie on the torso front
       expect(boxes.some((box) => box.frame === 'head' && box.pos[1] < 0 && box.pos[2] > 0.23)).toBe(true)
-      expect(boxes.filter((box) => box.frame === 'body' && box.pos[2] > 0.2).length).toBe(2)
+      // 칼라 + 넥타이 2개는 늘 있다(목도리·가방 소품이 몸 앞에 상자를 더할 수 있다).
+      const collarTie = look.acc.find((item) => item.kind === 'roadCollar')
+      expect(accessoryBoxes(collarTie.kind, frames).filter((box) => box.frame === 'body' && box.pos[2] > 0.2).length).toBe(2)
     }
   })
 })

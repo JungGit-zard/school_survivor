@@ -481,7 +481,9 @@ describe('stage3 체육교사 B03 단일 보스 + 형태 버스트 런타임 복
 
 describe('보스 타입 단일 소스(isBossType) + B04 배선', () => {
   it('BOSS_BURST_TYPES는 B01~B04를 포함하고 isBossType이 판별한다', () => {
-    expect(BOSS_BURST_TYPES).toEqual(['B01','B02','B03','B04','B05','B06','B07','B08','B09','B10'])
+    // 2026-11-29: B11(Stage 7 학원 원장)은 확장 DATA.bosses 끝 행이라 B09 뒤, B10 앞에 온다.
+    expect(BOSS_BURST_TYPES).toEqual(['B01','B02','B03','B04','B05','B06','B07','B08','B09','B11','B10'])
+    expect(isBossType('B11')).toBe(true)
     expect(isBossType('B10')).toBe(true)
     expect(isBossType('B04')).toBe(true)
     expect(isBossType('B01')).toBe(true)

@@ -69,7 +69,7 @@ export function getSchoolyardOutlineMaterial() {
  return _propOutlineMat
 }
 
-function createPropBuilder() {
+export function createPropBuilder() {
  const solids = [], hulls = []
  const orient = (r, axis) => axis ? _q.setFromUnitVectors(_up, _dir.fromArray(axis).normalize()) : _q.setFromEuler(_e.set(r[0], r[1], r[2]))
  const place = (geo, p, r, axis) => {

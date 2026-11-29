@@ -20,6 +20,7 @@ import { BLOCKY_ZOMBIE_TYPE_NAME_SLOTS, isBlockyZombieTypeCode } from '../lib/bl
 import { copyPaperHex, eatenVisualInto, isNovel2Copy, novel2BarLiftWorld } from '../lib/novelZombie2Wave3Visuals.js'
 import { ZOMBIE_BASE_LOOKS, ZOMBIE_LOOKS, ZOMBIE_LOOK_EXCLUDED } from '../lib/zombieLooks.js'
 import { ROAD_ZOMBIE_TYPE, ROAD_ZOMBIE_TYPE_CODE } from '../lib/roadZombieRoster.js'
+import { VILLAGE_TYPE_CODES, VILLAGE_TYPE_IDS } from '../lib/villageZombieContent.js'
 import { beginLookAccessories, createLookAccessoryMeshes, disposeLookAccessoryMeshes, endLookAccessories, getLookAccessoryPlan, writeLookAccessories } from './zombieLookAccessories.js'
 import { createInstancedProceduralFaceMaterial } from './ProceduralFaceTestZombie.jsx'
 import { enemyTypeToCode } from '../lib/enemyEntityPool.js'
@@ -71,6 +72,10 @@ const TYPE_NAMES = ['', 'E01', 'E02', 'E03', 'E04', 'E05', 'E06', 'RZL', 'RZC', 
   // 112 = RDZ 도로 좀비(lib/roadZombieRoster.js): E01과 같은 STANDARD 슬롯(같은 InstancedMesh — 추가 드로콜 0).
   // 레이서 디테일(머리 캡·입·칼라+넥타이)은 룩 소품(공용 소품 메시 한 쌍)이 그린다 — 룩 0도 ZOMBIE_BASE_LOOKS.RDZ.
   .concat([ROAD_ZOMBIE_TYPE])
+// 115~120 = Stage 7 마을 좀비 E107~E112(2026-11-29, lib/villageZombieContent.js). 몸통은 MiniZombieLayer(임시 몸 lib/villageZombieVisuals.js),
+// 여기서는 2차 좀비처럼 파트 0개로 그림자·체력바·스폰 연기만. 113·114(산타)는 이 표 밖 그대로 두려고 빈 칸(희소 배열)으로 남긴다 —
+// .map은 빈 칸을 건너뛰어 산타의 팔레트·룩 조회가 예전과 같다(undefined).
+for (const id of VILLAGE_TYPE_IDS) TYPE_NAMES[VILLAGE_TYPE_CODES[id]] = id
 // E07(type 15, 웃는얼굴 좀비)의 몸통은 셰이더 얼굴이라 이 박스 인스턴스 파이프라인에
 // 들어오지 않는다 — ProceduralFaceZombieLayer가 그린다. 여기서는 파트를 0개만 찍어
 // 다른 잡몹과 동일한 그림자·체력바·스폰 연기만 붙인다. 단, 얼굴 레이어 슬롯(16) 밖으로 넘친
@@ -83,6 +88,7 @@ for (let code = 0; code < TYPE_NAMES.length; code += 1) BLOCKY_TYPE[code] = isBl
 // 여기서는 블록 좀비처럼 파트 0개로 그림자·체력바·스폰 연기만 붙인다.
 const MINI_TYPE = new Uint8Array(TYPE_NAMES.length)
 NOVEL2_TYPE_IDS.forEach((_, i) => { MINI_TYPE[NOVEL2_FIRST_TYPE_CODE + i] = 1 })
+for (const id of VILLAGE_TYPE_IDS) MINI_TYPE[VILLAGE_TYPE_CODES[id]] = 1
 // E91 교과서 미믹: 잠든(위장) 동안은 바닥의 진짜 교과서(XpTextbook — 그림자·체력바·연기 없음)와 같아야 한다.
 // 잠듦 판정 = 미믹 포즈가 닫힌 책('normal')을 그리는 바로 그 상태(phase). 물기 예고(warn)·물기(charge)·
 // 깡충 추격(stun)부터는 다른 좀비처럼 그림자·체력바가 붙는다. 남는 단서는 설계된 두 개(15% 크기, 빨간 책장)뿐.

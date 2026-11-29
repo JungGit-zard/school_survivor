@@ -11,6 +11,8 @@ import { clearPendingStartAfterLogin, hasPendingStartAfterLogin } from '../lib/l
 import LobbyBgm from './LobbyBgm.jsx'
 import { loadGameCanvas } from './gameCanvasLoader.js'
 import { sunnyPalette } from '../lib/uiStyle.js'
+import { readQaStage6RideRequest, readQaStageRequest } from '../lib/qaSandbox.js'
+import { setStage6RacerLegDevOverride } from '../lib/slteraRacerBonus.js'
 
 const DARK_GUTTER = '#0a0810'
 // 2026-11-08 타이틀 정리 1단계: 로비는 어두운 칠판 화면이라 여백도 어둡게 둔다(크림 띠 충돌 제거). 크림 여백은 타이틀만.
@@ -44,6 +46,8 @@ const CoinShop = lazy(loadCoinShop)
 const UserRanking = lazy(loadUserRanking)
 const StageRanking = lazy(loadStageRanking)
 const MissionCenter = lazy(loadMissionCenter)
+// DEV 전용 QA 전환 컷(?qaStage=…&qaRide=1). 프로덕션에서는 import.meta.env.DEV가 false라 청크째 빠진다.
+const QaStageTransition = import.meta.env.DEV ? lazy(() => import('./QaStageTransition.jsx')) : null
 
 // 화면 청크는 해시 파일명이라 새 배포가 올라가면 옛 파일이 사라진다. 배포 전에 열어 둔 탭이 그때
 // 처음 미션·상점 등을 열면 옛 청크를 받으려다 index.html(SPA 폴백)을 받아 "이 화면을 불러오지
@@ -131,6 +135,9 @@ export default function ReadyGameApp({
   const phoneFrameRef = useRef(null)
   const stageIntroSeenRef = useRef(new Set())
   const sessionRunOwnersRef = useRef(new Set())
+  // DEV 전용 QA 샌드박스 진입(?qaStage=stage7). 페이지당 한 번만 처리한다.
+  const qaEntryHandledRef = useRef(false)
+  const [qaTransitionStageId, setQaTransitionStageId] = useState(null)
 
   useEffect(() => {
     let stopped = false
@@ -228,11 +235,18 @@ export default function ReadyGameApp({
     }
   }, [])
 
-  const startGame = async (stageId) => {
+  const startGame = async (stageId, { qaSandbox = false } = {}) => {
     // Stage entry must never be blocked by Google/Firebase progress hydration.
     // Guest or failed-cloud sessions run on in-memory default progress; cloud save is optional.
     try {
       const { useGameStore } = await import('../store/useGameStore.js')
+      // QA 샌드박스(DEV 전용): 스토리 인트로·세션 기록 없이 바로 런. 스토어가 DEV·비공개 스테이지를 다시 확인한다.
+      if (qaSandbox === true) {
+        if (useGameStore.getState().resetGame(stageId, { qaSandbox: true }) === false) return
+        setShowGameoverResultImmediately(false)
+        setScreen('game')
+        return
+      }
       // resetGame이 activity를 이번 입장으로 갱신하므로 "이미 봤는지"는 그 전에 읽는다.
       const introOwner = authUser?.uid ?? 'guest'
       // Stage 1은 기존 규칙(계정 기록 또는 이 세션에서 본 적 있으면 생략), Stage 2~6은 스테이지별로
@@ -252,6 +266,35 @@ export default function ReadyGameApp({
     } catch {
       setScreen('game-load-failed')
     }
+  }
+
+  // DEV 전용 URL 진입: ?qaStage=stage7 → 샌드박스 런, ?qaStage=stage7&qaRide=1 → 바이크 전환 컷 → 샌드박스 런.
+  // 로그인 상태가 정해진 뒤(로그인 계정은 진행도 불러오기까지 끝난 뒤)에만 시작한다 — 판 도중 진행도가
+  // 붙으면 reloadPersistentProgress가 플레이어를 다시 만든다. 프로덕션에서는 아무것도 하지 않는다.
+  useEffect(() => {
+    if (!import.meta.env.DEV || qaEntryHandledRef.current || screen === 'auth-return') return
+    const request = readQaStageRequest(window.location.search)
+    if (!request) return
+    const authSettled = ['signedOut', 'unconfigured', 'error'].includes(authStatus)
+      || (authStatus === 'signedIn' && ['ready', 'error'].includes(progressStatus))
+    if (!authSettled) return
+    qaEntryHandledRef.current = true
+    console.info(`[QA sandbox] ${request.stageId}${request.ride ? ' (ride transition)' : ''} — 저장·기록·랭킹·GA4 쓰기 없음`)
+    if (request.ride) setQaTransitionStageId(request.stageId)
+    else void startGame(request.stageId, { qaSandbox: true })
+  }, [authStatus, authUser?.uid, progressStatus, screen])
+
+  // DEV 전용: ?qaStage6Ride=1 → 실제 Stage 6 탈출 뒤 6→7 바이크 레이서 구간(점수 가산 포함)을 켠다.
+  useEffect(() => {
+    if (!import.meta.env.DEV || !readQaStage6RideRequest(window.location.search)) return
+    setStage6RacerLegDevOverride(true)
+    console.info('[QA] Stage 6 → 7 바이크 레이서 구간 켬 (실제 Stage 6 판: 레이서 킬 × 1점 가산)')
+  }, [])
+
+  const finishQaTransition = () => {
+    const stageId = qaTransitionStageId
+    setQaTransitionStageId(null)
+    if (stageId) void startGame(stageId, { qaSandbox: true })
   }
 
   const startFromTitle = () => {
@@ -495,6 +538,14 @@ export default function ReadyGameApp({
 
         {screen === 'game-load-failed' && (
           <ScreenFailure label={t('loading.game')} onBack={() => setScreen('lobby')} />
+        )}
+
+        {QaStageTransition && qaTransitionStageId && (
+          <ErrorBoundary fallback={null}>
+            <Suspense fallback={null}>
+              <QaStageTransition onDone={finishQaTransition} />
+            </Suspense>
+          </ErrorBoundary>
         )}
 
       </div>

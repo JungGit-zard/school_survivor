@@ -10,14 +10,15 @@ describe('expansion live gameplay', () => {
  it('registers exact counts, append-only codes and absolute stats', () => {
   expect(Object.keys(EXPANSION_STAGES)).toHaveLength(5)
   expect(Object.keys(EXPANSION_ENEMIES)).toHaveLength(15)
-  expect(Object.keys(EXPANSION_BOSSES)).toHaveLength(5)
+  // 2026-11-29: B11(Stage 7 학원 원장)이 DATA.bosses 끝에 붙었다 — typeCode는 17~36 자리가 아니라 ENEMY_TYPE_NAMES 끝 121.
+  expect(Object.keys(EXPANSION_BOSSES)).toHaveLength(6)
   Object.values(EXPANSION_ENEMIES).forEach((e,i)=>{
    expect(enemyTypeToCode(e.id)).toBe(17+i)
    expect(ENEMY_RUNTIME_HP[17+i]).toBeCloseTo(e.hp)
    expect(ENEMY_RUNTIME_SPEED[17+i]).toBeCloseTo(e.speedUnitsPerSec)
    expect(getExpansionStats(e.id).hp).toBe(e.hp)
   })
-  Object.values(EXPANSION_BOSSES).forEach((b,i)=>expect(enemyTypeToCode(b.id)).toBe(32+i))
+  Object.values(EXPANSION_BOSSES).forEach((b,i)=>expect(enemyTypeToCode(b.id)).toBe(b.id==='B11'?121:32+i))
  })
  it('chains 5-10 by previous-stage boss proof while the release boundary hides navigation',()=>{
   const nav=(id,next)=>isStageVisible(id)&&isStageVisible(next)?next:null

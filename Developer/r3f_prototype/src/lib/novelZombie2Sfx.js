@@ -4,11 +4,11 @@
 // 풀과 novel2 런타임을 읽기만 하고 아무것도 쓰지 않는다 — 시뮬레이션·행동 라이브러리는 소리를 모른다
 // (헤드리스 프로브·패리티 테스트 결과가 이 모듈과 무관하다). 슬롯마다 직전 상태만 기억하고,
 // 상태가 바뀐 프레임(엣지)에만 낸다. 소리 선택·간격·창 예산·거리 감쇠는 enemyAbilitySfx.js가 소유한다.
-// 스테이지 7~10용 종은 다루지 않는다(이 표의 종은 전부 스테이지 1~6).
+// 스테이지 7~10용 종은 다루지 않는다(이 표의 종은 전부 스테이지 1~6). 예외: 스7 E112 리어카는 E104 소리를 빌린다.
 
 import { MAX_ENEMIES } from './enemyEntityPool.js'
 import {
-  E89_CODE, E90_CODE, E91_CODE, E92_CODE, E95_CODE, E98_CODE, E100_CODE, E101_CODE, E102_CODE, E104_CODE, E106_CODE,
+  E89_CODE, E90_CODE, E91_CODE, E92_CODE, E95_CODE, E98_CODE, E100_CODE, E101_CODE, E102_CODE, E104_CODE, E106_CODE, E112_CODE,
   N2_STATE_ATTACK, N2_STATE_RECOVER, N2_STATE_TELEGRAPH,
 } from './novelZombie2Behavior.js'
 import { cueNovel2AbilitySfx } from './enemyAbilitySfx.js'
@@ -16,6 +16,8 @@ import { cueNovel2AbilitySfx } from './enemyAbilitySfx.js'
 const ID_BY_CODE = new Map([
   [E89_CODE, 'E89'], [E90_CODE, 'E90'], [E91_CODE, 'E91'], [E92_CODE, 'E92'], [E95_CODE, 'E95'], [E98_CODE, 'E98'],
   [E100_CODE, 'E100'], [E101_CODE, 'E101'], [E102_CODE, 'E102'], [E104_CODE, 'E104'], [E106_CODE, 'E106'],
+  // Stage 7 E112 붕어빵 리어카(E104 공 경로 복제): 실제 리어카 소리가 오기 전까지 E104 공 소리를 그대로 빌려 쓴다(soundmini 차례).
+  [E112_CODE, 'E104'],
 ])
 
 // 슬롯별 직전 관측: 세대(-1 = 처음 본다), 상태, 종별 보조값(가방 권수·먹은 수·떡 단계·공 단계).
@@ -36,7 +38,7 @@ function auxOf(type, rt, index, valid) {
   if (type === E90_CODE) return rt.bagBooks[index]
   if (type === E98_CODE) return rt.eatCount[index]
   if (type === E100_CODE) return rt.mochiPhase[index]
-  if (type === E104_CODE) return rt.ballPhase[index]
+  if (type === E104_CODE || type === E112_CODE) return rt.ballPhase[index]
   return 0
 }
 
@@ -87,7 +89,7 @@ export function cueNovel2Transitions(pool, rt, playerX, playerZ) {
           else if (aux === 2) cueNovel2AbilitySfx(id, 'leap', x, z, playerX, playerZ)
           else if (aux === 3) cueNovel2AbilitySfx(id, 'cling', x, z, playerX, playerZ)
         }
-      } else if (type === E104_CODE) {
+      } else if (type === E104_CODE || type === E112_CODE) {
         if (enteredTelegraph) cueNovel2AbilitySfx(id, 'telegraph', x, z, playerX, playerZ)
         if (aux !== prevAux) {
           if (aux === 2) cueNovel2AbilitySfx(id, 'roll', rt.ballX[index], rt.ballZ[index], playerX, playerZ)

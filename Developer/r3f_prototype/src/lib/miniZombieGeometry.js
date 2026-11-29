@@ -55,6 +55,49 @@ export const MINI_CODE_PROPS = Object.freeze({
     codeBox([0.02, -0.03, 0.016], [0.055, -0.018, 0.021], 'teeth'),
     codeBox([-0.03, -0.018, 0.016], [0.03, -0.004, 0.019], 'mochiRose'),
   ], false),
+  // ── Stage 7 마을 좀비 임시 소품(2026-11-29 levelmini — lib/villageZombieVisuals.js, threemini가 다듬는다) ──
+  // E107 킥보드(loose, 원점 = 몸 바닥 가운데, +z = 앞): 검은 발판 · 앞바퀴·뒷바퀴 · 은색 기둥 · 손잡이.
+  v7KickDeck: () => mergeGeometries([
+    codeBox([-0.075, 0.012, -0.2], [0.075, 0.036, 0.24], 'chairBlack'),
+    codeBox([-0.03, 0, 0.2], [0.03, 0.04, 0.27], 'shadowBlack'),
+    codeBox([-0.03, 0, -0.25], [0.03, 0.04, -0.18], 'shadowBlack'),
+    codeBox([-0.013, 0.036, 0.215], [0.013, 0.43, 0.24], 'silver'),
+    codeBox([-0.13, 0.41, 0.21], [0.13, 0.435, 0.245], 'chairBlack'),
+  ], false),
+  // E108 앞치마(가슴 닻, 원점 = 몸통 앞면): 빨간 천.
+  v7Apron: () => codeBox([-0.1, -0.13, 0], [0.1, 0.05, 0.012], 'teamRed'),
+  // E108 떡볶이 그릇(손 닻): 흰 그릇 + 빨간 국물 윗면.
+  v7TteokBowl: () => mergeGeometries([
+    codeBox([-0.055, -0.035, -0.055], [0.055, 0.015, 0.055], 'white'),
+    codeBox([-0.047, 0.015, -0.047], [0.047, 0.026, 0.047], 'armRed'),
+  ], false),
+  // E109 편의점 조끼 줄무늬 + 명찰(가슴 닻).
+  v7ClerkStripe: () => mergeGeometries([
+    codeBox([-0.11, -0.07, 0], [0.11, -0.04, 0.012], 'shirtGreen'),
+    codeBox([0.03, 0.0, 0], [0.08, 0.03, 0.016], 'capYellow'),
+  ], false),
+  // E110 큰 택배 상자(가슴 닻 — 몸 앞에 안는다): 갈색 상자 + 노란 테이프 띠.
+  v7Parcel: () => mergeGeometries([
+    codeBox([-0.14, -0.13, 0], [0.14, 0.11, 0.22], 'bagBrown'),
+    codeBox([-0.145, -0.02, 0.09], [0.145, 0.0, 0.13], 'capYellow'),
+  ], false),
+  // E111 전단지 뭉치(손 닻): 흰 종이 더미 + 맨 위 노란 장.
+  v7FlyerStack: () => mergeGeometries([
+    codeBox([-0.05, -0.02, -0.04], [0.05, 0.03, 0.04], 'pagesWhite'),
+    codeBox([-0.052, 0.03, -0.042], [0.052, 0.038, 0.042], 'capYellow'),
+  ], false),
+  // E112 붕어빵 리어카(loose, 원점 = 몸 바닥 가운데 앞): 나무 몸통 · 바퀴 2 · 기둥 2 · 빨간 지붕 · 붕어빵 3.
+  v7Cart: () => mergeGeometries([
+    codeBox([-0.22, 0.08, 0], [0.22, 0.3, 0.34], 'woodBrown'),
+    codeBox([-0.25, 0, 0.1], [-0.22, 0.12, 0.24], 'shadowBlack'),
+    codeBox([0.22, 0, 0.1], [0.25, 0.12, 0.24], 'shadowBlack'),
+    codeBox([-0.21, 0.3, 0.01], [-0.19, 0.46, 0.03], 'woodBrown'),
+    codeBox([0.19, 0.3, 0.31], [0.21, 0.46, 0.33], 'woodBrown'),
+    codeBox([-0.25, 0.46, -0.02], [0.25, 0.49, 0.36], 'teamRed'),
+    codeBox([-0.15, 0.3, 0.08], [-0.07, 0.33, 0.14], 'bagMustard'),
+    codeBox([-0.04, 0.3, 0.14], [0.04, 0.33, 0.2], 'bagMustard'),
+    codeBox([0.07, 0.3, 0.08], [0.15, 0.33, 0.14], 'bagMustard'),
+  ], false),
 })
 function propSource(raw, name) {
   const fromGlb = raw.props?.[name]
@@ -235,7 +278,8 @@ export function buildMiniVariant(raw, variant, outline) {
     parts.push({ key, parentIsTorso, pivot, geometry: finalGeometry, outlineGeometry: outline ? outline(finalGeometry, MINI_OUTLINE_THICKNESS[key]) : null })
   }
   const loose = (variant.loose ?? []).map((spec) => {
-    const g = raw.props[spec.prop]; if (!g) throw new Error(`mini zombie: prop ${spec.prop} missing`)
+    // GLB 소품 → 없으면 코드 소품(Stage 7 마을 좀비 임시 소품 v7*).
+    const g = propSource(raw, spec.prop); if (!g) throw new Error(`mini zombie: prop ${spec.prop} missing`)
     const geometry = g.clone(); remapUvs(geometry, spec.recolor); remapUvs(geometry, remap)
     if (spec.scale && !spec.worldSize) geometry.scale(spec.scale, spec.scale, spec.scale)
     const flat = flatShade(geometry)

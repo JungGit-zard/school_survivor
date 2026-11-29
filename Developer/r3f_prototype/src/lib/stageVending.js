@@ -42,6 +42,14 @@ export const STAGE_VENDING_PLACEMENTS = Object.freeze({
     interactionRadiusUnits: STAGE_VENDING_INTERACTION_RADIUS_UNITS,
     interactionRadiusBlocks: STAGE_VENDING_INTERACTION_RADIUS_BLOCKS,
   }),
+  // Stage 7 학교 앞 마을(2026-11-29 기획 §6): 편의점 앞 동쪽 벽. 플레이어 최근접점 (7.36, 10)까지 1.19u ≤ 상호작용 반경 2.25u.
+  // 버스정류장 벤치(7, 8.2)·파라솔 테이블(6, 12.5)·편의점 알바 기습 앵커(7, 13.4)와 겹치지 않는다(앵커와 3.4u).
+  stage7: Object.freeze({
+    id: 'vending-stage7', stageId: 'stage7', wallSide: 'east',
+    position: Object.freeze({ x: 8.55, y: 0, z: 10 }),
+    interactionRadiusUnits: STAGE_VENDING_INTERACTION_RADIUS_UNITS,
+    interactionRadiusBlocks: STAGE_VENDING_INTERACTION_RADIUS_BLOCKS,
+  }),
   stage5: Object.freeze({
     id: 'vending-stage5', stageId: 'stage5', wallSide: 'east',
     position: Object.freeze({ x: 8.55, y: 0, z: -10.6 }),

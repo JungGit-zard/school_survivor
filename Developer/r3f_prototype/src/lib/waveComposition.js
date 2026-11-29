@@ -111,10 +111,12 @@ export function getStageWave(stageId, sec) {
 }
 
 // options: hpOf(type) = 그 스테이지 실효 기본 HP, statsOf(type) = ENEMY_STATS 행({hp, scale}), aliveOf(type) = 지금 살아 있는 수.
+// classHpOf(type)(선택, 2026-11-29 Stage 7): 급 판정에 쓸 HP. 없으면 statsOf(type).hp(스테이지 1~6 그대로). 절대 HP 종이 섞인 스테이지에서
+// 실효 HP ÷ 기존 종 배율('기본 단위' HP)을 넘겨 기존 종과 같은 잣대로 잰다(Enemies.jsx stageClassHpOf).
 export function createWaveComposer(stageId, options = {}) {
   const waves = WAVE_STANDARD[stageId]
   if (!waves) return null
-  const { hpOf = () => 0, statsOf = () => null, aliveOf = () => 0, rotation = null } = options
+  const { hpOf = () => 0, statsOf = () => null, aliveOf = () => 0, rotation = null, classHpOf = null } = options
   return {
     kind: 'wave',
     stageId,
@@ -124,6 +126,7 @@ export function createWaveComposer(stageId, options = {}) {
     hpOf,
     statsOf,
     aliveOf,
+    classHpOf: typeof classHpOf === 'function' ? classHpOf : null,
     windowId: -1,
     wave: null,
     bodies: 0,
@@ -200,7 +203,7 @@ function rateOf(state, type) {
 // 몸의 급. 원거리 > 거대 > 무거움 > 중간 > 가벼움.
 export function waveClassOf(state, type) {
   if (ROSTER_ROTATION_SHOOTER_TYPES.has(type)) return 'ranged'
-  const hp = state.statsOf(type)?.hp ?? 0
+  const hp = state.classHpOf ? state.classHpOf(type) : (state.statsOf(type)?.hp ?? 0)
   if (hp >= WAVE_GIANT_HP) return 'giant'
   if (hp >= WAVE_HEAVY_HP) return 'heavy'
   if (hp >= WAVE_MID_HP) return 'mid'

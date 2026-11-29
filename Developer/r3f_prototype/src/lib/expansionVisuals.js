@@ -92,7 +92,11 @@ export function getExpansionVisual(id) {return EXPANSION_VISUALS[id]??null}
 export const EXPANSION_STAGE_VISUALS = deepFreeze({
  // Stage 6 운동장 최후의 조회(spec C-12). ambient/canvasBackground는 Game.jsx·GameCanvas.jsx가 읽는 야외 배선이다.
  stage6:{theme:'schoolyard',label:'운동장 최후의 조회',...palettes.stage6,floor:'#D8B57A',accent:'#C9673F',spectacleCount:10,canvasBackground:'#7DBF68',ambient:{intensity:.6,color:'#FFF4DC',rimColor:'#FFF0C8'}},
- stage7:{theme:'laboratory',label:'프리즘 과학실',...palettes.stage7,floor:'#49696d',accent:'#65e6d4',spectacleCount:16},
+ // Stage 7 학교 앞 마을(2026-11-29, 기획 Planner/stage7_village_plan_20261129.md §2·§7): 오후 4시 하굣길 노을빛.
+ // 옛 「프리즘 과학실」 값(theme 'laboratory', floor '#49696d', accent '#65e6d4', spectacleCount 16)은 lib/expansionStage7LabArchive.js에 보관.
+ // ambient.keyColor = 노을 키라이트 색(Game.jsx 주 directionalLight가 읽는다 — 없으면 흰색, 스테이지 1~6 그대로).
+ // palettes.stage7은 옛 과학실 좀비 리그(E22~E24·B06)가 그대로 쓴다. canvasBackground = 맵 밖 보도블록 평균 톤(바닥이 ±48u까지 깔려 거의 안 보임).
+ stage7:{theme:'village',label:'학교 앞 마을',...palettes.stage7,floor:'#948A80',accent:'#E0703A',spectacleCount:8,canvasBackground:'#8E857C',ambient:{intensity:.66,color:'#FFB98C',rimColor:'#FF8C6E',keyColor:'#FFE0BE'}},
  stage8:{theme:'greenhouse',label:'월광 유리온실',...palettes.stage8,floor:'#3a675c',accent:'#e9a1c7',spectacleCount:20},
  stage9:{theme:'theater',label:'가면 축제극장',...palettes.stage9,floor:'#5c4262',accent:'#f4cc7b',spectacleCount:12},
  stage10:{theme:'rooftop',label:'폭풍 옥상발전소',...palettes.stage10,floor:'#4f6578',accent:'#93ddff',spectacleCount:16},

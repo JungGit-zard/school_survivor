@@ -56,8 +56,11 @@ export function keepPlayerInsideCameraX({
 // (nothing can spawn or be culled differently inside the visible screen).
 // Rendering only — callers keep publishing the plain-clamp screen bounds to gameplay (spawns, tiers).
 // Stages without an entry here get null and keep the old camera bit-for-bit.
+// Stage 7 학교 앞 마을(2026-11-29): 위 끝에서 학교 담장·닫힌 정문·교명 간판(z ≈ −16.6, 높이 2.8u)이, 아래 끝에서 마을 끝
+// 산울타리가 보이게 한다. 줌은 그대로(렌더링만).
 export const STAGE_CAMERA_END_REVEAL = Object.freeze({
   stage6: Object.freeze({ beyondTop: 8, beyondBottom: 3.2 }),
+  stage7: Object.freeze({ beyondTop: 5, beyondBottom: 2 }),
 })
 
 // Exact ground reach (up = far side, down = near side) for a half vertical fov `a` (radians).

@@ -6,6 +6,7 @@ import { useGameStore } from '../../store/useGameStore.js'
 import { createExpansionEnvironment, animateExpansionEnvironment, disposeExpansionEnvironment } from './expansionEnvironment.js'
 import { loadSchoolyardDressingScene, attachSchoolyardDressing, cullSchoolyardDressing } from './schoolyardDressing.js'
 import Stage6FinishTape from './Stage6FinishTape.jsx'
+import VillageExitBike from './VillageExitBike.jsx'
 
 export default function ExpansionStageEnvironment({stageId,staticPose=false}) {
  const {halfX,halfZ}=getStageBounds(stageId)
@@ -17,11 +18,13 @@ export default function ExpansionStageEnvironment({stageId,staticPose=false}) {
  // a failed load leaves the hand-built set and the ground exactly as they are.
  const [dressedRoot,setDressedRoot]=useState(null)
  useEffect(()=>{
-   if(!root?.userData.schoolyardDressingSlot)return undefined
+   // Stage 7 마을도 같은 CC0 GLB를 쓴다(villageDressing.js): root.userData.attachDressing이 있으면 그쪽 배치로 붙인다.
+   if(!root?.userData.schoolyardDressingSlot&&!root?.userData.attachDressing)return undefined
    let live=true
    loadSchoolyardDressingScene().then(scene=>{
      if(!live)return
-     attachSchoolyardDressing(root,scene)
+     if(root.userData.attachDressing)root.userData.attachDressing(scene)
+     else attachSchoolyardDressing(root,scene)
      setDressedRoot(root)
    }).catch(error=>{ if(live)console.warn('[stage6] schoolyard dressing not loaded',error) })
    return ()=>{live=false}
@@ -33,11 +36,14 @@ export default function ExpansionStageEnvironment({stageId,staticPose=false}) {
    const gateOpen=!staticPose&&useGameStore.getState().escapePortalActive===true
    animateExpansionEnvironment(root,clock.elapsedTime,reduced,{gateOpen})
    cullSchoolyardDressing(root,camera)
+   root?.userData.cullDressing?.(camera)
  })
  if(!root)return null
  // Stage 6 탈출구 결승 테이프(Stage6FinishTape.jsx, 탈출구 자리를 따라감): Studio 튜닝 그룹 밖 형제 — 바닥 Studio 파트 경로는 그대로다.
  return <>
    <StudioTunedGroup key={dressedRoot===root?'dressed':'bare'} itemId={`stage-floor-${stageId}`}><primitive object={root} dispose={null}/></StudioTunedGroup>
    {stageId==='stage6'&&!staticPose&&<Stage6FinishTape stageId={stageId}/>}
+   {/* Stage 7 탈출구 = 니쿠오가 세워 둔 바이크(VillageExitBike.jsx): Studio 바닥 그룹 밖 형제, 그림만. */}
+   {root.userData.exitBike&&<VillageExitBike bike={root.userData.exitBike}/>}
  </>
 }

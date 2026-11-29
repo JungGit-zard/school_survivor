@@ -21,10 +21,16 @@ export const NIKUO_CUT_LINES = Object.freeze([
   Object.freeze({ id: 'ending.stage3.nikuo.001', speaker: 'nikuo' }),
   Object.freeze({ id: 'ending.stage3.nikuo.002', speaker: 'rosari' }),
 ])
-const CHOICE_STEP = NIKUO_CUT_LINES.length
 // Terry 2026-11-22: 탑니다를 골랐지만 레이서를 실패하면(시간 초과·연료 소진·중도 이탈 = arrived !== true)
 // 같은 대사 UI가 로자리 쪽 서술로 한 번 더 뜨고, 탭하면 그때 레이서 킬로 결과를 확정하고 로비로 간다.
 export const NIKUO_FAIL_LINE = Object.freeze({ id: 'ending.stage3.nikuo.fail.001', speaker: 'rosari' })
+// 6→7 바이크 전환 컷(Terry 2026-11-29). 니쿠오 대사는 「타려면 타라」 한 줄뿐, 실패 에필로그 없음.
+// 쓰는 곳: DEV QA 진입(QaStageTransition.jsx)과, 6→7 레이서 구간이 켜졌을 때 Stage 6 탈출(HUD).
+export const STAGE7_RIDE_LINES = Object.freeze([
+  Object.freeze({ id: 'transition.stage7.nikuo.001', speaker: 'nikuo' }),
+])
+export const STAGE7_RIDE_RACER_SRC = '/minigame/sltera-run/?course=schoolyard-to-village&embed=1'
+export const STAGE7_RIDE_QUESTION_KEY = 'hud.nikuoCut.bikeQuestion'
 // Terry 2026-11-22: 탈출구를 밟으면 화면이 하얗게 바랜 뒤(화이트아웃) 바로 니쿠오 대사가 나온다.
 export const NIKUO_WHITEOUT_MS = 500
 
@@ -36,8 +42,21 @@ export function isNikuoCutStage(phase, stageId) {
   return phase === 'cleared' && stageId === NIKUO_CUT_STAGE_ID
 }
 
-export default function NikuoCut({ onFinish, dialogueStyles: ds }) {
+// 선택 props(기본값 = Stage 3 그대로). QA 전환 컷(Stage 6 → 7 바이크, DEV 전용)이 다른 대사·코스로 재사용한다.
+// - lines: 대사 목록, failLine: 레이서 실패 에필로그(null이면 실패해도 에필로그 없이 바로 끝), racerSrc: 레이서 코스 주소,
+//   questionKey: 선택지 질문 i18n 키.
+// - onResult({ kills, arrived, rode }): 주어지면 finalizeDeferredStageResult 대신 이것만 부른다(Stage 3은 넘기지 않는다).
+export default function NikuoCut({
+  onFinish,
+  dialogueStyles: ds,
+  lines = NIKUO_CUT_LINES,
+  failLine = NIKUO_FAIL_LINE,
+  racerSrc,
+  questionKey = 'hud.nikuoCut.question',
+  onResult,
+}) {
   const t = useT()
+  const CHOICE_STEP = lines.length
   // 0..대사 수-1 = 대사, CHOICE_STEP = 선택지, -1 = 닫힘(레이서 중이거나 로비로 가는 중).
   const [step, setStep] = useState(0)
   // 화이트아웃이 다 하얘진 뒤에만 대사를 띄운다. 모션 줄이기면 즉시 흰 화면.
@@ -52,7 +71,7 @@ export default function NikuoCut({ onFinish, dialogueStyles: ds }) {
   // 실패 에필로그 중이면 확정할 레이서 킬 수, 아니면 null.
   const [epilogueKills, setEpilogueKills] = useState(null)
   const inEpilogue = epilogueKills !== null
-  const line = inEpilogue ? NIKUO_FAIL_LINE : step >= 0 && step < CHOICE_STEP ? NIKUO_CUT_LINES[step] : null
+  const line = inEpilogue ? failLine : step >= 0 && step < CHOICE_STEP ? lines[step] : null
   const isRosari = line?.speaker === 'rosari'
 
   useEffect(() => {
@@ -64,26 +83,28 @@ export default function NikuoCut({ onFinish, dialogueStyles: ds }) {
   }, [line, whiteDone])
 
   // 두 출구(타지 않습니다 = 0킬, 레이서 종료 = 레이서 킬)는 모두 여기 한 곳을 지난다.
-  const finish = useCallback((racerKills = 0) => {
-    useGameStore.getState().finalizeDeferredStageResult?.({ racerKills })
+  const finish = useCallback((racerKills = 0, { arrived = false, rode = false } = {}) => {
+    if (onResult) onResult({ kills: racerKills, arrived, rode })
+    else useGameStore.getState().finalizeDeferredStageResult?.({ racerKills })
     onFinish?.()
-  }, [onFinish])
+  }, [onFinish, onResult])
   const decline = useCallback(() => { setStep(-1); finish(0) }, [finish])
   const accept = useCallback(() => { setStep(-1); setRacerOpen(true) }, [])
   // 레이서 종료 단일 콜백. result = { kills, arrived }(SlteraRunOverlay.readSlteraRunResult가 정리한 값).
   const closeRacer = useCallback((result) => {
     setRacerOpen(false)
     const kills = result?.kills ?? 0
-    if (result?.arrived === true) finish(kills)
+    if (result?.arrived === true) finish(kills, { arrived: true, rode: true })
+    else if (!failLine) finish(kills, { arrived: false, rode: true })
     else setEpilogueKills(kills)
-  }, [finish])
+  }, [finish, failLine])
   // 에필로그는 한 번만 닫힌다 — 연타·건너뛰기가 finish를 다시 부르지 않게 ref로 막는다.
   const epilogueDoneRef = useRef(false)
   const endEpilogue = useCallback(() => {
     if (epilogueKills === null || epilogueDoneRef.current) return
     epilogueDoneRef.current = true
     setEpilogueKills(null)
-    finish(epilogueKills)
+    finish(epilogueKills, { arrived: false, rode: true })
   }, [epilogueKills, finish])
 
   return (
@@ -133,7 +154,7 @@ export default function NikuoCut({ onFinish, dialogueStyles: ds }) {
               </div>
               {/* Stage 1 시작 로자리 대사와 같은 줄 — 이름표 없이 초상이 말하는 사람을 보여 준다. */}
               <div data-testid="nikuo-cut-line" style={ds.line} aria-live="polite">
-                {line ? getDialogueText(line.id) : t('hud.nikuoCut.question')}
+                {line ? getDialogueText(line.id) : t(questionKey)}
               </div>
             </div>
             {line ? (
@@ -165,7 +186,7 @@ export default function NikuoCut({ onFinish, dialogueStyles: ds }) {
           </div>
         </div>
       )}
-      {racerOpen && <SlteraRunOverlay onExit={closeRacer} />}
+      {racerOpen && (racerSrc ? <SlteraRunOverlay onExit={closeRacer} src={racerSrc} /> : <SlteraRunOverlay onExit={closeRacer} />)}
     </>
   )
 }

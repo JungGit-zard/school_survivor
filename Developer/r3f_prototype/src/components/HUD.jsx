@@ -111,8 +111,9 @@ import laidManPortraitSrc from '../assets/character/laid_man.webp'
 import matildaConversationPortraitSrc from '../assets/character/matilda_conversation.webp'
 import rosariIntroPortraitSrc from '../assets/character/rosari_intro.jpg'
 import escapeSuccessSrc from '../assets/escape_success.webp'
-import NikuoCut, { isNikuoCutStage as isNikuoCutStageFor } from './NikuoCut.jsx'
+import NikuoCut, { STAGE7_RIDE_LINES, STAGE7_RIDE_QUESTION_KEY, STAGE7_RIDE_RACER_SRC, isNikuoCutStage as isNikuoCutStageFor } from './NikuoCut.jsx'
 import ButtonCurrencyIcon from './ButtonCurrencyIcon.jsx'
+import { isStage6RacerLegEnabled } from '../lib/slteraRacerBonus.js'
 
 const GAMEOVER_TRANSITION_MS = 1000
 const QUEST_TRANSIENT_BASE_MS = 2000
@@ -991,6 +992,11 @@ export default function HUD({
   }, [part1EndingOpen, part1EndingIndex])
   // Stage 3 탈출(보스 처치 여부 무관)마다 니쿠오 컷 → 선택 → (레이서) → 로비. 컷 상태는 NikuoCut.jsx가 가진다.
   const isNikuoCutStage = isNikuoCutStageFor(phase, currentStageId)
+  // 6→7 바이크 구간(lib/slteraRacerBonus.js 스위치, 지금은 DEV ?qaStage6Ride=1 에서만 켜짐): 1부 엔딩 컷이 끝난 뒤
+  // 같은 니쿠오 컷 → 탑니다(레이서) / 타지 않습니다 → finalizeDeferredStageResult({ racerKills }) → 로비.
+  // 스위치가 꺼져 있으면(플레이어) false라 Stage 6 엔딩은 지금과 똑같다.
+  const isStage6RideCut = isPart1Finale && isStage6RacerLegEnabled() && !clearPanelHeld
+    && part1EndingShownRef.current === gameKey && part1EndingIndex < 0
   const stageClearScore = escapeResult?.stageScore ?? getRankingScore({
     stageId: currentStageId,
     survivalSeconds: Math.floor(elapsed / 1000),
@@ -2291,6 +2297,17 @@ export default function HUD({
       {isNikuoCutStage && (
         <NikuoCut
           key={gameKey}
+          onFinish={onGoToLobby ?? onGoToTitle}
+          dialogueStyles={nikuoCutDialogueStyles}
+        />
+      )}
+      {isStage6RideCut && (
+        <NikuoCut
+          key={`stage6-ride-${gameKey}`}
+          lines={STAGE7_RIDE_LINES}
+          failLine={null}
+          racerSrc={STAGE7_RIDE_RACER_SRC}
+          questionKey={STAGE7_RIDE_QUESTION_KEY}
           onFinish={onGoToLobby ?? onGoToTitle}
           dialogueStyles={nikuoCutDialogueStyles}
         />
@@ -4036,7 +4053,7 @@ const styles = {
 }
 
 // 니쿠오 컷(NikuoCut.jsx)이 Stage 1 시작 로자리 대사와 똑같은 UI를 쓰도록 스테이지 인트로 스타일을 그대로 넘긴다.
-const nikuoCutDialogueStyles = Object.freeze({
+export const nikuoCutDialogueStyles = Object.freeze({
   catcher: styles.clearCutCatcher,
   skipButton: styles.introSkipButton,
   box: styles.introBox,

@@ -115,7 +115,7 @@ describe('Sltera instant spawn — owner cheat', () => {
     const ui = readFileSync(new NodeURL('./SlteraInstantSpawn.jsx', import.meta.url), 'utf8')
     expect(ui.match(/setSlteraInstantSpawnEnabled\(/g)).toHaveLength(1)
     const hud = readFileSync(new NodeURL('./HUD.jsx', import.meta.url), 'utf8')
-    expect(hud).not.toMatch(/Sltera|sltera/)
+    expect(hud).not.toMatch(/SlteraInstantSpawn|slteraInstantSpawn/) // 6→7 레이서 점수 스위치(slteraRacerBonus) import는 이 치트와 무관하다
   })
 })
 

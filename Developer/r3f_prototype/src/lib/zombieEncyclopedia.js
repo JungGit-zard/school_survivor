@@ -4,6 +4,8 @@ import { ENEMY_TYPE_NAMES } from './enemyEntityPool.js'
 import { isFirebaseProgressHydrated, peekFirebaseProgress, readFirebasePlayerProgress, updateFirebasePlayerProgress } from './firebaseProgress.js'
 import { noteStageSlotEncounter } from './stageSlot.js'
 import { t } from './i18n.js'
+import { isQaSandboxRunActive } from './qaSandbox.js'
+import { VILLAGE_LABELS_KO } from './villageZombieContent.js'
 
 export const ZOMBIE_ENCOUNTER_STORAGE_KEY = 'school_survivor:zombieEncounters'
 
@@ -144,7 +146,8 @@ export function isKnownZombieType(type) {
 
 // 한국어 정본은 위 표, en/ja는 로케일 사전의 zombie.<ID> 키. 번역이 없으면 한국어로 폴백한다.
 export function getZombieTypeLabel(type) {
-  const korean = ZOMBIE_TYPE_LABELS[type]
+  // Stage 7 마을 좀비·B11(2026-11-29)은 이름 표시(치프 바·첫 등장 알림)만 한다 — 도감 표(ZOMBIE_TYPE_LABELS)에 없어 조우 기록·저장에 들어가지 않는다.
+  const korean = ZOMBIE_TYPE_LABELS[type] ?? VILLAGE_LABELS_KO[type]
   if (korean === undefined) return type
   return t(`zombie.${type}`, null, korean)
 }
@@ -176,6 +179,8 @@ export function buildZombieEncyclopediaEntries() {
 // Called on every spawn: an already-seen type costs one property read. A first encounter is
 // kept in memory and in the device stage slot; it reaches the cloud with the stage-end save.
 export function recordZombieEncounter(type) {
+  // QA 샌드박스 런(DEV 전용 Stage 7 등)은 조우 기록을 남기지 않는다(lib/qaSandbox.js).
+  if (isQaSandboxRunActive()) return false
   if (!isKnownZombieType(type) || !isFirebaseProgressHydrated()) return false
   if (peekFirebaseProgress('encounteredZombieTypes', type) === 1) return false
   updateFirebasePlayerProgress((progress) => {

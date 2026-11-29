@@ -1,6 +1,6 @@
 // 웨이브 표준 구성표 — 2026-11-21 Terry 지시·승인 ("모두 차근차근 구현해").
 //   "좀비 웨이브마다 밥줄 좀비 한 종이 70% 정도, 나머지는 특히 강해 보이고 다른 역할을 하는 좀비 몇 종".
-// 정본 기획: F:/ezs-work/backup/wave_standard_20261121/plan.md · standard.json (levelmini). 스테이지 1~6만. 7~10은 기존 순환 규칙 그대로.
+// 정본 기획: F:/ezs-work/backup/wave_standard_20261121/plan.md · standard.json (levelmini). 스테이지 1~7(7은 2026-11-29 학교 앞 마을). 8~10은 기존 순환 규칙 그대로.
 //
 // 웨이브 = 30초 한 칸(W1 0–30초 … W8 210–240초). 240초 이후는 W9·W10을 30초마다 번갈아 되풀이한다(복습 웨이브).
 // fodder = 밥줄(그 웨이브 몸의 약 70%), specials = 역할이 서로 다른 특수 2~3종(약 30%). 규칙은 lib/waveComposition.js.
@@ -86,6 +86,20 @@ export const WAVE_STANDARD = Object.freeze({
     Object.freeze({ fodder: 'E01', specials: Object.freeze(['E05', 'E06', 'E71']) }), // W9 240–270초 초록 좀비 | 돌진 좀비(돌진), 거대 좀비(탱크), 학예회 닌자 좀비(기습)
     Object.freeze({ fodder: 'E07', specials: Object.freeze(['E21', 'E02', 'E73']) }), // W10 270–초 웃는얼굴 좀비 | 계주 바통 좀비(돌진), 덩치 좀비(탱크), 해적 분장 좀비(장판·포격)
   ]),
+  // 2026-11-29 Stage 7 「학교 앞 마을」(Planner/stage7_village_plan_20261129.md §4). 밥줄 = RDZ 도로 좀비(하굣길 학생, 스탯 E01).
+  // 공개 전(개발 QA 진입만). 마을 신규 종 E107~E111은 lib/villageZombieContent.js, 치프 E112는 웨이브 구성 밖(치프).
+  stage7: Object.freeze([
+    Object.freeze({ fodder: 'RDZ', specials: Object.freeze(['E72', 'E107']) }), // W1 0–30초 도로 좀비 | 교통지도 좀비(원거리), 전동킥보드 좀비(돌진)
+    Object.freeze({ fodder: 'RDZ', specials: Object.freeze(['E107', 'E81', 'E109']) }), // W2 30–60초 도로 좀비 | 전동킥보드 좀비(돌진), PC방 게이머 좀비(원거리), 편의점 알바 좀비(기습)
+    Object.freeze({ fodder: 'RDZ', specials: Object.freeze(['E108', 'E93', 'E110']) }), // W3 60–90초 도로 좀비 | 떡볶이 좀비(장판·포격), 그림자밟기 좀비(기습), 택배 상자 좀비(탱크)
+    Object.freeze({ fodder: 'RDZ', specials: Object.freeze(['E109', 'E79', 'E85']) }), // W4 90–120초 도로 좀비 | 편의점 알바 좀비(기습), 학부모회장 좀비(원거리), 매점 아저씨 좀비(돌진)
+    Object.freeze({ fodder: 'RDZ', specials: Object.freeze(['E107', 'E108', 'E111']) }), // W5 120–150초 도로 좀비 | 전동킥보드 좀비(돌진), 떡볶이 좀비(장판·포격), 전단지 알바 좀비(지원)
+    Object.freeze({ fodder: 'RDZ', specials: Object.freeze(['E56', 'E72']) }), // W6 150–180초 도로 좀비 | 보건실 좀비(지원), 교통지도 좀비(원거리)
+    Object.freeze({ fodder: 'RDZ', specials: Object.freeze(['E05', 'E110', 'E81']) }), // W7 180–210초 도로 좀비 | 돌진 좀비(돌진), 택배 상자 좀비(탱크), PC방 게이머 좀비(원거리)
+    Object.freeze({ fodder: 'RDZ', specials: Object.freeze(['E108', 'E109', 'E04']) }), // W8 210–240초 도로 좀비 | 떡볶이 좀비(장판·포격), 편의점 알바 좀비(기습), 투척 좀비(원거리)
+    Object.freeze({ fodder: 'E01', specials: Object.freeze(['E05', 'E06', 'E93']) }), // W9 240–270초 초록 좀비 | 돌진 좀비(돌진), 거대 좀비(탱크), 그림자밟기 좀비(기습)
+    Object.freeze({ fodder: 'RDZ', specials: Object.freeze(['E107', 'E02', 'E108']) }), // W10 270–초 도로 좀비 | 전동킥보드 좀비(돌진), 덩치 좀비(탱크), 떡볶이 좀비(장판·포격)
+  ]),
 })
 
 // 특수 역할(기획 표기). 한 웨이브 안 특수는 역할이 전부 다르다(waveStandard.test.js가 검사).
@@ -103,4 +117,6 @@ export const WAVE_SPECIAL_ROLE = Object.freeze({
   E88: '돌진', E90: '방해', E91: '기습', E93: '기습', E94: '방해', E96: '돌진',
   E97: '기습', E99: '탱크', E100: '기습', E102: '돌진', E103: '지원', E105: '편대',
   E106: '편대',
+  // 2026-11-29 Stage 7 마을 신규 종(lib/villageZombieContent.js).
+  E107: '돌진', E108: '장판·포격', E109: '기습', E110: '탱크', E111: '지원',
 })

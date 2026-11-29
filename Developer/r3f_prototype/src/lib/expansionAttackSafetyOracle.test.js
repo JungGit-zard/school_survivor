@@ -13,7 +13,7 @@ afterEach(clearExpansionAttacks)
 // not runtime polygon membership, clipping, or a second call to Contains.
 function triangles(root){
  root.updateMatrixWorld(true);const out=[]
- root.traverse(mesh=>{if(!mesh.isMesh||mesh.material!==root.userData.fillMat)return
+ root.traverse(mesh=>{if(!mesh.isMesh||mesh.material!==root.userData.fillMat||mesh.name==='telegraph-feather')return // 0e25df5a의 바깥 페이드 띠는 판정 면적이 아니다
   const p=mesh.geometry.attributes.position,idx=mesh.geometry.index
   for(let i=0;i<(idx?.count??p.count);i+=3){const vs=[]
    for(let j=0;j<3;j++){const v=new THREE.Vector3().fromBufferAttribute(p,idx?idx.getX(i+j):i+j).applyMatrix4(mesh.matrixWorld);v.y=0;vs.push(v)}

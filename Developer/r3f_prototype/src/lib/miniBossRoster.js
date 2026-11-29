@@ -14,6 +14,8 @@
 const BOSS_PART_SCALE = Object.freeze({
   B10: Object.freeze({ torso: [1.3, 1.25, 1.25], armL: [1.2, 1.2, 1.2], armR: [1.2, 1.2, 1.2], legL: [1.2, 1.35, 1.2], legR: [1.2, 1.35, 1.2] }),
   B05: Object.freeze({ torso: [1.35, 1.25, 1.3], armL: [1.2, 1.2, 1.2], armR: [1.2, 1.2, 1.2], legL: [1.25, 1.35, 1.25], legR: [1.25, 1.35, 1.25] }),
+  // Stage 7 B11(2026-11-29 임시, levelmini): B05와 같은 몸 비율.
+  B11: Object.freeze({ torso: [1.35, 1.25, 1.3], armL: [1.2, 1.2, 1.2], armR: [1.2, 1.2, 1.2], legL: [1.25, 1.35, 1.25], legR: [1.25, 1.35, 1.25] }),
 })
 
 // 포즈 = 팔·몸통의 추가 회전(three XYZ, 라디안). 팔은 이미 쉬는 자세(MINI_ARM_REST_TILT)로 내려 둔 상태 기준이다.
@@ -44,6 +46,16 @@ export const MINI_BOSS_POSES = Object.freeze({
     // (기존 warn 왼팔 z −0.6이 Mini 큰 머리 뒤로 숨던 이유). Blender 미리보기로 확인(F:/ezs-work/backup/boss7_ult_20261122/).
     chantWindup: Object.freeze({ armL: [-2.5, 0, 0.55], armR: [-2.4, 0, -0.55], torso: [-0.2, 0, 0] }),
     chantStrike: Object.freeze({ armL: [-0.45, 0, -0.2], armR: [-0.6, 0, 0.15], torso: [0.34, 0, 0] }),
+  }),
+  // Stage 7 B11 학원 원장(임시 포즈 — threemini가 다듬는다). 왼손 = 서류 가방, 오른손 = 전단지를 뿌리는 손.
+  B11: Object.freeze({
+    // 가방은 B10 출석부처럼 앞으로 조금 들어(왼팔 −0.55) 땅에 끌리지 않게 한다.
+    normal: Object.freeze({ armL: [-0.55, 0, 0], armR: [-0.35, 0, 0], torso: [0.03, 0, 0] }),
+    // 전단지 폭풍 windup: 오른팔을 뒤로 크게 젖혀 뿌릴 준비, 몸을 살짝 뒤로.
+    warn: Object.freeze({ armL: [-0.55, 0, 0], armR: [-2.7, 0, 0.5], torso: [-0.12, 0, 0] }),
+    lean: Object.freeze({ armL: [-0.55, 0, 0], armR: [-1.2, 0, 0], torso: [0.15, 0, 0] }),
+    // 격노 전환·보충수업 호출: 두 팔 위(가방도 함께 든다).
+    stun: Object.freeze({ armL: [-2.6, 0, 0.4], armR: [-2.6, 0, -0.4], torso: [0, 0, 0] }),
   }),
 })
 
@@ -166,6 +178,30 @@ export const MINI_BOSS_VISUALS = Object.freeze({
       if (animPhase === 'charge') return MINI_BOSS_POSES.B05.lean
       if (animPhase === 'stun') return MINI_BOSS_POSES.B05.stun
       return MINI_BOSS_POSES.B05.normal
+    },
+  }),
+  // Stage 7 B11 「학원 원장 좀비」(2026-11-29 임시 몸, levelmini — threemini가 다듬는다). B05와 같은 male-d 몸이지만
+  // 남색 정장 + 노란 넥타이 + 머리카락 그대로(대머리 아님) + 각진 안경·노란 학원 배지·서류 가방(lib/villageBossProps.js)으로 구별한다.
+  // B05 = 차콜 정장 + 빨간 넥타이 + 대머리 + 마이크.
+  B11: Object.freeze({
+    id: 'B11',
+    studioItemId: 'zombie-b11',
+    body: 'male-d',
+    skin: 'zPale',
+    skinParts: null,
+    eye: 'zPale',
+    recolor: Object.freeze({ r3c7: 'conductorNavy', r2c15: 'capYellow', mouth: 'zPale' }),
+    partRecolor: Object.freeze({ torso: Object.freeze({ r3c15: 'white' }) }),
+    splits: Object.freeze([]),
+    partScale: BOSS_PART_SCALE.B11,
+    face: 'stern',
+    fit: 2.2359,
+    legacyFootY: -0.665,
+    poseFor(animPhase) {
+      if (animPhase === 'warn' || animPhase === 'special') return MINI_BOSS_POSES.B11.warn
+      if (animPhase === 'charge') return MINI_BOSS_POSES.B11.lean
+      if (animPhase === 'stun') return MINI_BOSS_POSES.B11.stun
+      return MINI_BOSS_POSES.B11.normal
     },
   }),
 })

@@ -10,18 +10,22 @@
 //  - 등장 때 '중간보스 등장!' 배너 1초(ChiefStatusBar.jsx의 ChiefSpawnBanner). 별도 HP 게이지는 없다(2026-11-29 Terry).
 //    findLiveChiefInto의 두 몸 HP 합은 Stage 6 응원 판정(chiefStatusView)이 쓴다.
 import { NOVEL2_CHIEF_IDS, NOVEL2_ROWS, NOVEL2_TYPE_CODES } from './novelZombie2Content.js'
+// Stage 7 마을 치프 E112 붕어빵 리어카(2026-11-29, lib/villageZombieContent.js). 같은 계층·같은 보상·같은 데뷔 장부.
+import { VILLAGE_CHIEF_IDS, VILLAGE_ROWS, VILLAGE_TYPE_CODES } from './villageZombieContent.js'
 
-export const CHIEF_IDS = NOVEL2_CHIEF_IDS
+export const CHIEF_IDS = Object.freeze([...NOVEL2_CHIEF_IDS, ...VILLAGE_CHIEF_IDS])
+const CHIEF_ROWS = Object.freeze({ ...NOVEL2_ROWS, ...VILLAGE_ROWS })
+const CHIEF_TYPE_CODES = Object.freeze({ ...NOVEL2_TYPE_CODES, ...VILLAGE_TYPE_CODES })
 const CHIEF_ID_SET = new Set(CHIEF_IDS)
-const CHIEF_CODE_SET = new Set(CHIEF_IDS.map((id) => NOVEL2_TYPE_CODES[id]))
+const CHIEF_CODE_SET = new Set(CHIEF_IDS.map((id) => CHIEF_TYPE_CODES[id]))
 
 export const CHIEF_BASE_HP = 400
 export const CHIEF_ELITE_REWARD = Object.freeze({ textbook: 2, textbookXp: 45, gold: 2 })
 
 // 치프 한 종이 내는 몸 수(기본 1). E95 긴줄넘기 듀오 = 2.
 export function chiefBodyCount(type) {
-  const id = typeof type === 'string' ? type : CHIEF_IDS.find((chief) => NOVEL2_TYPE_CODES[chief] === type)
-  const count = id && NOVEL2_ROWS[id]?.bodyCount
+  const id = typeof type === 'string' ? type : CHIEF_IDS.find((chief) => CHIEF_TYPE_CODES[chief] === type)
+  const count = id && CHIEF_ROWS[id]?.bodyCount
   return Number.isInteger(count) && count > 1 ? count : 1
 }
 
@@ -34,7 +38,7 @@ function chiefRewardPerBody(id) {
 
 // Enemies.jsx ELITE_BONUS에 펼친다. 구현된 치프만 넣는다(스폰되지 않는 예약 id에 보상 행이 있을 이유가 없다).
 export const CHIEF_ELITE_BONUS = Object.freeze(Object.fromEntries(
-  CHIEF_IDS.filter((id) => NOVEL2_ROWS[id].implemented).map((id) => [id, chiefRewardPerBody(id)]),
+  CHIEF_IDS.filter((id) => CHIEF_ROWS[id].implemented !== false).map((id) => [id, chiefRewardPerBody(id)]),
 ))
 
 export function isChiefType(type) {

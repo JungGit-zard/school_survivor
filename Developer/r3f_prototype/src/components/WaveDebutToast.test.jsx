@@ -62,11 +62,12 @@ describe('WaveDebutToast', () => {
     expect(toast()).toBeNull()
   })
 
-  it('stays silent for fodder and stages 7-10', () => {
+  // 2026-11-29: stage7 학교 앞 마을은 웨이브 표준을 타므로 안내가 나온다 — 조용한 초안은 8~10.
+  it('stays silent for fodder and stages 8-10', () => {
     render()
     act(() => announceWaveSpecialSpawn('E01', null))
     expect(toast()).toBeNull()
-    act(() => useGameStore.setState({ currentStageId: 'stage7' }))
+    act(() => useGameStore.setState({ currentStageId: 'stage8' }))
     act(() => announceWaveSpecialSpawn('E02', '탱크'))
     advance(200)
     expect(toast()).toBeNull()

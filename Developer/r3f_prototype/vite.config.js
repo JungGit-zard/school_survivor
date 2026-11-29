@@ -64,6 +64,14 @@ function forbiddenProjectHostPlugin() {
     name: 'forbidden-project-host',
     configureServer(server) {
       server.middlewares.use(rejectForbiddenProjectHost)
+      // 라이브(Cloudflare Pages)처럼 레이서 폴더 주소가 그 폴더의 index.html을 열게 한다.
+      // 없으면 개발 서버가 SPA 폴백으로 게임 첫 화면을 돌려줘 레이서 iframe에 게임이 뜬다.
+      server.middlewares.use((request, _response, next) => {
+        if (request.url?.startsWith('/minigame/sltera-run/?') || request.url === '/minigame/sltera-run/') {
+          request.url = request.url.replace('/minigame/sltera-run/', '/minigame/sltera-run/index.html')
+        }
+        next()
+      })
     },
     configurePreviewServer(server) {
       server.middlewares.use(rejectForbiddenProjectHost)

@@ -67,9 +67,11 @@ export const SHOT_KIND = Object.freeze({
   ZONE_SOUP: 42, // E61 쏟아진 국물(감속)
   ZONE_CHALK: 43, // E64 분필가루 구름(지속 피해)
   DECAL_SHIELD: 44, // E67 방패 파동(파랑)
+  // 45 = Stage 7 마을 E108 떡볶이(2026-11-29): 날아가는 국물 덩어리와 착지 뒤 빨간 떡볶이 웅덩이(감속). 재배열 금지.
+  ZONE_TTEOKBOKKI: 45,
 })
 export const SHOT_KIND_MIN = PROJECTILE_ZOMBIE_SHOT_KIND_BASE
-export const SHOT_KIND_MAX = SHOT_KIND.DECAL_SHIELD
+export const SHOT_KIND_MAX = SHOT_KIND.ZONE_TTEOKBOKKI
 
 // 아티스트·렌더러용 키와 임시 색. 지금은 E04 구체를 kind별 색으로만 칠한다.
 export const SHOT_KIND_INFO = Object.freeze({
@@ -103,6 +105,7 @@ export const SHOT_KIND_INFO = Object.freeze({
   42: { key: 'zoneSoup', color: 0xf0a040, size: 1 },
   43: { key: 'zoneChalk', color: 0xe8e8e0, size: 1 },
   44: { key: 'decalShield', color: 0x4fc3ff, size: 1 },
+  45: { key: 'zoneTteokbokki', color: 0xd8402a, size: 1.4 },
 })
 
 export function isShotDecalMotion(motion) {

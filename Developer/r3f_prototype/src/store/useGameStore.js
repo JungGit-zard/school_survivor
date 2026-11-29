@@ -76,7 +76,7 @@ import { trackEvent } from '../lib/analytics.js'
 import { DEFAULT_PLAYER_OUTFIT, isPlayerOutfitId } from '../lib/playerOutfitIds.js'
 import { getStageVendingItem, getStageVendingPlacement, getStageVendingRemainingPurchases, isWithinStageVendingRange } from '../lib/stageVending.js'
 import { getBossKillBonusFromStageScore, getEscapeBonus, getRankingBaseScore, getRankingScorePolicy } from '../lib/rankingScorePolicy.js'
-import { SLTERA_RACER_STAGE_ID, getSlteraRacerBonus } from '../lib/slteraRacerBonus.js'
+import { getSlteraRacerBonus, isRacerLegStage } from '../lib/slteraRacerBonus.js'
 import { logDamageTaken } from '../lib/playtestLogger.js'
 import { emitSfx } from '../lib/sfxEvents.js'
 import { emitDamageNumber, DAMAGE_NUMBER_COLORS } from '../lib/damageNumbers.js'
@@ -94,6 +94,7 @@ import { createStageQuestProgress, getQuestDefinition } from '../lib/quests.js'
 import { XP_TO_NEXT_START, nextXpThreshold } from '../lib/xpCurve.js'
 import { addGuestSessionButtons, clampRunButtons } from '../lib/buttonCurrency.js'
 import { getStageObjectPlacements } from '../components/StageObjects/stageObjectPlacements.js'
+import { isQaSandboxAllowed, isQaSandboxStageId, setQaSandboxRunActive } from '../lib/qaSandbox.js'
 
 const FOLLOWUP_GUARANTEED_UPGRADE_BY_PREREQUISITE = Object.freeze({
   chibiko: 'acquireHanako',
@@ -175,6 +176,8 @@ function liveStageGoldNet(state) {
 // The stage's single result write. The record is folded into progress in memory right away; the
 // device copy is deleted once the cloud write is acknowledged (or recovered at the next sign-in).
 function endStage(state, phaseName) {
+  // QA 샌드박스 런은 스테이지 결과 칸을 열지 않으므로 접어 쓸 결과도 없다(lib/qaSandbox.js).
+  if (state.qaSandboxRun) return false
   if (!isLiveStageSlotFor(state)) return false
   const slot = getLiveStageSlot()
   setStageSlotTotals(computeStageTotals(state, slot.stageId, phaseName))
@@ -341,6 +344,15 @@ function saveGoldTotal(value) {
     return progress
   })
   return true
+}
+
+// QA 샌드박스 런이 끝나거나 바뀔 때 화면 골드 총액을 샌드박스 이전 값으로 되돌린다. 샌드박스에서 번 골드가
+// 메모리 goldTotal에 남아 있으면 로비 구매(purchasePassive 등)나 다음 일반 판의 저장이 그 값을 써 버린다.
+// 로그인 진행도가 준비돼 있으면 저장된 총액(샌드박스가 건드리지 않음)이 정본이고, 아니면 시작 때 떠 둔 값이다.
+function settleQaSandboxGold() {
+  const s = useGameStore.getState()
+  if (s.qaSandboxGoldBase === null || s.qaSandboxGoldBase === undefined) return
+  useGameStore.setState({ goldTotal: isFirebaseProgressHydrated() ? loadGoldTotal() : s.qaSandboxGoldBase, qaSandboxGoldBase: null })
 }
 
 // 의상 소급 지급 + 동복 보호. 무기 소급 지급과 같은 시점(진행도 불러오기·판 시작)에 부른다.
@@ -548,6 +560,10 @@ export const useGameStore = create(
     missionEventKeys: [],
     missionKillKeys: [],
     missionSpecialEnemySpawns: [],
+    // QA 샌드박스 런(DEV 전용, lib/qaSandbox.js). true인 판은 저장·기록·랭킹·GA4에 아무것도 쓰지 않는다.
+    qaSandboxRun: false,
+    // 샌드박스 판 시작 때의 goldTotal. 판이 끝나면(settleQaSandboxGold) null로 돌아온다.
+    qaSandboxGoldBase: null,
 
     // Public/test compatibility only. Game's frame loop advances the mutable runtime
     // clock directly and the UI snapshot is published at 10Hz from Game's effect.
@@ -786,6 +802,11 @@ export const useGameStore = create(
     // 현재 메모리 런에서 즉시 해금·적용되며, 저장 실패가 플레이를 막지 않는다.
     recordBossKill: (bossId) => {
       const state = get()
+      // QA 샌드박스: 처치 수만 센다. 보스 패시브 해금·장부(메모리 포함)는 건드리지 않는다.
+      if (state.qaSandboxRun) {
+        set(s => ({ runBossKills: (s.runBossKills ?? 0) + 1 }))
+        return
+      }
       // B01~B04, B10(교감 결재 도장), B05(교장 훈화 마이크). 매핑 정본은 bossPassiveItems.js.
       const bossPassiveItemId = getBossPassiveItemIdForBoss(bossId)
       const nextBossPassiveUnlocks = bossPassiveItemId
@@ -826,6 +847,8 @@ export const useGameStore = create(
     // Per-event path: counters only (store + one-stage device slot). Toasts read the store's
     // incrementally updated missions; the account copy is folded once when the stage ends.
     recordMissionEvent: (event) => {
+      // QA 샌드박스: 미션 카운터를 메모리에서도 올리지 않는다 — 다음 일반 판의 미션 저장이 통째로 쓰기 때문.
+      if (get().qaSandboxRun) return get().missionProgress
       if (isLiveStageSlotFor(get())) addStageSlotMissionChanges(getCounterChanges(event))
       const missionProgress = reduceMissionEvent(get().missionProgress, event)
       if (missionProgress !== get().missionProgress) set({ missionProgress })
@@ -896,6 +919,13 @@ export const useGameStore = create(
     _onRunEnd: (phaseName) => {
       const s = get()
       set({ stageVendingPurchasedItemIds: [] })
+      // QA 샌드박스: 결과 화면만 띄운다. 미션·해금·기록·진행도 저장·랭킹·GA4 어느 것도 하지 않는다.
+      if (s.qaSandboxRun) {
+        set({ newlyUnlockedWeaponIds: Object.freeze([]), newlyUnlockedOutfitIds: Object.freeze([]) })
+        if (phaseName === 'gameover') emitSfx({ id: 'gameOver' })
+        settleQaSandboxGold()
+        return
+      }
       const elapsedMs = getRuntimeElapsedMs(s.elapsedMs)
       const runSurvivalSeconds = Math.floor(elapsedMs / 1000)
       const stage = getStageConfig(s.currentStageId)
@@ -992,7 +1022,8 @@ export const useGameStore = create(
       // racer kills can join the score. The stage result row (save) was already written by endStage — it
       // holds no score, so it does not wait. Any other run end (lobby, back button, new run) writes the
       // run without the bonus; a hidden/closed page writes it through the usual pagehide flush.
-      if (run.stageId === SLTERA_RACER_STAGE_ID) {
+      // 레이서 구간 스테이지(Stage 3 항상, Stage 6은 6→7 바이크 구간이 켜졌을 때만 — lib/slteraRacerBonus.js).
+      if (isRacerLegStage(run.stageId)) {
         set({ deferredStageResult: { stageId: run.stageId, runId: s.progressRunId } })
         return false
       }
@@ -1010,6 +1041,8 @@ export const useGameStore = create(
     finishRankingRun: (reason = 'end', endRun = null, endPhase = null) => {
       // A real run end settles a deferred Stage 3 result without the racer bonus. pagehide is not an end:
       // the bonus can still follow (written again only because the score went up).
+      // QA 샌드박스 런은 랭킹 쓰기가 없다(pagehide 포함). 샌드박스는 rankingRun도 null로 시작한다.
+      if (get().qaSandboxRun) return false
       if (reason !== 'pagehide' && get().deferredStageResult) set({ deferredStageResult: null })
       const s = get()
       const rankingRun = s.rankingRun
@@ -1048,7 +1081,7 @@ export const useGameStore = create(
       const s = get()
       const deferred = s.deferredStageResult
       if (!deferred || deferred.runId !== s.progressRunId || !s.rankingRun) return { ok: false, reason: 'not-deferred', bonus: 0, written: false }
-      const bonus = getSlteraRacerBonus(racerKills)
+      const bonus = getSlteraRacerBonus(racerKills, deferred.stageId)
       const addBonus = stage => ({ ...stage, score: stage.score + bonus, stageScore: (stage.stageScore ?? 0) + bonus, racerBonus: bonus })
       const stages = s.rankingRun.stages.map(stage => (stage.stageId === deferred.stageId ? addBonus(stage) : stage))
       set({
@@ -1067,6 +1100,7 @@ export const useGameStore = create(
     // 일치로만 거른다 — 새 런을 시작해도 끝난 런의 제출 결과가 pending에 묶이지 않게 gameKey로는
     // 거르지 않는다.
     submitRunToRanking: async (user, run) => {
+      if (get().qaSandboxRun) return
       const eventAt = Date.now()
       run = Array.isArray(run) ? run.map(stageRun => prepareRankingSubmission(stageRun, eventAt)) : prepareRankingSubmission(run, eventAt)
       const shown = Array.isArray(run) ? run.at(-1) : run
@@ -1129,6 +1163,11 @@ export const useGameStore = create(
     },
 
     flushProgressBeforeTransition: async () => {
+      // QA 샌드박스 판을 떠날 때는 쓸 것이 없다. 화면 골드만 샌드박스 이전 값으로 되돌린다.
+      if (get().qaSandboxRun) {
+        settleQaSandboxGold()
+        return true
+      }
       // Leaving gameplay ends a stage that is still open (back button, pause → lobby).
       endStage(get(), 'quit')
       const user = useAuthStore.getState().user
@@ -1163,6 +1202,8 @@ export const useGameStore = create(
       if (goldTotal < amount) return false
       const nextTotal = goldTotal - amount
       set({ goldTotal: nextTotal })
+      // QA 샌드박스: 화면 숫자만 줄인다(판이 끝나면 settleQaSandboxGold가 되돌린다).
+      if (get().qaSandboxRun) return true
       // Mid-stage spending is folded with the stage result; the account total excludes unfolded run gold.
       if (isLiveStageSlotFor(get())) {
         addStageSlotGoldSpent(amount)
@@ -1176,10 +1217,14 @@ export const useGameStore = create(
     purchaseStageVendingItem: (itemId, { machineId = null, stageId = null, gameKey = null } = {}) => {
       const item = getStageVendingItem(itemId)
       if (!item) return { ok: false, reason: 'invalid-item', itemId }
-      if (!isFirebaseProgressHydrated()) return { ok: false, reason: 'progressUnavailable', itemId }
-      const progressUid = getFirebaseProgressRuntimeSnapshot().uid
-      const authUid = useAuthStore.getState().user?.uid
-      if (!authUid || authUid !== progressUid || !isLiveStageSlotFor(get())) return { ok: false, reason: 'progressUnavailable', itemId }
+      // QA 샌드박스: 자판기는 화면 속에서만 동작한다(로그인·결과 칸 없이, 지출 기록 없이).
+      const qaSandbox = get().qaSandboxRun === true
+      if (!qaSandbox) {
+        if (!isFirebaseProgressHydrated()) return { ok: false, reason: 'progressUnavailable', itemId }
+        const progressUid = getFirebaseProgressRuntimeSnapshot().uid
+        const authUid = useAuthStore.getState().user?.uid
+        if (!authUid || authUid !== progressUid || !isLiveStageSlotFor(get())) return { ok: false, reason: 'progressUnavailable', itemId }
+      }
       let result = { ok: false, reason: 'not-applied', itemId }
       set((s) => {
         const reject = (reason) => { result = { ok: false, reason, itemId }; return s }
@@ -1202,7 +1247,7 @@ export const useGameStore = create(
         const nextGold = s.goldTotal - item.priceGold
         // Recorded before synchronous subscribers; a reentrant pickup/click must not
         // spend the entitlement twice. The spend is folded with the stage result.
-        addStageSlotGoldSpent(item.priceGold)
+        if (!qaSandbox) addStageSlotGoldSpent(item.priceGold)
         result = { ok: true, itemId: item.id, machineId: placement.id,
           goldSpent: item.priceGold, hpRestored: nextHp - s.player.hp, nextGold }
         // healFlashToken: the vending heal plays the same picked heal effect as every other recovery (2026-11-15).
@@ -1216,6 +1261,8 @@ export const useGameStore = create(
 
     purchasePassive: (id) => {
       if (!isFirebaseProgressHydrated()) return { ok: false, reason: 'progressUnavailable' }
+      // QA 샌드박스 판 도중(골드가 아직 되돌려지지 않음)에는 영구 구매를 막는다 — 샌드박스 골드가 새면 안 된다.
+      if (get().qaSandboxGoldBase != null) return { ok: false, reason: 'qaSandbox' }
       const { goldTotal } = get()
       const result = purchasePassiveStorage(id, goldTotal)
       if (!result.ok) return result
@@ -1228,6 +1275,7 @@ export const useGameStore = create(
 
     purchaseWeaponPermanentUpgrade: (id) => {
       if (!isFirebaseProgressHydrated()) return { ok: false, reason: 'progressUnavailable' }
+      if (get().qaSandboxGoldBase != null) return { ok: false, reason: 'qaSandbox' }
       const { goldTotal } = get()
       const result = purchaseWeaponPermanentUpgradeStorage(id, goldTotal)
       if (!result.ok) return result
@@ -1737,7 +1785,7 @@ export const useGameStore = create(
         timeMs: run.timeMs, totalTimeMs: run.globalTimeMs,
       } })
       emitSfx({ id: 'stageClear' })
-      trackEvent('stage_clear', { stage_id: run.stageId, boss_defeated: s.bossDefeated === true })
+      if (!s.qaSandboxRun) trackEvent('stage_clear', { stage_id: run.stageId, boss_defeated: s.bossDefeated === true })
       get()._onRunEnd('cleared')
       return true
     },
@@ -1745,6 +1793,8 @@ export const useGameStore = create(
     continueToNextStage: async () => {
       const s = get()
       if (s.phase !== 'cleared' || !s.escapeResult) return false
+      // QA 샌드박스 판은 다음 스테이지로 이어 가지 않는다(결과 화면 → 로비 또는 다시 하기만).
+      if (s.qaSandboxRun) return false
       // 보스 미처치(탈출구 탈출)면 다음 스테이지 조건 미달 — 결과창도 버튼을 숨긴다.
       const nextStageId = getClearContinuationStageId(s.currentStageId, { bossDefeated: s.bossDefeated })
       if (!nextStageId) return false
@@ -1756,31 +1806,48 @@ export const useGameStore = create(
     clearStageAndStartNext: () => get().continueToNextStage(),
 
     // 게임 리셋. gameKey를 올려 Physics 트리를 새로 마운트한다.
-    resetGame: (stageId = DEFAULT_STAGE_ID, { preserveQuestJourney = false, preserveContinuousScore = false, unlockedByRunBossDefeat = false } = {}) => {
-      // Reject before resolving fallback config, resetting refs, or creating/checkpointing a run.
-      if (!isStageVisible(stageId)) return false
+    resetGame: (stageId = DEFAULT_STAGE_ID, { preserveQuestJourney = false, preserveContinuousScore = false, unlockedByRunBossDefeat = false, qaSandbox = false } = {}) => {
+      // QA 샌드박스(lib/qaSandbox.js): DEV 빌드에서만, 비공개 스테이지만, 새 판으로만 연다.
+      // 샌드박스 판에서 같은 스테이지를 다시 하기(결과창·빠른 재시작 버튼은 resetGame(currentStageId)만 부른다)는
+      // 샌드박스 그대로 다시 연다. 프로덕션에서는 isQaSandboxAllowed()가 상수 false라 이 분기가 열리지 않는다.
+      const restartingQaSandbox = qaSandbox !== true && get().qaSandboxRun === true && stageId === get().currentStageId
+      const sandbox = (qaSandbox === true || restartingQaSandbox) && isQaSandboxAllowed()
+      if (qaSandbox === true && !sandbox) return false
+      if (sandbox) {
+        if (!isQaSandboxStageId(stageId) || preserveContinuousScore) return false
+      } else if (!isStageVisible(stageId)) {
+        // Reject before resolving fallback config, resetting refs, or creating/checkpointing a run.
+        return false
+      }
       const nextStageId = getStageConfig(stageId).id
       // 이어 가기(continueToNextStage)는 이번 런의 보스 처치가 해금 증거다. 저장 기록만 보면
       // 게스트·진행도 미수화 계정은 records가 {}라 보스를 잡고도 다음 스테이지가 막혔다.
       const unlockedThisRun = unlockedByRunBossDefeat === true && preserveContinuousScore === true
         && get().phase === 'cleared' && get().bossDefeated === true
         && getClearContinuationStageId(get().currentStageId, { bossDefeated: true }) === nextStageId
-      if (!unlockedThisRun && !isStageUnlocked(nextStageId, isFirebaseProgressHydrated() ? loadPlayerRecords() : {})) return false
+      if (!sandbox && !unlockedThisRun && !isStageUnlocked(nextStageId, isFirebaseProgressHydrated() ? loadPlayerRecords() : {})) return false
       // A new run replaces the current one: an unfinished run (restart mid-play, or a clear the player
       // did not continue) still gets its one ranking write now. A stage continuation is the same run.
       if (!preserveContinuousScore) get().finishRankingRun('end')
       // A stage still open (restart mid-play) gets its one result write before the slot is replaced.
       endStage(get(), 'quit')
+      // 샌드박스 → 일반 판으로 바뀌면 샌드박스 골드를 먼저 걷어 낸다. 샌드박스 재시작은 처음 떠 둔 값을 유지한다.
+      if (!sandbox) settleQaSandboxGold()
+      setQaSandboxRunActive(sandbox)
       resetRuntimeRefs(getPlayerStartPosition(nextStageId))
       const progressReady = isFirebaseProgressHydrated()
       const progressRunId = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`
       const uid = useAuthStore.getState().user?.uid
-      if (uid) openStageSlot({ uid, runId: progressRunId, stageId: nextStageId })
+      // 샌드박스는 스테이지 결과 칸(기기 사본·클라우드 결과)을 열지 않는다.
+      if (uid && !sandbox) openStageSlot({ uid, runId: progressRunId, stageId: nextStageId })
       const levels = loadRuntimePassiveLevels()
       const bossPassiveUnlocks = progressReady ? loadBossPassiveUnlocks() : get().bossPassiveUnlocks
       applyMagnetPassive(levels)
-      syncStoredWeaponUnlocksFromRecords()
-      syncStoredOutfitUnlocksFromRecords()
+      // 소급 해금 지급도 쓰기다 — 샌드박스 판 시작에서는 하지 않는다.
+      if (!sandbox) {
+        syncStoredWeaponUnlocksFromRecords()
+        syncStoredOutfitUnlocksFromRecords()
+      }
       // 판 시작 옷 고정: 저장된 옷이 보유 목록에 있으면 그 옷, 아니면 default (저장값은 그대로 둔다).
       // "다음 스테이지 계속"은 같은 판이라 이전 스테이지의 옷을 그대로 입는다.
       const runOutfitId = preserveContinuousScore ? get().runOutfitId : resolveRunOutfitId()
@@ -1827,9 +1894,11 @@ export const useGameStore = create(
         runBossKills: 0,
         runLevelUps: 0,
         newlyUnlockedWeaponIds: [],
-        rankingRun: preserveContinuousScore && s.rankingRun ? s.rankingRun : { id: progressRunId, stages: [], written: null, writtenScore: 0 },
+        rankingRun: sandbox ? null : preserveContinuousScore && s.rankingRun ? s.rankingRun : { id: progressRunId, stages: [], written: null, writtenScore: 0 },
         deferredStageResult: null,
-        sessionRunCount: preserveContinuousScore ? s.sessionRunCount : s.sessionRunCount + 1,
+        sessionRunCount: preserveContinuousScore || sandbox ? s.sessionRunCount : s.sessionRunCount + 1,
+        qaSandboxRun: sandbox,
+        qaSandboxGoldBase: sandbox ? (s.qaSandboxGoldBase ?? s.goldTotal) : null,
         survivalMilestonesHit: [],
         recentMilestone: null,
         pendingLevelUps: 0,
@@ -1858,6 +1927,8 @@ export const useGameStore = create(
       // 그래서 뒤의 pagehide 쓰기는 비동기 로그인 없이 바로 나간다. 버킷별 최고점 병합(submitRun)이
       // 기존 더 높은 기록을 지키고, rankingRun.written을 건드리지 않아 런 끝 쓰기는 그대로 나간다.
       // 런 종료가 아니므로 GA4 run_end도 보내지 않는다.
+      // QA 샌드박스 판은 여기서 끝난다: 입장 랭킹 쓰기·미션·GA4 run_start·플레이 활동 기록을 모두 건너뛴다.
+      if (sandbox) return true
       try {
         const entered = get()
         const { run: entryRun } = buildRankingRunSnapshot(entered, 0, 'playing')

@@ -7,6 +7,7 @@ import { captureStudioPartBaseTransforms, composeStudioPartPosition, composeStud
 import { createSchoolyardProps, animateSchoolyardProps, disposeSchoolyardProps, getSchoolyardStandHalf, getSchoolyardJungleGymAnchor, getSchoolyardGateHalf, getSchoolyardFenceSpan, SCHOOLYARD_FENCE } from './schoolyardProps.js'
 import { getSchoolyardDressingLayout, schoolyardDressingFootprint, disposeSchoolyardDressing } from './schoolyardDressing.js'
 import { createSchoolyardGround, disposeSchoolyardGround } from './schoolyardGround.js'
+import { createVillageEnvironment } from './villageEnvironment.js'
 
 // Static scenery is geometry/material batched. It is decoration, not a second
 // collider registry: every raised prop footprint is outside the playable bounds.
@@ -14,6 +15,8 @@ export function createExpansionEnvironment(stageId,{halfX=7.5,halfZ=19.2}={}) {
  const art=EXPANSION_STAGE_VISUALS[stageId]
  if(!art)return null
  if(art.theme==='schoolyard')return createSchoolyardEnvironment(stageId,art,{halfX,halfZ})
+ // Stage 7 학교 앞 마을(2026-11-29): 구역별 모듈(villageGround/Props/Signs/Dressing.js) — villageEnvironment.js.
+ if(art.theme==='village')return createVillageEnvironment(stageId,art,{halfX,halfZ})
  const root=new THREE.Group();root.name=`${stageId}-${art.theme}-environment`
  const records=[],bounds=[]
  const add=(name,shape,size,p,color=art.coat,r=[0,0,0],emissive=.06)=>records.push({name,shape,size,p,color,r,emissive})
@@ -416,6 +419,7 @@ export function disposeExpansionEnvironment(root) {
  if(root?.userData.schoolyardProps)disposeSchoolyardProps(root.userData.schoolyardProps)
  if(root?.userData.schoolyardDressingSlot)disposeSchoolyardDressing(root.userData.schoolyardDressingSlot)
  if(root?.userData.schoolyardGround)disposeSchoolyardGround(root.userData.schoolyardGround)
+ root?.userData.disposeVillage?.()
  root?.traverse(node=>{if(node.isInstancedMesh)node.dispose()})
  // Shared unit geometry/cached materials are not disposed on floor switches.
 }

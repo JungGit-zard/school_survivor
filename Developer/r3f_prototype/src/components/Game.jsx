@@ -11,6 +11,8 @@ import { getExpansionStageHazards } from '../lib/expansionContent.js'
 import { STAGE6_SFX, advanceAssemblySpeech, createAssemblySpeechState, emitAssemblySpeechRing, publishAssemblySpeechCue } from '../lib/stage6AssemblySpeech.js'
 import Enemies from './Enemies.jsx'
 import SlteraEvent from './SlteraEvent.jsx'
+import VillageBus from './VillageBus.jsx'
+import { isVillageBusStage } from '../lib/villageBus.js'
 import { isSlteraStage } from '../lib/slteraEvent.js'
 import LunchItems from './LunchItems.jsx'
 import ButtonPickups from './ButtonPickups.jsx'
@@ -302,6 +304,7 @@ export default function Game() {
       <directionalLight
         position={[-10, 22, 12]}
         intensity={3.2}
+        color={stageAmbient?.keyColor ?? 0xffffff}
       />
       <directionalLight position={[10, 12, -10]} intensity={0.85} color={stageAmbient?.rimColor ?? 0xffe2b0} />
       {/* 스테이지 색 구역은 런타임 광원이 아니라 바닥 lightMap으로 굽는다
@@ -351,6 +354,9 @@ export default function Game() {
 
       {/* ── Sltera 돌진 이벤트(S1~S5 매 판, lib/slteraEvent.js 스케줄) ── */}
       {isSlteraStage(currentStageId) && <SlteraEvent key={`${gameKey}:${currentStageId}`} stageId={currentStageId} gameKey={gameKey} />}
+
+      {/* ── Stage 7 노란 학원 버스(도로 A·B 30초 번갈아 + 보스 B11 세로 호출, lib/villageBus.js) ── */}
+      {isVillageBusStage(currentStageId) && <VillageBus key={`${gameKey}:${currentStageId}:bus`} stageId={currentStageId} gameKey={gameKey} />}
 
       {/* ── Escape Portal (스테이지 설정 시간 이후 등장) ── */}
       <EscapePortalSceneLight />

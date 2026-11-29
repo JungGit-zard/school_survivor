@@ -43,10 +43,12 @@ export const STAGE_LIGHTING_PROFILES = Object.freeze({
     { kind: 'spot', position: [5, 9, 0], target: [0, 0, 0], color: '#FFFFFF', intensity: 150, distance: 16, angle: 0.8, penumbra: 0.5 },
     { kind: 'spot', position: [1, 9, 14], target: [0, 0, 10], color: '#FFE9B8', intensity: 170, distance: 18, angle: 0.8, penumbra: 0.5 },
   ]),
+  // stage7 학교 앞 마을(2026-11-29): 오후 4시 하굣길 노을 — 학교 쪽 주황, 골목 복숭아빛, 마을 끝 분홍. 옛 과학실 값은
+  // lib/expansionStage7LabArchive.js stageLighting에 보관. 확장 스테이지 런타임은 이 표를 굽지 않는다(실제 톤은 expansionVisuals ambient).
   stage7: freezeProfile([
-    {kind:'spot',position:[0,7,-14],target:[0,0,-10],color:'#8FE8DA',intensity:150,distance:16,angle:.75,penumbra:.5},
-    {kind:'spot',position:[-4,7,0],target:[0,0,0],color:'#AEBFF1',intensity:142,distance:14,angle:.72,penumbra:.5},
-    {kind:'spot',position:[1,7,14],target:[0,0,10],color:'#C5ECE7',intensity:158,distance:16,angle:.75,penumbra:.5},
+    { kind: 'spot', position: [-3, 9, -15], target: [0, 0, -11], color: '#FFB27A', intensity: 165, distance: 18, angle: 0.8, penumbra: 0.5 },
+    { kind: 'spot', position: [5, 9, -2], target: [0, 0, -2], color: '#FFD2A8', intensity: 150, distance: 16, angle: 0.8, penumbra: 0.5 },
+    { kind: 'spot', position: [2, 9, 13], target: [0, 0, 10], color: '#FF9E8C', intensity: 160, distance: 18, angle: 0.8, penumbra: 0.5 },
   ]),
   stage8: freezeProfile([
     {kind:'spot',position:[-1,7,-14],target:[0,0,-10],color:'#C2E3D9',intensity:152,distance:16,angle:.75,penumbra:.5},

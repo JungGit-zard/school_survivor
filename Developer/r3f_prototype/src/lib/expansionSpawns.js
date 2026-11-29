@@ -67,7 +67,8 @@ function placeFixedOffscreen(x, z, radius, ctx) {
 export const QUEUED_SPAWN_MIN_PLAYER_DISTANCE = 3.0 // 0.75블록 = 조회 줄 슬롯 최소 거리와 같다
 export function refreshQueuedExpansionSpawn(entry, cache, player, screenRect) {
  const stage=EXPANSION_STAGES[cache?.id]
- if(!entry?.pos || !stage || !cache?.bounds || EXPANSION_BOSSES[entry.type] || isChiefType(entry.type))return entry
+// 가게 문 앞 기습(entry.shopDoor, Stage 7)은 문 앞에 서 있는 것이 규칙이라 화면 안이어도 옮기지 않는다.
+ if(!entry?.pos || !stage || !cache?.bounds || EXPANSION_BOSSES[entry.type] || isChiefType(entry.type) || entry.shopDoor)return entry
  const {radius}=bodyRadius(entry.type)
  const pad=offscreenPad(stage,radius,screenRect)
  if(pad==null || !isInsideExpandedScreenRect(entry.pos[0],entry.pos[2],screenRect,pad))return entry
@@ -128,6 +129,28 @@ const STAGE6_LAYOUT = EXPANSION_STAGES.stage6.layout
 export const TRACK_LANE_POINTS = Object.freeze(STAGE6_LAYOUT.trackLanePointsUnits.map((p) => Object.freeze([p[0], p[1]])))
 export const TRACK_LANE_SECOND_LAP_Z_OFFSET = STAGE6_LAYOUT.trackLaneSecondLapZOffsetUnits
 export const TRACK_LANE_MIN_PLAYER_DISTANCE = 4.0 // 1블록
+
+// ── Stage 7 'shop_doors'(2026-11-29) — 가게 문 앞 기습 앵커(stage layout.ambushAnchorsUnits: 문방구·분식집·편의점) ──
+// 플레이어에게 가까운 앵커부터 고른다(지나갈 길목의 문 앞이 먼저 찬다). 플레이어 3u(0.75블록) 안 · 장애물 · 이미 그 문 앞에 선 개체
+// (occupied = 살아 있는 몸 좌표 [x, y, z], 0.6u 안) · 이번 묶음 자리와 겹치는 앵커는 건너뛴다. 못 받은 몫은 부르는 쪽이 일반 링 규칙으로 낸다.
+export const SHOP_DOOR_MIN_PLAYER_DISTANCE = 3.0 // 0.75블록 — 기습 트리거 거리와 같다(스폰 순간 바로 덤비지 않게)
+export const SHOP_DOOR_OCCUPIED_RADIUS = 0.6
+export function expansionShopDoorPositions(type,stageId,player,bounds,count,obstacles=[],taken=[],occupied=[],scale=1) {
+ const anchors=EXPANSION_STAGES[stageId]?.layout?.ambushAnchorsUnits
+ if(!Array.isArray(anchors) || !(count>0))return []
+ const radius=.28*scale*4/3
+ const y=.25*scale*4/3
+ const order=anchors.map(([x,z],i)=>({x,z,i,d:Math.hypot(x-player.x,z-player.z)})).sort((a,b)=>a.d-b.d||a.i-b.i)
+ const out=[],placed=[...taken]
+ for(const a of order){
+  if(out.length>=count)break
+  if(a.d<SHOP_DOOR_MIN_PLAYER_DISTANCE || !insideMap(a.x,a.z,radius,bounds) || overlapsObstacle(a.x,a.z,radius,obstacles) || overlapsTaken(a.x,a.z,radius,placed))continue
+  if(occupied.some(p=>Math.hypot(p[0]-a.x,p[2]-a.z)<SHOP_DOOR_OCCUPIED_RADIUS))continue
+  const pos=[a.x,y,a.z]
+  out.push(pos);placed.push(pos)
+ }
+ return out
+}
 
 // 'assembly_row' — X축 평행 가로줄(조회 줄). side: top(화면 위 밖) / bottom·gate(화면 아래 밖, 정문 = +Z) / auto(경계까지 여유 큰 쪽).
 // 실패한 슬롯만 건너뛴다(대체 위치 없음 = skip_individual).

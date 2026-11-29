@@ -5,7 +5,7 @@ import { usePlayingFrame } from '../lib/usePlayingFrame.js'
 import { playerPos, playerFacing, screenBounds, enemyBodies, enemyPool, enemySimulationRuntime, enemyProjectilePool, enemySightBlocked, enemyHandleScratch, projectileZombieShotPool, playerSlow, playerImpulse } from '../lib/refs.js'
 import Enemy, { ENEMY_SIZE_MULTIPLIER, ENEMY_STATS } from './Enemy.jsx'
 import { EXPANSION_STAGES, EXPANSION_ENEMIES, EXPANSION_BOSSES, isExpansionStage, isExpansionEnemy, isExpansionBoss, getStageContactDamageMultiplier } from '../lib/expansionContent.js'
-import { expansionSpawnPosition, expansionRowPositions, expansionTrackLanePositions, refreshQueuedExpansionSpawn, shouldStaggerExpansionBurst, scheduleStaggeredBurst, takeDueStaggered } from '../lib/expansionSpawns.js'
+import { expansionSpawnPosition, expansionRowPositions, expansionShopDoorPositions, expansionTrackLanePositions, refreshQueuedExpansionSpawn, shouldStaggerExpansionBurst, scheduleStaggeredBurst, takeDueStaggered } from '../lib/expansionSpawns.js'
 import EnemyDeathCollapse from './EnemyDeathCollapse.jsx'
 import { ZOMBIE_PALETTE } from './ZombieMesh.jsx'
 import { purifiedStudentPool, spawnPurifiedStudent } from '../lib/purifiedStudentPool.js'
@@ -38,6 +38,8 @@ import { ENEMY_EVENT_CONTACT, ENEMY_EVENT_RANGED_FIRE, ENEMY_EVENT_DEATH, ENEMY_
 import { createEnemyProjectilePool, MAX_ENEMY_PROJECTILES } from '../lib/enemyProjectilePool.js'
 import { isNovelZombieType } from '../lib/novelZombieBehavior.js'
 import { NOVEL2_DROP_BONUS, isNovel2AbsoluteHp, isNovel2ImplementedTypeCode } from '../lib/novelZombie2Content.js'
+// Stage 7 마을 좀비 E107~E112(2026-11-29, 절대 HP · E110 드롭 보너스). E107~E109는 isProjectileZombieType, E110~E112는 아래 풀 판정.
+import { VILLAGE_DROP_BONUS, isVillageAbsoluteHp, isVillageNovel2TypeCode } from '../lib/villageZombieContent.js'
 import { cueNovel2Transitions } from '../lib/novelZombie2Sfx.js'
 import { cueStage6Programme } from '../lib/stage6ProgrammeSfx.js'
 import { CHIEF_ELITE_BONUS, admitChiefSpawn, createChiefDebutLedger } from '../lib/stageChiefContent.js'
@@ -128,6 +130,8 @@ export const ELITE_BONUS = {
   ...CHIEF_ELITE_BONUS,
   // 2차 신규 일반 종의 확정 드롭 — E91 교과서 미믹: 진짜 교과서 2권(값 = 자기 xp, 골드 없음).
   ...NOVEL2_DROP_BONUS,
+  // Stage 7 E110 택배 상자: 교과서 1권 더(값 = 자기 xp, 골드 없음).
+  ...VILLAGE_DROP_BONUS,
 }
 
 export function getEliteBonusTextbookXp(type, fallbackXp) {
@@ -1195,8 +1199,13 @@ export function stageJarmobLoadWindows(stageId, windowSec = 20, totalSec = 240) 
 }
 
 export function stageHpOverride(type, stageId) {
+  // 스테이지 절대 HP 표(stage.absoluteHpOverrides — 2026-11-29 Stage 7 밥줄 RDZ 36): 표에 있는 종만 기존 종 배율 대신 이 값.
+  // 보스 소환·오버타임·웨이브 구성 HP도 모두 이 함수를 지나므로 한 곳에서 같다. 표가 없는 스테이지(1~6)는 아래 그대로.
+  const absolute = EXPANSION_STAGES[stageId]?.absoluteHpOverrides?.[type]
+  if (Number.isFinite(absolute) && absolute > 0) return absolute === ENEMY_STATS[type]?.hp ? undefined : { hp: absolute }
   // 산타(XSG·XSL)는 스테이지와 무관한 고정 HP다 — 어느 스테이지든 초반 무기로 잡히는 보너스 몸(lib/santaEvent.js).
-  if (isExpansionEnemy(type) || isExpansionBoss(type) || isNovel2AbsoluteHp(type) || isSantaType(type)) return undefined
+  // 마을 좀비(E107~E112)는 표의 절대 HP 그대로(스7 기존 종 배율 2.986을 타지 않는다).
+  if (isExpansionEnemy(type) || isExpansionBoss(type) || isNovel2AbsoluteHp(type) || isVillageAbsoluteHp(type) || isSantaType(type)) return undefined
   const base = ENEMY_STATS[type]
   if (!base) return undefined
   const hp = sameTypeZombieHpForStage(base.hp, stageId)
@@ -1355,7 +1364,7 @@ export function isPooledEnemyType(type) {
   // Track B 신규 12종(37~48)도 풀 경로다 — 특수 적 경로는 동시 3마리가 상한이라
   // 여기서 빠지면 네 번째부터 조용히 스폰이 버려진다.
   return (code >= 1 && code <= STANDARD_POOL_TYPE_MAX || isExpansionEnemy(type) || isNovelZombieType(code) || isProjectileZombieType(code)
-    || isNovel2ImplementedTypeCode(code) || code === ROAD_ZOMBIE_TYPE_CODE
+    || isNovel2ImplementedTypeCode(code) || isVillageNovel2TypeCode(code) || code === ROAD_ZOMBIE_TYPE_CODE
     || code === SANTA_GIFT_TYPE_CODE || code === SANTA_SLEIGH_TYPE_CODE)
     && !isBossType(type)
 }
@@ -1473,6 +1482,9 @@ export function createStageRosterRotation(stageId) {
     return createWaveComposer(stageId, {
       hpOf: (type) => stageHpOverride(type, stageId)?.hp ?? ENEMY_STATS[type]?.hp ?? 0,
       statsOf: (type) => ENEMY_STATS[type] ?? null,
+      // 급(light/mid/heavy/giant) 판정 HP: 절대 HP 종이 섞인 스테이지(absoluteHpOverrides가 있는 Stage 7)는 실효 HP를 기존 종 배율로 나눈
+      // '기본 단위' HP로 잰다 — 기존 종(base × 배율)과 절대 HP 종(RDZ 36·마을 좀비)이 같은 잣대에 선다. 다른 스테이지는 넘기지 않는다(기본 HP 그대로).
+      classHpOf: stageClassHpOf(stageId),
       aliveOf: countPooledType,
       // v2(2026-11-22): 트렁크 순환이 낼 종을 먼저 정하고 그 급을 지켜 웨이브 종으로 바꾼다.
       rotation: createRosterRotation(stageId, { hpOf: rosterRotationHpOf }),
@@ -1533,9 +1545,36 @@ export function buildLowDensityReinforcementBatch(cache, count = 20, random = Ma
 // The scheduler and clock harness consume this same safe/capped authoring path.
 // formation: 'assembly_row'(조회 줄, side top/bottom/gate/auto) · 'track_lanes'(트랙 6지점) · 없음/'ring_safe_candidates'(기본 링).
 // 줄·트랙은 좌표를 한꺼번에 받고, 자리를 못 받은 개체는 건너뛴다(skip_individual). 상한은 먼저 clampZombieSpawnRequest로 자른다.
+// 'shop_doors'(Stage 7 가게 문 앞 기습): 빈 앵커(플레이어 3u 밖, 이미 선 같은 종이 없는 문)부터 채우고, 못 받은 몫은 아래 일반 링 규칙으로 낸다.
+function livePooledPositionsOf(type) {
+  const code = enemyTypeToCode(type)
+  const out = []
+  if (!enemyPool?.active) return out
+  for (let index = 0; index <= enemyPool.highestActive; index += 1) {
+    if (enemyPool.active[index] === 1 && enemyPool.type[index] === code) out.push([enemyPool.posX[index], 0, enemyPool.posZ[index]])
+  }
+  return out
+}
+export function stageClassHpOf(stageId) {
+  const stage = EXPANSION_STAGES[stageId]
+  const mult = stage?.existingEnemyHpMultiplier
+  if (!stage?.absoluteHpOverrides || !(mult > 0)) return undefined
+  return (type) => (stageHpOverride(type, stageId)?.hp ?? ENEMY_STATS[type]?.hp ?? 0) / mult
+}
 export function buildExpansionBurstBatch(cache,evt,counts,random=Math.random) {
   const count=clampZombieSpawnRequest(evt.count??1,counts)
   const batch=[],taken=[]
+  if(evt.formation==='shop_doors'){
+    const doors=expansionShopDoorPositions(evt.type,cache.id,playerPos,cache.bounds,count,cache.obstacles??[],[],livePooledPositionsOf(evt.type),ENEMY_STATS[evt.type]?.scale??1)
+    for(const pos of doors){taken.push(pos);batch.push({id:++_uid,type:evt.type,pos,statOverride:stageHpOverride(evt.type,cache.id),shopDoor:true})}
+    for(let index=doors.length;index<count;index++){
+      const pos=expansionSpawnPosition(evt.type,cache.id,playerPos,cache.bounds,taken,cache.obstacles,random,ENEMY_STATS[evt.type]?.scale,screenBounds)
+      if(!pos)continue
+      taken.push(pos)
+      batch.push({id:++_uid,type:evt.type,pos,statOverride:stageHpOverride(evt.type,cache.id)})
+    }
+    return batch
+  }
   const fixed=evt.formation==='assembly_row'
     ? expansionRowPositions(evt.type,cache.id,playerPos,cache.bounds,screenBounds,count,evt.side??'top',cache.obstacles)
     : evt.formation==='track_lanes'

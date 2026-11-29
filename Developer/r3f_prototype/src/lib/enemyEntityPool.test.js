@@ -66,7 +66,9 @@ describe('EnemyEntityPool', () => {
       // 2026-11-22 RDZ 도로 좀비(Sltera 레이서 좀비 이식) = 112. 끝에만 붙는다.
       'RDZ',
       // 2026-11-24 크리스마스 한정 산타 좀비 XSG = 113, XSL = 114(lib/santaEvent.js). 끝에만 붙는다.
-      'XSG', 'XSL'])
+      'XSG', 'XSL',
+      // 2026-11-29 Stage 7 마을 좀비 E107~E112 = 115~120, 보스 B11 학원 원장 = 121(lib/villageZombieContent.js). 끝에만 붙는다.
+      'E107', 'E108', 'E109', 'E110', 'E111', 'E112', 'B11'])
     expect(enemyTypeToCode('B10')).toBe(75)
     expect(enemyTypeFromCode(75)).toBe('B10')
     expect(enemyTypeToCode('E71')).toBe(76)
@@ -78,8 +80,11 @@ describe('EnemyEntityPool', () => {
     expect(enemyTypeFromCode(112)).toBe('RDZ')
     expect(enemyTypeFromCode(113)).toBe('XSG')
     expect(enemyTypeFromCode(114)).toBe('XSL')
-    expect(enemyTypeFromCode(115)).toBe(null)
-    expect(ENEMY_TYPE_NAMES).toHaveLength(115)
+    expect(enemyTypeFromCode(115)).toBe('E107')
+    expect(enemyTypeFromCode(120)).toBe('E112')
+    expect(enemyTypeFromCode(121)).toBe('B11')
+    expect(enemyTypeFromCode(122)).toBe(null)
+    expect(ENEMY_TYPE_NAMES).toHaveLength(122)
     expect(enemyTypeToCode('E60')).toBe(63)
     expect(enemyTypeToCode('E59M')).toBe(0)
     expect(enemyTypeToCode('E61')).toBe(65)
@@ -96,8 +101,8 @@ describe('EnemyEntityPool', () => {
     expect(enemyTypeFromCode(15)).toBe('E07')
     expect(enemyTypeFromCode(16)).toBe('E08')
     expect(enemyTypeToCode('unknown')).toBe(0)
-    // 99는 2026-11-14부터 E94(2차 신규 좀비)다 — 모르는 코드 예시는 표 끝 다음(115, 2026-11-24 산타 XSL이 114)을 쓴다.
-    expect(enemyTypeFromCode(115)).toBeNull()
+    // 99는 2026-11-14부터 E94(2차 신규 좀비)다 — 모르는 코드 예시는 표 끝 다음(122, 2026-11-29 B11이 121)을 쓴다.
+    expect(enemyTypeFromCode(122)).toBeNull()
   })
 
 
