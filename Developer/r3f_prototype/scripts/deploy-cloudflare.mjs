@@ -23,7 +23,10 @@ const ROOT = resolve(import.meta.dirname, '..')
 const target = process.argv[2]
 const dryRun = process.argv.includes('--dry-run')
 const xCardsRootIndex = process.argv.indexOf('--x-cards-repo-root')
-const X_CARDS_REPO_ROOT = resolve(xCardsRootIndex > 0 ? process.argv[xCardsRootIndex + 1] : join(ROOT, '..', '..'))
+// 2026-11-29: the live posting pool (untracked images) lives only in the F: tree that Task Scheduler posts from.
+// Building cards from a clean clone silently dropped the newer cards and blocked X posts, so default to that tree.
+const POSTING_TREE = 'F:/From_SSD_D_20261005/JungSil/2.Minigame_project/school_survivor-integration'
+const X_CARDS_REPO_ROOT = resolve(xCardsRootIndex > 0 ? process.argv[xCardsRootIndex + 1] : existsSync(POSTING_TREE) ? POSTING_TREE : join(ROOT, '..', '..'))
 const X_CARDS_DIR = join('share', 'x')
 const X_CARDS_BUILDER = join(ROOT, '..', '..', 'marketing', 'x_daily_zombie_school_posting', 'Build-XWebsiteCards.mjs')
 
