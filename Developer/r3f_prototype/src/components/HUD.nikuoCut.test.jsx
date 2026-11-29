@@ -89,13 +89,11 @@ describe('Stage 3 clear: Nikuo arrives in the Sltera', () => {
     expect(q('nikuo-cut-portrait').getAttribute('alt')).toBe('슬테라를 탄 니쿠오')
     expect(q('nikuo-cut-portrait').getAttribute('src')).toContain('nikuo_sltera')
     expect(q('nikuo-cut-line').textContent).toBe(getDialogueText(NIKUO_CUT_LINES[0].id))
-    expect(q('nikuo-cut-line').textContent).toBe('어이, 거기 꼬맹이! 꾸물대지 말고 타라!')
+    expect(q('nikuo-cut-line').textContent).toBe('타려면 타라.')
     tap()
     // 로자리 반응 한 줄: 초상이 Stage 1 인트로와 같은 로자리 초상으로 바뀐다.
     expect(q('nikuo-cut-portrait').dataset.speaker).toBe('rosari')
     expect(q('nikuo-cut-portrait').getAttribute('src')).toContain('rosari_intro')
-    tap()
-    expect(q('nikuo-cut-portrait').dataset.speaker).toBe('nikuo')
   })
 
   it('uses the same dialogue UI as the Stage 1 Rosari intro (box, portrait frame, line, hint, skip)', () => {

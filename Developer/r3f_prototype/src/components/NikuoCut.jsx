@@ -20,8 +20,6 @@ export const NIKUO_CUT_STAGE_ID = 'stage3'
 export const NIKUO_CUT_LINES = Object.freeze([
   Object.freeze({ id: 'ending.stage3.nikuo.001', speaker: 'nikuo' }),
   Object.freeze({ id: 'ending.stage3.nikuo.002', speaker: 'rosari' }),
-  Object.freeze({ id: 'ending.stage3.nikuo.003', speaker: 'nikuo' }),
-  Object.freeze({ id: 'ending.stage3.nikuo.004', speaker: 'nikuo' }),
 ])
 const CHOICE_STEP = NIKUO_CUT_LINES.length
 // Terry 2026-11-22: 탑니다를 골랐지만 레이서를 실패하면(시간 초과·연료 소진·중도 이탈 = arrived !== true)
