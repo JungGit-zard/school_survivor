@@ -11,10 +11,10 @@ beforeAll(async () => {
 }, 120_000)
 
 describe('Christmas santa zombies in the Enemies runtime', () => {
-  it('drops exactly 2 gold coins and no textbook for both santa types', () => {
+  it('coin outcome row is exactly 1 gold and no textbook for both santa types', () => {
     const { ELITE_BONUS } = enemiesModule
-    expect(ELITE_BONUS.XSG).toEqual({ textbook: 0, gold: 2 })
-    expect(ELITE_BONUS.XSL).toEqual({ textbook: 0, gold: 2 })
+    expect(ELITE_BONUS.XSG).toEqual({ textbook: 0, gold: 1 })
+    expect(ELITE_BONUS.XSL).toEqual({ textbook: 0, gold: 1 })
     // E08 stays as it was.
     expect(ELITE_BONUS.E08).toEqual({ textbook: 0, gold: 10 })
   })

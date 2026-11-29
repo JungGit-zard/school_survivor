@@ -14,7 +14,6 @@ import { XpTextbookLayer } from './XpTextbook.jsx'
 import DancingDogeEvent from './DancingDogeEvent.jsx'
 import TreasureChest from './TreasureChest.jsx'
 import { emitRztLunchFoodDrop } from './LunchItems.jsx'
-import { rollButtonDrop } from '../lib/buttonDrop.js'
 import { ENEMY_PROJECTILE_DAMAGE_SOURCE, ZOMBIE_CONTACT_DAMAGE_SOURCE } from '../lib/outfitCatalog.js'
 const POOLED_CONTACT_DAMAGE_OPTIONS = Object.freeze({ source: ZOMBIE_CONTACT_DAMAGE_SOURCE })
 import { PLAYER_MESH_WORLD_HEIGHT } from '../lib/characterVisualScale.js'
@@ -72,7 +71,7 @@ import { recordZombieEncounter } from '../lib/zombieEncyclopedia.js'
 import { announceWaveSpecialSpawn } from '../lib/waveDebutNotice.js'
 import { ROAD_ZOMBIE_TYPE_CODE } from '../lib/roadZombieRoster.js'
 // 크리스마스 한정 산타 좀비 XSG·XSL(2026-11-24, ~12-25 로컬). 기간·무대·스폰 초·수치 정본은 lib/santaEvent.js.
-import { SANTA_GIFT_TYPE, SANTA_GIFT_TYPE_CODE, SANTA_KILL_BONUS, SANTA_SLEIGH_TYPE, SANTA_SLEIGH_TYPE_CODE, getSantaRuntimeEvents, isSantaEvent, isSantaType } from '../lib/santaEvent.js'
+import { SANTA_GIFT_TYPE, SANTA_GIFT_TYPE_CODE, SANTA_KILL_BONUS, SANTA_SLEIGH_TYPE, SANTA_SLEIGH_TYPE_CODE, getSantaRuntimeEvents, isSantaEvent, isSantaType, rollKillButtonDrop, santaKillBonus } from '../lib/santaEvent.js'
 import { KNOCK_FLIGHT_DEATH_STYLE, knockFlightDeathPool, spawnKnockFlightDeath } from '../lib/knockFlightDeath.js'
 import { BOSS_TELEGRAPH_LEAD_SEC, LOW_DENSITY_ENEMY_THRESHOLD, advanceSpawnCatchUp, createSpawnCatchUpState, publishSpawnCatchUpOffsetSec, resetSpawnCatchUpState } from '../lib/spawnCatchUp.js'
 import { LOW_DENSITY_REINFORCEMENT_ENTRIES, advanceLowDensityReinforcement, createLowDensityReinforcementState, finishLowDensityReinforcement, resetLowDensityReinforcementState } from '../lib/lowDensityReinforcement.js'
@@ -115,7 +114,8 @@ export const ELITE_BONUS = {
   E06: { textbook: 1, gold: 1 },
   // E08 코인 몬스터는 일반 확률 드롭 대신 코인 10개를 확정 산포한다.
   E08: { textbook: 0, gold: 10 },
-  // 크리스마스 한정 산타 좀비(XSG 선물보따리·XSL 썰매): 처치 시 골드 코인 정확히 2개(Terry 2026-11-24).
+  // 크리스마스 한정 산타 좀비(XSG 선물보따리·XSL 썰매): 코인이 나왔을 때의 행(골드 1). 처치마다 코인 1 또는 단추 1
+  // 중 하나만 — 실제 분기는 아래 두 처치 경로의 rollKillButtonDrop/santaKillBonus(Terry 2026-11-29).
   [SANTA_GIFT_TYPE]: SANTA_KILL_BONUS,
   [SANTA_SLEIGH_TYPE]: SANTA_KILL_BONUS,
   B01: { textbook: 3, textbookXp: 40, gold: 5 },
@@ -1797,8 +1797,9 @@ export default function Enemies() {
         emitEnemyDeathVisual(dropData, queue.collapses)
         if (type === 'RZT') emitRztLunchFoodDrop(pos)
         // 단추(의상 화폐) 1/300 — 모든 처치. 스테이지 상한은 buttonDrop.js가 본다.
-        rollButtonDrop(pos, useGameStore.getState().runButtons ?? 0)
-        const bonus = ELITE_BONUS[type]
+        // 산타 좀비는 예외: 코인 1 또는 단추 1 중 정확히 하나(1/300 굴림 없음).
+        const santaItem = rollKillButtonDrop(type, pos, useGameStore.getState().runButtons ?? 0)
+        const bonus = santaItem ? santaKillBonus(santaItem) : ELITE_BONUS[type]
         if (bonus) {
           const textbookXp = getEliteBonusTextbookXp(type, dropData.xp)
           for (let rewardIndex = 0; rewardIndex < bonus.textbook; rewardIndex += 1) pushBounded(queue.textbooks, { id: ++_textbookId, pos, value: textbookXp })
@@ -2399,10 +2400,10 @@ export default function Enemies() {
 
     emitEnemyDeathVisual(dropData, runtimeQueueRef.current.collapses)
     if (dropData.type === 'RZT') emitRztLunchFoodDrop(dropData.pos)
-    // 단추(의상 화폐) 1/300 — 보스·미니보스·마틸다 포함 모든 특수 처치.
-    rollButtonDrop(dropData.pos, store.runButtons ?? 0)
+    // 단추(의상 화폐) 1/300 — 보스·미니보스·마틸다 포함 모든 특수 처치. 산타 좀비는 코인 1 또는 단추 1 중 하나.
+    const santaItem = rollKillButtonDrop(dropData.type, dropData.pos, store.runButtons ?? 0)
 
-    const bonus = ELITE_BONUS[dropData.type]
+    const bonus = santaItem ? santaKillBonus(santaItem) : ELITE_BONUS[dropData.type]
     if (bonus) {
       const textbookXp = getEliteBonusTextbookXp(dropData.type, dropData.xp)
       for (let i = 0; i < bonus.textbook; i++) dropTextbook(dropData.pos, textbookXp)

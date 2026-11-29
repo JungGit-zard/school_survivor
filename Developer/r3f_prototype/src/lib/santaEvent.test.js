@@ -112,7 +112,8 @@ describe('santa type registration', () => {
     expect(enemyTypeToCode('XSL')).toBe(114)
     expect(enemyTypeFromCode(113)).toBe('XSG')
     expect(enemyTypeFromCode(114)).toBe('XSL')
-    expect(SANTA_KILL_BONUS).toEqual({ textbook: 0, gold: 2 })
+    // Terry 2026-11-29: 처치마다 코인 1 또는 단추 1 — 코인이 나왔을 때 행이 골드 1.
+    expect(SANTA_KILL_BONUS).toEqual({ textbook: 0, gold: 1 })
   })
 
   it('fills the runtime tables from the santa stats', () => {
