@@ -249,7 +249,7 @@ describe('v9 player outfit (동복)', () => {
 // wears every wardrobe look — palette + the same silhouette details the room shows.
 describe('v9 player outfit (stage-clear outfits)', () => {
   it('knows and renders every wardrobe id', () => {
-    for (const id of ['raincoat', 'gym', 'apron', 'grad', 'prefect', 'sportsDay']) {
+    for (const id of ['raincoat', 'gym', 'apron', 'grad', 'prefect', 'sportsDay', 'labcoat', 'pajama', 'santa']) {
       expect(resolvePlayerOutfitId(id)).toBe(id)
       expect(resolvePlayerV9OutfitId(id)).toBe(id)
     }
@@ -341,7 +341,14 @@ describe('v9 player outfit (stage-clear outfits)', () => {
   // hair poke through, so every hair/face surface sample inside the shell's height must sit
   // inside it (rays from the head axis must hit the shell beyond the sample), except where the
   // face window is deliberately open.
-  it.each([['raincoat', 'hood'], ['apron', 'headScarf'], ['grad', 'capCrown'], ['sportsDay', 'headband']])('%s %s encloses the v9 hair it spans', (id, detail) => {
+  // Minimum hair/face samples each head detail must cover: the santa cone, the two goggle lenses
+  // (a small patch of the fringe top) and the bear ears (on the hood, above the hair: nothing to
+  // cover, nothing may poke through) span far less of the head than a shell round it.
+  const MIN_COVERED = { santaHat: 50, labcoatGoggles: 0, pajamaBearEars: -1 }
+  it.each([
+    ['raincoat', 'hood'], ['apron', 'headScarf'], ['grad', 'capCrown'], ['sportsDay', 'headband'], ['santa', 'santaHatBrim'], ['santa', 'santaHat'],
+    ['labcoat', 'labcoatGoggleStrap'], ['labcoat', 'labcoatGoggles'], ['pajama', 'pajamaHood'], ['pajama', 'pajamaBearEars'],
+  ])('%s %s encloses the v9 hair it spans', (id, detail) => {
     const scene = buildV9GlbScene()
     const shell = addPlayerV9OutfitDetails(scene, id).find((mesh) => mesh.name === `outfit_${id}_${detail}`)
     const head = scene.getObjectByName('grp_head')
@@ -361,11 +368,100 @@ describe('v9 player outfit (stage-clear outfits)', () => {
       expect(hit.distance, `${detail}: hair at ${point.toArray().map((n) => n.toFixed(3))} pokes through`).toBeGreaterThan(distance + 0.005)
       covered += 1
     }
-    expect(covered).toBeGreaterThan(200)
+    expect(covered).toBeGreaterThan(MIN_COVERED[detail] ?? 200)
+  })
+
+  it('santa: fur hem wraps the real skirt hem, belt clears the torso, sack sits behind the backpack and below the hair', () => {
+    const scene = buildV9GlbScene()
+    const added = addPlayerV9OutfitDetails(scene, 'santa')
+    const byName = (detail) => added.find((mesh) => mesh.name === `outfit_santa_${detail}`)
+    const skirt = scene.getObjectByName('Skirt_simple_closed_A_line')
+    expect(byName('santaHemFur').parent).toBe(skirt)
+    // every skirt-bottom vertex is inside the hem band (skirt mesh space)
+    const position = skirt.geometry.attributes.position
+    let minY = Infinity
+    for (let i = 0; i < position.count; i += 1) minY = Math.min(minY, position.getY(i))
+    const hemBox = new THREE.Box3().setFromBufferAttribute(byName('santaHemFur').geometry.attributes.position)
+    const skirtBottom = new THREE.Box3()
+    for (let i = 0; i < position.count; i += 1) if (position.getY(i) <= minY + 1e-4) skirtBottom.expandByPoint(new THREE.Vector3().fromBufferAttribute(position, i))
+    expect(hemBox.min.x).toBeLessThan(skirtBottom.min.x - 0.02)
+    expect(hemBox.max.x).toBeGreaterThan(skirtBottom.max.x + 0.02)
+    expect(hemBox.min.z).toBeLessThan(skirtBottom.min.z - 0.02)
+    expect(hemBox.max.z).toBeGreaterThan(skirtBottom.max.z + 0.02)
+    expect(hemBox.min.y).toBeLessThan(minY)
+    // belt (grp_body) is outside the torso box x ±0.445, z −0.12..0.58
+    const belt = new THREE.Box3().setFromBufferAttribute(byName('santaBelt').geometry.attributes.position)
+    expect(belt.max.x).toBeGreaterThan(0.445)
+    expect(belt.max.z).toBeGreaterThan(0.58)
+    expect(belt.min.z).toBeLessThan(-0.12)
+    // sack in model space: behind the backpack's back face, below the hair bottom
+    scene.updateMatrixWorld(true)
+    for (const detail of ['santaSack', 'santaSackTie']) {
+      const box = new THREE.Box3().setFromObject(byName(detail))
+      expect(byName(detail).parent.name).toBe('grp_pack')
+      expect(box.max.y, detail).toBeLessThan(1.95)
+      expect(box.max.z, detail).toBeLessThan(-0.44)
+    }
+  })
+
+  it('labcoat: the coat tail flares from the real skirt hem to the knee, open at the front; buttons and pen sit on the coat front', () => {
+    const scene = buildV9GlbScene()
+    const added = addPlayerV9OutfitDetails(scene, 'labcoat')
+    const byName = (detail) => added.find((mesh) => mesh.name === `outfit_labcoat_${detail}`)
+    const skirt = scene.getObjectByName('Skirt_simple_closed_A_line')
+    const tail = byName('labcoatTail')
+    expect(tail.parent).toBe(skirt)
+    const position = skirt.geometry.attributes.position
+    let minY = Infinity
+    for (let i = 0; i < position.count; i += 1) minY = Math.min(minY, position.getY(i))
+    const skirtBottom = new THREE.Box3()
+    for (let i = 0; i < position.count; i += 1) if (position.getY(i) <= minY + 1e-4) skirtBottom.expandByPoint(new THREE.Vector3().fromBufferAttribute(position, i))
+    const tailBox = new THREE.Box3().setFromBufferAttribute(tail.geometry.attributes.position)
+    expect(tailBox.min.x).toBeLessThan(skirtBottom.min.x - 0.02)
+    expect(tailBox.max.x).toBeGreaterThan(skirtBottom.max.x + 0.02)
+    expect(tailBox.min.z).toBeLessThan(skirtBottom.min.z - 0.02)
+    expect(tailBox.max.y).toBeGreaterThan(minY) // overlaps the hem
+    expect(tailBox.min.y).toBeLessThan(minY - 0.2) // reaches the knee
+    // 8-sided hem, front segment open => 7 quads
+    expect(tail.geometry.attributes.position.count / 3).toBe(14)
+    // no tail triangle crosses the front centre line (x = 0, in front of the hem center)
+    const p = tail.geometry.attributes.position
+    for (let t = 0; t < p.count; t += 3) {
+      const xs = [p.getX(t), p.getX(t + 1), p.getX(t + 2)]
+      const zs = [p.getZ(t), p.getZ(t + 1), p.getZ(t + 2)]
+      if (Math.min(...zs) > 0.4) expect(Math.min(...xs) < -0.01 && Math.max(...xs) > 0.01, `front triangle ${t / 3}`).toBe(false)
+    }
+    // front details on the jacket front (z 0.58), between the drawn tie and the front straps (|x| < 0.247)
+    for (const detail of ['labcoatButtons', 'labcoatPocket', 'labcoatPen']) {
+      const box = new THREE.Box3().setFromBufferAttribute(byName(detail).geometry.attributes.position)
+      expect(box.min.z, detail).toBeGreaterThan(0.58)
+      expect(box.max.z, detail).toBeLessThan(0.66)
+      expect(Math.max(-box.min.x, box.max.x), detail).toBeLessThan(0.247)
+      expect(box.min.y, detail).toBeGreaterThan(1.2)
+    }
+  })
+
+  it('pajama: slippers cover each shoe on the swinging leg, the pillow rides on the left arm', () => {
+    const scene = buildV9GlbScene()
+    const added = addPlayerV9OutfitDetails(scene, 'pajama')
+    const byName = (detail) => added.find((mesh) => mesh.name === `outfit_pajama_${detail}`)
+    for (const [detail, shoeName] of [['pajamaSlipperLeft', 'Shoe_L'], ['pajamaSlipperRight', 'Shoe_R']]) {
+      const shoe = scene.getObjectByName(shoeName)
+      expect(byName(detail).parent).toBe(shoe)
+      const shoeBox = new THREE.Box3().setFromBufferAttribute(shoe.geometry.attributes.position)
+      const slipper = new THREE.Box3().setFromBufferAttribute(byName(detail).geometry.attributes.position)
+      expect(slipper.min.x, detail).toBeLessThan(shoeBox.min.x)
+      expect(slipper.max.x, detail).toBeGreaterThan(shoeBox.max.x)
+      expect(slipper.max.y, detail).toBeGreaterThan(shoeBox.max.y)
+      expect(slipper.min.z, detail).toBeLessThan(shoeBox.min.z)
+      expect(slipper.max.z, detail).toBeGreaterThan(shoeBox.max.z)
+      expect(slipper.min.y, detail).toBeGreaterThanOrEqual(0.015) // the sole bottom: never below the floor
+    }
+    expect(byName('pajamaPillow').parent.name).toBe('grp_armL')
   })
 
   it('hand props hang from the right hand and stay above the floor', () => {
-    for (const [id, details] of [['raincoat', ['umbrellaCanopy', 'umbrellaTip']], ['apron', ['ladleHandle', 'ladleBowl']], ['grad', ['diplomaScroll']]]) {
+    for (const [id, details] of [['raincoat', ['umbrellaCanopy', 'umbrellaTip']], ['apron', ['ladleHandle', 'ladleBowl']], ['grad', ['diplomaScroll']], ['labcoat', ['labcoatFlask', 'labcoatFlaskNeck']]]) {
       const scene = buildV9GlbScene()
       scene.updateMatrixWorld(true)
       for (const mesh of addPlayerV9OutfitDetails(scene, id).filter((m) => details.some((d) => m.name.endsWith(d)))) {

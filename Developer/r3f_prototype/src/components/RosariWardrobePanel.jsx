@@ -8,6 +8,8 @@ import { getFirebaseProgressRuntimeSnapshot, isFirebaseProgressHydrated } from '
 import { outfitAbilityLines, outfitEffectSummary, outfitName, outfitUnlockText } from '../lib/outfitDisplay.js'
 import { useT } from '../lib/i18n.js'
 import OutfitIcon from './OutfitIcon.jsx'
+import ButtonCurrencyIcon from './ButtonCurrencyIcon.jsx'
+import { getButtonBalance, getOutfitButtonPrice, isButtonShopOutfitId, purchaseOutfitWithButtons } from '../lib/buttonCurrency.js'
 
 const PRO_COLOR = '#16703a'
 const CON_COLOR = '#b3261e'
@@ -67,6 +69,95 @@ export function OutfitAbilityList({ outfitId, compact = false }) {
   )
 }
 
+// 단추 옷(labcoat·pajama) 사기: 사기 → 확인(인라인) → purchaseOutfitWithButtons. 진행 중에는 버튼을 잠근다.
+// shop = { id, step: 'confirm'|'pending'|'message', message?, tone? } — 한 번에 한 옷만.
+function useButtonShop(onBought) {
+  const [shop, setShop] = useState(null)
+  const pendingRef = useRef(false)
+  const mountedRef = useRef(true)
+  useEffect(() => () => { mountedRef.current = false }, [])
+
+  const start = (id) => {
+    if (pendingRef.current) return
+    const price = getOutfitButtonPrice(id)
+    if (isGuest()) return setShop({ id, step: 'message', tone: 'warn', message: { key: 'outfit.shop.guest' } })
+    const have = getButtonBalance()
+    if (have < price) return setShop({ id, step: 'message', tone: 'warn', message: { key: 'outfit.shop.insufficient', params: { have, price } } })
+    setShop({ id, step: 'confirm' })
+  }
+  const cancel = () => { if (!pendingRef.current) setShop(null) }
+  const confirm = async (id) => {
+    if (pendingRef.current) return
+    pendingRef.current = true
+    const price = getOutfitButtonPrice(id)
+    setShop({ id, step: 'pending' })
+    let result
+    try { result = await purchaseOutfitWithButtons(id) } catch { result = { ok: false, reason: 'error' } }
+    pendingRef.current = false
+    if (!mountedRef.current) return
+    if (result?.ok || result?.reason === 'already-owned') {
+      setShop({ id, step: 'message', tone: 'ok', message: { key: 'outfit.shop.bought' } })
+      onBought(id)
+    } else if (result?.reason === 'insufficient') {
+      setShop({ id, step: 'message', tone: 'warn', message: { key: 'outfit.shop.insufficient', params: { have: result.buttonTotal ?? getButtonBalance(), price } } })
+    } else {
+      setShop({ id, step: 'message', tone: 'warn', message: { key: 'outfit.shop.error' } })
+    }
+  }
+  return { shop, start, cancel, confirm }
+}
+
+function ButtonShopControls({ outfitId, shop, onStart, onCancel, onConfirm }) {
+  const t = useT()
+  const price = getOutfitButtonPrice(outfitId)
+  const mine = shop?.id === outfitId ? shop : null
+  const pending = mine?.step === 'pending'
+  return (
+    <div data-outfit-shop-controls={outfitId} style={styles.shopControls}>
+      {mine?.step === 'confirm' || pending ? (
+        <>
+          <span data-outfit-shop-confirm style={styles.shopConfirmText}>{t('outfit.shop.confirm', { price })}</span>
+          <div style={styles.shopConfirmRow}>
+            <button type="button" data-outfit-buy-confirm={outfitId} data-ui-sfx="confirm" disabled={pending} aria-busy={pending} style={pending ? styles.shopBuyPending : styles.shopBuy} onClick={() => onConfirm(outfitId)}>
+              {t(pending ? 'outfit.shop.pending' : 'outfit.shop.confirmYes')}
+            </button>
+            {!pending && <button type="button" data-outfit-buy-cancel={outfitId} style={styles.shopCancel} onClick={onCancel}>{t('outfit.shop.confirmNo')}</button>}
+          </div>
+        </>
+      ) : (
+        <button
+          type="button"
+          data-outfit-buy={outfitId}
+          data-ui-sfx="open"
+          disabled={Boolean(shop && shop.step === 'pending')}
+          aria-label={t('outfit.shop.buyAria', { name: outfitName(outfitId), price })}
+          style={styles.shopBuy}
+          onClick={() => onStart(outfitId)}
+        >
+          <ButtonCurrencyIcon size={13} />{t('outfit.shop.buy')}
+        </button>
+      )}
+      {mine?.step === 'message' && (
+        <span role="status" data-outfit-shop-message={mine.tone} style={mine.tone === 'ok' ? styles.shopMessageOk : styles.shopMessageWarn}>
+          {t(mine.message.key, mine.message.params)}
+        </span>
+      )}
+    </div>
+  )
+}
+
+export function ButtonBalance() {
+  const t = useT()
+  const n = getButtonBalance()
+  return (
+    <div data-button-balance={n} aria-label={t('outfit.shop.balanceAria', { n })} style={styles.balance}>
+      <ButtonCurrencyIcon size={16} />
+      <span aria-hidden="true">{t('button.currency')}</span>
+      <strong aria-hidden="true" style={styles.balanceNum}>{n}</strong>
+    </div>
+  )
+}
+
 export default function RosariWardrobeBody({ currentOutfitId, onSelect, saveFailed }) {
   const t = useT()
   const owned = getOwnedOutfitIds()
@@ -74,9 +165,11 @@ export default function RosariWardrobeBody({ currentOutfitId, onSelect, saveFail
   const [previewId, setPreviewId] = useState(null)
   const focusedId = previewId ?? currentOutfitId
   const focusedOwned = owned.has(focusedId)
+  const { shop, start, cancel, confirm } = useButtonShop((id) => setPreviewId(id))
 
   return (
     <>
+      <ButtonBalance />
       <div data-outfit-wearing style={styles.currentOutfit}>
         {t('outfit.wearing', { name: outfitName(currentOutfitId) })}
         <span style={styles.currentEffect}>{outfitEffectSummary(currentOutfitId)}</span>
@@ -85,6 +178,27 @@ export default function RosariWardrobeBody({ currentOutfitId, onSelect, saveFail
         {outfits.map((outfit) => {
           const isOwned = owned.has(outfit.id)
           const active = outfit.id === currentOutfitId
+          if (!isOwned && isButtonShopOutfitId(outfit.id)) {
+            const price = getOutfitButtonPrice(outfit.id)
+            return (
+              <div key={outfit.id} data-outfit-shop={outfit.id} style={styles.shopCard}>
+                <button
+                  type="button"
+                  data-outfit-id={outfit.id}
+                  data-outfit-locked="true"
+                  aria-disabled="true"
+                  aria-label={t('outfit.lockedAria', { name: outfitName(outfit.id), condition: outfitUnlockText(outfit.id) })}
+                  style={previewId === outfit.id ? styles.outfitButtonLockedFocused : styles.outfitButtonLocked}
+                  onClick={() => setPreviewId(outfit.id)}
+                >
+                  <OutfitIcon outfitId={outfit.id} size={36} locked />
+                  <span style={styles.lockedName}><LockIcon />{outfitName(outfit.id)}</span>
+                  <span data-outfit-price={price} data-outfit-condition style={styles.priceChip}><ButtonCurrencyIcon size={12} />{outfitUnlockText(outfit.id)}</span>
+                </button>
+                <ButtonShopControls outfitId={outfit.id} shop={shop} onStart={start} onCancel={cancel} onConfirm={confirm} />
+              </div>
+            )
+          }
           if (!isOwned) {
             return (
               <button
@@ -262,6 +376,18 @@ const styles = {
   badgeLocked: { ...badgeBase, background: '#e5e0e3', color: '#4f4751' },
   tableButton: { ...buttonBase, minWidth: 44, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, padding: '6px 10px', border: '3px solid #7c416e', borderRadius: 999, background: '#fff3cd', color: '#4e2449', fontSize: 14, fontWeight: 1000, whiteSpace: 'nowrap' },
   note: { margin: '8px 0 0', fontSize: 12, lineHeight: 1.4, fontWeight: 800 },
+  balance: { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 4, marginBottom: 6, fontSize: 13, fontWeight: 900, color: '#5f2d58' },
+  balanceNum: { minWidth: 18, padding: '0 7px', borderRadius: 999, background: '#ffe1ea', border: '1.5px solid #b9506a', color: '#5a1d31', fontSize: 14, fontWeight: 1000, lineHeight: 1.4, textAlign: 'center' },
+  shopCard: { display: 'flex', flexDirection: 'column', gap: 4 },
+  priceChip: { display: 'inline-flex', alignItems: 'center', gap: 3, padding: '1px 6px', borderRadius: 999, background: '#fff', border: '1.5px solid #b9506a', color: '#5a1d31', fontSize: 12, fontWeight: 1000, lineHeight: 1.3, whiteSpace: 'nowrap' },
+  shopControls: { display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 3 },
+  shopBuy: { ...buttonBase, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, flex: '1 1 auto', minWidth: 44, padding: '4px 8px', border: '2px solid #7c416e', background: '#ffacd0', color: '#4e2449', fontSize: 14, fontWeight: 1000, whiteSpace: 'nowrap' },
+  shopBuyPending: { ...buttonBase, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: '1 1 auto', minWidth: 44, padding: '4px 8px', border: '2px solid #a99aa4', background: '#ece6ea', color: '#5e5560', fontSize: 13, fontWeight: 900, cursor: 'progress', whiteSpace: 'nowrap' },
+  shopCancel: { ...buttonBase, flex: '1 1 auto', minWidth: 44, padding: '4px 8px', border: '2px solid #b991ab', background: '#fff7fb', color: '#5f2d58', fontSize: 13, fontWeight: 900, whiteSpace: 'nowrap' },
+  shopConfirmRow: { display: 'flex', flexWrap: 'wrap', gap: 4 },
+  shopConfirmText: { fontSize: 12, fontWeight: 900, lineHeight: 1.25, textAlign: 'center', color: '#4e2449', wordBreak: 'keep-all' },
+  shopMessageOk: { fontSize: 12, fontWeight: 900, lineHeight: 1.25, textAlign: 'center', color: PRO_COLOR, wordBreak: 'keep-all' },
+  shopMessageWarn: { fontSize: 12, fontWeight: 900, lineHeight: 1.25, textAlign: 'center', color: CON_COLOR, wordBreak: 'keep-all' },
   tableOverlay: { position: 'absolute', inset: 0, zIndex: 10, display: 'flex', alignItems: 'stretch', justifyContent: 'center', padding: 'max(8px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px))', boxSizing: 'border-box', background: 'rgba(78,36,73,0.45)', touchAction: 'pan-y', userSelect: 'none' },
   tablePanel: { width: '100%', maxWidth: 520, display: 'flex', flexDirection: 'column', minHeight: 0, padding: 8, boxSizing: 'border-box', border: '3px solid #8a4a73', borderRadius: 18, background: '#fff7e6', color: '#5f2d58', boxShadow: '0 10px 0 rgba(85,45,75,0.22)' },
   tableHeader: { display: 'flex', flexShrink: 0, alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 },

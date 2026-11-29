@@ -5,7 +5,7 @@
 // The rule strings are evaluated against an in-memory snapshot mock, not a Firebase emulator.
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PLAYER_OUTFIT_IDS } from './playerOutfitIds.js'
+import { SAVABLE_PLAYER_OUTFIT_IDS as PLAYER_OUTFIT_IDS } from './playerOutfitIds.js'
 
 const gates = vi.hoisted(() => ({ seasonConfig: {} }))
 vi.mock('./adminConfig.js', () => ({ getAdminRankingSeasonConfig: () => gates.seasonConfig }))

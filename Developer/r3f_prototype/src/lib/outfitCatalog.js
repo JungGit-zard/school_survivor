@@ -10,9 +10,13 @@
 //   6-c 히트박스·충돌 크기·자석·무기 공격력·쿨다운은 건드리지 않는다 (powerBank 미사일 포함)
 //   6-d 시간이 지날수록 커지는 효과, 초당 회복, 웨이브·마틸다·탈출구 규칙 변경 금지
 //       → 마틸다 접촉 즉사(killPlayer)는 의상 배율을 거치지 않는다. 탈출 후 압박에 상한을 두지 않는다.
+//       예외(Terry 2026-11-29 단추 옷): 곰돌이 잠옷(pajama)은 한 판에 한 번 마틸다 즉사를 막는다
+//       (matildaDeathBlocks, useGameStore.killPlayer). 배율이 아니라 횟수라 시간이 지나도 커지지 않는다.
 //   6-f 판 도중에는 바꿀 수 없다 → 스토어 runOutfitId가 판 시작 때 고정된다.
 
-import { DEFAULT_PLAYER_OUTFIT, PLAYER_OUTFIT_IDS } from './playerOutfitIds.js'
+import { DEFAULT_PLAYER_OUTFIT, PLAYER_OUTFIT_IDS, isSeasonalOutfitId } from './playerOutfitIds.js'
+import { isSantaEventActive } from './santaEvent.js'
+import { OUTFIT_BUTTON_PRICES } from './outfitButtonPrices.js'
 
 export const DEFAULT_OUTFIT_ID = DEFAULT_PLAYER_OUTFIT
 
@@ -38,6 +42,7 @@ export const NEUTRAL_OUTFIT_STATS = Object.freeze({
   maxHpDelta: 0, // 최대 체력 증감 (판 시작 체력 = maxHp)
   xpMult: 1, // 얻는 경험치 배율 (gainXp carry 방식, growthMultiplier에 곱하지 않는다)
   lunchHealMult: 1, // 급식 아이템(우유·급식판, RZT 드롭 포함) 회복 배율
+  matildaDeathBlocks: 0, // 한 판에 마틸다 접촉 즉사를 막아 주는 횟수 (곰돌이 잠옷 1). HP 0 사망은 막지 않는다.
 })
 
 // Enemies.jsx projectileHitRef가 damagePlayer에 넘기는 source. 비옷 판정은 이 값 하나로 한다.
@@ -73,6 +78,46 @@ const ALWAYS_UNLOCK = Object.freeze({
   labelKey: null,
   labelParams: Object.freeze({}),
 })
+
+// 기간 한정 의상 (2026-11-29 Terry 산타 코트). 기간 중에는 누구나 보유(저장 없음), 기간 밖에는 옷장에서 빠지고
+// 판에서도 입지 않는다(resolveRunOutfitId → 마지막 저장 옷). 기간 판정은 산타 좀비와 같은 isSantaEventActive.
+function seasonUnlock(season) {
+  return Object.freeze({
+    type: 'season',
+    season,
+    stageNumbers: Object.freeze([]),
+    stageIds: Object.freeze([]),
+    recordKeys: Object.freeze([]),
+    labelKey: `outfit.unlock.${season}Season`,
+    labelParams: Object.freeze({}),
+  })
+}
+
+// 단추로 사는 의상 (2026-11-29 Terry 단추 화폐). 보유 = progress.outfitUnlocks/{id} = 1을
+// 구매 트랜잭션(buttonCurrency.purchaseOutfitWithButtons)이 쓴다. 기록으로는 풀리지 않는다.
+function buttonsUnlock(outfitId) {
+  const price = OUTFIT_BUTTON_PRICES[outfitId]
+  return Object.freeze({
+    type: 'buttons',
+    price,
+    stageNumbers: Object.freeze([]),
+    stageIds: Object.freeze([]),
+    recordKeys: Object.freeze([]),
+    labelKey: 'outfit.unlock.buttons',
+    labelParams: Object.freeze({ n: price }),
+  })
+}
+
+const SEASON_ACTIVE_CHECKS = Object.freeze({ santa: isSantaEventActive })
+
+// 기간 한정 의상이면 그 기간이 지금(date) 열려 있는가. 기간 한정이 아니면 true.
+export function isOutfitSeasonOpen(id, date = new Date()) {
+  if (!isOutfitId(id)) return false
+  const { unlock } = OUTFIT_CATALOG[id]
+  if (unlock.type !== 'season') return true
+  const check = SEASON_ACTIVE_CHECKS[unlock.season]
+  return typeof check === 'function' && check(date) === true
+}
 
 function defineOutfit({ id, order, unlock, stats = {}, visualReady = true }) {
   return Object.freeze({
@@ -123,6 +168,22 @@ export const OUTFIT_CATALOG = Object.freeze({
     id: 'sportsDay', order: 7, unlock: stageClearsUnlock([6]),
     stats: { maxHpDelta: 10, speedMult: 0.97 },
   }),
+  // 과학실 가운 (단추 20개): 얻는 경험치 +5% / 최대 체력 -5.
+  labcoat: defineOutfit({
+    id: 'labcoat', order: 8, unlock: buttonsUnlock('labcoat'),
+    stats: { xpMult: 1.05, maxHpDelta: -5 },
+  }),
+  // 곰돌이 잠옷 (단추 25개): 능력치 변화 없음. 한 판에 한 번 마틸다 접촉 즉사를 막는다.
+  pajama: defineOutfit({
+    id: 'pajama', order: 9, unlock: buttonsUnlock('pajama'),
+    stats: { matildaDeathBlocks: 1 },
+  }),
+  // 산타 코트 (2026-11-29 Terry): 12월 25일까지 누구나. 받는 피해 -5% / 이동속도 -3%.
+  // 저장 불가 id(playerOutfitIds.js SEASONAL_OUTFIT_IDS) — 계정 해금·titleSettings·랭킹에 실리지 않는다.
+  santa: defineOutfit({
+    id: 'santa', order: 10, unlock: seasonUnlock('santa'),
+    stats: { damageTakenMult: 0.95, speedMult: 0.97 },
+  }),
 })
 
 export function isOutfitId(id) {
@@ -130,8 +191,9 @@ export function isOutfitId(id) {
 }
 
 // 계정에 저장하는 해금 id (default는 항상 보유라 저장하지 않는다).
+// 기간 한정 의상은 계정에 저장하지 않는다 (RTDB 규칙이 받지 않는다).
 export function isAccountUnlockableOutfitId(id) {
-  return isOutfitId(id) && id !== DEFAULT_OUTFIT_ID
+  return isOutfitId(id) && id !== DEFAULT_OUTFIT_ID && !isSeasonalOutfitId(id)
 }
 
 // 모르는 id는 default로 떨어진다.
@@ -140,10 +202,11 @@ export function getOutfit(id) {
 }
 
 // 옷장에 보이고, 지급되고, 입을 수 있는 옷인가 (외형 준비 + 출시 플래그).
-export function isOutfitReleased(id) {
+// 기간 한정 의상은 기간 밖이면 false (옷장에서 빠지고 판에서도 입지 않는다).
+export function isOutfitReleased(id, date = new Date()) {
   if (!isOutfitId(id)) return false
   const outfit = OUTFIT_CATALOG[id]
-  return outfit.visualReady === true && outfit.available === true
+  return outfit.visualReady === true && outfit.available === true && isOutfitSeasonOpen(id, date)
 }
 
 export function getOutfitStats(id) {
@@ -151,10 +214,10 @@ export function getOutfitStats(id) {
 }
 
 // 옷장 목록 순서대로. 기본은 옷장에 보여 줄 옷(visualReady && available)만.
-export function listOutfits({ includeHidden = false } = {}) {
+export function listOutfits({ includeHidden = false, date = new Date() } = {}) {
   return OUTFIT_IDS
     .map((id) => OUTFIT_CATALOG[id])
-    .filter((outfit) => includeHidden || isOutfitReleased(outfit.id))
+    .filter((outfit) => includeHidden || isOutfitReleased(outfit.id, date))
 }
 
 // ---- 능력 표시 설명자 (uimini 옷장 기능표·일시정지 한 줄이 그대로 렌더한다) ----
@@ -166,6 +229,7 @@ const ABILITY_DISPLAY = Object.freeze([
   { stat: 'maxHpDelta', labelKey: 'outfit.ability.maxHp', unit: '', kind: 'delta', higherIsBetter: true },
   { stat: 'xpMult', labelKey: 'outfit.ability.xp', unit: '%', kind: 'mult', higherIsBetter: true },
   { stat: 'lunchHealMult', labelKey: 'outfit.ability.lunchHeal', unit: '%', kind: 'mult', higherIsBetter: true },
+  { stat: 'matildaDeathBlocks', labelKey: 'outfit.ability.matildaBlock', unit: '', kind: 'count', higherIsBetter: true },
 ])
 
 export const OUTFIT_ABILITY_NONE_KEY = 'outfit.ability.none'
@@ -195,7 +259,7 @@ export function getOutfitAbilities(id) {
       labelKey: entry.labelKey,
       value,
       unit: entry.unit,
-      display: formatSigned(value),
+      display: entry.kind === 'count' ? `${value}` : formatSigned(value),
       positive,
     }))
   }
@@ -208,10 +272,12 @@ function readClearCount(records, key) {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0
 }
 
+// 기간 한정 의상은 기록으로 풀리지 않는다 (보유 = 기간 중 누구나, outfitUnlocks.isOutfitUnlocked).
 export function isOutfitUnlockedByRecords(id, records) {
   if (!isOutfitId(id)) return false
   const { unlock } = OUTFIT_CATALOG[id]
   if (unlock.type === 'always') return true
+  if (unlock.type === 'season' || unlock.type === 'buttons') return false
   if (unlock.type === 'stageClears') return unlock.recordKeys.every((key) => readClearCount(records, key) >= 1)
   return false
 }

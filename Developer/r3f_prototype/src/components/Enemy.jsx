@@ -244,6 +244,14 @@ export function advanceMatildaContactKillCountdown(countdown, contact, deltaMs) 
   return false
 }
 
+// 즉사가 막혔을 때(곰돌이 잠옷) 카운트다운을 처음 상태로 되돌린다.
+export function resetMatildaContactKillCountdown(countdown) {
+  if (!countdown) return
+  countdown.started = false
+  countdown.fired = false
+  countdown.remainingMs = countdown.delayMs
+}
+
 function stableEnemyHash(enemyId) {
   let hash = 0
   for (const char of String(enemyId)) hash = ((hash * 31) + char.charCodeAt(0)) | 0
@@ -1780,7 +1788,8 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
           matildaBodyContact = isMatildaBodyContact(contactArgs)
         }
         if (advanceMatildaContactKillCountdown(matildaContactKillCountdownRef.current, matildaBodyContact, delta * 1000)) {
-          killPlayer('matilda')
+          // 곰돌이 잠옷이 막았으면(false) 카운트다운을 다시 걸어 다음 접촉에서 정상 즉사하게 한다.
+          if (killPlayer('matilda') === false) resetMatildaContactKillCountdown(matildaContactKillCountdownRef.current)
         }
 
         if (chargeState.current === 'matildaAim') {

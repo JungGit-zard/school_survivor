@@ -112,6 +112,7 @@ import matildaConversationPortraitSrc from '../assets/character/matilda_conversa
 import rosariIntroPortraitSrc from '../assets/character/rosari_intro.jpg'
 import escapeSuccessSrc from '../assets/escape_success.webp'
 import NikuoCut, { isNikuoCutStage as isNikuoCutStageFor } from './NikuoCut.jsx'
+import ButtonCurrencyIcon from './ButtonCurrencyIcon.jsx'
 
 const GAMEOVER_TRANSITION_MS = 1000
 const QUEST_TRANSIENT_BASE_MS = 2000
@@ -865,6 +866,7 @@ export default function HUD({
   const runOutfitId = useGameStore((s) => s.runOutfitId)
   const newlyUnlockedOutfitIds = useGameStore((s) => s.newlyUnlockedOutfitIds)
   const goldMultiplier = useGameStore((s) => s.player?.goldMultiplier ?? 1)
+  const runButtons = useGameStore((s) => s.runButtons ?? 0)
   const {
     player, weapons, phase, pauseSource,
     elapsed, currentStageId, gameKey, bossSpawned, bossSpawnSec,
@@ -1431,6 +1433,8 @@ export default function HUD({
       }
       @keyframes studentDialoguePop { 0%{transform:scale(0);opacity:0.4} 70%{transform:scale(1.04)} 100%{transform:scale(1);opacity:1} }
       @keyframes matildaDialoguePop { 0%{transform:translateX(-50%) scale(0.92);opacity:0.4} 70%{transform:translateX(-50%) scale(1.03)} 100%{transform:translateX(-50%) scale(1);opacity:1} }
+      @keyframes hudButtonPulse { 0%{transform:scale(1.5)} 60%{transform:scale(0.92)} 100%{transform:scale(1)} }
+      @media (prefers-reduced-motion: reduce) { .hud-run-buttons { animation:none !important; } }
       @keyframes levelupCardPop { 0%{opacity:0;transform:translateY(14px) scale(0.92)} 100%{opacity:1;transform:translateY(0) scale(1)} }
       .hud-pause-button:focus-visible,
       .hud-quest-bag-button:focus-visible,
@@ -1446,6 +1450,7 @@ export default function HUD({
         .hud-top-bar { flex-direction:column; gap:2px !important; }
         .hud-gold-chip { display:grid !important; grid-template-columns:auto auto; justify-content:end; align-items:center; gap:3px 5px !important; }
         .hud-gold-chip [data-testid="player-level-label"] { order:-1; grid-column:1 / -1; justify-self:end; }
+        .hud-gold-chip .hud-run-buttons { grid-column:1 / -1; justify-self:end; }
         .hud-pause-panel { padding:20px 14px !important; width:calc(100% - 24px) !important; }
         .hud-matilda-dialogue { grid-template-columns:52px minmax(0, 1fr) !important; gap:8px !important; padding:10px !important; min-height:0 !important; }
         .hud-matilda-dialogue > :first-child { width:52px !important; height:52px !important; }
@@ -1655,6 +1660,11 @@ export default function HUD({
         <span style={styles.goldDot} />
         <span data-testid="player-level-label" aria-label={`Lv.${player.level}`} style={styles.playerLevelLabel}>Lv.{player.level}</span>
         <span data-testid="gold-amount" style={styles.goldNum}>{goldSession}</span>
+        {runButtons > 0 && (
+          <span key={runButtons} data-testid="run-buttons" className="hud-run-buttons" aria-label={t('hud.buttonsAria', { n: runButtons })} style={styles.runButtons}>
+            <ButtonCurrencyIcon size={12} /><span aria-hidden="true">{runButtons}</span>
+          </span>
+        )}
       </div>
 
       {(phase === 'playing' || (phase === 'paused' && pauseSource !== 'dialogue' && pauseSource !== 'intro' && pauseSource !== 'vending')) && (
@@ -1876,6 +1886,7 @@ export default function HUD({
                 liveScore가 곧 최종 점수다 — 여기서 점수식을 다시 만들지 않는다. */}
             <p data-testid="gameover-final-score" style={styles.gameoverFinalScore}>{t('hud.finalScore', { score: gameNumber(liveScore) })}</p>
             <p style={{ color: '#ffd040', marginBottom: (newlyUnlockedWeaponIds?.length > 0) ? 12 : 20 }}>{t('hud.goldEarned', { session: goldSession, total: goldTotal })}</p>
+            {runButtons > 0 && <p data-testid="result-buttons" style={styles.resultButtons}><ButtonCurrencyIcon size={14} />{t('hud.buttonsEarned', { n: runButtons })}</p>}
             <MissionResultSummary summary={missionSummary} onOpenMissionCenter={onOpenMissionCenter} />
             {newlyUnlockedWeaponIds?.length > 0 && (
               <div style={styles.newlyUnlocked}>
@@ -2117,6 +2128,7 @@ export default function HUD({
               </p>
             )}
             <p style={{ color: '#ffd040', marginBottom: nextUnlock || (newlyUnlockedWeaponIds?.length > 0) ? 12 : 20 }}>{t('hud.goldEarned', { session: goldSession, total: goldTotal })}</p>
+            {runButtons > 0 && <p data-testid="result-buttons" style={styles.resultButtons}><ButtonCurrencyIcon size={14} />{t('hud.buttonsEarned', { n: runButtons })}</p>}
             <MissionResultSummary summary={missionSummary} onOpenMissionCenter={onOpenMissionCenter} />
             {newlyUnlockedWeaponIds?.length > 0 && (
               <div style={styles.newlyUnlocked}>
@@ -2693,6 +2705,16 @@ const styles = {
     background: 'radial-gradient(circle at 35% 35%, #fff5b0 0%, #ffd23c 55%, #aa7000 100%)',
     border: '1px solid rgba(5,2,9,0.6)',
     flexShrink: 0,
+  },
+  runButtons: {
+    display: 'inline-flex', alignItems: 'center', gap: 2,
+    color: '#ffd6e0', fontSize: 12, fontWeight: uiType.weightHeavy, lineHeight: 1,
+    textShadow: '0 1px 3px rgba(0,0,0,0.85)',
+    animation: 'hudButtonPulse 420ms ease-out',
+  },
+  resultButtons: {
+    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4,
+    margin: '-8px 0 12px', color: '#ffc2d1', fontSize: 14, fontWeight: 800,
   },
   goldNum: {
     color: uiPalette.reward,

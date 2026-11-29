@@ -20,7 +20,7 @@ import {
   getFirebaseProgressRuntimeSnapshot,
   setCloudProgressUser,
 } from './firebaseProgress.js'
-import { PLAYER_OUTFIT_IDS } from './playerOutfitIds.js'
+import { SAVABLE_PLAYER_OUTFIT_IDS as PLAYER_OUTFIT_IDS } from './playerOutfitIds.js'
 
 beforeEach(() => {
   _resetFirebaseProgressForTests()
@@ -33,7 +33,7 @@ afterEach(() => vi.restoreAllMocks())
 describe('titleSettings.playerOutfit normalization', () => {
   it('keeps every canonical outfit id and drops unknown values from loadTitleSettings', () => {
     _seedHydratedFirebaseProgressForTests()
-    expect(PLAYER_OUTFIT_IDS).toEqual(['default', 'winter', 'raincoat', 'gym', 'apron', 'grad', 'prefect', 'sportsDay'])
+    expect(PLAYER_OUTFIT_IDS).toEqual(['default', 'winter', 'raincoat', 'gym', 'apron', 'grad', 'prefect', 'sportsDay', 'labcoat', 'pajama'])
     for (const playerOutfit of PLAYER_OUTFIT_IDS) {
       saveTitleSettings({ playerOutfit })
       expect(loadTitleSettings().playerOutfit).toBe(playerOutfit)

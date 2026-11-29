@@ -179,6 +179,7 @@ export function openStageSlot({ uid, runId, stageId, at = Date.now() }) {
     best: { bestSurvivalSeconds: 0 },
     gold: 0,
     goldSpent: 0,
+    buttons: 0,
     missionCounters: {},
     bossPassiveUnlocks: {},
     encounteredZombieTypes: {},
@@ -206,11 +207,12 @@ export function closeLiveStageSlot(runKey) {
   return closed
 }
 
-export function setStageSlotTotals({ records, best, gold }) {
+export function setStageSlotTotals({ records, best, gold, buttons = 0 }) {
   if (!live) return
   live.records = { ...records }
   live.best = { ...best }
   live.gold = gold
+  live.buttons = buttons
   markDirty()
 }
 

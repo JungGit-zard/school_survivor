@@ -9,6 +9,13 @@ import { _resetGuestOutfitUnlocksForTests, grantOutfitUnlocksFromRecords } from 
 import { _resetFirebaseProgressForTests, _seedHydratedFirebaseProgressForTests } from '../lib/firebaseProgress.js'
 import { getLocale, setLocale, t } from '../lib/i18n.js'
 
+// 산타 코트(기간 한정, 12-25까지 누구나 보유)가 끼지 않는 날짜로 고정한다. 산타 동작은 lib/santaOutfit.test.js.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 26, 12, 0, 0))
+})
+afterEach(() => vi.useRealTimers())
+
 let container, root, originalLocale
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -68,7 +75,7 @@ describe('wardrobe outfit cards (picture + how to get it)', () => {
 describe('wardrobe locked state', () => {
   it('a new guest owns only the school uniform; the other five show a lock and their condition', () => {
     const { onSelect } = renderBody()
-    expect([...container.querySelectorAll('[role="group"] button')].map((b) => b.dataset.outfitId)).toEqual(listOutfits().map((o) => o.id))
+    expect([...container.querySelectorAll('[role="group"] button[data-outfit-id]')].map((b) => b.dataset.outfitId)).toEqual(listOutfits().map((o) => o.id))
     expect(optionFor('default').getAttribute('aria-pressed')).toBe('true')
     expect(optionFor('default').hasAttribute('aria-disabled')).toBe(false)
     const expected = { winter: 'Stage 1 탈출 1회', raincoat: 'Stage 2 탈출 1회', gym: 'Stage 3 탈출 1회', apron: 'Stage 4 탈출 1회', grad: 'Stage 1~4 모두 탈출' }
@@ -127,7 +134,8 @@ describe('outfit feature table', () => {
     act(() => root.render(<OutfitFeatureTable onClose={() => {}} />))
     const rows = [...container.querySelectorAll('tbody tr')]
     // Stage 5·6 의상(prefect·sportsDay)도 외형이 생겨(2026-11-08) 표에 나온다.
-    expect(rows.map((row) => row.dataset.outfitRow)).toEqual([...OUTFIT_IDS])
+    // 산타 코트(기간 한정)는 기간 밖(이 파일의 고정 날짜 12-26)이라 표에서 빠진다.
+    expect(rows.map((row) => row.dataset.outfitRow)).toEqual(OUTFIT_IDS.filter((id) => id !== 'santa'))
     for (const row of rows) {
       const id = row.dataset.outfitRow
       const outfit = getOutfit(id)
@@ -143,7 +151,10 @@ describe('outfit feature table', () => {
         expect(lines.map((n) => n.dataset.outfitAbility)).toEqual(['none'])
         expect(row.textContent).toContain('능력 없음')
       } else {
-        expect(lines.map((n) => n.dataset.outfitAbility)).toEqual(['pro', 'con'])
+        // 보통은 장점 1 + 단점 1. 곰돌이 잠옷(pajama)은 장점(마틸다 즉사 1회 막기) 하나뿐이고 단점이 없다.
+        expect(lines.map((n) => n.dataset.outfitAbility)).toEqual(abilities.map((a) => (a.positive ? 'pro' : 'con')))
+        if (id === 'pajama') expect(lines.map((n) => n.dataset.outfitAbility)).toEqual(['pro'])
+        else expect(lines.map((n) => n.dataset.outfitAbility)).toEqual(['pro', 'con'])
         abilities.forEach((ability, i) => expect(lines[i].textContent).toContain(t(ability.labelKey, { v: ability.display })))
       }
     }

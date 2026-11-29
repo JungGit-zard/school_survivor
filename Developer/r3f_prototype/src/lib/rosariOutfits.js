@@ -248,6 +248,85 @@ export const ROSARI_OUTFITS = Object.freeze([
     ]),
     models: Object.freeze(['rosari', 'v9', 'legacy']),
   }),
+  // ── 과학실 가운 · 곰돌이 잠옷 (Terry 2026-11-29) ───────────────────────────────────────────
+  Object.freeze({
+    // 과학실 가운: a knee-length white lab coat over the uniform. The coat replaces the blazer and
+    // covers the skirt (the skirt shell is the coat's lower part) and a white tail flares on down
+    // to the knee, open at the front. The uniform's tie stays visible at the collar, turned red
+    // (= the 졸업장/선도부 ribbon red) with small red ribbon wings beside the knot. Three grey front
+    // buttons, a chest pocket with a blue pen. The 20px cue is a pair of yellow goggles pushed up
+    // on the head (a dark strap round the hair, two lenses tipped up on the front); a small green
+    // conical flask (= the Flask weapon's liquid green #53e028) hangs from the right hand.
+    id: 'labcoat',
+    label: '과학실 가운',
+    note: '머리에 올린 노란 고글과 초록 플라스크가 포인트인 과학실 가운이에요.',
+    colors: Object.freeze({
+      blazer: '#f7f7f4',
+      shirt: '#f7f7f4', // coat cuffs
+      collar: '#f7f7f4', // coat collar
+      tie: '#c8202f', // the uniform ribbon/tie, red, visible at the collar
+      buttons: '#9aa6ba', // v9 decal only
+      skirt: '#efefea', // coat lower part, a step darker so the waist line still reads
+    }),
+    accessories: Object.freeze([
+      'labcoatTail', 'labcoatButtons', 'labcoatPocket', 'labcoatPen', 'labcoatRibbon',
+      'labcoatGoggleStrap', 'labcoatGoggles', 'labcoatFlask', 'labcoatFlaskNeck',
+    ]),
+    models: Object.freeze(['rosari', 'v9', 'legacy']),
+  }),
+  Object.freeze({
+    // 곰돌이 잠옷: light-pink pyjama top and bottoms (blazer, skirt and legwear one pink, so the
+    // lower body reads as pyjama trousers like the 체육복) with white cuffs and collar and white
+    // polka dots on the front. No tie. The 20px cue is the pink hood with two round bear ears in
+    // the bear doll's colour (rosariBedroomMesh.js PALETTE.bear #f2c99a); a pale blue pillow is
+    // tucked under the left arm and bear-coloured slippers cover the shoes.
+    id: 'pajama',
+    label: '곰돌이 잠옷',
+    note: '곰돌이 귀 후드와 베개가 포인트인 곰돌이 잠옷이에요.',
+    colors: Object.freeze({
+      blazer: '#ffbfd2',
+      shirt: '#fffaf4', // white cuffs
+      collar: '#fffaf4', // white collar trim
+      tie: '#ffbfd2', // v9 decal only: paints the drawn tie into the pyjama top
+      buttons: '#fffaf4', // v9 decal only: white pyjama buttons
+      skirt: '#ffbfd2',
+      legwear: '#ffbfd2',
+    }),
+    hide: Object.freeze(['yellow_tie_knot', 'yellow_tie_long_drop']),
+    accessories: Object.freeze([
+      'pajamaHood', 'pajamaBearEars', 'pajamaDots', 'pajamaPillow',
+      'pajamaSlipperLeft', 'pajamaSlipperRight',
+    ]),
+    models: Object.freeze(['rosari', 'v9', 'legacy']),
+  }),
+  // ── 기간 한정 (seasonal) ─────────────────────────────────────────────────────────────────
+  Object.freeze({
+    // 산타 코트 (Terry 2026-11-29, everyone may wear it until 12-25; the id is never saved — see
+    // playerOutfitIds.js SEASONAL_OUTFIT_IDS). Red coat (blazer + skirt one red, = the XSG Santa
+    // zombie's coat #c4202a), white fur collar and cuffs (collar/shirt slots = the zombie's fur
+    // #f4f1e6), a white fur front strip where the tie was, a black belt with a gold buckle and a
+    // white fur band round the hem. The 20px cue is the red Santa hat with its thick white brim
+    // and a big white pompom on the tip, which tips back so the pompom shows from the top-down
+    // camera; a small brown gift sack (the XSG sack's colours) rides on the backpack.
+    id: 'santa',
+    label: '산타 코트',
+    note: '빨간 산타 모자와 작은 선물 자루가 포인트인 산타 코트예요.',
+    colors: Object.freeze({
+      blazer: '#c4202a',
+      shirt: '#f4f1e6', // white fur cuffs
+      collar: '#f4f1e6', // white fur collar
+      tie: '#f4f1e6', // v9 decal only: the drawn tie becomes the fur front strip
+      buttons: '#f4f1e6', // v9 decal only
+      skirt: '#c4202a', // coat skirt: torso and skirt read as one red coat
+    }),
+    hide: Object.freeze(['yellow_tie_knot', 'yellow_tie_long_drop']),
+    accessories: Object.freeze([
+      'santaHatBrim', 'santaHat', 'santaPompom',
+      'santaFurPlacket', 'santaBelt', 'santaBuckle', 'santaHemFur',
+      'santaSack', 'santaSackTie',
+    ]),
+    models: Object.freeze(['rosari', 'v9', 'legacy']),
+  }),
 ])
 
 export const ROSARI_OUTFIT_IDS = Object.freeze(ROSARI_OUTFITS.map((outfit) => outfit.id))
@@ -797,6 +876,304 @@ function buildHeadband() {
   return geometry
 }
 
+// ── 산타 코트 (2026-11-29) ─────────────────────────────────────────────────────────────────
+// Budget: brim 20 + hat 10 + pompom 8 + placket 2 + belt 12 + buckle 2 + hem 16 + sack 20 +
+// sack tie 8 = 98 triangles.
+//
+// An open cone as a triangle fan from a ring of points to an apex that need not sit above the
+// ring's center (the Santa hat's tip flops back). Same per-side winding as fanCone.
+export function fanToApex(ring, apex) {
+  const positions = []
+  for (let j = 0; j < ring.length; j += 1) positions.push(...ring[j], ...apex, ...ring[(j + 1) % ring.length])
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.computeVertexNormals()
+  return geometry
+}
+
+// Points of a regular `segments`-gon of radius r at height y around (x, z), angle 0 = +z.
+export function ringPoints(x, y, z, r, segments) {
+  return Array.from({ length: segments }, (_, j) => {
+    const a = (j / segments) * Math.PI * 2
+    return [x + r * Math.sin(a), y, z + r * Math.cos(a)]
+  })
+}
+
+// Hair-pivot space, like the other head shells. The thick fur brim sits above the forehead line
+// (y 0.85–1.05, bob radius ≤ 0.70 there; the 10-gon inradius is 0.70–0.73). The red cone starts
+// inside the brim top and tips back and to the right, so the pompom on its tip reads from the
+// top-down camera; it encloses the crown (bob radius 0.549 at y 1.1, 0.224 at y 1.2).
+export const SANTA_HAT_APEX = Object.freeze([HAIR_AXIS_X + 0.22, 1.9, HAIR_AXIS_Z - 0.3])
+function buildSantaHatBrim() {
+  const geometry = new THREE.CylinderGeometry(0.75, 0.77, 0.2, 10, 1, true)
+  geometry.translate(HAIR_AXIS_X, 0.95, HAIR_AXIS_Z)
+  return geometry
+}
+
+function buildSantaHat() {
+  return fanToApex(ringPoints(HAIR_AXIS_X, 1.04, HAIR_AXIS_Z, 0.74, 10), SANTA_HAT_APEX)
+}
+
+function buildSantaPompom() {
+  const geometry = new THREE.OctahedronGeometry(0.25, 0)
+  geometry.rotateY(Math.PI / 4)
+  geometry.translate(SANTA_HAT_APEX[0] + 0.03, SANTA_HAT_APEX[1] - 0.04, SANTA_HAT_APEX[2] - 0.03)
+  return geometry
+}
+
+// White fur strip down the coat front where the (hidden) tie was, belt to collar. Torso space.
+function buildSantaFurPlacket() {
+  return flatRect(-0.045, 1.29, 0.055, 1.9, SHIRT_V_Z + 0.004)
+}
+
+// Black belt over the torso hem (the 운동회 waistband's hexagon, a little wider and taller) and
+// a gold buckle on its flat front face (z 0.055 + 0.325·1.05 = 0.396).
+function buildSantaBelt() {
+  return hexRing(1.05, 1.3, 1.05, 1.2)
+}
+
+function buildSantaBuckle() {
+  return flatRect(-0.075, 1.205, 0.085, 1.295, 0.403)
+}
+
+// White fur band round the coat hem, in the skirt shell's own space. The hem is a 12-point
+// ellipse-like ring at y 0.898 around (0.0155, 0.07), half widths 0.474 (x) and 0.425 (z),
+// its points up to 1.036 of that ellipse; the octagon is 1.08 outside it at its edge midpoints.
+function buildSantaHemFur() {
+  const sides = 8
+  const k = 1.08 / Math.cos(Math.PI / sides)
+  const ring = (y) => Array.from({ length: sides }, (_, j) => {
+    const a = ((j + 0.5) / sides) * Math.PI * 2
+    return [0.0155 + 0.474 * k * Math.sin(a), y, 0.07 + 0.425 * k * Math.cos(a)]
+  })
+  const bottom = ring(0.86)
+  const top = ring(0.95)
+  const positions = []
+  for (let j = 0; j < sides; j += 1) {
+    const n = (j + 1) % sides
+    // Angles run clockwise seen from above (+y), so this winding faces outward.
+    positions.push(...top[j], ...bottom[j], ...top[n], ...top[n], ...bottom[j], ...bottom[n])
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.computeVertexNormals()
+  return geometry
+}
+
+// Mini gift sack strapped on the outside of the backpack, in backpack_pivot space (backpack
+// body x ±0.32, y −0.20..0.37, outer face z −0.035; model = pivot + (0, 1.48, −0.425)). Its top
+// stays below the bob hem (model y 1.96) and behind the bob's back (model z −0.59).
+export const SANTA_SACK_CENTER = Object.freeze([0.17, 0.09, -0.29])
+function buildSantaSack() {
+  const geometry = new THREE.SphereGeometry(0.32, 5, 3)
+  geometry.scale(1, 1.1, 0.8)
+  geometry.translate(...SANTA_SACK_CENTER)
+  return geometry
+}
+
+function buildSantaSackTie() {
+  const geometry = new THREE.CylinderGeometry(0.09, 0.12, 0.09, 4, 1, true)
+  geometry.translate(SANTA_SACK_CENTER[0], SANTA_SACK_CENTER[1] + 0.35, SANTA_SACK_CENTER[2])
+  return geometry
+}
+
+// Indexed geometries (ShapeGeometry, BoxGeometry) merged into one mesh.
+function mergeIndexed(parts) {
+  const merged = mergeGeometries(parts)
+  for (const part of parts) part.dispose()
+  return merged
+}
+
+// A flat diamond (2 tris) of half size r around (x, y) at depth z, facing +z.
+export function flatDiamond(x, y, r, z) {
+  const shape = new THREE.Shape([new THREE.Vector2(x, y - r), new THREE.Vector2(x + r, y), new THREE.Vector2(x, y + r), new THREE.Vector2(x - r, y)])
+  const geometry = new THREE.ShapeGeometry(shape, 1)
+  geometry.translate(0, 0, z)
+  return geometry
+}
+
+// ── 과학실 가운 (2026-11-29) ───────────────────────────────────────────────────────────────
+// Budget: tail 14 + buttons 6 + pocket 2 + pen 12 + ribbon 2 + goggle strap 20 + goggles 24 +
+// flask 8 + flask neck 8 = 96 triangles.
+//
+// Coat tail, in the skirt shell's own space (see buildSantaHemFur for the hem ring): an open
+// 8-sided flare from just above the hem (y 0.93, 1.08 outside the hem ellipse at its edge
+// midpoints) down to the knee (y 0.62, 15% wider so the swinging legs stay inside), with the
+// front segment left out so the coat hangs open over the legs.
+export const LABCOAT_TAIL_BOTTOM_Y = 0.62
+function buildLabcoatTail() {
+  const sides = 8
+  const k = 1.08 / Math.cos(Math.PI / sides)
+  const ring = (y, scale) => Array.from({ length: sides }, (_, j) => {
+    const a = ((j + 0.5) / sides) * Math.PI * 2
+    return [0.0155 + 0.474 * k * scale * Math.sin(a), y, 0.07 + 0.425 * k * scale * Math.cos(a)]
+  })
+  const top = ring(0.93, 1)
+  const bottom = ring(LABCOAT_TAIL_BOTTOM_Y, 1.15)
+  const positions = []
+  for (let j = 0; j < sides - 1; j += 1) { // segment 7 (angles 337.5°→22.5°) is the open front
+    const n = j + 1
+    positions.push(...top[j], ...bottom[j], ...top[n], ...top[n], ...bottom[j], ...bottom[n])
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.computeVertexNormals()
+  return geometry
+}
+
+// Three front buttons on the coat's left panel, between the tie (x ±0.067) and the left
+// backpack strap (x ≤ −0.169); torso space.
+function buildLabcoatButtons() {
+  return mergeIndexed([1.65, 1.5, 1.35].map((y) => flatRect(-0.135, y - 0.02, -0.095, y + 0.02, SHIRT_V_Z + 0.006)))
+}
+
+// Chest pocket on the right chest, inside the right strap (x ≥ 0.167), and a blue pen standing
+// out of it (its cap above the pocket edge).
+function buildLabcoatPocket() {
+  return flatRect(0.08, 1.5, 0.16, 1.62, SHIRT_V_Z + 0.004)
+}
+
+function buildLabcoatPen() {
+  const geometry = new THREE.BoxGeometry(0.026, 0.15, 0.026)
+  geometry.translate(0.105, 1.64, SHIRT_V_Z + 0.017)
+  return geometry
+}
+
+// Red ribbon wings either side of the (red) tie knot (knot x ±0.085, y 1.795–1.927, front z ≤
+// 0.345; the collar triangles reach z 0.347), so the uniform ribbon reads at the collar.
+function buildLabcoatRibbon() {
+  const wing = (s) => {
+    const shape = new THREE.Shape([new THREE.Vector2(s * 0.04, 1.86), new THREE.Vector2(s * 0.16, 1.93), new THREE.Vector2(s * 0.16, 1.79)])
+    const geometry = new THREE.ShapeGeometry(shape, 1)
+    geometry.translate(0, 0, 0.352)
+    return geometry
+  }
+  return mergeIndexed([wing(-1), wing(1)])
+}
+
+// Goggles pushed up on the head, hair-pivot space. Strap: a thin open 10-gon band round the bob
+// just above the forehead line (y 0.94–1.06, bob radius ≤ 0.65 there; the 10-gon inradius is
+// 0.685–0.713). Lenses: two yellow boxes on the strap's front, tipped back 0.6 rad so their
+// faces look up-forward at the top-down camera, merged into one mesh.
+export const LABCOAT_GOGGLE_CENTER = Object.freeze([HAIR_AXIS_X, 1.04, HAIR_AXIS_Z + 0.79])
+function buildLabcoatGoggleStrap() {
+  const geometry = new THREE.CylinderGeometry(0.72, 0.75, 0.12, 10, 1, true)
+  geometry.translate(HAIR_AXIS_X, 1.0, HAIR_AXIS_Z)
+  return geometry
+}
+
+function buildLabcoatGoggles() {
+  const parts = [-1, 1].map((s) => {
+    const lens = new THREE.BoxGeometry(0.26, 0.2, 0.09)
+    lens.rotateX(-0.6)
+    lens.rotateY(s * 0.22) // follow the curve of the strap
+    lens.translate(LABCOAT_GOGGLE_CENTER[0] + s * 0.17, LABCOAT_GOGGLE_CENTER[1], LABCOAT_GOGGLE_CENTER[2] - 0.03)
+    return lens
+  })
+  return mergeIndexed(parts)
+}
+
+// Small conical (Erlenmeyer) flask held by its neck in the right mitten (hand center
+// 0.106, 0.24, 0.075): the green body hangs below the fist, the pale glass neck runs up
+// through it. Body = 5-sided cone + 3-tri base, neck = open 4-sided tube.
+export const LABCOAT_FLASK_BASE_Y = -0.12
+function buildLabcoatFlask() {
+  const ring = ringPoints(0.106, LABCOAT_FLASK_BASE_Y, 0.075, 0.15, 5)
+  const positions = []
+  const apex = [0.106, 0.16, 0.075]
+  for (let j = 0; j < 5; j += 1) positions.push(...ring[j], ...apex, ...ring[(j + 1) % 5])
+  for (let j = 1; j < 4; j += 1) positions.push(...ring[0], ...ring[j + 1], ...ring[j]) // base faces −y
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.computeVertexNormals()
+  return geometry
+}
+
+function buildLabcoatFlaskNeck() {
+  const geometry = new THREE.CylinderGeometry(0.04, 0.045, 0.22, 4, 1, true)
+  geometry.rotateY(Math.PI / 4)
+  geometry.translate(0.106, 0.2, 0.075)
+  return geometry
+}
+
+// ── 곰돌이 잠옷 (2026-11-29) ───────────────────────────────────────────────────────────────
+// Budget: hood 34 + bear ears 24 + dots 10 + pillow 12 + slippers 10 + 10 = 100 triangles.
+//
+// Hood: the 비옷 hood shell (same fit, checked against every bob vertex), in pyjama pink.
+// Bear ears: round-ish ears as flattened hexagonal bipyramids (a hexagon outline facing front,
+// 12 tris each) standing on the hood's upper slope (the shell surface is at y ≈ 1.245 at radius
+// 0.45), merged into one mesh. An octahedron reads as a pointed cat ear; the hexagon reads round.
+export function hexEar(cx, cy, cz, radius, depth) {
+  const ring = Array.from({ length: 6 }, (_, j) => {
+    const a = (j / 6) * Math.PI * 2
+    return new THREE.Vector3(cx + radius * Math.cos(a), cy + radius * Math.sin(a), cz)
+  })
+  const center = new THREE.Vector3(cx, cy, cz)
+  const positions = []
+  for (const apex of [new THREE.Vector3(cx, cy, cz + depth), new THREE.Vector3(cx, cy, cz - depth)]) {
+    for (let j = 0; j < 6; j += 1) {
+      const a = ring[j]; const b = ring[(j + 1) % 6]
+      const normal = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(apex, a))
+      const outward = a.clone().add(b).add(apex).divideScalar(3).sub(center)
+      const tri = normal.dot(outward) >= 0 ? [a, b, apex] : [a, apex, b]
+      for (const p of tri) positions.push(p.x, p.y, p.z)
+    }
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.computeVertexNormals()
+  return geometry
+}
+
+function buildPajamaBearEars() {
+  const parts = [-1, 1].map((s) => hexEar(HAIR_AXIS_X + s * 0.45, 1.34, HAIR_AXIS_Z + 0.02, 0.17, 0.07))
+  const merged = mergeGeometries(parts)
+  for (const part of parts) part.dispose()
+  return merged
+}
+
+// White polka dots on the pyjama front (torso space; the tie is hidden, so the middle is free),
+// all inside the backpack straps (x ±0.167) and above the hem.
+function buildPajamaDots() {
+  const dots = [[-0.09, 1.7], [0.1, 1.6], [-0.06, 1.47], [0.11, 1.37], [-0.1, 1.29]]
+  return mergeIndexed(dots.map(([x, y]) => flatDiamond(x, y, 0.045, SHIRT_V_Z + 0.004)))
+}
+
+// Pillow tucked under the left arm, in left_upper_sleeve_continuous_to_white_cuff space (local
+// bounds x −0.214..0.154, y −0.349..0.284, z −0.071..0.325): a pale blue cushion through the
+// upper arm, wider than the arm on its outer side and sticking well out in front of and behind
+// it, so the arm reads as clamping it against the body.
+function buildPajamaPillow() {
+  const geometry = new THREE.BoxGeometry(0.3, 0.44, 0.8)
+  geometry.translate(-0.1, -0.16, 0.13)
+  return geometry
+}
+
+// Bear slippers: a box shell over each shoe, in the shoe mesh's own space (left bounds
+// x −0.259..0.151, y −0.193..0.173, z −0.143..0.415; right x −0.129..0.281, y −0.172..0.171,
+// z −0.094..0.463), 0.02 outside except the sole, which stays on the shoe's own bottom and is
+// left open (it is on the floor, never seen): 10 tris each.
+export function boxWithoutBottom(sx, sy, sz, x, y, z) {
+  const box = new THREE.BoxGeometry(sx, sy, sz)
+  const bottom = box.groups[3] // BoxGeometry groups: +x, −x, +y, −y, +z, −z
+  const index = Array.from(box.index.array).filter((_, i) => i < bottom.start || i >= bottom.start + bottom.count)
+  box.setIndex(index)
+  box.clearGroups()
+  box.translate(x, y, z)
+  return box
+}
+
+function slipperShell(min, max) {
+  const pad = 0.02
+  return boxWithoutBottom(
+    max[0] - min[0] + pad * 2, max[1] - min[1] + pad, max[2] - min[2] + pad * 2,
+    (min[0] + max[0]) / 2, (min[1] + max[1] + pad) / 2, (min[2] + max[2]) / 2,
+  )
+}
+
+const buildPajamaSlipperLeft = () => slipperShell([-0.259, -0.193, -0.143], [0.151, 0.173, 0.415])
+const buildPajamaSlipperRight = () => slipperShell([-0.129, -0.172, -0.094], [0.281, 0.171, 0.463])
+
 export const ROSARI_OUTFIT_TORSO_NODE = 'simple_closed_lego_torso_exterior_one_piece'
 export const ROSARI_OUTFIT_HAIR_NODE = 'removable_hair_pivot'
 
@@ -845,6 +1222,34 @@ const ACCESSORY_BUILDERS = Object.freeze({
   diplomaRibbon: { build: buildDiplomaRibbon, color: '#c8202f', attach: 'right_simple_lowpoly_hand_mitten', doubleSided: true },
   whistleCord: { build: buildWhistleCord, color: '#fbfbf7' },
   whistle: { build: buildWhistle, color: '#c9ced8' },
+  // 산타 코트: colours from the XSG Santa zombie (SantaZombieMeshes.jsx C.coat / fur / belt /
+  // buckle / sack / sackTie).
+  santaHatBrim: { build: buildSantaHatBrim, color: '#f4f1e6', attach: ROSARI_OUTFIT_HAIR_NODE, doubleSided: true },
+  santaHat: { build: buildSantaHat, color: '#c4202a', attach: ROSARI_OUTFIT_HAIR_NODE, doubleSided: true },
+  santaPompom: { build: buildSantaPompom, color: '#f4f1e6', attach: ROSARI_OUTFIT_HAIR_NODE },
+  santaFurPlacket: { build: buildSantaFurPlacket, color: '#f4f1e6' },
+  santaBelt: { build: buildSantaBelt, color: '#1a1a1a', doubleSided: true },
+  santaBuckle: { build: buildSantaBuckle, color: '#f2c53d' },
+  santaHemFur: { build: buildSantaHemFur, color: '#f4f1e6', attach: 'reference_tapered_pleated_skirt_shell', doubleSided: true },
+  santaSack: { build: buildSantaSack, color: '#8a5a2c', attach: 'backpack_pivot' },
+  santaSackTie: { build: buildSantaSackTie, color: '#4a2f14', attach: 'backpack_pivot', doubleSided: true },
+  // 과학실 가운: flask green = the Flask weapon's liquid (Weapons/Flask.jsx 0x53e028), neck = its glass.
+  labcoatTail: { build: buildLabcoatTail, color: '#f7f7f4', attach: 'reference_tapered_pleated_skirt_shell', doubleSided: true },
+  labcoatButtons: { build: buildLabcoatButtons, color: '#9aa6ba' },
+  labcoatPocket: { build: buildLabcoatPocket, color: '#e2e5ea' },
+  labcoatPen: { build: buildLabcoatPen, color: '#2f6fd6' },
+  labcoatRibbon: { build: buildLabcoatRibbon, color: '#c8202f', doubleSided: true },
+  labcoatGoggleStrap: { build: buildLabcoatGoggleStrap, color: '#3a3f4a', attach: ROSARI_OUTFIT_HAIR_NODE, doubleSided: true },
+  labcoatGoggles: { build: buildLabcoatGoggles, color: '#ffd21f', attach: ROSARI_OUTFIT_HAIR_NODE },
+  labcoatFlask: { build: buildLabcoatFlask, color: '#53e028', attach: 'right_simple_lowpoly_hand_mitten', doubleSided: true },
+  labcoatFlaskNeck: { build: buildLabcoatFlaskNeck, color: '#c2f2ff', attach: 'right_simple_lowpoly_hand_mitten', doubleSided: true },
+  // 곰돌이 잠옷: ears and slippers in the bedroom bear doll's colour (rosariBedroomMesh.js PALETTE.bear).
+  pajamaHood: { build: buildHood, color: '#ffbfd2', attach: ROSARI_OUTFIT_HAIR_NODE, doubleSided: true },
+  pajamaBearEars: { build: buildPajamaBearEars, color: '#f2c99a', attach: ROSARI_OUTFIT_HAIR_NODE },
+  pajamaDots: { build: buildPajamaDots, color: '#fffaf4' },
+  pajamaPillow: { build: buildPajamaPillow, color: '#cfe6ff', attach: 'left_upper_sleeve_continuous_to_white_cuff' },
+  pajamaSlipperLeft: { build: buildPajamaSlipperLeft, color: '#f2c99a', attach: 'left_rounded_reference_shoe' },
+  pajamaSlipperRight: { build: buildPajamaSlipperRight, color: '#f2c99a', attach: 'right_rounded_reference_shoe' },
 })
 
 export const ROSARI_OUTFIT_ACCESSORY_IDS = Object.freeze(Object.keys(ACCESSORY_BUILDERS))

@@ -65,6 +65,8 @@ describe('static guard: no whole users/{uid} writes, no history reads', () => {
       'lib/firebaseProgress.js :: runTransaction(databaseModule.ref(database',
       // Mission reward claim: users/{uid}/progress only.
       'lib/firebaseProgress.js :: transaction(`users/${uid}/progress`',
+      // Outfit purchase with buttons (2026-11-29): users/{uid}/progress only.
+      'lib/firebaseProgress.js :: transaction(`users/${uid}/progress`',
       // Progress save: users/{uid}/progress only.
       'lib/firebaseProgress.js :: transaction(`users/${uidAtRequest}/progress`',
       // Graphics Studio canonical config (not player data).

@@ -13,6 +13,8 @@ import Enemies from './Enemies.jsx'
 import SlteraEvent from './SlteraEvent.jsx'
 import { isSlteraStage } from '../lib/slteraEvent.js'
 import LunchItems from './LunchItems.jsx'
+import ButtonPickups from './ButtonPickups.jsx'
+import PajamaGuardEffect from './PajamaGuardEffect.jsx'
 import VFXLayer from './VFXLayer.jsx'
 import BurstVfxLayer from './BurstVfxLayer.jsx'
 import EscapePortal, { EscapePortalSceneLight, EscapePortalShaderPrewarm } from './EscapePortal.jsx'
@@ -310,6 +312,7 @@ export default function Game() {
       {/* ── World ── */}
       <Floor stageId={currentStageId} />
       <LunchItems />
+      <ButtonPickups />
 
       {/* ── Player + weapons ── */}
       <Player />
@@ -332,6 +335,7 @@ export default function Game() {
       <ChibikoWeapon />
       <HanakoWeapon />
       <InuconWeapon />
+      <PajamaGuardEffect />
       <SharkMissileWeapon />
       <StudentLanternWeapon />
       <PaperPlaneWeapon />

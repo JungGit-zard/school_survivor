@@ -71,6 +71,51 @@ const PLAYER_MESH_OUTFIT_DETAILS = Object.freeze({
     D('zekkenBorder', 'body', [0.3, 0.24, 0.02], [0, 0.4, 0.24]),
     D('zekken', 'body', [0.26, 0.2, 0.02], [0, 0.4, 0.25]),
   ]),
+  // 산타 코트: fur brim over the hair-top edge (hair top y 0.31..0.65, hair clip to 0.68), the red
+  // hat in two steps tipping back to a big white pompom (reads from the top-down camera), a black
+  // belt over the yellow waist band (0.8 × 0.13 × 0.5 at y 0.1) with a gold buckle, a fur band
+  // round the skirt hem (skirt 0.94 × 0.36 × 0.56, bottom y −0.34) and a small gift sack on the
+  // back (body back face z −0.23; the head box ends at z −0.29 above y 0.76). 8 blocks = 96 tris.
+  santa: Object.freeze([
+    D('santaHatBrim', 'head', [1.06, 0.16, 0.9], [0, 0.62, 0], { outline: true }),
+    D('santaHat', 'head', [0.86, 0.26, 0.72], [0, 0.82, -0.02], { outline: true }),
+    D('santaHat', 'head', [0.48, 0.24, 0.42], [0.06, 1.0, -0.16], { rotation: [-0.45, 0, -0.2] }),
+    D('santaPompom', 'head', [0.26, 0.26, 0.26], [0.1, 1.08, -0.4], { outline: true }),
+    D('santaBelt', 'body', [0.84, 0.15, 0.54], [0, 0.1, 0]),
+    D('santaBuckle', 'body', [0.18, 0.13, 0.04], [0, 0.1, 0.28]),
+    D('santaHemFur', 'body', [0.98, 0.1, 0.6], [0, -0.31, 0]),
+    D('santaSack', 'body', [0.42, 0.46, 0.34], [0.14, 0.66, -0.46], { outline: true }),
+  ]),
+  // 과학실 가운: goggles pushed up on the head — a dark strap round the hair top (y 0.55..0.65,
+  // outside the hair top ±0.49/±0.41 and the clip) with two yellow lenses on its front, tipped up
+  // so they face the camera; a white coat tail below the skirt down to the knee (the legs swing
+  // inside it: ±0.35 wide, ≤0.26 deep), three-button closure strip, the blue pen on the right
+  // chest beside the strap (x 0.17..0.27), the red ribbon on the shirt V (shirt block z ≤ 0.38)
+  // and the green flask below the right hand (hand y −0.76 ± 0.13). 8 blocks = 96 tris.
+  labcoat: Object.freeze([
+    D('labcoatGoggleStrap', 'head', [1.04, 0.1, 0.88], [0, 0.6, 0]),
+    D('labcoatGoggles', 'head', [0.24, 0.17, 0.1], [-0.15, 0.63, 0.47], { rotation: [-0.6, 0, 0], outline: true }),
+    D('labcoatGoggles', 'head', [0.24, 0.17, 0.1], [0.15, 0.63, 0.47], { rotation: [-0.6, 0, 0], outline: true }),
+    D('labcoatTail', 'body', [0.98, 0.28, 0.6], [0, -0.46, 0], { outline: true }),
+    D('labcoatButtons', 'body', [0.04, 0.4, 0.02], [-0.1, 0.42, 0.24]),
+    D('labcoatPen', 'body', [0.035, 0.18, 0.035], [0.3, 0.66, 0.245]),
+    D('labcoatRibbon', 'body', [0.2, 0.08, 0.03], [0, 0.79, 0.39]),
+    D('labcoatFlask', 'slvR', [0.18, 0.2, 0.18], [0, -0.99, 0.02], { outline: true }),
+  ]),
+  // 곰돌이 잠옷: the 비옷 hood in pyjama pink with two bear ears on top (hood top y 0.7), white
+  // polka dots on the front (inside the straps, above the waist band y ≤ 0.165) and a pale blue
+  // pillow tucked under the left arm (between the sleeve, x ±0.18, and the body side at +0.26,
+  // sticking out front and back). The block player has no leg groups for slippers. 8 blocks = 96 tris.
+  pajama: Object.freeze([
+    D('pajamaHood', 'head', [1.08, 0.42, 0.92], [0, 0.49, -0.03], { outline: true }),
+    D('pajamaHood', 'head', [1.08, 0.62, 0.18], [0, 0, -0.43]),
+    D('pajamaBearEars', 'head', [0.22, 0.2, 0.08], [-0.34, 0.78, -0.02], { outline: true }),
+    D('pajamaBearEars', 'head', [0.22, 0.2, 0.08], [0.34, 0.78, -0.02], { outline: true }),
+    D('pajamaDots', 'body', [0.07, 0.07, 0.02], [-0.08, 0.6, 0.24]),
+    D('pajamaDots', 'body', [0.07, 0.07, 0.02], [0.08, 0.42, 0.24]),
+    D('pajamaDots', 'body', [0.07, 0.07, 0.02], [-0.05, 0.25, 0.24]),
+    D('pajamaPillow', 'slvL', [0.18, 0.34, 0.54], [0.16, -0.36, 0.04], { outline: true }),
+  ]),
 })
 
 export const PLAYER_MESH_DETAIL_GROUPS = Object.freeze(['body', 'head', 'slvL', 'slvR'])

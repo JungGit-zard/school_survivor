@@ -5,7 +5,9 @@
 //   게스트 _onRunEnd 판정 입력은 "이번 판 하나"뿐이라, 보유 목록을 판마다 다시 계산하지 않고
 //   합집합으로 쌓는다 (Stage 1 탈출 다음 판에서 죽어도 동복이 남는다, balanceqa §3-3).
 // 로그인했지만 계정 진행도가 아직 오지 않았으면 default만 보유로 본다 (무기 해금과 같은 규칙).
-import { DEFAULT_OUTFIT_ID, evaluateOutfitUnlocks, isAccountUnlockableOutfitId, isOutfitId, isOutfitReleased } from './outfitCatalog.js'
+import { DEFAULT_OUTFIT_ID, OUTFIT_IDS, evaluateOutfitUnlocks, isAccountUnlockableOutfitId, isOutfitId, isOutfitReleased } from './outfitCatalog.js'
+import { isSeasonalOutfitId } from './playerOutfitIds.js'
+import { isButtonShopOutfitId } from './outfitButtonPrices.js'
 import {
   _seedHydratedFirebaseProgressForTests,
   getFirebaseProgressRuntimeSnapshot,
@@ -13,7 +15,7 @@ import {
   readFirebasePlayerProgressOrDefault,
   updateFirebasePlayerProgress,
 } from './firebaseProgress.js'
-import { loadGuestSessionSettings, loadTitleSettings } from './titleSettings.js'
+import { loadGuestSessionSettings, loadSessionSeasonalOutfit, loadTitleSettings } from './titleSettings.js'
 
 let guestSessionOutfitUnlocks = new Set()
 // 게스트 판정 입력 누적 (판 하나씩 들어오는 stageNClears를 세션 동안 모은다).
@@ -45,17 +47,21 @@ function updateRaw(mutator) {
   })
 }
 
+// 기간 한정 의상(산타 코트)은 기간 중 누구나 보유 — 저장하지 않고 매번 날짜로 판정한다.
 export function isOutfitUnlocked(id) {
   if (!isOutfitId(id)) return false
   if (id === DEFAULT_OUTFIT_ID) return true
+  if (isSeasonalOutfitId(id)) return isOutfitReleased(id)
   if (isFirebaseProgressHydrated()) return readRaw()[id] === 1
   if (isGuestSession()) return guestSessionOutfitUnlocks.has(id)
   return false
 }
 
 // 저장할 곳이 없으면(로그인 + 미수화) 아무것도 하지 않는다. 쓰기가 일어났으면 true.
+// 단추 옷(labcoat·pajama)은 여기서 지급하지 않는다 — 구매 트랜잭션(buttonCurrency.purchaseOutfitWithButtons)만
+// progress.outfitUnlocks/{id}를 쓴다 (RTDB 규칙도 단추 차감 없는 쓰기를 거절한다).
 export function setOutfitUnlocked(id) {
-  if (!isAccountUnlockableOutfitId(id)) return false
+  if (!isAccountUnlockableOutfitId(id) || isButtonShopOutfitId(id)) return false
   if (isFirebaseProgressHydrated()) {
     if (readRaw()[id] === 1) return false
     updateRaw((raw) => { raw[id] = 1 })
@@ -84,7 +90,8 @@ export function getAllUnlockedOutfits() {
 
 // 옷장이 그리는 보유 목록. default 포함.
 export function getOwnedOutfitIds() {
-  return new Set([DEFAULT_OUTFIT_ID, ...getAllUnlockedOutfits()])
+  const seasonal = OUTFIT_IDS.filter((id) => isSeasonalOutfitId(id) && isOutfitReleased(id))
+  return new Set([DEFAULT_OUTFIT_ID, ...getAllUnlockedOutfits(), ...seasonal])
 }
 
 // 판 결과(evalInput = 누적 기록 + 이번 판)로 새 옷을 지급하고, 이번에 처음 얻은 id를 돌려준다.
@@ -113,6 +120,8 @@ export function syncOutfitUnlocksFromRecords(records) {
 // 저장된 옷 선택. titleSettings.loadPlayerOutfit과 같은 출처 규칙
 // (수화된 계정 → 계정 설정, 게스트 → 이번 탭 메모리, 로그인했지만 미수화 → default).
 function loadSavedOutfitId() {
+  const seasonal = loadSessionSeasonalOutfit()
+  if (seasonal) return seasonal
   if (isFirebaseProgressHydrated()) return loadTitleSettings().playerOutfit
   if (getFirebaseProgressRuntimeSnapshot().uid) return DEFAULT_OUTFIT_ID
   return loadGuestSessionSettings().playerOutfit

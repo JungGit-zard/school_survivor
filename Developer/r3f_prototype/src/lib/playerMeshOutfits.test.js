@@ -4,7 +4,7 @@ import { getRosariOutfitAccessoryColor, resolveRosariOutfit } from './rosariOutf
 
 // The block player is also the title-screen player, so it must wear the same outfit cues the
 // room shows (Terry 2026-11-29): same palette, same detail ids, colors from rosariOutfits.js.
-const STAGE_OUTFITS = ['raincoat', 'gym', 'apron', 'grad', 'prefect', 'sportsDay']
+const STAGE_OUTFITS = ['raincoat', 'gym', 'apron', 'grad', 'prefect', 'sportsDay', 'labcoat', 'pajama', 'santa']
 const allDetails = (id) => PLAYER_MESH_DETAIL_GROUPS.flatMap((group) => resolvePlayerMeshOutfitDetails(id, group))
 
 describe('block player (title) outfit details', () => {
@@ -36,6 +36,43 @@ describe('block player (title) outfit details', () => {
     expect(groupsOf('grad', 'diplomaScroll')).toEqual(['slvR'])
     expect(groupsOf('prefect', 'prefectArmband')).toEqual(['slvL'])
     expect(groupsOf('sportsDay', 'headband')).toEqual(['head'])
+    expect(groupsOf('santa', 'santaHat')).toEqual(['head'])
+    expect(groupsOf('santa', 'santaPompom')).toEqual(['head'])
+    expect(groupsOf('santa', 'santaSack')).toEqual(['body'])
+    expect(groupsOf('labcoat', 'labcoatGoggles')).toEqual(['head'])
+    expect(groupsOf('labcoat', 'labcoatGoggleStrap')).toEqual(['head'])
+    expect(groupsOf('labcoat', 'labcoatFlask')).toEqual(['slvR'])
+    expect(groupsOf('pajama', 'pajamaBearEars')).toEqual(['head'])
+    expect(groupsOf('pajama', 'pajamaPillow')).toEqual(['slvL'])
+  })
+
+  // Head-prop hair clipping on the block player. Head-space hair blocks (PlayerMesh.jsx: the hair
+  // groups sit at head.baseY + offset and bob with the head): hair top 0.98 × 0.34 × 0.82 at y 0.48,
+  // hair clip 0.25 × 0.16 × 0.2 at (0.34, 0.6, 0.28). A head cover that reaches across the crown
+  // (its footprint holds the head axis) and overlaps a hair block's height by more than 0.02 must
+  // enclose that block in x and z, or the pink hair pokes out through it. (졸업's cap crown sits on
+  // the hair top and is left out: it predates this check.)
+  const HAIR_BLOCKS = [['hairTop', [0.98, 0.34, 0.82], [0, 0.48, 0]], ['hairClip', [0.25, 0.16, 0.2], [0.34, 0.6, 0.28]]]
+  const bounds = (size, position) => ({ min: position.map((p, i) => p - size[i] / 2), max: position.map((p, i) => p + size[i] / 2) })
+  it.each(['raincoat', 'apron', 'sportsDay', 'labcoat', 'pajama', 'santa'])('%s head covers enclose the block hair they cross', (id) => {
+    let checked = 0
+    for (const detail of resolvePlayerMeshOutfitDetails(id, 'head')) {
+      if (detail.rotation.some((r) => r !== 0)) continue // tipped pieces (lenses, hat tip) sit outside the hair
+      const d = bounds(detail.size, detail.position)
+      const crossesCrown = d.min[0] < 0 && d.max[0] > 0 && d.min[2] < 0 && d.max[2] > 0
+      if (!crossesCrown) continue
+      for (const [name, size, position] of HAIR_BLOCKS) {
+        const h = bounds(size, position)
+        const overlapY = Math.min(d.max[1], h.max[1]) - Math.max(d.min[1], h.min[1])
+        if (overlapY <= 0.02) continue
+        checked += 1
+        expect(d.min[0], `${id} ${detail.detail} vs ${name} (−x)`).toBeLessThan(h.min[0])
+        expect(d.max[0], `${id} ${detail.detail} vs ${name} (+x)`).toBeGreaterThan(h.max[0])
+        expect(d.min[2], `${id} ${detail.detail} vs ${name} (−z)`).toBeLessThan(h.min[2])
+        expect(d.max[2], `${id} ${detail.detail} vs ${name} (+z)`).toBeGreaterThan(h.max[2])
+      }
+    }
+    if (id !== 'sportsDay') expect(checked, id).toBeGreaterThan(0) // the hachimaki sits below the hair top
   })
 
   it('recolors garments from the shared palette', () => {

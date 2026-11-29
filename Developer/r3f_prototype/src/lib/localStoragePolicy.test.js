@@ -13,6 +13,7 @@ const NEGATIVE_POLICY_TEST_ALLOWLIST = new Set([
   // one-stage device slot (stageSlot.js, Terry 11-19) — these tests seed/clear it
   'components/ReadyGameApp.signedInIdleGuard.test.jsx',
   'lib/bossLedgerProjection.test.js',
+  'lib/buttonCurrency.test.js',
   'lib/firebaseProgress.historyFree.test.js',
   'lib/stageResultOnceOnly.test.js',
   'lib/stageResultRejectCap.test.js',

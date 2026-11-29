@@ -14,6 +14,7 @@ import { XpTextbookLayer } from './XpTextbook.jsx'
 import DancingDogeEvent from './DancingDogeEvent.jsx'
 import TreasureChest from './TreasureChest.jsx'
 import { emitRztLunchFoodDrop } from './LunchItems.jsx'
+import { rollButtonDrop } from '../lib/buttonDrop.js'
 import { ENEMY_PROJECTILE_DAMAGE_SOURCE, ZOMBIE_CONTACT_DAMAGE_SOURCE } from '../lib/outfitCatalog.js'
 const POOLED_CONTACT_DAMAGE_OPTIONS = Object.freeze({ source: ZOMBIE_CONTACT_DAMAGE_SOURCE })
 import { PLAYER_MESH_WORLD_HEIGHT } from '../lib/characterVisualScale.js'
@@ -1756,6 +1757,8 @@ export default function Enemies() {
         }
         emitEnemyDeathVisual(dropData, queue.collapses)
         if (type === 'RZT') emitRztLunchFoodDrop(pos)
+        // 단추(의상 화폐) 1/300 — 모든 처치. 스테이지 상한은 buttonDrop.js가 본다.
+        rollButtonDrop(pos, useGameStore.getState().runButtons ?? 0)
         const bonus = ELITE_BONUS[type]
         if (bonus) {
           const textbookXp = getEliteBonusTextbookXp(type, dropData.xp)
@@ -2357,6 +2360,8 @@ export default function Enemies() {
 
     emitEnemyDeathVisual(dropData, runtimeQueueRef.current.collapses)
     if (dropData.type === 'RZT') emitRztLunchFoodDrop(dropData.pos)
+    // 단추(의상 화폐) 1/300 — 보스·미니보스·마틸다 포함 모든 특수 처치.
+    rollButtonDrop(dropData.pos, store.runButtons ?? 0)
 
     const bonus = ELITE_BONUS[dropData.type]
     if (bonus) {

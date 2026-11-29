@@ -13,7 +13,15 @@ vi.mock('@react-three/drei', () => ({ Html: ({ children }) => children, useGLTF:
 import RosariRoom, { mountRosariModel } from './RosariRoom.jsx'
 import { ROSARI_OUTFIT_TORSO_NODE } from '../lib/rosariOutfits.js'
 import { _resetGuestOutfitUnlocksForTests, grantOutfitUnlocksFromRecords } from '../lib/outfitUnlocks.js'
-import { _resetFirebaseProgressForTests, _seedHydratedFirebaseProgressForTests } from '../lib/firebaseProgress.js'
+import { _resetFirebaseProgressForTests, _seedHydratedFirebaseProgressForTests, getFirebaseProgressRuntimeSnapshot } from '../lib/firebaseProgress.js'
+import { _resetGuestSessionSettingsForTests } from '../lib/titleSettings.js'
+
+// 산타 코트(기간 한정, 12-25까지 누구나 보유)가 끼지 않는 날짜로 고정한다. 산타 동작은 lib/santaOutfit.test.js.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 26, 12, 0, 0))
+})
+afterEach(() => vi.useRealTimers())
 
 describe('Rosari wardrobe outfit selection', () => {
   let container, root
@@ -39,8 +47,8 @@ describe('Rosari wardrobe outfit selection', () => {
     const dialog = container.querySelector('[role="dialog"]')
     expect(dialog.textContent).toContain('현재 착용: 학교 교복')
     const group = dialog.querySelector('[role="group"][aria-label="의상 선택"]')
-    const options = [...group.querySelectorAll('button')]
-    expect(options.map((node) => node.dataset.outfitId)).toEqual(['default', 'winter', 'raincoat', 'gym', 'apron', 'grad', 'prefect', 'sportsDay'])
+    const options = [...group.querySelectorAll('button[data-outfit-id]')]
+    expect(options.map((node) => node.dataset.outfitId)).toEqual(['default', 'winter', 'raincoat', 'gym', 'apron', 'grad', 'prefect', 'sportsDay', 'labcoat', 'pajama'])
     expect(options[0].textContent).toBe('학교 교복')
     expect(options[1].textContent).toBe('동복')
     expect(options[0].getAttribute('aria-pressed')).toBe('true')
@@ -68,12 +76,51 @@ describe('Rosari wardrobe outfit selection', () => {
     act(() => container.querySelector('[data-outfit-table-open]').dispatchEvent(new MouseEvent('click', { bubbles: true })))
     const table = container.querySelector('[data-outfit-feature-table]')
     expect(table).not.toBeNull()
-    expect(table.querySelectorAll('tbody tr')).toHaveLength(8)
+    // 단추 옷(labcoat·pajama, 2026-11-29)까지 10벌. 산타 코트는 이 파일의 날짜에서 기간 밖이면 빠진다.
+    expect(table.querySelectorAll('tbody tr')).toHaveLength(10)
     act(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })))
     expect(container.querySelector('[data-outfit-feature-table]')).toBeNull()
     expect(container.querySelector('[role="dialog"][aria-label="로자리 옷장"]')).not.toBeNull()
     act(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })))
     expect(container.querySelector('[role="dialog"][aria-label="로자리 옷장"]')).toBeNull()
+  })
+})
+
+describe('Rosari wardrobe 산타 코트 (seasonal, never saved)', () => {
+  let container, root
+  const optionFor = (id) => container.querySelector(`[role="group"] [data-outfit-id="${id}"]`)
+  const buttonByText = (text) => [...container.querySelectorAll('button')].find((node) => node.textContent === text)
+  function mount() {
+    container = document.createElement('div'); document.body.append(container)
+    root = createRoot(container)
+    act(() => root.render(<RosariRoom onBack={vi.fn()} />))
+    act(() => scene.props.onNearWardrobeChange(true))
+    act(() => buttonByText('옷장 열기').dispatchEvent(new MouseEvent('click', { bubbles: true })))
+  }
+  beforeEach(() => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+    _resetGuestSessionSettingsForTests()
+    _seedHydratedFirebaseProgressForTests({ uid: 'coat-room-user' })
+  })
+  afterEach(() => { act(() => root.unmount()); container.remove(); vi.unstubAllGlobals(); _resetGuestSessionSettingsForTests(); _seedHydratedFirebaseProgressForTests() })
+
+  it('in season: everyone can wear it, nothing is written and no save-failed alert shows', async () => {
+    vi.setSystemTime(new Date(2026, 11, 20, 12, 0, 0))
+    mount()
+    expect(optionFor('santa')).not.toBeNull()
+    expect(optionFor('santa').getAttribute('aria-disabled')).toBeNull()
+    await act(async () => { optionFor('santa').dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+    expect(scene.props.outfitId).toBe('santa')
+    expect(container.querySelector('[role="alert"]')).toBeNull()
+    expect(getFirebaseProgressRuntimeSnapshot().progress.titleSettings?.playerOutfit).toBeUndefined()
+    expect(getFirebaseProgressRuntimeSnapshot().progress.outfitUnlocks ?? {}).not.toHaveProperty('santa')
+  })
+
+  it('after the season: not offered in the wardrobe', () => {
+    mount()
+    expect(optionFor('santa')).toBeNull()
+    expect(scene.props.outfitId).toBe('default')
   })
 })
 

@@ -42,7 +42,7 @@ import {
   updateFirebasePlayerProgress,
 } from './firebaseProgress.js'
 import { PLAYER_APPEARANCE_VALUES } from './playerAppearance.js'
-import { PLAYER_OUTFIT_IDS } from './playerOutfitIds.js'
+import { SAVABLE_PLAYER_OUTFIT_IDS as PLAYER_OUTFIT_IDS } from './playerOutfitIds.js'
 import { RECORD_KEYS } from './playerRecords.js'
 import { setUnlocked } from './weaponUnlocks.js'
 import { purchase as purchasePassive } from './passiveUpgrades.js'

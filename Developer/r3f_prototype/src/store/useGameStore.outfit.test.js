@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('../lib/firebaseRanking.js', () => ({ prepareRankingSubmission: r => r, submitRun: async () => ({ status: 'skipped' }), describeSubmission: () => ({}), retryPendingRankings: async () => ({ written: [], skipped: [], failed: [] }) }))
 import {
   _resetFirebaseProgressForTests,
@@ -15,6 +15,13 @@ import { WEAPON_CATALOG } from '../lib/weaponCatalog.js'
 import { ENEMY_PROJECTILE_DAMAGE_MULTIPLIER, ZOMBIE_CONTACT_DAMAGE_MULTIPLIER } from '../lib/outfitCatalog.js'
 import { useAuthStore } from './useAuthStore.js'
 import { buildInitialPlayer, useGameStore } from './useGameStore.js'
+
+// 산타 코트(기간 한정, 12-25까지 누구나 보유)가 끼지 않는 날짜로 고정한다. 산타 동작은 lib/santaOutfit.test.js.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 26, 12, 0, 0))
+})
+afterEach(() => vi.useRealTimers())
 
 let sequence = 0
 let remoteWrites = 0

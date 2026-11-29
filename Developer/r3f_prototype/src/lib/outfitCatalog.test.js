@@ -19,11 +19,12 @@ import {
   isOutfitUnlockedByRecords,
   listOutfits,
 } from './outfitCatalog.js'
-import { PLAYER_OUTFIT_IDS } from './playerOutfitIds.js'
+import { PLAYER_OUTFIT_IDS, SAVABLE_PLAYER_OUTFIT_IDS } from './playerOutfitIds.js'
 import { ROSARI_OUTFITS } from './rosariOutfits.js'
 
 const rules = JSON.parse(readFileSync(fileURLToPath(new URL('../../database.rules.json', import.meta.url)), 'utf8'))
-const quotedIds = (expr) => [...expr.matchAll(/'([A-Za-z]+)'/g)].map((m) => m[1])
+// $outfitId === 'x' 비교만 뽑는다 (규칙 안의 'buttonTotal' 같은 다른 따옴표 문자열은 id가 아니다). 단추 옷은 두 번 나온다.
+const quotedIds = (expr) => [...new Set([...expr.matchAll(/\$outfitId === '([A-Za-z]+)'/g)].map((m) => m[1]))]
 
 // Stage 5·6 클리어 의상은 2026-11-08 외형(rosariOutfits.js, 2026-11-29 완성)이 생겨 공개됐다. 숨김 의상 없음.
 const UNRELEASED_OUTFIT_IDS = []
@@ -68,16 +69,17 @@ describe('Stage 5·6 clear outfits (spec56 B §9, C-9-4)', () => {
 
   it('released outfits report isOutfitReleased true; unknown ids false', () => {
     for (const id of ['default', 'winter', 'raincoat', 'gym', 'apron', 'grad', 'prefect', 'sportsDay']) expect(isOutfitReleased(id), id).toBe(true)
-    expect(isOutfitReleased('labcoat')).toBe(false)
+    expect(isOutfitReleased('tuxedo')).toBe(false)
   })
 })
 
 describe('T-01 outfit id list is one list everywhere', () => {
   it('catalog ids = PLAYER_OUTFIT_IDS = ROSARI_OUTFITS (visual-ready) ids', () => {
-    expect([...OUTFIT_IDS]).toEqual(['default', 'winter', 'raincoat', 'gym', 'apron', 'grad', 'prefect', 'sportsDay'])
+    expect([...OUTFIT_IDS]).toEqual(['default', 'winter', 'raincoat', 'gym', 'apron', 'grad', 'prefect', 'sportsDay', 'labcoat', 'pajama', 'santa'])
     expect([...OUTFIT_IDS]).toEqual([...PLAYER_OUTFIT_IDS])
     expect(Object.keys(OUTFIT_CATALOG).sort()).toEqual([...OUTFIT_IDS].sort())
-    const visualReadyIds = listOutfits().map((outfit) => outfit.id)
+    // 산타 코트는 기간 한정이라 기간 중 날짜로 고정해 본다 (기간 밖 동작은 santaOutfit.test.js).
+    const visualReadyIds = listOutfits({ date: new Date(2026, 11, 1) }).map((outfit) => outfit.id)
     // 옷장에 보이는 옷 = 외형(ROSARI_OUTFITS)이 있는 옷. 외형이 생기면 visualReady를 켜야 이 단언이 다시 맞는다.
     expect(visualReadyIds).toEqual(OUTFIT_IDS.filter((id) => !UNRELEASED_OUTFIT_IDS.includes(id)))
     expect(ROSARI_OUTFITS.map((outfit) => outfit.id).sort()).toEqual([...visualReadyIds].sort())
@@ -87,9 +89,12 @@ describe('T-01 outfit id list is one list everywhere', () => {
   it('catalog ids = RTDB rule allow-lists (outfitUnlocks without default)', () => {
     const progress = rules.rules.users.$uid.progress
     const unlockRule = progress.outfitUnlocks.$outfitId['.validate']
-    expect(quotedIds(unlockRule).sort()).toEqual(OUTFIT_IDS.filter((id) => id !== DEFAULT_OUTFIT_ID).sort())
+    // 기간 한정 의상(santa)은 저장하지 않으므로 규칙 허용값에 없다 (SAVABLE_PLAYER_OUTFIT_IDS).
+    const savable = OUTFIT_IDS.filter((id) => SAVABLE_PLAYER_OUTFIT_IDS.includes(id))
+    expect(quotedIds(unlockRule).sort()).toEqual(savable.filter((id) => id !== DEFAULT_OUTFIT_ID).sort())
     const outfitRule = JSON.stringify(progress.titleSettings)
-    for (const id of OUTFIT_IDS) expect(outfitRule).toContain(`'${id}'`)
+    for (const id of savable) expect(outfitRule).toContain(`'${id}'`)
+    expect(outfitRule).not.toContain("'santa'")
   })
 
   it('every outfit has an i18n name key, order and the release flags', () => {
@@ -104,9 +109,9 @@ describe('T-01 outfit id list is one list everywhere', () => {
   })
 
   it('unknown ids fall back to default', () => {
-    expect(isOutfitId('labcoat')).toBe(false)
+    expect(isOutfitId('tuxedo')).toBe(false)
     expect(isOutfitId('__proto__')).toBe(false)
-    expect(getOutfit('labcoat').id).toBe(DEFAULT_OUTFIT_ID)
+    expect(getOutfit('tuxedo').id).toBe(DEFAULT_OUTFIT_ID)
     expect(getOutfitStats(undefined)).toEqual(NEUTRAL_OUTFIT_STATS)
   })
 })
@@ -123,7 +128,9 @@ describe('§2 ability numbers (balanceqa-corrected)', () => {
 
   it('6-a: every non-default outfit has exactly one pro and one con; default has none', () => {
     expect(getOutfitAbilities('default')).toEqual([])
-    for (const id of OUTFIT_IDS.filter((value) => value !== DEFAULT_OUTFIT_ID)) {
+    // 곰돌이 잠옷은 Terry 2026-11-29 지정으로 능력치 없음 + 마틸다 즉사 1회 막기 하나뿐이다.
+    expect(getOutfitAbilities('pajama').map((a) => [a.stat, a.display, a.positive])).toEqual([['matildaDeathBlocks', '1', true]])
+    for (const id of OUTFIT_IDS.filter((value) => value !== DEFAULT_OUTFIT_ID && value !== 'pajama')) {
       const abilities = getOutfitAbilities(id)
       expect(abilities).toHaveLength(2)
       expect(abilities[0].positive).toBe(true)
@@ -251,5 +258,44 @@ describe('ability formulas', () => {
       }
       expect(Math.abs(total - Math.round(raw * mult))).toBeLessThanOrEqual(1)
     }
+  })
+})
+
+describe('button outfits (단추 화폐, Terry 2026-11-29)', () => {
+  it('labcoat: XP +5% / max HP -5, unlocked by 20 buttons', () => {
+    expect(OUTFIT_CATALOG.labcoat).toMatchObject({ id: 'labcoat', order: 8, nameKey: 'outfit.labcoat.name', visualReady: true })
+    expect(OUTFIT_CATALOG.labcoat.unlock).toMatchObject({ type: 'buttons', price: 20, labelKey: 'outfit.unlock.buttons', labelParams: { n: 20 } })
+    expect(getOutfitStats('labcoat')).toEqual({ ...NEUTRAL_OUTFIT_STATS, xpMult: 1.05, maxHpDelta: -5 })
+    expect(getOutfitAbilities('labcoat').map((a) => [a.stat, a.display, a.positive])).toEqual([
+      ['xpMult', '+5', true],
+      ['maxHpDelta', '-5', false],
+    ])
+  })
+
+  it('pajama: no stat change, one Matilda death block, unlocked by 25 buttons', () => {
+    expect(OUTFIT_CATALOG.pajama).toMatchObject({ id: 'pajama', order: 9, nameKey: 'outfit.pajama.name', visualReady: true })
+    expect(OUTFIT_CATALOG.pajama.unlock).toMatchObject({ type: 'buttons', price: 25, labelParams: { n: 25 } })
+    expect(getOutfitStats('pajama')).toEqual({ ...NEUTRAL_OUTFIT_STATS, matildaDeathBlocks: 1 })
+    expect(NEUTRAL_OUTFIT_STATS.matildaDeathBlocks).toBe(0)
+  })
+
+  it('records never unlock them (only a button purchase does)', () => {
+    const all = { stage1Clears: 9, stage2Clears: 9, stage3Clears: 9, stage4Clears: 9, stage5Clears: 9, stage6Clears: 9 }
+    for (const id of ['labcoat', 'pajama']) {
+      expect(isOutfitUnlockedByRecords(id, all), id).toBe(false)
+      expect(evaluateOutfitUnlocks(all).has(id), id).toBe(false)
+      expect(isOutfitReleased(id), id).toBe(true)
+    }
+  })
+
+  it('labcoat XP carry: 25 gains of 4 = 105', () => {
+    let total = 0
+    let carry = 0
+    for (let i = 0; i < 25; i += 1) {
+      const result = applyOutfitXpCarry(4, carry, 'labcoat')
+      total += result.gained
+      carry = result.carry
+    }
+    expect(total).toBe(105)
   })
 })

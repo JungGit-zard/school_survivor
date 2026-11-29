@@ -4,8 +4,9 @@ import { describe, expect, it } from 'vitest'
 import { getBossKillBonus, getRankingScore } from './rankingScorePolicy.js'
 import { DEFAULT_SETTINGS } from './titleSettings.js'
 import { FIREBASE_STUDIO_DATASET_KEYS } from './firebaseStudio.js'
-import { PLAYER_OUTFIT_IDS, UNLOCKABLE_OUTFIT_IDS } from './playerOutfitIds.js'
+import { SAVABLE_PLAYER_OUTFIT_IDS as PLAYER_OUTFIT_IDS, UNLOCKABLE_OUTFIT_IDS } from './playerOutfitIds.js'
 import { BOSS_PASSIVE_ITEMS } from './bossPassiveItems.js'
+import { isButtonShopOutfitId } from './outfitButtonPrices.js'
 
 const RULES_PATH = fileURLToPath(new URL('../../database.rules.json', import.meta.url))
 const FIREBASE_RC_PATH = fileURLToPath(new URL('../../.firebaserc', import.meta.url))
@@ -397,10 +398,11 @@ describe('Rosari outfit rules (T-11, A-8, A-9)', () => {
     })
   }
 
-  it('outfitUnlocks sits beside weaponUnlocks and allows exactly the five unlockable outfits with value 1', () => {
+  it('outfitUnlocks sits beside weaponUnlocks and allows exactly the unlockable outfits with value 1', () => {
     expect(outfitUnlockRule).toBeTruthy()
-    expect(quotedIds(outfitUnlockRule, '$outfitId')).toEqual([...UNLOCKABLE_OUTFIT_IDS].sort())
-    for (const id of UNLOCKABLE_OUTFIT_IDS) {
+    expect([...new Set(quotedIds(outfitUnlockRule, '$outfitId'))]).toEqual([...UNLOCKABLE_OUTFIT_IDS].sort())
+    // labcoat/pajama (bought with buttons) need the paired buttonTotal check — outfitButtonShop.rules.test.js.
+    for (const id of UNLOCKABLE_OUTFIT_IDS.filter((id) => !isButtonShopOutfitId(id))) {
       expect(validateOutfitUnlock(id, 1), id).toBe(true)
       for (const bad of [0, 2, true, '1', null]) expect(validateOutfitUnlock(id, bad), `${id}=${bad}`).toBe(false)
     }
@@ -409,7 +411,9 @@ describe('Rosari outfit rules (T-11, A-8, A-9)', () => {
   })
 
   it('keeps outfitUnlocks optional so an old client progress save without it still validates (A-8)', () => {
-    expect(progressRules['.validate']).not.toContain("'outfitUnlocks'")
+    // Not a required child (the node .validate only refers to it to stop bought outfits being dropped).
+    expect(progressRules['.validate']).toContain("newData.hasChildren(['goldTotal', 'records', 'titleSettings'])")
+    expect(progressRules['.validate']).not.toMatch(/hasChildren\([^)]*outfitUnlocks/)
     const oldClientProgress = { goldTotal: 10, records: { totalRuns: 1 }, titleSettings: { ...DEFAULT_SETTINGS } }
     expect(evalRule(progressRules['.validate'], { newData: ruleData(oldClientProgress), data: ruleData(undefined) })).toBe(true)
     // Old client titleSettings (no playerOutfit, or the original two values) still pass.
@@ -420,7 +424,7 @@ describe('Rosari outfit rules (T-11, A-8, A-9)', () => {
 
   it('playerOutfit accepts exactly the canonical outfit ids and rejects unknown ones (A-8)', () => {
     const rule = progressRules.titleSettings.playerOutfit['.validate']
-    expect(PLAYER_OUTFIT_IDS).toEqual(['default', 'winter', 'raincoat', 'gym', 'apron', 'grad', 'prefect', 'sportsDay'])
+    expect(PLAYER_OUTFIT_IDS).toEqual(['default', 'winter', 'raincoat', 'gym', 'apron', 'grad', 'prefect', 'sportsDay', 'labcoat', 'pajama'])
     expect(quotedIds(rule, 'newData.val()')).toEqual([...PLAYER_OUTFIT_IDS].sort())
     for (const id of PLAYER_OUTFIT_IDS) expect(titleSettingsAccepts({ ...DEFAULT_SETTINGS, playerOutfit: id }), id).toBe(true)
     for (const bad of ['summer', 'v9', 'GYM', '', 1, true]) {

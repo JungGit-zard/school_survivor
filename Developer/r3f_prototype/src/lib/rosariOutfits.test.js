@@ -240,6 +240,16 @@ describe('Stage-clear outfits', () => {
     pivot.name = ROSARI_OUTFIT_HAIR_NODE
     pivot.add(fixture.meshes.hair)
     fixture.root.add(pivot)
+    // backpack_pivot carries the bag in the GLB (산타 코트's gift sack rides on it).
+    const pack = new THREE.Group()
+    pack.name = 'backpack_pivot'
+    fixture.root.add(pack)
+    fixture.meshes.pack = pack
+    // the right shoe (곰돌이 잠옷's slippers cover both shoes)
+    const rightShoe = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshToonMaterial({ name: 'roundedShoe.001' }))
+    rightShoe.name = 'right_rounded_reference_shoe'
+    fixture.root.add(rightShoe)
+    fixture.meshes.rightShoe = rightShoe
     const knot = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshToonMaterial({ name: 'tie' }))
     knot.name = 'yellow_tie_knot'
     fixture.root.add(knot)
@@ -247,11 +257,11 @@ describe('Stage-clear outfits', () => {
   }
   const triangleCount = (mesh) => (mesh.geometry.index ? mesh.geometry.index.count : mesh.geometry.attributes.position.count) / 3
 
-  it('uses exactly the eight ids of the outfit plan, in unlock order', () => {
-    expect(ROSARI_OUTFIT_IDS).toEqual(['default', 'winter', 'raincoat', 'gym', 'apron', 'grad', 'prefect', 'sportsDay'])
-    expect(ROSARI_OUTFITS.map((outfit) => outfit.label)).toEqual(['학교 교복', '동복', '비옷', '체육복', '급식 당번복', '졸업 모자', '선도부 교복', '운동회 체육복'])
+  it('uses exactly the eight ids of the outfit plan in unlock order, the 과학실 가운 and 곰돌이 잠옷, then the seasonal 산타 코트', () => {
+    expect(ROSARI_OUTFIT_IDS).toEqual(['default', 'winter', 'raincoat', 'gym', 'apron', 'grad', 'prefect', 'sportsDay', 'labcoat', 'pajama', 'santa'])
+    expect(ROSARI_OUTFITS.map((outfit) => outfit.label)).toEqual(['학교 교복', '동복', '비옷', '체육복', '급식 당번복', '졸업 모자', '선도부 교복', '운동회 체육복', '과학실 가운', '곰돌이 잠옷', '산타 코트'])
     // Finished looks (Terry 2026-11-29): no outfit is marked as a draft any more (동복 stays 1차).
-    for (const id of [...NEW_IDS, 'prefect', 'sportsDay']) {
+    for (const id of [...NEW_IDS, 'prefect', 'sportsDay', 'labcoat', 'pajama']) {
       expect(resolveRosariOutfit(id).note, id).not.toMatch(/임시|시안/)
       expect(resolveRosariOutfit(id).note.length, id).toBeGreaterThan(0)
     }
@@ -303,6 +313,24 @@ describe('Stage-clear outfits', () => {
       ['sleeveHemLeft', 'sleeve', '#1f2a4d'], ['sleeveHemRight', 'rightSleeve', '#1f2a4d'],
       ['headband', 'hair', '#d1242f'],
     ]],
+    // 산타 코트 (2026-11-29): colours are the XSG Santa zombie's (coat, fur, belt, buckle, sack, sack tie).
+    ['santa', [
+      ['santaHatBrim', 'hair', '#f4f1e6'], ['santaHat', 'hair', '#c4202a'], ['santaPompom', 'hair', '#f4f1e6'],
+      ['santaFurPlacket', 'torso', '#f4f1e6'], ['santaBelt', 'torso', '#1a1a1a'], ['santaBuckle', 'torso', '#f2c53d'],
+      ['santaHemFur', 'skirt', '#f4f1e6'], ['santaSack', 'pack', '#8a5a2c'], ['santaSackTie', 'pack', '#4a2f14'],
+    ]],
+    // 과학실 가운 (2026-11-29): flask = the Flask weapon's liquid green and glass.
+    ['labcoat', [
+      ['labcoatTail', 'skirt', '#f7f7f4'], ['labcoatButtons', 'torso', '#9aa6ba'], ['labcoatPocket', 'torso', '#e2e5ea'],
+      ['labcoatPen', 'torso', '#2f6fd6'], ['labcoatRibbon', 'torso', '#c8202f'],
+      ['labcoatGoggleStrap', 'hair', '#3a3f4a'], ['labcoatGoggles', 'hair', '#ffd21f'],
+      ['labcoatFlask', 'rightHand', '#53e028'], ['labcoatFlaskNeck', 'rightHand', '#c2f2ff'],
+    ]],
+    // 곰돌이 잠옷 (2026-11-29): ears and slippers in the bedroom bear doll's colour.
+    ['pajama', [
+      ['pajamaHood', 'hair', '#ffbfd2'], ['pajamaBearEars', 'hair', '#f2c99a'], ['pajamaDots', 'torso', '#fffaf4'],
+      ['pajamaPillow', 'sleeve', '#cfe6ff'], ['pajamaSlipperLeft', 'shoe', '#f2c99a'], ['pajamaSlipperRight', 'rightShoe', '#f2c99a'],
+    ]],
   ])('%s attaches its low-poly details (<=100 tris) to the torso, hair pivot, sleeve, thigh or hand', (id, details) => {
     const { root, meshes, pivot } = fixtureWithHairPivot()
     const added = applyRosariOutfit(root, id, makeMaterial)
@@ -335,15 +363,19 @@ describe('Stage-clear outfits', () => {
     expect(garments('apron')).toEqual({ blazer: '#f4f4f0', sleeve: '#f4f4f0', collar: '#f4f4f0', skirt: '#ecece6', upperLeg: '#ffe0c9' })
     // 운동회: white tee with a navy collar; the skirt slot is navy (v9 shorts) but hidden on rosari.
     expect(garments('sportsDay')).toEqual({ blazer: '#f2f2ee', sleeve: '#f2f2ee', collar: '#1f2a4d', skirt: '#1f2a4d', upperLeg: '#ffe0c9' })
+    // 과학실 가운: white coat over jacket and skirt; 곰돌이 잠옷: pink top and trousers, white collar.
+    expect(garments('labcoat')).toEqual({ blazer: '#f7f7f4', sleeve: '#f7f7f4', collar: '#f7f7f4', skirt: '#efefea', upperLeg: '#ffe0c9' })
+    expect(garments('pajama')).toEqual({ blazer: '#ffbfd2', sleeve: '#ffbfd2', collar: '#fffaf4', skirt: '#ffbfd2', upperLeg: '#ffbfd2' })
     // 졸업 keeps the default uniform under the cap.
     expect(garments('grad')).toEqual(garments('default'))
   })
 
   it('torso details stay on the torso front and never hang below the hem (leg-swing clipping)', () => {
-    for (const id of ['gym', 'raincoat', 'sportsDay']) {
+    for (const id of ['gym', 'raincoat', 'sportsDay', 'labcoat', 'pajama']) {
       const { root, meshes } = fixtureWithHairPivot()
-      // The gym shorts (ids: buruma*) are shorts by design: they wrap the hips below the hem and are checked above.
-      for (const mesh of applyRosariOutfit(root, id, makeMaterial).filter((m) => m.parent === meshes.torso && !m.name.includes('buruma'))) {
+      // The gym shorts (ids: buruma*) are shorts by design: they wrap the hips below the hem and are checked above;
+      // the lab coat's ribbon wings sit on the collar beside the tie knot, above the chest band checked here.
+      for (const mesh of applyRosariOutfit(root, id, makeMaterial).filter((m) => m.parent === meshes.torso && !m.name.includes('buruma') && !m.name.includes('Ribbon'))) {
         mesh.geometry.computeBoundingBox()
         const box = mesh.geometry.boundingBox
         expect(box.min.y, mesh.name).toBeGreaterThanOrEqual(1.233)
@@ -357,7 +389,7 @@ describe('Stage-clear outfits', () => {
   })
 
   it('head shells face outward, so toon shading and the culled inside read correctly', () => {
-    for (const id of ['raincoat', 'apron']) {
+    for (const id of ['raincoat', 'apron', 'pajama']) {
       const { root, pivot } = fixtureWithHairPivot()
       const shell = applyRosariOutfit(root, id, makeMaterial).find((mesh) => mesh.parent === pivot)
       const position = shell.geometry.attributes.position
@@ -386,11 +418,12 @@ describe('Stage-clear outfits', () => {
       }
     }
     // A jersey, a raincoat placket and a closed smock all replace the tie.
-    for (const id of ['gym', 'raincoat', 'apron']) {
+    for (const id of ['gym', 'raincoat', 'apron', 'santa', 'pajama']) {
       expect(visibleAfter(id), id).toEqual({ knot: false, drop: false, skirt: true, cuffs: true, hair: true })
     }
     expect(visibleAfter('sportsDay')).toEqual({ knot: false, drop: false, skirt: false, cuffs: false, hair: true })
-    for (const id of ['default', 'winter', 'grad', 'prefect']) {
+    // The lab coat keeps the (red) uniform tie on show at the collar.
+    for (const id of ['default', 'winter', 'grad', 'prefect', 'labcoat']) {
       expect(visibleAfter(id), id).toEqual({ knot: true, drop: true, skirt: true, cuffs: true, hair: true })
     }
   })
@@ -423,7 +456,7 @@ describe('Stage-clear outfits', () => {
   })
 
   it('the legacy block player (also the title player) wears the same palette as the room', () => {
-    for (const id of [...NEW_IDS, 'prefect', 'sportsDay']) {
+    for (const id of [...NEW_IDS, 'prefect', 'sportsDay', 'labcoat', 'pajama']) {
       const { colors } = resolveRosariOutfit(id)
       for (const slot of ['blazer', 'shirt', 'collar', 'tie', 'skirt', 'legwear']) {
         const expected = colors[slot] ? parseInt(colors[slot].slice(1), 16) : 0x123456
@@ -440,7 +473,16 @@ describe('Stage-clear outfits', () => {
     const faceFront = glbVertices('coherent_head_skull_UV_image_face', 'faceSkin').filter((point) => point.z > 0.25)
     expect(bob.length).toBeGreaterThan(1000)
     const ray = new THREE.Raycaster()
-    const shells = [['raincoat', 'outfit_raincoat_hood'], ['apron', 'outfit_apron_headScarf'], ['grad', 'outfit_grad_capCrown']]
+    const shells = [
+      ['raincoat', 'outfit_raincoat_hood'], ['apron', 'outfit_apron_headScarf'], ['grad', 'outfit_grad_capCrown'],
+      ['santa', 'outfit_santa_santaHatBrim'], ['santa', 'outfit_santa_santaHat'],
+      ['labcoat', 'outfit_labcoat_labcoatGoggleStrap'], ['labcoat', 'outfit_labcoat_labcoatGoggles'],
+      ['pajama', 'outfit_pajama_pajamaHood'], ['pajama', 'outfit_pajama_pajamaBearEars'],
+    ]
+    // Minimum bob vertices each shell must actually cover: the santa brim and cone and the goggle
+    // strap span a thinner band of the bob, the two lenses only a small patch of its front, and
+    // the bear ears stand on the hood above the bob's apex (nothing to cover, nothing poking).
+    const minCovered = { outfit_santa_santaHatBrim: 100, outfit_santa_santaHat: 100, outfit_labcoat_labcoatGoggleStrap: 100, outfit_labcoat_labcoatGoggles: 0, outfit_pajama_pajamaBearEars: -1 }
     for (const [id, name] of shells) {
       const { root } = fixtureWithHairPivot()
       const shell = applyRosariOutfit(root, id, (color) => new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })).find((mesh) => mesh.name === name)
@@ -461,12 +503,41 @@ describe('Stage-clear outfits', () => {
         expect(hit.distance, `${name}: bob vertex ${point.toArray().map((n) => n.toFixed(3))} pokes through`).toBeGreaterThan(distance + 0.005)
         covered += 1
       }
-      expect(covered, name).toBeGreaterThan(400)
+      expect(covered, name).toBeGreaterThan(minCovered[name] ?? 400)
       for (const point of faceFront) {
         if (point.y < min.y || point.y > max.y) continue
         const { distance, hit } = castFromAxis(point)
         expect(!hit || hit.distance > distance, `${name} covers the face at ${point.toArray().map((n) => n.toFixed(3))}`).toBe(true)
       }
     }
+  })
+
+  // 산타 코트: the coat reads as one red coat with white fur trim, the fur hem rings the skirt's
+  // real bottom edge, and the sack hangs behind the backpack, clear of the bob.
+  it('santa: red coat + fur trim palette, the hem fur wraps the real skirt hem, the sack clears the bob', () => {
+    const { root, meshes } = fixtureWithHairPivot()
+    const added = applyRosariOutfit(root, 'santa', makeMaterial)
+    expect({ blazer: hex(meshes.torso), sleeve: hex(meshes.sleeve), cuff: hex(meshes.cuff), collar: hex(meshes.collar), skirt: hex(meshes.skirt), hair: hex(meshes.hair) })
+      .toEqual({ blazer: '#c4202a', sleeve: '#c4202a', cuff: '#f4f1e6', collar: '#f4f1e6', skirt: '#c4202a', hair: ROSARI_BASE_COLORS.hair })
+    // Hem: every shipped skirt-bottom vertex lies inside the band's octagon (skirt shell space).
+    const hem = added.find((mesh) => mesh.name === 'outfit_santa_santaHemFur')
+    const hemPoints = glbVertices('reference_tapered_pleated_skirt_shell').filter((p) => p.y < 0.9)
+    expect(hemPoints.length).toBeGreaterThan(0)
+    const ray = new THREE.Raycaster()
+    const solid = new THREE.Mesh(hem.geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }))
+    for (const point of hemPoints) {
+      const direction = new THREE.Vector3(point.x - 0.0155, 0, point.z - 0.07)
+      const distance = direction.length()
+      ray.set(new THREE.Vector3(0.0155, point.y, 0.07), direction.normalize())
+      const hit = ray.intersectObject(solid, false)[0]
+      expect(hit && hit.distance, `hem vertex ${point.toArray()}`).toBeGreaterThan(distance + 0.01)
+    }
+    // Sack (backpack_pivot space -> model space: + (0, 1.48, -0.425)) stays below the bob hem and
+    // behind the bob's back.
+    const sack = added.find((mesh) => mesh.name === 'outfit_santa_santaSack')
+    sack.geometry.computeBoundingBox()
+    const box = sack.geometry.boundingBox
+    expect(box.max.y + 1.48).toBeLessThan(1.96)
+    expect(box.max.z - 0.425).toBeLessThan(-0.45) // in front of it only the backpack (outer face z -0.46)
   })
 })

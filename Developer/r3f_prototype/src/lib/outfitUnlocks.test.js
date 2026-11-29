@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   _resetFirebaseProgressForTests,
   _seedHydratedFirebaseProgressForTests,
@@ -18,6 +18,13 @@ import {
   setOutfitUnlocked,
   syncOutfitUnlocksFromRecords,
 } from './outfitUnlocks.js'
+
+// 산타 코트(기간 한정, 12-25까지 누구나 보유)가 끼지 않는 날짜로 고정한다. 산타 동작은 lib/santaOutfit.test.js.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 26, 12, 0, 0))
+})
+afterEach(() => vi.useRealTimers())
 
 beforeEach(() => {
   _resetFirebaseProgressForTests()
@@ -47,7 +54,7 @@ describe('account outfit ownership (progress.outfitUnlocks)', () => {
     _seedHydratedFirebaseProgressForTests({ uid: 'remote-user' }, {
       schemaVersion: 1,
       profile: { uid: 'remote-user', displayName: '', nickname: '' },
-      progress: { outfitUnlocks: { winter: 1, default: 1, labcoat: 1, gym: 0, grad: true } },
+      progress: { outfitUnlocks: { winter: 1, default: 1, lab: 1, santa: 1, gym: 0, grad: true } },
     })
     expect(readFirebasePlayerProgressOrDefault().outfitUnlocks).toEqual({ winter: 1, grad: 1 })
   })

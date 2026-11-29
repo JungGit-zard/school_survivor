@@ -41,8 +41,8 @@ describe('existing ledger wire contract and baseline Firebase Rules', () => {
   // 2026-11-21: b9f18d16에서 스테이지 결과 1회 보장만 추가(Terry "중복은 어떤 경우라도 막는다"): runLedger/$run의 각 잎은
   // 행이 이미 있으면 같은 값으로만 다시 쓸 수 있고(옛 클라이언트의 통째 재기록은 통과), progress/resultWrites는 그 쓰기
   // 전에 없던 행(progress/lastResultKey)을 만들 때만 1 오른다. 새 클라이언트가 이 두 필드를 쓰므로 Rules를 먼저 배포해야 한다.
-  it('pins the reviewed Rules bytes: a9 plus the E34-E45, E46-E70, E71-E88, E89-E106 and B10 encounter whitelist, the rosari appearance, the wardrobe playerOutfit, the run-ledger summary, the outfit unlocks/ranking outfitId incl. Stage 5/6 prefect and sportsDay, the B10/B05 boss passives, and the once-only stage result (write-once run rows + progress resultWrites/lastResultKey) (deploy Rules before the client)', () => {
-    expect(createHash('sha256').update(bytes).digest('hex')).toBe('f259b6b1234c40fe316e2929b70224e595757ebe9652517b08d4b75ead42e65a')
+  it('pins the reviewed Rules bytes: a9 plus the E34-E45, E46-E70, E71-E88, E89-E106 and B10 encounter whitelist, the rosari appearance, the wardrobe playerOutfit, the run-ledger summary, the outfit unlocks/ranking outfitId incl. Stage 5/6 prefect and sportsDay, the B10/B05 boss passives,, the once-only stage result (write-once run rows + progress resultWrites/lastResultKey) and the button currency (buttonTotal, run-row buttons, labcoat/pajama bought with buttons) (deploy Rules before the client)', () => {
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe('4a9d1e5ba1daab7e7056365d32846c3ed3fac2b93e32ef53d5c3ebc89d0d05fa')
   })
   it.each([1,2,3,4,5,6,7,8,9,10])('stage %i virtual key uses existing numeric run-row validator, not progress schema additions', n => {
     const key=`stage${n}BossDefeats`

@@ -3,6 +3,7 @@ import { normalizeBossPassiveUnlocks } from './bossPassiveItems.js'
 import { reconcileMissionProgress } from './missionProgress.js'
 import { isPlayerAppearance } from './playerAppearance.js'
 import { isPlayerOutfitId } from './playerOutfitIds.js'
+import { MAX_BUTTON_TOTAL, MAX_RUN_BUTTONS, getOutfitButtonPrice, isButtonShopOutfitId } from './outfitButtonPrices.js'
 import {
   WEAPON_UNLOCK_SCHEMA_VERSION,
   mergeLegacyAccountEntitlements,
@@ -180,7 +181,7 @@ const MAX_SAVE_REPEATS = 3
 const MAX_STAGE_ROW_REJECTS = 3
 
 function createEmptyContribution() {
-  return { gold: 0, records: {}, missionCounters: {} }
+  return { gold: 0, buttons: 0, records: {}, missionCounters: {} }
 }
 
 function isMaxMissionCounter(key) {
@@ -237,6 +238,8 @@ function sanitizeStageResult(result) {
     best,
     gold,
     goldSpent: clampInt(result.goldSpent, MAX_STAGE_GOLD_SPENT),
+    // 의상 화폐 단추(2026-11-29): 스테이지 하나에 MAX_RUN_BUTTONS까지. 판 끝 결과 쓰기에만 실린다.
+    buttons: clampInt(result.buttons, MAX_RUN_BUTTONS),
     missionCounters,
     bossPassiveUnlocks: normalizeBossPassiveUnlocks(result.bossPassiveUnlocks),
     encounteredZombieTypes: normalizeZombieEncounterMap(result.encounteredZombieTypes),
@@ -265,6 +268,7 @@ export function commitFirebaseStageResult(result, user = cloudUser, { followSave
   const contribution = createEmptyContribution()
   const netGold = stage.gold - stage.goldSpent
   if (progressBefore.goldTotal + Math.max(0, netGold) < MAX_GOLD_TOTAL && progressBefore.goldTotal + netGold >= 0) contribution.gold = netGold
+  if (stage.buttons > 0 && progressBefore.buttonTotal + stage.buttons < MAX_BUTTON_TOTAL) contribution.buttons = stage.buttons
   for (const key of SUM_RECORD_KEYS) {
     const value = stage.records[key] ?? 0
     if (value > 0 && (progressBefore.records[key] ?? 0) + value < MAX_RECORD_VALUE) contribution.records[key] = value
@@ -275,6 +279,7 @@ export function commitFirebaseStageResult(result, user = cloudUser, { followSave
 
   updateFirebasePlayerProgress(progress => {
     progress.goldTotal = Math.min(MAX_GOLD_TOTAL, Math.max(0, progress.goldTotal + netGold))
+    progress.buttonTotal = Math.min(MAX_BUTTON_TOTAL, progress.buttonTotal + stage.buttons)
     for (const key of SUM_RECORD_KEYS) {
       if (stage.records[key]) progress.records[key] = Math.min(MAX_RECORD_VALUE, (progress.records[key] ?? 0) + stage.records[key])
     }
@@ -339,7 +344,7 @@ function writeStageRow(entry) {
       if (!isFirebaseProgressHydrated({ uid }) || persistenceSession !== session) return false
     }
     const now = new Date().toISOString()
-    const row = { stageId: stage.stageId, records: stage.records, best: stage.best, gold: stage.gold, at: stage.at }
+    const row = { stageId: stage.stageId, records: stage.records, best: stage.best, gold: stage.gold, at: stage.at, ...(stage.buttons > 0 ? { buttons: stage.buttons } : {}) }
     const values = {
       [`runLedger/${stage.runKey}`]: row,
       'progress/checkpointRevision': client.increment(1),
@@ -351,6 +356,7 @@ function writeStageRow(entry) {
     }
     if (entry.bossKey && ledgerSummaryComplete) values[`ledgerSummary/bossDefeats/${entry.bossKey}`] = client.increment(1)
     if (contribution.gold) values['progress/goldTotal'] = client.increment(contribution.gold)
+    if (contribution.buttons) values['progress/buttonTotal'] = client.increment(contribution.buttons)
     for (const [key, value] of Object.entries(contribution.records)) values[`progress/records/${key}`] = client.increment(value)
     const counters = Object.entries(contribution.missionCounters)
     let missionsTouched = counters.length > 0
@@ -464,17 +470,20 @@ async function retryPendingStageRows() {
 function addContribution(target, contribution, sign) {
   if (target.goldTotal !== undefined) {
     target.goldTotal += sign * contribution.gold
+    target.buttonTotal += sign * (contribution.buttons ?? 0)
     for (const [key, value] of Object.entries(contribution.records)) target.records[key] = (target.records[key] ?? 0) + sign * value
     for (const [key, value] of Object.entries(contribution.missionCounters)) target.missions.counters[key] = (target.missions.counters[key] ?? 0) + sign * value
     return
   }
   target.gold += sign * contribution.gold
+  target.buttons = (target.buttons ?? 0) + sign * (contribution.buttons ?? 0)
   for (const [key, value] of Object.entries(contribution.records)) target.records[key] = (target.records[key] ?? 0) + sign * value
   for (const [key, value] of Object.entries(contribution.missionCounters)) target.missionCounters[key] = (target.missionCounters[key] ?? 0) + sign * value
 }
 
 function hasInflightFold() {
   return inflightFold.gold !== 0
+    || (inflightFold.buttons ?? 0) !== 0
     || Object.values(inflightFold.records).some(Boolean)
     || Object.values(inflightFold.missionCounters).some(Boolean)
 }
@@ -493,6 +502,8 @@ function collectRunEndLeaves() {
   }
   for (const field of ['weaponUnlocks', 'outfitUnlocks', 'encounteredZombieTypes']) {
     for (const [id, value] of Object.entries(current[field] ?? {})) {
+      // 단추로 사는 옷은 구매 트랜잭션만 쓴다(규칙이 같은 쓰기에서 단추 차감을 요구한다).
+      if (field === 'outfitUnlocks' && isButtonShopOutfitId(id)) continue
       if (value === 1 && base[field]?.[id] !== 1) leaves.push({ path: `${field}/${id}`, value: 1, apply: next => { next[field] = { ...next[field], [id]: 1 } } })
     }
   }
@@ -584,6 +595,71 @@ export function recordFirebaseProgressPurchase({ category, id, price, nextLevel 
   const operationId = globalThis.crypto?.randomUUID?.() ?? `purchase-${Date.now()}-${Math.random().toString(36).slice(2)}`
   purchaseOperations.set(operationId, { category, id, price, fromLevel: nextLevel - 1, nextLevel, refundApplied: false })
   return true
+}
+
+// 단추로 옷 사기(Terry 2026-11-29 승인: 구매할 때 한 번 저장). 미션 보상 수령과 같은 방식 — 먼저 밀린 저장을
+// 보내고, users/{uid}/progress 한 노드를 트랜잭션으로 읽고-확인하고-쓴다. 서버 값 기준으로 "이미 보유"·"단추 부족"을
+// 판정하므로 두 탭이 동시에 사도 한 번만 차감된다. database.rules.json이 같은 쓰기에서 buttonTotal이 가격만큼
+// 줄지 않은 새 소유를 거절한다. 반환: { ok, reason: 'purchased'|'already-owned'|'insufficient'|..., price, buttonTotal }.
+export async function purchaseFirebaseOutfitWithButtons({ user = cloudUser, outfitId } = {}) {
+  const uid = readUserId(user)
+  const price = getOutfitButtonPrice(outfitId)
+  if (price == null) return { ok: false, reason: 'unknown-outfit' }
+  if (!uid) return { ok: false, reason: 'unauthenticated', price }
+  if (!isFirebaseProgressHydrated(user)) return { ok: false, reason: 'progress-not-hydrated', price }
+  if (!isFirebaseProgressConfigured()) return { ok: false, reason: 'unconfigured', price }
+  if (runtime.progress.outfitUnlocks[outfitId] === 1) return { ok: false, reason: 'already-owned', price, buttonTotal: runtime.progress.buttonTotal }
+  if (runtime.progress.buttonTotal < price) return { ok: false, reason: 'insufficient', price, buttonTotal: runtime.progress.buttonTotal }
+
+  if (!await requestCloudProgressSave(user)) return { ok: false, reason: 'save-failed', price }
+
+  const attempt = writeQueue.catch(() => {}).then(async () => {
+    if (!isFirebaseProgressHydrated(user)) return { ok: false, reason: 'account-changed', price }
+    const session = persistenceSession
+    const atStart = cloneProgress(runtime.progress)
+    const client = await getProgressClient()
+    if (!isFirebaseProgressHydrated(user) || persistenceSession !== session) return { ok: false, reason: 'account-changed', price }
+    if (typeof client.transaction !== 'function') return { ok: false, reason: 'transaction-unavailable', price }
+
+    let verdict = 'transaction-aborted'
+    const result = await client.transaction(`users/${uid}/progress`, (current) => {
+      // 빈 로컬 캐시로 먼저 불릴 때는 이 세션의 값으로 시도한다(서버가 실제 값으로 다시 부른다).
+      const server = current && typeof current === 'object' ? current : serializeProgress(runtime.progress)
+      const owned = server.outfitUnlocks?.[outfitId] === 1 || server.outfitUnlocks?.[outfitId] === true
+      const balance = readNonNegativeInt(server.buttonTotal)
+      if (owned) { verdict = 'already-owned'; return undefined }
+      if (balance < price) { verdict = 'insufficient'; return undefined }
+      verdict = 'purchased'
+      return {
+        ...server,
+        buttonTotal: balance - price,
+        outfitUnlocks: { ...(server.outfitUnlocks ?? {}), [outfitId]: 1 },
+        checkpointRevision: (server.checkpointRevision ?? 0) + 1,
+      }
+    })
+
+    if (!isFirebaseProgressHydrated(user) || persistenceSession !== session) return { ok: false, reason: 'account-changed', price }
+    const snapshotValue = readTransactionSnapshotValue(result?.snapshot)
+    if (snapshotValue && typeof snapshotValue === 'object') {
+      // 서버가 가진 단추·소유를 이 세션 기준선과 메모리에 반영한다(구매 중 생긴 로컬 변화는 유지).
+      const server = normalizeProgress(snapshotValue)
+      const during = runtime.progress
+      persistenceBase.progress.buttonTotal += server.buttonTotal - atStart.buttonTotal
+      const progress = cloneProgress(during)
+      progress.buttonTotal = Math.max(0, server.buttonTotal + during.buttonTotal - atStart.buttonTotal)
+      // 서버에 있는 단추 옷 소유(다른 탭에서 산 것 포함)를 모두 반영한다.
+      for (const [id, value] of Object.entries(server.outfitUnlocks)) {
+        if (!isButtonShopOutfitId(id) || value !== 1) continue
+        progress.outfitUnlocks[id] = 1
+        persistenceBase.progress.outfitUnlocks = { ...persistenceBase.progress.outfitUnlocks, [id]: 1 }
+      }
+      runtime = { ...runtime, progress }
+    }
+    const ok = result?.committed === true && verdict === 'purchased'
+    return { ok, reason: ok ? 'purchased' : (verdict === 'purchased' ? 'transaction-aborted' : verdict), price, buttonTotal: runtime.progress?.buttonTotal ?? 0 }
+  }).catch((error) => ({ ok: false, reason: readErrorCode(error, 'purchase-failed'), price }))
+  writeQueue = attempt
+  return attempt
 }
 
 const VITEST_PROGRESS_CLIENT = Object.freeze({
@@ -1025,10 +1101,12 @@ export async function claimFirebaseMissionReward({
       // The server reward is already durable. Rebase it rather than charging it
       // again as this session's local gold delta, and retain in-flight pickups.
       persistenceBase.progress.goldTotal += server.goldTotal - progressAtClaim.goldTotal
+      persistenceBase.progress.buttonTotal += server.buttonTotal - progressAtClaim.buttonTotal
       for (const key of RECORD_KEYS) persistenceBase.progress.records[key] += server.records[key] - progressAtClaim.records[key]
       const progressDuringClaim = cloneProgress(runtime.progress)
       const mergedProgress = normalizeProgress(mergeChangedProgress(server, progressAtClaim, progressDuringClaim))
       mergedProgress.goldTotal = server.goldTotal + progressDuringClaim.goldTotal - progressAtClaim.goldTotal
+      mergedProgress.buttonTotal = server.buttonTotal + progressDuringClaim.buttonTotal - progressAtClaim.buttonTotal
       for (const key of RECORD_KEYS) mergedProgress.records[key] = /best/i.test(key)
         ? Math.max(server.records[key],progressDuringClaim.records[key])
         : server.records[key] + progressDuringClaim.records[key] - progressAtClaim.records[key]
@@ -1148,12 +1226,14 @@ async function performCloudProgressSave(user, repeat = 0) {
     const topLevelFingerprint = fingerprint(topLevel)
     const delta = {
       gold: payload.goldTotal - base.goldTotal - inflightAtSave.gold,
+      buttons: payload.buttonTotal - base.buttonTotal - (inflightAtSave.buttons ?? 0),
       records: Object.fromEntries(SUM_RECORD_KEYS.map(key => [key, payload.records[key] - base.records[key] - (inflightAtSave.records[key] ?? 0)])),
       missionCounters: Object.fromEntries(Object.entries(payload.missions.counters).map(([key, value]) => [key,
         value - (base.missions.counters[key] ?? 0) - (inflightAtSave.missionCounters[key.replaceAll('%2E', '.')] ?? 0)])),
     }
     const expected = structuredClone(base)
     expected.goldTotal += inflightAtSave.gold
+    expected.buttonTotal += inflightAtSave.buttons ?? 0
     for (const [key, value] of Object.entries(inflightAtSave.records)) expected.records[key] += value
     for (const [key, value] of Object.entries(inflightAtSave.missionCounters)) {
       const wireKey = encodeCounterKey(key)
@@ -1202,6 +1282,14 @@ async function performCloudProgressSave(user, repeat = 0) {
         }
         next.checkpointRevision = (server.checkpointRevision ?? 0) + 1
         next.goldTotal = Math.min(MAX_GOLD_TOTAL, Math.max(0, (server.goldTotal ?? 0) + delta.gold + refund))
+        // 단추: 서버 값 + 이 기기의 차이만. 단추로 사는 옷 소유는 구매 트랜잭션만 바꾸므로 서버 값을 그대로 둔다.
+        next.buttonTotal = Math.min(MAX_BUTTON_TOTAL, Math.max(0, readNonNegativeInt(server.buttonTotal) + delta.buttons))
+        if (next.outfitUnlocks && typeof next.outfitUnlocks === 'object') {
+          next.outfitUnlocks = { ...next.outfitUnlocks }
+          for (const id of Object.keys(next.outfitUnlocks)) {
+            if (isButtonShopOutfitId(id) && server.outfitUnlocks?.[id] !== 1) delete next.outfitUnlocks[id]
+          }
+        }
         next.records = { ...(server.records ?? {}) }
         for (const key of RECORD_KEYS) {
           const prior = server.records?.[key] ?? 0
@@ -1239,6 +1327,7 @@ async function performCloudProgressSave(user, repeat = 0) {
       // What the server now holds, in this session's local terms.
       const nextBase = progressAtSave
       nextBase.goldTotal -= inflightAtSave.gold
+      nextBase.buttonTotal -= inflightAtSave.buttons ?? 0
       for (const [key, value] of Object.entries(inflightAtSave.records)) nextBase.records[key] -= value
       for (const [key, value] of Object.entries(inflightAtSave.missionCounters)) nextBase.missions.counters[key] = (nextBase.missions.counters[key] ?? 0) - value
       for (const [operationId, purchase] of purchasesAtSave) {
@@ -1474,6 +1563,8 @@ function createEmptyRuntime(uid = '') {
 function createEmptyProgress() {
   return {
     goldTotal: 0,
+    // 의상 화폐 단추(2026-11-29). 판 끝 결과 쓰기에서 늘고, 단추 옷 구매 트랜잭션에서만 준다.
+    buttonTotal: 0,
     records: Object.fromEntries(RECORD_KEYS.map((key) => [key, 0])),
     weaponUnlockSchemaVersion: WEAPON_UNLOCK_SCHEMA_VERSION,
     weaponUnlocks: {},
@@ -1491,6 +1582,7 @@ function createEmptyProgress() {
 function normalizeProgress(progress) {
   const out = createEmptyProgress()
   out.goldTotal = readNonNegativeInt(progress.goldTotal)
+  out.buttonTotal = Math.min(MAX_BUTTON_TOTAL, readNonNegativeInt(progress.buttonTotal))
   out.records = normalizeNumberMap(progress.records, RECORD_KEYS)
   // Retain any genuine dedicated proof in memory, never coerce malformed values.
   for (const key of BOSS_RECORD_KEYS) {
@@ -1775,6 +1867,7 @@ function cloneRuntime(value) {
 function cloneProgress(progress) {
   return {
     goldTotal: progress.goldTotal,
+    buttonTotal: progress.buttonTotal ?? 0,
     records: { ...progress.records },
     weaponUnlockSchemaVersion: progress.weaponUnlockSchemaVersion,
     weaponUnlocks: { ...progress.weaponUnlocks },

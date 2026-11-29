@@ -3,7 +3,8 @@
 import { getFirebaseProgressRuntimeSnapshot, isFirebaseProgressHydrated, peekFirebaseProgress, readFirebasePlayerProgressOrDefault, requestCloudProgressSave, updateFirebasePlayerProgress } from './firebaseProgress.js'
 import { detectInitialLocale, isSupportedLocale, setLocale } from './i18n.js'
 import { isPlayerAppearance } from './playerAppearance.js'
-import { DEFAULT_PLAYER_OUTFIT as CANONICAL_DEFAULT_PLAYER_OUTFIT, PLAYER_OUTFIT_IDS as CANONICAL_PLAYER_OUTFIT_IDS, isPlayerOutfitId } from './playerOutfitIds.js'
+import { DEFAULT_PLAYER_OUTFIT as CANONICAL_DEFAULT_PLAYER_OUTFIT, PLAYER_OUTFIT_IDS as CANONICAL_PLAYER_OUTFIT_IDS, isPlayerOutfitId, isSeasonalOutfitId } from './playerOutfitIds.js'
+import { isOutfitSeasonOpen } from './outfitCatalog.js'
 import { setScientificNotation } from './numberFormat.js'
 
 export const SETTINGS_STORAGE_KEY = 'school_survivor:titleSettings'
@@ -35,6 +36,17 @@ export function saveGuestSessionSettings(patch) {
 
 export function _resetGuestSessionSettingsForTests() {
   guestSessionSettings = {}
+  sessionSeasonalOutfit = null
+}
+
+// 기간 한정 의상(산타 코트) 선택은 이번 탭 메모리에만 둔다 — 로그인 여부와 무관하게 클라우드·저장소에 쓰지 않는다
+// (database.rules.json이 'santa'를 받지 않는다, 2026-11-29). 저장된 playerOutfit은 그대로 남아 있다가
+// 기간이 끝나거나 다른 옷을 고르면 다시 쓰인다.
+let sessionSeasonalOutfit = null
+
+// 지금 입기로 고른 기간 한정 의상 id. 기간이 닫혔으면 null (→ 저장된 옷으로 돌아간다).
+export function loadSessionSeasonalOutfit(date = new Date()) {
+  return sessionSeasonalOutfit && isOutfitSeasonOpen(sessionSeasonalOutfit, date) ? sessionSeasonalOutfit : null
 }
 
 export function loadTitleSettings() {
@@ -78,6 +90,8 @@ const isPlayerOutfit = isPlayerOutfitId
 // Same source rule as Player.jsx appearance: hydrated account => account setting,
 // guest => this tab's session memory, signed-in but not yet hydrated => default.
 export function loadPlayerOutfit() {
+  const seasonal = loadSessionSeasonalOutfit()
+  if (seasonal) return seasonal
   if (isFirebaseProgressHydrated()) {
     const outfit = loadTitleSettings().playerOutfit
     return isPlayerOutfit(outfit) ? outfit : DEFAULT_PLAYER_OUTFIT
@@ -90,8 +104,15 @@ export function loadPlayerOutfit() {
 // Resolves true when the choice is stored where it belongs (account cloud save or guest
 // session memory), false when it could not be stored (unknown id, account not hydrated,
 // cloud save rejected/failed).
+// A seasonal id (santa) is kept in session memory only and resolves true without any write.
 export async function savePlayerOutfit(playerOutfit) {
+  if (isSeasonalOutfitId(playerOutfit)) {
+    if (!isOutfitSeasonOpen(playerOutfit)) return false
+    sessionSeasonalOutfit = playerOutfit
+    return true
+  }
   if (!isPlayerOutfit(playerOutfit)) return false
+  sessionSeasonalOutfit = null
   if (isFirebaseProgressHydrated()) {
     const uid = getFirebaseProgressRuntimeSnapshot().uid
     const previous = readFirebasePlayerProgressOrDefault().titleSettings?.playerOutfit

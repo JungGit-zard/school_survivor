@@ -16,8 +16,13 @@ import {
   GYM_STRIPE_THICK,
   GYM_STRIPE_WIDE,
   ROSARI_OUTFITS,
+  boxWithoutBottom,
+  hexEar,
+  SANTA_SACK_CENTER,
   buildRosariOutfitAccessoryGeometry,
   extrudedTriangle,
+  fanToApex,
+  flatDiamond,
   flatRect,
   getRosariOutfitAccessoryColor,
   resolveRosariOutfitForModel,
@@ -324,6 +329,183 @@ function rosariHandProp(accessoryId, scale = 1) {
   }
 }
 
+// 산타 코트 (2026-11-29). Hat in grp_head space: the fur brim is the 삼각건's fitted octagon pushed
+// 0.03 further out (y 0.84..1.10, above the hachimaki's forehead line); the red cone starts on the
+// 삼각건 ring just inside the brim top and tips back-right to the pompom, so it is wider than the
+// 삼각건's own apex fan (which encloses the crown) at every height. Budget: brim 16 + hat 8 +
+// pompom 8 + belt 8 + buckle 2 + hem 16 + sack 20 + tie 8 = 86.
+const V9_SANTA_BRIM = [[-0.46, 0.72], [0.46, 0.72], [0.685, 0.49], [0.685, -0.345], [0.505, -0.525], [-0.505, -0.525], [-0.685, -0.345], [-0.685, 0.49]]
+const V9_SANTA_APEX = [0.3, 1.85, -0.3]
+const buildV9SantaHatBrim = () => octShell([[0.84, V9_SANTA_BRIM], [1.1, V9_SANTA_BRIM]])
+const buildV9SantaHat = () => fanToApex(V9_SCARF.map(([x, z]) => [x, 1.08, z]), V9_SANTA_APEX)
+function buildV9SantaPompom() {
+  const geometry = new THREE.OctahedronGeometry(0.25, 0)
+  geometry.rotateY(Math.PI / 4)
+  geometry.translate(V9_SANTA_APEX[0] + 0.03, V9_SANTA_APEX[1] - 0.04, V9_SANTA_APEX[2] - 0.03)
+  return geometry
+}
+// Belt: an open 4-sided band (grp_body space) round the torso hem (x ±0.445, z −0.12..0.58) and the
+// skirt top under it (y 1.2: x ±0.44, z −0.165..0.637); gold buckle on its front face.
+function buildV9SantaBelt() {
+  const ring = (y) => [[-0.475, y, 0.67], [0.475, y, 0.67], [0.475, y, -0.195], [-0.475, y, -0.195]]
+  const top = ring(1.31)
+  const bottom = ring(1.17)
+  const positions = []
+  for (let j = 0; j < 4; j += 1) {
+    const k = (j + 1) % 4
+    positions.push(...top[j], ...bottom[j], ...top[k], ...top[k], ...bottom[j], ...bottom[k])
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.computeVertexNormals()
+  return geometry
+}
+const buildV9SantaBuckle = () => flatRect(-0.08, 1.195, 0.08, 1.285, 0.676)
+// Fur hem: read the skirt's own bottom ring (Skirt_simple_closed_A_line is an 8-sided A-line,
+// bottom ring at its local min y) and wrap it 6% outside, from just below the hem to 0.11 up.
+function buildV9SantaHemFur(skirt) {
+  const position = skirt?.geometry?.attributes?.position
+  const geometry = new THREE.BufferGeometry()
+  if (!position) return geometry
+  let minY = Infinity
+  for (let i = 0; i < position.count; i += 1) minY = Math.min(minY, position.getY(i))
+  const unique = new Map()
+  for (let i = 0; i < position.count; i += 1) {
+    if (position.getY(i) > minY + 1e-4) continue
+    unique.set(`${position.getX(i).toFixed(4)},${position.getZ(i).toFixed(4)}`, [position.getX(i), position.getZ(i)])
+  }
+  const ring = [...unique.values()]
+  const cx = ring.reduce((sum, [x]) => sum + x, 0) / ring.length
+  const cz = ring.reduce((sum, [, z]) => sum + z, 0) / ring.length
+  ring.sort((a, b) => Math.atan2(a[0] - cx, a[1] - cz) - Math.atan2(b[0] - cx, b[1] - cz))
+  const at = ([x, z], y) => [cx + (x - cx) * 1.06, y, cz + (z - cz) * 1.06]
+  const positions = []
+  for (let j = 0; j < ring.length; j += 1) {
+    const n = ring[(j + 1) % ring.length]
+    const a0 = at(ring[j], minY - 0.03); const a1 = at(ring[j], minY + 0.11)
+    const b0 = at(n, minY - 0.03); const b1 = at(n, minY + 0.11)
+    positions.push(...a1, ...a0, ...b1, ...b1, ...a0, ...b0)
+  }
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.computeVertexNormals()
+  return geometry
+}
+// Gift sack: Rosari's own sack and tie, moved from her backpack_pivot onto the outside of v9's
+// backpack (grp_pack space: back face z ≈ −0.35, body y −0.745..0.075); its top stays below the
+// hair (model y 1.908) and behind it.
+const V9_SANTA_SACK_CENTER = [0.2, -0.33, -0.57]
+function rosariSackPart(accessoryId) {
+  return () => {
+    const geometry = buildRosariOutfitAccessoryGeometry(accessoryId)
+    geometry.translate(V9_SANTA_SACK_CENTER[0] - SANTA_SACK_CENTER[0], V9_SANTA_SACK_CENTER[1] - SANTA_SACK_CENTER[1], V9_SANTA_SACK_CENTER[2] - SANTA_SACK_CENTER[2])
+    return geometry
+  }
+}
+
+// 과학실 가운 (2026-11-29). Budget: tail 14 + buttons 6 + pocket 2 + pen 12 + goggle strap 16 +
+// goggles 24 + flask 8 + neck 8 = 90. The tie stays the v9 decal's own tie, painted red.
+// Coat tail: read the skirt's bottom ring (as the 산타 hem does) and flare it from just above the
+// hem down to the knee (Leg_*_thigh bottom, model y ≈ 0.57), leaving the front segment open.
+export const V9_LABCOAT_TAIL_DROP = 0.27
+function buildV9LabcoatTail(skirt) {
+  const position = skirt?.geometry?.attributes?.position
+  const geometry = new THREE.BufferGeometry()
+  if (!position) return geometry
+  let minY = Infinity
+  for (let i = 0; i < position.count; i += 1) minY = Math.min(minY, position.getY(i))
+  const unique = new Map()
+  for (let i = 0; i < position.count; i += 1) {
+    if (position.getY(i) > minY + 1e-4) continue
+    unique.set(`${position.getX(i).toFixed(4)},${position.getZ(i).toFixed(4)}`, [position.getX(i), position.getZ(i)])
+  }
+  const ring = [...unique.values()]
+  const cx = ring.reduce((sum, [x]) => sum + x, 0) / ring.length
+  const cz = ring.reduce((sum, [, z]) => sum + z, 0) / ring.length
+  const angle = ([x, z]) => Math.atan2(x - cx, z - cz)
+  ring.sort((a, b) => angle(a) - angle(b))
+  const at = ([x, z], y, k) => [cx + (x - cx) * k, y, cz + (z - cz) * k]
+  // the open front: the segment whose middle points most nearly along +z
+  let front = 0
+  let best = -Infinity
+  for (let j = 0; j < ring.length; j += 1) {
+    const n = ring[(j + 1) % ring.length]
+    const dz = (ring[j][1] + n[1]) / 2 - cz
+    const dx = Math.abs((ring[j][0] + n[0]) / 2 - cx)
+    if (dz - dx > best) { best = dz - dx; front = j }
+  }
+  const positions = []
+  for (let j = 0; j < ring.length; j += 1) {
+    if (j === front) continue
+    const n = ring[(j + 1) % ring.length]
+    const a0 = at(ring[j], minY - V9_LABCOAT_TAIL_DROP, 1.2); const a1 = at(ring[j], minY + 0.03, 1.06)
+    const b0 = at(n, minY - V9_LABCOAT_TAIL_DROP, 1.2); const b1 = at(n, minY + 0.03, 1.06)
+    positions.push(...a1, ...a0, ...b1, ...b1, ...a0, ...b0)
+  }
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.computeVertexNormals()
+  return geometry
+}
+// Front of the coat (grp_body space, painted front z 0.592, front straps start at x ±0.247):
+// three buttons on the left panel beside the drawn tie, a pocket with a pen on the right chest.
+function buildV9LabcoatButtons() {
+  const parts = [1.75, 1.6, 1.45].map((y) => flatRect(-0.19, y - 0.022, -0.146, y + 0.022, V9_FRONT_Z + 0.004))
+  const merged = mergeGeometries(parts)
+  for (const part of parts) part.dispose()
+  return merged
+}
+const buildV9LabcoatPocket = () => flatRect(0.11, 1.52, 0.225, 1.68, V9_FRONT_Z + 0.002)
+function buildV9LabcoatPen() {
+  const geometry = new THREE.BoxGeometry(0.03, 0.17, 0.03)
+  geometry.translate(0.14, 1.7, V9_FRONT_Z + 0.02)
+  return geometry
+}
+// Goggles in grp_head space: the strap is the 산타 brim's fitted octagon (which encloses the hair
+// over y 0.84..1.10) as a thin band at y 0.92..1.02; two yellow lenses on its front, tipped back
+// so they face up-forward, clear of the fringe (z ≤ 0.685).
+export const V9_LABCOAT_GOGGLE_CENTER = Object.freeze([0, 1.02, 0.8])
+const buildV9LabcoatGoggleStrap = () => octShell([[0.92, V9_SANTA_BRIM], [1.02, V9_SANTA_BRIM]])
+function buildV9LabcoatGoggles() {
+  const parts = [-1, 1].map((s) => {
+    const lens = new THREE.BoxGeometry(0.26, 0.2, 0.09)
+    lens.rotateX(-0.6)
+    lens.rotateY(s * 0.22)
+    lens.translate(V9_LABCOAT_GOGGLE_CENTER[0] + s * 0.19, V9_LABCOAT_GOGGLE_CENTER[1], V9_LABCOAT_GOGGLE_CENTER[2] - 0.03)
+    return lens
+  })
+  const merged = mergeGeometries(parts)
+  for (const part of parts) part.dispose()
+  return merged
+}
+
+// 곰돌이 잠옷 (2026-11-29). Budget: hood 38 + ears 24 + dots 6 + pillow 12 + slippers 10 + 10 = 100.
+// The hood is the 비옷 hood's fitted shell; the ears (Rosari's hexagonal ears) stand on its upper
+// slope (the apex fan is at y ≈ 1.2 at radius 0.45, so the ear base just meets it above the hair
+// top y 1.195), facing front.
+function buildV9PajamaBearEars() {
+  const parts = [-1, 1].map((s) => hexEar(s * 0.45, 1.37, V9_HEAD_AXIS_Z + 0.02, 0.17, 0.07))
+  const merged = mergeGeometries(parts)
+  for (const part of parts) part.dispose()
+  return merged
+}
+// Polka dots on the pyjama front (grp_body), inside the front straps (x ±0.247).
+function buildV9PajamaDots() {
+  const dots = [[-0.13, 1.78], [0.14, 1.58], [-0.12, 1.38]]
+  const parts = dots.map(([x, y]) => flatDiamond(x, y, 0.05, V9_FRONT_Z + 0.004))
+  const merged = mergeGeometries(parts)
+  for (const part of parts) part.dispose()
+  return merged
+}
+// Pillow under the left arm, grp_armL space: the sleeve runs (−0.14..0.14 at y 0) → (−0.30..0.02
+// at y −0.385), z ≈ ±0.16; the cushion goes through the upper arm, sticking out front and back.
+function buildV9PajamaPillow() {
+  const geometry = new THREE.BoxGeometry(0.3, 0.44, 0.8)
+  geometry.translate(-0.2, -0.24, 0.05)
+  return geometry
+}
+// Slippers: a box shell over each Shoe_* in its own space (left x −0.505..−0.045, right
+// x 0.045..0.505; y 0.06..0.32 over the sole at 0.015..0.065; z −0.105..0.505).
+const v9Slipper = (side) => boxWithoutBottom(0.5, 0.33, 0.65, side * 0.275, 0.182, 0.2)
+
 // outfit id -> [detail id (= rosariOutfits.js accessory id, which owns the color), build, attach node, doubleSided]
 const V9_OUTFIT_DETAILS = Object.freeze({
   raincoat: [
@@ -364,6 +546,34 @@ const V9_OUTFIT_DETAILS = Object.freeze({
     ['zekken', buildV9Zekken, V9_BODY_NODE],
     ['headband', buildV9Headband, V9_HEAD_NODE, true],
   ],
+  santa: [
+    ['santaHatBrim', buildV9SantaHatBrim, V9_HEAD_NODE, true],
+    ['santaHat', buildV9SantaHat, V9_HEAD_NODE, true],
+    ['santaPompom', buildV9SantaPompom, V9_HEAD_NODE],
+    ['santaBelt', buildV9SantaBelt, V9_BODY_NODE, true],
+    ['santaBuckle', buildV9SantaBuckle, V9_BODY_NODE],
+    ['santaHemFur', buildV9SantaHemFur, 'Skirt_simple_closed_A_line', true],
+    ['santaSack', rosariSackPart('santaSack'), 'grp_pack'],
+    ['santaSackTie', rosariSackPart('santaSackTie'), 'grp_pack', true],
+  ],
+  labcoat: [
+    ['labcoatTail', buildV9LabcoatTail, 'Skirt_simple_closed_A_line', true],
+    ['labcoatButtons', buildV9LabcoatButtons, V9_BODY_NODE],
+    ['labcoatPocket', buildV9LabcoatPocket, V9_BODY_NODE],
+    ['labcoatPen', buildV9LabcoatPen, V9_BODY_NODE],
+    ['labcoatGoggleStrap', buildV9LabcoatGoggleStrap, V9_HEAD_NODE, true],
+    ['labcoatGoggles', buildV9LabcoatGoggles, V9_HEAD_NODE],
+    ['labcoatFlask', rosariHandProp('labcoatFlask'), V9_ARM_R_NODE, true],
+    ['labcoatFlaskNeck', rosariHandProp('labcoatFlaskNeck'), V9_ARM_R_NODE, true],
+  ],
+  pajama: [
+    ['pajamaHood', buildV9Hood, V9_HEAD_NODE, true],
+    ['pajamaBearEars', buildV9PajamaBearEars, V9_HEAD_NODE],
+    ['pajamaDots', buildV9PajamaDots, V9_BODY_NODE],
+    ['pajamaPillow', buildV9PajamaPillow, V9_ARM_L_NODE],
+    ['pajamaSlipperLeft', () => v9Slipper(-1), 'Shoe_L'],
+    ['pajamaSlipperRight', () => v9Slipper(1), 'Shoe_R'],
+  ],
 })
 
 export const PLAYER_V9_OUTFIT_DETAIL_IDS = Object.freeze(Object.fromEntries(
@@ -392,7 +602,7 @@ export function addPlayerV9OutfitDetails(root, outfitId, makeMaterial = makeV9De
     if (!parent) continue
     const material = makeMaterial(getRosariOutfitAccessoryColor(detailId))
     if (doubleSided) material.side = THREE.DoubleSide
-    const mesh = new THREE.Mesh(build(), material)
+    const mesh = new THREE.Mesh(build(parent), material)
     mesh.name = `outfit_${outfitId}_${detailId}`
     mesh.userData.ownedGeometry = true
     mesh.castShadow = true

@@ -82,6 +82,7 @@ import { emitSfx } from '../lib/sfxEvents.js'
 import { emitDamageNumber, DAMAGE_NUMBER_COLORS } from '../lib/damageNumbers.js'
 import { INUCON_RESPAWN_MS, resolveInucon } from '../lib/inucon.js'
 import { triggerInuconGuard } from '../lib/inuconGuard.js'
+import { PAJAMA_GUARD_KILL_SOURCE, PAJAMA_GUARD_MS, triggerPajamaGuard } from '../lib/pajamaGuard.js'
 import {
   advanceRuntimeTime,
   getRuntimeElapsedMs,
@@ -91,6 +92,7 @@ import {
 } from '../lib/gameRuntimeTime.js'
 import { createStageQuestProgress, getQuestDefinition } from '../lib/quests.js'
 import { XP_TO_NEXT_START, nextXpThreshold } from '../lib/xpCurve.js'
+import { addGuestSessionButtons, clampRunButtons } from '../lib/buttonCurrency.js'
 import { getStageObjectPlacements } from '../components/StageObjects/stageObjectPlacements.js'
 
 const FOLLOWUP_GUARANTEED_UPGRADE_BY_PREREQUISITE = Object.freeze({
@@ -159,6 +161,8 @@ function computeStageTotals(state, stageId, phaseName) {
     },
     best: { bestSurvivalSeconds: survivalSeconds, [stage.bestRecordKey]: survivalSeconds },
     gold: state.goldSession,
+    // 의상 화폐 단추: 판 끝 결과 쓰기에 한 번 실린다(buttonCurrency.js).
+    buttons: state.runButtons ?? 0,
   }
 }
 
@@ -453,6 +457,10 @@ export const useGameStore = create(
     // gainXp 의상 경험치 배율의 소수 이월값. 판 시작 때 0.
     xpCarry: 0,
     goldCarry: 0,
+    // 곰돌이 잠옷: 이번 판에 남은 마틸다 즉사 막기 횟수(판 시작 때 옷 능력값으로 채운다, "다음 스테이지 계속"은 이어 간다)
+    // + 막은 뒤 무적이 끝나는 게임 시간(ms, 스테이지 시계 기준 — 스테이지마다 초기화).
+    matildaDeathBlocksLeft: 0,
+    pajamaGuardUntilMs: -1,
     // 이번 판 종료로 처음 얻은 옷 (탈출 결과 화면 카드). 'cleared'에서만 채운다.
     newlyUnlockedOutfitIds: [],
     bossPassiveUnlocks: {},
@@ -486,6 +494,8 @@ export const useGameStore = create(
     stageVendingPurchasedItemIds: [],
     goldSession: 0,
     goldTotal:   0,
+    // 이번 스테이지에서 주운 단추(의상 화폐). 판 끝 결과 쓰기에만 저장된다.
+    runButtons:  0,
     runKills:    0,
     runLevelUps: 0,
     newlyUnlockedWeaponIds: [],
@@ -562,6 +572,8 @@ export const useGameStore = create(
         set({ godMode: false })
       }
       if (player.invulnerable && !ignoreInvulnerability) return false
+      // 곰돌이 잠옷이 마틸다 즉사를 막은 직후 1.5초는 일반 피해도 받지 않는다.
+      if (getRuntimeElapsedMs(get().elapsedMs) < (get().pajamaGuardUntilMs ?? -1)) return false
       // 의상 받는 피해 배율 (무적 검사 다음, 이누콘 흡수 전). 적 투사체(source 'enemyProjectile')면
       // 비옷 배율을 추가로 곱한다. 소수는 그대로 두고 표시만 반올림한다. default는 amount 그대로.
       // 마틸다 접촉 즉사는 killPlayer 경로라 이 배율을 거치지 않는다.
@@ -621,19 +633,37 @@ export const useGameStore = create(
     //  - 데미지 숫자 연출에 Infinity 같은 값이 뜨는 것도 막는다.
     killPlayer: (source = null) => {
       const { player, phase, godMode } = get()
-      if (phase !== 'playing') return
+      if (phase !== 'playing') return false
       if (godMode) {
-        if (isProjectMaster(useAuthStore.getState().user)) return
+        if (isProjectMaster(useAuthStore.getState().user)) return false
         set({ godMode: false })
       }
-      // ── 마틸다 즉사 판정 지점(단일). "한 판에 한 번 막아 주는 의상" 같은 예외는 여기,
-      //    phase를 바꾸기 전에 return으로 끼운다. 이 아래부터는 사망 확정이다: 점수·기록·저장(_onRunEnd)이
-      //    이 프레임에 끝나고, 손키스 하트 연출(HUD + MatildaKissDeathFx, lib/matildaKissDeath.js)은
-      //    그 뒤에 보여 주기만 한다.
+      // ── 마틸다 즉사 판정 지점(단일). 곰돌이 잠옷(matildaDeathBlocks)은 여기서 phase를 바꾸기 전에 막는다.
+      //    이 아래부터는 사망 확정이다: 점수·기록·저장(_onRunEnd)이 이 프레임에 끝나고,
+      //    손키스 하트 연출(HUD + MatildaKissDeathFx, lib/matildaKissDeath.js)은 그 뒤에 보여 주기만 한다.
+      // 반환값: 실제로 죽었으면 true, 막혔으면 false (Enemy.jsx가 false면 접촉 카운트다운을 다시 건다).
+      if (source === PAJAMA_GUARD_KILL_SOURCE) {
+        const nowMs = getRuntimeElapsedMs(get().elapsedMs)
+        if (nowMs < (get().pajamaGuardUntilMs ?? -1)) return false
+        const blocksLeft = get().matildaDeathBlocksLeft ?? 0
+        if (blocksLeft > 0) {
+          // HP는 그대로(최소 1), hitFlashToken으로 기존 피격 넉백·점멸을 태워 마틸다에게서 떼어 낸다.
+          set({
+            matildaDeathBlocksLeft: blocksLeft - 1,
+            pajamaGuardUntilMs: nowMs + PAJAMA_GUARD_MS,
+            player: { ...player, hp: Math.max(1, player.hp), invulnerable: true, hitFlashToken: player.hitFlashToken + 1 },
+          })
+          emitSfx({ id: 'playerHit' })
+          vibrateRuntimeFeedback(18)
+          triggerPajamaGuard()
+          return false
+        }
+      }
       set({ player: { ...player, hp: 0 }, phase: 'gameover', pauseSource: null, deathCause: source })
       emitSfx({ id: 'playerDeath' })
       vibrateRuntimeFeedback([40, 60, 40])
       get()._onRunEnd('gameover')
+      return true
     },
 
     // Inucon.jsx가 기절 중에만 매 프레임 부른다. 게임 시간 35초가 지나면 만피로 깨운다.
@@ -1071,6 +1101,17 @@ export const useGameStore = create(
       const { gold, goldCarry } = grantRunGold(get(), amount)
       const nextTotal = goldTotal + gold
       set({ goldSession: goldSession + gold, goldTotal: nextTotal, goldCarry })
+    },
+
+    // 좀비가 떨어뜨린 단추를 주웠을 때(드롭 1/300은 게임플레이 쪽). 로그인 계정은 판 끝 결과 쓰기에 실리고,
+    // 게스트는 골드처럼 세션 메모리에 바로 더한다. 저장은 여기서 하지 않는다.
+    addRunButtons: (n = 1) => {
+      const before = get().runButtons ?? 0
+      const next = clampRunButtons(before, n)
+      if (next === before) return 0
+      set({ runButtons: next })
+      addGuestSessionButtons(next - before)
+      return next - before
     },
 
     spendGold: (amount) => {
@@ -1701,6 +1742,8 @@ export const useGameStore = create(
         runOutfitId,
         xpCarry:     0,
         goldCarry:   0,
+        matildaDeathBlocksLeft: preserveContinuousScore ? (s.matildaDeathBlocksLeft ?? 0) : getOutfitStats(runOutfitId).matildaDeathBlocks,
+        pajamaGuardUntilMs: -1,
         newlyUnlockedOutfitIds: [],
         player:      buildInitialPlayer(levels, runOutfitId),
         weapons:     buildInitialWeapons(levels, { applyPermanent: progressReady, bossPassiveUnlocks }),
@@ -1730,6 +1773,7 @@ export const useGameStore = create(
         gameKey:     s.gameKey + 1,
         stageVendingPurchasedItemIds: [],
         goldSession: 0,
+        runButtons:  0,
         runKills:    0,
         runBossKills: 0,
         runLevelUps: 0,
@@ -1785,7 +1829,7 @@ export const useGameStore = create(
 
 // 판 도중에는 클라우드에 쓰지 않는다(Terry 2026-11-19). 바뀐 숫자만 기기 칸에 비춘다(칸이 초당 1회로 묶는다).
 useGameStore.subscribe(
-  state => `${state.progressRunId}|${state.runKills}|${state.goldSession}|${state.runLevelUps}|${state.runBossKills}|${state.bossDefeated}|${Math.floor(state.elapsedMs / 1000)}`,
+  state => `${state.progressRunId}|${state.runKills}|${state.goldSession}|${state.runButtons}|${state.runLevelUps}|${state.runBossKills}|${state.bossDefeated}|${Math.floor(state.elapsedMs / 1000)}`,
   () => {
     const state = useGameStore.getState()
     if (!['playing','paused','levelup'].includes(state.phase) || !isLiveStageSlotFor(state)) return
