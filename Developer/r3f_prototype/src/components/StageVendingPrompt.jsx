@@ -90,12 +90,15 @@ function fill(text, params) {
   return text.replace(/\{(\w+)\}/g, (match, name) => String(params[name] ?? match))
 }
 
+export const STAGE_VENDING_LOW_HP_RATIO = 0.5
+
 export function getStageVendingUiState({ phase, pauseSource = null, player, goldTotal, purchasedItemIds, inRange, item, signedIn = true }) {
   const active = phase === 'playing' || (phase === 'paused' && pauseSource === 'vending')
   if (!active || !Number.isFinite(player?.hp) || player.hp <= 0) return 'notPlaying'
   if (!inRange) return 'outOfRange'
   if (getStageVendingRemainingPurchases(item, purchasedItemIds) <= 0) return 'purchased'
-  if ((player?.hp ?? 0) >= (player?.maxHp ?? 0)) return 'full'
+  // HP가 낮을 때만 띄운다 — 절반 넘게 남았으면 진행을 멈추지 않는다(Terry 11-30).
+  if ((player?.hp ?? 0) > (player?.maxHp ?? 0) * STAGE_VENDING_LOW_HP_RATIO) return 'full'
   // 게스트는 계정 골드가 없어 스토어가 구매를 거절한다 — 팝업(일시정지) 대신 힌트만 띄운다.
   if (!signedIn) return 'loginRequired'
   if ((goldTotal ?? 0) < item.priceGold) return 'insufficient'

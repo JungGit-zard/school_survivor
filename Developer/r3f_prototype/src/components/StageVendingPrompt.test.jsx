@@ -39,13 +39,13 @@ describe('real prompt + real store', () => {
   it.each(Object.keys(STAGE_CONFIGS).filter(id => STAGE_CONFIGS[id].playable !== false && isStageVisible(id)))('%s: real HUD purchase heals, clamps and prevents a second debit', (stageId) => {
     live().resetGame(stageId)
     move(stageId)
-    useGameStore.setState(s => ({ phase: 'playing', goldTotal: 20, player: { ...s.player, hp: 90, maxHp: 100 } }))
+    useGameStore.setState(s => ({ phase: 'playing', goldTotal: 20, player: { ...s.player, hp: 30, maxHp: 60 } }))
     mount()
     expect(live().phase).toBe('paused')
     expect(live().pauseSource).toBe('vending')
     expect(button().disabled).toBe(false)
     click()
-    expect(live().player.hp).toBe(100)
+    expect(live().player.hp).toBe(60)
     expect(live().goldTotal).toBe(15)
     expect(live().stageVendingPurchasedItemIds).toEqual(['recoveryDrink'])
     // 구매 직후 팝업이 즉시 닫히고 진행이 재개되며, 구매 완료 상태로는 다시 멈추지 않는다.
