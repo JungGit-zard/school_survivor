@@ -70,8 +70,8 @@ describe('BurstVfxLayer pooled system', () => {
     expect(counts(system).pixelSpark).toBeLessThanOrEqual(BURST_PIECE_LAYERS.find((l) => l.key === 'pixelSpark').cap)
   })
 
-  it('draws the shark missile explosion at 0.7x its previous size; the damage radius and damage stay untouched (Terry 11-22)', () => {
-    expect(SHARK_EXPLOSION_VISUAL_SCALE).toBe(0.7)
+  it('draws the shark missile explosion at 0.35x the original (11-22 0.7x, 11-29 halved); the damage radius and damage stay untouched', () => {
+    expect(SHARK_EXPLOSION_VISUAL_SCALE).toBe(0.35)
     system = createBurstVfxSystem()
     const radius = 1.6 // world damage radius handed to the burst (k = 1)
     spawnVfxBurst(VFX_BURST.SHARK_EXPLOSION, 3, 0, -1, radius)
@@ -79,9 +79,9 @@ describe('BurstVfxLayer pooled system', () => {
     const layer = system.layers.find((l) => l.key === 'sharkExplosion')
     expect(layer.mesh.count).toBe(1)
     // camera-facing sprite: matrix diagonal = sprite size. Before: 2.8 x 2.8 at height 0.8 for a 1.6 radius.
-    expect(layer.matrix[0]).toBeCloseTo(2.8 * 0.7, 5)
-    expect(layer.matrix[5]).toBeCloseTo(2.8 * 0.7, 5)
-    expect(layer.matrix[13]).toBeCloseTo(0.8 * 0.7, 5)
+    expect(layer.matrix[0]).toBeCloseTo(2.8 * 0.35, 5)
+    expect(layer.matrix[5]).toBeCloseTo(2.8 * 0.35, 5)
+    expect(layer.matrix[13]).toBeCloseTo(0.8 * 0.35, 5)
     expect(layer.matrix[12]).toBeCloseTo(3, 5)
     expect(layer.matrix[14]).toBeCloseTo(-1, 5)
     // Gameplay is not touched: the blast still hits with the missile's own radius and damage.

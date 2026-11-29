@@ -62,8 +62,8 @@ const frameOf = (key, p) => {
 // Kind table. life = seconds (trial `life`), cap = simultaneous bursts kept (oldest replaced),
 // follow = sits on the player each frame. write(e, p, put) emits the pieces of one burst at progress p.
 // put(layerKey, x, y, z, sx, sy, rotZ, d0, d1, d2) — d0 progress/decay, d1 opacity, d2 frame/toon threshold.
-// 상어 미사일 폭발 그림 배율(2026-11-22 Terry: 이전 크기의 70%). 피해 반경과 무관한 그림 전용 값.
-export const SHARK_EXPLOSION_VISUAL_SCALE = 0.7
+// 상어 미사일 폭발 그림 배율(2026-11-22 Terry: 이전 크기의 70%, 11-29 Terry: 다시 절반 → 0.35). 피해 반경과 무관한 그림 전용 값.
+export const SHARK_EXPLOSION_VISUAL_SCALE = 0.35
 export const BURST_KINDS = Object.freeze({
   [VFX_BURST.HIT_PENCIL]: { life: 0.22, cap: 48, write(e, p, put) {
     const dot = 0.55 * pop(Math.min(1, p * 1.8))
