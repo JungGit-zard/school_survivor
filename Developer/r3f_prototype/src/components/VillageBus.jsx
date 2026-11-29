@@ -177,7 +177,7 @@ export default function VillageBus({ stageId, gameKey }) {
         <planeGeometry args={[1, 1]} />
       </mesh>
       <group ref={busRef} visible={false} name="village-bus">
-        <VillageBusModel />
+        <VillageBusModel speed={cfg.speedUnitsPerSec} />
       </group>
     </>
   )
