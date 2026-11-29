@@ -12,7 +12,12 @@ import {
 import { _resetGuestSessionSettingsForTests, saveTitleSettings } from '../lib/titleSettings.js'
 import { _resetGuestOutfitUnlocksForTests, isOutfitUnlocked, setOutfitUnlocked } from '../lib/outfitUnlocks.js'
 import { setRuntimeElapsedMs } from '../lib/gameRuntimeTime.js'
-import { PAJAMA_GUARD_MS, subscribePajamaGuard } from '../lib/pajamaGuard.js'
+import {
+  MATILDA_SHOVE_DISTANCE, PAJAMA_GUARD_MS, PAJAMA_HITSTOP_MS, resolveMatildaShoveTarget, resolvePajamaKnockback, subscribePajamaGuard,
+} from '../lib/pajamaGuard.js'
+import { getRuntimeElapsedMs, advanceRuntimeTime } from '../lib/gameRuntimeTime.js'
+import { shouldRunGameFrame } from '../lib/usePlayingFrame.js'
+import { playerPos } from '../lib/refs.js'
 import { MAX_RUN_BUTTONS } from '../lib/outfitButtonPrices.js'
 import { getFieldButtonCount, resetButtonDrops, rollButtonDrop } from '../lib/buttonDrop.js'
 import { collectButtonPickup } from '../components/ButtonPickups.jsx'
@@ -109,7 +114,14 @@ describe('pajama blocks one Matilda death per run', () => {
 
     expect(useGameStore.getState().killPlayer('matilda')).toBe(false)
     let s = useGameStore.getState()
+    // 막는 순간 히트스톱 → 풀면 다시 playing.
+    expect(s.phase).toBe('paused')
+    expect(s.pauseSource).toBe('hitstop')
+    expect(s.pajamaGuardPhase).toBe('hitstop')
+    useGameStore.getState().endPajamaHitStop()
+    s = useGameStore.getState()
     expect(s.phase).toBe('playing')
+    expect(s.pajamaGuardPhase).toBe('shield')
     expect(s.player.hp).toBe(40)
     expect(s.player.invulnerable).toBe(true)
     expect(s.player.hitFlashToken).toBe(token + 1)
@@ -188,5 +200,94 @@ describe('button pickup → runButtons', () => {
     collectButtonPickup()
     expect(getFieldButtonCount()).toBe(0)
     expect(useGameStore.getState().runButtons).toBe(1)
+  })
+})
+
+describe('pajama block: hit-stop, Matilda shove, knockback away from Matilda (Terry 2026-11-29)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    vi.setSystemTime(new Date(2026, 11, 26, 12, 0, 0))
+  })
+
+  function blockAt({ matildaX = 1, matildaZ = 0 } = {}) {
+    startRun('pajama')
+    setRuntimeElapsedMs(30_000)
+    playerPos.set(0, 0, 0)
+    expect(useGameStore.getState().killPlayer('matilda', { matildaId: 'm1', matildaX, matildaZ })).toBe(false)
+    return useGameStore.getState()
+  }
+
+  it('freezes the sim for ~0.2 s (real time), then resumes; game time does not advance meanwhile', () => {
+    const s = blockAt()
+    expect(s.phase).toBe('paused')
+    expect(s.pauseSource).toBe('hitstop')
+    expect(s.pajamaGuardPhase).toBe('hitstop')
+    expect(s.pajamaGuardAtMs).toBeGreaterThanOrEqual(0)
+    expect(s.pajamaGuardToken).toBeGreaterThan(0)
+    // 게임 프레임 게이트(usePlayingFrame / Game.jsx 시계)가 닫혀 시뮬레이션 시간이 멈춘다.
+    const before = getRuntimeElapsedMs()
+    const gatedStep = () => { if (shouldRunGameFrame(useGameStore.getState().phase)) advanceRuntimeTime(16) }
+    for (let i = 0; i < 10; i += 1) gatedStep()
+    expect(getRuntimeElapsedMs()).toBe(before)
+    vi.advanceTimersByTime(PAJAMA_HITSTOP_MS - 1)
+    expect(useGameStore.getState().phase).toBe('paused')
+    vi.advanceTimersByTime(1)
+    expect(useGameStore.getState().phase).toBe('playing')
+    expect(useGameStore.getState().pauseSource).toBeNull()
+    expect(useGameStore.getState().pajamaGuardPhase).toBe('shield')
+    gatedStep()
+    expect(getRuntimeElapsedMs()).toBe(before + 16)
+  })
+
+  it('the pause menu is not shown for the hit-stop, and pausing during it stays paused', () => {
+    blockAt()
+    useGameStore.getState().togglePause()
+    expect(useGameStore.getState().pauseSource).toBe('manual')
+    vi.advanceTimersByTime(PAJAMA_HITSTOP_MS)
+    expect(useGameStore.getState().phase).toBe('paused')
+    expect(useGameStore.getState().pauseSource).toBe('manual')
+    useGameStore.getState().togglePause()
+    expect(useGameStore.getState().phase).toBe('playing')
+  })
+
+  it('records the shove info for Matilda and Rosari (token, positions, hit token)', () => {
+    const s = blockAt({ matildaX: 1, matildaZ: 0 })
+    expect(s.pajamaShove).toMatchObject({ token: s.pajamaGuardToken, matildaId: 'm1', matildaX: 1, matildaZ: 0, playerX: 0, playerZ: 0, hitFlashToken: s.player.hitFlashToken })
+  })
+
+  it('Rosari is knocked back away from Matilda', () => {
+    const k = resolvePajamaKnockback(0, 0, 1, 0, 2)
+    expect(k.x).toBeCloseTo(-2, 10)
+    expect(k.z).toBeCloseTo(0, 10)
+    const k2 = resolvePajamaKnockback(5, 5, 5, 7, 2)
+    expect(k2.z).toBeLessThan(0)
+    expect(Math.hypot(k2.x, k2.z)).toBeCloseTo(2, 10)
+  })
+
+  it('Matilda is shoved sideways (perpendicular), at least the shove distance from Rosari', () => {
+    const bounds = { halfX: 20, halfZ: 20 }
+    const target = resolveMatildaShoveTarget({ matildaX: 1, matildaZ: 0, playerX: 0, playerZ: 0, bounds, margin: 0.6 })
+    const moveX = target.x - 1
+    const moveZ = target.z - 0
+    expect(Math.hypot(moveX, moveZ)).toBeCloseTo(MATILDA_SHOVE_DISTANCE, 6)
+    // 로사리→마틸다 선(+x)에 수직: x 이동 0.
+    expect(Math.abs(moveX)).toBeLessThan(1e-9)
+    expect(Math.hypot(target.x, target.z)).toBeGreaterThanOrEqual(MATILDA_SHOVE_DISTANCE)
+  })
+
+  it('picks the side away from the wall and the one not blocked by an obstacle, clamped in bounds', () => {
+    const bounds = { halfX: 10, halfZ: 10 }
+    // 마틸다가 위쪽 벽 가까이: +z 쪽은 맵 밖 → -z 쪽.
+    const nearWall = resolveMatildaShoveTarget({ matildaX: 1, matildaZ: 8, playerX: 0, playerZ: 8, bounds, margin: 0.5 })
+    expect(nearWall.z).toBeCloseTo(8 - MATILDA_SHOVE_DISTANCE, 6)
+    // -z 쪽 길이 막혔으면 +z 쪽.
+    const blocked = resolveMatildaShoveTarget({
+      matildaX: 1, matildaZ: 0, playerX: 0, playerZ: 0, bounds, margin: 0.5,
+      isPathBlocked: (fx, fz, tx, tz) => tz < fz,
+    })
+    expect(blocked.z).toBeCloseTo(MATILDA_SHOVE_DISTANCE, 6)
+    // 양쪽 다 벽이면 맵 안으로 clamp.
+    const tight = resolveMatildaShoveTarget({ matildaX: 1, matildaZ: 0, playerX: 0, playerZ: 0, bounds: { halfX: 10, halfZ: 2 }, margin: 0.5 })
+    expect(Math.abs(tight.z)).toBeLessThanOrEqual(1.5)
   })
 })

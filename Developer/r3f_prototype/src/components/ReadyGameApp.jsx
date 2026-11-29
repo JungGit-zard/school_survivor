@@ -353,7 +353,8 @@ export default function ReadyGameApp({
       }
       void import('../store/useGameStore.js').then(({ useGameStore }) => {
         const store = useGameStore.getState()
-        if (store.phase === 'playing') {
+        // 잠옷 히트스톱(0.2초 정지, pauseSource 'hitstop') 중 뒤로가기는 진행 중 판처럼 일시정지로 바꾼다(판을 끝내지 않는다).
+        if (store.phase === 'playing' || (store.phase === 'paused' && store.pauseSource === 'hitstop')) {
           store.pauseGame?.('manual')
           pushGameHistoryEntry()
           return

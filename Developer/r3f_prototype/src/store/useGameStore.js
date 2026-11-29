@@ -82,7 +82,7 @@ import { emitSfx } from '../lib/sfxEvents.js'
 import { emitDamageNumber, DAMAGE_NUMBER_COLORS } from '../lib/damageNumbers.js'
 import { INUCON_RESPAWN_MS, resolveInucon } from '../lib/inucon.js'
 import { triggerInuconGuard } from '../lib/inuconGuard.js'
-import { PAJAMA_GUARD_KILL_SOURCE, PAJAMA_GUARD_MS, triggerPajamaGuard } from '../lib/pajamaGuard.js'
+import { PAJAMA_GUARD_KILL_SOURCE, PAJAMA_GUARD_MS, PAJAMA_HITSTOP_MS, PAJAMA_HITSTOP_PAUSE_SOURCE, triggerPajamaGuard } from '../lib/pajamaGuard.js'
 import {
   advanceRuntimeTime,
   getRuntimeElapsedMs,
@@ -461,6 +461,16 @@ export const useGameStore = create(
     // + 막은 뒤 무적이 끝나는 게임 시간(ms, 스테이지 시계 기준 — 스테이지마다 초기화).
     matildaDeathBlocksLeft: 0,
     pajamaGuardUntilMs: -1,
+    // 잠옷 발동 상태(PajamaGuardEffect·Enemy.jsx·Player.jsx가 읽는다).
+    //   pajamaGuardPhase: null | 'hitstop'(막은 순간 정지 중) | 'shield'(정지가 풀린 뒤 무적 1.5초, 게임 시간 < pajamaGuardUntilMs)
+    //   pajamaGuardAtMs: 막은 순간의 실시간 performance.now() (정지 중에도 연출이 이 값으로 돈다), 없으면 -1
+    //   pajamaGuardToken: 막을 때마다 +1
+    //   pajamaShove: { token, matildaId, matildaX, matildaZ, playerX, playerZ, hitFlashToken } | null — 정지가 풀리면
+    //     마틸다는 옆으로 밀리고(token으로 한 번만), 로사리는 hitFlashToken 넉백을 마틸다 반대쪽으로 받는다.
+    pajamaGuardPhase: null,
+    pajamaGuardAtMs: -1,
+    pajamaGuardToken: 0,
+    pajamaShove: null,
     // 이번 판 종료로 처음 얻은 옷 (탈출 결과 화면 카드). 'cleared'에서만 채운다.
     newlyUnlockedOutfitIds: [],
     bossPassiveUnlocks: {},
@@ -631,7 +641,8 @@ export const useGameStore = create(
     //  - damagePlayer는 invulnerable에서 early return 한다(과거 이 때문에 무적 520ms가
     //    마틸다 접촉 쿨다운 500ms를 덮어 즉사가 무효화되는 버그가 있었다).
     //  - 데미지 숫자 연출에 Infinity 같은 값이 뜨는 것도 막는다.
-    killPlayer: (source = null) => {
+    // contact: 마틸다 접촉 위치 { matildaId, matildaX, matildaZ } (잠옷 밀어내기용, 없어도 된다).
+    killPlayer: (source = null, contact = null) => {
       const { player, phase, godMode } = get()
       if (phase !== 'playing') return false
       if (godMode) {
@@ -647,15 +658,36 @@ export const useGameStore = create(
         if (nowMs < (get().pajamaGuardUntilMs ?? -1)) return false
         const blocksLeft = get().matildaDeathBlocksLeft ?? 0
         if (blocksLeft > 0) {
-          // HP는 그대로(최소 1), hitFlashToken으로 기존 피격 넉백·점멸을 태워 마틸다에게서 떼어 낸다.
+          // HP는 그대로(최소 1). 막는 순간 히트스톱(phase 'paused' + pauseSource 'hitstop', BGM은 phase를 보지 않아 계속)
+          // 동안 잠옷 효과가 뜨고, 정지가 풀리면 hitFlashToken 넉백(마틸다 반대쪽) + 마틸다 옆 밀어내기가 이어진다.
+          // 게임 시간은 정지 중 흐르지 않으므로 무적 1.5초는 사실상 정지가 풀린 뒤부터 센다.
+          const hitFlashToken = player.hitFlashToken + 1
+          const token = (get().pajamaGuardToken ?? 0) + 1
+          const mx = Number(contact?.matildaX)
+          const mz = Number(contact?.matildaZ)
           set({
             matildaDeathBlocksLeft: blocksLeft - 1,
             pajamaGuardUntilMs: nowMs + PAJAMA_GUARD_MS,
-            player: { ...player, hp: Math.max(1, player.hp), invulnerable: true, hitFlashToken: player.hitFlashToken + 1 },
+            pajamaGuardPhase: 'hitstop',
+            pajamaGuardAtMs: typeof performance !== 'undefined' ? performance.now() : Date.now(),
+            pajamaGuardToken: token,
+            pajamaShove: {
+              token,
+              matildaId: contact?.matildaId ?? null,
+              matildaX: Number.isFinite(mx) ? mx : playerPos.x,
+              matildaZ: Number.isFinite(mz) ? mz : playerPos.z + 1,
+              playerX: playerPos.x,
+              playerZ: playerPos.z,
+              hitFlashToken,
+            },
+            phase: 'paused',
+            pauseSource: PAJAMA_HITSTOP_PAUSE_SOURCE,
+            player: { ...player, hp: Math.max(1, player.hp), invulnerable: true, hitFlashToken },
           })
           emitSfx({ id: 'playerHit' })
           vibrateRuntimeFeedback(18)
           triggerPajamaGuard()
+          setTimeout(() => get().endPajamaHitStop(token), PAJAMA_HITSTOP_MS)
           return false
         }
       }
@@ -675,6 +707,17 @@ export const useGameStore = create(
     },
 
     endInvulnerable: () => set((s) => ({ player: { ...s.player, invulnerable: false } })),
+
+    // 잠옷 히트스톱 끝(실시간 PAJAMA_HITSTOP_MS 뒤). 아직 히트스톱 정지 중이면 게임을 다시 돌린다.
+    // 그 사이 일시정지 메뉴·자리 비움으로 바뀌었으면(pauseSource가 다르면) 멈춘 채 두고 'shield'만 표시한다.
+    endPajamaHitStop: (token = null) => set((s) => {
+      if (s.pajamaGuardPhase !== 'hitstop') return {}
+      if (token !== null && token !== s.pajamaGuardToken) return {}
+      const resume = s.phase === 'paused' && s.pauseSource === PAJAMA_HITSTOP_PAUSE_SOURCE
+      return resume
+        ? { pajamaGuardPhase: 'shield', phase: 'playing', pauseSource: null }
+        : { pajamaGuardPhase: 'shield' }
+    }),
 
     setGodMode: (enabled) => {
       if (enabled !== true) {
@@ -1268,6 +1311,8 @@ export const useGameStore = create(
     resumeFromLevelup: () => set((s) => finishLevelupState(s)),
 
     pauseGame: (source = 'manual') => set((s) => {
+      // 잠옷 히트스톱 중에 들어온 일시정지는 그 일시정지로 바꿔 둔다(히트스톱 끝이 멋대로 재개하지 않게).
+      if (s.phase === 'paused' && s.pauseSource === PAJAMA_HITSTOP_PAUSE_SOURCE) return { pauseSource: source }
       if (s.phase !== 'playing') return {}
       return { phase: 'paused', pauseSource: source }
     }),
@@ -1443,6 +1488,7 @@ export const useGameStore = create(
 
     togglePause: () => set((s) => {
       if (s.phase === 'playing') return { phase: 'paused', pauseSource: 'manual' }
+      if (s.phase === 'paused' && s.pauseSource === PAJAMA_HITSTOP_PAUSE_SOURCE) return { pauseSource: 'manual' }
       if (s.phase === 'paused') return { phase: 'playing', pauseSource: null }
       return {}
     }),
@@ -1744,6 +1790,9 @@ export const useGameStore = create(
         goldCarry:   0,
         matildaDeathBlocksLeft: preserveContinuousScore ? (s.matildaDeathBlocksLeft ?? 0) : getOutfitStats(runOutfitId).matildaDeathBlocks,
         pajamaGuardUntilMs: -1,
+        pajamaGuardPhase: null,
+        pajamaGuardAtMs: -1,
+        pajamaShove: null,
         newlyUnlockedOutfitIds: [],
         player:      buildInitialPlayer(levels, runOutfitId),
         weapons:     buildInitialWeapons(levels, { applyPermanent: progressReady, bossPassiveUnlocks }),

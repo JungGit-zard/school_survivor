@@ -5,6 +5,7 @@ import { Html } from '@react-three/drei'
 import { RigidBody, CuboidCollider } from '@react-three/rapier'
 import { useGameStore } from '../store/useGameStore.js'
 import { bagSwingState, playerArmActionState, playerFacing, playerPos, joystickDir, playerSlow, playerImpulse } from '../lib/refs.js'
+import { resolvePajamaKnockback } from '../lib/pajamaGuard.js'
 import { resetSlteraPlayerLaunch, slteraPlayerLaunch, stepSlteraPlayerLaunch } from '../lib/slteraEvent.js'
 import { clearPlayerArmAction } from '../lib/playerArmAction.js'
 import { consumePlayerImpulse, consumePlayerSlow } from '../lib/projectileZombieShotPool.js'
@@ -260,7 +261,11 @@ export default function Player() {
       // Sltera에 치여 날아가는 중이면 그 비행(_applyKnockback)이 이 피격의 넉백이다 — 짧은 일반 넉백으로 덮지 않는다.
       if (!(playerImpulse.ms > 0) && !slteraPlayerLaunch.active) {
         knockbackRemainingMs.current = PLAYER_HIT_KNOCKBACK_MS
-        knockbackVel.current = null // 피격 넉백은 항상 facing 기준
+        // 피격 넉백은 facing 기준. 예외: 곰돌이 잠옷이 마틸다 즉사를 막은 피격은 마틸다 반대쪽으로 밀린다(Terry 2026-11-29).
+        const shove = useGameStore.getState().pajamaShove
+        knockbackVel.current = shove && shove.hitFlashToken === hitFlashToken
+          ? resolvePajamaKnockback(playerPos.x, playerPos.z, shove.matildaX, shove.matildaZ, PLAYER_HIT_KNOCKBACK_SPEED)
+          : null
       }
     }
 

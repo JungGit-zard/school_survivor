@@ -2033,7 +2033,8 @@ export default function HUD({
         </aside>
       )}
 
-      {phase === 'paused' && pauseSource !== 'dialogue' && pauseSource !== 'intro' && pauseSource !== 'quest' && pauseSource !== 'vending' && (
+      {/* 'hitstop' = 잠옷이 마틸다 즉사를 막은 순간의 0.2초 정지(useGameStore.killPlayer) — 일시정지 메뉴를 띄우지 않는다. */}
+      {phase === 'paused' && pauseSource !== 'dialogue' && pauseSource !== 'intro' && pauseSource !== 'quest' && pauseSource !== 'vending' && pauseSource !== 'hitstop' && (
         <div style={styles.overlay}>
           {isPauseSettingsOpen ? (
             <LobbySettingsModal inGame onClose={() => setIsPauseSettingsOpen(false)} />

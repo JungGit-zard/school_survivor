@@ -73,7 +73,8 @@ import {
   startB04SoupBlast,
 } from '../lib/b04SoupBlast.js'
 import { getGameplayFrameDeltaMs } from '../lib/pausableStateTimer.js'
-import { getStageObjectSightObstacles, isStageObjectEnemyTrackingBlocked } from './StageObjects/stageObjectColliders.js'
+import { getStageObjectSightObstacles, isStageObjectEnemyTrackingBlocked, isStageObjectSightBlocked } from './StageObjects/stageObjectColliders.js'
+import { MATILDA_SHOVE_DISTANCE, MATILDA_SHOVE_MS, resolveMatildaShoveTarget } from '../lib/pajamaGuard.js'
 import { isPlayerWeaponSightBlocked } from '../lib/weaponTargeting.js'
 import ZombieMesh from './ZombieMesh.jsx'
 import { EXPANSION_BOSSES, EXPANSION_STATS, isExpansionBoss, isExpansionStage } from '../lib/expansionContent.js'
@@ -1161,6 +1162,9 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
   const matildaLaughRemainingRef = useRef(0)
   const matildaLaughCuePendingRef = useRef(false)
   const matildaChargeStallMsRef = useRef(0)
+  // 곰돌이 잠옷 밀어내기(Terry 2026-11-29): 처리한 pajamaShove.token + 진행 중 미끄러짐 { remainingMs, vx, vz }.
+  const matildaShoveTokenRef = useRef(0)
+  const matildaShoveRef = useRef(null)
   const matildaDashCountRef = useRef(0)
   const matildaPreviousChargePosRef = useRef({ x: spawnPos[0], z: spawnPos[2] })
   const chargeDir    = useRef(new THREE.Vector3())
@@ -1770,6 +1774,35 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
 
       _vel.y = 0
       if (isMatilda) {
+        // 곰돌이 잠옷이 즉사를 막았으면(히트스톱이 풀린 첫 프레임) 로사리→마틸다 선의 옆으로 미끄러지듯 밀려난다.
+        // 피해 없음. 미끄러지는 동안은 돌진 AI·접촉 판정을 쉬고, 끝나면 'chase'로 돌아가 평소처럼 쫓는다.
+        const shove = useGameStore.getState().pajamaShove
+        if (shove && shove.token !== matildaShoveTokenRef.current && (shove.matildaId == null || shove.matildaId === id)) {
+          matildaShoveTokenRef.current = shove.token
+          const target = resolveMatildaShoveTarget({
+            matildaX: t.x, matildaZ: t.z, playerX: playerPos.x, playerZ: playerPos.z,
+            bounds: stageCombatConfig.bounds, margin: Math.max(matildaHalfExtents.halfX, matildaHalfExtents.halfZ),
+            distance: MATILDA_SHOVE_DISTANCE,
+            isPathBlocked: (fx, fz, tx, tz) => isStageObjectSightBlocked({ x: fx, z: fz }, { x: tx, z: tz }, sightObstacles),
+          })
+          const seconds = MATILDA_SHOVE_MS / 1000
+          matildaShoveRef.current = { remainingMs: MATILDA_SHOVE_MS, vx: (target.x - t.x) / seconds, vz: (target.z - t.z) / seconds }
+          resetMatildaContactKillCountdown(matildaContactKillCountdownRef.current)
+        }
+        const slide = matildaShoveRef.current
+        if (slide) {
+          _vel.x = slide.vx
+          _vel.z = slide.vz
+          rb.current.setLinvel(_vel, true)
+          slide.remainingMs -= frameDeltaMs
+          if (slide.remainingMs <= 0) {
+            matildaShoveRef.current = null
+            chargeState.current = 'chase'
+            chargeStateElapsedRef.current = 0
+            queueVisualState('animPhase', 'normal')
+          }
+          return
+        }
         const contactArgs = matildaContactArgsRef.current
         contactArgs.enemyX = t.x
         contactArgs.enemyZ = t.z
@@ -1789,7 +1822,7 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
         }
         if (advanceMatildaContactKillCountdown(matildaContactKillCountdownRef.current, matildaBodyContact, delta * 1000)) {
           // 곰돌이 잠옷이 막았으면(false) 카운트다운을 다시 걸어 다음 접촉에서 정상 즉사하게 한다.
-          if (killPlayer('matilda') === false) resetMatildaContactKillCountdown(matildaContactKillCountdownRef.current)
+          if (killPlayer('matilda', { matildaId: id, matildaX: t.x, matildaZ: t.z }) === false) resetMatildaContactKillCountdown(matildaContactKillCountdownRef.current)
         }
 
         if (chargeState.current === 'matildaAim') {
