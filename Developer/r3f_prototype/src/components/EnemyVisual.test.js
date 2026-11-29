@@ -691,7 +691,7 @@ describe('Matilda body contact instant death', () => {
     expect(source).toContain('contactArgs.halfX = matildaHalfExtents.halfX')
     expect(source).toContain('contactArgs.halfZ = matildaHalfExtents.halfZ')
     expect(source).toContain('if (advanceMatildaContactKillCountdown(matildaContactKillCountdownRef.current, matildaBodyContact, delta * 1000)) {')
-    expect(source).toContain("killPlayer('matilda')")
+    expect(source).toContain("killPlayer('matilda', { matildaId: id")
     expect(source).not.toContain('onKill: () =>')
     expect(source).not.toContain('advanceMatildaContactKillCountdown(matildaContactKillCountdownRef.current, {')
     expect(source).toContain("chargeState.current === 'matildaAim'")
