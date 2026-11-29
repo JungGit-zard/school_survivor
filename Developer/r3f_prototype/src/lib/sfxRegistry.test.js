@@ -215,6 +215,34 @@ describe('playSfx', () => {
     expect(POLYPHONY_COOLDOWN).toEqual(expect.objectContaining({ rzlWhistle: 600 }))
   })
 
+  it('plays the Christmas sleigh bells at most once per 2 s and never under the combat voice cap', async () => {
+    const now = vi.spyOn(performance, 'now')
+    const { playSfx, SOUND_MAP, POLYPHONY_COOLDOWN, isProtectedSfx } = await import('./sfxRegistry.js')
+
+    expect(SOUND_MAP.santaSleighBells).toBe('/sfx/events/santaSleighBells.ogg')
+    expect(POLYPHONY_COOLDOWN.santaSleighBells).toBe(2000)
+    expect(isProtectedSfx('santaSleighBells')).toBe(true)
+    for (const ext of ['ogg', 'mp3']) {
+      const size = statSync(new URL(`../../public/sfx/events/santaSleighBells.${ext}`, import.meta.url)).size
+      expect(size, ext).toBeGreaterThan(1000)
+      expect(size, ext).toBeLessThan(30000)
+    }
+
+    now.mockReturnValue(10_000)
+    playSfx('santaSleighBells', 0.55)
+    expect(howlConfigs[0].src).toEqual(['/sfx/events/santaSleighBells.ogg', '/sfx/events/santaSleighBells.mp3'])
+    expect(howlPlay).toHaveBeenCalledTimes(1)
+
+    // Two sleighs spawning close together: the second chime inside 2 s is dropped.
+    now.mockReturnValue(11_999)
+    playSfx('santaSleighBells', 0.55)
+    expect(howlPlay).toHaveBeenCalledTimes(1)
+
+    now.mockReturnValue(12_000)
+    playSfx('santaSleighBells', 0.55)
+    expect(howlPlay).toHaveBeenCalledTimes(2)
+  })
+
   it('registers the Bikitty cutter ratchet, snap and reload as dedicated weapon assets', async () => {
     const { SOUND_MAP, POLYPHONY_COOLDOWN } = await import('./sfxRegistry.js')
 

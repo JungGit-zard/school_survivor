@@ -188,6 +188,10 @@ export const SOUND_MAP = {
   stage6ProgAnnounce:    '/sfx/events/stage6ProgAnnounce.ogg',    // 종목 안내 방송 자작 4음 차임 + 확성기 '꽥' 1.15s
   stage6CrowdCheer:      '/sfx/events/stage6CrowdCheer.ogg',      // 스탠드 함성 '와아!'(의사 군중, 말 없음) 1.1s
   stage6DrumRollHit:     '/sfx/events/stage6DrumRollHit.ogg',     // 북 연타 + 심벌 '두루루루-쾅!' 1.15s
+
+  // ── 크리스마스 썰매 산타(XSL) 등장 방울 (2026-11-29 Terry "차임벨 소리") ────────────
+  // 썰매가 스폰될 때 1회(components/Enemies.jsx). scripts/generate_sfx.mjs 자체 합성, 실존 캐럴 선율 없음.
+  santaSleighBells:      '/sfx/events/santaSleighBells.ogg',      // 썰매 방울 흔들기 '찰랑찰랑' 1.2s
 }
 
 export const DEFAULT_SFX_TUNING = {
@@ -438,6 +442,8 @@ export const POLYPHONY_COOLDOWN = Object.freeze({
   gagPropClatter:   240,
   // 물기 '앙-딱' 0.18s. 미믹·대식가 예고는 1초 안팎이라 연타가 없다 — 같은 프레임 중복과 자기 겹침만 막는다.
   gagChomp:         200,
+  // 썰매 방울 1.2s. 썰매가 짧은 간격으로 연달아 스폰돼도 2초에 한 번만 울린다(같은 방울이 겹쳐 쌓이지 않게).
+  santaSleighBells: 2000,
 })
 
 const AUTH_OVERLAY_ALLOWED_SFX = new Set([

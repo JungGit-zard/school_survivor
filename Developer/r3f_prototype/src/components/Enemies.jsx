@@ -2238,7 +2238,11 @@ export default function Enemies() {
           : { type: evt.type, pos: spawnPosForBurstType(evt.type, cache.bounds, [], Math.random, cache.obstacles) }
         const placed = Boolean(santa.pos) && clampZombieSpawnRequest(1, totalZombieCounts()) > 0
         if (shouldRetryRewardBurst(evt, placed, b)) { firedBurstsRef.current[Math.trunc(a)] = 0; return }
-        if (placed) addEnemies([{ id: ++_uid, ...santa }], true, cache.spawnToken)
+        if (placed) {
+          // 썰매 등장 방울 1회. 연달아 스폰돼도 sfxRegistry 쿨다운(2초)이 겹침을 막는다. BGM은 건드리지 않는다.
+          if (santa.type === SANTA_SLEIGH_TYPE) emitSfx({ id: 'santaSleighBells', volume: 0.55 })
+          addEnemies([{ id: ++_uid, ...santa }], true, cache.spawnToken)
+        }
         return
       }
       if(isExpansionStage(cache.id)) {

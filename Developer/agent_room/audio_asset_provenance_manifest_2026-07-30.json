@@ -2798,6 +2798,26 @@
       "source": "scripts/generate_sfx.mjs (procedural WAV synthesis, recipe 'events/stage6DrumRollHit'; OGG libvorbis q2 / MP3 64k 44.1kHz mono via --encode with @ffmpeg-installer/ffmpeg)",
       "notes": "2026-11-19 soundmini. Stage 6 공굴리기 대장 처치. 스네어 롤(노이즈 버스트 + 210Hz 몸통, 70→42ms 간격 크레셴도) 0.56s + 큰북 72→45Hz·스네어 강타·하이패스 심벌 꼬리, 1.15s. Project procedural SFX; no external samples.",
       "licenseEvidence": "project-generated-procedural"
+    },
+    {
+      "logicalId": "santaSleighBells",
+      "category": "events",
+      "paths": [
+        {
+          "path": "Developer/r3f_prototype/public/sfx/events/santaSleighBells.ogg",
+          "bytes": 12410,
+          "sha256": "a66ad2115031f8c0a7534a90b2efa8f614c8a77ef3cb7c28c6ff3f7f753d590f"
+        },
+        {
+          "path": "Developer/r3f_prototype/public/sfx/events/santaSleighBells.mp3",
+          "bytes": 10075,
+          "sha256": "5f69ad581a6847d163667504313edfce5d04bb2de4b0f15131ed730aedac7386"
+        }
+      ],
+      "provenanceType": "generated",
+      "source": "scripts/generate_sfx.mjs (procedural WAV synthesis, recipe 'events/santaSleighBells'; OGG libvorbis q2 / MP3 64k 44.1kHz mono via --encode with @ffmpeg-installer/ffmpeg)",
+      "notes": "2026-11-29 soundmini. Christmas sleigh santa (XSL) spawn chime. 6 jingle-bell shakes 0.15s apart, 5-7 small inharmonic bells (2.1-3.6kHz, partials 1/1.49/2.32/3.1) per shake with 4-9kHz rattle noise, decaying, soft-limited, 1.2s. No carol melody. Project procedural SFX; no external samples.",
+      "licenseEvidence": "project-generated-procedural"
     }
   ]
 }

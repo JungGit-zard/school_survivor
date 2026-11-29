@@ -15,8 +15,9 @@ import { TITLE_BGM_URL as titleBgmUrl } from './titleBgm.js'
 // 2026-11-15: 125 → 130 (슬테라 코믹 효과음 5종 slteraEngine/Flip/Land/Crash/Boost).
 // 2026-11-17: 130 → 131 (gagChomp — 신규 좀비 2차 E91·E98 물기).
 // 2026-11-19: 131 → 134 (Stage 6 운동회 순서표 stage6ProgAnnounce/CrowdCheer/DrumRollHit).
-export const AUDIO_DIAGNOSTIC_SFX_COUNT = 134
-export const AUDIO_DIAGNOSTIC_EXPECTED_COUNT = 135
+// 2026-11-29: 134 → 135 (santaSleighBells — 크리스마스 썰매 산타 등장 방울).
+export const AUDIO_DIAGNOSTIC_SFX_COUNT = 135
+export const AUDIO_DIAGNOSTIC_EXPECTED_COUNT = 136
 
 // This is intentionally derived from the runtime SFX authority plus the
 // shared title BGM CDN URL. It is not a second audio manifest.

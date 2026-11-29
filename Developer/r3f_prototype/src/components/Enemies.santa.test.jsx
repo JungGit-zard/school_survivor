@@ -69,4 +69,13 @@ describe('Christmas santa zombies in the Enemies runtime', () => {
     // The base table never carries santa rows by itself.
     expect(getRuntimeSpawnEventsForStage('stage1').some((e) => e.type === 'XSG' || e.type === 'XSL')).toBe(false)
   })
+
+  it('rings the sleigh bells once when a sleigh santa is actually placed (not per frame, not for XSG)', async () => {
+    const { readFileSync } = await import('node:fs')
+    const source = readFileSync(new URL('./Enemies.jsx', import.meta.url), 'utf8')
+    // Only inside the placed branch of the santa burst, gated on the sleigh type, before the single addEnemies call.
+    expect(source).toMatch(/if \(placed\) \{[^}]*?if \(santa\.type === SANTA_SLEIGH_TYPE\) emitSfx\(\{ id: 'santaSleighBells', volume: 0\.55 \}\)\s*addEnemies\(\[\{ id: \+\+_uid, \.\.\.santa \}\]/)
+    // Exactly one emit site — never from a per-frame path.
+    expect(source.match(/santaSleighBells/g)).toHaveLength(1)
+  })
 })

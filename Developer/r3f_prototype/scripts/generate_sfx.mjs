@@ -1185,6 +1185,33 @@ const sounds = {
     at(strike({ freq: 900, dur: 0.06, vol: 0.4, tau: 0.012, partials: [[1, 1], [2.3, 0.4, 0.6]] }), 0.07),
     at(sweptNoise({ dur: 0.02, from: 4200, to: 2200, vol: 0.25, attack: 0.001, release: 0.015 }), 0.07),
   ), 0.18), 0.8),
+
+  // ── 크리스마스 썰매 산타(XSL) 등장 방울 (2026-11-29 Terry "차임벨 소리", soundmini) ─────────────
+  // 썰매 방울 흔들기 1.2s — 작은 구형 방울(2.1~3.6kHz, 비조화 부분음 1·1.49·2.32·3.1) 여러 개가
+  // 6번 흔들림(0.15s 간격)마다 30ms 안에 흩어져 울리고, 흔들 때마다 작아지며 마지막 울림이 꼬리로 남는다.
+  // 방울 사이 '찰랑' 노이즈(대역 4~9kHz)를 얹는다. 타이밍·음높이는 고정 시드(재현 가능), 노이즈만 Math.random.
+  // 실존 캐럴·징글 선율 미사용(음정 없는 방울 흔들기). 밝은 고역이라 피크를 0.62로 낮춘다.
+  'events/santaSleighBells': () => (() => {
+    let seed = 0x5a17a
+    const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296)
+    const bellFreqs = [2100, 2460, 2780, 3150, 3600]
+    const shakes = [1, 0.86, 0.74, 0.6, 0.46, 0.32]
+    const layers = []
+    shakes.forEach((amp, s) => {
+      const t0 = s * 0.15
+      const hits = 5 + Math.floor(rnd() * 3)
+      for (let h = 0; h < hits; h += 1) {
+        const f = bellFreqs[Math.floor(rnd() * bellFreqs.length)] * (0.985 + rnd() * 0.03)
+        const last = s === shakes.length - 1
+        layers.push(at(strike({ freq: f, dur: last ? 0.42 : 0.26, vol: amp * (0.5 + rnd() * 0.5), tau: last ? 0.11 : 0.06,
+          partials: [[1, 1], [1.49, 0.45, 0.7], [2.32, 0.3, 0.5], [3.1, 0.15, 0.35]] }), t0 + rnd() * 0.03))
+      }
+      layers.push(at(peakTo(bandpass(sweptNoise({ dur: 0.07, from: 9000, to: 5000, vol: 0.5, attack: 0.002, release: 0.05 }),
+        4000, 9000), 0.18 * amp), t0))
+    })
+    // 방울은 순간 피크만 크고 평균이 낮다(-25dBFS). louden() 소프트 리미터로 피크만 눌러 평균을 다른 이벤트음 쪽으로 올린다.
+    return peakTo(louden(peakTo(trimTo(mix(...layers), 1.2), 1), 2.6, 0.7), 0.62)
+  })(),
 }
 
 function encodeDeployPair(wavPath) {
