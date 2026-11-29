@@ -105,15 +105,18 @@ export const SLTERA_PLAYER_RADIUS = 0.3 // 로자리 몸통 판정 반경
 
 // 니쿠오 바이크(11-28 Terry "이 오토바이도 게임에 등장시키고 슬테라처럼 등장한 뒤 1회전 연출해", "오토바이는 정면 1회전이야").
 // 바이크는 Sltera 질주 자리를 번갈아 쓴다 — 새 질주를 더하지 않는다(일정·스테이지·건너뛰기 규칙 그대로, getSlteraPassVehicle).
-// 비주얼(components/NikuoBike.jsx, 니쿠오만 탄다)은 차와 같은 SLTERA_SIZE_SCALE(0.56)로 그린다. 판정박스만 바이크 실제 크기:
-//   NikuoBike 메시(바퀴 포함, 외곽선 제외) 바이크 로컬 길이 ≈2.10 × 폭 ≈0.69(클립온 그립·팔꿈치 끝) × 0.56
-//   = 길이 ≈1.18u × 폭 ≈0.39u(차 2.07u × 1.06u). 장애물 충돌·좀비 치기·로자리 피격·밀어내기가 모두 이 상자를 쓴다(pass.halfLength/halfWidth).
+// 비주얼(components/NikuoBike.jsx, 니쿠오만 탄다)은 바이크 전용 배율 NIKUO_BIKE_SIZE_SCALE로 그린다(차 SLTERA_SIZE_SCALE 0.56의
+// 1.3배 = 0.728 — 11-29 Terry: 1.3배 "비씨알 인게임 크기 1.3배 크게해". 차 크기·차 판정은 그대로). 판정박스도 같은 배율의 바이크 실제 크기:
+//   NikuoBike 메시(바퀴 포함, 외곽선 제외) 바이크 로컬 길이 ≈2.10 × 폭 ≈0.69(클립온 그립·팔꿈치 끝) × 0.728
+//   = 길이 ≈1.53u × 폭 ≈0.51u(차 2.07u × 1.06u). 장애물 충돌·좀비 치기·로자리 피격·밀어내기가 모두 이 상자를 쓴다(pass.halfLength/halfWidth).
 //   그 밖의 규칙(65% 치기 굴림, 60 피해, 보스·마틸다 20, 로자리 질주당 1회 최대 HP 15%, 무적, 화면 밖 치기 없음)과 경로·화면
-//   여유(SLTERA_EDGE_MARGIN 등, 차 크기 기준 — 바이크는 조금 더 밖에서 출발할 뿐)는 차와 같다. NikuoBike.test.js가 메시 크기와 맞춰 본다.
+//   여유(SLTERA_EDGE_MARGIN 등, 차 크기 기준)는 차와 같다 — 1.3배 바이크도 귀퉁이 거리 ≈0.81u로 차(≈1.16u)보다 작아 여전히
+//   화면 밖에서 출발·퇴장한다. NikuoBike.test.js가 메시 크기와 맞춰 본다.
+export const NIKUO_BIKE_SIZE_SCALE = SLTERA_SIZE_SCALE * 1.3 // =0.728 (11-29 Terry: 1.3배)
 export const NIKUO_BIKE_BASE_HALF_LENGTH = 1.05 // 바이크 로컬(+Z 앞): 뒤 꼬리등 -1.06 ~ 앞바퀴 1.04
 export const NIKUO_BIKE_BASE_HALF_WIDTH = 0.35 // 바이크 로컬: 좌우 ±0.346
-export const NIKUO_BIKE_HALF_LENGTH = NIKUO_BIKE_BASE_HALF_LENGTH * SLTERA_SIZE_SCALE // ≈0.588u(길이 1.18u)
-export const NIKUO_BIKE_HALF_WIDTH = NIKUO_BIKE_BASE_HALF_WIDTH * SLTERA_SIZE_SCALE // ≈0.196u(폭 0.39u)
+export const NIKUO_BIKE_HALF_LENGTH = NIKUO_BIKE_BASE_HALF_LENGTH * NIKUO_BIKE_SIZE_SCALE // ≈0.764u(길이 1.53u)
+export const NIKUO_BIKE_HALF_WIDTH = NIKUO_BIKE_BASE_HALF_WIDTH * NIKUO_BIKE_SIZE_SCALE // ≈0.255u(폭 0.51u)
 export const SLTERA_VEHICLE = Object.freeze({ CAR: 'sltera', BIKE: 'nikuoBike' })
 // 이 질주의 판정박스 반길이·반폭(필드가 없는 옛 모양의 pass 객체는 차 크기).
 const slteraBodyHalfLength = (pass) => pass.halfLength || SLTERA_HALF_LENGTH

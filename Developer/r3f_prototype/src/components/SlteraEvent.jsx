@@ -11,6 +11,7 @@
 // 오너 치트 '슬테라 즉시 출현'(lib/slteraInstantSpawn.js)이 이 판의 수신기를 통해 질주를 바로 시작시킨다.
 // 11-28: 질주마다 탈것이 차(SlteraCar)/니쿠오 바이크(NikuoBike, 니쿠오만)로 번갈아 나온다(lib getSlteraPassVehicle).
 // 바이크는 같은 질주 로직에 정면 1회전 점프, 지그재그 코너 기울기(nikuoBikeLean), 빠르게 도는 바퀴, 꼬리등 잔상을 쓴다.
+// 바이크 크기는 차의 1.3배(11-29 Terry: 1.3배) — 비주얼·잔상·바퀴 회전·판정박스가 모두 NIKUO_BIKE_SIZE_SCALE(0.728)을 쓴다.
 // 소리는 차와 같은 큐. 바이크 메시 한 벌(그리기 10번) + 잔상 리본 1개를 더한다 — 안 쓰는 쪽은 숨겨 그리지 않는다.
 // 매 프레임 할당 없음: pass·스크래치·충돌 impact·비행 표 객체를 전부 ref로 재사용한다.
 import { useEffect, useRef } from 'react'
@@ -29,7 +30,7 @@ import { getStageObjectSightObstacles } from './StageObjects/stageObjectCollider
 import {
   SLTERA_BOSS_RADIUS, SLTERA_BOSS_SHOVE_DISTANCE, SLTERA_BOSS_SHOVE_SEC, SLTERA_DAMAGE_SOURCE, SLTERA_LANDING_SQUASH,
   SLTERA_PHASE, SLTERA_PLAYER_LAUNCH_DISTANCE, SLTERA_PLAYER_LAUNCH_SEC, SLTERA_PLAYER_RADIUS, SLTERA_SHOVE_DISTANCE,
-  SLTERA_SHOVE_PEAK, SLTERA_SHOVE_SEC, SLTERA_SIZE_SCALE, SLTERA_SPECIAL_RADIUS, SLTERA_ZOMBIE_LAUNCH_DISTANCE,
+  SLTERA_SHOVE_PEAK, SLTERA_SHOVE_SEC, SLTERA_SIZE_SCALE, NIKUO_BIKE_SIZE_SCALE, SLTERA_SPECIAL_RADIUS, SLTERA_ZOMBIE_LAUNCH_DISTANCE,
   SLTERA_ZOMBIE_LAUNCH_PEAK, SLTERA_ZOMBIE_LAUNCH_SEC, SLTERA_ZOMBIE_RADIUS, addSlteraLaunch, beginSlteraPass,
   bumpSlteraOffBody, checkSlteraPlayerHit, claimSlteraThud, consumeSlteraExitBoost, consumeSlteraJumpStart,
   SLTERA_VEHICLE, consumeSlteraLandingThud, consumeSlteraPassStart, getSlteraJumpSpinInto, takeSlteraPassVehicle, consumeSlteraPlayerCrash, isSlteraPlayerCrashPending, createSlteraLaunchTable, createSlteraRunState, getSlteraExitDashSquat,
@@ -168,7 +169,7 @@ export default function SlteraEvent({ stageId, gameKey }) {
 
     if (pass.phase === SLTERA_PHASE.DONE) {
       sampleTailTrail(trailRef.current, pass, false, elapsedMs) // 지나간 자리의 잔상은 수명 끝까지 남았다 사라진다
-      sampleNikuoBikeTailTrail(bikeTrailRef.current, pass.x, pass.jumpHeight, pass.z, pass.heading, bikeLeanRef.current, SLTERA_SIZE_SCALE, false, elapsedMs / 1000)
+      sampleNikuoBikeTailTrail(bikeTrailRef.current, pass.x, pass.jumpHeight, pass.z, pass.heading, bikeLeanRef.current, NIKUO_BIKE_SIZE_SCALE, false, elapsedMs / 1000)
       // 예정 시각이 지났거나(이미 지나간 예정은 건너뛰지 않고 지금 바로 한 번) 즉시 출현 요청이 있으면 시작.
       if (!consumeSlteraPassStart(s.run, stageId, gameKey, elapsedMs)) return
       // 탈것: 차/바이크 번갈아(즉시 출현도 같은 차례를 탄다).
@@ -188,7 +189,7 @@ export default function SlteraEvent({ stageId, gameKey }) {
       if (bike) {
         bike.rotation.y = pass.heading
         bike.position.set(pass.x, 0, pass.z)
-        bike.scale.setScalar(SLTERA_SIZE_SCALE)
+        bike.scale.setScalar(NIKUO_BIKE_SIZE_SCALE)
         bike.visible = isBike
       }
       s.bikePrevHeading = pass.heading
@@ -331,7 +332,7 @@ export default function SlteraEvent({ stageId, gameKey }) {
       s.bikePrevHeading = pass.heading
       const target = pass.airborne ? 0 : nikuoBikeLean(speed, yawRate)
       bikeLeanRef.current += (target - bikeLeanRef.current) * (1 - Math.exp(-delta / NIKUO_BIKE_LEAN_SMOOTH_SEC))
-      bikeSpeedRef.current = speed / SLTERA_SIZE_SCALE
+      bikeSpeedRef.current = speed / NIKUO_BIKE_SIZE_SCALE
     }
 
     const car = carRef.current
@@ -362,10 +363,10 @@ export default function SlteraEvent({ stageId, gameKey }) {
       bike.rotation.y = pass.heading
       const squash = getSlteraLandingSquash(pass) * SLTERA_LANDING_SQUASH
       const boost = getSlteraExitDashSquat(pass)
-      bike.scale.set(SLTERA_SIZE_SCALE * (1 + squash * 0.5), SLTERA_SIZE_SCALE * (1 - squash), SLTERA_SIZE_SCALE * (1 + squash * 0.5) * (1 + boost * SLTERA_BOOST_STRETCH))
+      bike.scale.set(NIKUO_BIKE_SIZE_SCALE * (1 + squash * 0.5), NIKUO_BIKE_SIZE_SCALE * (1 - squash), NIKUO_BIKE_SIZE_SCALE * (1 + squash * 0.5) * (1 + boost * SLTERA_BOOST_STRETCH))
       if (pass.phase === SLTERA_PHASE.DONE) bike.visible = false
     }
-    sampleNikuoBikeTailTrail(bikeTrailRef.current, pass.x, pass.jumpHeight, pass.z, pass.heading, bikeLeanRef.current, SLTERA_SIZE_SCALE, isBike && dashing, elapsedMs / 1000)
+    sampleNikuoBikeTailTrail(bikeTrailRef.current, pass.x, pass.jumpHeight, pass.z, pass.heading, bikeLeanRef.current, NIKUO_BIKE_SIZE_SCALE, isBike && dashing, elapsedMs / 1000)
     const flip = bikeFlipRef.current
     if (flip && isBike) {
       const spin = getSlteraJumpSpinInto(pass, s.spin) // 좌우축 정면 1회전(코가 앞으로 넘어간다), 착지 뒤 2π = 똑바로
@@ -384,7 +385,7 @@ export default function SlteraEvent({ stageId, gameKey }) {
         </group>
       </group>
       <SlteraTailTrail ref={trailRef} />
-      <group ref={bikeRef} visible={false} scale={SLTERA_SIZE_SCALE}>
+      <group ref={bikeRef} visible={false} scale={NIKUO_BIKE_SIZE_SCALE}>
         <group ref={bikeFlipRef} position={[0, NIKUO_BIKE_FLIP_PIVOT_Y, 0]}>
           <group position={[0, -NIKUO_BIKE_FLIP_PIVOT_Y, 0]}>
             <NikuoBike speedRef={bikeSpeedRef} leanRef={bikeLeanRef} />

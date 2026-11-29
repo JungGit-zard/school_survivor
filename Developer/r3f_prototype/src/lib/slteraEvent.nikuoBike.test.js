@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
 import {
-  NIKUO_BIKE_BASE_HALF_LENGTH, NIKUO_BIKE_BASE_HALF_WIDTH, NIKUO_BIKE_HALF_LENGTH, NIKUO_BIKE_HALF_WIDTH,
+  NIKUO_BIKE_BASE_HALF_LENGTH, NIKUO_BIKE_BASE_HALF_WIDTH, NIKUO_BIKE_HALF_LENGTH, NIKUO_BIKE_HALF_WIDTH, NIKUO_BIKE_SIZE_SCALE,
+  SLTERA_BODY_CORNER, SLTERA_EDGE_MARGIN, SLTERA_OFFSCREEN_PAD,
   SLTERA_BOSS_DAMAGE, SLTERA_HALF_LENGTH, SLTERA_HALF_WIDTH, SLTERA_JUMP_ROLL_RAD, SLTERA_PHASE, SLTERA_PLAYER_DAMAGE_RATIO,
   SLTERA_PLAYER_RADIUS, SLTERA_RUN_OVER_DAMAGE, SLTERA_SIZE_SCALE, SLTERA_STAGE_IDS, SLTERA_VEHICLE,
   beginSlteraPass, checkSlteraPlayerHit, consumeSlteraPassStart, createSlteraPass, createSlteraRunState,
@@ -109,13 +110,20 @@ describe('Nikuo bike shares the Sltera pass slots (no extra hazard frequency)', 
 })
 
 describe('Nikuo bike hit box (bike-sized; every other Sltera rule identical)', () => {
-  it('is the bike mesh footprint at the car scale: ≈1.18u long × ≈0.39u wide (car 2.07u × 1.06u)', () => {
-    expect(NIKUO_BIKE_HALF_LENGTH).toBeCloseTo(NIKUO_BIKE_BASE_HALF_LENGTH * SLTERA_SIZE_SCALE, 12)
-    expect(NIKUO_BIKE_HALF_WIDTH).toBeCloseTo(NIKUO_BIKE_BASE_HALF_WIDTH * SLTERA_SIZE_SCALE, 12)
-    expect(NIKUO_BIKE_HALF_LENGTH * 2).toBeCloseTo(1.176, 3)
-    expect(NIKUO_BIKE_HALF_WIDTH * 2).toBeCloseTo(0.392, 3)
+  it('is the bike mesh footprint at the bike scale (car ×1.3, 11-29 Terry): ≈1.53u long × ≈0.51u wide (car 2.07u × 1.06u)', () => {
+    expect(SLTERA_SIZE_SCALE).toBeCloseTo(0.56, 12) // 차 크기는 그대로
+    expect(NIKUO_BIKE_SIZE_SCALE).toBeCloseTo(SLTERA_SIZE_SCALE * 1.3, 12) // =0.728
+    expect(NIKUO_BIKE_HALF_LENGTH).toBeCloseTo(NIKUO_BIKE_BASE_HALF_LENGTH * NIKUO_BIKE_SIZE_SCALE, 12)
+    expect(NIKUO_BIKE_HALF_WIDTH).toBeCloseTo(NIKUO_BIKE_BASE_HALF_WIDTH * NIKUO_BIKE_SIZE_SCALE, 12)
+    expect(NIKUO_BIKE_HALF_LENGTH * 2).toBeCloseTo(1.5288, 3)
+    expect(NIKUO_BIKE_HALF_WIDTH * 2).toBeCloseTo(0.5096, 3)
     expect(NIKUO_BIKE_HALF_LENGTH).toBeLessThan(SLTERA_HALF_LENGTH)
     expect(NIKUO_BIKE_HALF_WIDTH).toBeLessThan(SLTERA_HALF_WIDTH)
+    // 화면 밖 출발·퇴장 여유(차 귀퉁이 기준)가 1.3배 바이크도 덮는다 — 바이크 전체가 화면 밖에서 나타나고 사라진다.
+    const bikeCorner = Math.hypot(NIKUO_BIKE_HALF_LENGTH, NIKUO_BIKE_HALF_WIDTH)
+    expect(bikeCorner).toBeLessThan(SLTERA_BODY_CORNER)
+    expect(SLTERA_EDGE_MARGIN).toBeGreaterThan(bikeCorner)
+    expect(SLTERA_OFFSCREEN_PAD).toBeGreaterThan(bikeCorner)
     // NikuoBike.jsx의 실제 메시(바퀴 포함, 외곽선 제외) 크기와 맞는다.
     const g = getNikuoBikeGeometries()
     const box = (geo) => { geo.computeBoundingBox(); return geo.boundingBox.clone() }
@@ -241,11 +249,15 @@ describe('Nikuo bike entrance: same jump and thud, but ONE FRONT FLIP around the
     expect(Math.abs(spin.z)).toBe(Math.PI * 2)
   })
 
-  it('is wired: SlteraEvent picks the vehicle per pass, renders NikuoBike (Nikuo only) at the car scale with a lateral-axis flip, lean, wheels and its own tail trail', () => {
+  it('is wired: SlteraEvent picks the vehicle per pass, renders NikuoBike (Nikuo only) at the bike scale (car ×1.3) with a lateral-axis flip, lean, wheels and its own tail trail', () => {
     const src = readFileSync(new URL('../components/SlteraEvent.jsx', import.meta.url), 'utf8')
     expect(src).toContain('const vehicle = takeSlteraPassVehicle(s.run, stageId, gameKey)')
     expect(src).toMatch(/obstacles: getStageObjectSightObstacles\(stageId\), vehicle,/)
-    expect(src).toContain('<group ref={bikeRef} visible={false} scale={SLTERA_SIZE_SCALE}>')
+    expect(src).toContain('<group ref={bikeRef} visible={false} scale={NIKUO_BIKE_SIZE_SCALE}>')
+    expect(src).toContain('bike.scale.setScalar(NIKUO_BIKE_SIZE_SCALE)')
+    expect(src).toContain('bikeSpeedRef.current = speed / NIKUO_BIKE_SIZE_SCALE')
+    expect(src).not.toMatch(/sampleNikuoBikeTailTrail\([^)]*SLTERA_SIZE_SCALE/) // 잔상도 바이크 배율
+    expect(src).toContain('<group ref={carRef} visible={false} scale={SLTERA_SIZE_SCALE}>') // 차는 그대로
     expect(src).toContain('<NikuoBike speedRef={bikeSpeedRef} leanRef={bikeLeanRef} />')
     expect(src).not.toMatch(/<NikuoBike[^>]*passenger/) // 스테이지에서는 니쿠오만 탄다(로자리는 걸어서 플레이)
     expect(src).toContain('flip.rotation.x = spin.x')

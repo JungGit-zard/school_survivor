@@ -123,6 +123,15 @@ describe('Stage 7 학교 앞 마을 props, landmarks and dressing', () => {
       else expect(solidVertices(prop(drawer)).length, id).toBeGreaterThan(0)
     }
     expect(layout.landmarksUnits.exitBike).toEqual([layout.portalAnchorUnits[0], layout.portalAnchorUnits[2]])
+    // 11-29 Terry: 1.3배 — exit bike 0.72 → 0.936. Its ground footprint (bike mesh ≈2.10 × 0.69 local, at that scale and yaw,
+    // +0.1u) holds no solid prop vertex below the overhead line and no layout obstacle.
+    const { position: [bx, , bz], scale: bs, yaw } = root.userData.exitBike
+    expect(bs).toBeCloseTo(0.72 * 1.3, 12)
+    const fx = Math.sin(yaw), fz = Math.cos(yaw), hl = 1.05 * bs + 0.1, hw = 0.35 * bs + 0.1
+    const inBike = (x, z) => Math.abs((x - bx) * fx + (z - bz) * fz) <= hl && Math.abs((x - bx) * fz - (z - bz) * fx) <= hw
+    for (const id of VILLAGE_PROP_IDS) for (const v of solidVertices(prop(id))) if (v.y < VILLAGE_OVERHEAD_Y) expect(inBike(v.x, v.z), `${id} under the exit bike`).toBe(false)
+    const bikeR = Math.hypot(hl, hw)
+    for (const o of layout.obstacles) expect(Math.hypot(Math.max(0, Math.abs(o.xUnits - bx) - o.halfXUnits), Math.max(0, Math.abs(o.zUnits - bz) - o.halfZUnits)), o.id).toBeGreaterThan(bikeR)
     // Big and readable: landmark props rise well above an actor.
     for (const id of ['schoolGate', 'trafficLights', 'stationeryShop', 'snackBar', 'convenienceStore', 'utilityPole', 'busStopRoof']) {
       const box = new THREE.Box3().setFromPoints(solidVertices(prop(id)))

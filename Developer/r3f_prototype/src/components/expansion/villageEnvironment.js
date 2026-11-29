@@ -15,7 +15,9 @@ import { attachVillageDressing, cullVillageDressing, disposeVillageDressing, vil
 //   villageDressing.js — CC0 pack pieces (shared Stage 6 GLB) beyond the arena edges
 //   villageExitBike.jsx — Nikuo's parked bike at the escape anchor (React sibling, outside the Studio floor group)
 // Root child order (Studio part order, append only): 0 props · 1 spectacle (rooftop pigeons) · 2 pack dressing · 3 ground.
-export const VILLAGE_EXIT_BIKE = Object.freeze({ scale: 0.72, yaw: -Math.PI / 2 + 0.42, lean: 0.12 })
+// Exit bike scale 0.72 → 0.936 (11-29 Terry: 1.3배). At 0.936 it is ≈1.97u long × 0.65u wide around (0, 12.5); the nearest props
+// (jungle gym x −4.4, parasol table x 6, store display x halfX−0.38) stay several units clear.
+export const VILLAGE_EXIT_BIKE = Object.freeze({ scale: 0.72 * 1.3, yaw: -Math.PI / 2 + 0.42, lean: 0.12 }) // =0.936
 // Rooftop/wall-top pigeons (the bounded spectacle; bob/sway in animateExpansionEnvironment).
 const PIGEON_SPOTS = Object.freeze([
   [-11.4, 3.52, -6.6], [-13.2, 3.52, -3.4], [11.6, 5.82, -6.9], [13.3, 5.82, -3.0],
