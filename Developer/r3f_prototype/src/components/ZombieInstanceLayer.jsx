@@ -39,7 +39,7 @@ const CHARGE_CUE_PULSE_RAD_PER_MS = CHARGE_CUE_PULSE_RAD_PER_SEC / 1000
 import { ENEMY_RENDER_FAR, POOLED_CHARGE_CUE_PARTS, POOLED_ENEMY_CAPACITY, PROCEDURAL_FACE_ZOMBIE_CAPACITY, isProceduralFaceZombieCandidate, SPAWN_REVEAL_MS, SPAWN_SMOKE_MS, applyPooledZombieStudioPartTunings, fillEnemyHealthBarLayout, fillVisibleChargeCueSlots, shouldDrawPooledHealthBar, getPooledChargeCueY, getPooledEnemyAnimationTime, getPooledEnemyRenderTier, getSpawnSmokeOpacity, pooledZombiePartSlotsForNumericPath, setSlotOpacity, shouldRenderPooledEnemyPart, updateHealthVisualState } from './PooledEnemyVisuals.js'
 
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0)
-const m = new THREE.Matrix4(); const a = new THREE.Matrix4(); const e = new THREE.Euler('XYZ')
+const m = new THREE.Matrix4(); const a = new THREE.Matrix4(); const e = new THREE.Euler(0, 0, 0, 'XYZ')
 const p = new THREE.Vector3(); const s = new THREE.Vector3(); const q = new THREE.Quaternion(); const color = new THREE.Color()
 const translate = new THREE.Matrix4(); const rotate = new THREE.Matrix4(); const inflate = new THREE.Matrix4(); const shadowRotation = new THREE.Euler(-Math.PI / 2, 0, 0)
 const IDENTITY = new THREE.Matrix4()
