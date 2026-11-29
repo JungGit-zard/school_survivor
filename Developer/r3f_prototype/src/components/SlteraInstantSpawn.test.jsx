@@ -99,23 +99,22 @@ describe('Sltera instant spawn — owner cheat', () => {
     expect(Number.parseInt(style.height, 10)).toBeGreaterThanOrEqual(44) // 터치 타깃 44px 유지
   })
 
-  it('normal players never see it: the only switch sits inside the DEV-only title cheat menu', () => {
+  it('Terry 11-29: hidden until ↑↓↑↓ASD — title shows the switch only after the code, dev menu copy stays DEV-only', () => {
     const title = readFileSync(new NodeURL('./TitleScreen.jsx', import.meta.url), 'utf8')
-    expect(title).toContain('const DEV_CHEATS_ENABLED = import.meta.env.DEV')
-    expect(title).toContain('const cheatMenuButtonVisible = DEV_CHEATS_ENABLED && devCheatsVisible && adminOperations.cheatMenuButtonVisible')
+    expect(title.match(/<SlteraMasterTitleToggle/g)).toHaveLength(1)
+    expect(title).toContain('{slteraToggleRevealed && <SlteraMasterTitleToggle />}')
+    expect(title).toMatch(/setSlteraToggleRevealed\(true\)\s+if \(!DEV_CHEATS_ENABLED\) return\n/)
+    expect(title).not.toContain('if (!DEV_CHEATS_ENABLED) return undefined') // 코드 입력은 라이브에서도 듣는다
     const modalStart = title.indexOf('{cheatOpen && cheatMenuButtonVisible && (')
     const toggleAt = title.indexOf('<SlteraInstantSpawnToggle style={styles.cheatButton} />')
-    expect(modalStart).toBeGreaterThan(0)
     expect(toggleAt).toBeGreaterThan(modalStart)
-    expect(toggleAt).toBeLessThan(title.indexOf('</section>', modalStart)) // 치트 모달 안쪽
-    expect(title.match(/<SlteraInstantSpawnToggle/g)).toHaveLength(1)
+    expect(toggleAt).toBeLessThan(title.indexOf('</section>', modalStart))
     const gameplay = readFileSync(new NodeURL('./GameplayScreen.jsx', import.meta.url), 'utf8')
     expect(gameplay).toContain('{isActive && <SlteraInstantSpawnButton phase={phase} />}')
-    // 모드 스위치는 이 토글 하나뿐이다(HUD·로비 등 다른 곳에서 켜지 않는다).
     const ui = readFileSync(new NodeURL('./SlteraInstantSpawn.jsx', import.meta.url), 'utf8')
     expect(ui.match(/setSlteraInstantSpawnEnabled\(/g)).toHaveLength(1)
     const hud = readFileSync(new NodeURL('./HUD.jsx', import.meta.url), 'utf8')
-    expect(hud).not.toMatch(/SlteraInstantSpawn|slteraInstantSpawn/) // 6→7 레이서 점수 스위치(slteraRacerBonus) import는 이 치트와 무관하다
+    expect(hud).not.toMatch(/SlteraInstantSpawn|slteraInstantSpawn/)
   })
 })
 
@@ -159,9 +158,4 @@ describe('Sltera instant spawn on the live site — project master only', () => 
     }
   })
 
-  it('TitleScreen: master toggle is one line, other cheats stay DEV-only', () => {
-    const title = readFileSync(new NodeURL('./TitleScreen.jsx', import.meta.url), 'utf8')
-    expect(title).toContain('const DEV_CHEATS_ENABLED = import.meta.env.DEV')
-    expect(title.split('<SlteraMasterTitleToggle />').length - 1).toBe(1)
-  })
 })

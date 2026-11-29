@@ -24,9 +24,9 @@ import {
 } from '../lib/loginContinuation.js'
 import { acquireStreamingBgm } from '../lib/streamingBgm.js'
 import { TITLE_BGM_URL as titleBgmUrl } from '../lib/titleBgm.js'
-import { SlteraInstantSpawnToggle, SlteraMasterTitleToggle } from './SlteraInstantSpawn.jsx'
 
 const REVEAL_CHEATS_CODE = ['arrowup', 'arrowdown', 'arrowup', 'arrowdown', 'a', 's', 'd']
+import { SlteraInstantSpawnToggle, SlteraMasterTitleToggle } from './SlteraInstantSpawn.jsx'
 const DEV_CHEATS_ENABLED = import.meta.env.DEV
 const P = sunnyPalette
 
@@ -254,9 +254,11 @@ export default function TitleScreen({
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [cheatOpen])
 
-  useEffect(() => {
-    if (!DEV_CHEATS_ENABLED) return undefined
+  // 슬테라 즉시 출현 스위치는 평소 숨기고 ↑↓↑↓ASD를 쳐야 나온다(Terry 11-29). 라이브에서도 같은 코드로 열리지만
+  // SlteraMasterTitleToggle이 프로젝트 마스터 계정에게만 그린다. 새로고침하면 다시 숨는다.
+  const [slteraToggleRevealed, setSlteraToggleRevealed] = useState(false)
 
+  useEffect(() => {
     const handleCheatKeyDown = (event) => {
       if (event.ctrlKey || event.altKey || event.metaKey) return
 
@@ -267,6 +269,8 @@ export default function TitleScreen({
       if (!REVEAL_CHEATS_CODE.every((part, index) => cheatBufferRef.current[index] === part)) return
 
       cheatBufferRef.current = []
+      setSlteraToggleRevealed(true)
+      if (!DEV_CHEATS_ENABLED) return
       onRevealDevCheats?.()
       setCheatRevealMessage(true)
     }
@@ -420,7 +424,7 @@ export default function TitleScreen({
           {t('title.cheatButton')}
         </button>
       )}
-      <SlteraMasterTitleToggle />
+      {slteraToggleRevealed && <SlteraMasterTitleToggle />}
       <div className="title-content" style={styles.content}>
         <div aria-hidden="true" data-title-service-name style={styles.serviceName}>{t('title.serviceName')}</div>
         <div data-title-board style={styles.board}>
