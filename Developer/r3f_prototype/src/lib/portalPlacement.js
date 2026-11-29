@@ -3,6 +3,7 @@ import { getStageBounds, getStageConfig } from './stageConfig.js'
 import { getPlayerMovementBounds } from './playerMovementBounds.js'
 import { getStageObjectColliders } from '../components/StageObjects/stageObjectColliders.js'
 import { getStageObjectPlacements } from '../components/StageObjects/stageObjectPlacements.js'
+import { getChristmasDecorPortalObstacles } from './christmasSeason.js'
 
 // Player.jsx: axis-aligned, rotation-locked CuboidCollider [0.136, 0.32, 0.136].
 // Expand actual transformed collider parts by this footprint, not prop origins.
@@ -96,7 +97,8 @@ export function getPortalSideLaneDetour(from, to, blockers, bounds) {
 export function pickPortalPosition(stageId, player, random = Math.random) {
   const bounds = getPortalPlacementBounds(stageId)
   const blockers = getPortalBlockers(stageId)
-  const obstacles = getStageObjectPlacements(stageId)
+  // 크리스마스 장식(트리·눈사람, 현지 12-25까지)도 프롭처럼 피한다 — 출구 고리가 장식 위에 생기지 않게. 기간 밖이면 빈 목록.
+  const obstacles = [...getStageObjectPlacements(stageId), ...getChristmasDecorPortalObstacles(stageId)]
   const from = { x: player.x, z: player.z }
   const acceptable = (to) => Math.hypot(to.x - from.x, to.z - from.z) >= MIN_DIST_FROM_PLAYER
     && !obstacles.some(({ position: [x, , z] }) => Math.hypot(to.x - x, to.z - z) < MIN_DIST_FROM_OBSTACLE)

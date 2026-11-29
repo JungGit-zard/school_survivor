@@ -12,6 +12,9 @@ import {
   TITLE_SCENE_DIRECTION,
   TITLE_ZOMBIE_GROUND_LIFT_Y,
   TITLE_DAYLIGHT,
+  TITLE_CHRISTMAS_NIGHT,
+  TITLE_CHRISTMAS_TREE,
+  TITLE_CHRISTMAS_SNOWMAN,
   TITLE_FLOOR_CHALK_COLOR,
   TITLE_FLOOR_COLOR,
   applyTitlePlayerRunFrame,
@@ -104,7 +107,7 @@ describe('TitleScene3D direction', () => {
     expect(TITLE_FLOOR_COLOR).toBe(sunnyPalette.chalkboard)
     expect(TITLE_FLOOR_CHALK_COLOR).toBe(sunnyPalette.cream)
     expect(source).not.toContain('toonMat(0x4a4054')
-    expect(source).toContain('const floorMat = useMemo(createTitlePlayfieldMaterial, [])')
+    expect(source).toContain('const mat = createTitlePlayfieldMaterial()')
     expect(source).toContain("ctx.globalCompositeOperation = 'destination-in'")
     expect(source).toContain('toneMapped: false')
     expect(source).toContain('new THREE.ShadowMaterial({ opacity: TITLE_FLOOR_SHADOW_OPACITY')
@@ -114,14 +117,38 @@ describe('TitleScene3D direction', () => {
   it('lights the title like a sunny day: sky hemisphere plus a warm upper-left sun', () => {
     const source = readFileSync(new URL('./TitleScene3D.jsx', import.meta.url), 'utf8')
 
-    expect(source).toContain('<hemisphereLight args={[TITLE_DAYLIGHT.skyColor, TITLE_DAYLIGHT.groundColor, TITLE_DAYLIGHT.hemisphereIntensity]} />')
-    expect(source).toContain('<directionalLight position={[-5, 10, 6]} intensity={TITLE_DAYLIGHT.sunIntensity} color={TITLE_DAYLIGHT.sunColor} castShadow />')
+    // 낮(크리스마스 기간 밖)에는 TITLE_DAYLIGHT 그대로, 해는 왼쪽 위 [-5, 10, 6].
+    expect(source).toContain('const light = christmasNight ? TITLE_CHRISTMAS_NIGHT : TITLE_DAYLIGHT')
+    expect(source).toContain('<hemisphereLight args={[light.skyColor, light.groundColor, light.hemisphereIntensity]} />')
+    expect(source).toContain('<directionalLight position={light.sunPosition ?? [-5, 10, 6]} intensity={light.sunIntensity} color={light.sunColor} castShadow />')
+    expect(TITLE_DAYLIGHT).not.toHaveProperty('sunPosition')
+    expect(TITLE_DAYLIGHT).not.toHaveProperty('exitLightIntensity')
     expect(source).not.toContain('0xffa34f')
     expect(source).not.toContain('<ambientLight')
     const sun = new THREE.Color(TITLE_DAYLIGHT.sunColor)
     expect(sun.r).toBeGreaterThan(sun.b)
     const sky = new THREE.Color(TITLE_DAYLIGHT.skyColor)
     expect(sky.b).toBeGreaterThan(sky.r)
+  })
+
+  // 2026-11-29 Terry: 12월 25일(현지)까지 크리스마스의 밤. 같은 광원 4개·그림자 1장, 값만 밤으로.
+  it('switches to a readable Christmas night only inside the Santa-event window', () => {
+    const source = readFileSync(new URL('./TitleScene3D.jsx', import.meta.url), 'utf8')
+    expect(source).toContain('const [christmasNight] = useState(() => isChristmasNightTitle())')
+    expect(source).toContain('{christmasNight && <TitleChristmasDecor reducedEffects={reducedEffects} />}')
+    const moon = new THREE.Color(TITLE_CHRISTMAS_NIGHT.sunColor)
+    expect(moon.b).toBeGreaterThan(moon.r)
+    const warm = new THREE.Color(TITLE_CHRISTMAS_NIGHT.backFillColor)
+    expect(warm.r).toBeGreaterThan(warm.b)
+    // 얼굴이 읽히도록 너무 어둡게 하지 않는다.
+    expect(TITLE_CHRISTMAS_NIGHT.hemisphereIntensity).toBeGreaterThanOrEqual(0.9)
+    expect(TITLE_CHRISTMAS_NIGHT.sunIntensity).toBeGreaterThanOrEqual(1.8)
+    // 트리·눈사람은 출연진 뒤 양옆(가장 뒤 보스 B03 z −3.3보다 뒤 또는 같은 깊이, 가로로 바깥).
+    expect(TITLE_CHRISTMAS_TREE.position[0]).toBeLessThan(-2)
+    expect(TITLE_CHRISTMAS_TREE.position[2]).toBeLessThan(-3.3)
+    expect(TITLE_CHRISTMAS_SNOWMAN.position[0]).toBeGreaterThan(2)
+    expect(TITLE_CHRISTMAS_SNOWMAN.position[2]).toBeLessThan(-3.3)
+    expect(source.match(/castShadow/g)).toHaveLength(1)
   })
 
   it('uses the real Matilda model upright and facing the chase target', () => {

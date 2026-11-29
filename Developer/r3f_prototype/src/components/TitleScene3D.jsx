@@ -25,6 +25,9 @@ import { getMiniHumanPlacements } from '../lib/miniHumanRoster.js'
 import { FROZEN_STUDIO_SNAPSHOT } from '../title/frozenStudio.js'
 import { loadPlayerOutfit } from '../lib/titleSettings.js'
 import { sunnyPalette } from '../lib/uiStyle.js'
+import { isChristmasNightTitle } from '../lib/christmasSeason.js'
+import { ChristmasSnowman, ChristmasTree } from './ChristmasDecor.jsx'
+import ErrorBoundary from './ErrorBoundary.jsx'
 import {
   TITLE_IDLE_ACTOR_BY_ID,
   applyTitleIdleOffsets,
@@ -84,6 +87,38 @@ export const TITLE_DAYLIGHT = {
   sunIntensity: 2.3,
   backFillColor: 0xfff6dc,
   backFillIntensity: 0.65,
+}
+
+// 2026-11-29 Terry: "12월 25일 자정까지는 타이틀 배경을 크리스마스의 밤으로" — 기간(현지 2026-12-26 00:00 전)에만
+// 이 밤 조명을 쓴다. 광원 개수·그림자 1장은 낮과 같다: 차가운 달빛 키 라이트(오른쪽 위, 2D 배경의 달 쪽) +
+// 남색 반구광 + 따뜻한 등불색 보조광 + 출구 불빛. 얼굴·외곽선이 읽히도록 너무 어둡게 하지 않는다.
+// floorTint는 칠판색 운동장 바닥에 곱하는 밤 색(2D 배경 운동장 TITLE_NIGHT_GROUND와 같은 결과색).
+export const TITLE_CHRISTMAS_NIGHT = {
+  skyColor: 0x9db0e8,
+  groundColor: 0x3c4670,
+  hemisphereIntensity: 1.0,
+  sunColor: 0xd2deff,
+  sunIntensity: 2.0,
+  sunPosition: [5, 10, 6],
+  backFillColor: 0xffc27a,
+  backFillIntensity: 1.1,
+  exitLightIntensity: 4.2,
+  floorTint: 0x8a9ac4,
+}
+// 트리·눈사람(타이틀 sceneRoot 좌표). 출연진 뒤 양옆 빈자리 — 캐릭터를 가리지 않는다.
+export const TITLE_CHRISTMAS_TREE = { position: [-2.08, 0, -4.6], scale: 1.08 }
+export const TITLE_CHRISTMAS_SNOWMAN = { position: [2.12, 0, -3.95], rotationY: -0.35, scale: 0.95 }
+
+// 장식이 어떤 이유로 실패해도 타이틀 장면은 그대로 보이도록 장식만 따로 감싼다.
+function TitleChristmasDecor({ reducedEffects }) {
+  return (
+    <ErrorBoundary fallback={null}>
+      <group name="title-christmas-decor">
+        <ChristmasTree position={TITLE_CHRISTMAS_TREE.position} scale={TITLE_CHRISTMAS_TREE.scale} animate={!reducedEffects} />
+        <ChristmasSnowman position={TITLE_CHRISTMAS_SNOWMAN.position} rotationY={TITLE_CHRISTMAS_SNOWMAN.rotationY} scale={TITLE_CHRISTMAS_SNOWMAN.scale} />
+      </group>
+    </ErrorBoundary>
+  )
 }
 
 function createTitlePlayfieldTexture() {
@@ -692,7 +727,14 @@ export default function TitleScene3D({
   studioTuning = null,
   reducedEffects = false,
 }) {
-  const floorMat = useMemo(createTitlePlayfieldMaterial, [])
+  // 크리스마스 밤 여부는 마운트 때 한 번(타이틀은 화면 전환마다 다시 마운트된다).
+  const [christmasNight] = useState(() => isChristmasNightTitle())
+  const light = christmasNight ? TITLE_CHRISTMAS_NIGHT : TITLE_DAYLIGHT
+  const floorMat = useMemo(() => {
+    const mat = createTitlePlayfieldMaterial()
+    if (christmasNight) mat.color.multiply(new THREE.Color(TITLE_CHRISTMAS_NIGHT.floorTint))
+    return mat
+  }, [christmasNight])
   const floorShadowMat = useMemo(() => new THREE.ShadowMaterial({ opacity: TITLE_FLOOR_SHADOW_OPACITY, depthWrite: false }), [])
   useEffect(() => () => {
     floorMat.map?.dispose()
@@ -728,6 +770,7 @@ export default function TitleScene3D({
 
       <ExitGlow />
       <TitleClassroomProps />
+      {christmasNight && <TitleChristmasDecor reducedEffects={reducedEffects} />}
       <SpeedStreak position={[-0.98, 0.055, 1.9]} scale={[0.11, 1.8]} delay={0.3} />
       <SpeedStreak position={[0.02, 0.055, 1.3]} scale={[0.09, 2.25]} delay={1.0} />
       <SpeedStreak position={[1.06, 0.055, 0.98]} scale={[0.1, 1.75]} delay={1.7} />
@@ -756,11 +799,12 @@ export default function TitleScene3D({
     <TitleIdleContext.Provider value={idleRegistry}>
       <TitleCameraRig />
       <TitleIdleDriver registry={idleRegistry} reducedEffects={reducedEffects} />
-      {/* 맑은 방과후 낮: 안개 없음, 하늘색 반구광 + 왼쪽 위 따뜻한 햇빛(그림자 1장 그대로) + 약한 뒤쪽 보조광. */}
-      <hemisphereLight args={[TITLE_DAYLIGHT.skyColor, TITLE_DAYLIGHT.groundColor, TITLE_DAYLIGHT.hemisphereIntensity]} />
-      <directionalLight position={[-5, 10, 6]} intensity={TITLE_DAYLIGHT.sunIntensity} color={TITLE_DAYLIGHT.sunColor} castShadow />
-      <directionalLight position={[2, 4, -5]} intensity={TITLE_DAYLIGHT.backFillIntensity} color={TITLE_DAYLIGHT.backFillColor} />
-      <pointLight position={[0, 1.1, -3.7]} intensity={3} color={0xffdf9a} distance={8} decay={2} />
+      {/* 맑은 방과후 낮: 안개 없음, 하늘색 반구광 + 왼쪽 위 따뜻한 햇빛(그림자 1장 그대로) + 약한 뒤쪽 보조광.
+          크리스마스 밤(기간 한정): 같은 광원 4개를 TITLE_CHRISTMAS_NIGHT 값으로 — 달빛 키 + 등불색 보조광. */}
+      <hemisphereLight args={[light.skyColor, light.groundColor, light.hemisphereIntensity]} />
+      <directionalLight position={light.sunPosition ?? [-5, 10, 6]} intensity={light.sunIntensity} color={light.sunColor} castShadow />
+      <directionalLight position={[2, 4, -5]} intensity={light.backFillIntensity} color={light.backFillColor} />
+      <pointLight position={[0, 1.1, -3.7]} intensity={light.exitLightIntensity ?? 3} color={0xffdf9a} distance={8} decay={2} />
 
       <group position={[TITLE_CAST_SHIFT_X, 0, 0]}>
       {studioMode ? (

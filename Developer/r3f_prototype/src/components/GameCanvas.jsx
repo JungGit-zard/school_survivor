@@ -15,6 +15,7 @@ import SantaZombieLayer from './SantaZombieLayer.jsx'
 import BlockyZombieLayer from './BlockyZombieLayer.jsx'
 import MiniZombieLayer from './MiniZombieLayer.jsx'
 import MiniHumanLayer from './MiniHumanLayer.jsx'
+import ChristmasGameplayLayer from './ChristmasGameplayLayer.jsx'
 import { getMiniHumanPlacements } from '../lib/miniHumanRoster.js'
 import { novel2PickVariant, novel2PropScale } from './miniZombieHooks.js'
 import LongRopeLayer from './LongRopeLayer.jsx'
@@ -130,6 +131,8 @@ export default function GameCanvas({ gameKey, phase }) {
       <Wave3bMotionLayer resetKey={gameKey} />
       {/* 감염 안 된 사람 구경꾼(Kenney Mini 원래 색). 콜라이더·적 풀 없음, 목록이 비면 null — 지금은 구조만 있다. */}
       <MiniHumanLayer placements={getMiniHumanPlacements(currentStageId)} />
+      {/* 크리스마스(현지 12-25까지): 스테이지 1~6 시작점 근처 트리·선물·눈사람(그림만, 콜라이더 없음) + 적은 수의 눈. 기간 뒤엔 null. */}
+      <ChristmasGameplayLayer key={`christmas:${gameKey}:${currentStageId}`} stageId={currentStageId} />
       <PooledEnemyProjectileLayer resetKey={gameKey} />
       <ExpansionHazardLayer events={expansionAttackSnapshots} resetKey={gameKey} />
       <StageEntryRuntimeDiagnostics gameKey={gameKey} />

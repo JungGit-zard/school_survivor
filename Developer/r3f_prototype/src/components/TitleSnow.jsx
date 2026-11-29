@@ -123,7 +123,7 @@ export function drawSnowflakeAtlas(canvas) {
     ctx.translate(cx, cy)
     // 밝은 하늘 배경에서도 보이게 옅은 푸른 테두리를 먼저 깔고 그 위에 흰 선을 긋는다.
     traceCrystal(ctx, r, variant)
-    ctx.strokeStyle = 'rgba(70, 112, 160, 0.55)'
+    ctx.strokeStyle = 'rgb(70, 112, 160)'
     ctx.lineWidth = 11
     ctx.stroke()
     traceCrystal(ctx, r, variant)
@@ -207,13 +207,14 @@ function buildInstanceAttributes(count, random) {
     seed[i * 4 + 2] = random()
     seed[i * 4 + 3] = Math.floor(random() * TITLE_SNOW_VARIANTS)
     motion[i * 4] = 0.06 + depth * 0.08 + random() * 0.02
-    motion[i * 4 + 1] = 9 + depth * 17 + random() * 3
+    // 2026-11-29 Terry: 눈송이 2배 크게
+    motion[i * 4 + 1] = (9 + depth * 17 + random() * 3) * 2
     const spin = 0.5 + random() * 1.1
     motion[i * 4 + 2] = random() < 0.5 ? -spin : spin
     motion[i * 4 + 3] = 0.6 + random() * 1.0
     sway[i * 3] = 8 + random() * 22
     sway[i * 3 + 1] = 0.35 + random() * 0.7
-    sway[i * 3 + 2] = 0.55 + depth * 0.35
+    sway[i * 3 + 2] = 1 // 2026-11-29 Terry: 반투명 금지 — 전부 불투명
   }
   return { seed, motion, sway }
 }
@@ -285,15 +286,16 @@ export function createTitleSnow({
   }
 }
 
-export default function TitleSnow({ reducedMotion = false }) {
+// count: 정하면 그 개수(게임 화면 눈은 훨씬 적게 — ChristmasGameplayLayer). 생략하면 타이틀 기본 개수.
+export default function TitleSnow({ reducedMotion = false, count = null }) {
   const width = useThree((state) => state.size.width)
   const height = useThree((state) => state.size.height)
   const getState = useThree((state) => state.get)
   // 개수는 처음 마운트할 때 정한다(창 크기 바뀔 때마다 다시 만들지 않는다).
   const snow = useMemo(() => {
     const size = getState?.()?.size ?? {}
-    return createTitleSnow({ count: titleSnowCount({ width: size.width, height: size.height, reducedMotion }) })
-  }, [getState, reducedMotion])
+    return createTitleSnow({ count: count ?? titleSnowCount({ width: size.width, height: size.height, reducedMotion }) })
+  }, [getState, reducedMotion, count])
   useEffect(() => () => snow.dispose(), [snow])
   useEffect(() => {
     snow.setViewport(width, height)
