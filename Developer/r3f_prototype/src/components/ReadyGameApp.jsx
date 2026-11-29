@@ -37,8 +37,10 @@ const loadUserRanking = () => import('./UserRanking.jsx')
 const loadStageRanking = () => import('./StageRanking.jsx')
 const loadMissionCenter = () => import('./MissionCenter.jsx')
 
+const loadTitleScreen = () => import('./TitleScreen.jsx')
+
 const RosariRoom = lazy(loadRosariRoom)
-const TitleScreen = lazy(() => import('./TitleScreen.jsx'))
+const TitleScreen = lazy(loadTitleScreen)
 const Lobby = lazy(loadLobby)
 const GameplayScreen = lazy(loadGameplayScreen)
 const SfxLayer = lazy(() => import('./SfxLayer.jsx'))
@@ -57,6 +59,9 @@ export const DEFERRED_SCREEN_PREFETCH_DELAY_MS = 5000
 const DEFERRED_SCREEN_LOADERS = [
   loadLobby, loadMissionCenter, loadCoinShop, loadUserRanking, loadStageRanking, loadRosariRoom,
   loadGameplayScreen, () => import('./HUD.jsx'), loadGameCanvas,
+  // 런 출구 "타이틀로 돌아가기"(2026-11-29): 로그인 복귀(auth-return)로 시작한 세션은 타이틀 청크가 없어
+  // 첫 이동 때 로딩 화면이 끼고 타이틀 BGM이 늦게 붙는다. 미리 받아 둔다.
+  loadTitleScreen,
 ]
 
 export function prefetchDeferredScreens(loaders = DEFERRED_SCREEN_LOADERS) {
@@ -348,7 +353,9 @@ export default function ReadyGameApp({
   // 모든 런 종료 출구(결과창·탈출 성공·일시정지 로비 복귀·뒤로가기)는 무조건 로비로 간다.
   // 저장 실패(false)·예외·무응답 어느 것도 이동을 막지 않는다. 실패 경고는 store가 이미 띄운다.
   const leavingGameplayRef = useRef(false)
-  // target: 'lobby' (every run exit) or 'rosariRoom' (escape result "방에서 입어보기", signed-in only).
+  // target: 'lobby' (every run exit), 'title' (the "타이틀로 돌아가기" button under every run-exit lobby
+  // button, 2026-11-29 Terry — same save/ranking path, only the destination differs) or 'rosariRoom'
+  // (escape result "방에서 입어보기", signed-in only).
   const leaveGameplay = async (target = 'lobby') => {
     if (leavingGameplayRef.current) return
     leavingGameplayRef.current = true
@@ -366,7 +373,7 @@ export default function ReadyGameApp({
     } finally {
       if (timer) window.clearTimeout(timer)
       leavingGameplayRef.current = false
-      setScreen(target === 'rosariRoom' ? 'rosariRoom' : 'lobby')
+      setScreen(target === 'rosariRoom' ? 'rosariRoom' : target === 'title' ? 'title' : 'lobby')
     }
   }
 
@@ -489,6 +496,7 @@ export default function ReadyGameApp({
               <CoinShop
                 onBack={returnToPreviousScreen}
                 backLabel={prevScreen === 'game' ? t('back.toResult') : prevScreen === 'lobby' ? t('back.toLobby') : t('back.toTitle')}
+                onGoToTitle={prevScreen === 'lobby' ? () => setScreen('title') : undefined}
                 onOpenWeaponDetails={openWeaponEncyclopedia}
               />
             </Suspense>
@@ -522,7 +530,7 @@ export default function ReadyGameApp({
                 mobileJoystickEnabled={mobileJoystickEnabled}
                 phoneFrameRef={phoneFrameRef}
                 onOpenCoinShop={() => openCoinShopFrom('game')}
-                onGoToTitle={leaveGameplay}
+                onGoToTitle={() => leaveGameplay('title')}
                 onGoToLobby={leaveGameplay}
                 onGoToRanking={() => openRankingFrom('game')}
                 onOpenMissionCenter={() => openMissionCenterFrom('game')}

@@ -217,4 +217,27 @@ describe('CoinShop', () => {
     act(() => root.unmount())
     container.remove()
   })
+
+  // 2026-11-29 Terry: 로비로 돌아가는 버튼 밑에는 항상 "타이틀로 돌아가기"(로비에서 연 상점만 onGoToTitle을 받는다).
+  it('shows "back to title" right under the lobby back button only when given a title route', () => {
+    const onBack = vi.fn()
+    const onGoToTitle = vi.fn()
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = createRoot(container)
+
+    act(() => { root.render(<CoinShop onBack={() => {}} backLabel="결과로 돌아가기" />) })
+    expect(container.querySelector('[data-testid="coinshop-to-title"]')).toBeNull()
+
+    act(() => { root.render(<CoinShop onBack={onBack} backLabel="로비로 돌아가기" onGoToTitle={onGoToTitle} />) })
+    const buttons = [...container.querySelectorAll('button')]
+    const lobbyIndex = buttons.findIndex((button) => button.textContent.trim() === '로비로 돌아가기')
+    expect(buttons[lobbyIndex + 1]?.textContent.trim()).toBe('타이틀로 돌아가기')
+    act(() => buttons[lobbyIndex + 1].click())
+    expect(onGoToTitle).toHaveBeenCalledTimes(1)
+    expect(onBack).not.toHaveBeenCalled()
+
+    act(() => root.unmount())
+    container.remove()
+  })
 })

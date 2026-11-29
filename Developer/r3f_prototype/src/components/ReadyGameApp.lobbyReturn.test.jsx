@@ -117,13 +117,40 @@ const popState = async () => act(async () => {
   for (let i = 0; i < 5; i++) await Promise.resolve()
 })
 
-it('sends the game-over result "home" button to the lobby, never the title', async () => {
+it('sends the game-over result lobby button to the lobby, never the title', async () => {
   await enterGame()
   mocks.gameStore.phase = 'gameover'
-  await view.click('go-title')
+  await view.click('go-lobby')
   await flush()
   expect(has('start-stage')).toBe(true)
   expect(has('title-screen')).toBe(false)
+})
+
+// 2026-11-29 Terry: 로비로 나가는 버튼 밑의 "타이틀로 돌아가기"는 로비 출구와 같은 런 종료 경로
+// (랭킹 마감 + 진행도 flush 대기, 실패해도 막지 않음)를 타고 도착지만 타이틀이다.
+it('sends the explicit "back to title" exit through the same run-end path to the title', async () => {
+  await enterGame()
+  mocks.gameStore.phase = 'gameover'
+  mocks.gameStore.finishRankingRun = vi.fn()
+  try {
+    await view.click('go-title')
+    await flush()
+    expect(mocks.gameStore.finishRankingRun).toHaveBeenCalledWith('end')
+    expect(mocks.gameStore.flushProgressBeforeTransition).toHaveBeenCalledTimes(1)
+    expect(has('title-screen')).toBe(true)
+    expect(has('start-stage')).toBe(false)
+  } finally {
+    delete mocks.gameStore.finishRankingRun
+  }
+})
+
+it('reaches the title even when the cloud progress save fails', async () => {
+  await enterGame()
+  mocks.gameStore.phase = 'gameover'
+  mocks.gameStore.flushProgressBeforeTransition.mockResolvedValue(false)
+  await view.click('go-title')
+  await flush()
+  expect(has('title-screen')).toBe(true)
 })
 
 it('reaches the lobby even when the cloud progress save fails (offline account)', async () => {

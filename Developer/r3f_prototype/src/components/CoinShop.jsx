@@ -33,7 +33,7 @@ const panelTone = {
   violet: '#b996ff',
 }
 
-export default function CoinShop({ onBack, backLabel, onOpenWeaponDetails }) {
+export default function CoinShop({ onBack, backLabel, onGoToTitle, onOpenWeaponDetails }) {
   const t = useT()
   const goldTotal = useGameStore((s) => s.goldTotal)
   const [activeTab, setActiveTab] = useState('passive')
@@ -80,6 +80,12 @@ export default function CoinShop({ onBack, backLabel, onOpenWeaponDetails }) {
       <button type="button" className="coinshop-back" data-ui-sfx="close" style={styles.backButton} onClick={onBack}>
         {backLabel ?? t('back.toResult')}
       </button>
+      {/* 로비로 돌아가는 뒤로 버튼 밑에는 항상 타이틀로 돌아가기(2026-11-29 Terry). 로비에서 열었을 때만 넘어온다. */}
+      {onGoToTitle && (
+        <button type="button" className="coinshop-back" data-testid="coinshop-to-title" data-ui-sfx="close" style={styles.titleButton} onClick={onGoToTitle}>
+          {t('back.toTitle')}
+        </button>
+      )}
     </div>
   )
 }
@@ -189,5 +195,14 @@ const styles = {
     minHeight: 49,
     fontSize: 17,
     lineHeight: 1,
+  },
+  titleButton: {
+    ...schoolButton('chalk'),
+    width: '100%',
+    maxWidth: 430,
+    minHeight: 44,
+    fontSize: 15,
+    lineHeight: 1,
+    flexShrink: 0,
   },
 }

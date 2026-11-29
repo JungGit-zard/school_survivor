@@ -1165,6 +1165,8 @@ export default function HUD({
   const immediateGameoverConsumedRef = useRef(false)
   const immediateGameoverMountRef = useRef(showGameoverResultImmediately && isGameover)
   const [isTitleReturnConfirmOpen, setIsTitleReturnConfirmOpen] = useState(false)
+  // 일시정지 확인창이 어디로 나가는지: 'lobby'(로비로 돌아가기) 또는 'title'(타이틀로 돌아가기).
+  const [exitConfirmTarget, setExitConfirmTarget] = useState('lobby')
   // Pause-screen settings (music/SFX volume etc.). Reuses the lobby settings modal.
   const [isPauseSettingsOpen, setIsPauseSettingsOpen] = useState(false)
   const [weaponCheatOpen, setWeaponCheatOpen] = useState(false)
@@ -1416,8 +1418,19 @@ export default function HUD({
 
   const confirmLobbyReturn = () => {
     if (!quitPausedRun()) return
-    if (onGoToLobby) onGoToLobby()
+    if (exitConfirmTarget === 'title' && titleExitAvailable) onGoToTitle()
+    else if (onGoToLobby) onGoToLobby()
     else onGoToTitle?.()
+  }
+
+  // 2026-11-29 Terry: 로비로 나가는 버튼 밑에는 항상 "타이틀로 돌아가기". 같은 런 종료 경로
+  // (확인창·quitPausedRun·앱의 leaveGameplay 저장/랭킹 처리)를 그대로 타고 도착지만 타이틀이다.
+  // onGoToLobby가 없으면 로비 버튼이 이미 onGoToTitle로 떨어지므로 중복 버튼을 만들지 않는다.
+  const titleExitAvailable = typeof onGoToLobby === 'function' && typeof onGoToTitle === 'function'
+  const goToTitleFromResult = () => onGoToTitle()
+  const openExitConfirm = (target) => {
+    setExitConfirmTarget(target)
+    setIsTitleReturnConfirmOpen(true)
   }
 
   const handleCheatAcquireWeapon = (id) => {
@@ -1913,6 +1926,7 @@ export default function HUD({
             <div data-testid="result-primary-actions" style={styles.resultButtons}>
               <button data-ui-sfx="confirm" style={{ ...styles.restartBtn, ...styles.resultActionBtn }} onClick={() => resetGame(currentStageId)}>{t('hud.restart')}</button>
               <button data-ui-sfx="close" style={{ ...styles.titleBtn, ...styles.resultActionBtn }} onClick={onGoToLobby ?? onGoToTitle}>{t('hud.toLobby')}</button>
+              {titleExitAvailable && <button type="button" data-testid="result-to-title" data-ui-sfx="close" style={{ ...styles.titleBtn, ...styles.resultActionBtn, ...styles.toTitleBtn }} onClick={goToTitleFromResult}>{t('hud.toTitle')}</button>}
               <button data-ui-sfx="open" style={{ ...styles.shopBtn, ...styles.resultActionBtn }} onClick={onOpenCoinShop}>{t('hud.coinShop')}</button>
               {onGoToRanking && <button data-ui-sfx="open" style={{ ...styles.rankingBtn, ...styles.resultActionBtn }} onClick={onGoToRanking}>{t('hud.ranking')}</button>}
             </div>
@@ -2050,11 +2064,11 @@ export default function HUD({
             style={styles.pausePanel}
             role="dialog"
             aria-modal="true"
-            aria-label={isTitleReturnConfirmOpen ? t('hud.confirmLobbyAria') : t('hud.pauseTitleAria')}
+            aria-label={isTitleReturnConfirmOpen ? t(exitConfirmTarget === 'title' ? 'hud.confirmTitleAria' : 'hud.confirmLobbyAria') : t('hud.pauseTitleAria')}
           >
             {isTitleReturnConfirmOpen ? (
               <>
-                <h2 style={styles.modalTitle}>{t('hud.confirmLobbyHeading')}</h2>
+                <h2 style={styles.modalTitle}>{t(exitConfirmTarget === 'title' ? 'hud.confirmTitleHeading' : 'hud.confirmLobbyHeading')}</h2>
                 <p style={styles.pauseMessage}>{t('hud.confirmLobbyBody')}</p>
                 <div style={styles.modalButtons}>
                   <button data-ui-sfx="close" style={styles.pauseCancelBtn} onClick={() => setIsTitleReturnConfirmOpen(false)}>
@@ -2084,9 +2098,14 @@ export default function HUD({
                     {t('hud.settings')}
                   </button>
                   {onGoToRanking && <button type="button" data-ui-sfx="open" style={styles.titleBtn} onClick={onGoToRanking}>{t('hud.ranking')}</button>}
-                  <button data-ui-sfx="open" style={styles.titleBtn} onClick={() => setIsTitleReturnConfirmOpen(true)}>
+                  <button data-ui-sfx="open" style={styles.titleBtn} onClick={() => openExitConfirm('lobby')}>
                     {t('hud.backToLobby')}
                   </button>
+                  {titleExitAvailable && (
+                    <button type="button" data-testid="pause-to-title" data-ui-sfx="open" style={{ ...styles.titleBtn, ...styles.toTitleBtn }} onClick={() => openExitConfirm('title')}>
+                      {t('back.toTitle')}
+                    </button>
+                  )}
                 </div>
               </>
             )}
@@ -2124,6 +2143,7 @@ export default function HUD({
                 )}
                 <button type="button" style={styles.escapeChoiceBtn} onClick={onGoToLobby ?? onGoToTitle}>{t('hud.chooseOtherStage')}</button>
                 <button type="button" style={styles.escapeChoiceBtn} onClick={onGoToLobby ?? onGoToTitle}>{t('hud.restInLobby')}</button>
+                {titleExitAvailable && <button type="button" data-testid="escape-to-title" style={{ ...styles.escapeChoiceBtn, ...styles.escapeToTitleBtn }} onClick={goToTitleFromResult}>{t('back.toTitle')}</button>}
               </div>
               {onGoToRanking && <button type="button" data-ui-sfx="open" style={styles.escapeRankingBtn} onClick={onGoToRanking}>{t('hud.rankingTrophy')}</button>}
               <details style={styles.escapeDetails}>
@@ -3162,6 +3182,7 @@ const styles = {
   escapeActions: { display: 'flex', flexDirection: 'column', gap: 10 },
   escapeContinueBtn: { ...schoolButton('primary'), width: '100%', minHeight: 48, padding: '12px 10px', fontSize: 18 },
   escapeChoiceBtn: { ...schoolButton('paper'), width: '100%', minHeight: 44, padding: '10px', fontSize: 16 },
+  escapeToTitleBtn: { ...schoolButton('chalk'), width: '100%', minHeight: 44, padding: '9px 10px', fontSize: 15 },
   escapeRankingBtn: { ...schoolButton('chalk'), marginTop: 12, minHeight: 40, padding: '8px 14px', fontSize: 14 },
   escapeDetails: { marginTop: 12, color: uiPalette.mutedChalk, fontSize: 13 },
   escapeDetailsLabel: { cursor: 'pointer', padding: '8px', minHeight: 28 },
@@ -3799,6 +3820,13 @@ const styles = {
     fontSize: 15,
     padding: '11px 20px',
     boxShadow: uiShadows.pressSmall,
+  },
+  // 로비 버튼 바로 밑의 "타이틀로 돌아가기": 같은 칠판 버튼 계열, 한 단계 낮은 무게(글자·높이만 줄임, 터치 44px 유지).
+  toTitleBtn: {
+    minHeight: 44,
+    fontSize: 14,
+    padding: '9px 16px',
+    color: uiPalette.mutedChalk,
   },
   rankingBtn: {
     ...schoolButton('paper'),

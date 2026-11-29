@@ -1708,6 +1708,92 @@ describe('pause lobby return', () => {
     }
   })
 
+  // 2026-11-29 Terry: 로비로 나가는 버튼 밑에 항상 "타이틀로 돌아가기". 같은 확인창 → quitPausedRun 경로, 도착지만 타이틀.
+  it('puts "back to title" right under the lobby button and exits through the same confirm + quit path', () => {
+    useGameStore.getState().resetGame('stage1')
+    useGameStore.setState({ phase: 'paused', pauseSource: 'manual', elapsedMs: 42_500 })
+    const onGoToLobby = vi.fn()
+    const onGoToTitle = vi.fn()
+    const container = document.createElement('div')
+    const root = createRoot(container)
+
+    try {
+      act(() => {
+        root.render(<HUD onOpenCoinShop={() => {}} onGoToTitle={onGoToTitle} onGoToLobby={onGoToLobby} />)
+      })
+
+      const labels = [...container.querySelectorAll('.hud-pause-panel button')].map((button) => button.textContent.trim())
+      expect(labels.indexOf('타이틀로 돌아가기')).toBe(labels.indexOf('로비로 돌아가기') + 1)
+
+      clickButtonByText(container, '타이틀로 돌아가기')
+      expect(onGoToTitle).not.toHaveBeenCalled()
+      expect(container.textContent).toContain('타이틀로 돌아갈까요?')
+      expect(container.querySelector('[role="dialog"]').getAttribute('aria-label')).toBe('타이틀 복귀 확인')
+
+      clickButtonByText(container, '취소')
+      expect(useGameStore.getState().phase).toBe('paused')
+      clickButtonByText(container, '로비로 돌아가기')
+      expect(container.textContent).toContain('정말 로비로 돌아갈까요?')
+      clickButtonByText(container, '취소')
+
+      clickButtonByText(container, '타이틀로 돌아가기')
+      clickButtonByText(container, '돌아가기')
+
+      expect(onGoToTitle).toHaveBeenCalledTimes(1)
+      expect(onGoToLobby).not.toHaveBeenCalled()
+      // quitPausedRun과 같은 런 종료(로비 출구와 동일): 판이 끝나고 생존 기록이 남는다.
+      expect(useGameStore.getState().phase).not.toBe('paused')
+      expect(loadPlayerRecords().bestSurvivalSeconds).toBe(42)
+    } finally {
+      act(() => {
+        root.unmount()
+      })
+    }
+  })
+
+  it('shows no separate title button when the HUD has no lobby callback (lobby button already falls back)', () => {
+    useGameStore.getState().resetGame('stage1')
+    useGameStore.setState({ phase: 'paused', pauseSource: 'manual' })
+    const container = document.createElement('div')
+    const root = createRoot(container)
+    try {
+      act(() => {
+        root.render(<HUD onOpenCoinShop={() => {}} onGoToTitle={() => {}} />)
+      })
+      expect(container.querySelector('[data-testid="pause-to-title"]')).toBeNull()
+    } finally {
+      act(() => {
+        root.unmount()
+      })
+    }
+  })
+
+  it('puts "back to title" right under the game-over result lobby button', () => {
+    vi.useFakeTimers()
+    useGameStore.getState().resetGame()
+    useGameStore.setState({ phase: 'gameover', elapsedMs: 65_000 })
+    const onGoToLobby = vi.fn()
+    const onGoToTitle = vi.fn()
+    const container = document.createElement('div')
+    const root = createRoot(container)
+    try {
+      act(() => {
+        root.render(<HUD onOpenCoinShop={() => {}} onGoToTitle={onGoToTitle} onGoToLobby={onGoToLobby} showGameoverResultImmediately />)
+      })
+      const actions = container.querySelector('[data-testid="gameover-result-overlay"] [data-testid="result-primary-actions"]')
+      const labels = [...actions.querySelectorAll('button')].map((button) => button.textContent.trim())
+      expect(labels.slice(0, 3)).toEqual(['다시시작', '로비로', '타이틀로'])
+      act(() => actions.querySelector('[data-testid="result-to-title"]').click())
+      expect(onGoToTitle).toHaveBeenCalledTimes(1)
+      expect(onGoToLobby).not.toHaveBeenCalled()
+    } finally {
+      act(() => {
+        root.unmount()
+      })
+      vi.useRealTimers()
+    }
+  })
+
   it('opens the shared settings (music/SFX volume) from the pause screen and stays paused', () => {
     useGameStore.getState().resetGame('stage1')
     useGameStore.setState({ phase: 'paused', pauseSource: 'manual' })

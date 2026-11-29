@@ -98,6 +98,20 @@ describe('escape success choices', () => {
     expect(useGameStore.getState().continuousScoreBase).toBe(0)
   })
 
+  // 2026-11-29 Terry: 로비로 나가는 버튼 밑에 항상 "타이틀로 돌아가기".
+  it('puts "back to title" right under the lobby buttons and routes it to the title callback', () => {
+    const onGoToLobby = vi.fn()
+    const onGoToTitle = vi.fn()
+    renderSuccess({ onGoToLobby, onGoToTitle })
+    const actions = container.querySelector('[data-testid="result-primary-actions"]')
+    expect([...actions.querySelectorAll('button')].map((button) => button.textContent)).toEqual([
+      '다른 스테이지 선택', '로비에서 쉬기', '타이틀로 돌아가기',
+    ])
+    act(() => actions.querySelector('[data-testid="escape-to-title"]').click())
+    expect(onGoToTitle).toHaveBeenCalledOnce()
+    expect(onGoToLobby).not.toHaveBeenCalled()
+  })
+
   itWhenStage5Released('continues Stage4 into the explicitly approved Stage5 and preserves cumulative score', async () => {
     _seedHydratedFirebaseProgressForTests({uid:crypto.randomUUID()})
     seedStageEntryForTests('stage4')
