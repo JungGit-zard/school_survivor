@@ -79,6 +79,7 @@ import B10StampImpactOverlay from './B10StampImpactOverlay.jsx'
 import WaveDebutToast from './WaveDebutToast.jsx'
 import Stage6HudCues from './Stage6HudCues.jsx'
 import Stage6Programme from './Stage6Programme.jsx'
+import Stage7BusSignal from './Stage7BusSignal.jsx'
 import { useStage6ClearPanelHold } from './useStage6ClearPanelHold.js'
 import ChiefSpawnBanner from './ChiefStatusBar.jsx'
 import LobbySettingsModal from './LobbySettingsModal.jsx'
@@ -1757,6 +1758,15 @@ export default function HUD({
           || isTitleReturnConfirmOpen || (devToolsVisible && weaponCheatOpen)}
       />
       <Stage6Programme
+        stageId={currentStageId}
+        phase={phase}
+        gameKey={gameKey}
+        deferBanner={!!recentMilestone}
+        hidden={!Number.isFinite(player.hp) || player.hp <= 0
+          || !!studentDialogue || !!introDialogue || questInventoryOpen
+          || isTitleReturnConfirmOpen || (devToolsVisible && weaponCheatOpen)}
+      />
+      <Stage7BusSignal
         stageId={currentStageId}
         phase={phase}
         gameKey={gameKey}
