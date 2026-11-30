@@ -12,7 +12,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { ROSARI_ROOM_FURNITURE as F, ROSARI_ROOM_SHELL as SHELL } from './rosariRoom.js'
-import { VISIBLE_STAGE_IDS, getStageBossType } from './stageConfig.js'
+import { ROOM_RECORD_STAGE_IDS, getStageBossType } from './stageConfig.js'
 
 export const ROSARI_BEDROOM_COLORS = Object.freeze({
   // unlit shell
@@ -107,11 +107,13 @@ function wallAO(x, y, z) {
 // compartment. The best-score card stands in the middle compartment (its picture is a live canvas
 // texture drawn by rosariWindowView.js at ROSARI_SCORE_CARD).
 export const ROSARI_SHELF_LEVELS = Object.freeze({ plinthTop: 0.08, lowerTop: 0.47, upperTop: 0.83, top: F.shelf.top })
-export const ROSARI_SHELF_SLOTS = Object.freeze(VISIBLE_STAGE_IDS.map((stageId, index) => Object.freeze({
+// The shelf is 1.2 wide and holds exactly six 0.2 slots (Part 1, stages 1-6 = ROOM_RECORD_STAGE_IDS).
+const SHELF_STAGE_IDS = ROOM_RECORD_STAGE_IDS
+export const ROSARI_SHELF_SLOTS = Object.freeze(SHELF_STAGE_IDS.map((stageId, index) => Object.freeze({
   stageId,
   number: Number(stageId.replace(/\D/g, '')),
   bossType: getStageBossType(stageId),
-  x: (index - (VISIBLE_STAGE_IDS.length - 1) / 2) * 0.2,
+  x: (index - (SHELF_STAGE_IDS.length - 1) / 2) * 0.2,
 })))
 export const ROSARI_SCORE_CARD = Object.freeze({
   position: Object.freeze([F.shelf.x, ROSARI_SHELF_LEVELS.lowerTop + 0.135, F.shelf.z + 0.0315]),

@@ -485,7 +485,8 @@ const DATA = {
     // ── Stage 7 「학교 앞 마을」(2026-11-29 Terry "스테이지7 만들기 시작해", 기획 정본 Planner/stage7_village_plan_20261129.md) ──
     // 옛 「프리즘 과학실」 초안은 lib/expansionStage7LabArchive.js로 보관(E22~E24·B06 행은 typeCode 때문에 아래 DATA에 그대로 있다).
     // id·기록 키(stage7Clears·stage7BestSurvivalSec)·order 7·기존 종 HP 배율 2.986(1.2^6)·마일스톤·점수 보너스 360은 초안 값 그대로.
-    // ⚠ 공개 전(VISIBLE_STAGE_IDS 밖): 일반 플레이어는 들어올 수 없고, 개발 QA 진입(?qaStage=stage7)만 저장 없이 돈다(Terry 저장 결정 대기).
+    // 2026-12-01 Terry "6스테이지 완료되면 7스테이지 출현되도록": 공개(VISIBLE_STAGE_IDS). S5·S6처럼 잠긴 카드로 보이고 S6 보스 처치(stage6BossDefeats)로 열린다.
+    //   기록 키는 기존 진행도 구조(stage7Clears·stage7BestSurvivalSec·stage7BossDefeats)가 이미 받으므로 저장·규칙 변경 없음. 6→7 바이크 구간은 별도 결정(STAGE6_RACER_LEG_RELEASED=false).
     // 좌표: 맵 가운데 (0, 0), −Z = 화면 위(학교 쪽), 1블록 = 4u. 구역(위→아래): ① 학교 담장 −16~−13 · ② 도로 A 스쿨존 −13~−9 ·
     //   ③ 상가 골목 −9~+3(시작점 (0, 0)) · ④ 도로 B 큰길 +3~+7 · ⑤ 마을 안쪽 +7~+16(놀이터·편의점·버스정류장·탈출구).
     {

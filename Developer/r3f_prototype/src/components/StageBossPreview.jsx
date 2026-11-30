@@ -28,7 +28,7 @@ export const ENEMY_VISUAL_SCALE = 0.333
 export const FACE_LOCAL_Y = Object.freeze({
   B01: 0.88, B02: 0.88, B03: 0.88, B04: 0.93,
   // expansionVisuals.js makeRig(): head group position.y (read-only authored rig).
-  B05: 0.83, B06: 0.83, B07: 0.83, B08: 0.83, B09: 0.83,
+  B05: 0.83, B06: 0.83, B07: 0.83, B08: 0.83, B09: 0.83, B11: 0.83,
 })
 const DEFAULT_FACE_LOCAL_Y = 0.82 // 표준 좀비(E01~E06) 머리 그룹 Y
 // ortho 카메라는 rotation을 주지 않아 R3F가 lookAt(0,0,0)을 적용한다(원점 응시).

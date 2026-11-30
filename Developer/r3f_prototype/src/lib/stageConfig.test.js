@@ -148,12 +148,12 @@ describe('stage configuration registry', () => {
     expect(isStageUnlocked('stage5', { stage4BossDefeats: 1 })).toBe(true)
   })
 
-  it('lists Stage 1-6 in the lobby (2026-11-08 release) while unlock records stay separate', () => {
+  it('lists Stage 1-7 in the lobby (2026-11-08 S5·S6, 2026-12-01 S7 release) while unlock records stay separate', () => {
     expect(isStageUnlocked('stage1', {})).toBe(true)
     expect(Object.keys(STAGE_CONFIGS)).toEqual(Array.from({ length: 10 }, (_, i) => `stage${i + 1}`))
     expect(LOBBY_STAGE_IDS).toBe(VISIBLE_STAGE_IDS)
-    expect(LOBBY_STAGE_IDS).toEqual(['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6'])
-    for (const id of ['stage7', 'stage8', 'stage9', 'stage10']) expect(LOBBY_STAGE_IDS).not.toContain(id)
+    expect(LOBBY_STAGE_IDS).toEqual(['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6', 'stage7'])
+    for (const id of ['stage8', 'stage9', 'stage10']) expect(LOBBY_STAGE_IDS).not.toContain(id)
     // 노출과 해금은 별개: 신규 기록에서는 5·6 모두 잠김, 이전 스테이지 보스 처치로만 하나씩 열린다.
     expect(isStageUnlocked('stage5', {})).toBe(false)
     expect(isStageUnlocked('stage6', {})).toBe(false)
@@ -270,6 +270,23 @@ describe('stage configuration registry', () => {
     // 원본 표(관리자 골드 배율 적용 전). 앞선 테스트가 배율을 바꿔 둘 수 있어 STAGE_CONFIGS를 본다.
     expect(STAGE_CONFIGS.stage6.survivalMilestones.map((m) => m.gold)).toEqual([6, 8, 13, 22])
     expect(VISIBLE_STAGE_IDS).toContain('stage6')
-    expect(VISIBLE_STAGE_IDS).not.toContain('stage7')
+  })
+
+  // 2026-12-01 Terry "6스테이지 완료되면 7스테이지 출현되도록": S7 is a released lobby card, locked until the S6 boss dies.
+  it('Stage 7 학교 앞 마을: listed in the lobby, locked until the Stage 6 boss is killed, then unlocked', () => {
+    expect(VISIBLE_STAGE_IDS).toContain('stage7')
+    expect(VISIBLE_STAGE_IDS).not.toContain('stage8')
+    // Locked: fresh records, or only a Stage 6 escape (clear) without the boss kill.
+    expect(isStageUnlocked('stage7', {})).toBe(false)
+    expect(isStageUnlocked('stage7', { stage6Clears: 5, stage6BestSurvivalSec: 240 })).toBe(false)
+    expect(isStageUnlocked('stage7', { stage6BossDefeats: 0 })).toBe(false)
+    expect(isStageUnlocked('stage7', { stage5BossDefeats: 1 })).toBe(false)
+    // Unlocked by the existing per-stage boss record — no new save key.
+    expect(isStageUnlocked('stage7', { stage6BossDefeats: 1 })).toBe(true)
+    // S7 opens nothing further: Stage 8 stays hidden and S6 still ends Part 1 (no direct 6 -> 7 continue).
+    expect(isStageUnlocked('stage8', { stage6BossDefeats: 1 })).toBe(false)
+    expect(getNextStageId('stage6')).toBeNull()
+    expect(getNextStageId('stage7')).toBeNull()
+    expect(getStageConfig('stage7')).toMatchObject({ id: 'stage7', bossType: 'B11', clearRecordKey: 'stage7Clears', bestRecordKey: 'stage7BestSurvivalSec' })
   })
 })

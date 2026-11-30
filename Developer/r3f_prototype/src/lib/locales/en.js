@@ -134,6 +134,7 @@ export default {
   'lobby.showtime.B04': 'LADLE SWING!',
   'lobby.showtime.B10': 'APPROVED!',
   'lobby.showtime.B05': 'Speech time!',
+  'lobby.showtime.B11': 'BUS CALL!',
 
   // ─── Lobby ≡ menu · Music Room ───
   'lobby.menu.musicRoom': 'Music Room',

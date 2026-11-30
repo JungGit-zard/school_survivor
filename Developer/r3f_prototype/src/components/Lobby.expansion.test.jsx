@@ -24,7 +24,8 @@ vi.mock('./StageLock.jsx', () => ({ StageLockPreview: ({ style }) => <div data-t
 vi.mock('./StageBossPreview.jsx', () => ({ default: ({ bossType, style }) => <div data-testid="boss-preview" data-boss-type={bossType} style={style} /> }))
 
 const ids = ['stage6', 'stage7', 'stage8', 'stage9', 'stage10']
-const bosses = ['B05', 'B06', 'B07', 'B08', 'B09']
+// stage7 = B11 학원 원장(2026-11-29 마을 개편; 옛 과학실 B06은 보관 행).
+const bosses = ['B05', 'B11', 'B07', 'B08', 'B09']
 // Release entry boundary (a8ddfe0c, 1fcfc848): the lobby lists only VISIBLE_STAGE_IDS. Expansion copy stays
 // complete; card-level checks cover released stages and the per-card flow re-enables once 6-10 ship.
 const visibleIds = ids.filter(isStageVisible)

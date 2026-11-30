@@ -4,7 +4,7 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import RosariRecordPanel, { RosariRecordButton, getRecordShelfRows } from './RosariRecordPanel.jsx'
-import { VISIBLE_STAGE_IDS } from '../lib/stageConfig.js'
+import { ROOM_RECORD_STAGE_IDS } from '../lib/stageConfig.js'
 import { setLocale } from '../lib/i18n.js'
 import ko from '../lib/locales/ko.js'
 import en from '../lib/locales/en.js'
@@ -38,11 +38,12 @@ describe('RosariRecordPanel', () => {
     expect(container.innerHTML).toBe('')
   })
 
-  it('공개 스테이지(S1~S6)만 트로피 줄로 보이고, 깬 곳은 클리어·못 깬 곳은 잠김 실루엣', () => {
-    expect(VISIBLE_STAGE_IDS).toEqual(['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6'])
+  it('1부 스테이지(S1~S6)만 트로피 줄로 보이고, 깬 곳은 클리어·못 깬 곳은 잠김 실루엣', () => {
+    // 2026-12-01: S7은 공개됐지만 방 기록 줄은 1부(S1~S6)만 — 선반 칸이 여섯이다.
+    expect(ROOM_RECORD_STAGE_IDS).toEqual(['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6'])
     render(<RosariRecordPanel open onClose={() => {}} records={RECORDS} />)
     const rows = qa('[data-room-record-stage]')
-    expect(rows.map((row) => row.getAttribute('data-room-record-stage'))).toEqual(VISIBLE_STAGE_IDS)
+    expect(rows.map((row) => row.getAttribute('data-room-record-stage'))).toEqual(ROOM_RECORD_STAGE_IDS)
     expect(rows.map((row) => row.getAttribute('data-room-record-trophy'))).toEqual(['cleared', 'cleared', 'cleared', 'locked', 'locked', 'locked'])
     expect(q('[data-room-record-stage="stage1"]').textContent).toBe('Stage 1클리어')
     expect(q('[data-room-record-stage="stage4"]').textContent).toBe('Stage 4아직 못 깸')
@@ -67,7 +68,7 @@ describe('RosariRecordPanel', () => {
     expect(q('[data-room-record-best]').textContent).toBe('최고 점수12,345점')
     render(<RosariRecordPanel open onClose={() => {}} />)
     expect(q('[data-room-record-best]').textContent).toBe('최고 점수0점')
-    expect(qa('[data-room-record-trophy="locked"]').length).toBe(VISIBLE_STAGE_IDS.length)
+    expect(qa('[data-room-record-trophy="locked"]').length).toBe(ROOM_RECORD_STAGE_IDS.length)
     expect(q('[data-room-record-bosses-empty]').textContent).toBe('아직 쓰러뜨린 보스가 없어요')
   })
 

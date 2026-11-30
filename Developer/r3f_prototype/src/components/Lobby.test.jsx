@@ -230,7 +230,7 @@ describe('Lobby', () => {
     const loadingView = renderLobby({ onStartStage, onOpenCoinShop: () => {}, onOpenRanking: () => {} })
 
     expect(loadingView.container.querySelector('[data-testid="lobby-records-pending"]')).not.toBeNull()
-    expect(loadingView.container.querySelectorAll('[data-testid="stage-lock-preview"]')).toHaveLength(5)
+    expect(loadingView.container.querySelectorAll('[data-testid="stage-lock-preview"]')).toHaveLength(6)
     expect(loadingView.container.querySelectorAll('[data-testid="stage-boss-preview"]')).toHaveLength(1)
     expect(Array.from(loadingView.container.querySelectorAll('button')).filter((button) => button.textContent === '입장하기')).toHaveLength(1)
     clickButtonByText(loadingView.container, '입장하기')
@@ -243,23 +243,23 @@ describe('Lobby', () => {
     useAuthStore.setState({ progressStatus: 'error', progressError: new Error('remote snapshot unavailable') })
     const errorView = renderLobby({ onStartStage, onOpenCoinShop: () => {}, onOpenRanking: () => {} })
     expect(errorView.container.querySelector('[data-testid="lobby-records-pending"]')).not.toBeNull()
-    expect(errorView.container.querySelectorAll('[data-testid="stage-lock-preview"]')).toHaveLength(5)
+    expect(errorView.container.querySelectorAll('[data-testid="stage-lock-preview"]')).toHaveLength(6)
     expect(errorView.container.querySelectorAll('[data-testid="stage-boss-preview"]')).toHaveLength(1)
     expect(Array.from(errorView.container.querySelectorAll('button')).filter((button) => button.textContent === '입장하기')).toHaveLength(1)
     errorView.unmount()
     vi.useRealTimers()
   })
 
-  // 2026-11-08 Terry: Stage 5·6 공개(7~10 비노출). 노출과 해금은 별개 — 5·6은 이전 스테이지 보스 처치로만 열린다.
-  it('lists exactly the six released stages and never a seventh card', () => {
+  // 2026-11-08 Terry: Stage 5·6 공개, 2026-12-01 Stage 7 공개(8~10 비노출). 노출과 해금은 별개 — 이전 스테이지 보스 처치로만 열린다.
+  it('lists exactly the seven released stages and never an eighth card', () => {
     seedPlayerRecords({ stage1Clears: 1, stage2Clears: 1, stage3Clears: 1, stage3BossDefeats: 1 })
     const view = renderLobby({ onStartStage: () => {}, onOpenCoinShop: () => {}, onOpenRanking: () => {} })
 
     const cards = Array.from(view.container.querySelectorAll('section'))
-    expect(cards).toHaveLength(6)
+    expect(cards).toHaveLength(7)
     expect(cards.map((card) => card.getAttribute('aria-label').split(' ').slice(0, 2).join(' ')))
-      .toEqual(['Stage 1', 'Stage 2', 'Stage 3', 'Stage 4', 'Stage 5', 'Stage 6'])
-    expect(view.container.querySelector('section[aria-label^="Stage 7 "]')).toBeNull()
+      .toEqual(['Stage 1', 'Stage 2', 'Stage 3', 'Stage 4', 'Stage 5', 'Stage 6', 'Stage 7'])
+    expect(view.container.querySelector('section[aria-label^="Stage 8 "]')).toBeNull()
 
     view.unmount()
   })
@@ -340,7 +340,7 @@ describe('Lobby', () => {
     const view = renderLobby({ onStartStage: () => {}, onOpenCoinShop: () => {}, onOpenRanking: () => {} })
 
     expect(view.container.querySelector('[data-testid="lobby-records-pending"]')).not.toBeNull()
-    expect(view.container.querySelectorAll('[data-testid="stage-lock-preview"]')).toHaveLength(5)
+    expect(view.container.querySelectorAll('[data-testid="stage-lock-preview"]')).toHaveLength(6)
     expect(view.container.querySelectorAll('[data-testid="stage-boss-preview"]')).toHaveLength(1)
     expect(view.container.textContent).toContain('Stage 1 보스 처치 시 열림')
     expect(view.container.textContent).toContain('Stage 3 탈출 시 열림')
@@ -937,14 +937,16 @@ function findStageCard(container, ariaLabel) {
 // 이 fixture는 Stage1~4를 모두 클리어하고 B04까지 잡은 계정이다 — Stage5는 열리고(기록 없음),
 // stage5BossDefeats가 없으니 Stage6은 자물쇠다. Pending 상태에서는 Stage1만 열리고 나머지는 자물쇠다.
 function expectVerifiedFixtureStageAccess(container, context = 'verified fixture') {
-  expect(container.querySelectorAll('section'), context).toHaveLength(6)
-  expect(container.querySelector('section[aria-label^="Stage 7 "]'), `${context}: Stage7 must not be listed`).toBeNull()
+  expect(container.querySelectorAll('section'), context).toHaveLength(7)
+  expect(container.querySelector('section[aria-label^="Stage 8 "]'), `${context}: Stage8 must not be listed`).toBeNull()
   const stage5 = container.querySelector('section[aria-label^="Stage 5 "]')
   const stage5Enter = Array.from(stage5.querySelectorAll('button')).find(button => button.textContent === '입장하기')
   expect(stage5Enter?.disabled, `${context}: Stage 5 unlocked by B04`).toBe(false)
   expect(stage5.textContent, `${context}: Stage 5 unplayed`).toContain('기록 없음')
   const stage6 = container.querySelector('section[aria-label^="Stage 6 "]')
   expect(stage6.querySelector('[data-testid="stage-lock-preview"]'), `${context}: Stage 6 locked`).not.toBeNull()
+  const stage7 = container.querySelector('section[aria-label^="Stage 7 "]')
+  expect(stage7.querySelector('[data-testid="stage-lock-preview"]'), `${context}: Stage 7 locked (no stage6BossDefeats)`).not.toBeNull()
   for (let stage = 1; stage <= 4; stage += 1) {
     const card = container.querySelector(`section[aria-label^="Stage ${stage} "]`)
     expect(card, `${context}: Stage ${stage}`).not.toBeNull()

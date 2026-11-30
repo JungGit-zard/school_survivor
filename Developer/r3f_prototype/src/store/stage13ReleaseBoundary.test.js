@@ -25,7 +25,7 @@ afterEach(() => {
 })
 
 describe('Stage1–6 release entry boundary (2026-11-08)', () => {
-  it.each(['stage7','stage8','stage9','stage10'])('rejects unlocked %s before any runtime/progress mutation', async (stageId) => {
+  it.each(['stage8','stage9','stage10'])('rejects unlocked %s before any runtime/progress mutation', async (stageId) => {
     account.records = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`stage${i + 1}BossDefeats`, 1]))
     useAuthStore.setState({ user: null })
     useGameStore.setState({ phase: 'title', progressRunId: null })

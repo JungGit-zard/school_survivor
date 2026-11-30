@@ -134,6 +134,7 @@ export default {
   'lobby.showtime.B04': 'おたまスイング！',
   'lobby.showtime.B10': '決裁！',
   'lobby.showtime.B05': '訓話はじめ！',
+  'lobby.showtime.B11': '送迎バス呼び出し！',
 
   // ─── ロビー ≡ メニュー · 音楽室 ───
   'lobby.menu.musicRoom': '音楽室',

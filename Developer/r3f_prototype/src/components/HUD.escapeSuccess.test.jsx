@@ -9,7 +9,7 @@ import { _resetFirebaseProgressForTests, _seedHydratedFirebaseProgressForTests, 
 import { seedStageEntryForTests, installProgressTransactionTestClient } from '../../test/progressTransactionClient.js'
 import { getRankingScore } from '../lib/rankingScorePolicy.js'
 import { getLocale, setLocale } from '../lib/i18n.js'
-import { isStageVisible, VISIBLE_STAGE_IDS } from '../lib/stageConfig.js'
+import { isStageVisible } from '../lib/stageConfig.js'
 
 // Release entry boundary (a8ddfe0c, 1fcfc848): the last visible stage is the final escape until more ship.
 const itWhenStage5Released = isStageVisible('stage5') ? it : it.skip
@@ -136,7 +136,8 @@ describe('escape success choices', () => {
   })
 
   // 2026-11-08 Stage 6 공개: 마지막 노출 스테이지는 1부 종착(PART1_FINAL)이다 — 예전 '모든 스테이지를 탈출' 문구 대신 1부 완결 문구.
-  it.each([VISIBLE_STAGE_IDS.at(-1)])('shows the cumulative final escape at %s without a nonexistent next stage', (stageId) => {
+  // 2026-12-01 Stage 7 공개 뒤에도 1부 종착은 stage6이다(마지막 노출 스테이지가 아니라 PART1_FINAL_STAGE_ID).
+  it.each(['stage6'])('shows the cumulative final escape at %s without a nonexistent next stage', (stageId) => {
     _seedHydratedFirebaseProgressForTests({uid:crypto.randomUUID()})
     seedStageEntryForTests(stageId)
     installProgressTransactionTestClient()

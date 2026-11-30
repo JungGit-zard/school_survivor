@@ -132,6 +132,7 @@ export default {
   'lobby.showtime.B04': '국자 휘두르기!',
   'lobby.showtime.B10': '결재!',
   'lobby.showtime.B05': '훈화 시작!',
+  'lobby.showtime.B11': '차량 호출!',
 
   // ─── 로비 ≡ 메뉴 · 음악실 ───
   'lobby.menu.musicRoom': '음악실',

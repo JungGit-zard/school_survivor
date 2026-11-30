@@ -9,8 +9,8 @@ import {
   isChristmasNightTitle,
   isChristmasSeason,
 } from './christmasSeason.js'
-import { santaEventEndExclusive } from './santaEvent.js'
-import { getStageBounds, getStageConfig, VISIBLE_STAGE_IDS } from './stageConfig.js'
+import { SANTA_EVENT_STAGE_IDS, santaEventEndExclusive } from './santaEvent.js'
+import { getStageBounds, getStageConfig } from './stageConfig.js'
 import { getPlayerStartPosition } from './playerStartPosition.js'
 import { getPortalBlockers } from './portalPlacement.js'
 import { getStageObjectPlacements } from '../components/StageObjects/stageObjectPlacements.js'
@@ -57,7 +57,7 @@ describe('Christmas season gate (same end as the Santa event: local 2026-12-26 0
 
 describe('stage decor list', () => {
   it('gives every public stage 1-6 exactly one set in season and nothing afterwards', () => {
-    for (const stageId of VISIBLE_STAGE_IDS) {
+    for (const stageId of SANTA_EVENT_STAGE_IDS) {
       expect(getChristmasStageDecor(stageId, IN_SEASON)).toEqual([CHRISTMAS_STAGE_DECOR[stageId]])
       expect(getChristmasStageDecor(stageId, AFTER)).toEqual([])
       expect(getChristmasDecorPortalObstacles(stageId, IN_SEASON)).toHaveLength(2)
@@ -65,7 +65,8 @@ describe('stage decor list', () => {
     }
   })
 
-  it('never decorates draft stages, the racer or unknown boards', () => {
+  // Stage 7 (public since 2026-12-01) is outside the Part 1 seasonal event, like the drafts.
+  it('never decorates stage 7, draft stages, the racer or unknown boards', () => {
     for (const stageId of ['stage7', 'stage8', 'stage10', 'racer', 'tutorial', undefined]) {
       expect(getChristmasStageDecor(stageId, IN_SEASON)).toEqual([])
     }
@@ -85,7 +86,7 @@ describe('stage decor placement safety', () => {
   // 폰(390x844) 시작 화면에 보이는 범위(시작점 기준 가로 ±3.1u, 세로 ±5u)에 트리가 들어온다(stage5 제외 — 아래 주석).
   const VIEW_HALF_X = 3.1
 
-  for (const stageId of VISIBLE_STAGE_IDS) {
+  for (const stageId of SANTA_EVENT_STAGE_IDS) {
     it(`${stageId}: tree and snowman sit on open floor near the start`, () => {
       const { halfX, halfZ } = getStageBounds(stageId)
       const [sx, , sz] = getPlayerStartPosition(stageId)

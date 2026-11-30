@@ -38,9 +38,10 @@ describe('stage7 학교 앞 마을 — 정체·경계·시간표', () => {
     expect(getStageBounds('stage7')).toEqual({ halfX: 9.36, halfZ: 16 })
   })
 
-  it('공개 전: 일반 플레이어 목록·스테이지 6 "다음 스테이지 계속"에 나오지 않는다', () => {
-    expect(VISIBLE_STAGE_IDS).not.toContain('stage7')
-    expect(isStageVisible('stage7')).toBe(false)
+  // 2026-12-01 Terry 공개: 로비 카드로 보이지만(S6 보스 처치로 열림) 스테이지 6 "다음 스테이지 계속"에는 여전히 나오지 않는다.
+  it('공개: 일반 플레이어 목록에 있고, 스테이지 6 "다음 스테이지 계속"에는 나오지 않는다', () => {
+    expect(VISIBLE_STAGE_IDS).toContain('stage7')
+    expect(isStageVisible('stage7')).toBe(true)
     expect(PART1_FINAL_STAGE_ID).toBe('stage6')
     expect(getNextStageId('stage6')).toBeNull()
   })

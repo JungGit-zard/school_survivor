@@ -4,10 +4,10 @@ import { STAGE_CONFIGS, VISIBLE_STAGE_IDS, getNextStageId, isStageVisible, isSta
 describe('six-stage release policy (2026-11-08: Stage 5·6 public, 7+ hidden) preserves historical content', () => {
   it('has a fixed frozen whitelist, independent of every content definition', () => {
     expect(Object.isFrozen(VISIBLE_STAGE_IDS)).toBe(true)
-    expect(VISIBLE_STAGE_IDS).toEqual(['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6'])
+    expect(VISIBLE_STAGE_IDS).toEqual(['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6', 'stage7'])
     expect(Object.keys(STAGE_CONFIGS)).toHaveLength(10)
-    for (const id of ['stage5','stage6']) expect(isStageVisible(id)).toBe(true)
-    for (const value of ['stage7','stage8','stage9','stage10','stage11','Stage1','stage01',null,undefined,'']) expect(isStageVisible(value)).toBe(false)
+    for (const id of ['stage5','stage6','stage7']) expect(isStageVisible(id)).toBe(true)
+    for (const value of ['stage8','stage9','stage10','stage11','Stage1','stage01',null,undefined,'']) expect(isStageVisible(value)).toBe(false)
     expect(getNextStageId()).toBe('stage2')
     expect(getNextStageId('unknown')).toBeNull()
   })

@@ -5,12 +5,16 @@ import { EXPANSION_STAGES, getExpansionStageConfig } from './expansionContent.js
 export const DEFAULT_STAGE_ID = 'stage1'
 
 // Release entry boundary only; all content definitions and saved boss evidence remain intact.
-export const VISIBLE_STAGE_IDS = Object.freeze(['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6'])
-// Lobby-list alias. 2026-11-08 Terry: Stage 5·6 released (Stage 7-10 stay hidden); unlock still needs previous-stage boss evidence.
+export const VISIBLE_STAGE_IDS = Object.freeze(['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6', 'stage7'])
+// Lobby-list alias. 2026-11-08 Terry: Stage 5·6 released; 2026-12-01 Terry: Stage 7 released the same way
+// (locked card, opens on the Stage 6 boss kill = stage6BossDefeats). Stage 8-10 stay hidden.
 export const LOBBY_STAGE_IDS = VISIBLE_STAGE_IDS
 export function isStageVisible(stageId) {
   return VISIBLE_STAGE_IDS.includes(stageId)
 }
+// Rosari's room (record shelf + record panel) shows Part 1 trophies only: the shelf has exactly six slots.
+// Stage 7 (public 2026-12-01) is playable and recorded as usual; giving it a room trophy is a separate layout call.
+export const ROOM_RECORD_STAGE_IDS = Object.freeze(['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6'].filter(isStageVisible))
 
 export const STAGE_DURATION_SEC = 240
 export const BOSS_SPAWN_CENTER_SEC = 150

@@ -1,4 +1,4 @@
-import { VISIBLE_STAGE_IDS, getStageBossType } from './stageConfig.js'
+import { ROOM_RECORD_STAGE_IDS, getStageBossType } from './stageConfig.js'
 import { isTitleSnowActive } from './seasonalSnow.js'
 import { isSantaEventActive } from './santaEvent.js'
 
@@ -197,7 +197,7 @@ export const ROSARI_BED_SEAT = Object.freeze({ x: F.bed.x - 0.3, z: F.bed.z + F.
 // the ranking's personal best. Nothing here is saved.
 // stagesCleared: stage numbers with stageNClears > 0. bossesDefeated: boss ids of stages with
 // stageNBossDefeats > 0 (S1-4 = B01-B04, S5 = B10, S6 = B05). Released stages only.
-export function selectRoomRecords({ records = {}, bestScore = 0, stageIds = VISIBLE_STAGE_IDS, bossTypeOf = getStageBossType } = {}) {
+export function selectRoomRecords({ records = {}, bestScore = 0, stageIds = ROOM_RECORD_STAGE_IDS, bossTypeOf = getStageBossType } = {}) {
   const stagesCleared = []
   const bossesDefeated = []
   for (const stageId of stageIds) {

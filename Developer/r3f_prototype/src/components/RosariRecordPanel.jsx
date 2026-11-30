@@ -11,8 +11,8 @@
 //             stagesCleared는 스테이지 번호(1~6), bossesDefeated는 보스 종류 ID('B01' 등).
 //             편의상 bossesDefeated에 'stage3' 같은 스테이지 ID를 넣어도 그 스테이지 보스로 본다.
 //   sheet   — 'bottom' | 'side' (getRosariRoomLayout(size).wardrobeSheet를 그대로 넘기면 된다)
-// 스테이지는 공개된 것(VISIBLE_STAGE_IDS, 지금 S1~S6)만 보인다. 초안(S7~10)은 숨긴다.
-import { VISIBLE_STAGE_IDS, getStageBossType } from '../lib/stageConfig.js'
+// 스테이지는 방 기록 줄(ROOM_RECORD_STAGE_IDS = 1부 S1~S6)만 보인다. S7(2026-12-01 공개)·초안(S8~10)은 방에 아직 없다.
+import { ROOM_RECORD_STAGE_IDS, getStageBossType } from '../lib/stageConfig.js'
 import { getZombieTypeLabel } from '../lib/zombieEncyclopedia.js'
 import { useT } from '../lib/i18n.js'
 
@@ -21,7 +21,7 @@ const stageNumberOf = (stageId) => Number(String(stageId).replace(/\D/g, ''))
 export function getRecordShelfRows(records) {
   const cleared = new Set((records?.stagesCleared ?? []).map(Number))
   const defeated = new Set(records?.bossesDefeated ?? [])
-  const stages = VISIBLE_STAGE_IDS.map((stageId) => {
+  const stages = ROOM_RECORD_STAGE_IDS.map((stageId) => {
     const bossType = getStageBossType(stageId)
     return {
       stageId,

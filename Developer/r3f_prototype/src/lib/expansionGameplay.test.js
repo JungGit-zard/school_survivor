@@ -24,7 +24,9 @@ describe('expansion live gameplay', () => {
   const nav=(id,next)=>isStageVisible(id)&&isStageVisible(next)?next:null
   // Release entry boundary (a8ddfe0c, 1fcfc848) hides next-stage navigation into unreleased stages.
   expect(getNextStageId('stage5')).toBe(nav('stage5','stage6'))
-  expect(getNextStageId('stage6')).toBe(nav('stage6','stage7'))
+  // stage6 is the Part 1 finale: no 'next stage' button even though stage7 is public (2026-12-01); its card opens from the lobby.
+  expect(getNextStageId('stage6')).toBe(null)
+  expect(getNextStageId('stage7')).toBe(nav('stage7','stage8'))
   expect(getNextStageId('stage10')).toBe(null)
   // f8a0ee89: only the previous stage's boss defeat unlocks; escape clears never do.
   expect(isStageUnlocked('stage6',{})).toBe(false)

@@ -59,6 +59,8 @@ export const BOSS_SHOWTIME = Object.freeze({
   B04: { labelKey: 'lobby.showtime.B04', label: '국자 휘두르기!', sounds: [{ id: 'zombieTankGroan', volume: 0.78, rate: 0.95 }, { id: 'zombieGiantThud', volume: 0.66, delay: 220, rate: 1.1 }] },
   B10: { labelKey: 'lobby.showtime.B10', label: '결재!', sounds: [{ id: 'b10StampSlam', volume: 0.8 }] },
   B05: { labelKey: 'lobby.showtime.B05', label: '훈화 시작!', sounds: [{ id: 'stage6MicFeedback', volume: 0.6 }] },
+  // 2026-12-01 Stage 7 공개: B11 학원 원장 '학원 차량 호출' — 인게임 버스 호출과 같은 SFX(VillageBus.jsx).
+  B11: { labelKey: 'lobby.showtime.B11', label: '차량 호출!', sounds: [{ id: 'stage5CallStart', volume: 0.7, rate: 0.85 }, { id: 'slteraEngine', volume: 0.5, delay: 260, rate: 0.7 }] },
 })
 
 function lobbyMotionAllowed() {
