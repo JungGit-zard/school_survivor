@@ -199,6 +199,32 @@ export function getVillageBusShoveDir(state, x, z, out = {}) {
   return out
 }
 
+// 지금 그릴 예고 빗금 사각형 = 버스가 아직 지나가지 않은 길. (balanceqa 2026-12-01: 빗금이 주행 내내 길 전체에 남아
+// 플레이어가 30초마다 약 5초씩 길 밖 좀비 떼로 밀려나던 문제.)
+//  - 예고 중: 길 전체(plan.warn 그대로).
+//  - 주행 중: 버스 뒤끝(몸 판정 여유 VILLAGE_BUS_BODY_PAD 포함)보다 앞쪽만. 지나간 구간은 바로 비워 버스 뒤로 건널 수 있게 한다.
+//    뒤끝은 다음 스텝 쓸기 박스(getVillageBusSweepBox)의 뒤끝과 같다 — 판정·시간은 바꾸지 않고 그림만 실제 버스 위치를 따른다.
+// 길은 축 정렬(도로 = x축, 보스 = z축). out = { visible, centerX, centerZ, halfX, halfZ } (할당 없음).
+export function getVillageBusWarnRect(state, cfg, out = {}) {
+  const plan = state.plan
+  if (!plan || state.phase === VILLAGE_BUS_PHASE.IDLE) { out.visible = false; return out }
+  const w = plan.warn
+  out.visible = true
+  out.centerX = w.centerX; out.centerZ = w.centerZ; out.halfX = w.halfX; out.halfZ = w.halfZ
+  if (state.phase !== VILLAGE_BUS_PHASE.DRIVING) return out
+  const alongX = plan.toX !== plan.fromX
+  const dir = (alongX ? plan.toX - plan.fromX : plan.toZ - plan.fromZ) >= 0 ? 1 : -1
+  const center = alongX ? w.centerX : w.centerZ
+  const half = alongX ? w.halfX : w.halfZ
+  const rear = (alongX ? state.x : state.z) - dir * (cfg.busLengthUnits / 2 + VILLAGE_BUS_BODY_PAD)
+  const far = center + dir * half
+  const near = dir > 0 ? Math.max(center - half, rear) : Math.min(center + half, rear)
+  const len = (far - near) * dir
+  if (!(len > 0)) { out.visible = false; return out }
+  if (alongX) { out.centerX = (far + near) / 2; out.halfX = len / 2 } else { out.centerZ = (far + near) / 2; out.halfZ = len / 2 }
+  return out
+}
+
 // 예고 사각형 안인가(테스트·HUD용).
 export function isInsideVillageBusWarning(plan, x, z) {
   if (!plan) return false

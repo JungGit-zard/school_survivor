@@ -1,5 +1,6 @@
 // Stage 7 「학교 앞 마을」 노란 학원 버스(H07) 런타임. 규칙 정본은 lib/villageBus.js, 데이터는 expansionContent.js stage7.busHazard.
 // - 도로 A·B를 30초마다 번갈아 지나간다(20초 첫 버스). 2.0초 예고(도로 전체 빨간 빗금) 뒤 맵 밖에서 들어와 8u/s로 가로지른다.
+//   주행 중 빗금은 버스가 아직 지나가지 않은 앞쪽만 남는다(지나간 구간은 바로 비움 — lib getVillageBusWarnRect). 보스 세로 길도 같다.
 // - 보스 B11 '학원 차량 호출': 보스가 살아 있으면 로사리 x에 세로 길(폭 3u) 1.5초 예고 뒤 위 → 아래로 지나간다.
 // - 좀비: 처음 닿은 좀비 피해 60 + 밀려남('치여 날아가 펑' 사망 연출), 한 번에 8마리까지만 피해 — 그 뒤는 밀기만. 보스 20.
 // - 로사리: 지나갈 때마다 1회 최대 HP 12% + 밀려남. 마틸다는 건드리지 않는다(B01 — 스테이지 7 보스는 B11이라 B01은 마틸다뿐).
@@ -23,7 +24,7 @@ import { KNOCK_FLIGHT_DEATH_STYLE } from '../lib/knockFlightDeath.js'
 import {
   VILLAGE_BUS_BODY_PAD, VILLAGE_BUS_BOSS_PAD, VILLAGE_BUS_BOSS_SHOVE, VILLAGE_BUS_DAMAGE_SOURCE, VILLAGE_BUS_PHASE,
   VILLAGE_BUS_PLAYER_SHOVE, VILLAGE_BUS_ZOMBIE_SHOVE, claimVillageBusPlayerHit, claimVillageBusZombieHit,
-  createVillageBusState, getVillageBusShoveDir, getVillageBusSweepBox, publishVillageBusLive, resetVillageBusLive, stepVillageBus,
+  createVillageBusState, getVillageBusShoveDir, getVillageBusSweepBox, getVillageBusWarnRect, publishVillageBusLive, resetVillageBusLive, stepVillageBus,
 } from '../lib/villageBus.js'
 import VillageBusModel from './VillageBusModel.jsx'
 
@@ -67,7 +68,7 @@ export default function VillageBus({ stageId, gameKey }) {
   if (s.current === null) {
     s.current = {
       bus: createVillageBusState(), bounds: getStageBounds(stageId), events: {}, box: {}, dir: { x: 0, z: 0 },
-      scratch: createWeaponTargetScratch(), impact: createImpact(), lastThudMs: -Infinity, warnPlanKey: null,
+      scratch: createWeaponTargetScratch(), impact: createImpact(), lastThudMs: -Infinity, warnRect: { visible: false, centerX: 0, centerZ: 0, halfX: 0, halfZ: 0 },
     }
   }
   const warnMaterial = useMemo(() => new THREE.MeshBasicMaterial({ map: getHatchTexture(), transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false }), [])
@@ -85,17 +86,22 @@ export default function VillageBus({ stageId, gameKey }) {
     if (ev.warningStarted) { try { emitSfx(getStage7BusHornCue()) } catch { /* 오디오는 선택 사항 */ } }
     if (ev.driveStarted) { try { emitSfx(getStage7BusPassCue(bus.durationMs)) } catch { /* 오디오는 선택 사항 */ } }
 
-    // 예고 빗금: 예고 중 + 주행 중(지나가는 동안에도 길은 위험하다). 깜빡임으로 박자를 보인다.
+    // 예고 빗금: 예고 중 = 길 전체, 주행 중 = 버스가 아직 지나가지 않은 앞쪽만(지나간 구간은 바로 비워 버스 뒤로 건널 수 있게).
+    // 깜빡임으로 박자를 보인다. 빗금 무늬는 월드 좌표에 고정(2u 한 칸) — 사각형이 줄어도 무늬가 미끄러지지 않는다.
     const warn = warnRef.current
-    const showWarn = bus.phase !== VILLAGE_BUS_PHASE.IDLE && bus.plan
+    const w = getVillageBusWarnRect(bus, cfg, st.warnRect)
     if (warn) {
-      warn.visible = Boolean(showWarn)
-      if (showWarn) {
-        const w = bus.plan.warn
+      warn.visible = w.visible
+      if (w.visible) {
         warn.position.set(w.centerX, WARN_Y, w.centerZ)
         warn.scale.set(w.halfX * 2, w.halfZ * 2, 1)
         const map = warnMaterial.map
-        if (map && st.warnPlanKey !== bus.warnStartMs) { st.warnPlanKey = bus.warnStartMs; map.repeat.set(Math.max(1, w.halfX), Math.max(1, w.halfZ)) }
+        if (map) {
+          // 평면은 x축 −90° 회전: 로컬 u = 월드 +x, 로컬 v = 월드 −z. 반복 = 반폭(2u당 한 칸), 오프셋으로 월드에 고정.
+          map.repeat.set(w.halfX, w.halfZ)
+          const ou = (w.centerX - w.halfX) / 2, ov = -(w.centerZ + w.halfZ) / 2
+          map.offset.set(ou - Math.floor(ou), ov - Math.floor(ov))
+        }
         const sinceWarn = nowMs - bus.warnStartMs
         warnMaterial.opacity = bus.phase === VILLAGE_BUS_PHASE.WARNING ? 0.45 + 0.3 * (0.5 + 0.5 * Math.sin(sinceWarn / 90)) : 0.5
       }

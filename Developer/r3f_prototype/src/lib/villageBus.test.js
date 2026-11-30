@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { EXPANSION_STAGES } from './expansionContent.js'
 import { getStageBounds } from './stageConfig.js'
 import {
-  VILLAGE_BUS_PHASE, claimVillageBusPlayerHit, claimVillageBusZombieHit, createVillageBusState, getPassDurationMs,
-  getRoadPassStartMs, getVillageBusShoveDir, getVillageBusSweepBox, isInsideVillageBusWarning, listRoadPasses,
+  VILLAGE_BUS_BODY_PAD, VILLAGE_BUS_PHASE, claimVillageBusPlayerHit, claimVillageBusZombieHit, createVillageBusState, getPassDurationMs,
+  getRoadPassStartMs, getVillageBusShoveDir, getVillageBusSweepBox, getVillageBusWarnRect, isInsideVillageBusWarning, listRoadPasses,
   planBossPass, planRoadPass, stepVillageBus,
 } from './villageBus.js'
 
@@ -156,5 +156,98 @@ describe('버스 판정 규칙', () => {
         expect(gap, o.id).toBeGreaterThan(0)
       }
     }
+  })
+})
+
+// balanceqa 2026-12-01: 빗금이 주행 내내 길 전체에 남아, 빗금을 지키면 30초마다 약 5초씩 좀비 떼로 밀려났다.
+// 고친 규칙: 예고 중엔 길 전체, 주행 중엔 버스가 아직 지나가지 않은 앞쪽만(지나간 구간은 바로 비운다). 판정·시간은 그대로.
+describe('예고 빗금은 버스가 아직 지나가지 않은 길만 덮는다', () => {
+  // 한 번 지나가는 동안 매 스텝 빗금 사각형과 버스 위치를 비교한다. axis = 진행 축('x' 도로, 'z' 보스).
+  function checkPass(st, ctx, axis) {
+    const rect = {}
+    const ahead = axis === 'x' ? 'centerX' : 'centerZ'
+    const halfKey = axis === 'x' ? 'halfX' : 'halfZ'
+    const side = axis === 'x' ? 'centerZ' : 'centerX'
+    const sideHalf = axis === 'x' ? 'halfZ' : 'halfX'
+    // 예고 중: 길 전체.
+    expect(st.phase).toBe(VILLAGE_BUS_PHASE.WARNING)
+    expect(getVillageBusWarnRect(st, CFG, rect)).toMatchObject({ visible: true, ...st.plan.warn })
+    const full = { ...st.plan.warn }
+    const dir = Math.sign(axis === 'x' ? st.plan.toX - st.plan.fromX : st.plan.toZ - st.plan.fromZ)
+    const farEdge = full[ahead] + dir * full[halfKey]
+    let prevLen = full[halfKey] * 2
+    let sawPartial = false
+    let sawHidden = false
+    for (let t = ctx.nowMs; ; t += 1000 / 60) {
+      const before = JSON.stringify({ ...st, hitPool: [...st.hitPool], hitSpecial: [...st.hitSpecial] })
+      stepVillageBus(st, CFG, { ...ctx, nowMs: t, bounds: BOUNDS })
+      if (st.phase === VILLAGE_BUS_PHASE.WARNING) continue
+      if (st.phase === VILLAGE_BUS_PHASE.IDLE) break
+      const snap = JSON.stringify({ ...st, hitPool: [...st.hitPool], hitSpecial: [...st.hitSpecial] })
+      getVillageBusWarnRect(st, CFG, rect)
+      // 읽기 전용: 상태(판정·시간)를 건드리지 않는다.
+      expect(JSON.stringify({ ...st, hitPool: [...st.hitPool], hitSpecial: [...st.hitSpecial] })).toBe(snap)
+      expect(before).not.toBe(snap)
+      const busPos = axis === 'x' ? st.x : st.z
+      const rear = busPos - dir * (CFG.busLengthUnits / 2 + VILLAGE_BUS_BODY_PAD)
+      if (!rect.visible) {
+        // 버스 뒤끝이 길 끝을 넘었다 = 길 전체를 지나갔다.
+        expect((rear - farEdge) * dir).toBeGreaterThanOrEqual(0)
+        sawHidden = true
+        continue
+      }
+      // 옆 폭은 그대로.
+      expect(rect[side]).toBe(full[side])
+      expect(rect[sideHalf]).toBe(full[sideHalf])
+      const len = rect[halfKey] * 2
+      const nearEdge = rect[ahead] - dir * rect[halfKey]
+      // 먼 쪽 끝은 길 끝 그대로, 가까운 쪽 끝 = 버스 뒤끝(아직 길에 안 들어왔으면 길 시작).
+      expect(rect[ahead] + dir * rect[halfKey]).toBeCloseTo(farEdge, 6)
+      const fullNear = full[ahead] - dir * full[halfKey]
+      expect(nearEdge).toBeCloseTo((rear - fullNear) * dir > 0 ? rear : fullNear, 6)
+      // 지나간 구간만 비우므로 사각형은 줄어들기만 한다.
+      expect(len).toBeLessThanOrEqual(prevLen + 1e-9)
+      prevLen = len
+      if (len < full[halfKey] * 2 - 1e-6) {
+        sawPartial = true
+        // 버스 몸(앞끝~뒤끝)은 빗금 안에 있다 — 빗금이 버스를 앞지르거나 뒤처지지 않는다.
+        expect((busPos + dir * CFG.busLengthUnits / 2 - nearEdge) * dir).toBeGreaterThan(0)
+        expect((busPos - dir * CFG.busLengthUnits / 2 - nearEdge) * dir).toBeGreaterThanOrEqual(-1e-9)
+        // 비워진 구간은 다음 스텝 쓸기 박스(+ 몸 여유) 밖이다: 비워진 쪽 가장자리 바로 뒤 점은 다시 맞지 않는다.
+        const box = getVillageBusSweepBox({ ...st, prevX: st.x, prevZ: st.z }, CFG)
+        const behind = nearEdge - dir * 0.01
+        const along = axis === 'x' ? behind - box.centerX : behind - box.centerZ
+        expect(Math.abs(along)).toBeGreaterThan(box.halfDepth + VILLAGE_BUS_BODY_PAD)
+      }
+    }
+    expect(sawPartial).toBe(true)
+    expect(sawHidden).toBe(true)
+  }
+
+  it('도로 A(왼→오)·B(오→왼): 예고 중 길 전체, 주행 중 버스 뒤로는 바로 비운다', () => {
+    const st = createVillageBusState()
+    run(st, 0, 18_500)
+    expect(st.plan.laneId).toBe('A')
+    checkPass(st, { nowMs: 18_500, playerX: 0, bossAlive: false }, 'x')
+    run(st, 30_000, 48_500)
+    expect(st.plan.laneId).toBe('B')
+    checkPass(st, { nowMs: 48_500, playerX: 0, bossAlive: false }, 'x')
+  })
+
+  it('보스 B11 세로 길(위→아래)도 같다', () => {
+    const st = createVillageBusState()
+    run(st, 0, 149_000)
+    const out = {}
+    let t = 150_000
+    for (; t < 200_000; t += 1000 / 60) {
+      stepVillageBus(st, CFG, { nowMs: t, bounds: BOUNDS, playerX: 3, bossAlive: true }, out)
+      if (out.warningStarted && st.plan.kind === 'boss') break
+    }
+    expect(st.plan.kind).toBe('boss')
+    checkPass(st, { nowMs: t + 1000 / 60, playerX: 3, bossAlive: true }, 'z')
+  })
+
+  it('쉬는 중엔 빗금이 없다', () => {
+    expect(getVillageBusWarnRect(createVillageBusState(), CFG).visible).toBe(false)
   })
 })
