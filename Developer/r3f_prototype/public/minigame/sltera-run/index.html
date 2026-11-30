@@ -2449,9 +2449,9 @@ const cans = Array.from({ length: CAN_MAX }, () => ({ active: false, d: 0, x: 0 
 function spawnCan(d, x) { const c = cans.find((q) => !q.active); if (!c) return; c.active = true; c.d = d; c.x = x ?? LANES[(Math.random() * 3) | 0]; }
 
 // ───────────────────────────── player ─────────────────────────────
-// Terry 11-28: the ride is Nikuo's bike by default; ?ride=car brings back the Sltera (kept intact for a quick revert).
-// The schoolyard → village leg (Terry 11-29) is bike only: ?ride=car is ignored there.
-const RIDE_BIKE = new URLSearchParams(location.search).get('ride') !== 'car' || new URLSearchParams(location.search).get('course') === 'schoolyard-to-village';
+// Terry 12-01 "3스테이지 끝나고 급식실로 이동하는건 오토바이가 아니고 슬테라다": gym → cafeteria rides the Sltera.
+// The schoolyard → village leg (Terry 11-29) is bike only; ?ride=bike forces the bike elsewhere.
+const RIDE_BIKE = new URLSearchParams(location.search).get('ride') === 'bike' || new URLSearchParams(location.search).get('course') === 'schoolyard-to-village';
 const BIKE_SCALE = 1.15; // uniform: same shapes/proportions as NikuoBike.jsx, a touch bigger so it reads in the chase cam
 const car = RIDE_BIKE ? NIKUO_BIKE.create(BIKE_SCALE) : createSltera(); scene.add(car);
 // per-ride visual hooks (gameplay numbers never come from here)

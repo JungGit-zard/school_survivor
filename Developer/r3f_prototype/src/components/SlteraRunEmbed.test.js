@@ -14,6 +14,10 @@ describe('embedded Sltera run', () => {
     expect(html).toContain('body.embed .noEmbed { display: none; }')
   })
 
+  it('Terry 12-01: gym→cafeteria rides the Sltera; only schoolyard→village (or ?ride=bike) is the bike', () => {
+    expect(html).toContain("const RIDE_BIKE = new URLSearchParams(location.search).get('ride') === 'bike' || new URLSearchParams(location.search).get('course') === 'schoolyard-to-village';")
+  })
+
   it('sends kills and arrival with the exit message', () => {
     expect(html).toMatch(/postMessage\(\{ type: 'sltera-run:exit', kills: state\.kills, arrived: state\.overReason === 'clear' \}/)
   })
