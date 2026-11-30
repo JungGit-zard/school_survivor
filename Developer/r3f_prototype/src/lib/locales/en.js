@@ -528,7 +528,7 @@ export default {
   'hud.stage7.bus.soon': 'Coming {sec}s',
   'hud.stage7.bus.passing': 'Passing!',
   'hud.stage7.bus.lane.A': '▲ Top road',
-  'hud.stage7.bus.lane.B': '▼ Low road',
+  'hud.stage7.bus.lane.B': '▼ Bottom road',
   'hud.stage7.bus.lane.boss': '↕ Your column',
   'hud.stage7.bus.banner': 'Academy bus coming!',
   'hud.stage7.bus.bannerBoss': 'Bus called on you!',

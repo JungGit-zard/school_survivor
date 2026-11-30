@@ -413,8 +413,8 @@ describe('Lobby', () => {
       const view = renderLobby({ onStartStage: () => {}, onOpenCoinShop: () => {}, onOpenRanking: () => {} })
 
       expect(view.container.querySelector('[data-testid="lobby-records-pending"]'), `attempt ${attempt}`).not.toBeNull()
-      // 로딩 중에는 Stage1만 열리고 나머지 노출 카드(Stage2~6)는 자물쇠다(b01ea4c3).
-      expect(view.container.querySelectorAll('[data-testid="stage-lock-preview"]'), `attempt ${attempt}`).toHaveLength(5)
+      // 로딩 중에는 Stage1만 열리고 나머지 노출 카드(Stage2~7, Stage7 공개 12-01)는 자물쇠다(b01ea4c3).
+      expect(view.container.querySelectorAll('[data-testid="stage-lock-preview"]'), `attempt ${attempt}`).toHaveLength(6)
 
       act(() => {
         _seedHydratedFirebaseProgressForTests(account)
@@ -423,8 +423,8 @@ describe('Lobby', () => {
       })
 
       expect(view.container.querySelector('[data-testid="lobby-records-pending"]'), `attempt ${attempt}`).toBeNull()
-      // Stage 6은 stage5BossDefeats가 없어 잠긴 채다.
-      expect(view.container.querySelectorAll('[data-testid="stage-lock-preview"]'), `attempt ${attempt}`).toHaveLength(1)
+      // Stage 6은 stage5BossDefeats가 없어, Stage 7은 stage6BossDefeats가 없어 잠긴 채다.
+      expect(view.container.querySelectorAll('[data-testid="stage-lock-preview"]'), `attempt ${attempt}`).toHaveLength(2)
       // 카드 구조 검증은 첫/마지막 사이클만 — 사이클마다 DOM 질의 30회를 1만 번 돌리면
       // 이 테스트의 600초 예산(:끝의 600_000)을 넘긴다. 이 루프의 목적은 1만 사이클 기록 영속성이고,
       // 카드 구조는 바로 위 단발 테스트가 같은 헬퍼로 이미 검증한다.
