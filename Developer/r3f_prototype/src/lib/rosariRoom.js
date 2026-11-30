@@ -40,7 +40,8 @@ export const ROSARI_ROOM_FURNITURE = Object.freeze({
   art: Object.freeze({ x: -0.75, y: 1.75 }),
   // Record shelf (기록 선반): a low bookcase under the picture, back 1.5 cm off the back wall.
   // Its top (1.18) stays under the picture's bottom edge (1.42) even with the trophies on it.
-  shelf: Object.freeze({ x: -0.75, z: -2.795, width: 1.3, depth: 0.36, top: 1.18 }),
+  // 2026-12-01: 1.3 -> 1.5 wide so the inside (1.4) holds seven 0.2 trophy slots (Stage 7 village).
+  shelf: Object.freeze({ x: -0.75, z: -2.795, width: 1.5, depth: 0.36, top: 1.18 }),
 })
 
 const F = ROSARI_ROOM_FURNITURE
@@ -58,7 +59,7 @@ export const ROSARI_ROOM_COLLIDERS = Object.freeze([
   { id: 'plush', x: F.plush.x - 0.24, z: F.plush.z + 0.03, halfX: 0.48, halfZ: 0.22 },
   { id: 'pouf', x: F.pouf.x, z: F.pouf.z, halfX: F.pouf.radius + 0.01, halfZ: F.pouf.radius + 0.01 },
   // bookcase body + crown/plinth lip
-  { id: 'shelf', x: F.shelf.x, z: F.shelf.z + 0.01, halfX: 0.69, halfZ: 0.2 },
+  { id: 'shelf', x: F.shelf.x, z: F.shelf.z + 0.01, halfX: F.shelf.width / 2 + 0.04, halfZ: 0.2 },
 ].map((collider) => Object.freeze(collider)))
 
 export function clampRosariRoomPosition(position) {
@@ -196,7 +197,7 @@ export const ROSARI_BED_SEAT = Object.freeze({ x: F.bed.x - 0.3, z: F.bed.z + F.
 // The room only reads records the game already keeps (progress.records via playerRecords.load()) and
 // the ranking's personal best. Nothing here is saved.
 // stagesCleared: stage numbers with stageNClears > 0. bossesDefeated: boss ids of stages with
-// stageNBossDefeats > 0 (S1-4 = B01-B04, S5 = B10, S6 = B05). Released stages only.
+// stageNBossDefeats > 0 (S1-4 = B01-B04, S5 = B10, S6 = B05, S7 = B11). Released stages only.
 export function selectRoomRecords({ records = {}, bestScore = 0, stageIds = ROOM_RECORD_STAGE_IDS, bossTypeOf = getStageBossType } = {}) {
   const stagesCleared = []
   const bossesDefeated = []

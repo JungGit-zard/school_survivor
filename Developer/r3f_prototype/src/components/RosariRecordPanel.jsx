@@ -8,10 +8,10 @@
 //   open    — 패널 표시 여부
 //   onClose — 닫기(× 버튼, Escape)
 //   records — { stagesCleared: number[], bossesDefeated: string[], bestScore: number }
-//             stagesCleared는 스테이지 번호(1~6), bossesDefeated는 보스 종류 ID('B01' 등).
+//             stagesCleared는 스테이지 번호(1~7), bossesDefeated는 보스 종류 ID('B01' 등).
 //             편의상 bossesDefeated에 'stage3' 같은 스테이지 ID를 넣어도 그 스테이지 보스로 본다.
 //   sheet   — 'bottom' | 'side' (getRosariRoomLayout(size).wardrobeSheet를 그대로 넘기면 된다)
-// 스테이지는 방 기록 줄(ROOM_RECORD_STAGE_IDS = 1부 S1~S6)만 보인다. S7(2026-12-01 공개)·초안(S8~10)은 방에 아직 없다.
+// 스테이지는 방 기록 줄(ROOM_RECORD_STAGE_IDS = 공개 스테이지 S1~S7)이 보인다. 초안(S8~10)은 숨긴다.
 import { ROOM_RECORD_STAGE_IDS, getStageBossType } from '../lib/stageConfig.js'
 import { getZombieTypeLabel } from '../lib/zombieEncyclopedia.js'
 import { useT } from '../lib/i18n.js'

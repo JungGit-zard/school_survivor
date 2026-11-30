@@ -38,16 +38,24 @@ describe('RosariRecordPanel', () => {
     expect(container.innerHTML).toBe('')
   })
 
-  it('1부 스테이지(S1~S6)만 트로피 줄로 보이고, 깬 곳은 클리어·못 깬 곳은 잠김 실루엣', () => {
-    // 2026-12-01: S7은 공개됐지만 방 기록 줄은 1부(S1~S6)만 — 선반 칸이 여섯이다.
-    expect(ROOM_RECORD_STAGE_IDS).toEqual(['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6'])
+  it('공개 스테이지(S1~S7) 전부 트로피 줄로 보이고, 깬 곳은 클리어·못 깬 곳은 잠김 실루엣', () => {
+    // 2026-12-01: 선반이 일곱 칸으로 넓어져 S7(학교 앞 마을)도 방 기록 줄에 들어온다. 초안 S8은 숨긴다.
+    expect(ROOM_RECORD_STAGE_IDS).toEqual(['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6', 'stage7'])
     render(<RosariRecordPanel open onClose={() => {}} records={RECORDS} />)
     const rows = qa('[data-room-record-stage]')
     expect(rows.map((row) => row.getAttribute('data-room-record-stage'))).toEqual(ROOM_RECORD_STAGE_IDS)
-    expect(rows.map((row) => row.getAttribute('data-room-record-trophy'))).toEqual(['cleared', 'cleared', 'cleared', 'locked', 'locked', 'locked'])
+    expect(rows.map((row) => row.getAttribute('data-room-record-trophy'))).toEqual(['cleared', 'cleared', 'cleared', 'locked', 'locked', 'locked', 'locked'])
     expect(q('[data-room-record-stage="stage1"]').textContent).toBe('Stage 1클리어')
     expect(q('[data-room-record-stage="stage4"]').textContent).toBe('Stage 4아직 못 깸')
-    expect(q('[data-room-record-stage="stage7"]')).toBe(null)
+    expect(q('[data-room-record-stage="stage7"]').textContent).toBe('Stage 7아직 못 깸')
+    expect(q('[data-room-record-stage="stage8"]')).toBe(null)
+  })
+
+  it('Stage 7을 깨고 학원 원장을 쓰러뜨리면 트로피와 보스 이름이 보인다', () => {
+    render(<RosariRecordPanel open onClose={() => {}} records={{ stagesCleared: [7], bossesDefeated: ['B11'], bestScore: 1 }} />)
+    expect(q('[data-room-record-stage="stage7"]').getAttribute('data-room-record-trophy')).toBe('cleared')
+    expect(q('[data-room-record-stage="stage7"]').textContent).toBe('Stage 7클리어')
+    expect(q('[data-room-record-boss="B11"]').textContent).toBe('Stage 7학원 원장 좀비')
   })
 
   it('쓰러뜨린 보스를 스테이지 순서대로 도감 이름으로 보여 준다', () => {

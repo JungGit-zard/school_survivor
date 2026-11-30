@@ -11,9 +11,9 @@ describe('record shelf display', () => {
     const both = count({ stagesCleared: [2], bossesDefeated: ['B02'] })
     expect(one).toBeGreaterThan(empty)
     expect(both).toBeGreaterThan(one)
-    expect(ROSARI_SHELF_SLOTS.map((slot) => slot.bossType)).toEqual(['B01', 'B02', 'B03', 'B04', 'B10', 'B05'])
+    expect(ROSARI_SHELF_SLOTS.map((slot) => slot.bossType)).toEqual(['B01', 'B02', 'B03', 'B04', 'B10', 'B05', 'B11'])
     // trophies sit on the shelf top: nothing reaches the picture above (bottom edge y 1.42)
-    const all = describeRosariBedroomParts({ stagesCleared: [1, 2, 3, 4, 5, 6], bossesDefeated: ['B01', 'B02', 'B03', 'B04', 'B10', 'B05'] })
+    const all = describeRosariBedroomParts({ stagesCleared: [1, 2, 3, 4, 5, 6, 7], bossesDefeated: ['B01', 'B02', 'B03', 'B04', 'B10', 'B05', 'B11'] })
     for (const part of all.filter((p) => p.prop === 'shelf')) {
       part.geometry.computeBoundingBox()
       expect(part.position[1] + part.geometry.boundingBox.max.y * part.scale[1]).toBeLessThan(1.42)

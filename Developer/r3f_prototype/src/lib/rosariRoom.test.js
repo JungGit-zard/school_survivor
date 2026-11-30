@@ -25,7 +25,7 @@ import {
   windowPhaseForHour,
   windowSceneFor,
 } from './rosariRoom.js'
-import { measureRosariBedroomParts } from './rosariBedroomMesh.js'
+import { ROSARI_SHELF_INNER_WIDTH, ROSARI_SHELF_SLOTS, ROSARI_SHELF_SLOT_WIDTH, describeRosariBedroomParts, measureRosariBedroomParts } from './rosariBedroomMesh.js'
 
 const ROSARI_HEIGHT = 1.32
 const collider = (id) => ROSARI_ROOM_COLLIDERS.find((candidate) => candidate.id === id)
@@ -259,10 +259,66 @@ describe('rosari room furniture reactions', () => {
   })
 })
 
+describe('record shelf slots (seven since Stage 7, 2026-12-01)', () => {
+  const measureShelf = (records) => measureRosariBedroomParts(describeRosariBedroomParts(records)).filter((part) => part.prop === 'shelf')
+  const emptyShelf = measureShelf(null)
+  // Parts the shelf adds for one stage's trophy + boss miniature. The slot loop draws 2 stand parts per
+  // slot, then that slot's trophy/miniature parts right after them.
+  function slotExtras(slotIndex) {
+    const slot = ROSARI_SHELF_SLOTS[slotIndex]
+    const withRecord = measureShelf({ stagesCleared: [slot.number], bossesDefeated: [slot.bossType] })
+    const start = emptyShelf.length - ROSARI_SHELF_SLOTS.length * 2 + slotIndex * 2 + 2
+    return withRecord.slice(start, start + (withRecord.length - emptyShelf.length))
+  }
+
+  it('has one 0.2 slot per released stage, all inside the side boards', () => {
+    expect(ROSARI_SHELF_SLOTS.map((slot) => slot.stageId)).toEqual(['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6', 'stage7'])
+    expect(ROSARI_SHELF_SLOTS.length * ROSARI_SHELF_SLOT_WIDTH).toBeLessThanOrEqual(ROSARI_SHELF_INNER_WIDTH + 1e-9)
+    const shelf = collider('shelf')
+    expect(shelf.halfX).toBeCloseTo(ROSARI_ROOM_FURNITURE.shelf.width / 2 + 0.04)
+    // still clear of the wardrobe and the nightstand
+    expect(shelf.x - shelf.halfX).toBeGreaterThan(collider('wardrobe').x + collider('wardrobe').halfX + ROSARI_RADIUS * 2)
+    expect(shelf.x + shelf.halfX).toBeLessThan(collider('nightstand').x - collider('nightstand').halfX - ROSARI_RADIUS * 2)
+  })
+
+  it('keeps every trophy and boss miniature inside the side boards, under the picture, off its neighbours', () => {
+    const innerHalf = ROSARI_SHELF_INNER_WIDTH / 2
+    const slots = ROSARI_SHELF_SLOTS.map((slot, index) => slotExtras(index))
+    slots.forEach((extras, index) => {
+      expect(extras.length, ROSARI_SHELF_SLOTS[index].stageId).toBeGreaterThan(4)
+      for (const part of extras) {
+        expect(part.bounds.min.x).toBeGreaterThan(ROSARI_ROOM_FURNITURE.shelf.x - innerHalf)
+        expect(part.bounds.max.x).toBeLessThan(ROSARI_ROOM_FURNITURE.shelf.x + innerHalf)
+        expect(part.bounds.max.y).toBeLessThan(ROSARI_ROOM_FURNITURE.art.y - 0.33)
+      }
+    })
+    const overlaps = (a, b) => a.bounds.min.x < b.bounds.max.x && b.bounds.min.x < a.bounds.max.x
+      && a.bounds.min.y < b.bounds.max.y && b.bounds.min.y < a.bounds.max.y
+    for (let index = 1; index < slots.length; index += 1) {
+      for (const a of slots[index - 1]) for (const b of slots[index]) {
+        expect(overlaps(a, b), `${ROSARI_SHELF_SLOTS[index - 1].stageId} ${a.color} vs ${ROSARI_SHELF_SLOTS[index].stageId} ${b.color}`).toBe(false)
+      }
+    }
+  })
+
+  it('gives Stage 7 a yellow academy-bus trophy instead of the gold cup', () => {
+    const colors = (index) => new Set(slotExtras(index).map((part) => part.color))
+    const stage7 = colors(6)
+    expect(stage7.has('busYellow')).toBe(true)
+    expect(stage7.has('glassSky')).toBe(true)
+    expect(stage7.has('stage7')).toBe(true)
+    expect(colors(0).has('busYellow')).toBe(false)
+    // modest budget: the bus + B11 miniature cost no more triangles than the cup + B01 miniature
+    const triangles = (index) => slotExtras(index).reduce((sum, part) => sum + (part.geometry.index ? part.geometry.index.count : part.geometry.attributes.position.count) / 3, 0)
+    expect(triangles(6)).toBeLessThanOrEqual(triangles(0))
+  })
+})
+
 describe('selectRoomRecords (read only)', () => {
   it('lists cleared stages, the bosses of stages with a boss defeat, and the best score', () => {
-    const records = { stage1Clears: 3, stage2Clears: 0, stage4Clears: 1, stage1BossDefeats: 2, stage5BossDefeats: 1, stage6BossDefeats: 1, stage7Clears: 9 }
-    expect(selectRoomRecords({ records, bestScore: 1234.9 })).toEqual({ stagesCleared: [1, 4], bossesDefeated: ['B01', 'B10', 'B05'], bestScore: 1234 })
+    const records = { stage1Clears: 3, stage2Clears: 0, stage4Clears: 1, stage1BossDefeats: 2, stage5BossDefeats: 1, stage6BossDefeats: 1, stage7Clears: 9, stage7BossDefeats: 1, stage8Clears: 4 }
+    // Stage 7 (released 2026-12-01) is on the shelf; the Stage 8 draft is not.
+    expect(selectRoomRecords({ records, bestScore: 1234.9 })).toEqual({ stagesCleared: [1, 4, 7], bossesDefeated: ['B01', 'B10', 'B05', 'B11'], bestScore: 1234 })
   })
   it('is empty for a fresh account or bad input', () => {
     expect(selectRoomRecords()).toEqual({ stagesCleared: [], bossesDefeated: [], bestScore: 0 })

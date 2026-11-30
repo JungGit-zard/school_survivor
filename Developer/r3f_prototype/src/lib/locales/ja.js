@@ -1080,6 +1080,18 @@ export default {
   'quest.stage6-assembly-roll.itemDesc': '「全校生徒 運動場集合」と書かれた名簿。空欄が多すぎる。',
   'quest.stage6-assembly-roll.giver': '学級委員',
   'quest.stage6-assembly-roll.target': '学級委員',
+  'quest.stage7-shutter-key.title': '文房具屋のシャッターの鍵',
+  'quest.stage7-shutter-key.objective': '文房具屋の前のガチャの機械のそばでシャッターの鍵を見つけ、文房具屋の子に返そう。',
+  'quest.stage7-shutter-key.itemName': 'シャッターの鍵',
+  'quest.stage7-shutter-key.itemDesc': '輪ゴムでくくられたさびた鍵。ガチャのカプセルがキーホルダー代わりについている。',
+  'quest.stage7-shutter-key.giver': '文房具屋の子',
+  'quest.stage7-shutter-key.target': '文房具屋の子',
+  'quest.stage7-bus-pass.title': '乗りそこねた塾バス',
+  'quest.stage7-bus-pass.objective': '大通りを渡って公園のすべり台のそばでバスの定期を見つけ、塾へ向かう生徒に返そう。',
+  'quest.stage7-bus-pass.itemName': '塾バスの定期',
+  'quest.stage7-bus-pass.itemDesc': '「塾シャトル・月〜金」と印字された黄色いカード。穴が三つ開いている。',
+  'quest.stage7-bus-pass.giver': '塾へ向かう生徒',
+  'quest.stage7-bus-pass.target': '塾へ向かう生徒',
 
   // ─── 調査セリフ ───
   'dialogue.studentName': 'ゾンビになった生徒',

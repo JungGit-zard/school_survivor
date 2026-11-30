@@ -38,9 +38,11 @@ export const ROSARI_BEDROOM_COLORS = Object.freeze({
   quiltHeart: '#ffc9df', doorPanel: '#f7c5dd', ribbonBox: '#ff9ccb',
   // record shelf
   shelfWhite: '#fff6ea', gold: '#ffcf4a', goldDark: '#e2a62e', zombieSkin: '#a9cf8e',
-  bossB01: '#8b6a4f', bossB02: '#4c5d8f', bossB03: '#e2554f', bossB04: '#fffaf0', bossB10: '#8c8a99', bossB05: '#3a3658',
+  bossB01: '#8b6a4f', bossB02: '#4c5d8f', bossB03: '#e2554f', bossB04: '#fffaf0', bossB10: '#8c8a99', bossB05: '#3a3658', bossB11: '#4a4d5c',
   tie: '#d8344a', whiteTrim: '#ffffff',
-  stage1: '#ff8fbd', stage2: '#8fd0ff', stage3: '#ffb35c', stage4: '#a8e07a', stage5: '#c49bff', stage6: '#ff7a6b',
+  stage1: '#ff8fbd', stage2: '#8fd0ff', stage3: '#ffb35c', stage4: '#a8e07a', stage5: '#c49bff', stage6: '#ff7a6b', stage7: '#5fd6c8',
+  // Stage 7 trophy: a little yellow academy bus (학원 버스) on a gold plinth
+  busYellow: '#ffc928', briefcase: '#9a6a3f',
   // wood floor tint (the plank texture carries the grain)
   floorWood: '#ffffff',
 })
@@ -103,17 +105,22 @@ function wallAO(x, y, z) {
 }
 
 // ---- record shelf (기록 선반) ----------------------------------------------------------------------
-// Slot i (0..5) holds stage i+1's trophy on the top and that stage's boss miniature in the top
-// compartment. The best-score card stands in the middle compartment (its picture is a live canvas
-// texture drawn by rosariWindowView.js at ROSARI_SCORE_CARD).
+// Slot i holds stage i+1's trophy on the top and that stage's boss miniature in the top compartment.
+// The best-score card stands in the middle compartment (its picture is a live canvas texture drawn by
+// rosariWindowView.js at ROSARI_SCORE_CARD).
 export const ROSARI_SHELF_LEVELS = Object.freeze({ plinthTop: 0.08, lowerTop: 0.47, upperTop: 0.83, top: F.shelf.top })
-// The shelf is 1.2 wide and holds exactly six 0.2 slots (Part 1, stages 1-6 = ROOM_RECORD_STAGE_IDS).
+// Inside width between the 5 cm side boards. 2026-12-01: 1.4 = seven 0.2 slots (stages 1-7).
+export const ROSARI_SHELF_INNER_WIDTH = F.shelf.width - 0.1
+export const ROSARI_SHELF_SLOT_WIDTH = 0.2
 const SHELF_STAGE_IDS = ROOM_RECORD_STAGE_IDS
+if (SHELF_STAGE_IDS.length * ROSARI_SHELF_SLOT_WIDTH > ROSARI_SHELF_INNER_WIDTH + 1e-9) {
+  throw new Error(`Rosari record shelf: ${SHELF_STAGE_IDS.length} stages do not fit ${ROSARI_SHELF_INNER_WIDTH} (widen ROSARI_ROOM_FURNITURE.shelf)`)
+}
 export const ROSARI_SHELF_SLOTS = Object.freeze(SHELF_STAGE_IDS.map((stageId, index) => Object.freeze({
   stageId,
   number: Number(stageId.replace(/\D/g, '')),
   bossType: getStageBossType(stageId),
-  x: (index - (SHELF_STAGE_IDS.length - 1) / 2) * 0.2,
+  x: (index - (SHELF_STAGE_IDS.length - 1) / 2) * ROSARI_SHELF_SLOT_WIDTH,
 })))
 export const ROSARI_SCORE_CARD = Object.freeze({
   position: Object.freeze([F.shelf.x, ROSARI_SHELF_LEVELS.lowerTop + 0.135, F.shelf.z + 0.0315]),
@@ -122,34 +129,39 @@ export const ROSARI_SCORE_CARD = Object.freeze({
 })
 
 const BOSS_MINI_LOOKS = Object.freeze({
-  B01: 'math', B02: 'hall', B03: 'gym', B04: 'chef', B10: 'vice', B05: 'principal',
+  B01: 'math', B02: 'hall', B03: 'gym', B04: 'chef', B10: 'vice', B05: 'principal', B11: 'academy',
 })
+// Stages whose trophy is not the gold cup. Stage 7 (학교 앞 마을) gets the village's yellow academy bus.
+const TROPHY_LOOKS = Object.freeze({ 7: 'bus' })
 
 function describeRecordShelf(add, decal, flat, shadowRect, setProp, records) {
   const L = ROSARI_SHELF_LEVELS
+  const inner = ROSARI_SHELF_INNER_WIDTH
+  const half = inner / 2
+  const side = half + 0.025
   setProp('shelf', [F.shelf.x, 0, F.shelf.z])
-  add('wardrobeCrown', box(1.3, 0.08, 0.34), [0, 0.04, 0])
-  add('shelfWhite', box(0.05, 1.12, 0.36), [-0.625, 0.6, 0])
-  add('shelfWhite', box(0.05, 1.12, 0.36), [0.625, 0.6, 0])
-  add('shelfWhite', box(1.2, 0.03, 0.34), [0, L.lowerTop - 0.015, 0])
-  add('shelfWhite', box(1.2, 0.03, 0.34), [0, L.upperTop - 0.015, 0])
-  add('wardrobeCrown', box(1.38, 0.04, 0.39), [0, L.top - 0.02, 0.005])
-  flat('cream', box(1.2, 1.08, 0.02), [0, 0.62, -0.165])
-  // lower compartment: a row of books and a storage box with a heart label
-  const books = [['bookBlue', 0.26], ['bookYellow', 0.3], ['stage1', 0.24], ['pillowLilac', 0.28], ['bookBlue', 0.22], ['stage4', 0.27], ['bookYellow', 0.25]]
-  books.forEach(([color, h], i) => add(color, box(0.055, h, 0.22), [-0.55 + i * 0.065, L.plinthTop + h / 2, 0.02]))
-  add('pouf', box(0.42, 0.26, 0.26), [0.31, L.plinthTop + 0.13, 0.02])
-  flat('cream', new THREE.ExtrudeGeometry(heartShape(0.09), { depth: 0.006, bevelEnabled: false, curveSegments: 4 }), [0.31, L.plinthTop + 0.15, 0.151])
+  add('wardrobeCrown', box(F.shelf.width, 0.08, 0.34), [0, 0.04, 0])
+  add('shelfWhite', box(0.05, 1.12, 0.36), [-side, 0.6, 0])
+  add('shelfWhite', box(0.05, 1.12, 0.36), [side, 0.6, 0])
+  add('shelfWhite', box(inner, 0.03, 0.34), [0, L.lowerTop - 0.015, 0])
+  add('shelfWhite', box(inner, 0.03, 0.34), [0, L.upperTop - 0.015, 0])
+  add('wardrobeCrown', box(F.shelf.width + 0.08, 0.04, 0.39), [0, L.top - 0.02, 0.005])
+  flat('cream', box(inner, 1.08, 0.02), [0, 0.62, -0.165])
+  // lower compartment: a row of books and a storage box with a heart label (kept against the side boards)
+  const books = [['bookBlue', 0.26], ['bookYellow', 0.3], ['stage1', 0.24], ['pillowLilac', 0.28], ['bookBlue', 0.22], ['stage4', 0.27], ['bookYellow', 0.25], ['stage7', 0.23]]
+  books.forEach(([color, h], i) => add(color, box(0.055, h, 0.22), [-half + 0.05 + i * 0.065, L.plinthTop + h / 2, 0.02]))
+  add('pouf', box(0.42, 0.26, 0.26), [half - 0.29, L.plinthTop + 0.13, 0.02])
+  flat('cream', new THREE.ExtrudeGeometry(heartShape(0.09), { depth: 0.006, bevelEnabled: false, curveSegments: 4 }), [half - 0.29, L.plinthTop + 0.15, 0.151])
   // middle compartment: the best-score card (frame + stand) between leaning books and a little plant
   const card = ROSARI_SCORE_CARD
   add('artFrame', box(card.width + 0.05, card.height + 0.05, 0.025), [0, card.position[1], 0.0175])
   add('artFrame', box(0.12, 0.04, 0.06), [0, L.lowerTop + 0.02, 0.0])
-  add('bookYellow', box(0.05, 0.24, 0.2), [-0.5, L.lowerTop + 0.12, 0.02])
-  add('stage2', box(0.05, 0.22, 0.2), [-0.44, L.lowerTop + 0.112, 0.02], { r: [0, 0, -0.18] })
-  add('vase', cylinder(0.05, 0.04, 0.09, 10), [0.46, L.lowerTop + 0.045, 0.03])
-  add('stem', sphere(0.075, 10, 8), [0.46, L.lowerTop + 0.14, 0.03])
-  add('flower', sphere(0.025, 8, 6), [0.49, L.lowerTop + 0.18, 0.08])
-  shadowRect(-0.65, 0.65, -0.18, 0.18)
+  add('bookYellow', box(0.05, 0.24, 0.2), [-half + 0.1, L.lowerTop + 0.12, 0.02])
+  add('stage2', box(0.05, 0.22, 0.2), [-half + 0.16, L.lowerTop + 0.112, 0.02], { r: [0, 0, -0.18] })
+  add('vase', cylinder(0.05, 0.04, 0.09, 10), [half - 0.14, L.lowerTop + 0.045, 0.03])
+  add('stem', sphere(0.075, 10, 8), [half - 0.14, L.lowerTop + 0.14, 0.03])
+  add('flower', sphere(0.025, 8, 6), [half - 0.11, L.lowerTop + 0.18, 0.08])
+  shadowRect(-F.shelf.width / 2, F.shelf.width / 2, -0.18, 0.18)
 
   const cleared = new Set(records?.stagesCleared ?? [])
   const defeated = new Set(records?.bossesDefeated ?? [])
@@ -157,9 +169,34 @@ function describeRecordShelf(add, decal, flat, shadowRect, setProp, records) {
     // every slot has a little stand so the empty ones read as "still to win"
     add('woodDark', box(0.13, 0.03, 0.11), [slot.x, L.top + 0.015, 0.03])
     add('woodLight', cylinder(0.06, 0.065, 0.02, 12), [slot.x, L.upperTop + 0.01, 0.02])
-    if (cleared.has(slot.number)) describeTrophy(add, decal, slot.x, L.top + 0.03, 0.03, `stage${slot.number}`)
+    if (cleared.has(slot.number)) {
+      if (TROPHY_LOOKS[slot.number] === 'bus') describeBusTrophy(add, decal, slot.x, L.top + 0.03, 0.03, `stage${slot.number}`)
+      else describeTrophy(add, decal, slot.x, L.top + 0.03, 0.03, `stage${slot.number}`)
+    }
     if (defeated.has(slot.bossType) || defeated.has(slot.stageId)) describeBossMini(add, slot.x, L.upperTop + 0.02, 0.02, slot.bossType)
   }
+}
+
+// Stage 7 trophy: a toy academy bus (학원 버스, side-on, nose toward +x) on a two-step gold plinth with
+// the stage-colour band. 0.16 wide, 0.15 tall: same footprint class as the cup, under the picture.
+function describeBusTrophy(add, decal, x, y, z, bandColor) {
+  add('goldDark', box(0.16, 0.02, 0.085), [x, y + 0.01, z])
+  add('gold', box(0.14, 0.022, 0.072), [x, y + 0.031, z])
+  decal(bandColor, box(0.11, 0.008, 0.003), [x, y + 0.031, z + 0.0375])
+  const b = y + 0.042 // bus floor (top of the plinth)
+  // wheels (one axle cylinder each, the dark ends show on both sides)
+  add('grille', cylinder(0.015, 0.015, 0.078, 10), [x - 0.046, b + 0.015, z], { r: [Math.PI / 2, 0, 0] })
+  add('grille', cylinder(0.015, 0.015, 0.078, 10), [x + 0.046, b + 0.015, z], { r: [Math.PI / 2, 0, 0] })
+  // body + roof
+  add('busYellow', box(0.15, 0.062, 0.07), [x, b + 0.043, z])
+  add('busYellow', box(0.138, 0.012, 0.062), [x, b + 0.08, z])
+  // side windows, black waist stripe, windscreen on the nose, headlight
+  for (const dx of [-0.032, 0.002, 0.036]) decal('glassSky', box(0.027, 0.022, 0.003), [x + dx, b + 0.058, z + 0.0365])
+  decal('grille', box(0.151, 0.006, 0.003), [x, b + 0.036, z + 0.0365])
+  decal('glassSky', box(0.003, 0.026, 0.056), [x + 0.0765, b + 0.058, z])
+  add('cream', sphere(0.008, 6, 4), [x + 0.076, b + 0.025, z + 0.024])
+  // the little red STOP arm (octagon) by the door
+  add('needle', cylinder(0.012, 0.012, 0.005, 8), [x - 0.061, b + 0.052, z + 0.039], { r: [Math.PI / 2, 0, 0] })
 }
 
 function describeTrophy(add, decal, x, y, z, bandColor) {
@@ -205,6 +242,12 @@ function describeBossMini(add, x, y, z, bossType) {
     add('gold', cylinder(0.016, 0.016, 0.006, 10), [x, y + 0.06, z + 0.045], { r: [Math.PI / 2, 0, 0] })
     add('face', box(0.05, 0.012, 0.01), [x, y + 0.118, z + 0.043])
     add('woodDark', box(0.1, 0.012, 0.1), [x, y + 0.176, z])
+  } else if (look === 'academy') {
+    // academy director (학원 원장): square glasses, yellow academy badge, briefcase in the hand
+    add('mirrorGlass', box(0.03, 0.024, 0.006), [x - 0.017, y + 0.14, z + 0.045])
+    add('mirrorGlass', box(0.03, 0.024, 0.006), [x + 0.017, y + 0.14, z + 0.045])
+    add('busYellow', box(0.02, 0.016, 0.008), [x + 0.016, y + 0.068, z + 0.039])
+    add('briefcase', box(0.022, 0.05, 0.065), [x + 0.06, y + 0.035, z + 0.01])
   }
 }
 

@@ -1081,6 +1081,18 @@ export default {
   'quest.stage6-assembly-roll.itemDesc': 'A roll sheet titled "All students to the field." Far too many blanks.',
   'quest.stage6-assembly-roll.giver': 'Class President',
   'quest.stage6-assembly-roll.target': 'Class President',
+  'quest.stage7-shutter-key.title': 'The Shutter Key',
+  'quest.stage7-shutter-key.objective': 'Find the shutter key by the gacha machine outside the stationery shop and return it to the shop kid.',
+  'quest.stage7-shutter-key.itemName': 'Shop Shutter Key',
+  'quest.stage7-shutter-key.itemDesc': 'A rusty key tied with a rubber band, a gacha capsule hanging off it as a keychain.',
+  'quest.stage7-shutter-key.giver': 'Stationery Shop Kid',
+  'quest.stage7-shutter-key.target': 'Stationery Shop Kid',
+  'quest.stage7-bus-pass.title': 'The Missed Academy Bus',
+  'quest.stage7-bus-pass.objective': 'Cross the big road, find the bus pass by the playground slide, and return it to the student headed for cram school.',
+  'quest.stage7-bus-pass.itemName': 'Academy Bus Pass',
+  'quest.stage7-bus-pass.itemDesc': 'A yellow card stamped "Academy Shuttle · Mon–Fri." Three holes punched.',
+  'quest.stage7-bus-pass.giver': 'Cram-School Student',
+  'quest.stage7-bus-pass.target': 'Cram-School Student',
 
   // ─── Investigation lines ───
   'dialogue.studentName': 'Zombified Student',

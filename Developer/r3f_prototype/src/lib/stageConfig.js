@@ -12,9 +12,10 @@ export const LOBBY_STAGE_IDS = VISIBLE_STAGE_IDS
 export function isStageVisible(stageId) {
   return VISIBLE_STAGE_IDS.includes(stageId)
 }
-// Rosari's room (record shelf + record panel) shows Part 1 trophies only: the shelf has exactly six slots.
-// Stage 7 (public 2026-12-01) is playable and recorded as usual; giving it a room trophy is a separate layout call.
-export const ROOM_RECORD_STAGE_IDS = Object.freeze(['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6'].filter(isStageVisible))
+// Rosari's room (record shelf + record panel) shows every released stage. 2026-12-01: the shelf grew to
+// seven slots so Stage 7 (village) has its own trophy; a new released stage needs a shelf slot first
+// (rosariBedroomMesh.js asserts the slots fit inside the shelf).
+export const ROOM_RECORD_STAGE_IDS = VISIBLE_STAGE_IDS
 
 export const STAGE_DURATION_SEC = 240
 export const BOSS_SPAWN_CENTER_SEC = 150
