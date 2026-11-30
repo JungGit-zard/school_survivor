@@ -12,7 +12,9 @@ import { uiBorders, uiPalette, uiShadows, uiType } from '../lib/uiStyle.js'
 //   불 색만으로 구분하지 않도록 문구(버스 n초 / 곧 온다 n초 / 통과 중!)와 도로 칩(▲ 위 도로 A / ▼ 아래 도로 B / ↕ 세로)을 함께 둔다.
 //   도로 A는 z −11(화면 위쪽), 도로 B는 z +5(탈출구 쪽 아래), 보스 B11 호출 버스는 로사리 x의 세로 길.
 // - 배너: 버스 예고(phase warning, 도로 2.0초·보스 1.5초) 동안 신호 줄 자리를 배너가 대신한다(스6 순서표 배너 방식).
-//   배너 안에도 신호등이 있어 노란불이 계속 보인다(배너는 문구 + 도로 두 줄). 마일스톤 토스트(top 58)가 떠 있으면 배너 대신 신호 줄만 둔다.
+//   배너 안에도 신호등이 있어 노란불이 계속 보인다(배너는 문구 + 도로 두 줄). 마일스톤 토스트(top 58)가 떠 있으면
+//   신호 줄·배너를 통째로 숨긴다(스6 순서표와 같다 — 줄이 토스트를 가린다). 토스트가 끝나면 바로 돌아오고, 예고가 아직 남았으면
+//   남은 예고 동안 배너로 돌아온다(배너는 예고 상태에서 바로 읽으므로 따로 줄 세우지 않는다). 경적 소리는 VillageBus.jsx 몫이라 그대로 난다.
 // - 자리: 스6 운동회 순서표와 같은 상단 가운데(안전 영역 + 30px), 폭 100% − 136px. 조이스틱(아래)·좌상단 가방·점수와 안 겹친다.
 //   pointer-events none(터치를 막지 않음). 외곽선 효과 없음, 실제 브랜드 표시 없음.
 // - phase !== 'playing'이거나 hidden이면 아무것도 그리지 않는다. 스테이지 7(busHazard가 있는 스테이지)만.
@@ -77,14 +79,14 @@ export default function Stage7BusSignal({ stageId, phase, gameKey, hidden = fals
     return () => window.clearInterval(timer)
   }, [active])
 
-  if (!active) return null
+  if (!active || deferBanner) return null
   const cfg = EXPANSION_STAGES[stageId]?.busHazard
   const signal = getStage7BusSignal({ live: villageBusLive, cfg, gameKey, nowMs: getRuntimeElapsedMs() })
   if (!signal) return null
   const lane = laneKey(signal)
   const laneLabel = t(`hud.stage7.bus.lane.${lane}`)
 
-  if (signal.banner && !deferBanner) {
+  if (signal.banner) {
     return (
       <>
         <style>{CSS}</style>

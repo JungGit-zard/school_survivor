@@ -147,6 +147,31 @@ describe('Stage 7 bus HUD', () => {
     expect(q('stage7-bus-banner').dataset.lane).toBe('B')
   })
 
+  it('hides the whole light strip and banner while a milestone toast shows, then comes back', () => {
+    act(() => useGameStore.setState({ currentStageId: 'stage7', phase: 'playing' }))
+    const clock = makeBusClock(useGameStore.getState().gameKey)
+    const toast = { atMs: 47_000, gold: 7, label: '마일스톤' }
+    // 녹색 구간: 토스트가 떠 있으면 신호 줄도 숨긴다(토스트 top 58을 가리지 않게).
+    renderAt('stage7', 40_000, clock)
+    expect(q('stage7-bus-signal')).not.toBeNull()
+    act(() => useGameStore.setState({ recentMilestone: toast }))
+    expect(q('stage7-bus-signal')).toBeNull()
+    expect(q('stage7-bus-banner')).toBeNull()
+    // 예고(48~50초) 중에도 토스트가 있으면 아무것도 그리지 않는다.
+    renderAt('stage7', 48_300, clock)
+    act(() => useGameStore.setState({ recentMilestone: toast }))
+    expect(q('stage7-bus-signal')).toBeNull()
+    expect(q('stage7-bus-banner')).toBeNull()
+    // 토스트가 끝나면 남은 예고 동안 배너가 바로 돌아온다.
+    renderAt('stage7', 49_000, clock)
+    act(() => useGameStore.setState({ recentMilestone: null }))
+    expect(q('stage7-bus-banner')).not.toBeNull()
+    expect(q('stage7-bus-light').dataset.light).toBe('yellow')
+    // 지나가는 중이면 빨간 신호 줄로 돌아온다.
+    renderAt('stage7', 51_000, clock)
+    expect(q('stage7-bus-signal').dataset.light).toBe('red')
+  })
+
   it('renders nothing outside Stage 7 or when not playing', () => {
     renderAt('stage6', 18_500)
     expect(q('stage7-bus-signal')).toBeNull()
