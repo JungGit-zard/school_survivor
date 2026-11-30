@@ -94,7 +94,7 @@ export const WAVE_STANDARD = Object.freeze({
     Object.freeze({ fodder: 'RDZ', specials: Object.freeze(['E108', 'E93', 'E110']) }), // W3 60–90초 도로 좀비 | 떡볶이 좀비(장판·포격), 그림자밟기 좀비(기습), 택배 상자 좀비(탱크)
     Object.freeze({ fodder: 'RDZ', specials: Object.freeze(['E109', 'E79', 'E85']) }), // W4 90–120초 도로 좀비 | 편의점 알바 좀비(기습), 학부모회장 좀비(원거리), 매점 아저씨 좀비(돌진)
     Object.freeze({ fodder: 'RDZ', specials: Object.freeze(['E107', 'E108', 'E111']) }), // W5 120–150초 도로 좀비 | 전동킥보드 좀비(돌진), 떡볶이 좀비(장판·포격), 전단지 알바 좀비(지원)
-    Object.freeze({ fodder: 'RDZ', specials: Object.freeze(['E56', 'E72']) }), // W6 150–180초 도로 좀비 | 보건실 좀비(지원), 교통지도 좀비(원거리)
+    Object.freeze({ fodder: 'RDZ', specials: Object.freeze(['E56', 'E72', 'E107']) }), // W6 150–180초 도로 좀비 | 보건실 좀비(지원), 교통지도 좀비(원거리), 전동킥보드 좀비(돌진) — 12-01 마릿수 보강
     Object.freeze({ fodder: 'RDZ', specials: Object.freeze(['E05', 'E110', 'E81']) }), // W7 180–210초 도로 좀비 | 돌진 좀비(돌진), 택배 상자 좀비(탱크), PC방 게이머 좀비(원거리)
     Object.freeze({ fodder: 'RDZ', specials: Object.freeze(['E108', 'E109', 'E04']) }), // W8 210–240초 도로 좀비 | 떡볶이 좀비(장판·포격), 편의점 알바 좀비(기습), 투척 좀비(원거리)
     Object.freeze({ fodder: 'E01', specials: Object.freeze(['E05', 'E06', 'E93']) }), // W9 240–270초 초록 좀비 | 돌진 좀비(돌진), 거대 좀비(탱크), 그림자밟기 좀비(기습)

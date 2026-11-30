@@ -239,8 +239,8 @@ describe('stage6 A8 보정 상수', () => {
     expect(S6.earlyRowStagger).toEqual({ beforeSec: 90, spreadSec: 2 })
     expect(getStageContactDamageMultiplier('stage6')).toBe(0.6)
     for (const id of ['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage8', 'stage9', 'stage10']) expect(getStageContactDamageMultiplier(id), id).toBe(1)
-    // stage7 학교 앞 마을(2026-11-29): 0.6에서 한 걸음 올린 0.7 + 같은 나눠 내기.
-    expect(getStageContactDamageMultiplier('stage7')).toBe(0.7)
+    // stage7 학교 앞 마을: 초안 0.7 → 2026-12-01 balanceqa 측정 뒤 0.8 + 같은 나눠 내기.
+    expect(getStageContactDamageMultiplier('stage7')).toBe(0.8)
     for (const id of ['stage8', 'stage9', 'stage10']) expect(EXPANSION_STAGES[id].earlyRowStagger).toBeUndefined()
   })
 })

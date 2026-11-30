@@ -116,28 +116,28 @@ describe('마을 좀비 번호·스탯(데이터)', () => {
   })
 })
 
-describe('스테이지 HP — absoluteHpOverrides(스7 RDZ 36), 나머지 스테이지 그대로', () => {
-  it('RDZ: 스7 36(보스 소환 포함), 스1 8, 스6 기존 배율 그대로', () => {
-    expect(EXPANSION_STAGES.stage7.absoluteHpOverrides).toEqual({ RDZ: 36 })
-    expect(stageHpOverride('RDZ', 'stage7')).toEqual({ hp: 36 })
+describe('스테이지 HP — absoluteHpOverrides(스7 RDZ 23), 나머지 스테이지 그대로', () => {
+  it('RDZ: 스7 23(보스 소환 포함), 스1 8, 스6 기존 배율 그대로', () => {
+    expect(EXPANSION_STAGES.stage7.absoluteHpOverrides).toEqual({ RDZ: 23 })
+    expect(stageHpOverride('RDZ', 'stage7')).toEqual({ hp: 23 })
     expect(stageHpOverride('RDZ', 'stage1')?.hp ?? ENEMY_STATS.RDZ.hp).toBe(8)
     expect(stageHpOverride('RDZ', 'stage6')).toEqual({ hp: Math.round(8 * EXPANSION_STAGES.stage6.existingEnemyHpMultiplier) })
     // 마을 좀비는 절대 HP(배율 없음), 기존 종은 스7 배율 2.986.
     for (const id of VILLAGE_TYPE_IDS) expect(stageHpOverride(id, 'stage7'), id).toBeUndefined()
     expect(stageHpOverride('E02', 'stage7')).toEqual({ hp: Math.round(70 * EXPANSION_STAGES.stage7.existingEnemyHpMultiplier) })
-    // 접촉 피해 배율 0.7은 데이터(Enemies.jsx가 풀 접촉 이벤트에 곱한다 — 스6과 같은 경로).
-    expect(getStageContactDamageMultiplier('stage7')).toBe(0.7)
+    // 접촉 피해 배율 0.8(2026-12-01, 초안 0.7)은 데이터(Enemies.jsx가 풀 접촉 이벤트에 곱한다 — 스6과 같은 경로).
+    expect(getStageContactDamageMultiplier('stage7')).toBe(0.8)
     expect(getStageContactDamageMultiplier('stage1')).toBe(1)
   })
 
-  it('B11 보충수업 소환(assembly_row) RDZ 6마리는 HP 36으로 나온다', () => {
+  it('B11 보충수업 소환(assembly_row) RDZ 6마리는 HP 23으로 나온다', () => {
     const saved = playerPos.clone(); playerPos.set(0, 0, 0)
     try {
       const cache = { id: 'stage7', bounds: getStageBounds('stage7'), obstacles: getStageObjectSightObstacles('stage7') }
       const summon = EXPANSION_BOSSES.B11.summon
       const batch = buildExpansionBurstBatch(cache, { type: summon.type, count: summon.count, formation: summon.formation }, { pooledActive: 0, specialActive: 0, pooledQueued: 0 })
       expect(batch.length).toBeGreaterThan(0)
-      for (const row of batch) expect(row.statOverride).toEqual({ hp: 36 })
+      for (const row of batch) expect(row.statOverride).toEqual({ hp: 23 })
     } finally { playerPos.copy(saved) }
   })
 
@@ -146,7 +146,7 @@ describe('스테이지 HP — absoluteHpOverrides(스7 RDZ 36), 나머지 스테
     expect(stageClassHpOf('stage1')).toBeUndefined()
     const composer = createStageRosterRotation('stage7')
     expect(composer.kind).toBe('wave')
-    expect(waveClassOf(composer, 'RDZ')).toBe('light') // 36 / 2.986 ≈ 12
+    expect(waveClassOf(composer, 'RDZ')).toBe('light') // 23 / 2.986 ≈ 8
     expect(waveClassOf(composer, 'E01')).toBe('light')
     expect(waveClassOf(composer, 'E107')).toBe('mid') // 60 / 2.986 ≈ 20
     expect(waveClassOf(composer, 'E109')).toBe('mid')

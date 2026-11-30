@@ -12,8 +12,8 @@ import { SANTA_EVENT_STAGE_IDS } from './santaEvent.js'
 import { isSlteraStage } from './slteraEvent.js'
 
 const S7 = EXPANSION_STAGES.stage7
-// 스테이지 7 실효 HP: 기존 종 = round(기본 × 1.2^6 = 2.986), RDZ = 절대 36(absoluteHpOverrides), 마을 신규 종 = 절대 HP(villageZombieContent.js).
-const S7_HP = { RDZ: 36, E02: 209, E04: 96, E05: 209, E06: 956, E07: 48, E72: 48, E79: 24, E81: 24, E85: 24, E93: 30, E56: 209,
+// 스테이지 7 실효 HP: 기존 종 = round(기본 × 1.2^6 = 2.986), RDZ = 절대 23(absoluteHpOverrides, 2026-12-01 36 → 23), 마을 신규 종 = 절대 HP(villageZombieContent.js).
+const S7_HP = { RDZ: 23, E02: 209, E04: 96, E05: 209, E06: 956, E07: 48, E72: 48, E79: 24, E81: 24, E85: 24, E93: 30, E56: 209,
   E107: 60, E108: 70, E109: 50, E110: 220, E111: 80 }
 const LADDER_TARGET = Math.round(3710 * 1.3 ** 6)
 const isBossRow = (type) => /^B\d/.test(type)
@@ -25,13 +25,13 @@ describe('stage7 학교 앞 마을 — 정체·경계·시간표', () => {
       id: 'stage7', order: 7, nameKo: '학교 앞 마을', themeKey: 'village', bossId: 'B11', chiefId: 'E112',
       durationSec: 240, bossSec: 150, portalSec: 210, matildaWarningSec: 205, matildaSec: 210, e04IntroSec: 6,
       mapHalfXUnits: 9.36, mapHalfXBlocks: 2.34, mapHalfZUnits: 16, mapHalfZBlocks: 4,
-      clearRecordKey: 'stage7Clears', bestRecordKey: 'stage7BestSurvivalSec', scoreStageBonus: 360, contactDamageMultiplier: 0.7,
+      clearRecordKey: 'stage7Clears', bestRecordKey: 'stage7BestSurvivalSec', scoreStageBonus: 360, contactDamageMultiplier: 0.8,
     })
     expect(S7.existingEnemyHpMultiplier).toBeCloseTo(1.2 ** 6, 9)
-    expect(S7.absoluteHpOverrides).toEqual({ RDZ: 36 })
+    expect(S7.absoluteHpOverrides).toEqual({ RDZ: 23 })
     expect(S7.milestones.map((m) => [m.sec, m.gold])).toEqual([[48, 7], [144, 9], [192, 13], [240, 24]])
     expect(S7.overtime).toMatchObject({ startSec: 240, intervalSec: 30 })
-    expect(getStageContactDamageMultiplier('stage7')).toBe(0.7)
+    expect(getStageContactDamageMultiplier('stage7')).toBe(0.8)
     expect(getE04IntroSec('stage7')).toBe(6)
     const config = getExpansionStageConfig('stage7')
     expect(config).toMatchObject({ title: '학교 앞 마을', bossType: 'B11', mapHalfX: 9.36, mapHalfZ: 16, portalAnchor: { x: 0, z: 12.5, fixed: true } })
@@ -54,17 +54,18 @@ describe('stage7 학교 앞 마을 — 정체·경계·시간표', () => {
 })
 
 describe('stage7 웨이브 — 밥줄 RDZ 70%, HP 사다리 한 칸', () => {
-  it('일반 적 203마리·HP 12,422, 보스 B11 150초 1행, 치프 E112 72초 1행, 런타임 버스트 = 작성 행 + 보너스 E08 2', () => {
+  it('일반 적 266마리(RDZ 194)·HP 12,716, 보스 B11 150초 1행, 치프 E112 72초 1행, 런타임 버스트 = 작성 행 + 보너스 E08 2', () => {
     const normal = normalEvents()
-    expect(normal.reduce((n, e) => n + e.count, 0)).toBe(203)
-    expect(normal.reduce((n, e) => n + e.count * S7_HP[e.type], 0)).toBe(12422)
+    expect(normal.reduce((n, e) => n + e.count, 0)).toBe(266)
+    expect(normal.filter((e) => e.type === 'RDZ').reduce((n, e) => n + e.count, 0)).toBe(194)
+    expect(normal.reduce((n, e) => n + e.count * S7_HP[e.type], 0)).toBe(12716)
     expect(S7.events.filter((e) => isBossRow(e.type))).toEqual([{ sec: 150, type: 'B11', count: 1 }])
     expect(S7.events.filter((e) => e.type === 'E112')).toEqual([{ sec: 72, type: 'E112', count: 1 }])
     expect(getBurstEventsForStage('stage7')).toHaveLength(S7.events.length)
     expect(S7.bonusEvents.map((e) => [e.sec, e.type])).toEqual([[90, 'E08'], [180, 'E08']])
   })
 
-  it('잡몹 총 HP(일반 + 보스 4,860 + 보스 소환 RDZ 6 × 36, 3~4회)가 사다리 17,907의 ±2% 안', () => {
+  it('잡몹 총 HP(일반 + 보스 4,860 + 보스 소환 RDZ 6 × 23, 3~4회)가 사다리 17,907의 ±2% 안', () => {
     expect(LADDER_TARGET).toBe(17907)
     const normal = normalEvents().reduce((n, e) => n + e.count * S7_HP[e.type], 0)
     for (const summons of [3, 4]) {
@@ -79,7 +80,7 @@ describe('stage7 웨이브 — 밥줄 RDZ 70%, HP 사다리 한 칸', () => {
     for (const [w, share] of shares.entries()) expect(share, `W${w + 1}`).toBeGreaterThanOrEqual(0.65 - 1e-9)
     for (const [w, share] of shares.entries()) expect(share, `W${w + 1}`).toBeLessThanOrEqual(0.75 + 1e-9)
     const hp = windows.map((evts) => evts.reduce((n, e) => n + e.count * S7_HP[e.type], 0))
-    expect(hp).toEqual([852, 890, 1658, 1752, 2076, 1419, 2486, 1289])
+    expect(hp).toEqual([869, 974, 1629, 1749, 2071, 1503, 2588, 1333])
     expect(hp[2] < hp[3] && hp[3] < hp[4]).toBe(true)
     expect(hp[5]).toBeGreaterThan(Math.max(hp[0], hp[1]))
   })
@@ -114,7 +115,7 @@ describe('stage7 웨이브 — 밥줄 RDZ 70%, HP 사다리 한 칸', () => {
 
   it('하굣길 행렬(assembly_row)과 가게 문 앞 기습(shop_doors)', () => {
     expect(S7.events.filter((e) => e.formation === 'assembly_row').map((e) => [e.sec, e.side, e.count]))
-      .toEqual([[5, 'top', 10], [64, 'top', 9], [64, 'bottom', 9], [192, 'gate', 8], [216, 'auto', 12]])
+      .toEqual([[5, 'top', 12], [64, 'top', 12], [64, 'bottom', 12], [192, 'gate', 10], [216, 'auto', 16]])
     expect(S7.events.filter((e) => e.formation === 'shop_doors').map((e) => [e.sec, e.type, e.count])).toEqual([[36, 'E109', 1], [96, 'E109', 2], [220, 'E109', 2]])
   })
 })

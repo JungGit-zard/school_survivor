@@ -525,8 +525,8 @@ const DATA = {
       "bestRecordKey": "stage7BestSurvivalSec",
       "nextStageId": "stage8",
       "spawnClock": "gameplayElapsedSec",
-      // 풀 좀비 접촉 피해 × 0.7(스6 A8 보정 0.6에서 한 걸음만 올림 — 기획 §4). 보스·마틸다·버스·탄은 그대로.
-      "contactDamageMultiplier": 0.7,
+      // 풀 좀비 접촉 피해 × 0.8(초안 0.7 → 2026-12-01 balanceqa 검증 0.8). 보스·마틸다·버스·탄은 그대로.
+      "contactDamageMultiplier": 0.8,
       "earlyRowStagger": {
         "beforeSec": 90,
         "spreadSec": 2
@@ -534,10 +534,11 @@ const DATA = {
       "stageHpMultiplier": 1,
       "newEnemyHpMode": "absolute",
       "existingEnemyHpMultiplier": 2.9859839999999993,
-      // 밥줄 RDZ는 스테이지 7에서 절대 HP 36 = 스6 밥줄 E19 절대 30 × 1.2(사다리 한 칸). 속도·접촉 피해·XP는 E01 그대로(빨라지지 않는다).
+      // 밥줄 RDZ는 스테이지 7에서 절대 HP 23(초안 36 = 스6 밥줄 E19 30 × 1.2). 속도·접촉 피해·XP는 E01 그대로(빨라지지 않는다).
+      //   2026-12-01 balanceqa 측정(S7이 S6보다 쉬움 — 판이 26% 넓은데 마릿수가 같아 덜 붐빔) 뒤 levelmini: 36 → 23, 대신 마릿수를 늘렸다(아래 events).
       // 보스 소환(보충수업 출석 체크) RDZ도 같은 값. 이 표에 있는 종만 기존 종 배율 대신 이 값을 쓴다.
       "absoluteHpOverrides": {
-        "RDZ": 36
+        "RDZ": 23
       },
       "milestones": [
         {
@@ -561,79 +562,89 @@ const DATA = {
           "label": "마을 탈출 보너스"
         }
       ],
-      // 30초 웨이브 W1~W8(웨이브 표준 lib/waveStandard.js stage7, 밥줄 RDZ ≈ 72%). 일반 적 203마리·HP 12,422(치프 E112 제외).
-      // 사다리 목표 3,710 × 1.3^6 = 17,907: 보스 B11 4,860 + 소환 RDZ 6 × 36 × 3~4회 → 17,930(+0.13%) · 18,146(+1.33%), 둘 다 ±2% 안.
-      // 30초 창 HP [852, 890, 1658, 1752, 2076, 1419, 2486, 1289] — 60~150초 오르막, 보스 창이 오프닝보다 붐빈다.
+      // 30초 웨이브 W1~W8(웨이브 표준 lib/waveStandard.js stage7). 일반 적 266마리(RDZ 194)·HP 12,716(치프 E112 제외).
+      // 2026-12-01 마릿수 보강(balanceqa: 판이 S6보다 26% 넓은데 마릿수가 같아 S7이 S6보다 쉬웠다 — 붐빔이 난이도를 정한다): 203 → 266마리(RDZ 147 → 194 = balanceqa 안 ×1.3과 같은 수).
+      //   늘린 몸을 RDZ에만 몰면 밥줄 몫이 77~80%로 웨이브 표준(65~75%)을 넘어서, RDZ +47 · 마을 특수 E107~E111 +15
+      //   (E107 +9 · E108 +3 · E109 +1 · E110 +1 · E111 +1 — 서서 기다리는 E109보다 쫓아오는 E107 위주) · E81 +1로 나눴다.
+      //   창별 밥줄 몫 W1~W8 = 73.1 · 72.7 · 73.0 · 72.5 · 73.5 · 72.7 · 73.3 · 72.7%(전체 72.9%). W6에 E107(돌진)을 특수로 더했다(waveStandard).
+      //   총 HP는 사다리에 묶여 있으므로 늘어난 마릿수만큼 RDZ HP를 36 → 23으로 낮췄다(사다리 ±2% 상한 — 24면 소환 4회 +2.4%로 넘는다).
+      //   더 늘리고 HP를 더 낮춘 안(RDZ 204 · HP 22)은 오히려 쉬워졌다 — 빨리 죽는 몸이 경험치를 빨리 줘 150초 레벨이 오른다.
+      // 사다리 목표 3,710 × 1.3^6 = 17,907: 보스 B11 4,860 + 소환 RDZ 6 × 23 × 3~4회 → 17,990(+0.46%) · 18,128(+1.23%), 둘 다 ±2% 안.
+      // 30초 창 HP [869, 974, 1629, 1749, 2071, 1503, 2588, 1333] — 60~150초 오르막, 보스 창이 오프닝보다 붐빈다.
       // 'row' = 하굣길 행렬(assembly_row 재사용), 'shop_doors' = 가게 문 앞 기습 앵커(layout.ambushAnchorsUnits).
       // 버스는 이벤트가 아니라 아래 busHazard(20초부터 30초마다 A·B 번갈아)가 낸다.
       "events": [
-        { "sec": 5, "type": "RDZ", "count": 10, "formation": "assembly_row", "side": "top" },
+        { "sec": 5, "type": "RDZ", "count": 12, "formation": "assembly_row", "side": "top" },
         { "sec": 6, "type": "E04", "count": 1 },
         { "sec": 10, "type": "E72", "count": 1 },
-        { "sec": 14, "type": "RDZ", "count": 2 },
-        { "sec": 16, "type": "E107", "count": 1 },
+        { "sec": 14, "type": "RDZ", "count": 3 },
+        { "sec": 16, "type": "E107", "count": 2 },
         { "sec": 20, "type": "E72", "count": 1 },
-        { "sec": 24, "type": "RDZ", "count": 3 },
-        { "sec": 26, "type": "E107", "count": 1 },
-        { "sec": 32, "type": "RDZ", "count": 6 },
+        { "sec": 24, "type": "RDZ", "count": 4 },
+        { "sec": 26, "type": "E107", "count": 2 },
+        { "sec": 32, "type": "RDZ", "count": 8 },
         { "sec": 36, "type": "E109", "count": 1, "formation": "shop_doors" },
-        { "sec": 40, "type": "E107", "count": 1 },
+        { "sec": 40, "type": "E107", "count": 2 },
         { "sec": 40, "type": "E81", "count": 1 },
-        { "sec": 44, "type": "RDZ", "count": 6 },
-        { "sec": 48, "type": "E107", "count": 1 },
-        { "sec": 52, "type": "RDZ", "count": 6 },
+        { "sec": 44, "type": "RDZ", "count": 8 },
+        { "sec": 48, "type": "E107", "count": 2 },
+        { "sec": 52, "type": "RDZ", "count": 8 },
         { "sec": 56, "type": "E81", "count": 2 },
+        { "sec": 58, "type": "E107", "count": 1 },
         { "sec": 62, "type": "E02", "count": 1 },
-        { "sec": 64, "type": "RDZ", "count": 9, "formation": "assembly_row", "side": "top" },
-        { "sec": 64, "type": "RDZ", "count": 9, "formation": "assembly_row", "side": "bottom" },
+        { "sec": 64, "type": "RDZ", "count": 12, "formation": "assembly_row", "side": "top" },
+        { "sec": 64, "type": "RDZ", "count": 12, "formation": "assembly_row", "side": "bottom" },
         { "sec": 68, "type": "E108", "count": 1 },
         { "sec": 72, "type": "E112", "count": 1 },
         { "sec": 76, "type": "E93", "count": 3 },
         { "sec": 80, "type": "E110", "count": 1 },
         { "sec": 82, "type": "E02", "count": 1 },
         { "sec": 84, "type": "E108", "count": 1 },
-        { "sec": 86, "type": "RDZ", "count": 2 },
-        { "sec": 88, "type": "E108", "count": 1 },
-        { "sec": 92, "type": "RDZ", "count": 6 },
+        { "sec": 86, "type": "RDZ", "count": 3 },
+        { "sec": 88, "type": "E108", "count": 2 },
+        { "sec": 92, "type": "RDZ", "count": 9 },
         { "sec": 96, "type": "E109", "count": 2, "formation": "shop_doors" },
         { "sec": 100, "type": "E79", "count": 1 },
         { "sec": 104, "type": "E85", "count": 2 },
-        { "sec": 104, "type": "RDZ", "count": 6 },
+        { "sec": 104, "type": "RDZ", "count": 9 },
+        { "sec": 108, "type": "E109", "count": 1 },
         { "sec": 110, "type": "E02", "count": 3 },
-        { "sec": 110, "type": "RDZ", "count": 3 },
+        { "sec": 110, "type": "RDZ", "count": 4 },
         { "sec": 114, "type": "E79", "count": 1 },
-        { "sec": 116, "type": "RDZ", "count": 5 },
+        { "sec": 116, "type": "RDZ", "count": 7 },
         { "sec": 118, "type": "E05", "count": 1 },
-        { "sec": 122, "type": "RDZ", "count": 6 },
-        { "sec": 124, "type": "E111", "count": 1 },
+        { "sec": 122, "type": "RDZ", "count": 8 },
+        { "sec": 124, "type": "E111", "count": 2 },
         { "sec": 126, "type": "E107", "count": 2 },
-        { "sec": 132, "type": "RDZ", "count": 8 },
+        { "sec": 132, "type": "RDZ", "count": 9 },
         { "sec": 134, "type": "E108", "count": 2 },
-        { "sec": 140, "type": "E107", "count": 1 },
+        { "sec": 140, "type": "E107", "count": 2 },
         { "sec": 144, "type": "E06", "count": 1 },
-        { "sec": 146, "type": "RDZ", "count": 6 },
+        { "sec": 146, "type": "RDZ", "count": 8 },
         { "sec": 150, "type": "B11", "count": 1 },
-        { "sec": 150, "type": "RDZ", "count": 6 },
+        { "sec": 150, "type": "RDZ", "count": 8 },
         { "sec": 154, "type": "E56", "count": 1 },
+        { "sec": 156, "type": "E107", "count": 1 },
         { "sec": 158, "type": "E72", "count": 1 },
-        { "sec": 164, "type": "RDZ", "count": 6 },
+        { "sec": 164, "type": "RDZ", "count": 8 },
         { "sec": 166, "type": "E72", "count": 1 },
         { "sec": 168, "type": "E56", "count": 1 },
         { "sec": 170, "type": "E56", "count": 1 },
         { "sec": 172, "type": "E72", "count": 1 },
-        { "sec": 176, "type": "RDZ", "count": 6 },
+        { "sec": 174, "type": "E107", "count": 2 },
+        { "sec": 176, "type": "RDZ", "count": 8 },
         { "sec": 184, "type": "E06", "count": 1 },
-        { "sec": 186, "type": "RDZ", "count": 6 },
-        { "sec": 188, "type": "E110", "count": 2 },
-        { "sec": 192, "type": "RDZ", "count": 8, "formation": "assembly_row", "side": "gate" },
-        { "sec": 196, "type": "E81", "count": 1 },
+        { "sec": 186, "type": "RDZ", "count": 7 },
+        { "sec": 188, "type": "E110", "count": 3 },
+        { "sec": 192, "type": "RDZ", "count": 10, "formation": "assembly_row", "side": "gate" },
+        { "sec": 196, "type": "E81", "count": 2 },
         { "sec": 200, "type": "E05", "count": 2 },
-        { "sec": 204, "type": "RDZ", "count": 4 },
-        { "sec": 212, "type": "E108", "count": 2 },
-        { "sec": 216, "type": "RDZ", "count": 12, "formation": "assembly_row", "side": "auto" },
+        { "sec": 204, "type": "RDZ", "count": 5 },
+        { "sec": 212, "type": "E108", "count": 4 },
+        { "sec": 216, "type": "RDZ", "count": 16, "formation": "assembly_row", "side": "auto" },
         { "sec": 220, "type": "E109", "count": 2, "formation": "shop_doors" },
         { "sec": 224, "type": "E04", "count": 2 },
-        { "sec": 228, "type": "RDZ", "count": 6 },
+        { "sec": 228, "type": "RDZ", "count": 8 },
         { "sec": 232, "type": "E05", "count": 1 }
       ],
       "bonusEvents": [
