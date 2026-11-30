@@ -19,9 +19,9 @@ const claimedOf = (ids) => Object.fromEntries(ids.map((id) => [id, { claimedAt: 
 const progressWith = ({ counters = {}, claimed = [] } = {}) => reconcileMissionProgress(createMissionProgressState({ counters, claimed: claimedOf(claimed) }))
 
 describe('mission chain', () => {
-  it('keeps the catalog version and every chain id inside the 32-mission catalog', () => {
+  it('keeps the catalog version and every chain id inside the 33-mission catalog', () => {
     expect(MISSION_CATALOG_VERSION).toBe('missions_2026_08_15_v1')
-    expect(MISSION_CATALOG).toHaveLength(32)
+    expect(MISSION_CATALOG).toHaveLength(33)
     const ids = [...MISSION_CHAIN_START_IDS, ...Object.keys(MISSION_CHAIN_UNLOCKS), ...Object.values(MISSION_CHAIN_UNLOCKS).flat()]
     for (const id of ids) expect(MISSION_BY_ID[id], id).toBeTruthy()
   })
@@ -52,7 +52,7 @@ describe('mission chain', () => {
     expect(isMissionVisible(progress, 'stage3_escape')).toBe(false)
   })
 
-  it('reaches all 32 missions by claiming along the chain', () => {
+  it('reaches all 33 missions by claiming along the chain', () => {
     const claimed = new Set()
     let visible = new Set(getVisibleMissionIds(progressWith()))
     for (let guard = 0; guard < 40; guard += 1) {
@@ -61,8 +61,8 @@ describe('mission chain', () => {
       claimed.add(next)
       visible = new Set(getVisibleMissionIds(progressWith({ claimed: [...claimed] })))
     }
-    expect(visible.size).toBe(32)
-    expect(claimed.size).toBe(32)
+    expect(visible.size).toBe(33)
+    expect(claimed.size).toBe(33)
   })
 
   it('chains stage4_escape -> stage5_escape -> stage6_escape', () => {
@@ -73,6 +73,14 @@ describe('mission chain', () => {
     expect(isMissionVisible(after4, 'stage5_escape')).toBe(true)
     expect(isMissionVisible(after4, 'stage6_escape')).toBe(false)
     expect(isMissionVisible(progressWith({ claimed: ['stage3_escape', 'stage4_escape', 'stage5_escape'] }), 'stage6_escape')).toBe(true)
+  })
+
+  // 2026-12-01 Terry "추가해": Stage 7 클리어 미션은 stage6_escape를 받으면 저절로 나타난다(고르기·고정 없음).
+  it('chains stage6_escape -> stage7_escape', () => {
+    expect(MISSION_CHAIN_PREREQUISITES.stage7_escape).toEqual(['stage6_escape'])
+    const after5 = progressWith({ claimed: ['stage3_escape', 'stage4_escape', 'stage5_escape'] })
+    expect(isMissionVisible(after5, 'stage7_escape')).toBe(false)
+    expect(isMissionVisible(progressWith({ claimed: ['stage3_escape', 'stage4_escape', 'stage5_escape', 'stage6_escape'] }), 'stage7_escape')).toBe(true)
   })
 
   it('counts only visible completed-unclaimed missions for the lobby badge', () => {

@@ -1474,6 +1474,8 @@ export default {
   'mission.stage5_escape.objective': 'ステージ5を1回クリアする',
   'mission.stage6_escape.title': 'ステージ6クリア',
   'mission.stage6_escape.objective': 'ステージ6を1回クリアする',
+  'mission.stage7_escape.title': 'ステージ7クリア',
+  'mission.stage7_escape.objective': 'ステージ7を1回クリアする',
   'mission.school_bag_pushback.title': '定規で押し返せ',
   'mission.school_bag_pushback.objective': '30cm定規でとどめを10回刺す',
   'mission.tumbler_orbit.title': 'タンブラーの軌道をマスター',
