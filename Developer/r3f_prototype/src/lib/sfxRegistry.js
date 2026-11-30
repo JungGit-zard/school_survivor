@@ -108,6 +108,7 @@ export const SOUND_MAP = {
   // B10 교감 좀비 패턴 3종(lib/stage5ViceBoss.js B10_SFX)과 B03 셔틀런 착지 '쿵'.
   // 전부 scripts/generate_sfx.mjs 자체 합성.
   b10StampSlam:       '/sfx/enemies/b10StampSlam.ogg',    // 결재 도장 active 진입
+  b11BusCall:         '/sfx/enemies/b11BusCall.ogg',      // B11 학원 원장 로비 쇼타임 '차량 호출!' 손종 + '빵빵' 0.75s
   b10LedgerSwing:     '/sfx/enemies/b10LedgerSwing.ogg',  // 출석부 휘두르기 active 진입
   b10MeetingBell:     '/sfx/enemies/b10MeetingBell.ogg',  // 교무회의 소집 정지 시작
   b03ShuttleStomp:    '/sfx/enemies/b03ShuttleStomp.ogg', // 셔틀런 홉 착지마다 1회
@@ -192,6 +193,10 @@ export const SOUND_MAP = {
   // ── 크리스마스 썰매 산타(XSL) 등장 방울 (2026-11-29 Terry "차임벨 소리") ────────────
   // 썰매가 스폰될 때 1회(components/Enemies.jsx). scripts/generate_sfx.mjs 자체 합성, 실존 캐럴 선율 없음.
   santaSleighBells:      '/sfx/events/santaSleighBells.ogg',      // 썰매 방울 흔들기 '찰랑찰랑' 1.2s
+
+  // ── Stage 7 노란 학원 버스(H07) (2026-12-01 soundmini). 배정 정본 lib/stage7BusSfx.js, 자체 합성 ──
+  stage7BusHorn:         '/sfx/events/stage7BusHorn.ogg',         // 예고 경적 '빠앙- 빠아아앙' 1.1s
+  stage7BusPass:         '/sfx/events/stage7BusPass.ogg',         // 엔진 통과 '부르르릉-쉭-' 도플러 3.2s
 }
 
 export const DEFAULT_SFX_TUNING = {
@@ -223,6 +228,7 @@ export const PROTECTED_DANGER_SFX = Object.freeze([
   'zombieGiantThud',
   // 보스 패턴 신호는 회피 정보라 전투 캡으로 버리지 않는다(2026-11-08).
   'b10StampSlam',
+  'b11BusCall',
   'b10LedgerSwing',
   'b10MeetingBell',
   'b03ShuttleStomp',
@@ -388,6 +394,7 @@ export const POLYPHONY_COOLDOWN = Object.freeze({
   stage5CallChime:       1600,
   stage5CallStart:       400,
   b10StampSlam:          350,
+  b11BusCall:            700,
   b10LedgerSwing:        300,
   b10MeetingBell:        500,
   stage6MicFeedback:     500,
@@ -444,6 +451,9 @@ export const POLYPHONY_COOLDOWN = Object.freeze({
   gagChomp:         200,
   // 썰매 방울 1.2s. 썰매가 짧은 간격으로 연달아 스폰돼도 2초에 한 번만 울린다(같은 방울이 겹쳐 쌓이지 않게).
   santaSleighBells: 2000,
+  // 버스 예고·통과는 길게 잡아도 최소 1.5초 간격(보스 세로 예고)이다 — 같은 버스의 중복 emit만 접는다.
+  stage7BusHorn:    1000,
+  stage7BusPass:    1200,
 })
 
 const AUTH_OVERLAY_ALLOWED_SFX = new Set([

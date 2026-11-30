@@ -3,17 +3,20 @@ import { getTrackStageNumbers, MUSIC_ROOM_TRACKS } from './musicRoom.js'
 import { TITLE_BGM_URL } from './titleBgm.js'
 import { STAGE_CONFIGS } from './stageConfig.js'
 import { LOBBY_BGM_URL } from '../components/LobbyBgm.jsx'
-import { getStageBgmUrl, STAGE1_BGM_URL, STAGE2_BGM_URL } from '../components/Stage1Bgm.jsx'
+import { getStageBgmUrl, STAGE1_BGM_URL, STAGE2_BGM_URL, STAGE5_BGM_URL, STAGE6_BGM_URL, STAGE7_BGM_URL } from '../components/Stage1Bgm.jsx'
 
 describe('MUSIC_ROOM_TRACKS', () => {
-  it('lists the four songs the game plays, in game order, with the screens\' own URLs', () => {
+  it('lists the seven songs the game plays, in game order, with the screens\' own URLs', () => {
     expect(MUSIC_ROOM_TRACKS).toEqual([
       { id: 'opening', url: TITLE_BGM_URL },
       { id: 'lobby', url: LOBBY_BGM_URL },
       { id: 'stageOdd', url: STAGE1_BGM_URL },
       { id: 'stageEven', url: STAGE2_BGM_URL },
+      { id: 'stage5', url: STAGE5_BGM_URL },
+      { id: 'stage6', url: STAGE6_BGM_URL },
+      { id: 'stage7', url: STAGE7_BGM_URL },
     ])
-    expect(new Set(MUSIC_ROOM_TRACKS.map((track) => track.url)).size).toBe(4)
+    expect(new Set(MUSIC_ROOM_TRACKS.map((track) => track.url)).size).toBe(7)
   })
 
   it('is frozen, entries included', () => {
@@ -41,7 +44,9 @@ describe('getTrackStageNumbers', () => {
   })
 
   it('sorts ascending and skips duplicates and ids that are not stages', () => {
-    expect(getTrackStageNumbers('stageOdd', ['stage9', 'stage1', 'stage5', 'stage1', 'bonus', null])).toEqual([1, 5, 9])
+    // stage5는 전용곡(candy_boy)이라 홀수 공용곡 목록에 없다.
+    expect(getTrackStageNumbers('stageOdd', ['stage9', 'stage1', 'stage5', 'stage1', 'bonus', null])).toEqual([1, 9])
+    expect(getTrackStageNumbers('stage5', ['stage9', 'stage5', 'stage5'])).toEqual([5])
     expect(getTrackStageNumbers('stageEven', ['stage10', 'stage2', 'stage4'])).toEqual([2, 4, 10])
   })
 
@@ -54,9 +59,9 @@ describe('getTrackStageNumbers', () => {
 
   it('puts every configured stage under exactly one stage song', () => {
     const ids = Object.keys(STAGE_CONFIGS)
-    const odd = getTrackStageNumbers('stageOdd', ids)
-    const even = getTrackStageNumbers('stageEven', ids)
-    expect(odd.length + even.length).toBe(ids.length)
-    expect(odd.filter((n) => even.includes(n))).toEqual([])
+    const all = MUSIC_ROOM_TRACKS.flatMap((track) => getTrackStageNumbers(track.id, ids))
+    expect(all).toHaveLength(ids.length)
+    expect(new Set(all).size).toBe(ids.length)
+    expect(getTrackStageNumbers('stage7', ids)).toEqual([7])
   })
 })

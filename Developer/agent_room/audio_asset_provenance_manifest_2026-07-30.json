@@ -2818,6 +2818,81 @@
       "source": "scripts/generate_sfx.mjs (procedural WAV synthesis, recipe 'events/santaSleighBells'; OGG libvorbis q2 / MP3 64k 44.1kHz mono via --encode with @ffmpeg-installer/ffmpeg)",
       "notes": "2026-11-29 soundmini. Christmas sleigh santa (XSL) spawn chime. 6 jingle-bell shakes 0.15s apart, 5-7 small inharmonic bells (2.1-3.6kHz, partials 1/1.49/2.32/3.1) per shake with 4-9kHz rattle noise, decaying, soft-limited, 1.2s. No carol melody. Project procedural SFX; no external samples.",
       "licenseEvidence": "project-generated-procedural"
+    },
+    {
+      "logicalId": "stage7BusHorn",
+      "category": "events",
+      "paths": [
+        {
+          "path": "Developer/r3f_prototype/public/sfx/events/stage7BusHorn.ogg",
+          "bytes": 10894,
+          "sha256": "83316a5b1dbd382b3419e6810d0357ff8eeb6c19e73834f163196f4872f7898e"
+        },
+        {
+          "path": "Developer/r3f_prototype/public/sfx/events/stage7BusHorn.mp3",
+          "bytes": 9239,
+          "sha256": "01eaea1bf0a6e4f4280647b1f4d93cd17a5ad92acff1022efd2341ae58b2c0c1"
+        }
+      ],
+      "provenanceType": "generated",
+      "source": "scripts/generate_sfx.mjs (procedural WAV synthesis, recipe 'events/stage7BusHorn'; OGG libvorbis q2 / MP3 64k 44.1kHz mono via --encode with @ffmpeg-installer/ffmpeg)",
+      "notes": "2026-12-01 soundmini. Stage 7 yellow academy bus (H07) warning horn, played when the road/boss-lane warning starts. Two honks (0.26s + 0.7s) of a two-tone electric horn 277/349Hz (saw+square), 31Hz diaphragm buzz, soft-limited, 1.08s. No vehicle recordings; project procedural SFX.",
+      "licenseEvidence": "project-generated-procedural"
+    },
+    {
+      "logicalId": "stage7BusPass",
+      "category": "events",
+      "paths": [
+        {
+          "path": "Developer/r3f_prototype/public/sfx/events/stage7BusPass.ogg",
+          "bytes": 28213,
+          "sha256": "e6c05bd46173516b5f32bed2fc4698511c26391f169bb87bab4d97087dda470e"
+        },
+        {
+          "path": "Developer/r3f_prototype/public/sfx/events/stage7BusPass.mp3",
+          "bytes": 26166,
+          "sha256": "af6a6991650bc90922bff9a3325ba525eaca74806f3c87bcdd90ff511403776f"
+        }
+      ],
+      "provenanceType": "generated",
+      "source": "scripts/generate_sfx.mjs (procedural WAV synthesis, recipe 'events/stage7BusPass'; OGG libvorbis q2 / MP3 64k 44.1kHz mono via --encode with @ffmpeg-installer/ffmpeg)",
+      "notes": "2026-12-01 soundmini. Stage 7 bus engine pass-by, played when the bus starts driving. 62Hz diesel engine voice with 31Hz firing AM + 124Hz growl band + road noise, swelling to the centre at 1.55s with a ~7% Doppler drop and a centre whoosh, 3.2s. Runtime rate aligns the centre with mid-pass (src/lib/stage7BusSfx.js). No vehicle recordings; project procedural SFX.",
+      "licenseEvidence": "project-generated-procedural"
+    },
+    {
+      "logicalId": "b11BusCall",
+      "category": "enemies",
+      "paths": [
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b11BusCall.ogg",
+          "bytes": 7556,
+          "sha256": "66a4625017d31e4713bb2d17458b98379228191626520ec60c965d6691cc244a"
+        },
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b11BusCall.mp3",
+          "bytes": 6522,
+          "sha256": "c7c1aad7c177512d28c403db634420a50df6b8573246c4d2a4fa5fbfb1804431"
+        }
+      ],
+      "provenanceType": "generated",
+      "source": "scripts/generate_sfx.mjs (procedural WAV synthesis, recipe 'enemies/b11BusCall'; OGG libvorbis q2 / MP3 64k 44.1kHz mono via --encode with @ffmpeg-installer/ffmpeg)",
+      "notes": "2026-12-01 soundmini. B11 academy director lobby showtime \"vehicle call\" cue (own cue, like B10 b10StampSlam). Three handbell rings (1.32kHz inharmonic partials) then two short high toots 415/523Hz, 0.75s. Project procedural SFX; no external samples.",
+      "licenseEvidence": "project-generated-procedural"
+    },
+    {
+      "logicalId": "stage7Bgm",
+      "category": "bgm",
+      "paths": [
+        {
+          "path": "Developer/r3f_prototype/public/music/stage7_village.mp3",
+          "bytes": 1108545,
+          "sha256": "0501694a8bf607a773116c746d365343802ed9e6484ab4985dc95b895ee21d11"
+        }
+      ],
+      "provenanceType": "generated",
+      "source": "scripts/generate_stage7_bgm.mjs (procedural stereo synthesis of an original score written in the script: chords, bass, melodies, drums; seeded noise, byte-reproducible; MP3 libmp3lame 96kbps stereo 44.1kHz via @ffmpeg-installer/ffmpeg)",
+      "notes": "2026-12-01 soundmini. Stage 7 \"Village by the School\" stage BGM, served same-origin from public/music/ (not the R2 music CDN, no upload made). Original composition: 104 BPM, C major with A-minor B section, 40 bars = 92.31s seamless loop (tail folded into the head), polyBLEP pulse/saw leads, bell arps, shaker/hat/kick/snare, ping-pong delay and Schroeder reverb. -16.4 LUFS / peak -4.6dBFS to sit with the other stage songs (~-16 LUFS). No samples, no existing song quoted, no horn/brass timbres so it never masks the bus warning horn.",
+      "licenseEvidence": "project-generated-procedural"
     }
   ]
 }

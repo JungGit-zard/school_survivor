@@ -27,6 +27,7 @@ import {
   STAGE2_BGM_URL,
   STAGE5_BGM_URL,
   STAGE6_BGM_URL,
+  STAGE7_BGM_URL,
 } from '../components/Stage1Bgm.jsx'
 
 // 방에서 라디오가 꺼져 있을 때 들리는 곡.
@@ -40,6 +41,7 @@ const NAMED_TRACK_IDS = new Map([
   [STAGE2_BGM_URL, 'stageEven'],
   [STAGE5_BGM_URL, 'stage5'],
   [STAGE6_BGM_URL, 'stage6'],
+  [STAGE7_BGM_URL, 'stage7'],
 ])
 
 function fallbackId(url) {

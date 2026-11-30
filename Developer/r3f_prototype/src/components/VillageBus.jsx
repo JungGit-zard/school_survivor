@@ -3,7 +3,7 @@
 // - 보스 B11 '학원 차량 호출': 보스가 살아 있으면 로사리 x에 세로 길(폭 3u) 1.5초 예고 뒤 위 → 아래로 지나간다.
 // - 좀비: 처음 닿은 좀비 피해 60 + 밀려남('치여 날아가 펑' 사망 연출), 한 번에 8마리까지만 피해 — 그 뒤는 밀기만. 보스 20.
 // - 로사리: 지나갈 때마다 1회 최대 HP 12% + 밀려남. 마틸다는 건드리지 않는다(B01 — 스테이지 7 보스는 B11이라 B01은 마틸다뿐).
-// 소리는 임시로 기존 큐를 빌린다(예고 stage5CallStart 삑, 진입 slteraEngine, 치기 slteraCrash) — soundmini가 버스 경적·엔진으로 바꾼다.
+// 소리(2026-12-01 soundmini): 예고 = 버스 경적 stage7BusHorn, 주행 = 엔진 통과음 stage7BusPass(배정 정본 lib/stage7BusSfx.js), 치기 = slteraCrash.
 // 매 프레임 할당 없음: 상태·스크래치·임팩트 객체를 ref로 재사용한다.
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
@@ -12,6 +12,7 @@ import { useGameStore } from '../store/useGameStore.js'
 import { enemyPool, enemySimulationRuntime, playerPos } from '../lib/refs.js'
 import { getRuntimeElapsedMs } from '../lib/gameRuntimeTime.js'
 import { emitSfx } from '../lib/sfxEvents.js'
+import { getStage7BusHornCue, getStage7BusPassCue } from '../lib/stage7BusSfx.js'
 import { createWeaponTargetScratch, resolveWeaponTarget, scanOrientedBoxEnemiesInto } from '../lib/weaponTargeting.js'
 import { applyEnemyHit, isPointInOrientedBox2D } from '../lib/weaponCollision.js'
 import { isBossType } from '../lib/burstEvents.js'
@@ -81,8 +82,8 @@ export default function VillageBus({ stageId, gameKey }) {
     const bossAlive = (live.bossAliveCount ?? 0) > 0 && live.currentStageId === stageId
     const ev = stepVillageBus(bus, cfg, { nowMs, bounds: st.bounds, playerX: playerPos.x, bossAlive }, st.events)
     publishVillageBusLive(bus, cfg, gameKey)
-    if (ev.warningStarted) { try { emitSfx({ id: 'stage5CallStart', volume: 0.7, rate: 0.85 }) } catch { /* 오디오는 선택 사항 */ } }
-    if (ev.driveStarted) { try { emitSfx({ id: 'slteraEngine', volume: 0.55, rate: 0.7 }) } catch { /* 오디오는 선택 사항 */ } }
+    if (ev.warningStarted) { try { emitSfx(getStage7BusHornCue()) } catch { /* 오디오는 선택 사항 */ } }
+    if (ev.driveStarted) { try { emitSfx(getStage7BusPassCue(bus.durationMs)) } catch { /* 오디오는 선택 사항 */ } }
 
     // 예고 빗금: 예고 중 + 주행 중(지나가는 동안에도 길은 위험하다). 깜빡임으로 박자를 보인다.
     const warn = warnRef.current

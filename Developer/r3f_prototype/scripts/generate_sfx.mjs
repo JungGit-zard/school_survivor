@@ -1212,6 +1212,83 @@ const sounds = {
     // 방울은 순간 피크만 크고 평균이 낮다(-25dBFS). louden() 소프트 리미터로 피크만 눌러 평균을 다른 이벤트음 쪽으로 올린다.
     return peakTo(louden(peakTo(trimTo(mix(...layers), 1.2), 1), 2.6, 0.7), 0.62)
   })(),
+
+  // ── Stage 7 노란 학원 버스(H07) + B11 학원 원장 (2026-12-01 Terry "다 만들어", soundmini) ─────────
+  // 전부 자체 합성. 실제 차량 녹음·기존 게임 음원 복제 없음. 재생 배선 정본: src/lib/stage7BusSfx.js.
+  // 예고 경적 1.1s — 큰 차 전기 경적(두 음 277/349Hz 장3도, 톱니+사각)을 '빠앙- 빠아아앙' 두 번.
+  // 진동판 버즈(31Hz AM)와 소프트 리미터로 나팔처럼 찢어지는 맛을 준다. 피해가 있는 예고라 또렷하게.
+  'events/stage7BusHorn': () => (() => {
+    const honk = (dur, swell) => {
+      const n = Math.floor(SR * dur)
+      const out = new Float32Array(n)
+      const ph = [0, 0]
+      for (let i = 0; i < n; i++) {
+        const t = i / SR
+        const scoop = 1 - 0.035 * Math.exp(-t / 0.03) // 누르는 순간 음이 살짝 올라붙는다
+        let s = 0
+        ;[277, 349].forEach((f, k) => {
+          ph[k] += (f * scoop) / SR
+          const p = ph[k] % 1
+          s += 0.6 * (2 * p - 1) + 0.4 * (p < 0.5 ? 1 : -1)
+        })
+        const buzz = 1 - 0.18 * (0.5 + 0.5 * Math.sin(PI2 * 31 * t))
+        const atk = Math.min(1, t / 0.012)
+        const rel = Math.min(1, (dur - t) / 0.04)
+        const sw = swell ? 0.85 + 0.15 * Math.min(1, t / 0.25) : 1
+        out[i] = s * buzz * atk * rel * sw
+      }
+      const body = lowpass(lowpass(out, 3200), 4200)
+      return louden(peakTo(mix(body, peakTo(bandpass(out, 900, 2400), 0.45)), 1), 1.5, 0.9)
+    }
+    return peakTo(trimTo(mix(honk(0.26, false), at(honk(0.7, true), 0.38)), 1.1), 0.5)
+  })(),
+  // 주행 통과 3.2s — 디젤 엔진(62Hz '부르르' + 몸통 대역)과 노면 소음이 다가와 가운데(1.55s, 도로 버스가
+  // 맵 중앙을 지나는 시점)에서 가장 크고, 도플러로 음이 반음 넘게 떨어지며 멀어진다. 가운데 '쉭' 바람.
+  // 도로 통과 시간(약 3.1s)에 맞춘 길이 — 보스 세로 버스(약 4.75s)는 런타임이 rate를 낮춰 늘린다.
+  'events/stage7BusPass': () => (() => {
+    const dur = 3.2
+    const tc = 1.55
+    const doppler = (t) => 1 + 0.07 * -Math.tanh((t - tc) / 0.28)
+    const near = (t) => 0.18 + 0.82 / (1 + Math.pow((t - tc) / 0.55, 2))
+    const fade = (t) => Math.min(1, t / 0.25) * Math.min(1, (dur - t) / 0.35)
+    const amp = (t) => near(t) * fade(t)
+    const engine = engineVoice({
+      dur, freqAt: (t) => 62 * doppler(t), ampAt: amp,
+      amRateAt: (t) => 31 * doppler(t), amDepth: 0.55, cutoff: 1100, vol: 0.8,
+    })
+    const growl = engineVoice({
+      dur, freqAt: (t) => 124 * doppler(t), ampAt: (t) => amp(t) * near(t),
+      amRateAt: (t) => 31 * doppler(t), amDepth: 0.4, cutoff: 1800, vol: 0.5,
+    })
+    const road = sweptNoise({ dur, from: 500, to: 900, vol: 0.5, attack: 0.25, release: 0.35 })
+    for (let i = 0; i < road.length; i++) road[i] *= near(i / SR)
+    const whoosh = at(sweptNoise({ dur: 0.7, from: 2600, to: 700, vol: 0.4, attack: 0.25, release: 0.3 }), tc - 0.35)
+    // mix()는 Math.max(...배열)이라 3초가 넘는 음에서 호출 스택이 터진다 — 여기서는 직접 더한다(peakTo가 정규화).
+    const layers = [engine, peakTo(bandpass(growl, 250, 900), 0.4), peakTo(road, 0.35), whoosh]
+    const sum = new Float32Array(Math.floor(SR * dur))
+    for (const layer of layers) for (let i = 0; i < Math.min(sum.length, layer.length); i++) sum[i] += layer[i]
+    return peakTo(sum, 0.72)
+  })(),
+  // B11 학원 원장 로비 쇼타임 '차량 호출!' 0.85s — 원장의 손종 '딸랑딸랑'(놋쇠 종 1.3kHz 비조화 부분음 세 번)
+  // 뒤에 높고 짧은 '빵빵!'(415/523Hz, 인게임 예고 경적보다 높고 짧아 헷갈리지 않는다).
+  'enemies/b11BusCall': () => (() => {
+    const ring = (t0, amp) => at(strike({ freq: 1320, dur: 0.3, vol: amp, tau: 0.09,
+      partials: [[1, 1], [2.43, 0.45, 0.6], [3.87, 0.25, 0.4], [5.1, 0.12, 0.3]] }), t0)
+    const toot = (t0) => {
+      const dur = 0.13
+      const n = Math.floor(SR * dur)
+      const out = new Float32Array(n)
+      const ph = [0, 0]
+      for (let i = 0; i < n; i++) {
+        const t = i / SR
+        let s = 0
+        ;[415, 523].forEach((f, k) => { ph[k] += f / SR; const p = ph[k] % 1; s += 0.6 * (2 * p - 1) + 0.4 * (p < 0.5 ? 1 : -1) })
+        out[i] = s * Math.min(1, t / 0.008) * Math.min(1, (dur - t) / 0.03)
+      }
+      return at(louden(peakTo(lowpass(lowpass(out, 3800), 5000), 1), 2, 0.85), t0)
+    }
+    return peakTo(trimTo(mix(ring(0, 0.8), ring(0.09, 0.7), ring(0.18, 0.6), toot(0.42), toot(0.62)), 0.85), 0.85)
+  })(),
 }
 
 function encodeDeployPair(wavPath) {

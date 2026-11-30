@@ -5,7 +5,8 @@ describe('audition generator', () => {
   it('covers every current SOUND_MAP entry without fallback copies', () => {
     const entries = getSoundEntries()
     // 2026-11-15: 125 → 130 (슬테라 코믹 효과음 5종 slteraEngine/Flip/Land/Crash/Boost).
-    expect(entries).toHaveLength(130)
+    // 2026-12-01: 130 → 138 (11-17 gagChomp, 11-19 Stage 6 순서표 3종, 11-29 santaSleighBells — 갱신 누락분 — 과 Stage 7 버스 2종 + B11 b11BusCall).
+    expect(entries).toHaveLength(138)
     for (const entry of entries) {
       const source = makeSource(entry)
       expect(source.samples.length, entry.id).toBeGreaterThan(100)
