@@ -82,7 +82,8 @@ import { isBossType } from './burstEvents.js'
 import { GAME_CAMERA_BACK, GAME_CAMERA_HEIGHT, getGameplayGroundReach } from './gameCameraFraming.js'
 import { isPointInOrientedBox2D } from './weaponCollision.js'
 
-export const SLTERA_STAGE_IDS = Object.freeze(['stage1', 'stage2', 'stage3', 'stage4', 'stage5'])
+// Terry 12-01 "6스테이지에 슬테라 안나와 나오게 만들어": 운동장(stage6)도 슬테라가 지나간다.
+export const SLTERA_STAGE_IDS = Object.freeze(['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6'])
 export const SLTERA_FIRST_PASS_MIN_MS = 15_000
 export const SLTERA_FIRST_PASS_WINDOW_MS = 10_000
 export const SLTERA_REPEAT_MS = 85_000

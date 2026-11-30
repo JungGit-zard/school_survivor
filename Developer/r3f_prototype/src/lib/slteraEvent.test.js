@@ -71,7 +71,7 @@ function straightPass(rand = seq([0.1, 0.1, 0.1, 0.9, 0.1])) {
 
 describe('Sltera run schedule — appears in every Stage 1-5 run (unchanged by the 11-08 rework)', () => {
   it('schedules at least one pass in EVERY stage 1-5 run, finishing before the portal/Matilda warning', () => {
-    expect(SLTERA_STAGE_IDS).toEqual(['stage1', 'stage2', 'stage3', 'stage4', 'stage5'])
+    expect(SLTERA_STAGE_IDS).toEqual(['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6'])
     // 최악의 질주 시간: 넓은 데스크톱 화면(40u × 20u) 사선을 사선 대비 최대 꺾임으로만 나아갈 때.
     const worstPassMs = (Math.hypot(40 + 2 * SLTERA_EDGE_MARGIN, 20 + 2 * SLTERA_EDGE_MARGIN) / (SLTERA_SPEED * Math.cos(SLTERA_MAX_DEVIATION_RAD))) * 1000
     for (const stageId of SLTERA_STAGE_IDS) {
@@ -125,7 +125,7 @@ describe('Sltera run schedule — appears in every Stage 1-5 run (unchanged by t
   })
 
   it('leaves draft stages 6-10 alone', () => {
-    for (const stageId of ['stage6', 'stage7', 'stage8', 'stage9', 'stage10']) {
+    for (const stageId of ['stage7', 'stage8', 'stage9', 'stage10']) {
       expect(isSlteraStage(stageId)).toBe(false)
       expect(getSlteraPassStartMs(stageId, 1, 0)).toBe(Infinity)
     }
@@ -747,7 +747,7 @@ describe('Sltera obstacle physics (Terry 11-13: bounce back off obstacles, then 
 
 function lerpTest(a, b, t) { return a + (b - a) * t }
 // 슬테라 질주 스테이지(S1~S5) + 운동장(S6) 프랍 — S6은 지금 질주 대상이 아니지만 라이브 '끼임' 보고 대비로 함께 본다.
-const PROP_STAGE_IDS = Object.freeze([...SLTERA_STAGE_IDS, 'stage6'])
+const PROP_STAGE_IDS = SLTERA_STAGE_IDS
 
 // ── 11-14 Terry: 등장 점프 "점프한 뒤 옆으로 1회전하고 쿵, 바닥에 떨어져야 한다"(등장할 때) ──────────────────
 
