@@ -727,7 +727,8 @@ const DATA = {
           "roadB": [3, 7],
           "village": [7, 16]
         },
-        // 장애물 7개(몸만 막고 투사체는 막지 않는다). 도로 위에는 없다. 최소 통로 2u(0.5블록).
+        // 장애물 7개. 투사체 규칙은 스6 골대와 같다: 로사리 무기는 막고, 좀비 원거리 탄은 통과(탄을 막는 건 스5뿐 — stageRangedBlockers).
+        // 도로 위에는 없다. 최소 통로 2u(0.5블록).
         "obstacles": [
           { "id": "exp_s7_planter_west", "xUnits": -3.5, "xBlocks": -0.875, "zUnits": -3, "zBlocks": -0.75, "halfXUnits": 0.6, "halfXBlocks": 0.15, "halfZUnits": 0.6, "halfZBlocks": 0.15 },
           { "id": "exp_s7_planter_east", "xUnits": 3.5, "xBlocks": 0.875, "zUnits": -3, "zBlocks": -0.75, "halfXUnits": 0.6, "halfXBlocks": 0.15, "halfZUnits": 0.6, "halfZBlocks": 0.15 },

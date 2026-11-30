@@ -1017,6 +1017,14 @@ const EXPANSION_STAGE_STUDENTS = Object.freeze({
     Object.freeze({ id: 'stage6-student-relay-east', type: 'unconsciousStudent', position: [5.6, 0, -3.15], rotation: [0, 0, 0], scale: UNCONSCIOUS_STUDENT_PLAYER_SCALE, props: { variant: 'sideLeft' } }),
     Object.freeze({ id: 'stage6-student-roll-west', type: 'unconsciousStudent', position: [-5.3, 0, -1.05], rotation: [0, 0, 0], scale: UNCONSCIOUS_STUDENT_PLAYER_SCALE, props: { variant: 'sideRight' } }),
   ]),
+  // Stage 7 학교 앞 마을 퀘스트 의뢰 학생 2명(2026-12-01). 시작점 (0, 0) 양옆 상가 골목(z −9~+3), 첫 화면 안.
+  //   문방구 집 아이 (−4.8, −0.6) = (−1.2, −0.15블록): 가로수 화단(−3.5, −3)과 2.7u, 기습 앵커(−6.8, −5)와 4.8u.
+  //   학원 가던 학생 (5.0, −1.2) = (1.25, −0.3블록): 가로수 화단(3.5, −3)과 2.3u, 기습 앵커(6.8, −5)와 4.2u.
+  // 둘 다 이동 범위(|x| ≤ 7.36, −12 ≤ z ≤ 15.2) 안, 도로 A(z −13~−9)·도로 B(z +3~+7) 밖이라 버스 길에 눕지 않는다.
+  stage7: Object.freeze([
+    Object.freeze({ id: 'stage7-student-stationery-west', type: 'unconsciousStudent', position: [-4.8, 0, -0.6], rotation: [0, 0, 0], scale: UNCONSCIOUS_STUDENT_PLAYER_SCALE, props: { variant: 'sideRight' } }),
+    Object.freeze({ id: 'stage7-student-academy-east', type: 'unconsciousStudent', position: [5.0, 0, -1.2], rotation: [0, 0, 0], scale: UNCONSCIOUS_STUDENT_PLAYER_SCALE, props: { variant: 'sideLeft' } }),
+  ]),
 })
 
 // 게임 런타임이 소비하는 배치. 사용자 오버라이드가 있으면 그것을 정본으로,

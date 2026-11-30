@@ -231,6 +231,52 @@ export const QUEST_DEFINITIONS = Object.freeze([
     completionDialogueId: 'quest.stage6-assembly-roll.completion',
     rewardGold: 2,
   },
+  // Stage 7 「학교 앞 마을」 퀘스트 2개(2026-12-01, 기획 Planner/stage7_village_plan_20261129.md §6). 보상은 다른 스테이지와 같은 골드 2.
+  // 의뢰 학생 2명은 시작점 (0, 0) 좌우 상가 골목에 눕는다(stageObjectPlacements EXPANSION_STAGE_STUDENTS.stage7).
+  // ① 셔터 열쇠: 문방구 앞 북쪽 뽑기 기계(−8.2, −6). 기계는 플레이어 이동 한계 |x| ≤ 7.36 밖에 반쯤 걸쳐 있어서
+  //    기본 '콜라이더 바깥(맵 바깥쪽)' 자리는 못 줍는다 — 그래서 기계 안쪽 면 1u 앞 (−7.2, −6)에 놓는다(surface).
+  //    편의점 알바 기습 앵커(−6.8, −5)와 1.1u: 열쇠 줍기가 기습 자리와 겹치는 긴장.
+  // ② 버스표: 큰길(도로 B, z +3~+7) 건너 놀이터 미끄럼틀(−6, 11) 바깥 (≈ −6.6, 12.6). 버스 박자를 보고 도로를 건너게 한다.
+  {
+    id: 'stage7-shutter-key',
+    stageId: 'stage7',
+    title: '문방구 셔터 열쇠',
+    startDialogueId: 'quest.stage7-shutter-key.start',
+    objective: '문방구 앞 뽑기 기계 옆에서 셔터 열쇠를 찾아 문방구 집 아이에게 돌려주자.',
+    item: {
+      id: 'shutter-key',
+      name: '문방구 셔터 열쇠',
+      description: '고무줄로 묶인 녹슨 열쇠. 뽑기 캡슐 하나가 열쇠고리로 달려 있다.',
+      visualKind: 'key',
+    },
+    giver: { placementId: 'stage7-student-stationery-west', name: '문방구 집 아이' },
+    itemTarget: {
+      placementId: 'exp_s7_gacha_north',
+      type: 'expansionObstacle',
+      surface: { localPosition: [1, 0.12, 0] },
+    },
+    completion: { kind: 'return', placementId: 'stage7-student-stationery-west', name: '문방구 집 아이' },
+    completionDialogueId: 'quest.stage7-shutter-key.completion',
+    rewardGold: 2,
+  },
+  {
+    id: 'stage7-bus-pass',
+    stageId: 'stage7',
+    title: '놓친 학원 버스표',
+    startDialogueId: 'quest.stage7-bus-pass.start',
+    objective: '큰길 건너 놀이터 미끄럼틀 옆에서 학원 버스표를 찾아 학원 가던 학생에게 돌려주자.',
+    item: {
+      id: 'academy-bus-pass',
+      name: '학원 버스표',
+      description: '"학원 셔틀 · 월~금"이라고 찍힌 노란 카드. 구멍이 세 개 뚫려 있다.',
+      visualKind: 'list',
+    },
+    giver: { placementId: 'stage7-student-academy-east', name: '학원 가던 학생' },
+    itemTarget: { placementId: 'exp_s7_playground_slide', type: 'expansionObstacle' },
+    completion: { kind: 'return', placementId: 'stage7-student-academy-east', name: '학원 가던 학생' },
+    completionDialogueId: 'quest.stage7-bus-pass.completion',
+    rewardGold: 2,
+  },
 ])
 
 const QUESTS_BY_ID = new Map(QUEST_DEFINITIONS.map((quest) => [quest.id, quest]))

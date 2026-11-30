@@ -23,6 +23,10 @@ quest.stage6-relay-baton.start	It was the last lap… and I dropped the baton be
 quest.stage6-relay-baton.completion	Got the baton! This time it's the real finish line… let's race to the gate together!
 quest.stage6-assembly-roll.start	I have to check who made it out to the field. The roll sheet blew over to the south goal.
 quest.stage6-assembly-roll.completion	So many blanks… but everyone who got out is checked. Let's head for the gate too!
+quest.stage7-shutter-key.start	I dropped the stationery shop's shutter key by the gacha machine. Without it I can't hide the kids inside!
+quest.stage7-shutter-key.completion	Got the key! I'll pull the shutter down and hide the kids. Watch out for the bus!
+quest.stage7-bus-pass.start	I just wanted one go on the slide before cram school… and I dropped my bus pass at the playground. It's across the big road!
+quest.stage7-bus-pass.completion	My bus pass! …But that bus runs over zombies too. I think I'll walk today.
 matilda.entry	Ohohoho! Give me a rice cake and I won't eat you!
 matilda.death	Ohohoho!!!!! You look delicious!!!!
 matilda.gameover	Matilda took your soul!!
@@ -44,6 +48,9 @@ intro.stage5.003	Break through the entrance and it's the schoolyard. I can't sto
 intro.stage6.001	I pushed through the front doors and sunlight poured in. Outside at last… no, it's the schoolyard.
 intro.stage6.002	The podium speaker crackled on. The Principal Zombie's speech… never ends.
 intro.stage6.003	Inside the ring or outside it—just stay off the line. When the gate opens, I run!
+intro.stage7.001	Asphalt past the gate. I thought it'd be quiet out here… but the streets in front of school are crawling with zombies.
+intro.stage7.002	Yellow academy buses tear down the roads. Zombie or me, they don't care… when a bus comes, get off the road!
+intro.stage7.003	Nikuo's bike is parked at the end of the village. Ride or not… I'll decide when I get there!
 ending.part1.001	Past the gate, the sand under my feet turned to asphalt.
 ending.part1.002	The bell rang behind me. My friends and teachers in there… someday I'll wake them all.
 ending.part1.003	Escape from Zombie School: Part 1 complete. But school isn't over yet!

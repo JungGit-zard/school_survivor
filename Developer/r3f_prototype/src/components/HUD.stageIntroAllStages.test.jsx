@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Stage 1~5 스토리 인트로: 스테이지마다 자기 첫 대사를 띄우고, 마지막 탭에 플레이를 시작한다.
+// Stage 1~7 스토리 인트로: 스테이지마다 자기 첫 대사를 띄우고, 마지막 탭에 플레이를 시작한다.
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,8 +11,7 @@ import HUD from './HUD.jsx'
 import { useGameStore, STAGE_INTRO_IDS } from '../store/useGameStore.js'
 import { getDialogueText } from '../dialogues/dialogueStore.js'
 
-// Stage 6 인트로 대사는 quests.txt에 있지만, useGameStore STAGE_INTRO_IDS.stage6 배선이 들어오는 순간 자동으로 여기 합류한다.
-const INTRO_STAGES = ['stage1', 'stage2', 'stage3', 'stage4', 'stage5', ...(STAGE_INTRO_IDS.stage6 ? ['stage6'] : [])]
+const INTRO_STAGES = ['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6', 'stage7']
 
 let root, container, initial
 const line = () => container.querySelector('[role="dialog"] [aria-live="polite"]')?.textContent
@@ -30,7 +29,7 @@ afterEach(() => {
   useGameStore.setState(initial, true)
 })
 
-describe('stage intro for Stages 1-5', () => {
+describe('stage intro for Stages 1-7', () => {
   it.each(INTRO_STAGES)('%s shows its own lines and the last tap starts play', (stageId) => {
     const ids = STAGE_INTRO_IDS[stageId]
     expect(ids).toHaveLength(3)
@@ -47,14 +46,14 @@ describe('stage intro for Stages 1-5', () => {
   })
 
   it('stage lines are distinct per stage', () => {
-    const firsts = [...INTRO_STAGES, 'stage6'].map((id) => getDialogueText(`intro.${id}.001`))
-    expect(new Set(firsts).size).toBe(new Set([...INTRO_STAGES, 'stage6']).size)
+    const firsts = INTRO_STAGES.map((id) => getDialogueText(`intro.${id}.001`))
+    expect(new Set(firsts).size).toBe(INTRO_STAGES.length)
   })
 
-  // stage6은 인트로 대사가 생겼고 배선(STAGE_INTRO_IDS.stage6)만 남았으므로, 미배선 초안 대표는 stage7로 본다.
-  it('draft stages (7-10) have no intro and startStageIntro is a no-op', () => {
+  // stage7은 2026-12-01 공개와 함께 인트로가 생겼다. 미공개 초안 대표는 stage8로 본다.
+  it('draft stages (8-10) have no intro and startStageIntro is a no-op', () => {
     const before = useGameStore.getState().phase
-    act(() => useGameStore.getState().startStageIntro('stage7'))
+    act(() => useGameStore.getState().startStageIntro('stage8'))
     expect(useGameStore.getState().introDialogue).toBeNull()
     expect(useGameStore.getState().phase).toBe(before)
   })
@@ -79,6 +78,32 @@ describe('stage intro for Stages 1-5', () => {
     for (const id of ids) {
       expect(getDialogueText(id, 'ko'), id).toMatch(/[가-힣]/)
       for (const locale of ['en', 'ja']) expect(getDialogueText(id, locale), `${locale}/${id}`).not.toMatch(/[가-힣]/)
+    }
+  })
+
+  // 2026-12-01 Terry "다 만들어": 스테이지 7 = 2부 첫 판. 1부 엔딩 첫 줄(정문을 지나 아스팔트로) 바로 다음 장면에서 시작한다.
+  // 니쿠오의 대사는 「타려면 타라」 한 줄뿐 — 인트로는 니쿠오의 말을 옮기지 않고, 니쿠오가 로사리를 구하거나 기다린다고 하지 않는다.
+  it('stage7 intro opens part 2 after the gate line, in ko/en/ja, without new Nikuo lines', () => {
+    expect(STAGE_INTRO_IDS.stage7).toEqual(['intro.stage7.001', 'intro.stage7.002', 'intro.stage7.003'])
+    const ko = STAGE_INTRO_IDS.stage7.map((id) => getDialogueText(id, 'ko'))
+    expect(ko).toEqual([
+      '정문 밖 아스팔트 길. 조용할 줄 알았는데… 학교 앞 골목까지 좀비 천지다.',
+      '노란 학원 버스가 도로를 쌩쌩 지나간다. 좀비든 나든 안 가려… 버스가 오면 도로에서 빠져!',
+      '마을 끝에 니쿠오의 바이크가 세워져 있다. 탈지 말지는… 일단 거기까지 가서 정하자!',
+    ])
+    // 1부 엔딩 첫 줄의 "아스팔트"를 이어받는다.
+    expect(getDialogueText('ending.part1.001', 'ko')).toMatch(/아스팔트/)
+    expect(ko[0]).toMatch(/^정문 밖 아스팔트/)
+    for (const id of STAGE_INTRO_IDS.stage7) {
+      for (const locale of ['en', 'ja']) expect(getDialogueText(id, locale), `${locale}/${id}`).not.toMatch(/[가-힣]/)
+      for (const locale of ['ko', 'en', 'ja']) {
+        const text = getDialogueText(id, locale)
+        expect(text, `${locale}/${id}`).not.toBe(id)
+        // 니쿠오의 한 줄을 인트로에 옮기지 않는다.
+        expect(text).not.toContain(getDialogueText('transition.stage7.nikuo.001', locale).replace(/[.。]$/, ''))
+        // 구해 주거나 기다려 주는 니쿠오는 없다.
+        expect(text).not.toMatch(/구하러|데리러|기다려|rescue|waiting for me|迎えに|助けに/)
+      }
     }
   })
 })

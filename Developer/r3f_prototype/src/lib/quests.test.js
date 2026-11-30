@@ -8,7 +8,7 @@ import {
 } from './quests.js'
 
 describe('stage quest definitions', () => {
-  it('exposes the twelve planned quests as two independent quests per stage', () => {
+  it('exposes the fourteen planned quests as two independent quests per stage', () => {
     expect(QUEST_DEFINITIONS.map(({ id }) => id)).toEqual([
       'stage1-talk-book',
       'stage1-attendance',
@@ -22,12 +22,14 @@ describe('stage quest definitions', () => {
       'stage5-pa-key',
       'stage6-relay-baton',
       'stage6-assembly-roll',
+      'stage7-shutter-key',
+      'stage7-bus-pass',
     ])
-    for (const stageId of ['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6']) {
+    for (const stageId of ['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6', 'stage7']) {
       expect(getStageQuestDefinitions(stageId)).toHaveLength(2)
     }
-    // 퀘스트는 stageId로만 묶여 다른 스테이지로 새지 않는다. 초안 Stage 7~10은 퀘스트가 없다.
-    for (const stageId of ['stage7', 'stage8', 'stage9', 'stage10']) expect(getStageQuestDefinitions(stageId)).toEqual([])
+    // 퀘스트는 stageId로만 묶여 다른 스테이지로 새지 않는다. 초안 Stage 8~10은 퀘스트가 없다.
+    for (const stageId of ['stage8', 'stage9', 'stage10']) expect(getStageQuestDefinitions(stageId)).toEqual([])
     expect(getQuestDefinition('missing-quest')).toBeNull()
     expect(createStageQuestProgress('stage2')).toEqual({
       'stage2-bandage': { status: 'undiscovered', itemHeld: false },
@@ -84,5 +86,54 @@ describe('stage quest definitions', () => {
     expect(roll.position[2]).toBeGreaterThan(8.15)
     expect(baton.position[2]).toBeGreaterThanOrEqual(-10)
     expect(roll.position[2]).toBeLessThanOrEqual(13.2)
-  })
+  }, 20000) // 첫 동적 import(QuestWorldLayer → three/drei)가 차가운 캐시에서 5초 가까이 걸린다.
+
+  // Stage 7 학교 앞 마을(2026-12-01): 의뢰 학생 2명은 상가 골목, 열쇠는 문방구 뽑기 기계 안쪽 앞, 버스표는 큰길 건너 미끄럼틀 옆.
+  // 물건은 플레이어가 실제로 설 수 있는 자리(이동 한계 안, 콜라이더 밖, 도로 밖)에서 상호작용 반경 안에 있어야 한다.
+  it('places the Stage 7 quests on real village placements the player can reach', async () => {
+    const { getStageObjectPlacements } = await import('../components/StageObjects/stageObjectPlacements.js')
+    const { getStageObjectColliders, getStageObjectSightObstacles } = await import('../components/StageObjects/stageObjectColliders.js')
+    const { getQuestTargetPosition, QUEST_ITEM_INTERACTION_RADIUS } = await import('../components/QuestWorldLayer.jsx')
+    const { getPlayerMovementBounds } = await import('./playerMovementBounds.js')
+    const { EXPANSION_STAGES } = await import('./expansionContent.js')
+    const placements = getStageObjectPlacements('stage7')
+    const ids = new Set(placements.map(({ id }) => id))
+    const quests = getStageQuestDefinitions('stage7')
+    expect(quests.map(({ id }) => id)).toEqual(['stage7-shutter-key', 'stage7-bus-pass'])
+    for (const quest of quests) {
+      expect(ids.has(quest.giver.placementId)).toBe(true)
+      expect(ids.has(quest.completion.placementId)).toBe(true)
+      expect(ids.has(quest.itemTarget.placementId)).toBe(true)
+      expect(quest.completion.kind).toBe('return')
+    }
+    // 학생은 콜라이더가 아니다 — solid는 장애물 7개 그대로.
+    expect(getStageObjectColliders('stage7')).toHaveLength(7)
+    const bounds = getPlayerMovementBounds('stage7')
+    const { roadA, roadB } = EXPANSION_STAGES.stage7.layout.zonesUnits
+    const onRoad = (z) => (z > roadA[0] && z < roadA[1]) || (z > roadB[0] && z < roadB[1])
+    const students = placements.filter(({ type }) => type === 'unconsciousStudent')
+    expect(students.map(({ id }) => id)).toEqual(['stage7-student-stationery-west', 'stage7-student-academy-east'])
+    for (const { position: [x, , z] } of students) {
+      expect(x).toBeGreaterThanOrEqual(bounds.minX); expect(x).toBeLessThanOrEqual(bounds.maxX)
+      expect(z).toBeGreaterThanOrEqual(bounds.minZ); expect(z).toBeLessThanOrEqual(bounds.maxZ)
+      expect(onRoad(z)).toBe(false)
+    }
+    const obstacles = getStageObjectSightObstacles('stage7')
+    const inside = (x, z) => obstacles.some((o) => Math.abs(x - o.x) <= o.halfX && Math.abs(z - o.z) <= o.halfZ)
+    const key = getQuestTargetPosition('stage7', 'stage7-shutter-key', getQuestDefinition('stage7-shutter-key').itemTarget, placements)
+    const pass = getQuestTargetPosition('stage7', 'stage7-bus-pass', getQuestDefinition('stage7-bus-pass').itemTarget, placements)
+    expect(key.sourceId).toBe('exp_s7_gacha_north')
+    expect(pass.sourceId).toBe('exp_s7_playground_slide')
+    expect(key.position[0]).toBeCloseTo(-7.2); expect(key.position[2]).toBeCloseTo(-6)
+    for (const { position: [x, , z] } of [key, pass]) {
+      // 가장 가까운 설 수 있는 점까지 상호작용 반경 안.
+      const cx = Math.min(Math.max(x, bounds.minX), bounds.maxX)
+      const cz = Math.min(Math.max(z, bounds.minZ), bounds.maxZ)
+      expect(Math.hypot(x - cx, z - cz)).toBeLessThan(QUEST_ITEM_INTERACTION_RADIUS)
+      expect(inside(x, z)).toBe(false)
+      expect(onRoad(z)).toBe(false)
+    }
+    // 버스표는 큰길(도로 B) 건너편 마을 안쪽에 있다 — 시작점(0, 0) 쪽 골목에서 도로를 건너야 한다.
+    expect(pass.position[2]).toBeGreaterThan(roadB[1])
+  }, 20000)
 })

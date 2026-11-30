@@ -22,6 +22,10 @@ quest.stage6-relay-baton.start	마지막 바퀴였는데… 바통을 북쪽 골
 quest.stage6-relay-baton.completion	바통 받았다! 이번엔 진짜 결승선이야… 정문까지 같이 달리자!
 quest.stage6-assembly-roll.start	다들 운동장에 나왔는지 확인해야 해. 명렬표가 남쪽 골대 쪽으로 날아갔어.
 quest.stage6-assembly-roll.completion	빈칸투성이네… 그래도 빠져나간 애들은 다 체크했어. 우리도 정문으로 가자!
+quest.stage7-shutter-key.start	문방구 셔터 열쇠를 뽑기 기계 옆에 떨어뜨렸어. 그거 없으면 애들을 가게 안에 숨겨 줄 수가 없어!
+quest.stage7-shutter-key.completion	열쇠 찾았다! 셔터 내리고 애들 숨겨 둘게. 넌 버스 조심해서 가!
+quest.stage7-bus-pass.start	학원 가기 전에 미끄럼틀 한 번만 타려다가… 버스표를 놀이터에 떨어뜨렸어. 큰길 건너야 하는데!
+quest.stage7-bus-pass.completion	버스표다! …근데 저 버스, 좀비도 치고 다니던데. 오늘은 그냥 걸어갈래.
 matilda.entry	오호호호! 떡 하나 주면 안 잡아먹지!
 matilda.death	오호호호!!!!! 맛있게 먹을게!!!!
 matilda.gameover	마틸다에게 영혼을 빼앗겨 버렸다!!
@@ -43,6 +47,9 @@ intro.stage5.003	현관만 뚫으면 운동장이야. 여기서 끝낼 수는 �
 intro.stage6.001	현관문을 밀고 나오자 햇빛이 쏟아졌다. 드디어 밖… 아니, 운동장이다.
 intro.stage6.002	조회대 스피커가 지지직 켜졌다. 교장 선생님 좀비의 훈화가… 끝나지 않는다.
 intro.stage6.003	고리 안쪽이든 바깥쪽이든, 선 위만 피하면 돼. 정문이 열리면 바로 달린다!
+intro.stage7.001	정문 밖 아스팔트 길. 조용할 줄 알았는데… 학교 앞 골목까지 좀비 천지다.
+intro.stage7.002	노란 학원 버스가 도로를 쌩쌩 지나간다. 좀비든 나든 안 가려… 버스가 오면 도로에서 빠져!
+intro.stage7.003	마을 끝에 니쿠오의 바이크가 세워져 있다. 탈지 말지는… 일단 거기까지 가서 정하자!
 ending.part1.001	정문을 지나자 발밑이 운동장 모래에서 아스팔트로 바뀌었다.
 ending.part1.002	뒤에서 종이 울린다. 저 안의 친구들과 선생님들은… 언젠가 꼭 깨워 줄게.
 ending.part1.003	좀비학교 탈출, 1부 끝. 하지만 학교는 아직 끝나지 않았어!

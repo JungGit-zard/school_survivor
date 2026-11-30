@@ -312,6 +312,9 @@ investigation.student.stage5.003	おでこに「教頭先生が来たら起こ�
 investigation.student.stage6.001	体操服のままトラックで倒れてる。スタートの姿勢のままだ。
 investigation.student.stage6.002	おでこにあせもができてる。訓話、本当に長かったんだな。
 investigation.student.stage6.003	「前へならえ」のまま眠っちゃったみたい。
+investigation.student.stage7.001	塾のカバンを背負ったまま倒れてる。トッポッキのカップをぎゅっと握ってる。
+investigation.student.stage7.002	ガチャのカプセルを握ったまま眠ってる。ハズレだったみたい。
+investigation.student.stage7.003	「塾バス何時だっけ？」って寝言を言ってる。
 investigation.classroomDesk.001	鉛筆に手の甲をつつかれた。机までゾンビの味方かと思った。
 investigation.classroomDesk.002	「給食最高」の落書き。私のお腹が先にびっくりしてる。
 investigation.classroomDesk.003	机の傷が地図に見える。この中に隠れられそう。

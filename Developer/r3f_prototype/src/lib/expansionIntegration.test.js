@@ -61,7 +61,10 @@ describe('expansion real integrations',()=>{
    const placements=getStageObjectPlacements(stage.id).filter(p=>p.type==='expansionObstacle');expect(placements).toHaveLength(count)
    expect(getStageObjectColliders(stage.id)).toHaveLength(count);expect(getStageObjectSightObstacles(stage.id)).toHaveLength(count)
    if(stage.id==='stage6'){expect(placements.map(p=>[p.position[0],p.position[2]])).toEqual([[0,-7.7],[0,7.7]]);expect(getStageObjectPlacements(stage.id).filter(p=>p.type==='unconsciousStudent').map(p=>p.id)).toEqual(['stage6-student-relay-east','stage6-student-roll-west']);continue}
-   expect(getStageObjectPlacements(stage.id)).toHaveLength(count)
+   // stage7은 퀘스트 의뢰 학생 2명(비 solid, 2026-12-01)이 더해진다. solid·시야 장애물은 7개 그대로.
+   const students=stage.id==='stage7'?['stage7-student-stationery-west','stage7-student-academy-east']:[]
+   expect(getStageObjectPlacements(stage.id).filter(p=>p.type==='unconsciousStudent').map(p=>p.id)).toEqual(students)
+   expect(getStageObjectPlacements(stage.id)).toHaveLength(count+students.length)
    for(const p of placements)expect(Math.abs(p.position[0])-p.props.halfX).toBeGreaterThanOrEqual(2)
   }
  })

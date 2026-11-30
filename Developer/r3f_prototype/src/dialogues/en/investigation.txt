@@ -312,6 +312,9 @@ investigation.student.stage5.003	A sticky note on the forehead: "Wake me when th
 investigation.student.stage6.001	Collapsed on the track in a gym uniform, still frozen in a starting crouch.
 investigation.student.stage6.002	A heat rash on the forehead. That speech must have gone on forever.
 investigation.student.stage6.003	Looks like they fell asleep mid "arms forward, line up."
+investigation.student.stage7.001	Collapsed with an academy bag still on, a cup of tteokbokki held tight.
+investigation.student.stage7.002	Fell asleep clutching a gacha capsule. Must have been a dud.
+investigation.student.stage7.003	Mumbling "What time is the academy bus?" in their sleep.
 investigation.classroomDesk.001	A pencil jabbed the back of my hand. So the desk is on the zombies’ side too.
 investigation.classroomDesk.002	"Lunch is the best" is doodled here. Now my stomach's the one panicking.
 investigation.classroomDesk.003	The desk scratches look like a map. I feel like I could hide in there.
