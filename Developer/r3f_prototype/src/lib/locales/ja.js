@@ -359,6 +359,7 @@ export default {
   'ranking.myRunsUnit': '回',
   'ranking.myBest': '自己ベスト',
   'ranking.myRow': '自分の記録',
+  'ranking.thisRun': '今回',
   'ranking.tabsAria': '総合ランキングタブ',
   'ranking.colRank': '順位',
   'ranking.colUser': 'ユーザー',

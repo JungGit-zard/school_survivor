@@ -8,6 +8,7 @@ import {
   formatLastPlayedAt,
   loadLocalRankingEntries,
   buildLocalPlayerRankingEntry,
+  buildThisRunEntry,
   RANKING_LIMIT,
 } from '../lib/userRanking.js'
 import { displaySeasonName, fetchMyRankingEntry, isFirebaseRankingConfigured, subscribeGlobalRanking } from '../lib/firebaseRanking.js'
@@ -88,9 +89,8 @@ export default function UserRanking({ onBack, entries }) {
 
   const suppliedRows = Array.isArray(entries) || Array.isArray(entries?.[activeWindow])
   const reading = !suppliedRows && isFirebaseRankingConfigured() && cloudBoards[activeWindow] === null && !readErrors[activeWindow]
-  const rows = useMemo(() => createRankingRows(rankingEntries), [rankingEntries])
 
-  // 보드는 상위 30개만 그린다. 0점(입장 등록)이 대부분이라 본인 엔트리가 잘려도 "내 기록" 줄로 보인다.
+  // 보드는 상위 RANKING_LIMIT개만 그린다. 0점(입장 등록)이 대부분이라 본인 엔트리가 잘려도 "내 기록" 줄로 보인다.
   const [myEntry, setMyEntry] = useState(null)
   useEffect(() => {
     if (suppliedRows) return undefined
@@ -107,11 +107,19 @@ export default function UserRanking({ onBack, entries }) {
     })()
     return () => { active = false }
   }, [suppliedRows, activeWindow, user?.uid, submission])
+  const rows = useMemo(() => createRankingRows(rankingEntries, RANKING_LIMIT, { ownUid: myEntry?.uid || user?.uid || '' }), [rankingEntries, myEntry?.uid, user?.uid])
   const myRow = useMemo(() => {
     if (!myEntry || rows.some((row) => !row.empty && row.uid === myEntry.uid)) return null
     return { ...createRankingRows([{ ...myEntry, local: true }], 1)[0], rankLabel: t('ranking.myRow') }
   }, [myEntry, rows, t])
-  const notice = useMemo(() => submission?.uid && (user?.uid ? submission.uid !== user.uid : !submission.anonymous) ? null : buildSubmitNotice(submission), [submission, user?.uid])
+  const ownSubmission = useMemo(() => (submission?.uid && (user?.uid ? submission.uid !== user.uid : !submission.anonymous) ? null : submission), [submission, user?.uid])
+  const notice = useMemo(() => buildSubmitNotice(ownSubmission, activeWindow), [ownSubmission, activeWindow])
+  // 방금 끝난 판이 이 창의 내 최고를 못 넘었으면 보드에는 옛 최고만 있다 — 이번 점수를 따로 보여 준다.
+  const thisRunRow = useMemo(() => {
+    const entry = buildThisRunEntry(ownSubmission, activeWindow, myEntry?.displayName ?? user?.displayName ?? '')
+    const row = entry && createRankingRows([entry], 1)[0]
+    return row && !row.empty ? { ...row, rankLabel: t('ranking.thisRun') } : null
+  }, [ownSubmission, activeWindow, myEntry, user?.displayName, t])
   const season = useMemo(() => getAdminRankingSeasonConfig(), [])
   const activeCopy = RANKING_WINDOWS.find((window) => window.id === activeWindow) ?? RANKING_WINDOWS[0]
   const rewardSummary = useMemo(() => (
@@ -178,6 +186,9 @@ export default function UserRanking({ onBack, entries }) {
       {!reading && !readErrors[activeWindow] && myRow && <ol style={styles.myList} aria-label={t('ranking.myRow')}>
         <RankingRow row={myRow} testId="ranking-my-row" />
       </ol>}
+      {!reading && !readErrors[activeWindow] && thisRunRow && <ol style={styles.myList} aria-label={t('ranking.thisRun')}>
+        <RankingRow row={thisRunRow} testId="ranking-this-run-row" />
+      </ol>}
 
       <button type="button" data-ui-sfx="close" style={styles.backButton} onClick={onBack}>
         {t('ranking.goBack')}
@@ -196,12 +207,15 @@ const NOT_SUBMITTED_KEYS = {
 }
 
 // 제출 상태 → 배너 한 줄. "보드가 비었다"와 "내 기록이 안 올라갔다"를 가르는 유일한 지점이다.
-export function buildSubmitNotice(submission) {
+// window: 지금 보고 있는 통합 보드 창. 이번 판이 다른 버킷(스테이지·다른 창)에서만 최고였다면
+// 이 창 기준으로는 "그대로"다 — 반영됐다고 말하면 보드에서 이번 점수를 찾게 된다.
+export function buildSubmitNotice(submission, window = null) {
   // 앱 진입 때 보내는 0점 참가 등록은 플레이 기록이 아니다. "이번 판 최고기록 반영" 같은
   // 안내는 실제로 방금 끝난 판을 제출했을 때만 보인다.
   if (submission?.entrant) return null
   const status = submission?.status
   if (status === 'pending') return { key: 'ranking.submit.pending', tone: 'neutral', canRetry: false }
+  if (status === 'recorded' && window && Array.isArray(submission.bestOn) && !submission.bestOn.includes(window)) return { key: 'ranking.submit.notBest', tone: 'neutral', canRetry: false }
   if (status === 'recorded') return { key: 'ranking.submit.recorded', tone: 'good', canRetry: false }
   if (status === 'notBest') return { key: 'ranking.submit.notBest', tone: 'neutral', canRetry: false }
   if (status === 'failed') {

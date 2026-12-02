@@ -359,6 +359,7 @@ export default {
   'ranking.myRunsUnit': '',
   'ranking.myBest': 'My personal best',
   'ranking.myRow': 'My record',
+  'ranking.thisRun': 'This run',
   'ranking.tabsAria': 'Global ranking tabs',
   'ranking.colRank': 'Rank',
   'ranking.colUser': 'Player',

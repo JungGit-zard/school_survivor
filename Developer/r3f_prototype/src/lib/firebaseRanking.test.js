@@ -415,11 +415,20 @@ describe('firebaseRanking client contract', () => {
 // 여기서 갈라지지 않으면 "정상 스킵"과 "최고점 유실"이 또 같은 침묵으로 뭉개진다.
 describe('describeSubmission — 제출 결과를 화면이 읽을 단일 상태로 접는다', () => {
   it('새 최고점이 한 버킷이라도 기록되면 recorded', () => {
-    expect(describeSubmission({ written: ['a'], skipped: ['b', 'c'], failed: [] })).toEqual({ status: 'recorded' })
+    expect(describeSubmission({ written: ['a'], skipped: ['b', 'c'], failed: [] })).toEqual({ status: 'recorded', bestOn: [] })
   })
 
   it('전부 스킵이면 notBest — 유실이 아니라 정상이다', () => {
-    expect(describeSubmission({ written: [], skipped: ['a', 'b'], failed: [] })).toEqual({ status: 'notBest' })
+    expect(describeSubmission({ written: [], skipped: ['a', 'b'], failed: [] })).toEqual({ status: 'notBest', bestOn: [] })
+  })
+
+  it('bestOn은 이번 판이 내 최고를 갈아 치운 통합 보드 창만 담는다', () => {
+    const written = [
+      'rankingService/v1/public/season-001/stage/stage2/daily/2026-12-02/entries/u',
+      'rankingService/v1/public/season-001/global/daily/2026-12-02/entries/u',
+    ]
+    expect(describeSubmission({ written, skipped: ['rankingService/v1/public/all-time/global/allTime/all-time/entries/u'], failed: [] }))
+      .toEqual({ status: 'recorded', bestOn: ['daily'] })
   })
 
   it('일부라도 실패하면 failed — 같은 요청에 written이 섞여 있어도 실패가 이긴다', () => {

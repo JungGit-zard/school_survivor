@@ -4,11 +4,14 @@ import { compareRankingEntries, getRankingScore, getRankingScorePolicy, SCORE_TY
 import { getSavedNickname } from './userNickname.js'
 import { t } from './i18n.js'
 
-export const RANKING_LIMIT = 30
+// Terry 2026-12-02: "랭킹 50위까지 접속한 놈은 다 보이게". 통합·스테이지 보드가 같이 쓴다.
+export const RANKING_LIMIT = 50
 
 const DEFAULT_PLAYER_NAME = () => t('ranking.myRecord', null, '내 기록')
 
-export function createRankingRows(entries = [], limit = RANKING_LIMIT) {
+// ownUid: 보드 안의 내 줄을 ME로 표시한다. 클라우드 엔트리는 local 플래그가 없어서, 내 기록이
+// 상위권에 있어도 남의 줄과 똑같이 보였다.
+export function createRankingRows(entries = [], limit = RANKING_LIMIT, { ownUid = '' } = {}) {
   // policy를 상위에서 한 번만 읽는다 — 엔트리마다 localStorage를 파싱하는 N회 읽기 방지.
   const policy = getRankingScorePolicy()
   const rankedEntries = entries
@@ -18,6 +21,7 @@ export function createRankingRows(entries = [], limit = RANKING_LIMIT) {
     .slice(0, limit)
     .map((entry, index) => ({
       ...entry,
+      local: entry.local || (typeof ownUid === 'string' && ownUid.length > 0 && entry.uid === ownUid),
       rank: index + 1,
       empty: false,
     }))
@@ -40,6 +44,26 @@ export function createRankingRows(entries = [], limit = RANKING_LIMIT) {
   }
 
   return rankedEntries
+}
+
+// 방금 끝난 판의 점수 줄. 보드는 플레이어마다 그 창의 최고 기록 하나만 남기므로, 이번 판이
+// 그 창의 내 최고를 넘지 못하면 보드 어디에도 이번 점수가 없다. 그때만 "이번 판" 줄로 보여 준다.
+// submission = useGameStore.rankingSubmission(마지막 스테이지 기록 + 제출 상태 + bestOn).
+const THIS_RUN_STATUSES = new Set(['pending', 'recorded', 'notBest', 'failed'])
+export function buildThisRunEntry(submission, window, displayName = '') {
+  if (!submission || !THIS_RUN_STATUSES.has(submission.status) || submission.entrant) return null
+  if (!Number.isFinite(Number(submission.score))) return null
+  if (Array.isArray(submission.bestOn) && submission.bestOn.includes(window)) return null
+  return {
+    uid: typeof submission.uid === 'string' ? submission.uid : '',
+    displayName,
+    score: readScore(submission.score),
+    timeMs: readScore(submission.globalTimeMs ?? submission.timeMs),
+    stageId: submission.stageId,
+    cleared: submission.cleared === true,
+    lastPlayedAt: submission.lastPlayedAt ?? submission.submittedAt ?? null,
+    local: true,
+  }
 }
 
 export function buildLocalPlayerRankingEntry(records = loadPlayerRecords(), profile = {}) {

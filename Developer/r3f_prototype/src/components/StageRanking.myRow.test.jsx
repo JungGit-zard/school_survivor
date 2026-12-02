@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // 2026-10-26 Terry: "랭킹에 내 기록이 보존이 안됨". 실제 all-time 보드는 엔트리 161개 중 150개 이상이
-// 0점(입장 등록)이고 화면은 상위 30개만 그린다. 0점·저점 플레이어는 자기 엔트리가 저장돼 있어도
+// 0점(입장 등록)이고 화면은 상위 50개만 그린다. 0점·저점 플레이어는 자기 엔트리가 저장돼 있어도
 // 보드에서 영영 안 보였다. 보드 밖이어도 본인 엔트리를 "내 기록" 줄로 항상 보여준다.
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -17,7 +17,7 @@ vi.mock('../store/useGameStore.js', () => ({ useGameStore: (selector) => selecto
 vi.mock('../lib/firebaseRanking.js', () => ({
   getActiveSeason: () => ({ seasonId: 'season-001', name: 'S1', active: true, endsAt: null }),
   subscribeStageRanking: vi.fn((stageId, window, onRows) => {
-    onRows(Array.from({ length: 30 }, (_, i) => ({ uid: `top-${i}`, displayName: `Top${i}`, score: 100 - i, timeMs: 1000, cleared: false })))
+    onRows(Array.from({ length: 50 }, (_, i) => ({ uid: `top-${i}`, displayName: `Top${i}`, score: 100 - i, timeMs: 1000, cleared: false })))
     return () => {}
   }),
   fetchMyRankingEntry: vi.fn(async () => null),
@@ -46,7 +46,7 @@ async function render() {
   await act(async () => {})
 }
 
-it('shows my own 0-point entry even when it is outside the top 30', async () => {
+it('shows my own 0-point entry even when it is outside the top 50', async () => {
   vi.mocked(fetchMyRankingEntry).mockResolvedValue({ uid: 'anon-me', displayName: '생존자-me', score: 0, timeMs: 0, cleared: false, lastPlayedAt: 1 })
   await render()
 

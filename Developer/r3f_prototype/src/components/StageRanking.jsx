@@ -4,7 +4,7 @@ import { getRankingUser } from '../lib/guestRankingIdentity.js'
 import { useAuthStore } from '../store/useAuthStore.js'
 import { useGameStore } from '../store/useGameStore.js'
 import { getStageConfig } from '../lib/stageConfig.js'
-import { formatRankScore, formatSurvivalTime, formatLastPlayedAt } from '../lib/userRanking.js'
+import { formatRankScore, formatSurvivalTime, formatLastPlayedAt, RANKING_LIMIT } from '../lib/userRanking.js'
 import { stageTitle, t as translate, useT } from '../lib/i18n.js'
 import RankingWindowTabs from './RankingWindowTabs.jsx'
 import { displayNickname } from '../lib/userNickname.js'
@@ -41,7 +41,7 @@ export default function StageRanking({ stageId = 'stage1', onBack }) {
   const rankingSubmission = useGameStore((s) => s.rankingSubmission)
   const [myEntry, setMyEntry] = useState(null)
 
-  // 보드는 상위 30개만 그린다. 0점(입장 등록)이 대부분인 보드에서 본인 엔트리가 잘려 나가도
+  // 보드는 상위 RANKING_LIMIT(50)개만 그린다. 0점(입장 등록)이 대부분인 보드에서 본인 엔트리가 잘려 나가도
   // "내 기록" 줄로 항상 보이게 정확한 경로를 따로 읽는다(게스트·로그인 공통).
   useEffect(() => {
     let active = true
@@ -65,7 +65,7 @@ export default function StageRanking({ stageId = 'stage1', onBack }) {
     setRows([])
     setReading(true)
     setReadError(false)
-    return subscribeStageRanking(stageId, activeWindow, rows => { setRows(rows); setReadError(false); setReading(false) }, { limit: 30, onError: () => { setReadError(true); setReading(false) } })
+    return subscribeStageRanking(stageId, activeWindow, rows => { setRows(rows); setReadError(false); setReading(false) }, { limit: RANKING_LIMIT, onError: () => { setReadError(true); setReading(false) } })
   }, [stageId, activeWindow, readRevision])
 
   return (

@@ -233,13 +233,21 @@ async function flushPendingBucketsNow(user) {
       serverEntries.set(request.path, snapshot.exists() ? snapshot.val() : null)
     }))
     if (deletingRankingUids.has(uid)) return fail(new Error('Account deletion in progress'))
-    const batch = requests.map(request => ({ request, incoming: request.entry, merged: mergeRankingPlay(serverEntries.get(request.path), request.entry) }))
+    const batch = requests.map(request => {
+      const server = serverEntries.get(request.path)
+      // 'written'은 "이 보드의 내 최고 기록이 바뀌었다"일 때만이다. 기존 최고가 그대로이고
+      // lastPlayedAt·표시명만 갱신되는 쓰기도 서버에는 나가지만 결과는 skipped(notBest)다.
+      // 예전엔 그 갱신 쓰기까지 written으로 세서, 최고점을 못 넘긴 판에도 "이번 판 최고 기록이
+      // 랭킹에 반영됐습니다"가 떴고 보드에는 옛 최고점만 보였다(Terry 2026-12-02 "판 끝나고 보면 내 점수가 안 보인다").
+      const improved = !server || compareRankingWindowEntries(request.entry, server) < 0
+      return { request, incoming: request.entry, merged: mergeRankingPlay(server, request.entry), improved }
+    })
     const updates = {}
     for (const { request, merged } of batch) if (merged) updates[request.path] = merged
     if (Object.keys(updates).length > 0) await mod.update(mod.ref(db), updates)
-    for (const { request, incoming, merged } of batch) {
+    for (const { request, incoming, merged, improved } of batch) {
       if (merged) serverEntries.set(request.path, merged)
-      lastBucketOutcome.set(request.path, { path: request.path, status: merged ? 'written' : 'skipped' })
+      lastBucketOutcome.set(request.path, { path: request.path, status: merged && improved ? 'written' : 'skipped' })
       if (request.entry === incoming) pendingBuckets.delete(request.path)
     }
   } catch (error) { fail(error) }
@@ -342,9 +350,15 @@ export function describeSubmission(outcome) {
   if (!outcome) return { status: 'failed', reason: 'network' }
   if (outcome.reason) return { status: 'notSubmitted', reason: outcome.reason }
   if (outcome.failed?.length > 0) return { status: 'failed', reason: outcome.failureKind ?? 'network', ...((outcome.written?.length || outcome.skipped?.length) ? { partial: true, acknowledgedCount: (outcome.written?.length ?? 0) + (outcome.skipped?.length ?? 0), failedCount: outcome.failed.length } : {}) }
-  if (outcome.written?.length > 0) return { status: 'recorded' }
-  return { status: 'notBest' }
+  // bestOn: 이번 판이 내 최고 기록을 갈아 치운 통합(global) 보드 창. 통합 랭킹 화면은 보고 있는 창
+  // 기준으로 "반영됨/그대로"를 말해야 한다 — 스테이지 일일 버킷 하나가 바뀌었다고 누적 보드에서
+  // "반영됐다"고 하면 플레이어는 보드에서 이번 점수를 찾다가 못 찾는다.
+  const bestOn = RANKING_WINDOW_IDS.filter(win => (outcome.written ?? []).some(path => String(path).includes(`/global/${win}/`)))
+  if (outcome.written?.length > 0) return { status: 'recorded', bestOn }
+  return { status: 'notBest', bestOn }
 }
+
+const RANKING_WINDOW_IDS = Object.freeze(['allTime', 'daily', 'weekly'])
 
 // 계정 삭제 시 지울 수 있는 랭킹 버킷의 스테이지 목록(규칙의 $stageId 화이트리스트와 일치).
 const RANKING_STAGE_IDS = Object.freeze(['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6', 'stage7', 'stage8', 'stage9', 'stage10'])

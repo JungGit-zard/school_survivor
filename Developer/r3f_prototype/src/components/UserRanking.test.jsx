@@ -61,7 +61,7 @@ describe('UserRanking', () => {
     } finally { act(() => root.unmount()) }
   })
 
-  it('renders ranking rows from 1st through 30th place', () => {
+  it('renders ranking rows from 1st through 50th place', () => {
     const html = renderToStaticMarkup(
       <UserRanking
         onBack={() => {}}
@@ -74,9 +74,9 @@ describe('UserRanking', () => {
     expect(html).toContain('주간랭킹')
     expect(html).toContain('무제한 누적')
     expect(html).toContain('1위')
-    expect(html).toContain('30위')
-    expect(html).not.toContain('31위')
-    expect(html.match(/<li/g)).toHaveLength(30)
+    expect(html).toContain('50위')
+    expect(html).not.toContain('51위')
+    expect(html.match(/<li/g)).toHaveLength(50)
     expect(html).toContain('지안')
     expect(html).toContain('345점')
     expect(html).toContain('4:00')
@@ -250,8 +250,8 @@ describe('UserRanking', () => {
 
     expect(container.textContent).toContain('Cloud allTime')
     expect(container.textContent).not.toContain('Local lifetime')
-    expect(subscribeGlobalRanking).toHaveBeenCalledWith('daily', expect.any(Function), { limit: 30, onError: expect.any(Function) })
-    expect(subscribeGlobalRanking).toHaveBeenCalledWith('weekly', expect.any(Function), { limit: 30, onError: expect.any(Function) })
+    expect(subscribeGlobalRanking).toHaveBeenCalledWith('daily', expect.any(Function), { limit: 50, onError: expect.any(Function) })
+    expect(subscribeGlobalRanking).toHaveBeenCalledWith('weekly', expect.any(Function), { limit: 50, onError: expect.any(Function) })
 
     act(() => {
       root.unmount()

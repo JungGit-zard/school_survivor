@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 vi.mock('./adminConfig.js', () => ({ getAdminRankingSeasonConfig: () => ({}) }))
-import { submitRun, _setFirebaseRankingClientForTests } from './firebaseRanking.js'
+import { submitRun, describeSubmission, _setFirebaseRankingClientForTests } from './firebaseRanking.js'
 
 beforeEach(() => vi.stubEnv('VITE_FIREBASE_DATABASE_URL', 'https://qa.invalid'))
 afterEach(() => { vi.unstubAllEnvs(); _setFirebaseRankingClientForTests(null) })
@@ -66,4 +66,19 @@ it('a multi-stage run goes out as ONE update: each stage board gets its own entr
   for (const [, entry] of stage1) expect(entry).toMatchObject({ stageId: 'stage1', score: 300, cleared: true })
   for (const [, entry] of stage2) expect(entry).toMatchObject({ stageId: 'stage2', score: 120, cleared: false })
   for (const [, entry] of global) expect(entry).toMatchObject({ score: 420, timeMs: 300000 })
+})
+
+// Terry 2026-12-02: 최고를 못 넘긴 판의 lastPlayedAt 갱신 쓰기를 written으로 세면 "이번 판 최고 기록이
+// 랭킹에 반영됐습니다"가 뜨는데 보드에는 옛 최고점만 보인다. 갱신은 나가되 결과는 skipped다.
+it('a lower run still refreshes last play time but is reported as not a new best', async () => {
+  const { rows } = client()
+  const user = { uid: 'lower' }
+  await submitRun(user, { stageId: 'stage3', score: 1036, timeMs: 633000, cleared: true, lastPlayedAt: 1000 })
+  const result = await submitRun(user, { stageId: 'stage2', score: 518, timeMs: 396000, lastPlayedAt: 2000 })
+  // stage2 버킷 3개는 처음이라 새 최고, 통합 보드 3개는 1036이 그대로라 skipped.
+  expect(result.written.every(path => path.includes('/stage/stage2/'))).toBe(true)
+  expect(result.written).toHaveLength(3)
+  expect(result.skipped).toHaveLength(3)
+  expect(describeSubmission(result)).toEqual({ status: 'recorded', bestOn: [] })
+  for (const [path, entry] of rows) if (path.includes('/global/')) expect(entry).toMatchObject({ score: 1036, lastPlayedAt: 2000 })
 })

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   RANKING_LIMIT,
   buildLocalPlayerRankingEntry,
+  buildThisRunEntry,
   createRankingRows,
   formatSurvivalTime,
   formatLastPlayedAt,
@@ -21,7 +22,7 @@ describe('user ranking helpers', () => {
     expect(rows.filter((row) => !row.empty)).toHaveLength(2)
     expect(rows[0]).toMatchObject({ score: 0, survivalSeconds: 0, empty: false })
   })
-  it('sorts entries by survival score and fills ranks through 30', () => {
+  it('sorts entries by survival score and fills ranks through 50', () => {
     const rows = createRankingRows([
       { displayName: '민수', survivalSeconds: 220, stageId: 'stage1', cleared: false },
       { displayName: '지안', survivalSeconds: 180, stageId: 'stage2', cleared: false },
@@ -33,10 +34,10 @@ describe('user ranking helpers', () => {
     expect(rows[0]).toMatchObject({ rank: 1, displayName: '하린', score: 276, stageId: 'stage1', empty: false })
     expect(rows[1]).toMatchObject({ rank: 2, displayName: '지안', score: 240, stageId: 'stage2', empty: false })
     expect(rows[2]).toMatchObject({ rank: 3, displayName: '민수', score: 220, stageId: 'stage1', empty: false })
-    expect(rows[29]).toMatchObject({ rank: 30, displayName: '', score: 0, survivalSeconds: 0, empty: true })
+    expect(rows[49]).toMatchObject({ rank: 50, displayName: '', score: 0, survivalSeconds: 0, empty: true })
   })
 
-  it('caps ranking rows at the top 30 entries', () => {
+  it('caps ranking rows at the top 50 entries', () => {
     const rows = createRankingRows(
       Array.from({ length: 125 }, (_, index) => ({
         displayName: `User ${index + 1}`,
@@ -47,7 +48,7 @@ describe('user ranking helpers', () => {
 
     expect(rows).toHaveLength(RANKING_LIMIT)
     expect(rows[0].score).toBe(125)
-    expect(rows[29].score).toBe(96)
+    expect(rows[49].score).toBe(76)
   })
 
   it('builds the local player entry from the best stage record', () => {
@@ -159,5 +160,21 @@ describe('actual last-play presentation', () => {
   it('never substitutes submission or login metadata for actual play time', () => {
     const row = createRankingRows([{ uid: 'real', score: 0, timeMs: 0, submittedAt: Date.now(), lastLoginAt: Date.now() }])[0]
     expect(formatLastPlayedAt(row.lastPlayedAt)).toBe('시각 기록 없음')
+  })
+})
+
+describe('createRankingRows ownUid / buildThisRunEntry (Terry 2026-12-02)', () => {
+  it('marks only my own uid as local', () => {
+    const rows = createRankingRows([{ uid: 'a', score: 5, timeMs: 0 }, { uid: 'me', score: 3, timeMs: 0 }], RANKING_LIMIT, { ownUid: 'me' })
+    expect(rows.filter((row) => row.local).map((row) => row.uid)).toEqual(['me'])
+  })
+
+  it('shows the run only where it did not become my best', () => {
+    const submission = { status: 'recorded', bestOn: ['daily'], uid: 'me', stageId: 'stage2', score: 518, timeMs: 396000 }
+    expect(buildThisRunEntry(submission, 'allTime')).toMatchObject({ uid: 'me', score: 518, stageId: 'stage2', local: true })
+    expect(buildThisRunEntry(submission, 'daily')).toBeNull()
+    expect(buildThisRunEntry({ ...submission, entrant: true }, 'allTime')).toBeNull()
+    expect(buildThisRunEntry({ ...submission, status: 'notSubmitted' }, 'allTime')).toBeNull()
+    expect(buildThisRunEntry({ status: 'notBest', bestOn: [], uid: 'me', stageId: 'stage1', score: 0, timeMs: 0 }, 'weekly')).toMatchObject({ score: 0 })
   })
 })
