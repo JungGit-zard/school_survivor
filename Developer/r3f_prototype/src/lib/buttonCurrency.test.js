@@ -69,10 +69,9 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs())
 
 describe('price table and ids', () => {
-  it('labcoat 20, pajama 25; both are savable outfit ids, santa is not', () => {
-    expect(OUTFIT_BUTTON_PRICES).toEqual({ labcoat: 20, pajama: 25 })
-    expect(isPlayerOutfitId('labcoat')).toBe(true)
-    expect(isPlayerOutfitId('pajama')).toBe(true)
+  it('labcoat 20, pajama 25, kendo 30, baseball 30, marchingBand 35, library 25; all savable outfit ids, santa is not', () => {
+    expect(OUTFIT_BUTTON_PRICES).toEqual({ labcoat: 20, pajama: 25, kendo: 30, baseball: 30, marchingBand: 35, library: 25 })
+    for (const id of Object.keys(OUTFIT_BUTTON_PRICES)) expect(isPlayerOutfitId(id), id).toBe(true)
     expect(isPlayerOutfitId('santa')).toBe(false)
   })
 

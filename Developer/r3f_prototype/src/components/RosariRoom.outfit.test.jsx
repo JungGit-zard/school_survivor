@@ -48,7 +48,7 @@ describe('Rosari wardrobe outfit selection', () => {
     expect(dialog.textContent).toContain('현재 착용: 학교 교복')
     const group = dialog.querySelector('[role="group"][aria-label="의상 선택"]')
     const options = [...group.querySelectorAll('button[data-outfit-id]')]
-    expect(options.map((node) => node.dataset.outfitId)).toEqual(['default', 'winter', 'raincoat', 'gym', 'apron', 'grad', 'prefect', 'sportsDay', 'labcoat', 'pajama'])
+    expect(options.map((node) => node.dataset.outfitId)).toEqual(['default', 'winter', 'raincoat', 'gym', 'apron', 'grad', 'prefect', 'sportsDay', 'labcoat', 'pajama', 'kendo', 'baseball', 'marchingBand', 'library'])
     expect(options[0].textContent).toBe('학교 교복')
     expect(options[1].textContent).toBe('동복')
     expect(options[0].getAttribute('aria-pressed')).toBe('true')
@@ -104,8 +104,9 @@ describe('Rosari wardrobe outfit selection', () => {
     act(() => container.querySelector('[data-outfit-table-open]').dispatchEvent(new MouseEvent('click', { bubbles: true })))
     const table = container.querySelector('[data-outfit-feature-table]')
     expect(table).not.toBeNull()
-    // 단추 옷(labcoat·pajama, 2026-11-29)까지 10벌. 산타 코트는 이 파일의 날짜에서 기간 밖이면 빠진다.
-    expect(table.querySelectorAll('tbody tr')).toHaveLength(10)
+    // 단추 옷(labcoat·pajama 2026-11-29, kendo·baseball·marchingBand·library 2026-12-02)까지 14벌.
+    // 산타 코트는 이 파일의 날짜에서 기간 밖이면 빠진다.
+    expect(table.querySelectorAll('tbody tr')).toHaveLength(14)
     act(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })))
     expect(container.querySelector('[data-outfit-feature-table]')).toBeNull()
     expect(container.querySelector('[role="dialog"][aria-label="로자리 옷장"]')).not.toBeNull()

@@ -17,6 +17,8 @@ import {
   GYM_STRIPE_WIDE,
   ROSARI_OUTFITS,
   boxWithoutBottom,
+  buildGlasses,
+  flatQuad,
   hexEar,
   SANTA_SACK_CENTER,
   buildRosariOutfitAccessoryGeometry,
@@ -506,6 +508,107 @@ function buildV9PajamaPillow() {
 // x 0.045..0.505; y 0.06..0.32 over the sole at 0.015..0.065; z −0.105..0.505).
 const v9Slipper = (side) => boxWithoutBottom(0.5, 0.33, 0.65, side * 0.275, 0.182, 0.2)
 
+// ── 단추 옷 2차 (2026-12-02): 검도부 · 야구부 · 밴드부 · 도서부 ─────────────────────────────
+// Front details in grp_body space (painted front z 0.592, front straps from x ±0.247); head
+// details in grp_head space on the fitted octagons above; hand props are Rosari's own geometry.
+//
+// 검도부 도복. Budget: collar 4 + grip 12 + tsuba 24 + shaft 12 + tip 12 = 64. The drawn tie and
+// buttons are painted into the dogi (rosariOutfits.js colors), the painted shirt V stays white as
+// the under-kimono collar, and two lighter bands cross over it as the wrap collar.
+function buildV9KendoCollar() {
+  const parts = [
+    flatQuad([[0.13, 1.93], [0.21, 1.93], [-0.04, 1.45], [-0.12, 1.45]], V9_FRONT_Z + 0.004),
+    flatQuad([[-0.21, 1.93], [-0.13, 1.93], [0.12, 1.45], [0.04, 1.45]], V9_FRONT_Z + 0.008),
+  ]
+  const merged = mergeGeometries(parts)
+  for (const part of parts) part.dispose()
+  return merged
+}
+
+// 야구부 유니폼. Budget: stripes 10 + cap crown 24 + bill 12 + mitt 12 = 58. The crown is the 삼각건's
+// fitted octagon (its enclosure is re-checked in playerV9Outfits.test.js); the bill sticks out over
+// the fringe (fringe front z ≤ 0.66 below its top y 1.135), tipped a little down.
+function buildV9BaseballStripes() {
+  const parts = [-0.2, -0.11, 0.11, 0.2].map((x) => flatRect(x - 0.008, 1.24, x + 0.008, 1.9, V9_FRONT_Z + 0.004))
+  parts.push(flatRect(-0.014, 1.22, 0.014, 1.93, V9_FRONT_Z + 0.006))
+  const merged = mergeGeometries(parts)
+  for (const part of parts) part.dispose()
+  return merged
+}
+const buildV9BaseballCapCrown = buildV9HeadScarf
+function buildV9BaseballCapBill() {
+  const geometry = new THREE.BoxGeometry(0.6, 0.04, 0.32)
+  geometry.rotateX(0.1)
+  geometry.translate(0, 0.92, 0.83)
+  return geometry
+}
+// Mitt: an oversized box shell round the Hand_L sphere (local half extents 0.09, 0.078, 0.11).
+function buildV9BaseballGlove() {
+  return new THREE.BoxGeometry(0.3, 0.27, 0.36)
+}
+
+// 밴드부 마칭 제복. Budget: braid 8 + shako 40 + plume 8 + drum 16 + drum head 8 + stick 12 = 92.
+// Shako: the 산타 brim's fitted octagon from the brow line straight up past the hair crown top
+// (y 1.195), then narrowing 8% to a flat top at y 1.5.
+const V9_SHAKO_TOP_Y = 1.5
+const V9_SHAKO_CENTER_Z = 0.1
+const V9_SHAKO_TOP = V9_SANTA_BRIM.map(([x, z]) => [x * 0.92, V9_SHAKO_CENTER_Z + (z - V9_SHAKO_CENTER_Z) * 0.92])
+const buildV9BandShako = () => octShell([[0.84, V9_SANTA_BRIM], [1.22, V9_SANTA_BRIM], [V9_SHAKO_TOP_Y, V9_SHAKO_TOP]], { apex: [0, V9_SHAKO_TOP_Y, V9_SHAKO_CENTER_Z] })
+function buildV9BandPlume() {
+  const geometry = new THREE.OctahedronGeometry(0.14, 0)
+  geometry.scale(1, 2.4, 1)
+  geometry.translate(0, V9_SHAKO_TOP_Y + 0.28, V9_SHAKO_CENTER_Z + 0.42)
+  return geometry
+}
+function buildV9BandBraid() {
+  const parts = [1.8, 1.65, 1.5].map((y) => flatRect(-0.2, y - 0.018, 0.2, y + 0.018, V9_FRONT_Z + 0.004))
+  parts.push(flatRect(-0.016, 1.42, 0.016, 1.88, V9_FRONT_Z + 0.006))
+  const merged = mergeGeometries(parts)
+  for (const part of parts) part.dispose()
+  return merged
+}
+// Snare drum at the front of the waist (grp_body): the skirt front is at z ≈0.64 at y 1.2 and the
+// thigh tops at y ≈0.87, so the drum (y 1.11..1.29) stands just clear in front of the skirt.
+const V9_BAND_DRUM_CENTER = [0, 1.2, 0.87]
+function buildV9BandDrum() {
+  const geometry = new THREE.CylinderGeometry(0.2, 0.2, 0.18, 8, 1, true)
+  geometry.translate(...V9_BAND_DRUM_CENTER)
+  return geometry
+}
+function buildV9BandDrumHead() {
+  const geometry = new THREE.CircleGeometry(0.2, 8)
+  geometry.rotateX(-Math.PI / 2)
+  geometry.translate(V9_BAND_DRUM_CENTER[0], V9_BAND_DRUM_CENTER[1] + 0.091, V9_BAND_DRUM_CENTER[2])
+  return geometry
+}
+
+// 도서부 카디건. Budget: buttons 4 + hem band 8 + glasses 34 + book 12 + pages 12 = 70. The painted
+// shirt V and collar stay white, the drawn tie turns green. Buttons sit on the left panel beside
+// the drawn tie (as the 과학실 가운's do); the ribbed band wraps the torso hem like the 산타 belt.
+function buildV9LibraryButtons() {
+  const parts = [1.5, 1.36].map((y) => flatRect(-0.19, y - 0.022, -0.146, y + 0.022, V9_FRONT_Z + 0.004))
+  const merged = mergeGeometries(parts)
+  for (const part of parts) part.dispose()
+  return merged
+}
+function buildV9LibraryHem() {
+  const ring = (y) => [[-0.47, y, 0.665], [0.47, y, 0.665], [0.47, y, -0.19], [-0.47, y, -0.19]]
+  const top = ring(1.29)
+  const bottom = ring(1.18)
+  const positions = []
+  for (let j = 0; j < 4; j += 1) {
+    const k = (j + 1) % 4
+    positions.push(...top[j], ...bottom[j], ...top[k], ...top[k], ...bottom[j], ...bottom[k])
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.computeVertexNormals()
+  return geometry
+}
+// Glasses on the v9 face (grp_head): painted eyes centred at x ±0.275, y 0.375 (dark face-atlas
+// texels mapped through the face UVs), the face front at z ≈0.62 there, the fringe ends at y 0.535.
+const buildV9LibraryGlasses = () => buildGlasses({ axisX: 0, y: 0.375, z: 0.66, eyeX: 0.275, outer: 0.155, inner: 0.11, turn: 0.3 })
+
 // outfit id -> [detail id (= rosariOutfits.js accessory id, which owns the color), build, attach node, doubleSided]
 const V9_OUTFIT_DETAILS = Object.freeze({
   raincoat: [
@@ -573,6 +676,34 @@ const V9_OUTFIT_DETAILS = Object.freeze({
     ['pajamaPillow', buildV9PajamaPillow, V9_ARM_L_NODE],
     ['pajamaSlipperLeft', () => v9Slipper(-1), 'Shoe_L'],
     ['pajamaSlipperRight', () => v9Slipper(1), 'Shoe_R'],
+  ],
+  kendo: [
+    ['kendoCollar', buildV9KendoCollar, V9_BODY_NODE, true],
+    ['kendoShinaiGrip', rosariHandProp('kendoShinaiGrip'), V9_ARM_R_NODE],
+    ['kendoShinaiGuard', rosariHandProp('kendoShinaiGuard'), V9_ARM_R_NODE],
+    ['kendoShinai', rosariHandProp('kendoShinai'), V9_ARM_R_NODE],
+    ['kendoShinaiTip', rosariHandProp('kendoShinaiTip'), V9_ARM_R_NODE],
+  ],
+  baseball: [
+    ['baseballStripes', buildV9BaseballStripes, V9_BODY_NODE],
+    ['baseballCapCrown', buildV9BaseballCapCrown, V9_HEAD_NODE, true],
+    ['baseballCapBill', buildV9BaseballCapBill, V9_HEAD_NODE],
+    ['baseballGlove', buildV9BaseballGlove, 'Hand_L'],
+  ],
+  marchingBand: [
+    ['bandBraid', buildV9BandBraid, V9_BODY_NODE],
+    ['bandShako', buildV9BandShako, V9_HEAD_NODE, true],
+    ['bandPlume', buildV9BandPlume, V9_HEAD_NODE],
+    ['bandDrum', buildV9BandDrum, V9_BODY_NODE, true],
+    ['bandDrumHead', buildV9BandDrumHead, V9_BODY_NODE, true],
+    ['bandDrumstick', rosariHandProp('bandDrumstick'), V9_ARM_R_NODE],
+  ],
+  library: [
+    ['libraryButtons', buildV9LibraryButtons, V9_BODY_NODE],
+    ['libraryHem', buildV9LibraryHem, V9_BODY_NODE, true],
+    ['libraryGlasses', buildV9LibraryGlasses, V9_HEAD_NODE, true],
+    ['libraryBook', rosariHandProp('libraryBook'), V9_ARM_R_NODE],
+    ['libraryPages', rosariHandProp('libraryPages'), V9_ARM_R_NODE],
   ],
 })
 

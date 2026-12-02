@@ -178,10 +178,31 @@ export const OUTFIT_CATALOG = Object.freeze({
     id: 'pajama', order: 9, unlock: buttonsUnlock('pajama'),
     stats: { matildaDeathBlocks: 1 },
   }),
+  // ── 단추 옷 2차 (Terry 2026-12-02). 외형은 rosariOutfits.js 같은 id. 가격은 outfitButtonPrices.js ──
+  // 검도부 도복 (단추 30개): 받는 피해 -5% / 얻는 경험치 -3%.
+  kendo: defineOutfit({
+    id: 'kendo', order: 10, unlock: buttonsUnlock('kendo'),
+    stats: { damageTakenMult: 0.95, xpMult: 0.97 },
+  }),
+  // 야구부 유니폼 (단추 30개): 이동속도 +4% / 최대 체력 -6.
+  baseball: defineOutfit({
+    id: 'baseball', order: 11, unlock: buttonsUnlock('baseball'),
+    stats: { speedMult: 1.04, maxHpDelta: -6 },
+  }),
+  // 밴드부 마칭 제복 (단추 35개): 얻는 경험치 +5% / 이동속도 -3%.
+  marchingBand: defineOutfit({
+    id: 'marchingBand', order: 12, unlock: buttonsUnlock('marchingBand'),
+    stats: { xpMult: 1.05, speedMult: 0.97 },
+  }),
+  // 도서부 카디건 (단추 25개): 급식 회복 +20% (급식 당번복과 같은 lunchHealMult) / 최대 체력 -4.
+  library: defineOutfit({
+    id: 'library', order: 13, unlock: buttonsUnlock('library'),
+    stats: { lunchHealMult: 1.2, maxHpDelta: -4 },
+  }),
   // 산타 코트 (2026-11-29 Terry): 12월 25일까지 누구나. 받는 피해 -5% / 이동속도 -3%.
   // 저장 불가 id(playerOutfitIds.js SEASONAL_OUTFIT_IDS) — 계정 해금·titleSettings·랭킹에 실리지 않는다.
   santa: defineOutfit({
-    id: 'santa', order: 10, unlock: seasonUnlock('santa'),
+    id: 'santa', order: 14, unlock: seasonUnlock('santa'),
     stats: { damageTakenMult: 0.95, speedMult: 0.97 },
   }),
 })

@@ -424,7 +424,7 @@ describe('Rosari outfit rules (T-11, A-8, A-9)', () => {
 
   it('playerOutfit accepts exactly the canonical outfit ids and rejects unknown ones (A-8)', () => {
     const rule = progressRules.titleSettings.playerOutfit['.validate']
-    expect(PLAYER_OUTFIT_IDS).toEqual(['default', 'winter', 'raincoat', 'gym', 'apron', 'grad', 'prefect', 'sportsDay', 'labcoat', 'pajama'])
+    expect(PLAYER_OUTFIT_IDS).toEqual(['default', 'winter', 'raincoat', 'gym', 'apron', 'grad', 'prefect', 'sportsDay', 'labcoat', 'pajama', 'kendo', 'baseball', 'marchingBand', 'library'])
     expect(quotedIds(rule, 'newData.val()')).toEqual([...PLAYER_OUTFIT_IDS].sort())
     for (const id of PLAYER_OUTFIT_IDS) expect(titleSettingsAccepts({ ...DEFAULT_SETTINGS, playerOutfit: id }), id).toBe(true)
     for (const bad of ['summer', 'v9', 'GYM', '', 1, true]) {

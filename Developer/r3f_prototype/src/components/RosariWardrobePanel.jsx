@@ -69,7 +69,7 @@ export function OutfitAbilityList({ outfitId, compact = false }) {
   )
 }
 
-// 단추 옷(labcoat·pajama) 사기: 사기 → 확인(인라인) → purchaseOutfitWithButtons. 진행 중에는 버튼을 잠근다.
+// 단추 옷(OUTFIT_BUTTON_PRICES에 있는 옷) 사기: 사기 → 확인(인라인) → purchaseOutfitWithButtons. 진행 중에는 버튼을 잠근다.
 // shop = { id, step: 'confirm'|'pending'|'message', message?, tone? } — 한 번에 한 옷만.
 function useButtonShop(onBought) {
   const [shop, setShop] = useState(null)

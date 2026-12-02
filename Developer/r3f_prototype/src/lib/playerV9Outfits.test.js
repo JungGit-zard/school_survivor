@@ -249,7 +249,7 @@ describe('v9 player outfit (동복)', () => {
 // wears every wardrobe look — palette + the same silhouette details the room shows.
 describe('v9 player outfit (stage-clear outfits)', () => {
   it('knows and renders every wardrobe id', () => {
-    for (const id of ['raincoat', 'gym', 'apron', 'grad', 'prefect', 'sportsDay', 'labcoat', 'pajama', 'santa']) {
+    for (const id of ['raincoat', 'gym', 'apron', 'grad', 'prefect', 'sportsDay', 'labcoat', 'pajama', 'kendo', 'baseball', 'marchingBand', 'library', 'santa']) {
       expect(resolvePlayerOutfitId(id)).toBe(id)
       expect(resolvePlayerV9OutfitId(id)).toBe(id)
     }
@@ -348,6 +348,7 @@ describe('v9 player outfit (stage-clear outfits)', () => {
   it.each([
     ['raincoat', 'hood'], ['apron', 'headScarf'], ['grad', 'capCrown'], ['sportsDay', 'headband'], ['santa', 'santaHatBrim'], ['santa', 'santaHat'],
     ['labcoat', 'labcoatGoggleStrap'], ['labcoat', 'labcoatGoggles'], ['pajama', 'pajamaHood'], ['pajama', 'pajamaBearEars'],
+    ['baseball', 'baseballCapCrown'], ['marchingBand', 'bandShako'],
   ])('%s %s encloses the v9 hair it spans', (id, detail) => {
     const scene = buildV9GlbScene()
     const shell = addPlayerV9OutfitDetails(scene, id).find((mesh) => mesh.name === `outfit_${id}_${detail}`)
@@ -460,8 +461,36 @@ describe('v9 player outfit (stage-clear outfits)', () => {
     expect(byName('pajamaPillow').parent.name).toBe('grp_armL')
   })
 
+  it('library glasses sit in front of the v9 face, below the fringe; the band drum stands clear of the skirt', () => {
+    const scene = buildV9GlbScene()
+    const glasses = addPlayerV9OutfitDetails(scene, 'library').find((mesh) => mesh.name === 'outfit_library_libraryGlasses')
+    const face = scene.getObjectByName('Head_skin_broad_short_chin')
+    const facePoints = []
+    for (const geometry of [face.geometry, ...(face.userData.extraGeometries || [])]) {
+      const p = geometry.attributes.position
+      for (let i = 0; i < p.count; i += 1) facePoints.push(new THREE.Vector3().fromBufferAttribute(p, i).add(face.position))
+    }
+    const position = glasses.geometry.attributes.position
+    for (let i = 0; i < position.count; i += 1) {
+      const p = new THREE.Vector3().fromBufferAttribute(position, i)
+      const near = facePoints.filter((v) => Math.abs(v.x - p.x) < 0.07 && Math.abs(v.y - p.y) < 0.07)
+      expect(p.z, `glasses vertex ${p.toArray().map((n) => n.toFixed(3))}`).toBeGreaterThan(Math.max(...near.map((v) => v.z)))
+    }
+    glasses.geometry.computeBoundingBox()
+    expect(glasses.geometry.boundingBox.max.y).toBeLessThan(0.535) // fringe bottom in grp_head space
+    // drum (grp_body = model space): in front of the skirt (front z 0.605 at the top → 0.715 at the hem)
+    // over its own height, and above the thigh tops (y ≈0.87).
+    const band = addPlayerV9OutfitDetails(buildV9GlbScene(), 'marchingBand')
+    for (const name of ['bandDrum', 'bandDrumHead']) {
+      const box = new THREE.Box3().setFromBufferAttribute(band.find((mesh) => mesh.name === `outfit_marchingBand_${name}`).geometry.attributes.position)
+      expect(box.min.z, name).toBeGreaterThan(0.605 + (1.345 - box.min.y) / 0.49 * 0.11)
+      expect(box.min.y, name).toBeGreaterThan(0.9)
+    }
+  })
+
   it('hand props hang from the right hand and stay above the floor', () => {
-    for (const [id, details] of [['raincoat', ['umbrellaCanopy', 'umbrellaTip']], ['apron', ['ladleHandle', 'ladleBowl']], ['grad', ['diplomaScroll']], ['labcoat', ['labcoatFlask', 'labcoatFlaskNeck']]]) {
+    for (const [id, details] of [['raincoat', ['umbrellaCanopy', 'umbrellaTip']], ['apron', ['ladleHandle', 'ladleBowl']], ['grad', ['diplomaScroll']], ['labcoat', ['labcoatFlask', 'labcoatFlaskNeck']],
+      ['kendo', ['kendoShinaiGrip', 'kendoShinai', 'kendoShinaiTip']], ['marchingBand', ['bandDrumstick']], ['library', ['libraryBook', 'libraryPages']]]) {
       const scene = buildV9GlbScene()
       scene.updateMatrixWorld(true)
       for (const mesh of addPlayerV9OutfitDetails(scene, id).filter((m) => details.some((d) => m.name.endsWith(d)))) {

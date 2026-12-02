@@ -116,6 +116,58 @@ const PLAYER_MESH_OUTFIT_DETAILS = Object.freeze({
     D('pajamaDots', 'body', [0.07, 0.07, 0.02], [-0.05, 0.25, 0.24]),
     D('pajamaPillow', 'slvL', [0.18, 0.34, 0.54], [0.16, -0.36, 0.04], { outline: true }),
   ]),
+  // ── 단추 옷 2차 (2026-12-02) ──
+  // 검도부 도복: two lighter wrap-collar bands crossing on the chest (inside the straps, below the
+  // shirt V block), and the shinai out of the right hand, tipped 0.35 rad down along its own axis
+  // (each piece sits at hand + d·(0, −sin, cos) for its distance d from the fist). 6 blocks = 72 tris.
+  kendo: Object.freeze([
+    D('kendoCollar', 'body', [0.06, 0.5, 0.02], [-0.04, 0.5, 0.24], { rotation: [0, 0, 0.5] }),
+    D('kendoCollar', 'body', [0.06, 0.5, 0.02], [0.04, 0.5, 0.25], { rotation: [0, 0, -0.5] }),
+    D('kendoShinaiGrip', 'slvR', [0.08, 0.08, 0.34], [0, -0.777, 0.047], { rotation: [0.35, 0, 0] }),
+    D('kendoShinaiGuard', 'slvR', [0.2, 0.2, 0.04], [0, -0.842, 0.225], { rotation: [0.35, 0, 0] }),
+    D('kendoShinai', 'slvR', [0.07, 0.07, 0.86], [0, -1.0, 0.657], { rotation: [0.35, 0, 0], outline: true }),
+    D('kendoShinaiTip', 'slvR', [0.09, 0.09, 0.08], [0, -1.157, 1.089], { rotation: [0.35, 0, 0] }),
+  ]),
+  // 야구부 유니폼: navy cap crown over the hair top and clip (hair top y 0.31..0.65, ±0.49/±0.41;
+  // clip to y 0.68, x 0.465, z 0.38) with the bill out over the fringe (fringe top y 0.36), four
+  // pinstripes and the placket on the jersey front, a brown mitt on the left hand. 8 blocks = 96 tris.
+  baseball: Object.freeze([
+    D('baseballCapCrown', 'head', [1.06, 0.3, 0.9], [0, 0.55, 0], { outline: true }),
+    D('baseballCapBill', 'head', [0.66, 0.05, 0.3], [0, 0.45, 0.56], { outline: true }),
+    D('baseballStripes', 'body', [0.02, 0.5, 0.02], [-0.13, 0.42, 0.24]),
+    D('baseballStripes', 'body', [0.02, 0.5, 0.02], [-0.065, 0.42, 0.24]),
+    D('baseballStripes', 'body', [0.02, 0.5, 0.02], [0.065, 0.42, 0.24]),
+    D('baseballStripes', 'body', [0.02, 0.5, 0.02], [0.13, 0.42, 0.24]),
+    D('baseballStripes', 'body', [0.04, 0.56, 0.025], [0, 0.42, 0.245]),
+    D('baseballGlove', 'slvL', [0.36, 0.38, 0.4], [0, -0.78, 0.04], { outline: true }),
+  ]),
+  // 밴드부 마칭 제복: a tall white shako from mid-hair up (hair top shows below it all round) with a
+  // red plume at the front, three gold braid bars across the chest, a red snare drum with a white
+  // head in front of the waist (above the legs) and a drumstick out of the right hand, tipped up.
+  // 8 blocks = 96 tris.
+  marchingBand: Object.freeze([
+    D('bandShako', 'head', [1.04, 0.5, 0.88], [0, 0.72, 0], { outline: true }),
+    D('bandPlume', 'head', [0.14, 0.3, 0.14], [0, 1.12, 0.3], { outline: true }),
+    D('bandBraid', 'body', [0.3, 0.04, 0.02], [0, 0.6, 0.24]),
+    D('bandBraid', 'body', [0.3, 0.04, 0.02], [0, 0.48, 0.24]),
+    D('bandBraid', 'body', [0.3, 0.04, 0.02], [0, 0.36, 0.24]),
+    D('bandDrum', 'body', [0.4, 0.18, 0.4], [0, 0, 0.48], { outline: true }),
+    D('bandDrumHead', 'body', [0.36, 0.02, 0.36], [0, 0.1, 0.48]),
+    D('bandDrumstick', 'slvR', [0.04, 0.04, 0.42], [0, -0.691, 0.188], { rotation: [-0.35, 0, 0] }),
+  ]),
+  // 도서부 카디건: round glasses as dark rims above and below each eye block (eyes at x ±0.18,
+  // y −0.145..−0.015, front z 0.32) with a bridge, the ribbed cardigan hem band above the waist
+  // band, and a red book with its white page block beside the right hand. 8 blocks = 96 tris.
+  library: Object.freeze([
+    D('libraryGlasses', 'head', [0.2, 0.035, 0.03], [-0.18, 0.005, 0.34]),
+    D('libraryGlasses', 'head', [0.2, 0.035, 0.03], [0.18, 0.005, 0.34]),
+    D('libraryGlasses', 'head', [0.2, 0.035, 0.03], [-0.18, -0.165, 0.34]),
+    D('libraryGlasses', 'head', [0.2, 0.035, 0.03], [0.18, -0.165, 0.34]),
+    D('libraryGlasses', 'head', [0.16, 0.03, 0.03], [0, -0.02, 0.34]),
+    D('libraryHem', 'body', [0.74, 0.09, 0.5], [0, 0.2, 0]),
+    D('libraryBook', 'slvR', [0.1, 0.34, 0.28], [0.1, -0.84, 0.04], { outline: true }),
+    D('libraryPages', 'slvR', [0.08, 0.31, 0.28], [0.1, -0.84, 0.055]),
+  ]),
 })
 
 export const PLAYER_MESH_DETAIL_GROUPS = Object.freeze(['body', 'head', 'slvL', 'slvR'])

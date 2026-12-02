@@ -18,7 +18,12 @@
 export const SEASONAL_OUTFIT_IDS = Object.freeze(['santa'])
 
 // 'labcoat'(과학실 가운)·'pajama'(곰돌이 잠옷): 단추로 사는 옷(2026-11-29, outfitButtonPrices.js). 저장되는 id다.
-export const SAVABLE_PLAYER_OUTFIT_IDS = Object.freeze(['default', 'winter', 'raincoat', 'gym', 'apron', 'grad', 'prefect', 'sportsDay', 'labcoat', 'pajama'])
+// 'kendo'(검도부 도복)·'baseball'(야구부 유니폼)·'marchingBand'(밴드부 마칭 제복)·'library'(도서부 카디건):
+// 단추 옷 2차(Terry 2026-12-02). database.rules.json이 이 id들을 받기 전에는 이 목록을 실은 클라이언트를 배포하지 않는다.
+export const SAVABLE_PLAYER_OUTFIT_IDS = Object.freeze([
+  'default', 'winter', 'raincoat', 'gym', 'apron', 'grad', 'prefect', 'sportsDay', 'labcoat', 'pajama',
+  'kendo', 'baseball', 'marchingBand', 'library',
+])
 
 export const PLAYER_OUTFIT_IDS = Object.freeze([...SAVABLE_PLAYER_OUTFIT_IDS, ...SEASONAL_OUTFIT_IDS])
 

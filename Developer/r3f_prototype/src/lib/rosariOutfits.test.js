@@ -233,6 +233,7 @@ describe('applyRosariOutfit', () => {
 // ── Stage-clear outfits (raincoat, gym, apron, grad, prefect, sportsDay) ─────────────────────
 describe('Stage-clear outfits', () => {
   const NEW_IDS = ['raincoat', 'gym', 'apron', 'grad']
+  const BUTTON_SET_2 = ['kendo', 'baseball', 'marchingBand', 'library']
   // removable_hair_pivot is the bob's parent in the GLB; the bob mesh space is the pivot space.
   function fixtureWithHairPivot() {
     const fixture = rosariFixture()
@@ -258,10 +259,10 @@ describe('Stage-clear outfits', () => {
   const triangleCount = (mesh) => (mesh.geometry.index ? mesh.geometry.index.count : mesh.geometry.attributes.position.count) / 3
 
   it('uses exactly the eight ids of the outfit plan in unlock order, the 과학실 가운 and 곰돌이 잠옷, then the seasonal 산타 코트', () => {
-    expect(ROSARI_OUTFIT_IDS).toEqual(['default', 'winter', 'raincoat', 'gym', 'apron', 'grad', 'prefect', 'sportsDay', 'labcoat', 'pajama', 'santa'])
-    expect(ROSARI_OUTFITS.map((outfit) => outfit.label)).toEqual(['학교 교복', '동복', '비옷', '체육복', '급식 당번복', '졸업 모자', '선도부 교복', '운동회 체육복', '과학실 가운', '곰돌이 잠옷', '산타 코트'])
+    expect(ROSARI_OUTFIT_IDS).toEqual(['default', 'winter', 'raincoat', 'gym', 'apron', 'grad', 'prefect', 'sportsDay', 'labcoat', 'pajama', 'kendo', 'baseball', 'marchingBand', 'library', 'santa'])
+    expect(ROSARI_OUTFITS.map((outfit) => outfit.label)).toEqual(['학교 교복', '동복', '비옷', '체육복', '급식 당번복', '졸업 모자', '선도부 교복', '운동회 체육복', '과학실 가운', '곰돌이 잠옷', '검도부 도복', '야구부 유니폼', '밴드부 마칭 제복', '도서부 카디건', '산타 코트'])
     // Finished looks (Terry 2026-11-29): no outfit is marked as a draft any more (동복 stays 1차).
-    for (const id of [...NEW_IDS, 'prefect', 'sportsDay', 'labcoat', 'pajama']) {
+    for (const id of [...NEW_IDS, 'prefect', 'sportsDay', 'labcoat', 'pajama', ...BUTTON_SET_2]) {
       expect(resolveRosariOutfit(id).note, id).not.toMatch(/임시|시안/)
       expect(resolveRosariOutfit(id).note.length, id).toBeGreaterThan(0)
     }
@@ -331,6 +332,23 @@ describe('Stage-clear outfits', () => {
       ['pajamaHood', 'hair', '#ffbfd2'], ['pajamaBearEars', 'hair', '#f2c99a'], ['pajamaDots', 'torso', '#fffaf4'],
       ['pajamaPillow', 'sleeve', '#cfe6ff'], ['pajamaSlipperLeft', 'shoe', '#f2c99a'], ['pajamaSlipperRight', 'rightShoe', '#f2c99a'],
     ]],
+    // 단추 옷 2차 (2026-12-02)
+    ['kendo', [
+      ['kendoCollar', 'torso', '#3f5296'], ['kendoShinaiGrip', 'rightHand', '#f4f1e6'], ['kendoShinaiGuard', 'rightHand', '#2a2a30'],
+      ['kendoShinai', 'rightHand', '#e2c98a'], ['kendoShinaiTip', 'rightHand', '#f4f1e6'],
+    ]],
+    ['baseball', [
+      ['baseballStripes', 'torso', '#1f2a4d'], ['baseballCapCrown', 'hair', '#1f2a4d'], ['baseballCapBill', 'hair', '#1f2a4d'],
+      ['baseballGlove', 'hand', '#8b4a22'],
+    ]],
+    ['marchingBand', [
+      ['bandBraid', 'torso', '#e6b04a'], ['bandShako', 'hair', '#f4f4f0'], ['bandPlume', 'hair', '#e0283a'],
+      ['bandDrum', 'torso', '#c8202f'], ['bandDrumHead', 'torso', '#fbfbf7'], ['bandDrumstick', 'rightHand', '#e2c98a'],
+    ]],
+    ['library', [
+      ['libraryShirtV', 'torso', '#fffaf4'], ['libraryButtons', 'torso', '#7a5a3a'], ['libraryHem', 'torso', '#c9b48a'],
+      ['libraryGlasses', 'hair', '#3a2a22'], ['libraryBook', 'rightHand', '#9c2f2f'], ['libraryPages', 'rightHand', '#fbf6e8'],
+    ]],
   ])('%s attaches its low-poly details (<=100 tris) to the torso, hair pivot, sleeve, thigh or hand', (id, details) => {
     const { root, meshes, pivot } = fixtureWithHairPivot()
     const added = applyRosariOutfit(root, id, makeMaterial)
@@ -366,16 +384,26 @@ describe('Stage-clear outfits', () => {
     // 과학실 가운: white coat over jacket and skirt; 곰돌이 잠옷: pink top and trousers, white collar.
     expect(garments('labcoat')).toEqual({ blazer: '#f7f7f4', sleeve: '#f7f7f4', collar: '#f7f7f4', skirt: '#efefea', upperLeg: '#ffe0c9' })
     expect(garments('pajama')).toEqual({ blazer: '#ffbfd2', sleeve: '#ffbfd2', collar: '#fffaf4', skirt: '#ffbfd2', upperLeg: '#ffbfd2' })
+    // 검도부: indigo dogi over navy hakama (legs too), white under-collar; 야구부: white jersey, navy
+    // collar, off-white pants; 밴드부: royal blue + gold collar, dark navy skirt, bare legs; 도서부: camel
+    // cardigan over the uniform skirt, white shirt collar.
+    expect(garments('kendo')).toEqual({ blazer: '#2b3a6e', sleeve: '#2b3a6e', collar: '#f4f1e6', skirt: '#1c2448', upperLeg: '#1c2448' })
+    expect(garments('baseball')).toEqual({ blazer: '#f4f4f0', sleeve: '#f4f4f0', collar: '#1f2a4d', skirt: '#ecece6', upperLeg: '#ecece6' })
+    expect(garments('marchingBand')).toEqual({ blazer: '#1e46a0', sleeve: '#1e46a0', collar: '#e6b04a', skirt: '#1a2f6e', upperLeg: '#ffe0c9' })
+    expect(garments('library')).toEqual({ blazer: '#d9c7a0', sleeve: '#d9c7a0', collar: '#fffaf4', skirt: ROSARI_BASE_COLORS.skirt, upperLeg: '#ffe0c9' })
     // 졸업 keeps the default uniform under the cap.
     expect(garments('grad')).toEqual(garments('default'))
   })
 
   it('torso details stay on the torso front and never hang below the hem (leg-swing clipping)', () => {
-    for (const id of ['gym', 'raincoat', 'sportsDay', 'labcoat', 'pajama']) {
+    for (const id of ['gym', 'raincoat', 'sportsDay', 'labcoat', 'pajama', 'kendo', 'baseball', 'marchingBand', 'library']) {
       const { root, meshes } = fixtureWithHairPivot()
       // The gym shorts (ids: buruma*) are shorts by design: they wrap the hips below the hem and are checked above;
       // the lab coat's ribbon wings sit on the collar beside the tie knot, above the chest band checked here.
-      for (const mesh of applyRosariOutfit(root, id, makeMaterial).filter((m) => m.parent === meshes.torso && !m.name.includes('buruma') && !m.name.includes('Ribbon'))) {
+      // The dogi wrap collar and the cardigan's shirt V start at the collar like the winter shirt V; the
+      // snare drum and the cardigan hem band are checked on their own below.
+      const own = /buruma|Ribbon|kendoCollar|libraryShirtV|bandDrum|libraryHem/
+      for (const mesh of applyRosariOutfit(root, id, makeMaterial).filter((m) => m.parent === meshes.torso && !own.test(m.name))) {
         mesh.geometry.computeBoundingBox()
         const box = mesh.geometry.boundingBox
         expect(box.min.y, mesh.name).toBeGreaterThanOrEqual(1.233)
@@ -418,12 +446,12 @@ describe('Stage-clear outfits', () => {
       }
     }
     // A jersey, a raincoat placket and a closed smock all replace the tie.
-    for (const id of ['gym', 'raincoat', 'apron', 'santa', 'pajama']) {
+    for (const id of ['gym', 'raincoat', 'apron', 'santa', 'pajama', 'kendo', 'baseball', 'marchingBand']) {
       expect(visibleAfter(id), id).toEqual({ knot: false, drop: false, skirt: true, cuffs: true, hair: true })
     }
     expect(visibleAfter('sportsDay')).toEqual({ knot: false, drop: false, skirt: false, cuffs: false, hair: true })
-    // The lab coat keeps the (red) uniform tie on show at the collar.
-    for (const id of ['default', 'winter', 'grad', 'prefect', 'labcoat']) {
+    // The lab coat keeps the (red) uniform tie on show at the collar; the cardigan keeps a green one.
+    for (const id of ['default', 'winter', 'grad', 'prefect', 'labcoat', 'library']) {
       expect(visibleAfter(id), id).toEqual({ knot: true, drop: true, skirt: true, cuffs: true, hair: true })
     }
   })
@@ -456,7 +484,7 @@ describe('Stage-clear outfits', () => {
   })
 
   it('the legacy block player (also the title player) wears the same palette as the room', () => {
-    for (const id of [...NEW_IDS, 'prefect', 'sportsDay', 'labcoat', 'pajama']) {
+    for (const id of [...NEW_IDS, 'prefect', 'sportsDay', 'labcoat', 'pajama', ...BUTTON_SET_2]) {
       const { colors } = resolveRosariOutfit(id)
       for (const slot of ['blazer', 'shirt', 'collar', 'tie', 'skirt', 'legwear']) {
         const expected = colors[slot] ? parseInt(colors[slot].slice(1), 16) : 0x123456
@@ -478,6 +506,7 @@ describe('Stage-clear outfits', () => {
       ['santa', 'outfit_santa_santaHatBrim'], ['santa', 'outfit_santa_santaHat'],
       ['labcoat', 'outfit_labcoat_labcoatGoggleStrap'], ['labcoat', 'outfit_labcoat_labcoatGoggles'],
       ['pajama', 'outfit_pajama_pajamaHood'], ['pajama', 'outfit_pajama_pajamaBearEars'],
+      ['baseball', 'outfit_baseball_baseballCapCrown'], ['marchingBand', 'outfit_marchingBand_bandShako'],
     ]
     // Minimum bob vertices each shell must actually cover: the santa brim and cone and the goggle
     // strap span a thinner band of the bob, the two lenses only a small patch of its front, and
@@ -539,5 +568,59 @@ describe('Stage-clear outfits', () => {
     const box = sack.geometry.boundingBox
     expect(box.max.y + 1.48).toBeLessThan(1.96)
     expect(box.max.z - 0.425).toBeLessThan(-0.45) // in front of it only the backpack (outer face z -0.46)
+  })
+
+  // 단추 옷 2차 (2026-12-02): the glasses sit on the painted eyes in front of the face and below the
+  // bangs; the snare drum stands in front of the torso/skirt top and above the thighs; the hand props
+  // stay off the floor.
+  it('library: both glasses rings sit in front of the shipped face over the painted eyes, below the bangs', () => {
+    const { root } = fixtureWithHairPivot()
+    const glasses = applyRosariOutfit(root, 'library', makeMaterial).find((mesh) => mesh.name === 'outfit_library_libraryGlasses')
+    const face = glbVertices('coherent_head_skull_UV_image_face', 'faceSkin')
+    const position = glasses.geometry.attributes.position
+    for (let i = 0; i < position.count; i += 1) {
+      const p = new THREE.Vector3().fromBufferAttribute(position, i)
+      const near = face.filter((v) => Math.abs(v.x - p.x) < 0.06 && Math.abs(v.y - p.y) < 0.06)
+      const faceZ = Math.max(...near.map((v) => v.z))
+      expect(p.z, `glasses vertex ${p.toArray().map((n) => n.toFixed(3))}`).toBeGreaterThan(faceZ)
+    }
+    glasses.geometry.computeBoundingBox()
+    const { min, max } = glasses.geometry.boundingBox
+    expect(max.y).toBeLessThan(0.66) // bangs
+    expect(min.y).toBeGreaterThan(0.3)
+    expect(min.x).toBeLessThan(-0.3)
+    expect(max.x).toBeGreaterThan(0.3)
+  })
+
+  it('marchingBand: the snare drum stands clear in front of the torso and skirt top, above the thighs', () => {
+    const { root } = fixtureWithHairPivot()
+    const added = applyRosariOutfit(root, 'marchingBand', makeMaterial)
+    const skirt = glbVertices('reference_tapered_pleated_skirt_shell').map((v) => v.clone().add(new THREE.Vector3(0, 0, 0.02)))
+    for (const name of ['bandDrum', 'bandDrumHead']) {
+      const drum = added.find((mesh) => mesh.name === `outfit_marchingBand_${name}`)
+      drum.geometry.computeBoundingBox()
+      const { min, max } = drum.geometry.boundingBox
+      expect(min.y, name).toBeGreaterThan(1.1) // thigh tops at y ≈0.89
+      const skirtFront = Math.max(...skirt.filter((v) => v.y >= min.y - 0.05).map((v) => v.z))
+      expect(min.z, name).toBeGreaterThan(Math.max(0.326, skirtFront))
+      expect(max.y, name).toBeLessThan(1.4)
+    }
+  })
+
+  it('hand props of the new outfits stay within reach of the hand and above the floor', () => {
+    // right_simple_lowpoly_hand_mitten local space; the hand sits ≈0.9 above the floor at rest, so
+    // nothing may reach 0.8 below the hand (the 비옷 umbrella, the longest prop, reaches −0.9 − 0.06).
+    for (const [id, names] of [['kendo', ['kendoShinaiGrip', 'kendoShinaiGuard', 'kendoShinai', 'kendoShinaiTip']], ['marchingBand', ['bandDrumstick']], ['library', ['libraryBook', 'libraryPages']]]) {
+      const { root, meshes } = fixtureWithHairPivot()
+      for (const mesh of applyRosariOutfit(root, id, makeMaterial).filter((m) => names.some((n) => m.name.endsWith(n)))) {
+        expect(mesh.parent, mesh.name).toBe(meshes.rightHand)
+        mesh.geometry.computeBoundingBox()
+        const { min, max } = mesh.geometry.boundingBox
+        expect(min.y, mesh.name).toBeGreaterThan(-0.8)
+        expect(max.z, mesh.name).toBeLessThan(1.3)
+        expect(min.x, mesh.name).toBeGreaterThan(-0.1)
+        expect(max.x, mesh.name).toBeLessThan(0.3)
+      }
+    }
   })
 })

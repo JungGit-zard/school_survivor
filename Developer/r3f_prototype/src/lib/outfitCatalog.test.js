@@ -75,7 +75,7 @@ describe('Stage 5·6 clear outfits (spec56 B §9, C-9-4)', () => {
 
 describe('T-01 outfit id list is one list everywhere', () => {
   it('catalog ids = PLAYER_OUTFIT_IDS = ROSARI_OUTFITS (visual-ready) ids', () => {
-    expect([...OUTFIT_IDS]).toEqual(['default', 'winter', 'raincoat', 'gym', 'apron', 'grad', 'prefect', 'sportsDay', 'labcoat', 'pajama', 'santa'])
+    expect([...OUTFIT_IDS]).toEqual(['default', 'winter', 'raincoat', 'gym', 'apron', 'grad', 'prefect', 'sportsDay', 'labcoat', 'pajama', 'kendo', 'baseball', 'marchingBand', 'library', 'santa'])
     expect([...OUTFIT_IDS]).toEqual([...PLAYER_OUTFIT_IDS])
     expect(Object.keys(OUTFIT_CATALOG).sort()).toEqual([...OUTFIT_IDS].sort())
     // 산타 코트는 기간 한정이라 기간 중 날짜로 고정해 본다 (기간 밖 동작은 santaOutfit.test.js).
@@ -297,5 +297,28 @@ describe('button outfits (단추 화폐, Terry 2026-11-29)', () => {
       carry = result.carry
     }
     expect(total).toBe(105)
+  })
+})
+
+describe('button outfits 2nd set (Terry 2026-12-02)', () => {
+  it.each([
+    ['kendo', 10, 30, { damageTakenMult: 0.95, xpMult: 0.97 }, [['damageTakenMult', '-5', true], ['xpMult', '-3', false]]],
+    ['baseball', 11, 30, { speedMult: 1.04, maxHpDelta: -6 }, [['speedMult', '+4', true], ['maxHpDelta', '-6', false]]],
+    ['marchingBand', 12, 35, { xpMult: 1.05, speedMult: 0.97 }, [['xpMult', '+5', true], ['speedMult', '-3', false]]],
+    ['library', 13, 25, { lunchHealMult: 1.2, maxHpDelta: -4 }, [['lunchHealMult', '+20', true], ['maxHpDelta', '-4', false]]],
+  ])('%s: order %i, %i buttons, one pro + one con', (id, order, price, stats, abilities) => {
+    expect(OUTFIT_CATALOG[id]).toMatchObject({ id, order, nameKey: `outfit.${id}.name`, visualReady: true })
+    expect(OUTFIT_CATALOG[id].unlock).toMatchObject({ type: 'buttons', price, labelKey: 'outfit.unlock.buttons', labelParams: { n: price } })
+    expect(getOutfitStats(id)).toEqual({ ...NEUTRAL_OUTFIT_STATS, ...stats })
+    expect(getOutfitAbilities(id).map((a) => [a.stat, a.display, a.positive])).toEqual(abilities)
+    const all = { stage1Clears: 9, stage2Clears: 9, stage3Clears: 9, stage4Clears: 9, stage5Clears: 9, stage6Clears: 9 }
+    expect(isOutfitUnlockedByRecords(id, all)).toBe(false)
+    expect(isOutfitReleased(id)).toBe(true)
+  })
+
+  it('library reuses the lunch-heal hook (milk 8 -> 10, tray 14 -> 17); kendo cuts damage 5%', () => {
+    expect(getLunchHealAmount(8, 'library')).toBe(10)
+    expect(getLunchHealAmount(14, 'library')).toBe(17)
+    expect(applyOutfitDamageTaken(20, 'kendo')).toBeCloseTo(19)
   })
 })

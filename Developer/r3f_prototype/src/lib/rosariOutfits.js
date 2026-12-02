@@ -299,6 +299,90 @@ export const ROSARI_OUTFITS = Object.freeze([
     ]),
     models: Object.freeze(['rosari', 'v9', 'legacy']),
   }),
+  // ── 단추 옷 2차: 검도부 · 야구부 · 밴드부 · 도서부 (Terry 2026-12-02) ─────────────────────────
+  // 2D concept: scratchpad costume1202/concept_sheet.png (threemini 2026-12-02).
+  Object.freeze({
+    // 검도부 도복: indigo kendo dogi (blazer + cuffs) over navy hakama (the skirt shell is the
+    // hakama, the legs turn navy with it so the lower body reads as wide trousers, like the
+    // 곰돌이 잠옷). No tie; two lighter-indigo bands cross on the chest as the dogi's wrap collar,
+    // and the collar triangles turn the white of the under-kimono. The 20px cue is the bamboo
+    // shinai held in the right fist, pointing forward and down: white leather grip, black tsuba,
+    // bamboo shaft and a white tip. No men (helmet): the face stays visible.
+    id: 'kendo',
+    label: '검도부 도복',
+    note: '대나무 죽도가 포인트인 검도부 도복이에요.',
+    colors: Object.freeze({
+      blazer: '#2b3a6e',
+      shirt: '#2b3a6e', // dogi sleeve ends
+      collar: '#f4f1e6', // white under-kimono collar
+      tie: '#2b3a6e', // v9 decal only: the drawn tie disappears into the dogi
+      buttons: '#2b3a6e', // v9 decal only
+      skirt: '#1c2448', // hakama
+      legwear: '#1c2448',
+    }),
+    hide: Object.freeze(['yellow_tie_knot', 'yellow_tie_long_drop']),
+    accessories: Object.freeze(['kendoCollar', 'kendoShinaiGrip', 'kendoShinaiGuard', 'kendoShinai', 'kendoShinaiTip']),
+    models: Object.freeze(['rosari', 'v9', 'legacy']),
+  }),
+  Object.freeze({
+    // 야구부 유니폼: white jersey with navy pinstripes and a navy centre placket, navy collar and
+    // sleeve ends, off-white baseball pants (skirt + legs one colour). No tie. The 20px cue is the
+    // navy cap (crown over the bob + a bill out over the forehead); a brown mitt covers the left hand.
+    id: 'baseball',
+    label: '야구부 유니폼',
+    note: '야구 모자와 글러브가 포인트인 야구부 유니폼이에요.',
+    colors: Object.freeze({
+      blazer: '#f4f4f0',
+      shirt: '#1f2a4d', // navy sleeve ends
+      collar: '#1f2a4d',
+      tie: '#f4f4f0', // v9 decal only: paints the drawn tie into the jersey
+      buttons: '#1f2a4d', // v9 decal only
+      skirt: '#ecece6', // baseball pants
+      legwear: '#ecece6',
+    }),
+    hide: Object.freeze(['yellow_tie_knot', 'yellow_tie_long_drop']),
+    accessories: Object.freeze(['baseballStripes', 'baseballCapCrown', 'baseballCapBill', 'baseballGlove']),
+    models: Object.freeze(['rosari', 'v9', 'legacy']),
+  }),
+  Object.freeze({
+    // 밴드부 마칭 제복: royal-blue band jacket with gold collar and cuffs and gold braid (three
+    // frogging bars on a centre cord) across the chest, dark navy skirt. No tie. The 20px cue is the tall
+    // white shako with a red plume (from the top-down camera: a white disc with a red tuft); a small
+    // red snare drum with a white head rides at the front of the waist and the right hand holds a
+    // wooden drumstick.
+    id: 'marchingBand',
+    label: '밴드부 마칭 제복',
+    note: '깃털 달린 모자와 작은 북이 포인트인 밴드부 마칭 제복이에요.',
+    colors: Object.freeze({
+      blazer: '#1e46a0',
+      shirt: '#e6b04a', // gold cuffs
+      collar: '#e6b04a', // gold collar
+      tie: '#1e46a0', // v9 decal only: the drawn tie disappears into the jacket
+      buttons: '#e6b04a', // v9 decal only: gold buttons
+      skirt: '#1a2f6e', // dark navy, so the drum's white head reads against it from above
+    }),
+    hide: Object.freeze(['yellow_tie_knot', 'yellow_tie_long_drop']),
+    accessories: Object.freeze(['bandBraid', 'bandShako', 'bandPlume', 'bandDrum', 'bandDrumHead', 'bandDrumstick']),
+    models: Object.freeze(['rosari', 'v9', 'legacy']),
+  }),
+  Object.freeze({
+    // 도서부 카디건: a camel school cardigan over the uniform (blazer slot) with ribbed cuffs and a
+    // ribbed hem band, two brown buttons below the tie, the white shirt V and collar showing at the
+    // neck and a green ribbon tie on show. The skirt stays the uniform skirt. The 20px cue is a pair
+    // of round dark glasses on the face; a red hardback book with white page edges is in the right hand.
+    id: 'library',
+    label: '도서부 카디건',
+    note: '동그란 안경과 책이 포인트인 도서부 카디건이에요.',
+    colors: Object.freeze({
+      blazer: '#d9c7a0',
+      shirt: '#c9b48a', // ribbed cuffs
+      collar: '#fffaf4', // white shirt collar
+      tie: '#2f6b4a', // green ribbon tie, visible
+      buttons: '#7a5a3a', // v9 decal only: brown cardigan buttons
+    }),
+    accessories: Object.freeze(['libraryShirtV', 'libraryButtons', 'libraryHem', 'libraryGlasses', 'libraryBook', 'libraryPages']),
+    models: Object.freeze(['rosari', 'v9', 'legacy']),
+  }),
   // ── 기간 한정 (seasonal) ─────────────────────────────────────────────────────────────────
   Object.freeze({
     // 산타 코트 (Terry 2026-11-29, everyone may wear it until 12-25; the id is never saved — see
@@ -1174,6 +1258,219 @@ function slipperShell(min, max) {
 const buildPajamaSlipperLeft = () => slipperShell([-0.259, -0.193, -0.143], [0.151, 0.173, 0.415])
 const buildPajamaSlipperRight = () => slipperShell([-0.129, -0.172, -0.094], [0.281, 0.171, 0.463])
 
+// A flat quad (2 tris) through four [x, y] points at depth z, facing +z.
+export function flatQuad(points, z) {
+  const shape = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)))
+  const geometry = new THREE.ShapeGeometry(shape, 1)
+  geometry.translate(0, 0, z)
+  return geometry
+}
+
+// Position-only, non-indexed copy (mergeGeometries needs the same attributes on every part).
+function positionsOnly(geometry) {
+  const flat = nonIndexed(geometry)
+  const out = new THREE.BufferGeometry()
+  out.setAttribute('position', flat.getAttribute('position').clone())
+  if (flat !== geometry) flat.dispose()
+  geometry.dispose()
+  return out
+}
+
+// Right mitten's own space: the hand center the hand-held props are built around.
+export const ROSARI_RIGHT_HAND_CENTER = Object.freeze([0.106, 0.24, 0.075])
+
+// Turn a hand prop built along +z about the hand center by `tilt` around x (positive tips the
+// far end down, negative lifts it).
+function tiltAboutHand(geometry, tilt) {
+  const [cx, cy, cz] = ROSARI_RIGHT_HAND_CENTER
+  geometry.translate(-cx, -cy, -cz)
+  geometry.rotateX(tilt)
+  geometry.translate(cx, cy, cz)
+  return geometry
+}
+
+// ── 검도부 도복 (2026-12-02) ────────────────────────────────────────────────────────────────
+// Budget: collar 4 + grip 12 + tsuba 24 + shaft 12 + tip 12 = 64 triangles.
+//
+// Wrap collar: two lighter-indigo bands from the shoulders crossing on the chest (left over
+// right, as a dogi closes), torso space, inside the backpack straps (x ±0.167) and above the
+// chest where the tie was; the second band sits a hair in front so the crossing never z-fights.
+function buildKendoCollar() {
+  return mergeIndexed([
+    flatQuad([[0.105, 1.935], [0.165, 1.935], [-0.03, 1.5], [-0.09, 1.5]], SHIRT_V_Z + 0.004),
+    flatQuad([[-0.155, 1.935], [-0.095, 1.935], [0.1, 1.5], [0.04, 1.5]], SHIRT_V_Z + 0.008),
+  ])
+}
+
+// Shinai in the right mitten's own space, built along +z (forward) through the fist and tipped
+// down by KENDO_SHINAI_TILT so the shaft reads from the top-down camera without reaching the floor
+// (tip ≈0.5 below the hand; the 비옷 umbrella hangs to −0.9).
+export const KENDO_SHINAI_TILT = 0.35
+function shinaiPiece(geometry, z) {
+  const [cx, cy] = ROSARI_RIGHT_HAND_CENTER
+  geometry.translate(cx, cy, z)
+  return tiltAboutHand(geometry, KENDO_SHINAI_TILT)
+}
+const buildKendoShinaiGrip = () => shinaiPiece(new THREE.BoxGeometry(0.05, 0.05, 0.36), 0.075)
+function buildKendoShinaiGuard() {
+  const geometry = new THREE.CylinderGeometry(0.085, 0.085, 0.025, 6, 1, false)
+  geometry.rotateX(Math.PI / 2)
+  return shinaiPiece(geometry, 0.27)
+}
+const buildKendoShinai = () => shinaiPiece(new THREE.BoxGeometry(0.045, 0.045, 0.9), 0.735)
+const buildKendoShinaiTip = () => shinaiPiece(new THREE.BoxGeometry(0.056, 0.056, 0.08), 1.22)
+
+// ── 야구부 유니폼 (2026-12-02) ──────────────────────────────────────────────────────────────
+// Budget: stripes 10 + cap crown 50 + bill 12 + glove 12 = 84 triangles.
+//
+// Pinstripes + centre placket on the jersey front (torso space, inside the straps, above the hem).
+function buildBaseballStripes() {
+  const stripes = [-0.13, -0.065, 0.075, 0.14].map((x) => flatRect(x - 0.007, 1.25, x + 0.007, 1.82, SHIRT_V_Z + 0.004))
+  stripes.push(flatRect(-0.008, 1.25, 0.018, 1.84, SHIRT_V_Z + 0.006))
+  return mergeIndexed(stripes)
+}
+
+// Cap crown: the 급식 삼각건 shell from the brow line up (its rings are checked against every bob
+// vertex), so the pink bob shows below it all round. The bill sticks out over the forehead, its
+// back edge inside the crown's front, tipped a little down.
+function buildBaseballCapCrown() {
+  return buildHeadShell([[0.95, 0.75], [1.15, 0.62], [1.3, 0.3]], 1.34)
+}
+
+function buildBaseballCapBill() {
+  const geometry = new THREE.BoxGeometry(0.5, 0.035, 0.28)
+  geometry.rotateX(0.1)
+  geometry.translate(HAIR_AXIS_X, 1.0, HAIR_AXIS_Z + 0.8)
+  return geometry
+}
+
+// Baseball mitt: an oversized box shell round the left mitten (local bounds x −0.192..0.043,
+// y 0.153..0.373, z −0.040..0.281), deeper toward the palm/fingers so it reads as a glove.
+function buildBaseballGlove() {
+  const geometry = new THREE.BoxGeometry(0.33, 0.36, 0.42)
+  geometry.translate(-0.075, 0.25, 0.12)
+  return geometry
+}
+
+// ── 밴드부 마칭 제복 (2026-12-02) ───────────────────────────────────────────────────────────
+// Budget: braid 8 + shako 30 + plume 8 + drum 16 + drum head 8 + drumstick 12 = 82 triangles.
+//
+// Gold braid: three frogging bars across the chest on a centre cord (torso space, inside the
+// straps, where the hidden tie was).
+function buildBandBraid() {
+  const bars = [1.7, 1.58, 1.46].map((y) => flatRect(-0.13, y - 0.016, 0.14, y + 0.016, SHIRT_V_Z + 0.004))
+  bars.push(flatRect(-0.01, 1.4, 0.02, 1.78, SHIRT_V_Z + 0.006))
+  return mergeIndexed(bars)
+}
+
+// Shako: an open 10-sided drum from the brow line (y 0.95; bob radius ≤ 0.65 there, the 10-gon
+// inradius is 0.70) up to a flat top at y 1.48, well above the bob apex (1.269), narrowing a
+// little toward the top; hair-pivot space. Top cap = a fan facing up.
+export const BAND_SHAKO_TOP_Y = 1.48
+function buildBandShako() {
+  const sides = new THREE.CylinderGeometry(0.66, 0.74, BAND_SHAKO_TOP_Y - 0.95, 10, 1, true)
+  sides.translate(HAIR_AXIS_X, (BAND_SHAKO_TOP_Y + 0.95) / 2, HAIR_AXIS_Z)
+  const ring = ringPoints(HAIR_AXIS_X, BAND_SHAKO_TOP_Y, HAIR_AXIS_Z, 0.66, 10).reverse()
+  const top = fanToApex(ring, [HAIR_AXIS_X, BAND_SHAKO_TOP_Y, HAIR_AXIS_Z])
+  const merged = mergeGeometries([positionsOnly(sides), positionsOnly(top)])
+  merged.computeVertexNormals()
+  return merged
+}
+
+// Red plume: a long octahedron standing on the front of the shako top.
+function buildBandPlume() {
+  const geometry = new THREE.OctahedronGeometry(0.13, 0)
+  geometry.scale(1, 2.4, 1)
+  geometry.translate(HAIR_AXIS_X, BAND_SHAKO_TOP_Y + 0.26, HAIR_AXIS_Z + 0.38)
+  return geometry
+}
+
+// Snare drum at the front of the waist, torso space: an open 8-sided shell (y 1.13..1.31, above
+// the thigh tops at y ≈0.89 so the swinging legs pass under it) standing clear in front of the
+// torso and skirt top (z ≤ 0.4 there), white head facing up.
+export const BAND_DRUM_CENTER = Object.freeze([0.005, 1.22, 0.63])
+function buildBandDrum() {
+  const geometry = new THREE.CylinderGeometry(0.22, 0.22, 0.18, 8, 1, true)
+  geometry.translate(...BAND_DRUM_CENTER)
+  return geometry
+}
+
+function buildBandDrumHead() {
+  const geometry = new THREE.CircleGeometry(0.22, 8)
+  geometry.rotateX(-Math.PI / 2)
+  geometry.translate(BAND_DRUM_CENTER[0], BAND_DRUM_CENTER[1] + 0.091, BAND_DRUM_CENTER[2])
+  return geometry
+}
+
+// Wooden drumstick out of the right fist, pointing forward and a little up.
+function buildBandDrumstick() {
+  const [cx, cy] = ROSARI_RIGHT_HAND_CENTER
+  const geometry = new THREE.BoxGeometry(0.03, 0.03, 0.46)
+  geometry.translate(cx, cy, 0.2)
+  return tiltAboutHand(geometry, -0.35)
+}
+
+// ── 도서부 카디건 (2026-12-02) ──────────────────────────────────────────────────────────────
+// Budget: shirt V 8 + buttons 4 + hem band 12 + glasses 34 + book 12 + pages 12 = 82 triangles.
+//
+// Two brown cardigan buttons below the tie tip (y 1.395), torso space.
+function buildLibraryButtons() {
+  return mergeIndexed([1.34, 1.275].map((y) => flatRect(-0.016, y - 0.02, 0.026, y + 0.02, SHIRT_V_Z + 0.004)))
+}
+
+// Ribbed hem band round the cardigan bottom, over the torso hem (the 운동회 waistband hexagon).
+function buildLibraryHem() {
+  return hexRing(1.04, 1.31, 1.04, 1.22)
+}
+
+// Round glasses on the face, hair-pivot space (the face shares it). The painted eyes are centred
+// at y 0.5, x ±0.25 about the hair axis (measured from the face atlas: dark texels mapped through
+// the face UVs), the face front is at z ≈0.52 there and the bangs start above y 0.65. Each lens is
+// an 8-sided ring facing front, turned 0.3 rad outward to follow the face, joined by a bridge.
+export const LIBRARY_GLASSES_Y = 0.5
+function glassesRing(cx, cy, cz, outer, inner, turn) {
+  const center = new THREE.Vector3(cx, cy, cz)
+  const point = (r, j) => new THREE.Vector3(r * Math.cos((j / 8) * Math.PI * 2), r * Math.sin((j / 8) * Math.PI * 2), 0)
+    .applyAxisAngle(new THREE.Vector3(0, 1, 0), turn).add(center)
+  const positions = []
+  for (let j = 0; j < 8; j += 1) {
+    const o0 = point(outer, j); const o1 = point(outer, j + 1); const i0 = point(inner, j); const i1 = point(inner, j + 1)
+    positions.push(...o0.toArray(), ...o1.toArray(), ...i0.toArray(), ...i0.toArray(), ...o1.toArray(), ...i1.toArray())
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  return geometry
+}
+
+export function buildGlasses({ axisX, y, z, eyeX, outer, inner, turn }) {
+  const parts = [-1, 1].map((s) => glassesRing(axisX + s * eyeX, y, z, outer, inner, s * turn))
+  const bridgeHalf = eyeX - outer * Math.cos(turn)
+  const bridgeZ = z + outer * Math.sin(turn)
+  parts.push(positionsOnly(flatRect(axisX - bridgeHalf, y + 0.015, axisX + bridgeHalf, y + 0.04, bridgeZ)))
+  const merged = mergeGeometries(parts)
+  for (const part of parts) part.dispose()
+  merged.computeVertexNormals()
+  return merged
+}
+
+function buildLibraryGlasses() {
+  return buildGlasses({ axisX: HAIR_AXIS_X, y: LIBRARY_GLASSES_Y, z: 0.555, eyeX: 0.25, outer: 0.15, inner: 0.105, turn: 0.3 })
+}
+
+// Red hardback in the right mitten's own space, standing upright through the fist with its spine
+// to the back; the white page block shows along its front edge.
+function buildLibraryBook() {
+  const geometry = new THREE.BoxGeometry(0.09, 0.36, 0.28)
+  geometry.translate(0.12, 0.13, 0.08)
+  return geometry
+}
+
+function buildLibraryPages() {
+  const geometry = new THREE.BoxGeometry(0.07, 0.335, 0.28)
+  geometry.translate(0.12, 0.13, 0.095)
+  return geometry
+}
+
 export const ROSARI_OUTFIT_TORSO_NODE = 'simple_closed_lego_torso_exterior_one_piece'
 export const ROSARI_OUTFIT_HAIR_NODE = 'removable_hair_pivot'
 
@@ -1250,6 +1547,31 @@ const ACCESSORY_BUILDERS = Object.freeze({
   pajamaPillow: { build: buildPajamaPillow, color: '#cfe6ff', attach: 'left_upper_sleeve_continuous_to_white_cuff' },
   pajamaSlipperLeft: { build: buildPajamaSlipperLeft, color: '#f2c99a', attach: 'left_rounded_reference_shoe' },
   pajamaSlipperRight: { build: buildPajamaSlipperRight, color: '#f2c99a', attach: 'right_rounded_reference_shoe' },
+  // 검도부 도복 (2026-12-02)
+  kendoCollar: { build: buildKendoCollar, color: '#3f5296', doubleSided: true },
+  kendoShinaiGrip: { build: buildKendoShinaiGrip, color: '#f4f1e6', attach: 'right_simple_lowpoly_hand_mitten' },
+  kendoShinaiGuard: { build: buildKendoShinaiGuard, color: '#2a2a30', attach: 'right_simple_lowpoly_hand_mitten' },
+  kendoShinai: { build: buildKendoShinai, color: '#e2c98a', attach: 'right_simple_lowpoly_hand_mitten' },
+  kendoShinaiTip: { build: buildKendoShinaiTip, color: '#f4f1e6', attach: 'right_simple_lowpoly_hand_mitten' },
+  // 야구부 유니폼 (2026-12-02)
+  baseballStripes: { build: buildBaseballStripes, color: '#1f2a4d' },
+  baseballCapCrown: { build: buildBaseballCapCrown, color: '#1f2a4d', attach: ROSARI_OUTFIT_HAIR_NODE, doubleSided: true },
+  baseballCapBill: { build: buildBaseballCapBill, color: '#1f2a4d', attach: ROSARI_OUTFIT_HAIR_NODE },
+  baseballGlove: { build: buildBaseballGlove, color: '#8b4a22', attach: 'left_simple_lowpoly_hand_mitten' },
+  // 밴드부 마칭 제복 (2026-12-02)
+  bandBraid: { build: buildBandBraid, color: '#e6b04a' },
+  bandShako: { build: buildBandShako, color: '#f4f4f0', attach: ROSARI_OUTFIT_HAIR_NODE, doubleSided: true },
+  bandPlume: { build: buildBandPlume, color: '#e0283a', attach: ROSARI_OUTFIT_HAIR_NODE },
+  bandDrum: { build: buildBandDrum, color: '#c8202f', doubleSided: true },
+  bandDrumHead: { build: buildBandDrumHead, color: '#fbfbf7', doubleSided: true },
+  bandDrumstick: { build: buildBandDrumstick, color: '#e2c98a', attach: 'right_simple_lowpoly_hand_mitten' },
+  // 도서부 카디건 (2026-12-02)
+  libraryShirtV: { build: buildShirtV, color: '#fffaf4' },
+  libraryButtons: { build: buildLibraryButtons, color: '#7a5a3a' },
+  libraryHem: { build: buildLibraryHem, color: '#c9b48a', doubleSided: true },
+  libraryGlasses: { build: buildLibraryGlasses, color: '#3a2a22', attach: ROSARI_OUTFIT_HAIR_NODE, doubleSided: true },
+  libraryBook: { build: buildLibraryBook, color: '#9c2f2f', attach: 'right_simple_lowpoly_hand_mitten' },
+  libraryPages: { build: buildLibraryPages, color: '#fbf6e8', attach: 'right_simple_lowpoly_hand_mitten' },
 })
 
 export const ROSARI_OUTFIT_ACCESSORY_IDS = Object.freeze(Object.keys(ACCESSORY_BUILDERS))
