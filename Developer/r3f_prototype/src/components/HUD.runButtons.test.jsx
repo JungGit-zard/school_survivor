@@ -71,6 +71,31 @@ describe('result screen button line', () => {
     expect(container.querySelector('[data-testid="result-buttons"]').textContent).toBe('단추 +3')
   })
 
+  // Terry 12-02 "결과화면에서 단추크기 3배": 결과창 아이콘만 14→42px, 한 줄(가로)로 숫자와 나란히.
+  it.each([
+    ['escape', () => useGameStore.getState().clearStage()],
+    ['gameover', () => useGameStore.getState().killPlayer('zombie')],
+  ])('draws the %s result button icon at 3x (42px) beside the count in one row', (_name, finish) => {
+    act(() => finish())
+    act(() => useGameStore.setState({ runButtons: 7 }))
+    act(() => root.render(<HUD onGoToTitle={() => {}} onOpenCoinShop={() => {}} showGameoverResultImmediately />))
+    const line = container.querySelector('[data-testid="result-buttons"]')
+    expect(line).not.toBeNull()
+    const icon = line.querySelector('[data-button-currency-icon]')
+    expect(icon.getAttribute('width')).toBe('42')
+    expect(icon.getAttribute('height')).toBe('42')
+    expect(line.style.display).toBe('flex')
+    expect(line.style.flexDirection).toBe('row')
+    expect(line.style.alignItems).toBe('center')
+    expect(line.textContent).toBe('단추 +7')
+  })
+
+  it('keeps the in-run HUD button icon at its original 12px', () => {
+    render()
+    act(() => useGameStore.setState({ runButtons: 2 }))
+    expect(counter().querySelector('[data-button-currency-icon]').getAttribute('width')).toBe('12')
+  })
+
   it('shows no button line when none were collected', () => {
     act(() => useGameStore.getState().clearStage())
     act(() => useGameStore.setState({ runButtons: 0 }))

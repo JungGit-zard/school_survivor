@@ -49,8 +49,13 @@ describe('displayNickname', () => {
       expect(displayNickname(undefined)).toBeUndefined()
       setLocale('ja')
       expect(displayNickname('생존자-a1B2c3')).toBe('サバイバー-a1B2c3')
+      expect(displayNickname('익명 생존자')).toBe('匿名の生存者')
       setLocale('ko')
-      expect(displayNickname('생존자-a1B2c3')).toBe('생존자-a1B2c3')
+      // Terry 12-02: 한국어 표시는 '생존학생'. 저장값('생존자-…', '익명 생존자')은 그대로다.
+      expect(displayNickname('생존자-a1B2c3')).toBe('생존학생-a1B2c3')
+      expect(displayNickname('익명 생존자')).toBe('익명 생존학생')
+      expect(displayNickname('익명 생존자들')).toBe('익명 생존자들')
+      expect(displayNickname('생존자왕')).toBe('생존자왕')
     } finally {
       setLocale('ko')
     }

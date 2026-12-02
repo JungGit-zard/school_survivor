@@ -1915,7 +1915,7 @@ export default function HUD({
                 liveScore가 곧 최종 점수다 — 여기서 점수식을 다시 만들지 않는다. */}
             <p data-testid="gameover-final-score" style={styles.gameoverFinalScore}>{t('hud.finalScore', { score: gameNumber(liveScore) })}</p>
             <p style={{ color: '#ffd040', marginBottom: (newlyUnlockedWeaponIds?.length > 0) ? 12 : 20 }}>{t('hud.goldEarned', { session: goldSession, total: goldTotal })}</p>
-            {runButtons > 0 && <p data-testid="result-buttons" style={styles.resultButtons}><ButtonCurrencyIcon size={14} />{t('hud.buttonsEarned', { n: runButtons })}</p>}
+            {runButtons > 0 && <p data-testid="result-buttons" style={styles.resultButtonsEarned}><ButtonCurrencyIcon size={RESULT_BUTTON_ICON_SIZE} style={{ verticalAlign: 'middle' }} /><span>{t('hud.buttonsEarned', { n: runButtons })}</span></p>}
             <MissionResultSummary summary={missionSummary} onOpenMissionCenter={onOpenMissionCenter} />
             {newlyUnlockedWeaponIds?.length > 0 && (
               <div style={styles.newlyUnlocked}>
@@ -2165,7 +2165,7 @@ export default function HUD({
               </p>
             )}
             <p style={{ color: '#ffd040', marginBottom: nextUnlock || (newlyUnlockedWeaponIds?.length > 0) ? 12 : 20 }}>{t('hud.goldEarned', { session: goldSession, total: goldTotal })}</p>
-            {runButtons > 0 && <p data-testid="result-buttons" style={styles.resultButtons}><ButtonCurrencyIcon size={14} />{t('hud.buttonsEarned', { n: runButtons })}</p>}
+            {runButtons > 0 && <p data-testid="result-buttons" style={styles.resultButtonsEarned}><ButtonCurrencyIcon size={RESULT_BUTTON_ICON_SIZE} style={{ verticalAlign: 'middle' }} /><span>{t('hud.buttonsEarned', { n: runButtons })}</span></p>}
             <MissionResultSummary summary={missionSummary} onOpenMissionCenter={onOpenMissionCenter} />
             {newlyUnlockedWeaponIds?.length > 0 && (
               <div style={styles.newlyUnlocked}>
@@ -2399,6 +2399,9 @@ function MissionResultSummary({ summary, onOpenMissionCenter }) {
     </section>
   )
 }
+
+// 결과창 단추 아이콘 크기: 기존 14px의 3배.
+const RESULT_BUTTON_ICON_SIZE = 42
 
 const styles = {
   root: {
@@ -2760,9 +2763,12 @@ const styles = {
     textShadow: '0 1px 3px rgba(0,0,0,0.85)',
     animation: 'hudButtonPulse 420ms ease-out',
   },
-  resultButtons: {
-    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4,
-    margin: '-8px 0 12px', color: '#ffc2d1', fontSize: 14, fontWeight: 800,
+  // 결과창 단추 한 줄(Terry 12-02 "단추크기 3배": 아이콘 14→42px). 액션 버튼 열의 resultButtons와
+  // 키가 겹쳐 세로로 쌓이던 문제가 있어 이름을 분리했다. 숫자는 아이콘 높이에 맞춰 키우고 가운데 정렬.
+  resultButtonsEarned: {
+    display: 'flex', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 8,
+    margin: '-6px 0 12px', maxWidth: '100%', color: '#ffc2d1', fontSize: 22, fontWeight: 800, lineHeight: 1.1,
+    textShadow: '0 1px 3px rgba(0,0,0,0.85)',
   },
   goldNum: {
     color: uiPalette.reward,

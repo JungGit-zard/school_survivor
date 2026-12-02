@@ -4,12 +4,18 @@ import { t } from './i18n.js'
 export const STORAGE_KEY = 'school_survivor:userNicknames'
 
 // 게스트 자동 닉네임('생존자-abc123')은 저장값을 바꾸지 않고 표시할 때만 현재 언어로 바꾼다.
+// 저장 형식은 계속 '생존자-'다(기존 세이브·랭킹 호환). 한국어 표시는 '생존학생-'(Terry 12-02).
 const GUEST_AUTO_NICKNAME = /^생존자-([A-Za-z0-9]{6})$/
+// 랭킹 기록에 저장되는 익명 표시명(firebaseRanking readDisplayName·functions ranking.js의 한국어 폴백).
+// 저장값은 그대로 두고 표시만 '익명 생존학생'으로 바꾼다. ko에 ranking.anonymousSurvivor 키를 넣으면
+// 저장값까지 바뀌므로 넣지 않는다 — ko 표시는 아래 폴백 문자열이 담당한다.
+const STORED_ANONYMOUS_NAME = '익명 생존자'
 
 export function displayNickname(value) {
   if (typeof value !== 'string') return value
+  if (value === STORED_ANONYMOUS_NAME) return t('ranking.anonymousSurvivor', null, '익명 생존학생')
   const match = GUEST_AUTO_NICKNAME.exec(value)
-  return match ? `${t('guest.nicknamePrefix', null, '생존자')}-${match[1]}` : value
+  return match ? `${t('guest.nicknamePrefix', null, '생존학생')}-${match[1]}` : value
 }
 
 const MIN_NICKNAME_LENGTH = 2

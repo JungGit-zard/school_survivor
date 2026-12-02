@@ -86,7 +86,7 @@ export default {
   'lobby.shop': '상점',
   'lobby.missions': '미션',
   'lobby.firstSeason': '첫 생존 시즌',
-  'guest.nicknamePrefix': '생존자',
+  'guest.nicknamePrefix': '생존학생',
   'lobby.cleared': '클리어',
   'lobby.bestRecord': '내 최고 기록: {value}',
   'lobby.noRecord': '기록 없음',
