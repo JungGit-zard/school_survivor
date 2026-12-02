@@ -3,12 +3,15 @@
 // (lib/christmasSeason.js). 이 파일은 그림만 — 콜라이더·적 풀·Firebase·저장소와 무관하다.
 //
 // 드로콜: 덩어리마다 합친 지오메트리 1개(정점 색 + 정점 발광) = 툰 몸 1 + 외곽선 헐 1.
-//   트리+선물 2, 별 2, 눈사람 2, 별 후광 스프라이트 1 = 세트당 7.
+//   트리+선물 2, 별 1(외곽선 없음), 눈사람 2, 별 후광 스프라이트 1 = 세트당 6.
+// 2026-12-02 Terry "트리의 별은 테두리없이 빛난다": 별만 외곽선 헐을 없애고, 조명과 무관한 밝은 금색(MeshBasic,
+//   톤매핑·안개 제외, 가운데가 거의 흰 금색 → 끝으로 진한 금색)으로 칠한 뒤 부드러운 후광 스프라이트로 빛나게 한다.
+//   블룸 후처리는 쓰지 않는다(A24 폰 비용).
 // 재질은 산타 좀비와 같은 정점색·정점발광 툰 재질(getSantaToonMaterial)과 공용 외곽선 재질을 그대로 쓴다(새 셰이더 없음).
 //
 // 위에서 내려다보는 게임 카메라에서도 읽히게(Terry "게임화면은 내려다 보기 때문에"):
 //  - 트리는 8각 원뿔 4단. 장식 공은 각 단 아랫단 테두리 밖으로 튀어나와 위에서도 보이고, 전구는 원뿔 면 위에 박혀 있다.
-//  - 별은 카메라 쪽으로 기울여(STAR_TILT) 위에서도 옆에서도 별 모양으로 보인다 + 노란 후광.
+//  - 별은 카메라 쪽으로 기울여(STAR_TILT) 위에서도 옆에서도 별 모양으로 보인다 + 노란 후광(테두리 없음).
 //  - 눈사람은 빨간 산타 모자·흰 방울·빨강/초록 목도리·주황 당근 코가 위에서 보인다.
 //  - 선물은 뚜껑 위 리본 십자 + 나비 리본.
 // 모델 단위: 트리 높이 약 2.4(별 끝), 눈사람 약 1.7. 원점 = 트리 바닥 중심. +Z = 카메라 쪽(정면).
@@ -124,6 +127,7 @@ function giftRows() {
 // ── 별(꼭대기, 큰 금색 5각 별) ────────────────────────────────────────────────
 export const CHRISTMAS_STAR_RADIUS = 0.4
 const STAR_ROWS = [row('star', [CHRISTMAS_STAR_RADIUS, CHRISTMAS_STAR_RADIUS * 0.45, 0.1], [0, 0, 0], C.star, 0.95, 1.08)]
+export const CHRISTMAS_STAR_CORE_COLOR = 0xfff4c2
 // 별을 카메라 쪽으로 눕힌다(라디안, 음수 = 윗부분이 카메라 쪽 +Z로 기운다). 위에서도 옆에서도 별 모양이 읽힌다.
 export const STAR_TILT = -0.55
 
@@ -240,13 +244,43 @@ export function buildChristmasDecorGeometry(rows) {
   return { body, outline, rowCount: rows.length }
 }
 
+// 별: 몸 지오메트리만(외곽선 헐 없음). 정점 색은 가운데(밝은 금백색) → 끝(진한 금색) 그라데이션이라 조명 없이도 빛나 보인다.
+const _core = new THREE.Color()
+export function buildChristmasStarGeometry() {
+  const r = STAR_ROWS[0]
+  const body = shapeGeometry(r)
+  const pos = body.attributes.position
+  const nrm = body.attributes.normal
+  const count = pos.count
+  const colors = new Float32Array(count * 3)
+  _core.setHex(CHRISTMAS_STAR_CORE_COLOR)
+  const tip = new THREE.Color(r.color)
+  for (let i = 0; i < count; i += 1) {
+    const t = Math.min(1, Math.hypot(pos.getX(i), pos.getY(i)) / r.size[0])
+    _c.copy(_core).lerp(tip, Math.pow(t, 0.8))
+    // 옆면(베벨·두께)은 조금 진하게 — 테두리선이 아니라 입체감만.
+    if (Math.abs(nrm.getZ(i)) < 0.5) _c.multiplyScalar(0.88)
+    colors[i * 3] = _c.r; colors[i * 3 + 1] = _c.g; colors[i * 3 + 2] = _c.b
+  }
+  body.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+  body.deleteAttribute('normal')
+  body.computeBoundingSphere()
+  return { body, outline: null, rowCount: 1 }
+}
+
+let _starMat = null
+export function getChristmasStarMaterial() {
+  if (!_starMat) _starMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false })
+  return _starMat
+}
+
 // 모듈 단위 캐시(타이틀·스테이지가 같은 지오메트리를 공유한다. 앱이 살아 있는 동안 한 번만 만든다).
 let _cache = null
 export function getChristmasDecorGeometries() {
   if (!_cache) {
     _cache = {
       treeAndGifts: buildChristmasDecorGeometry([...treeRows(), ...giftRows()]),
-      star: buildChristmasDecorGeometry(STAR_ROWS),
+      star: buildChristmasStarGeometry(),
       snowman: buildChristmasDecorGeometry(snowmanRows()),
     }
   }
@@ -275,9 +309,10 @@ function getStarHaloMaterial() {
     const ctx = canvas.getContext?.('2d')
     if (ctx) {
       const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32)
-      g.addColorStop(0, 'rgba(255, 236, 150, 0.85)')
-      g.addColorStop(0.35, 'rgba(255, 214, 90, 0.45)')
-      g.addColorStop(1, 'rgba(255, 200, 60, 0)')
+      g.addColorStop(0, 'rgba(255, 246, 200, 0.95)')
+      g.addColorStop(0.22, 'rgba(255, 228, 120, 0.7)')
+      g.addColorStop(0.55, 'rgba(255, 206, 70, 0.28)')
+      g.addColorStop(1, 'rgba(255, 196, 50, 0)')
       ctx.fillStyle = g
       ctx.fillRect(0, 0, 64, 64)
       map = new THREE.CanvasTexture(canvas)
@@ -288,7 +323,7 @@ function getStarHaloMaterial() {
   return _haloMat
 }
 
-export const CHRISTMAS_STAR_HALO_SIZE = 1.5
+export const CHRISTMAS_STAR_HALO_SIZE = 1.9
 function StarHalo({ animate }) {
   const ref = useRef(null)
   useFrame(({ clock }) => {
@@ -305,7 +340,7 @@ export function ChristmasTree({ position = [0, 0, 0], rotationY = 0, scale = 1, 
     <group name="christmas-tree" position={position} rotation={[0, rotationY, 0]} scale={scale}>
       <DecorPart name="christmas-tree" geometry={geos.treeAndGifts} />
       <group position={[0, CHRISTMAS_TREE_TOP_Y + CHRISTMAS_STAR_RADIUS * 0.72, 0]} rotation={[STAR_TILT, 0, 0]}>
-        <DecorPart name="christmas-star" geometry={geos.star} />
+        <mesh name="christmas-star-body" renderOrder={2} geometry={geos.star.body} material={getChristmasStarMaterial()} raycast={disableRaycast} />
         <StarHalo animate={animate} />
       </group>
     </group>

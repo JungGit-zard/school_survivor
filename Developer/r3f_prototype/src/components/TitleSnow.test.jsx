@@ -80,6 +80,19 @@ describe('title snow (2026-11-24, spinning six-armed crystals)', () => {
     snow.dispose()
   })
 
+  // 2026-12-02 Terry "눈송이는 모두 정면을 보며 떨어진다"
+  it('keeps every flake facing the viewer: screen-plane spin only, no tilt squash or flip', () => {
+    const snow = createTitleSnow({ count: 10, createCanvas: noCanvas })
+    const vs = snow.material.vertexShader
+    expect(vs).not.toMatch(/tilt/)
+    // 한 축만 줄이는 스케일(납작해짐/뒤집힘)이 없다.
+    expect(vs).not.toMatch(/p\.[xy]\s*\*=/)
+    // 클립 공간에 바로 그리는 사각형(카메라를 늘 정면으로 본다)이고 깊이 z는 0이다.
+    expect(vs).toMatch(/gl_Position = vec4\(x \+ p\.x \* toNdc\.x, y \+ p\.y \* toNdc\.y, 0\.0, 1\.0\)/)
+    expect(vs).toMatch(/rotate2\(position\.xy \* sizePx, phase \+ uTime \* aMotion\.z\)/)
+    snow.dispose()
+  })
+
   it('drives motion through one time uniform and disposes every GPU resource', () => {
     const snow = createTitleSnow({ count: 10, createCanvas: noCanvas })
     snow.setTime(12.5)

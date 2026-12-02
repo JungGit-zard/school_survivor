@@ -15,7 +15,10 @@ import {
 // 2026-11-24 Terry: "눈은 눈의 결정 그래픽이 회전하면서 떨어지는걸로 해."
 // 타이틀 전용 계절 눈. 6갈래 눈 결정 4종을 실행 중에 캔버스 한 장(2x2 아틀라스)에 그리고,
 // 메시 하나(인스턴스 지오메트리)로 전부 그린다 — draw call 1회.
-// 떨어짐·좌우 흔들림·자전·살짝 기울어지는 흔들림은 전부 버텍스 셰이더가 시간 uniform 하나로 계산한다.
+// 떨어짐·좌우 흔들림·자전은 전부 버텍스 셰이더가 시간 uniform 하나로 계산한다.
+// 2026-12-02 Terry "눈송이는 모두 정면을 보며 떨어진다": 결정은 화면(카메라)을 정면으로 보는 사각형이고,
+// 화면 평면 안에서만 천천히 돈다. 앞뒤로 기울어 납작해지거나(옆면) 뒤집히는 흔들림은 없다.
+// 게임 스테이지 눈(ChristmasGameplayLayer)도 이 컴포넌트라 위에서 내려다보는 카메라에서도 똑같이 정면이다.
 // 매 프레임 CPU가 하는 일은 uTime 숫자 하나 바꾸기뿐이고, React 상태는 건드리지 않는다.
 // 화면 밖(아래)으로 나간 결정은 셰이더의 fract()로 위에서 다시 떨어진다(재활용).
 // 카메라는 건드리지 않는다: 결정은 클립 공간에 직접 그려 장면 카메라와 무관하다.
@@ -139,7 +142,7 @@ const VERTEX_SHADER = /* glsl */ `
   uniform float uTime;
   uniform vec2 uViewport;
   attribute vec4 aSeed;   // x: 가로 위치 0..1, y: 낙하 위상 0..1, z: 회전/흔들림 위상 0..1, w: 결정 종류 0..3
-  attribute vec4 aMotion; // x: 낙하 속도(화면 높이/초), y: 크기(px), z: 자전 속도(rad/s), w: 기울기 흔들림 속도
+  attribute vec4 aMotion; // x: 낙하 속도(화면 높이/초), y: 크기(px), z: 화면 평면 안 자전 속도(rad/s), w: 미사용(예전 기울기)
   attribute vec3 aSway;   // x: 좌우 흔들림 폭(px), y: 흔들림 속도(rad/s), z: 불투명도
   varying vec2 vUv;
   varying float vAlpha;
@@ -165,12 +168,8 @@ const VERTEX_SHADER = /* glsl */ `
     float x = (aSeed.x * 2.0 - 1.0) * (1.0 + marginX)
       + sin(uTime * aSway.y + phase) * aSway.x * toNdc.x;
 
-    // 결정 자체의 회전: 자기 축 자전 + 살짝 앞뒤로 기울어지는 3D 흔들림(정사영).
-    vec2 p = position.xy * sizePx;
-    p = rotate2(p, phase + uTime * aMotion.z);
-    float tilt = sin(uTime * aMotion.w + phase * 1.7) * 1.05;
-    p.y *= cos(tilt);
-    p = rotate2(p, phase * 2.3);
+    // 결정 자체의 회전: 화면 평면 안 자전만(정면 유지, 납작해지거나 뒤집히지 않는다).
+    vec2 p = rotate2(position.xy * sizePx, phase + uTime * aMotion.z);
 
     gl_Position = vec4(x + p.x * toNdc.x, y + p.y * toNdc.y, 0.0, 1.0);
 
