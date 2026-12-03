@@ -15,6 +15,7 @@ import { getRosariOutfitAccessoryColor, resolveRosariOutfit } from './rosariOutf
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { clonePlayerV9Scene } from '../components/PlayerV9Model.jsx'
+import { V9_BLOCK_FACE_MATERIALS, applyPlayerV9BlockHead, blockifyPlayerV9HeadGeometry } from './playerV9BlockHead.js'
 
 const WINTER = resolveRosariOutfit('winter').colors
 
@@ -95,7 +96,10 @@ function buildV9GlbScene() {
         const geometry = new THREE.BufferGeometry()
         geometry.setAttribute('position', new THREE.BufferAttribute(readAccessor(primitive.attributes.POSITION), 3))
         if (primitive.indices !== undefined) geometry.setIndex(readAccessor(primitive.indices))
-        return geometry
+        // the clone path (clonePlayerV9Scene) turns the head skin into the block face before anything is
+        // attached, so the fixture does too
+        const materialName = gltf.materials[primitive.material].name
+        return V9_BLOCK_FACE_MATERIALS.includes(materialName) ? blockifyPlayerV9HeadGeometry(geometry, materialName) : geometry
       })
       const material = new THREE.MeshStandardMaterial()
       material.name = gltf.materials[primitives[0].material].name
@@ -511,5 +515,80 @@ describe('v9 player outfit (stage-clear outfits)', () => {
         expect(Math.abs((box.min.x + box.max.x) / 2 - 0.69), mesh.name).toBeLessThan(0.3)
       }
     }
+  })
+})
+
+// ── Block face (Terry 2026-12-04: "중간 모델처럼 블록형으로 좀 펴라") ─────────────────────────────
+describe('v9 block face (playerV9BlockHead.js)', () => {
+  const rawHeadPrimitives = () => {
+    const { gltf } = V9_GLB
+    const node = gltf.nodes.find((entry) => entry.name === 'Head_skin_broad_short_chin')
+    return gltf.meshes[node.mesh].primitives.map((primitive) => {
+      const geometry = new THREE.BufferGeometry()
+      geometry.setAttribute('position', new THREE.BufferAttribute(readAccessor(primitive.attributes.POSITION), 3))
+      geometry.setIndex(readAccessor(primitive.indices))
+      return { geometry, materialName: gltf.materials[primitive.material].name }
+    })
+  }
+
+  it('keeps every vertex, triangle and index and leaves the source geometry untouched', () => {
+    for (const { geometry, materialName } of rawHeadPrimitives()) {
+      const before = Array.from(geometry.attributes.position.array)
+      const block = blockifyPlayerV9HeadGeometry(geometry, materialName)
+      expect(block).not.toBe(geometry)
+      expect(block.attributes.position.count, materialName).toBe(geometry.attributes.position.count)
+      expect(Array.from(block.index.array), materialName).toEqual(Array.from(geometry.index.array))
+      expect(Array.from(geometry.attributes.position.array), materialName).toEqual(before)
+    }
+  })
+
+  it('the face is one flat front plane below the fringe line, facing straight forward, with a square jaw', () => {
+    const face = rawHeadPrimitives().find((p) => p.materialName === 'Face_source_surface_uv')
+    const block = blockifyPlayerV9HeadGeometry(face.geometry, face.materialName)
+    const p = block.attributes.position
+    const n = block.attributes.normal
+    let flat = 0
+    for (let i = 0; i < p.count; i += 1) {
+      if (p.getY(i) > 0.16) continue
+      expect(p.getZ(i), `vertex ${i}`).toBeCloseTo(0.44, 5)
+      if (p.getY(i) <= 0) expect(n.getZ(i), `normal ${i}`).toBeGreaterThan(0.99) // the visible face, below the fringe
+      flat += 1
+    }
+    expect(flat).toBeGreaterThan(60)
+    // jaw rows reach the full half width (the original tapered to 0.32 at the chin)
+    let chinHalf = 0
+    for (let i = 0; i < p.count; i += 1) if (p.getY(i) < -0.39) chinHalf = Math.max(chinHalf, Math.abs(p.getX(i)))
+    expect(chinHalf).toBeGreaterThan(0.45)
+  })
+
+  it('the flattened face stays behind the fringe where the fringe hangs over it', () => {
+    const scene = buildV9GlbScene()
+    const head = scene.getObjectByName('grp_head')
+    const fringe = []
+    for (const child of head.children) {
+      if (!/Fringe/.test(child.name)) continue
+      const p = child.geometry.attributes.position
+      for (let i = 0; i < p.count; i += 1) fringe.push(new THREE.Vector3().fromBufferAttribute(p, i).add(child.position))
+    }
+    const faceMesh = scene.getObjectByName('Head_skin_broad_short_chin')
+    const p = faceMesh.geometry.attributes.position
+    for (let i = 0; i < p.count; i += 1) {
+      const v = new THREE.Vector3().fromBufferAttribute(p, i).add(faceMesh.position)
+      const over = fringe.filter((f) => Math.abs(f.x - v.x) < 0.08 && Math.abs(f.y - v.y) < 0.05)
+      if (!over.length) continue
+      expect(v.z, `face vertex ${v.toArray().map((k) => k.toFixed(3))}`).toBeLessThan(Math.max(...over.map((f) => f.z)))
+    }
+  })
+
+  it('the clone path swaps only the two head-skin surfaces, once, and owns the new geometry', () => {
+    const root = buildV9LikeScene()
+    const face = root.getObjectByName('Head_skin_broad_short_chin')
+    face.material.name = 'Face_source_surface_uv'
+    const changed = applyPlayerV9BlockHead(root)
+    expect(changed).toEqual([face])
+    expect(face.userData.ownedGeometry).toBe(true)
+    expect(applyPlayerV9BlockHead(root)).toEqual([]) // idempotent
+    const cloned = clonePlayerV9Scene(buildV9LikeScene(), true)
+    expect(cloned.getObjectByName('Torso_short_school_jacket').userData.v9BlockHead).toBeUndefined()
   })
 })

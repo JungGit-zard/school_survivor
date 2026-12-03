@@ -610,8 +610,9 @@ function buildV9LibraryHem() {
   return geometry
 }
 // Glasses on the v9 face (grp_head): painted eyes centred at x ±0.275, y 0.375 (dark face-atlas
-// texels mapped through the face UVs), the face front at z ≈0.62 there, the fringe ends at y 0.535.
-const buildV9LibraryGlasses = () => buildGlasses({ axisX: 0, y: 0.375, z: 0.66, eyeX: 0.275, outer: 0.155, inner: 0.11, turn: 0.3 })
+// texels mapped through the face UVs); the block face (playerV9BlockHead.js) is the flat plane z 0.645 there,
+// so the frame is flat too (no turn round the cheeks) just in front of it; the fringe ends at y 0.535.
+const buildV9LibraryGlasses = () => buildGlasses({ axisX: 0, y: 0.375, z: 0.66, eyeX: 0.275, outer: 0.155, inner: 0.11, turn: 0 })
 
 // outfit id -> [detail id (= rosariOutfits.js accessory id, which owns the color), build, attach node, doubleSided]
 const V9_OUTFIT_DETAILS = Object.freeze({
