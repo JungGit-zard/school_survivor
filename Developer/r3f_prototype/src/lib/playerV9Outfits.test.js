@@ -461,7 +461,7 @@ describe('v9 player outfit (stage-clear outfits)', () => {
     expect(byName('pajamaPillow').parent.name).toBe('grp_armL')
   })
 
-  it('library glasses sit in front of the v9 face, below the fringe; the band drum stands clear of the skirt', () => {
+  it('library glasses sit in front of the v9 face, below the fringe; the big band drum sits on the chest', () => {
     const scene = buildV9GlbScene()
     const glasses = addPlayerV9OutfitDetails(scene, 'library').find((mesh) => mesh.name === 'outfit_library_libraryGlasses')
     const face = scene.getObjectByName('Head_skin_broad_short_chin')
@@ -478,13 +478,21 @@ describe('v9 player outfit (stage-clear outfits)', () => {
     }
     glasses.geometry.computeBoundingBox()
     expect(glasses.geometry.boundingBox.max.y).toBeLessThan(0.535) // fringe bottom in grp_head space
-    // drum (grp_body = model space): in front of the skirt (front z 0.605 at the top → 0.715 at the hem)
-    // over its own height, and above the thigh tops (y ≈0.87).
-    const band = addPlayerV9OutfitDetails(buildV9GlbScene(), 'marchingBand')
+    // drum (grp_body = model space, Terry 2026-12-03): ≥1.4× the first waist drum (r 0.2), on the chest
+    // (above the torso hem 1.2), below the chin, in front of the jacket, painted braid and front straps.
+    const bandScene = buildV9GlbScene()
+    const band = addPlayerV9OutfitDetails(bandScene, 'marchingBand')
+    bandScene.updateMatrixWorld(true)
+    const strapFront = Math.max(...['Backpack_strap_front_L', 'Backpack_strap_front_R'].map((n) => new THREE.Box3().setFromObject(bandScene.getObjectByName(n)).max.z))
+    const chinY = new THREE.Box3().setFromObject(bandScene.getObjectByName('Head_skin_broad_short_chin')).min.y
+    const braid = new THREE.Box3().setFromBufferAttribute(band.find((mesh) => mesh.name === 'outfit_marchingBand_bandBraid').geometry.attributes.position)
     for (const name of ['bandDrum', 'bandDrumHead']) {
       const box = new THREE.Box3().setFromBufferAttribute(band.find((mesh) => mesh.name === `outfit_marchingBand_${name}`).geometry.attributes.position)
-      expect(box.min.z, name).toBeGreaterThan(0.605 + (1.345 - box.min.y) / 0.49 * 0.11)
-      expect(box.min.y, name).toBeGreaterThan(0.9)
+      expect(box.max.x - box.min.x, name).toBeGreaterThan(0.2 * 2 * 1.4 * Math.cos(Math.PI / 8))
+      expect(box.min.y, name).toBeGreaterThan(1.3)
+      expect(box.max.y, name).toBeLessThan(chinY - 0.2)
+      expect(box.min.z, name).toBeGreaterThan(Math.max(0.58, braid.max.z, strapFront))
+      expect(Math.max(-box.min.x, box.max.x), name).toBeLessThan(0.36) // inner sleeve edge |x| 0.2 sits behind (z ≤ 0.395)
     }
   })
 

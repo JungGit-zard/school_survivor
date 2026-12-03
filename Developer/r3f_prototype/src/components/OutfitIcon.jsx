@@ -166,9 +166,9 @@ export default function OutfitIcon({ outfitId, size = 40, locked = false }) {
       {look.band && (
         <>
           <path d="M16.6 16h6.8M16.6 18.8h6.8M16.6 21.6h6.8M20 14.6v8.4" stroke={c(look.accent)} strokeWidth="1.1" />
-          {/* snare drum at the waist */}
-          <ellipse cx="20" cy="26.4" rx="5.2" ry="1.4" fill={c('#fbfbf7')} stroke={stroke} strokeWidth="0.7" />
-          <path d="M14.8 26.4v2.8a5.2 1.4 0 0 0 10.4 0v-2.8a5.2 1.4 0 0 1-10.4 0z" fill={c('#c8202f')} stroke={stroke} strokeWidth="0.7" />
+          {/* big snare drum on the chest */}
+          <path d="M12.6 18.6v4a7.4 1.9 0 0 0 14.8 0v-4a7.4 1.9 0 0 1-14.8 0z" fill={c('#c8202f')} stroke={stroke} strokeWidth="0.7" />
+          <ellipse cx="20" cy="18.6" rx="7.4" ry="1.9" fill={c('#fbfbf7')} stroke={stroke} strokeWidth="0.7" />
           <path d="M31.4 20.6l3-4.6" stroke={c('#e2c98a')} strokeWidth="1.1" strokeLinecap="round" />
         </>
       )}

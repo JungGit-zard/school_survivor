@@ -567,18 +567,22 @@ function buildV9BandBraid() {
   for (const part of parts) part.dispose()
   return merged
 }
-// Snare drum at the front of the waist (grp_body): the skirt front is at z ≈0.64 at y 1.2 and the
-// thigh tops at y ≈0.87, so the drum (y 1.11..1.29) stands just clear in front of the skirt.
-const V9_BAND_DRUM_CENTER = [0, 1.2, 0.87]
+// Snare drum on the chest (grp_body; Terry 2026-12-03: bigger, up at the chest): 1.45× the first
+// waist drum (r 0.29, 0.26 tall) at y 1.42..1.68, below the chin (model y ≈1.98), clear in front of
+// the jacket front (z 0.58), the painted braid (≤ 0.604) and the front backpack straps (z ≤ 0.625).
+// The sleeves (model z ≤ 0.395) and the hands stay behind and beside it.
+const V9_BAND_DRUM_RADIUS = 0.29
+const V9_BAND_DRUM_HEIGHT = 0.26
+const V9_BAND_DRUM_CENTER = [0, 1.55, 0.635 + V9_BAND_DRUM_RADIUS]
 function buildV9BandDrum() {
-  const geometry = new THREE.CylinderGeometry(0.2, 0.2, 0.18, 8, 1, true)
+  const geometry = new THREE.CylinderGeometry(V9_BAND_DRUM_RADIUS, V9_BAND_DRUM_RADIUS, V9_BAND_DRUM_HEIGHT, 8, 1, true)
   geometry.translate(...V9_BAND_DRUM_CENTER)
   return geometry
 }
 function buildV9BandDrumHead() {
-  const geometry = new THREE.CircleGeometry(0.2, 8)
+  const geometry = new THREE.CircleGeometry(V9_BAND_DRUM_RADIUS, 8)
   geometry.rotateX(-Math.PI / 2)
-  geometry.translate(V9_BAND_DRUM_CENTER[0], V9_BAND_DRUM_CENTER[1] + 0.091, V9_BAND_DRUM_CENTER[2])
+  geometry.translate(V9_BAND_DRUM_CENTER[0], V9_BAND_DRUM_CENTER[1] + V9_BAND_DRUM_HEIGHT / 2 + 0.001, V9_BAND_DRUM_CENTER[2])
   return geometry
 }
 

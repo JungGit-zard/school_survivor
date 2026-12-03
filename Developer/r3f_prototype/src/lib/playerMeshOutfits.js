@@ -143,7 +143,9 @@ const PLAYER_MESH_OUTFIT_DETAILS = Object.freeze({
   ]),
   // 밴드부 마칭 제복: a tall white shako from mid-hair up (hair top shows below it all round) with a
   // red plume at the front, three gold braid bars across the chest, a red snare drum with a white
-  // head in front of the waist (above the legs) and a drumstick out of the right hand, tipped up.
+  // head on the chest (Terry 2026-12-03: 1.45× bigger, up from the waist; y 0.32..0.58, below the
+  // chin at y 0.76, its back clear of the body front z 0.23 and the front straps z ≤ 0.35, between
+  // the sleeves at |x| ≥ 0.42) and a drumstick out of the right hand, tipped up.
   // 8 blocks = 96 tris.
   marchingBand: Object.freeze([
     D('bandShako', 'head', [1.04, 0.5, 0.88], [0, 0.72, 0], { outline: true }),
@@ -151,8 +153,8 @@ const PLAYER_MESH_OUTFIT_DETAILS = Object.freeze({
     D('bandBraid', 'body', [0.3, 0.04, 0.02], [0, 0.6, 0.24]),
     D('bandBraid', 'body', [0.3, 0.04, 0.02], [0, 0.48, 0.24]),
     D('bandBraid', 'body', [0.3, 0.04, 0.02], [0, 0.36, 0.24]),
-    D('bandDrum', 'body', [0.4, 0.18, 0.4], [0, 0, 0.48], { outline: true }),
-    D('bandDrumHead', 'body', [0.36, 0.02, 0.36], [0, 0.1, 0.48]),
+    D('bandDrum', 'body', [0.58, 0.26, 0.58], [0, 0.45, 0.645], { outline: true }),
+    D('bandDrumHead', 'body', [0.52, 0.02, 0.52], [0, 0.59, 0.645]),
     D('bandDrumstick', 'slvR', [0.04, 0.04, 0.42], [0, -0.691, 0.188], { rotation: [-0.35, 0, 0] }),
   ]),
   // 도서부 카디건: round glasses as dark rims above and below each eye block (eyes at x ±0.18,

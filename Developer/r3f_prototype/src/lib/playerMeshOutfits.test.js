@@ -49,6 +49,13 @@ describe('block player (title) outfit details', () => {
     expect(groupsOf('baseball', 'baseballGlove')).toEqual(['slvL'])
     expect(groupsOf('marchingBand', 'bandShako')).toEqual(['head'])
     expect(groupsOf('marchingBand', 'bandDrum')).toEqual(['body'])
+    // Terry 2026-12-03: the drum is ≥1.4× the first one (0.4 wide) and sits on the chest — above the
+    // waist band (y ≤ 0.165), below the chin (head bottom y 0.76), in front of the straps (z ≤ 0.35).
+    const drum = allDetails('marchingBand').find((d) => d.detail === 'bandDrum')
+    expect(drum.size[0]).toBeGreaterThanOrEqual(0.4 * 1.4)
+    expect(drum.position[1] - drum.size[1] / 2).toBeGreaterThan(0.165)
+    expect(drum.position[1] + drum.size[1] / 2).toBeLessThan(0.76)
+    expect(drum.position[2] - drum.size[2] / 2).toBeGreaterThan(0.35)
     expect(groupsOf('library', 'libraryGlasses')).toEqual(['head'])
     expect(groupsOf('library', 'libraryBook')).toEqual(['slvR'])
   })

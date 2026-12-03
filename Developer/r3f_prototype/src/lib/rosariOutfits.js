@@ -347,8 +347,8 @@ export const ROSARI_OUTFITS = Object.freeze([
   Object.freeze({
     // 밴드부 마칭 제복: royal-blue band jacket with gold collar and cuffs and gold braid (three
     // frogging bars on a centre cord) across the chest, dark navy skirt. No tie. The 20px cue is the tall
-    // white shako with a red plume (from the top-down camera: a white disc with a red tuft); a small
-    // red snare drum with a white head rides at the front of the waist and the right hand holds a
+    // white shako with a red plume (from the top-down camera: a white disc with a red tuft); a big
+    // red snare drum with a white head rides on the chest (Terry 2026-12-03) and the right hand holds a
     // wooden drumstick.
     id: 'marchingBand',
     label: '밴드부 마칭 제복',
@@ -1385,20 +1385,25 @@ function buildBandPlume() {
   return geometry
 }
 
-// Snare drum at the front of the waist, torso space: an open 8-sided shell (y 1.13..1.31, above
-// the thigh tops at y ≈0.89 so the swinging legs pass under it) standing clear in front of the
-// torso and skirt top (z ≤ 0.4 there), white head facing up.
-export const BAND_DRUM_CENTER = Object.freeze([0.005, 1.22, 0.63])
+// Snare drum on the chest (Terry 2026-12-03: bigger, up at the chest), torso space: an open
+// 8-sided shell, 1.45× the first waist drum (r 0.32, 0.26 tall), at y 1.42..1.68 — well below the
+// chin (model y ≈2.02) and the collar — standing just clear in front of the torso front (z 0.326),
+// the braid (z ≤ 0.332) and the backpack front straps (z ≤ 0.363), white head facing up. The arms
+// hang outside it (|x| ≤ 0.325 vs the straps/sleeves from |x| 0.17 out, but the sleeves sit behind
+// z 0.333), so arms and the drumstick hand still read beside it.
+export const BAND_DRUM_RADIUS = 0.32
+export const BAND_DRUM_HEIGHT = 0.26
+export const BAND_DRUM_CENTER = Object.freeze([0.005, 1.55, 0.375 + BAND_DRUM_RADIUS])
 function buildBandDrum() {
-  const geometry = new THREE.CylinderGeometry(0.22, 0.22, 0.18, 8, 1, true)
+  const geometry = new THREE.CylinderGeometry(BAND_DRUM_RADIUS, BAND_DRUM_RADIUS, BAND_DRUM_HEIGHT, 8, 1, true)
   geometry.translate(...BAND_DRUM_CENTER)
   return geometry
 }
 
 function buildBandDrumHead() {
-  const geometry = new THREE.CircleGeometry(0.22, 8)
+  const geometry = new THREE.CircleGeometry(BAND_DRUM_RADIUS, 8)
   geometry.rotateX(-Math.PI / 2)
-  geometry.translate(BAND_DRUM_CENTER[0], BAND_DRUM_CENTER[1] + 0.091, BAND_DRUM_CENTER[2])
+  geometry.translate(BAND_DRUM_CENTER[0], BAND_DRUM_CENTER[1] + BAND_DRUM_HEIGHT / 2 + 0.001, BAND_DRUM_CENTER[2])
   return geometry
 }
 

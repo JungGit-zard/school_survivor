@@ -571,7 +571,7 @@ describe('Stage-clear outfits', () => {
   })
 
   // 단추 옷 2차 (2026-12-02): the glasses sit on the painted eyes in front of the face and below the
-  // bangs; the snare drum stands in front of the torso/skirt top and above the thighs; the hand props
+  // bangs; the snare drum rides on the chest in front of the jacket, braid and straps; the hand props
   // stay off the floor.
   it('library: both glasses rings sit in front of the shipped face over the painted eyes, below the bangs', () => {
     const { root } = fixtureWithHairPivot()
@@ -592,18 +592,28 @@ describe('Stage-clear outfits', () => {
     expect(max.x).toBeGreaterThan(0.3)
   })
 
-  it('marchingBand: the snare drum stands clear in front of the torso and skirt top, above the thighs', () => {
+  // Terry 2026-12-03: the drum is about 1.45× the first waist drum (r 0.22) and sits on the chest.
+  it('marchingBand: the big snare drum sits on the chest, clear in front of the jacket, braid and straps, below the chin', () => {
     const { root } = fixtureWithHairPivot()
     const added = applyRosariOutfit(root, 'marchingBand', makeMaterial)
-    const skirt = glbVertices('reference_tapered_pleated_skirt_shell').map((v) => v.clone().add(new THREE.Vector3(0, 0, 0.02)))
+    const box = (name) => {
+      const mesh = added.find((m) => m.name === `outfit_marchingBand_${name}`)
+      mesh.geometry.computeBoundingBox()
+      return mesh.geometry.boundingBox
+    }
+    const braid = box('bandBraid')
+    // straps are children of torso_spine_pivot (y +1.2, no rotation): z is model z
+    const strapFrontZ = Math.max(...['left_fitted_continuous_backpack_strap', 'right_fitted_continuous_backpack_strap'].flatMap((n) => glbVertices(n).map((v) => v.z)))
+    // chin: lowest face vertex in head space + head pivot height (torso_spine 1.2 + head_neck 0.68)
+    const chinY = Math.min(...glbVertices('coherent_head_skull_UV_image_face').map((v) => v.y)) + 1.88
     for (const name of ['bandDrum', 'bandDrumHead']) {
-      const drum = added.find((mesh) => mesh.name === `outfit_marchingBand_${name}`)
-      drum.geometry.computeBoundingBox()
-      const { min, max } = drum.geometry.boundingBox
-      expect(min.y, name).toBeGreaterThan(1.1) // thigh tops at y ≈0.89
-      const skirtFront = Math.max(...skirt.filter((v) => v.y >= min.y - 0.05).map((v) => v.z))
-      expect(min.z, name).toBeGreaterThan(Math.max(0.326, skirtFront))
-      expect(max.y, name).toBeLessThan(1.4)
+      const { min, max } = box(name)
+      expect(max.x - min.x, name).toBeGreaterThan(0.22 * 2 * 1.4 * Math.cos(Math.PI / 8)) // >= 1.4× the waist drum
+      expect(min.y, name).toBeGreaterThan(1.35) // chest, above the waist (torso hem 1.233)
+      expect(max.y, name).toBeLessThan(chinY - 0.25)
+      expect(max.y, name).toBeLessThan(1.75) // below the collar triangles (y ≥ 1.826)
+      expect(min.z, name).toBeGreaterThan(Math.max(0.326, braid.max.z, strapFrontZ))
+      expect(Math.max(-min.x, max.x), name).toBeLessThan(0.4) // the arms hang outside it
     }
   })
 
