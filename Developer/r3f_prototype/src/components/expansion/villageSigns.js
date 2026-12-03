@@ -74,8 +74,9 @@ export function getVillageSignAtlas() {
   texture.name = 'village-sign-atlas'
   const material = new THREE.MeshToonMaterial({ map: texture, gradientMap: getToonGradient(), emissive: '#ffffff', emissiveMap: texture, emissiveIntensity: 0.22, alphaTest: 0.5, side: THREE.FrontSide })
   material.name = 'village-sign-lettering'
-  // Same stencil as the ground paint (outline hulls are not stencil-tested over it).
-  material.stencilWrite = true; material.stencilRef = 1; material.stencilFunc = THREE.AlwaysStencilFunc; material.stencilZPass = THREE.ReplaceStencilOp
+  // No outline stencil, like the ground (2026-12-04): road lettering lies on the floor, and a stencil write
+  // there cut every outline hull (zombies, bus) that walked over the text.
+  material.stencilWrite = false
   _atlas = { material, texture, uv: (id) => slots.get(id) ?? null }
   return _atlas
 }

@@ -171,8 +171,10 @@ export function getSchoolyardGroundMaterial(surface, { map = surface, vertexColo
     if (map === 'grass') addGrassMacroVariation(m)
     m.vertexColors = vertexColors
     m.name = `schoolyard-ground-${surface}`
-    // Stencil like toonMat (ground paint writes the stencil; outlines are not stencil-tested over it).
-    m.stencilWrite = true; m.stencilRef = 1; m.stencilFunc = THREE.AlwaysStencilFunc; m.stencilZPass = THREE.ReplaceStencilOp
+    // The ground never writes the outline stencil (2026-12-04). Every zombie, prop and bus outline hull is
+    // drawn only where stencil != 1, so a stencil-writing floor hid all of them over the Stage 6/7 ground
+    // (Terry 12-04 "스테이지6,7 좀비 테두리가 없어"). Stage 1-5 floors (Floor.jsx) write no stencil either.
+    m.stencilWrite = false
     _materials.set(key, m)
   }
   return _materials.get(key)
