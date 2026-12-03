@@ -32,7 +32,7 @@ const n = (tag, ko, en, ja) => ({ tag, ko, en, ja })
 
 export const UPDATE_NOTES = Object.freeze([
   {
-    date: '2026-12-03',
+    date: '2026-12-04',
     title: {
       ko: '학교 앞 마을 개방 & 동아리 의상',
       en: 'Village by the School & club outfits',
@@ -71,6 +71,18 @@ export const UPDATE_NOTES = Object.freeze([
         '단추로 사는 동아리 의상 4벌: 검도부 도복(30개), 야구부 유니폼(30개), 밴드부 마칭 제복(35개), 도서부 카디건(25개).',
         'Four club outfits bought with buttons: Kendo Club Uniform (30), Baseball Club Uniform (30), Marching Band Uniform (35) and Library Club Cardigan (25).',
         'ボタンで買える部活の衣装4着：剣道部の道着（30個）、野球部のユニフォーム（30個）、吹奏楽部のマーチング制服（35個）、図書委員のカーディガン（25個）。'),
+      n('stage',
+        '학원 버스가 새 단장했어요: 둥근 승합차, 창문 속 아이들, 지붕 경광등, 접히는 정지 표지판, 어린이 보호 스티커, 「도토리 학원」 간판, 깜빡이는 비상등과 배기가스. 크기·속도·피해는 그대로예요.',
+        'The academy bus gets a makeover: a rounded van with kids in the windows, roof flashers, a folding stop sign, child-safety stickers, a "Dotori Academy" sign, blinking hazards and exhaust. Size, speed and damage are unchanged.',
+        '塾バスが新しくなりました：丸いワゴン車、窓の中の子どもたち、屋根の回転灯、折りたたみ停止標識、こども安全ステッカー、「どんぐり塾」の看板、点滅するハザードと排気ガス。大きさ・速さ・ダメージはそのままです。'),
+      n('outfit',
+        '밴드부 마칭 제복의 북이 1.45배 커지고 가슴 쪽으로 올라왔어요.',
+        'The Marching Band Uniform drum is 1.45x bigger and sits higher on the chest.',
+        '吹奏楽部のマーチング制服の太鼓が1.45倍大きくなり、胸の位置に上がりました。'),
+      n('ui',
+        '게임 속 로자리 얼굴이 타이틀 모델처럼 네모난 블록 스타일이 됐어요.',
+        "In-game Rosari's face now has the same block style as the title model, with a square jaw.",
+        'ゲーム中のロザリの顔が、タイトルのモデルと同じ四角いブロックスタイルになりました。'),
       n('ride',
         '슬테라가 Stage 6 운동장에도 달려와요. Stage 3 탈출 뒤 체육관→급식실 라이드는 다시 슬테라로 달려요.',
         'The Sltera now also drives through the Stage 6 schoolyard, and the gym-to-cafeteria ride after Stage 3 is back in the Sltera.',
