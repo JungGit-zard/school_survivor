@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import GoogleAccountPanel from './GoogleAccountPanel.jsx'
 import { ZOMBIE_BOARD_COPY } from './zombieBoardCopy.js'
 import TitleSceneCanvas from './TitleSceneCanvas.jsx'
@@ -24,6 +24,13 @@ import {
 } from '../lib/loginContinuation.js'
 import { acquireStreamingBgm } from '../lib/streamingBgm.js'
 import { TITLE_BGM_URL as titleBgmUrl } from '../lib/titleBgm.js'
+import { isLatestUpdateNoteFresh } from '../data/updateNotesLatest.js'
+
+// 업데이트 노트 시트는 본문이 커서(ko/en/ja 170여 줄) 버튼을 누를 때만 불러온다.
+const loadUpdateNotesModal = () => import('./UpdateNotesModal.jsx')
+const UpdateNotesModal = lazy(loadUpdateNotesModal)
+// NEW 표시는 저장소 없이(AGENTS.md localStorage 금지) 이번 접속 메모리에서만 지운다.
+let updateNotesOpenedThisSession = false
 
 const REVEAL_CHEATS_CODE = ['arrowup', 'arrowdown', 'arrowup', 'arrowdown', 'a', 's', 'd']
 import { SlteraInstantSpawnToggle, SlteraMasterTitleToggle } from './SlteraInstantSpawn.jsx'
@@ -196,6 +203,9 @@ export default function TitleScreen({
   const currentLocaleLabel = (LOCALE_OPTIONS.find((option) => option.id === (locale || 'ko')) || LOCALE_OPTIONS[0]).label
   const [cheatOpen, setCheatOpen] = useState(false)
   const [languageMenuOpen, setLanguageMenuOpen] = useState(false)
+  const [updateNotesOpen, setUpdateNotesOpen] = useState(false)
+  const [updateNotesNew, setUpdateNotesNew] = useState(() => !updateNotesOpenedThisSession && isLatestUpdateNoteFresh())
+  const updateNotesButtonRef = useRef(null)
   const authUser = useAuthStore((s) => s.user)
   const authSigningIn = useAuthStore((s) => s.signingIn)
   const [settings] = useState(() => (
@@ -337,6 +347,18 @@ export default function TitleScreen({
     setCheatOpen(false)
   }
 
+  const openUpdateNotes = () => {
+    setLanguageMenuOpen(false)
+    updateNotesOpenedThisSession = true
+    setUpdateNotesNew(false)
+    setUpdateNotesOpen(true)
+  }
+
+  const closeUpdateNotes = () => {
+    setUpdateNotesOpen(false)
+    updateNotesButtonRef.current?.focus({ preventScroll: true })
+  }
+
   // 타이틀 언어 선택: 로비 설정 모달과 같은 저장 경로(titleSettings)를 쓴다.
   // 계정이 하이드레이트됐으면 계정 설정에, 게스트면 이번 접속 메모리에 둔다. 새 저장소는 없다.
   const selectLanguage = (language) => {
@@ -468,11 +490,42 @@ export default function TitleScreen({
           >
             {mainActionBusy ? t('account.signingIn') : t('title.start')}
           </button>
-          <a href={`/landing?lang=${encodeURIComponent(locale || 'ko')}`} className="title-main-action" data-title-homepage style={styles.homepageLink}>
-            <span style={styles.homepageSticker}>{t('title.homepage')}</span>
-          </a>
+          {/* 업데이트 노트(Terry 12-04)는 홈페이지로 쪽지 옆 같은 줄 — 칠판 리본·윗줄 스티커를 가리지 않고 높이도 늘리지 않는다. */}
+          <div style={styles.secondaryRow}>
+            <button
+              ref={updateNotesButtonRef}
+              type="button"
+              className="title-main-action"
+              data-title-update-notes
+              data-ui-sfx="open"
+              aria-haspopup="dialog"
+              aria-expanded={updateNotesOpen}
+              style={styles.updateNotesButton}
+              onPointerEnter={() => { void loadUpdateNotesModal().catch(() => {}) }}
+              onClick={openUpdateNotes}
+            >
+              <span style={styles.updateNotesSticker}>
+                <NotebookIcon />
+                <span>{t('title.updateNotes')}</span>
+                {updateNotesNew && (
+                  <span data-title-update-notes-new aria-label={t('updateNotes.newAria')} style={styles.updateNotesNewBadge}>
+                    {t('updateNotes.new')}
+                  </span>
+                )}
+              </span>
+            </button>
+            <a href={`/landing?lang=${encodeURIComponent(locale || 'ko')}`} className="title-main-action" data-title-homepage style={styles.homepageLink}>
+              <span style={styles.homepageSticker}>{t('title.homepage')}</span>
+            </a>
+          </div>
         </div>
       </div>
+
+      {updateNotesOpen && (
+        <Suspense fallback={<div data-update-notes-loading style={styles.updateNotesFallback} aria-live="polite">{t('updateNotes.loading')}</div>}>
+          <UpdateNotesModal onClose={closeUpdateNotes} />
+        </Suspense>
+      )}
 
       {cheatOpen && cheatMenuButtonVisible && (
         <div style={styles.modalLayer}>
@@ -503,6 +556,18 @@ export default function TitleScreen({
       )}
 
     </div>
+  )
+}
+
+// 업데이트 노트 버튼의 작은 공책 아이콘(GlobeIcon과 같은 선 굵기).
+function NotebookIcon() {
+  return (
+    <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" focusable="false" style={{ display: 'block', flex: '0 0 auto' }}>
+      <g fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M5 2.8h9.5a1.5 1.5 0 0 1 1.5 1.5v11.4a1.5 1.5 0 0 1-1.5 1.5H5z" />
+        <path d="M5 2.8v14.4 M3.4 6h3.2 M3.4 10h3.2 M3.4 14h3.2 M9 7h4.4 M9 10.5h3.2" />
+      </g>
+    </svg>
   )
 }
 
@@ -836,6 +901,75 @@ const styles = {
     fontWeight: uiType.weightStrong,
     lineHeight: 1,
     textDecoration: 'none',
+  },
+  // 252px 스택보다 넓어도(일본어 두 쪽지 ≈ 264px) 한 줄로 가운데 둔다 — 프레임 폭(cqw) 안에서만.
+  secondaryRow: {
+    width: 'max-content',
+    maxWidth: 'calc(100cqw - 40px)',
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    columnGap: 10,
+    rowGap: 2,
+  },
+  updateNotesButton: {
+    position: 'relative',
+    minHeight: 44,
+    minWidth: 44,
+    padding: '0 4px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    border: 0,
+    background: 'transparent',
+    color: P.line,
+    fontFamily: uiType.family,
+    fontSize: 13,
+    fontWeight: uiType.weightStrong,
+    lineHeight: 1,
+    cursor: 'pointer',
+    touchAction: 'manipulation',
+  },
+  updateNotesSticker: {
+    position: 'relative',
+    display: 'flex',
+    alignItems: 'center',
+    gap: 5,
+    padding: '6px 11px 6px 9px',
+    border: `2px solid ${P.line}`,
+    borderRadius: 3,
+    background: P.cream,
+    boxShadow: `2px 2px 0 ${P.line}`,
+    whiteSpace: 'nowrap',
+    transform: 'rotate(-1.6deg)',
+  },
+  updateNotesNewBadge: {
+    position: 'absolute',
+    top: -10,
+    right: -12,
+    padding: '2px 5px',
+    border: `1.5px solid ${P.line}`,
+    borderRadius: 999,
+    background: P.red,
+    color: P.cream,
+    fontSize: 9.5,
+    lineHeight: 1,
+    fontWeight: uiType.weightHeavy,
+    letterSpacing: 0.4,
+    transform: 'rotate(10deg)',
+    pointerEvents: 'none',
+  },
+  updateNotesFallback: {
+    position: 'absolute',
+    inset: 0,
+    zIndex: 8,
+    display: 'grid',
+    placeItems: 'center',
+    background: 'rgba(16,30,24,0.52)',
+    color: P.cream,
+    fontSize: 14,
+    fontWeight: uiType.weightStrong,
   },
   homepageSticker: {
     display: 'block',
