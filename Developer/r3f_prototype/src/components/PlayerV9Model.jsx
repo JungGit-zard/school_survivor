@@ -5,7 +5,6 @@ import * as THREE from 'three'
 import { toonMat } from '../lib/toon.js'
 import { PLAYER_OUTLINE_THICKNESS, PLAYER_OUTLINE_THICKNESS_PREVIEW, addPlayerV9Outlines } from '../lib/playerV9Outline.js'
 import { applyPlayerV9Outfit } from '../lib/playerV9Outfits.js'
-import { applyPlayerV9BlockHead } from '../lib/playerV9BlockHead.js'
 import { bagSwingState, playerArmActionState } from '../lib/refs.js'
 import { getActivePlayerArmAction, getPlayerArmPose } from '../lib/playerArmAction.js'
 import StudioTunedGroup, {
@@ -72,8 +71,6 @@ export function clonePlayerV9Scene(scene, gameplay, outfit = 'default') {
       ? object.material.map(cloneMaterial)
       : cloneMaterial(object.material)
   })
-  // Block-style flat face + square jaw (Terry 2026-12-04), per clone, before details and outlines.
-  applyPlayerV9BlockHead(cloned)
   // Per-clone materials only; the default outfit is a no-op.
   applyPlayerV9Outfit(cloned, outfit)
   addPlayerV9Outlines(cloned, gameplay ? PLAYER_OUTLINE_THICKNESS : PLAYER_OUTLINE_THICKNESS_PREVIEW)
