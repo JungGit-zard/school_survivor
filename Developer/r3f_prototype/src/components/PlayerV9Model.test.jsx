@@ -81,12 +81,15 @@ describe('Player v9 gameplay and Studio runtime model contract', () => {
     expect(PLAYER_V9_RAW_HEIGHT * gameplay.scale.y).toBeCloseTo(0.89244 * 0.9, 14)
     expect(gameplay.position.y + PLAYER_V9_RAW_MIN_Y * gameplay.scale.y).toBeCloseTo(-0.32, 14)
     expect(preview.position.y + PLAYER_V9_RAW_MIN_Y * preview.scale.y).toBeCloseTo(-0.32, 14)
-    // 헐은 균일 배율이 아니라 축별 역산(1 + t / half-extent)이다. 픽스처 박스는 1x1x1이라
-    // half-extent가 0.5이고, 표면 오프셋이 프리뷰 t/2 · 게임플레이 t로 떨어진다.
+    // 헐은 균일 배율이 아니라 축별 역산(1 + t / half-extent)이다. 크라운은 블록 머리(playerV9BlockHead.js,
+    // 2026-12-04)의 박스라 그 x half-extent로 표면 오프셋을 다시 구한다: 프리뷰 t/2 · 게임플레이 t.
     const previewHull = preview.getObjectByName('Hair_crown_flat_round_skull_outline')
     const gameplayHull = gameplay.getObjectByName('Hair_crown_flat_round_skull_outline')
-    expect((previewHull.scale.x - 1) * 0.5).toBeCloseTo(PLAYER_OUTLINE_THICKNESS_PREVIEW, 6)
-    expect((gameplayHull.scale.x - 1) * 0.5).toBeCloseTo(PLAYER_OUTLINE_THICKNESS, 6)
+    const crown = preview.getObjectByName('Hair_crown_flat_round_skull')
+    crown.geometry.computeBoundingBox()
+    const halfX = (crown.geometry.boundingBox.max.x - crown.geometry.boundingBox.min.x) / 2
+    expect((previewHull.scale.x - 1) * halfX).toBeCloseTo(PLAYER_OUTLINE_THICKNESS_PREVIEW, 6)
+    expect((gameplayHull.scale.x - 1) * halfX).toBeCloseTo(PLAYER_OUTLINE_THICKNESS, 6)
   })
 
   it('draws hulls only outside the surface stencil and preserves source geometry and face material', () => {
