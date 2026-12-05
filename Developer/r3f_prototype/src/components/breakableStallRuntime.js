@@ -5,16 +5,17 @@
 // 매 프레임 할당 없음: 런타임 객체·스크래치·ctx는 만들 때 한 번.
 import { selectPlayerMoveSpeed, useGameStore } from '../store/useGameStore.js'
 import { findShopSellerByStallId, hasStageShops } from '../lib/stageShops.js'
-import { retargetSaleCrowd } from '../lib/expansionSpawns.js'
+import { getSaleCrowdShopIndex, retargetSaleCrowd } from '../lib/expansionSpawns.js'
 import { enemyPool, playerPos, portalTarget } from '../lib/refs.js'
 import { DAMAGE_NUMBER_COLORS, emitDamageNumber } from '../lib/damageNumbers.js'
 import { getStageBounds } from '../lib/stageConfig.js'
 import { createWeaponTargetScratch, scanOrientedBoxEnemiesInto } from '../lib/weaponTargeting.js'
 import { collidesEnemyObstacle } from '../lib/enemySimulation.js'
 import { getStageObjectSightObstacles, retireBreakableStageObstacle } from './StageObjects/stageObjectColliders.js'
+import { cueStallBump, cueStallShout, cueStallSmash, cueVendorEvents, resetStallSfx, vendorVoiceKind } from '../lib/stallSfx.js'
 import {
-  VENDOR_PHASE, breakStallVendor, cancelStallSetAttacks, claimStallContact, createStallSet, isAnyStallVendorAttacking, isNearRect,
-  isPortalSuctionStarted, pruneStallCooldowns, stepStallSetVendors,
+  STALL_DAMAGERS, VENDOR_PHASE, breakStallVendor, cancelStallSetAttacks, claimStallContact, createStallSet, isAnyStallVendorAttacking, isNearRect,
+  isPortalSuctionStarted, pruneStallCooldowns, restartStallSetTelegraphs, stepStallSetVendors,
 } from '../lib/bungeoppangStall.js'
 
 export const BUNGEOPPANG_VENDOR_DAMAGE_SOURCE = 'bungeoppangVendor'
@@ -25,13 +26,19 @@ const PRUNE_MS = 3000
 export function createBreakableStallRuntime(stageId, defs) {
   const set = createStallSet(stageId, defs)
   const obstacles = getStageObjectSightObstacles(stageId)
+  resetStallSfx()
   return {
     set, rects: defs.map((d) => d.rect), scratch: createWeaponTargetScratch(), lastScanMs: -Infinity, lastPruneMs: 0,
+    // 소리(lib/stallSfx.js): 주인 목소리 종류(노점 순서)와 33% 외침을 이미 냈는지.
+    voices: defs.map(vendorVoiceKind), shouted: new Uint8Array(defs.length),
     bounds: getStageBounds(stageId), obstacles,
     // 상점이 있는 스테이지(스8)만: 화난 주인 목록을 스토어(ragingVendorStallIds)에 비추고, 부서지면 그 가게 세일 손님을 놓아준다.
     // 스7은 상점이 없어 둘 다 하지 않는다(스토어·풀을 건드리지 않음).
     // ragingMask = 지금 비춘 주인 비트(노점 순서) — 바뀔 때만 배열을 만들어 넣는다(프레임 경로 할당 없음).
     hasShops: hasStageShops(stageId), ragingMask: 0,
+    // 노점을 깎는 몸(STALL_STAGE_RULES[stage].stallDamagers). 떨이 손님만이면 노점마다 그 판매처의 손님 번호(풀 saleShop, 없으면 -1).
+    crowdOnly: set.rules.stallDamagers === STALL_DAMAGERS.SALE_CROWD,
+    crowdShopIndex: defs.map((d) => { const shopId = findShopSellerByStallId(d.id)?.shopId; return shopId ? getSaleCrowdShopIndex(stageId, shopId) : -1 }),
     collides: (x, z) => collidesEnemyObstacle(x, z, 0.28, obstacles, obstacles.length),
     ctx: { nowMs: 0, dtSec: 0, playerX: 0, playerZ: 0, playerSpeed: 3, playerHp: 0, bounds: null, collides: null },
   }
@@ -59,22 +66,35 @@ export function scanBreakableStallContacts(rt, nowMs) {
     for (let i = 0; i < count && !e.stall.broken; i += 1) {
       const special = rt.scratch.special[i]
       const index = rt.scratch.indices[i]
+      // 떨이 손님만(스8): 그 노점 세일 손님(풀 saleShop = 이 노점 번호, 창 안 saleUntilSec > 0)이 아니면 0 — 보통 좀비·특수 적은 건너뛴다.
+      if (rt.crowdOnly && (special != null || index < 0 || rt.crowdShopIndex[s] < 0
+        || enemyPool.saleShop[index] !== rt.crowdShopIndex[s] || !(enemyPool.saleUntilSec[index] > 0))) continue
       if (slack !== null && special == null && index >= 0
         && !isNearRect(rect, enemyPool.posX[index], enemyPool.posZ[index], 0.28 * (enemyPool.visualScale[index] || 4 / 3) + slack)) continue
       const key = special ?? (index * 65536 + rt.scratch.generations[i])
       const r = claimStallContact(e.stall, key, nowMs, rules.stall)
       if (r) e.contact = r
     }
-    if (!e.stall.broken && isNearRect(rect, playerPos.x, playerPos.z, rules.stall.playerContactPadUnits)) {
+    if (!rt.crowdOnly && !e.stall.broken && isNearRect(rect, playerPos.x, playerPos.z, rules.stall.playerContactPadUnits)) {
       const r = claimStallContact(e.stall, 'player', nowMs, rules.stall)
       if (r) e.contact = r
     }
+    if (e.contact === 'hit') stallContactSfx(rt, s, e, rect, nowMs)
   }
   if (anyStanding && nowMs - rt.lastPruneMs > PRUNE_MS) {
     rt.lastPruneMs = nowMs
     for (const e of entries) if (!e.stall.broken) pruneStallCooldowns(e.stall, nowMs, rules.stall)
   }
   return true
+}
+
+// 닿음 '똑'(간격·거리는 stallSfx가 거른다) + 남은 HP가 처음 마모 2단계(33%) 이하가 된 순간 주인 외침 「그만 좀 밀어!」 한 번.
+function stallContactSfx(rt, s, e, rect, nowMs) {
+  const { stall } = e
+  cueStallBump(rect.x, rect.z, playerPos.x, playerPos.z, stall.hp / stall.maxHp, nowMs)
+  if (rt.shouted[s] || !(stall.hp / stall.maxHp <= rt.set.rules.stall.wearThresholds[1])) return
+  rt.shouted[s] = 1
+  cueStallShout(rt.voices[s], rect.x, rect.z, playerPos.x, playerPos.z)
 }
 
 /**
@@ -87,6 +107,9 @@ export function breakStallEntry(rt, entry, nowMs) {
   const bought = live.stallIdsBoughtFrom
   const regular = Array.isArray(bought) ? bought.includes(entry.id) : bought instanceof Set ? bought.has(entry.id) : false
   recordBrokenStall(entry.id, nowMs)
+  rt.shouted[entry.index] = 1
+  const rect = rt.rects[entry.index]
+  if (rect) cueStallSmash(rect.x, rect.z, playerPos.x, playerPos.z)
   // 스8 반짝 세일 「떨이 손님」: 이 노점을 밀던 손님은 빈 자리를 밀지 않고 바로 보통 좀비(추격)가 된다. 스7은 상점이 없어 건너뛴다.
   if (rt.hasShops) {
     const shopId = findShopSellerByStallId(entry.id)?.shopId
@@ -118,7 +141,9 @@ export function stepBreakableStallVendors(rt, nowMs, dt, live) {
   stepStallSetVendors(rt.set, c)
   for (const e of rt.set.entries) {
     if (e.ev.connectedCents > 0) emitDamageNumber({ x: playerPos.x, y: 1.6, z: playerPos.z, amount: e.ev.connectedCents / 100, colorHex: DAMAGE_NUMBER_COLORS.player, isCritical: true })
-    if (e.applyHp > 0) live.applyUnmitigatedPlayerDamage(e.applyHp, { source: BUNGEOPPANG_VENDOR_DAMAGE_SOURCE, flash: e.ev.connected, showNumber: false })
+    // 첫 접촉 소리는 cueVendorEvents의 무거운 접촉음이 낸다(스토어 기본 playerHit는 끈다).
+    if (e.applyHp > 0) live.applyUnmitigatedPlayerDamage(e.applyHp, { source: BUNGEOPPANG_VENDOR_DAMAGE_SOURCE, flash: e.ev.connected, showNumber: false, hitSfx: null })
+    cueVendorEvents(rt.voices[e.index], e.ev, e.vendor)
   }
   if (isAnyStallVendorAttacking(rt.set) && isPortalSuctionStarted(portalTarget, playerPos.x, playerPos.z)) {
     cancelStallSetAttacks(rt.set, nowMs)
@@ -127,6 +152,16 @@ export function stepBreakableStallVendors(rt, nowMs, dt, live) {
   }
   publishRagingVendors(rt)
   return false
+}
+
+/**
+ * 판 단계가 바뀐 순간(스토어 구독). 'playing'으로 돌아오면 — 정지·레벨업·상점 카드(pauseSource 'shop') 어디서든 — 예고 중인 주인마다
+ * 예고를 처음부터 다시(영역 = 지금 로사리 자리) 하고 'restart'. 게임오버·클리어면 'end'(정리는 부르는 쪽). 그 밖은 null.
+ */
+export function stallPhaseChangeAction(rt, state, prev, nowMs) {
+  if (!rt || state.phase === prev.phase) return null
+  if (state.phase === 'playing') { restartStallSetTelegraphs(rt.set, nowMs, playerPos.x, playerPos.z); return 'restart' }
+  return state.phase === 'gameover' || state.phase === 'cleared' ? 'end' : null
 }
 
 // 화난 주인(분노·추격·예고·난타, 난타 사이 숨 고르기 포함 — 한숨(CALM)부터는 아님)이 있는 노점 id를 스토어 ragingVendorStallIds에

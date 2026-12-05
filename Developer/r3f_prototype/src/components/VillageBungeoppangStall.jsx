@@ -16,7 +16,8 @@ import { usePlayingFrame } from '../lib/usePlayingFrame.js'
 import { useGameStore } from '../store/useGameStore.js'
 import { playerPos } from '../lib/refs.js'
 import { getRuntimeElapsedMs } from '../lib/gameRuntimeTime.js'
-import { emitSfx } from '../lib/sfxEvents.js'
+import { preloadSfx } from '../lib/sfxRegistry.js'
+import { stallPreloadSfxIds } from '../lib/stallSfx.js'
 import { EXPANSION_STAGES } from '../lib/expansionContent.js'
 import { TELEGRAPH_PALETTE, telegraphOpacity, buildTelegraphFeatherGeometry, circleLoop, addOpaqueVertexAlpha } from '../lib/telegraphStyle.js'
 import { restoreBreakableStageObstacle } from './StageObjects/stageObjectColliders.js'
@@ -87,6 +88,8 @@ export default function VillageBungeoppangStall({ stageId, gameKey }) {
     return () => restoreBreakableStageObstacle(data.id)
   }, [data])
   useEffect(() => () => { if (built) disposeStallObject(built.root) }, [built])
+  // 노점·아저씨 소리를 판 시작에 미리 받아 디코드한다(싸움 한가운데 첫 재생에서 디코드하지 않게). 스7 = 아저씨 목소리만.
+  useEffect(() => { if (built && import.meta.env?.MODE !== 'test') preloadSfx(stallPreloadSfxIds(['male'])) }, [built])
   // 게임오버·클리어: 진행 중인 예고·탄·남은 틱을 버린다. 정지·레벨업에서 돌아오면: 예고 중이었으면 예고를 처음부터 다시(로사리 자리로).
   useEffect(() => {
     if (!built) return undefined
@@ -189,9 +192,8 @@ function breakStall(built, st, nowMs, setBrokenIds) {
   }
   d.active = true
   built.debris.visible = true
-  // 장애물 은퇴 + 스토어 brokenStallIds + 주인 격노(breakableStallRuntime.js)
+  // 장애물 은퇴 + 스토어 brokenStallIds + 주인 격노 + 부서짐 소리(breakableStallRuntime.js → lib/stallSfx.js)
   breakStallEntry(st.rt, st.entry, nowMs)
-  try { emitSfx({ id: 'slteraCrash', volume: 0.7, rate: 1.15 }) } catch { /* 오디오는 선택 사항 */ }
 }
 function hash(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x) }
 

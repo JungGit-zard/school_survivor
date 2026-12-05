@@ -1117,21 +1117,21 @@ const DATA = {
           { "id": "exp_s8_rack_e4", "xUnits": 7.1, "xBlocks": 1.775, "zUnits": 16.4, "zBlocks": 4.1, "halfXUnits": 0.3, "halfXBlocks": 0.075, "halfZUnits": 0.8, "halfZBlocks": 0.2, "kind": "displayRack" }
         ],
         // 주인 있는 노점 4개 = 판매 노점(기획 §5-2·§5-7). Terry 결정 12-05 "노점 주인은 모두 격노한다": 부서지면 주인이 격노(상한 없음).
-        // 노점 HP 45(스7 30 × 1.5, 기획 §5-7). 카운터 지점 = 상호작용 원 중심(반경 1.0u — 중앙통로 3.6u라 가운데를 걸으면 안 뜬다, 건물 매대는 1.6u), 주인 = 노점 뒤 보도 쪽, 떨이 손님 문 = 판매처 z ±2.5의 x ±7.8.
+        // 노점 HP는 여기 두지 않는다 — 정본은 lib/bungeoppangStall.js MARKET_STALL_RULES.maxHp(52, 2026-12-05 balanceqa). 카운터 지점 = 상호작용 원 중심(반경 1.0u — 중앙통로 3.6u라 가운데를 걸으면 안 뜬다, 건물 매대는 1.6u), 주인 = 노점 뒤 보도 쪽, 떨이 손님 문 = 판매처 z ±2.5의 x ±7.8.
         "marketStalls": [
-          { "shopId": "kingBungeoppang", "obstacleId": "exp_s8_stall_wa3", "nameKo": "왕붕어빵", "design": "mascot", "hasVendor": true, "maxHp": 45, "counterRadiusUnits": 1.0, "counterRadiusBlocks": 0.25,
+          { "shopId": "kingBungeoppang", "obstacleId": "exp_s8_stall_wa3", "nameKo": "왕붕어빵", "design": "mascot", "hasVendor": true, "counterRadiusUnits": 1.0, "counterRadiusBlocks": 0.25,
             "counterUnits": [-1.9, -5.2], "counterBlocks": [-0.475, -1.3], "vendorUnits": [-3.7, -5.2], "vendorBlocks": [-0.925, -1.3],
             "saleCrowdDoorsUnits": [[-7.8, -7.7], [-7.8, -2.7]], "saleCrowdDoorsBlocks": [[-1.95, -1.925], [-1.95, -0.675]],
             "itemIds": ["bungeoppang"] },
-          { "shopId": "redPocha", "obstacleId": "exp_s8_stall_ea1", "nameKo": "빨간포차", "design": "kitPocha", "hasVendor": true, "maxHp": 45, "counterRadiusUnits": 1.0, "counterRadiusBlocks": 0.25,
+          { "shopId": "redPocha", "obstacleId": "exp_s8_stall_ea1", "nameKo": "빨간포차", "design": "kitPocha", "hasVendor": true, "counterRadiusUnits": 1.0, "counterRadiusBlocks": 0.25,
             "counterUnits": [1.85, -12.95], "counterBlocks": [0.4625, -3.2375], "vendorUnits": [3.75, -12.95], "vendorBlocks": [0.9375, -3.2375],
             "saleCrowdDoorsUnits": [[7.8, -15.45], [7.8, -10.45]], "saleCrowdDoorsBlocks": [[1.95, -3.8625], [1.95, -2.6125]],
             "itemIds": ["fishcakeBroth", "spicyTteokbokki"] },
-          { "shopId": "warmHands", "obstacleId": "exp_s8_stall_wb1", "nameKo": "따순손", "design": "kitEggBread", "hasVendor": true, "maxHp": 45, "counterRadiusUnits": 1.0, "counterRadiusBlocks": 0.25,
+          { "shopId": "warmHands", "obstacleId": "exp_s8_stall_wb1", "nameKo": "따순손", "design": "kitEggBread", "hasVendor": true, "counterRadiusUnits": 1.0, "counterRadiusBlocks": 0.25,
             "counterUnits": [-1.85, 5.35], "counterBlocks": [-0.4625, 1.3375], "vendorUnits": [-3.75, 5.35], "vendorBlocks": [-0.9375, 1.3375],
             "saleCrowdDoorsUnits": [[-7.8, 2.85], [-7.8, 7.85]], "saleCrowdDoorsBlocks": [[-1.95, 0.7125], [-1.95, 1.9625]],
             "itemIds": ["eggBread", "roastedSweetPotato"] },
-          { "shopId": "honeyHotteok", "obstacleId": "exp_s8_stall_eb1", "nameKo": "꿀단지 호떡", "design": "kitHotteok", "hasVendor": true, "maxHp": 45, "counterRadiusUnits": 1.0, "counterRadiusBlocks": 0.25,
+          { "shopId": "honeyHotteok", "obstacleId": "exp_s8_stall_eb1", "nameKo": "꿀단지 호떡", "design": "kitHotteok", "hasVendor": true, "counterRadiusUnits": 1.0, "counterRadiusBlocks": 0.25,
             "counterUnits": [1.85, 5.35], "counterBlocks": [0.4625, 1.3375], "vendorUnits": [3.75, 5.35], "vendorBlocks": [0.9375, 1.3375],
             "saleCrowdDoorsUnits": [[7.8, 2.85], [7.8, 7.85]], "saleCrowdDoorsBlocks": [[1.95, 0.7125], [1.95, 1.9625]],
             "itemIds": ["honeyHotteok"] }

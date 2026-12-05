@@ -278,7 +278,7 @@ describe('stage8 맵 — 콜라이더 13개·판매처·통로 (기획 §3-5·§
     expect(lay.ambushAnchorsBlocks).toEqual(lay.ambushAnchorsUnits.map(([x, z]) => [x / 4, z / 4]))
   })
 
-  it('주인 있는 판매 노점 4개(wa3·ea1·wb1·eb1, HP 45)와 가게 2곳 — 카운터는 걸을 수 있는 땅에서 닿고, 주인 자리는 노점 뒤 보도', () => {
+  it('주인 있는 판매 노점 4개(wa3·ea1·wb1·eb1 — HP는 layout에 없고 bungeoppangStall MARKET_STALL_RULES 52 하나)와 가게 2곳 — 카운터는 걸을 수 있는 땅에서 닿고, 주인 자리는 노점 뒤 보도', () => {
     expect(lay.marketStalls.map((s) => [s.shopId, s.obstacleId])).toEqual([
       ['kingBungeoppang', 'exp_s8_stall_wa3'], ['redPocha', 'exp_s8_stall_ea1'], ['warmHands', 'exp_s8_stall_wb1'], ['honeyHotteok', 'exp_s8_stall_eb1'],
     ])
@@ -287,7 +287,8 @@ describe('stage8 맵 — 콜라이더 13개·판매처·통로 (기획 §3-5·§
     expect([...S8.flashSale.order].sort()).toEqual([...shopIds].sort())
     for (const s of lay.marketStalls) {
       const o = lay.obstacles.find((x) => x.id === s.obstacleId)
-      expect(s).toMatchObject({ hasVendor: true, maxHp: 45 })
+      expect(s).toMatchObject({ hasVendor: true })
+      expect(s).not.toHaveProperty('maxHp')
       // 카운터 = 노점 중앙통로 쪽 면(로사리가 카운터 지점에 설 수 있다).
       expect(Math.abs(Math.abs(s.counterUnits[0] - o.xUnits) - o.halfXUnits)).toBeLessThanOrEqual(0.05 + 1e-9)
       expect(Math.abs(s.counterUnits[0])).toBeLessThan(Math.abs(o.xUnits))

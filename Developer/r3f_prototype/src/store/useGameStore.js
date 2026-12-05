@@ -94,6 +94,7 @@ import {
 } from '../lib/stageShops.js'
 import { setSaleCrowdShopResolver } from '../lib/expansionSpawns.js'
 import { BUFF_STATS, EMPTY_BUFFS, applyBuffPurchase, getActiveBuffSummary, getBuffValue, setRuntimePlayerBuffs } from '../lib/playerBuffs.js'
+import { cueBuffEndingWarnings } from '../lib/stageShopSfx.js'
 import { getBossKillBonusFromStageScore, getEscapeBonus, getRankingBaseScore, getRankingScorePolicy } from '../lib/rankingScorePolicy.js'
 import { getSlteraRacerBonus, isRacerLegStage } from '../lib/slteraRacerBonus.js'
 import { logDamageTaken } from '../lib/playtestLogger.js'
@@ -810,7 +811,8 @@ export const useGameStore = create(
     // showNumber=false: 틱마다 숫자를 띄우지 않는다(난타는 첫 접촉 때 1/3 전체를 큰 숫자 하나로 띄운다 — VillageBungeoppangStall.jsx).
     // flash=true: 빨간 피격 번쩍임(hitFlashToken)만 — noKnockbackHitToken으로 Player.jsx의 피격 넉백을 건너뛰고, 무적도 켜지 않는다.
     // 반환: 실제로 깎았으면 true.
-    applyUnmitigatedPlayerDamage: (amount, { source = null, flash = false, showNumber = true } = {}) => {
+    // hitSfx: flash 때 낼 소리(기본 playerHit). 노점 난타는 자기 접촉음(lib/stallSfx.js)을 따로 내서 null을 넘긴다.
+    applyUnmitigatedPlayerDamage: (amount, { source = null, flash = false, showNumber = true, hitSfx = 'playerHit' } = {}) => {
       const { player, phase, godMode } = get()
       if (phase !== 'playing') return false
       if (!(amount > 0)) return false
@@ -829,7 +831,8 @@ export const useGameStore = create(
         return true
       }
       if (flash) {
-        emitSfx({ id: 'playerHit' }); vibrateRuntimeFeedback(18)
+        if (hitSfx) emitSfx({ id: hitSfx })
+        vibrateRuntimeFeedback(18)
         const hitFlashToken = player.hitFlashToken + 1
         set({ player: { ...player, hp, hitFlashToken, noKnockbackHitToken: hitFlashToken } })
         return true
@@ -1692,6 +1695,8 @@ export const useGameStore = create(
       const buffs = s.player.buffs
       if (!Array.isArray(buffs) || buffs.length === 0) return
       if (s.phase !== 'playing' || !(deltaMs > 0)) return
+      const nowBuffMs = getRuntimeElapsedMs(s.elapsedMs)
+      cueBuffEndingWarnings(buffs, nowBuffMs - deltaMs, nowBuffMs) // 남은 3초 '띡-띡'(버프마다 한 번)
       const regenPerSec = getBuffValue(buffs, BUFF_STATS.REGEN, getRuntimeElapsedMs(s.elapsedMs))
       if (!(regenPerSec > 0)) { buffRegenCarryHp = 0; return }
       buffRegenCarryHp += regenPerSec * deltaMs / 1000

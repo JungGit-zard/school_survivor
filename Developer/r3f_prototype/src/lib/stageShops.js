@@ -18,13 +18,21 @@ export const SHOP_EFFECT_KINDS = Object.freeze({
 })
 
 // 품목 14종(기획 §5-3 표). limitPerRun = 판당 한도(재고 = 한도, 다시 채움 = 반짝 세일 +1뿐).
+// saleExtraAllowed = 반짝 세일 +1을 받는가. 회복·재생 4종(붕어빵·빨간 물약·어묵 국물·보라 물약)은 받지 않는다 —
+// 세일 반값은 그대로(2026-12-05 balanceqa 필수 수정: 판 안 회복 상한).
+const NO_SALE_EXTRA_ITEM_IDS = new Set(['bungeoppang', 'redPotion', 'fishcakeBroth', 'purplePotion'])
 const item = (id, nameKo, priceGold, limitPerRun, effect) => Object.freeze({
-  id, nameKo, priceGold, limitPerRun, effect: Object.freeze(effect), balanceStatus: 'provisional-not-owner-approved',
+  id, nameKo, priceGold, limitPerRun, effect: Object.freeze(effect), saleExtraAllowed: !NO_SALE_EXTRA_ITEM_IDS.has(id),
+  balanceStatus: 'provisional-not-owner-approved',
 })
+// 이 품목이 세일 창에서 받는 +n(받지 않는 품목은 0). 구매 기록의 saleExtra도 이 규칙으로 읽는다.
+function saleExtraFor(shopItem, extra) {
+  return shopItem?.saleExtraAllowed === false ? 0 : Math.max(0, Math.floor(extra ?? 0) || 0)
+}
 const buff = (stat, value, durationSec) => ({ kind: SHOP_EFFECT_KINDS.BUFF, stat, value, durationMs: durationSec * 1000 })
 
 export const STAGE_SHOP_ITEMS = Object.freeze({
-  bungeoppang:        item('bungeoppang', '따끈 붕어빵', 3, 3, { kind: SHOP_EFFECT_KINDS.HEAL, hp: 20 }),
+  bungeoppang:        item('bungeoppang', '따끈 붕어빵', 3, 2, { kind: SHOP_EFFECT_KINDS.HEAL, hp: 20 }),
   fishcakeBroth:      item('fishcakeBroth', '어묵 국물', 4, 2, buff(BUFF_STATS.REGEN, 1, 30)),
   spicyTteokbokki:    item('spicyTteokbokki', '매운 떡볶이', 6, 2, buff(BUFF_STATS.ATTACK, 1.15, 60)),
   honeyHotteok:       item('honeyHotteok', '꿀호떡', 5, 2, buff(BUFF_STATS.MOVE_SPEED, 1.10, 60)),
@@ -34,7 +42,7 @@ export const STAGE_SHOP_ITEMS = Object.freeze({
   orangePotion:       item('orangePotion', '주황 물약(힘)', 12, 1, buff(BUFF_STATS.ATTACK, 1.20, 120)),
   bluePotion:         item('bluePotion', '파란 물약(바람)', 12, 1, buff(BUFF_STATS.MOVE_SPEED, 1.12, 120)),
   greenPotion:        item('greenPotion', '초록 물약(튼튼)', 12, 1, buff(BUFF_STATS.DAMAGE_TAKEN, 0.85, 120)),
-  purplePotion:       item('purplePotion', '보라 물약(새살)', 12, 1, buff(BUFF_STATS.REGEN, 0.5, 120)),
+  purplePotion:       item('purplePotion', '보라 물약(새살)', 12, 1, buff(BUFF_STATS.REGEN, 0.5, 60)), // 2026-12-05 120 → 60초(회복 상한). 다른 물약은 120초 그대로(Terry "몇 분")
   yellowPotion:       item('yellowPotion', '노란 물약(자석)', 8, 1, buff(BUFF_STATS.PICKUP_RANGE, 2, 120)),
   workbookBundle:     item('workbookBundle', '문제집 묶음', 6, 1, { kind: SHOP_EFFECT_KINDS.TEXTBOOKS, count: 3, xpEach: 45 }),
   cheerSticker:       item('cheerSticker', '응원 스티커', 6, 1, buff(BUFF_STATS.XP_GAIN, 1.20, 60)),
@@ -170,7 +178,7 @@ export function getShopItemRemaining(shopItem, purchases, activeSale = null) {
     if (purchase?.itemId !== shopItem.id) continue
     total += 1
     if (!purchase.saleKey) continue
-    const windowStat = perWindow.get(purchase.saleKey) ?? { count: 0, extra: Math.max(0, Math.floor(purchase.saleExtra ?? 0) || 0) }
+    const windowStat = perWindow.get(purchase.saleKey) ?? { count: 0, extra: saleExtraFor(shopItem, purchase.saleExtra) }
     windowStat.count += 1
     perWindow.set(purchase.saleKey, windowStat)
   }
@@ -178,14 +186,14 @@ export function getShopItemRemaining(shopItem, purchases, activeSale = null) {
   for (const { count, extra } of perWindow.values()) bonusUsed += Math.min(extra, count)
   const baseLeft = Math.max(0, limit - (total - bonusUsed))
   if (!activeSale) return baseLeft
-  const activeExtra = Math.max(0, Math.floor(activeSale.extraPurchasesPerItem ?? 0) || 0)
+  const activeExtra = saleExtraFor(shopItem, activeSale.extraPurchasesPerItem)
   const usedInActive = perWindow.get(activeSale.saleKey)?.count ?? 0
   return baseLeft + Math.max(0, activeExtra - Math.min(activeExtra, usedInActive))
 }
 
 export function getShopItemLimit(shopItem, activeSale = null) {
   if (!shopItem) return 0
-  return (Math.max(0, Math.floor(shopItem.limitPerRun) || 0)) + (activeSale ? Math.max(0, Math.floor(activeSale.extraPurchasesPerItem ?? 0) || 0) : 0)
+  return (Math.max(0, Math.floor(shopItem.limitPerRun) || 0)) + (activeSale ? saleExtraFor(shopItem, activeSale.extraPurchasesPerItem) : 0)
 }
 
 // --- 판정(선택자·구매가 같은 규칙을 쓴다) ------------------------------------------------------------

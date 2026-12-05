@@ -30,7 +30,7 @@ import { getSaleCrowdShopResolver } from '../lib/expansionSpawns.js'
 import { EXPANSION_STAGES } from '../lib/expansionContent.js'
 import { VENDOR_PHASE } from '../lib/bungeoppangStall.js'
 import { getMarketBreakableStallDefs } from '../components/MarketBreakableStalls.jsx'
-import { breakStallEntry, clearRagingVendors, createBreakableStallRuntime, publishRagingVendors, stepBreakableStallVendors } from '../components/breakableStallRuntime.js'
+import { breakStallEntry, clearRagingVendors, createBreakableStallRuntime, publishRagingVendors, stallPhaseChangeAction, stepBreakableStallVendors } from '../components/breakableStallRuntime.js'
 import { restoreBreakableStageObstacle } from '../components/StageObjects/stageObjectColliders.js'
 
 let realMs = 10_000
@@ -130,7 +130,8 @@ describe('useGameStore 스8 상점', () => {
     openAndWait('redPocha')
     const rows = selectShopItems(useGameStore.getState(), 'redPocha')
     expect(rows.find((r) => r.itemId === 'spicyTteokbokki')).toMatchObject({ listPrice: 6, price: 3, onSale: true, remaining: 1, limit: 3, canBuy: true })
-    expect(rows.find((r) => r.itemId === 'fishcakeBroth')).toMatchObject({ listPrice: 4, price: 2, remaining: 3 })
+    // 회복·재생 품목(어묵 국물)은 반값만, +1은 없다(2026-12-05 balanceqa).
+    expect(rows.find((r) => r.itemId === 'fishcakeBroth')).toMatchObject({ listPrice: 4, price: 2, remaining: 2, limit: 2 })
     expect(buy('redPocha', 'spicyTteokbokki')).toMatchObject({ ok: true, goldSpent: 3, onSale: true })
     expect(buy('redPocha', 'spicyTteokbokki')).toMatchObject({ ok: false, reason: 'sold-out' })
     expect(getLiveStageSlot().goldSpent).toBe(15)
@@ -222,6 +223,42 @@ describe('useGameStore 스8 상점', () => {
       expect(useGameStore.getState().ragingVendorStallIds).toBe(before)
     } finally {
       restoreBreakableStageObstacle(b.id)
+    }
+  })
+
+  // balanceqa 12-05 빈틈: 일반 정지·레벨업 복귀만 덮여 있었다. 상점 카드(pauseSource 'shop')를 닫아 playing으로 돌아올 때도
+  // 예고 중인 주인의 예고가 처음부터(0.2초) 다시 시작하고 영역이 지금 로사리 자리로 다시 잡혀야 한다(MarketBreakableStalls 구독과 같은 길).
+  it('상점 카드를 닫고 playing으로 돌아오면 예고 중인 주인의 예고가 처음부터 다시 시작한다', () => {
+    const defs = getMarketBreakableStallDefs('stage8')
+    const rt = createBreakableStallRuntime('stage8', defs)
+    const v = rt.set.byId.get('exp_s8_stall_wb1').vendor
+    const actions = []
+    const unsubscribe = useGameStore.subscribe((state, prev) => {
+      const a = stallPhaseChangeAction(rt, state, prev, getRuntimeElapsedMs())
+      if (a) actions.push(a)
+    })
+    try {
+      expect(openAndWait('pharmacy').ok).toBe(true)
+      expect(useGameStore.getState()).toMatchObject({ phase: 'paused', pauseSource: 'shop' })
+      expect(actions).toEqual([]) // 멈출 때는 아무것도 하지 않는다
+      // 카드를 열기 직전 프레임에 예고가 0.15초 지나 있던 주인(남은 예고 0.05초).
+      const t0 = getRuntimeElapsedMs()
+      Object.assign(v, { phase: VENDOR_PHASE.TELEGRAPH, phaseStartMs: t0 - 150, rageStartMs: t0 - 2000, areaX: -9, areaZ: -9, x: -3, z: 4 })
+      useGameStore.getState().closeShop()
+      expect(useGameStore.getState()).toMatchObject({ phase: 'playing', pauseSource: null })
+      expect(actions).toEqual(['restart'])
+      expect(v.phase).toBe(VENDOR_PHASE.TELEGRAPH)
+      expect(v.phaseStartMs).toBe(t0)
+      expect([v.areaX, v.areaZ]).toEqual([playerPos.x, playerPos.z])
+      // 다시 시작한 예고는 0.2초를 다 채운 뒤에야 난타로 넘어간다(이어 갔다면 0.05초 뒤 난타).
+      stepBreakableStallVendors(rt, t0 + 150, 0.15, useGameStore.getState())
+      expect(v.phase).toBe(VENDOR_PHASE.TELEGRAPH)
+      stepBreakableStallVendors(rt, t0 + 210, 0.06, useGameStore.getState())
+      expect(v.phase).toBe(VENDOR_PHASE.BARRAGE)
+    } finally {
+      unsubscribe()
+      clearRagingVendors(rt)
+      for (const d of defs) restoreBreakableStageObstacle(d.id)
     }
   })
 

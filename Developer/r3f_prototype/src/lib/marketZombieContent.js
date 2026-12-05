@@ -44,7 +44,7 @@ const ROWS = {
   // 돌진. 5.5초마다(플레이어 7u 안) 1.0초 빨간 직선 예고 → 고정 방향 7u 직진(초속 5u), 닿으면 1회 12.
   E114: { engine: 'projectile', placeholderOf: 'E107', visualId: 'v8-hand-cart', role: '돌진', nameKo: '짐수레 짐꾼 좀비',
     stats: { hp: 72, speed: 0.55, damage: 12, scale: 1.0, xp: 12, contactDist: 0.30 } },
-  // 장판·포격. 6.5초마다 로사리 자리로 군밤(기획 최종: 3알, 착지 원 반경 0.6u × 3, 1.2u 흩어짐), 예고 1.0초, 알마다 6. 웅덩이 없음.
+  // 장판·포격. 9초마다 로사리 자리로 군밤(기획 최종: 3알, 착지 원 반경 0.6u × 3, 1.2u 흩어짐), 예고 1.0초, 알마다 3(2026-12-05 §14-4). 웅덩이 없음.
   // 2026-12-05 탄 사망 조정(기획 §14-2): 4.5초·8 → 6.5초·6. 몸 접촉 피해(stats.damage 8)는 그대로.
   E115: { engine: 'projectile', placeholderOf: 'E108', visualId: 'v8-chestnut', role: '장판·포격', nameKo: '군밤 장수 좀비',
     stats: { hp: 84, speed: 0.46, damage: 8, scale: 1.1, xp: 15, contactDist: 0.30 } },
@@ -122,10 +122,11 @@ export function isMarketProjectileTypeCode(typeCode) {
 // E114 짐수레 짐꾼 — 투사체 경로 'charge'(E107 문법, 도로 연장 없음).
 export const E114_HAND_CART = Object.freeze({
   triggerDistance: 7,      // 1.75블록
-  telegraphMs: 1000,
+  // 2026-12-05 스8 난이도 한 단계(기획 §14-4): 예고 1000 → 1300ms, 속도 5 → 4.5u/s(약한 봇 사망 원인 2위였다).
+  telegraphMs: 1300,
   cooldownMs: 5500,
-  dashSpeed: 5,            // 5u/s
-  dashLength: 7,           // 1.75블록 → 1.4초
+  dashSpeed: 4.5,          // 4.5u/s
+  dashLength: 7,           // 1.75블록 → 약 1.56초
   damage: 12,              // 돌진 중 1회
   pushZombies: true,       // 길 위 좀비는 옆으로 밀림(피해 없음)
 })
@@ -138,9 +139,10 @@ export const E115_CHESTNUT = Object.freeze({
   landingRadius: 0.6,      // 0.15블록
   // 2026-12-05 탄 사망 조정(기획 §14-2, 프로브 시드 30001~): 8 → 6, 4500 → 6500ms. 스8 탄 사망 몫이 스7의 약 1.1배(150판)로 내려왔다.
   // 단계 C에서 세 알 흩뿌리기를 넣으면 한 번에 들어오는 피해가 늘어나므로 이 두 값을 다시 잰다(같은 하네스).
-  damagePerShot: 6,        // 런타임 적 투사체 ×2 → 맞으면 12
+  // 2026-12-05 스8 난이도 한 단계(기획 §14-4): 6 → 3, 6500 → 9000ms. 프로브 봇은 착지 원을 피하지 않아 군밤이 강한 봇 사망 1위였다.
+  damagePerShot: 3,        // 런타임 적 투사체 ×2 → 맞으면 6
   puddleMs: 0,             // 웅덩이 없음
-  cooldownMs: 6500,
+  cooldownMs: 9000,
   fireRange: 6.5,
 })
 // E116 마네킹 — 투사체 경로 'lurk'(E109 문법).
@@ -166,7 +168,7 @@ export const E119_MALLET = Object.freeze({
   damage: 12,
   zombieDamage: 60,
   maxZombieHitsPerSlam: 3,
-  stallDamage: 15,         // 주인 있는 노점(HP 45)을 3번이면 부순다
+  stallDamage: 15,         // 주인 있는 노점(HP 52)을 4번이면 부순다. 단계 C에서 넣을 때 STALL_STAGE_RULES.stage8.stallDamagers(떨이 손님만)와 맞출지 정한다
 })
 
 // 한국어 이름 정본(치프 이름표·웨이브 첫 등장 알림). 도감·조우 기록에는 넣지 않는다.

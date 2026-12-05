@@ -54,20 +54,27 @@ export const BUNGEOPPANG_VENDOR_RAGE = Object.freeze({
 })
 
 // Stage 8 「새싹 상점가」 주인 있는 노점 4개(기획 Planner/stage8_market_street_plan_20261205.md §5-7, Terry 12-05 "노점 주인은 모두 격노한다").
-// HP만 45(스7 30 × 1.5 — 노점 줄이 통로 벽이라 스치는 몸이 훨씬 많다), 나머지 닿음 값은 스7과 같다.
+// HP 52(이것이 유일한 정본 — expansionContent layout.marketStalls에는 HP를 두지 않는다), 나머지 닿음 값은 스7과 같다.
+// 2026-12-05 balanceqa 56판: 떨이 손님만 깎기(STALL_STAGE_RULES.stage8.stallDamagers) + HP 52 → 판당 격노 1.66(중앙 2), 둘 동시 0%,
+// 넷 모두 0%, 205초 셔터와 겹침 0%, 손님 6마리 중 2마리를 잡으면 노점이 산다(0/43). 45 + 모두 깎기는 판당 3.91·넷 모두 91%였다.
 // 좀비 닿음은 몸 반경으로 잰다(스8만): 스8 몸은 스7보다 크다(밥줄 E113 반경 0.373u > 고정 여유 0.36u) — 고정 여유로는 노점 면에 붙어 민
 // 떨이 손님(중심 = 면 + 0.374u)이 한 번도 닿지 않았다. 풀 좀비는 '몸 가장자리가 사각형에서 zombieContactBodySlackUnits 안'이면 닿음
 // (로사리와 같은 0.08u 여유), 훑는 상자는 가장 큰 스8 몸(E119 반경 0.579u) + 여유를 덮는 zombieContactScanPadUnits. 특수 적은 그 상자.
 // 스7(BUNGEOPPANG_STALL_RULES)은 slack이 없어 예전 고정 0.36u 그대로다.
-export const MARKET_STALL_RULES = Object.freeze({ ...BUNGEOPPANG_STALL_RULES, maxHp: 45, zombieContactBodySlackUnits: 0.08, zombieContactScanPadUnits: 0.7 })
+export const MARKET_STALL_RULES = Object.freeze({ ...BUNGEOPPANG_STALL_RULES, maxHp: 52, zombieContactBodySlackUnits: 0.08, zombieContactScanPadUnits: 0.7 })
 
 // 스테이지별 값. rage(추격 속도·예고·원·틱)는 스7과 같은 객체를 쓴다(Terry: 스8도 같은 값).
 //   shutterSec: 이 시각(게임 시계, 정지 제외)에 주인 있는 노점마다 셔터가 내려가고, 셔터 내린 노점은 닿아도 깎이지 않는다
 //     (이미 화난 주인은 끝까지 간다). 스8 = 205초 = 마틸다 예고(expansionContent stage8.flashSale.shutterSec와 같은 값).
 //   regularMaxBarrages: 이번 판에 그 노점에서 산 적이 있으면(단골) 그 주인의 난타 횟수 상한. null = 단골 규칙 없음.
+//   stallDamagers: 노점을 깎는 몸. STALL_DAMAGERS.ALL = 좀비(풀·특수)와 로사리 모두 1씩(스7 — Terry 규칙).
+//     STALL_DAMAGERS.SALE_CROWD = 그 노점 세일의 떨이 손님(lib/expansionSpawns.js 'sale_crowd', 풀 슬롯 saleShop = 그 노점 판매처 번호,
+//     세일 창 안)만 1씩, 보통 좀비·특수 적·로사리는 0(스8 — balanceqa 12-05 필수 수정, Terry 확인 전).
+//     되돌리려면 stage8 줄의 이 값 하나만 ALL로 바꾼다(breakableStallRuntime.js가 이 값만 읽는다).
+export const STALL_DAMAGERS = Object.freeze({ ALL: 'all', SALE_CROWD: 'saleCrowd' })
 export const STALL_STAGE_RULES = Object.freeze({
-  stage7: Object.freeze({ stall: BUNGEOPPANG_STALL_RULES, rage: BUNGEOPPANG_VENDOR_RAGE, shutterSec: null, regularMaxBarrages: null }),
-  stage8: Object.freeze({ stall: MARKET_STALL_RULES, rage: BUNGEOPPANG_VENDOR_RAGE, shutterSec: 205, regularMaxBarrages: 1 }),
+  stage7: Object.freeze({ stall: BUNGEOPPANG_STALL_RULES, rage: BUNGEOPPANG_VENDOR_RAGE, shutterSec: null, regularMaxBarrages: null, stallDamagers: STALL_DAMAGERS.ALL }),
+  stage8: Object.freeze({ stall: MARKET_STALL_RULES, rage: BUNGEOPPANG_VENDOR_RAGE, shutterSec: 205, regularMaxBarrages: 1, stallDamagers: STALL_DAMAGERS.SALE_CROWD }),
 })
 export function getStallStageRules(stageId) { return STALL_STAGE_RULES[stageId] ?? null }
 

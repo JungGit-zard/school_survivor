@@ -205,9 +205,10 @@ describe('sale_crowd — 실제 판(런타임 프로브, 불사 봇)', () => {
     expect(seen.get(71).pushing).toBe(0)
   }, 60000)
 
-  // 기획 §6-1·§5-7 표: 떨이 손님 접촉 1/초(몸마다, 노점 공용 닿음 규칙 claimStallContact), 6마리를 그냥 두면 HP 45 노점이 창 약 13.4초에 부서진다.
-  // 부서진 뒤 손님은 빈 노점 자리를 밀지 않고 바로 보통 좀비(추격)가 된다(breakableStallRuntime.breakStallEntry → retargetSaleCrowd).
-  it('세일 손님 6마리가 노점을 보통 닿음 규칙으로 깎아 창 약 13초에 부수고, 부서지면 바로 놓여나 추격한다', () => {
+  // 기획 §6-1·§5-7 표: 떨이 손님 접촉 1/초(몸마다, 노점 공용 닿음 규칙 claimStallContact). 2026-12-05 balanceqa 필수 수정 뒤:
+  // 스8 노점은 그 노점 세일의 떨이 손님만 깎고(보통 좀비·로사리 0, STALL_STAGE_RULES.stage8.stallDamagers) HP는 52다.
+  // 손님 6마리가 모두 붙어 1/초로 깎고, 창이 끝나면(또는 부서지면) 놓여나 더 깎지 않는다.
+  it('세일 손님 6마리만 노점을 1/초로 깎고, 창이 끝나거나 부서지면 놓여나 더 깎지 않는다', () => {
     const defs = getMarketBreakableStallDefs('stage8')
     for (const d of defs) restoreBreakableStageObstacle(d.id)
     const rt = createBreakableStallRuntime('stage8', defs)
@@ -216,26 +217,33 @@ describe('sale_crowd — 실제 판(런타임 프로브, 불사 봇)', () => {
     let brokeAtSec = null
     let maxCrowdTouching = 0
     let taggedAfterBreak = -1
+    let hpAt55 = null
+    let hpAt71 = null
+    const others = new Set()
     try {
       runStageRuntimeProbe({
-        stageId: 'stage8', seed: 30001, bot: { kind: 'KITE', radius: 4, direction: 1 }, playerCollidesProps: true, immortal: true, maxSec: 70,
+        stageId: 'stage8', seed: 30001, bot: { kind: 'KITE', radius: 4, direction: 1 }, playerCollidesProps: true, immortal: true, maxSec: 80,
         onFrame: ({ frame, sec }) => {
           if (frame === 0) playerPos.set(0, 0, -11)
           const nowMs = Math.round(sec * 1000)
-          // 세일(55초) 전에는 닿음을 재지 않는다 — 보통 좀비가 미리 깎은 HP 없이 손님 무리만의 시간을 본다.
-          if (sec >= 55 && scanBreakableStallContacts(rt, nowMs)) {
+          // 판 처음부터 잰다 — 세일 전(0~55초) 보통 좀비·로사리는 이 노점을 깎지 못한다.
+          if (scanBreakableStallContacts(rt, nowMs)) {
             for (const e of rt.set.entries) if (e.contact === 'broken') {
               if (e === eb1 && brokeAtSec === null) brokeAtSec = sec
               breakStallEntry(rt, e, nowMs)
             }
           }
+          if (hpAt55 === null && sec >= 55) hpAt55 = eb1.stall.hp
+          if (hpAt71 === null && sec >= 71) hpAt71 = eb1.stall.hp
           // 손님 몸 중 지난 1초 안에 노점 닿음(claimStallContact 쿨다운 기록)이 있는 수 — 6이면 6마리 모두 1/초로 깎는 중.
           if (!eb1.stall.broken) {
             let touching = 0
-            for (let i = 0; i <= enemyPool.highestActive; i += 1) {
-              if (!enemyPool.active[i] || enemyPool.saleShop[i] !== hoteok) continue
-              const last = eb1.stall.cooldowns.get(i * 65536 + enemyPool.generation[i])
-              if (last !== undefined && nowMs - last < 1000) touching += 1
+            for (const [key, at] of eb1.stall.cooldowns) {
+              // 닿은 순간(쿨다운 기록이 이번 프레임에 생김) 그 몸이 이 노점 세일 손님이었는지 본다.
+              const i = Math.floor(key / 65536)
+              const crowd = typeof key === 'number' && enemyPool.active[i] && enemyPool.saleShop[i] === hoteok && enemyPool.generation[i] === key % 65536
+              if (at === nowMs && !crowd) others.add(key)
+              if (crowd && nowMs - at < 1000) touching += 1
             }
             maxCrowdTouching = Math.max(maxCrowdTouching, touching)
           }
@@ -249,11 +257,12 @@ describe('sale_crowd — 실제 판(런타임 프로브, 불사 봇)', () => {
       for (const d of defs) restoreBreakableStageObstacle(d.id)
       useGameStore.setState({ brokenStallIds: [], brokenStallAtMs: {}, ragingVendorStallIds: [] })
     }
-    expect(maxCrowdTouching).toBe(6) // 면에 붙은 손님 6마리가 모두 보통 닿음 규칙으로 깎는다(몸 반경 0.373u — 예전 고정 0.36u로는 0)
-    expect(brokeAtSec).not.toBeNull()
-    // 창(15초) 안에 부서진다. 이 시드는 보통 좀비 몇이 먼저 노점에 붙어 있어 약 10초; 손님 무리만이면 약 14.6초(도착 5.5~8.5초 + 45/6).
-    expect(brokeAtSec - 55).toBeGreaterThan(5)
-    expect(brokeAtSec - 55).toBeLessThan(15)
-    expect(taggedAfterBreak).toBe(0) // 부서진 순간 놓여난다(창 끝 70초까지 빈 자리를 밀지 않는다)
+    expect(hpAt55).toBe(52) // 세일 전 55초 동안 아무도 깎지 못했다
+    expect(maxCrowdTouching).toBe(6)
+    expect(others.size).toBe(0) // 닿음 기록에 손님 아닌 몸(보통 좀비·로사리)이 하나도 없다
+    // 이 시드: 손님 6마리가 창 15초 안에 48을 깎고(52 → 4) 노점은 버틴다. 창이 끝난 뒤(71~80초)에는 더 깎이지 않는다.
+    expect(hpAt71).toBeLessThan(52)
+    expect(eb1.stall.hp).toBe(hpAt71)
+    if (brokeAtSec !== null) expect(taggedAfterBreak).toBe(0) // 부서지면 그 순간 놓여난다
   }, 60000)
 })

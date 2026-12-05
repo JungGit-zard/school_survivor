@@ -15,12 +15,15 @@ import { usePlayingFrame } from '../lib/usePlayingFrame.js'
 import { useGameStore } from '../store/useGameStore.js'
 import { playerPos } from '../lib/refs.js'
 import { getRuntimeElapsedMs, setRuntimeElapsedMs } from '../lib/gameRuntimeTime.js'
-import { emitSfx } from '../lib/sfxEvents.js'
+import { preloadSfx } from '../lib/sfxRegistry.js'
+import { stallPreloadSfxIds, vendorVoiceKind } from '../lib/stallSfx.js'
+import { createFlashSaleSfxTracker, cueShutterDown, stage8ShopPreloadSfxIds, stepFlashSaleSfx } from '../lib/stageShopSfx.js'
+import { getFlashSaleAt } from '../lib/stageShops.js'
 import { EXPANSION_STAGES } from '../lib/expansionContent.js'
 import { TELEGRAPH_PALETTE, telegraphOpacity } from '../lib/telegraphStyle.js'
 import { restoreBreakableStageObstacle } from './StageObjects/stageObjectColliders.js'
 import {
-  BUNGEOPPANG_VENDOR_RAGE, VENDOR_PHASE, cancelStallSetAttacks, claimStallContact, isStallShutterTime, restartStallSetTelegraphs,
+  BUNGEOPPANG_VENDOR_RAGE, VENDOR_PHASE, cancelStallSetAttacks, claimStallContact, isStallShutterTime,
   shutterStallSet, stallWearLevel,
 } from '../lib/bungeoppangStall.js'
 import { STEAM_PER_SOURCE, setVendorFaceRage, triCount } from './expansion/bungeoppangStallModel.js'
@@ -30,7 +33,7 @@ import {
   MARKET_DEBRIS_PER_STALL, MARKET_SHOT_COUNT, MARKET_SHUTTER_DROP_SEC, MARKET_SHUTTER_FRAME, createMarketStallEffects, disposeMarketStallEffects,
   marketStallEffectsStats,
 } from './expansion/marketStallEffects.js'
-import { breakStallEntry, clearRagingVendors, createBreakableStallRuntime, scanBreakableStallContacts, stepBreakableStallVendors } from './breakableStallRuntime.js'
+import { breakStallEntry, clearRagingVendors, createBreakableStallRuntime, scanBreakableStallContacts, stallPhaseChangeAction, stepBreakableStallVendors } from './breakableStallRuntime.js'
 import BreakableStallColliders from './BreakableStallColliders.jsx'
 import { poseVendorRig } from './breakableStallVendorPose.js'
 
@@ -90,7 +93,7 @@ export default function MarketBreakableStalls({ stageId, gameKey }) {
   if (s.current === null && fx) {
     const rt = createBreakableStallRuntime(stageId, defs)
     s.current = {
-      rt, vis: createVisualState(defs), board: null, nextLookupT: 0, t: 0, shutterOpacityT: 0,
+      rt, vis: createVisualState(defs), board: null, nextLookupT: 0, t: 0, shutterOpacityT: 0, saleSfx: createFlashSaleSfxTracker(),
       mat: new THREE.Matrix4(), m2: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(), p: new THREE.Vector3(), sc: new THREE.Vector3(),
       zero: new THREE.Matrix4().makeScale(0, 0, 0), up: new THREE.Vector3(0, 1, 0), seated: { phase: VENDOR_PHASE.SEATED, x: 0, z: 0, yaw: 0 },
     }
@@ -101,6 +104,11 @@ export default function MarketBreakableStalls({ stageId, gameKey }) {
     for (const d of defs) restoreBreakableStageObstacle(d.id)
     return () => { for (const d of defs) restoreBreakableStageObstacle(d.id) }
   }, [defs])
+  // 노점·주인(남녀)·상점·세일·셔터 소리를 판 시작에 미리 받아 디코드한다(싸움 한가운데 첫 재생에서 디코드하지 않게).
+  useEffect(() => {
+    if (!fx || import.meta.env?.MODE === 'test') return
+    preloadSfx([...stallPreloadSfxIds(defs.map(vendorVoiceKind)), ...stage8ShopPreloadSfxIds()])
+  }, [fx, defs])
   useEffect(() => () => {
     const st = s.current
     clearRagingVendors(st?.rt) // 스테이지 전환·판 리마운트: 화난 주인 목록(상점 막힘)을 남기지 않는다
@@ -114,8 +122,7 @@ export default function MarketBreakableStalls({ stageId, gameKey }) {
       if (state.phase === prev.phase) return
       const st = s.current
       if (!st) return
-      if (state.phase === 'playing') { restartStallSetTelegraphs(st.rt.set, getRuntimeElapsedMs(), playerPos.x, playerPos.z); return }
-      if (state.phase !== 'gameover' && state.phase !== 'cleared') return
+      if (stallPhaseChangeAction(st.rt, state, prev, getRuntimeElapsedMs()) !== 'end') return
       cancelAll(fx, st)
     })
   }, [fx])
@@ -156,11 +163,14 @@ export default function MarketBreakableStalls({ stageId, gameKey }) {
     const live = useGameStore.getState()
     const { set } = st.rt
     if (!st.board && st.t >= st.nextLookupT) { st.nextLookupT = st.t + 0.25; attachBoard(st, scene) }
+    // 반짝 세일 종(예고 시작)·세일 끝 소리 — 게임 시계 기준(정지 중에는 울리지 않음), 0.1초마다 한 번 본다.
+    if (st.t >= st.saleSfx.nextT) { st.saleSfx.nextT = st.t + 0.1; stepFlashSaleSfx(st.saleSfx, getFlashSaleAt(stageId, nowMs / 1000, live)) }
 
     // ── 205초 셔터 ──
     if (!set.shuttered && (st.forceShutter || isStallShutterTime(set, nowMs))) {
       st.forceShutter = false
       shutterStallSet(set)
+      cueShutterDown()
       for (const e of set.entries) if (e.stall.shuttered) {
         st.vis[e.index].shutterT0 = st.t
         if (st.board) { setMarketStallLamp(st.board, e.id, { off: true }); setMarketStallSteam(st.board, e.id, false) }
@@ -247,7 +257,7 @@ function breakStall(fx, st, e, nowMs, setBrokenIds) {
   setBrokenIds((prev) => new Set(prev).add(e.id))
   const vis = st.vis[e.index]
   vis.breakT = st.t
-  // 장애물 은퇴 + 스토어 brokenStallIds + 주인 격노(단골이면 난타 1번)
+  // 장애물 은퇴 + 스토어 brokenStallIds + 주인 격노(단골이면 난타 1번) + 부서짐 소리(lib/stallSfx.js)
   breakStallEntry(st.rt, e, nowMs)
   if (st.board) { setMarketStallLamp(st.board, e.id, { off: true }); setMarketStallSteam(st.board, e.id, false) }
   // 파편: 노점 몸 안 무작위 점에서 바깥·위로(낮고 짧게 — 노점 자리 둘레 약 1.5u 안)
@@ -275,7 +285,6 @@ function breakStall(fx, st, e, nowMs, setBrokenIds) {
   fx.debris.visible = true
   // 먼지 한 번(0.9초)
   vis.dust.on = true; vis.dust.p[0] = rect.x; vis.dust.p[1] = 0.25; vis.dust.p[2] = rect.z; vis.dust.time = 0
-  try { emitSfx({ id: 'slteraCrash', volume: 0.7, rate: 1.15 }) } catch { /* 오디오는 선택 사항 */ }
 }
 
 function stepDebris(fx, st, dt) {

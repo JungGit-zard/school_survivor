@@ -3,8 +3,10 @@ import { EXPANSION_STAGES } from './expansionContent.js'
 import { STALL_STAGE_RULES } from './bungeoppangStall.js'
 import {
   STAGE_SHOP_ITEMS,
+  evaluateShopPurchase,
   findSellerInRange,
   getFlashSaleAt,
+  getShopItemLimit,
   getShopItemRemaining,
   getShopSalePrice,
   getStageShopSeller,
@@ -37,16 +39,16 @@ describe('stageShops — 판매처·품목 데이터', () => {
     expect(fromLayout).toEqual(Object.keys(STAGE_SHOP_ITEMS).sort())
     expect(fromLayout).toHaveLength(14)
     const table = {
-      bungeoppang: [3, 3], fishcakeBroth: [4, 2], spicyTteokbokki: [6, 2], honeyHotteok: [5, 2], eggBread: [8, 1],
+      bungeoppang: [3, 2], fishcakeBroth: [4, 2], spicyTteokbokki: [6, 2], honeyHotteok: [5, 2], eggBread: [8, 1],
       roastedSweetPotato: [5, 2], redPotion: [10, 1], orangePotion: [12, 1], bluePotion: [12, 1], greenPotion: [12, 1],
       purplePotion: [12, 1], yellowPotion: [8, 1], workbookBundle: [6, 1], cheerSticker: [6, 1],
     }
     for (const [id, [price, limit]] of Object.entries(table)) {
       expect(STAGE_SHOP_ITEMS[id]).toMatchObject({ priceGold: price, limitPerRun: limit })
     }
-    // 세일 없이 전부 사면 135골드(+ 자판기 5 = 기획 §5-3의 140).
+    // 세일 없이 전부 사면 132골드(+ 자판기 5 = 137). 2026-12-05 붕어빵 한도 3 → 2로 기획 §5-3의 135(140)에서 3 줄었다.
     const total = Object.values(STAGE_SHOP_ITEMS).reduce((sum, i) => sum + i.priceGold * i.limitPerRun, 0)
-    expect(total).toBe(135)
+    expect(total).toBe(132)
   })
 
   it('세일 값 = 정가 × 0.5 올림(최소 1) — 표의 세일 열과 같다', () => {
@@ -108,5 +110,51 @@ describe('stageShops — 판당 한도와 세일 +1 (B2)', () => {
     const three = [bought('stage8:25'), bought('stage8:25'), bought('stage8:25')]
     expect(getShopItemRemaining(tteok, three, sale)).toBe(0)
     expect(getShopItemRemaining(tteok, three, null)).toBe(0)
+  })
+})
+
+// 2026-12-05 balanceqa 필수 수정(판 안 회복 상한): 회복·재생 4종은 세일 +1을 받지 않는다(반값은 그대로).
+// 붕어빵 한도 3 → 2, 보라 물약 120 → 60초, 다른 물약은 120초 그대로(Terry "몇 분").
+describe('stageShops — 회복 상한 (세일 +1 없음·한도·지속)', () => {
+  const HEAL_IDS = ['bungeoppang', 'redPotion', 'fishcakeBroth', 'purplePotion']
+  const sale = { saleKey: 'stage8:115', extraPurchasesPerItem: 1 }
+
+  it('회복·재생 4종은 세일 창에서도 한도가 그대로, 다른 품목은 +1', () => {
+    for (const id of HEAL_IDS) {
+      const item = STAGE_SHOP_ITEMS[id]
+      expect(item.saleExtraAllowed, id).toBe(false)
+      expect(getShopItemLimit(item, sale), id).toBe(item.limitPerRun)
+      expect(getShopItemRemaining(item, [], sale), id).toBe(item.limitPerRun)
+    }
+    for (const id of Object.keys(STAGE_SHOP_ITEMS).filter((k) => !HEAL_IDS.includes(k))) {
+      const item = STAGE_SHOP_ITEMS[id]
+      expect(item.saleExtraAllowed, id).toBe(true)
+      expect(getShopItemLimit(item, sale), id).toBe(item.limitPerRun + 1)
+    }
+  })
+
+  it('구매 기록에 saleExtra 1이 적혀 있어도(스토어는 세일 창이면 1을 적는다) 회복 품목은 더 사지 못한다', () => {
+    const bung = STAGE_SHOP_ITEMS.bungeoppang
+    const inSale = { itemId: 'bungeoppang', shopId: 'kingBungeoppang', saleKey: 'stage8:115', saleExtra: 1 }
+    expect(getShopItemRemaining(bung, [inSale], sale)).toBe(1)
+    expect(getShopItemRemaining(bung, [inSale, inSale], sale)).toBe(0)
+    expect(getShopItemRemaining(bung, [inSale, inSale], null)).toBe(0)
+    expect(getShopItemRemaining(bung, [inSale], null)).toBe(1)
+  })
+
+  it('세일 반값은 회복 품목에도 그대로 — 115초 왕붕어빵 세일: 붕어빵 3 → 2골드, 한도 2', () => {
+    const seller = getStageShopSeller(STAGE, 'kingBungeoppang')
+    const state = {
+      currentStageId: STAGE, phase: 'paused', pauseSource: 'shop', openShopId: 'kingBungeoppang', player: { hp: 40, maxHp: 100 },
+      goldTotal: 100, shopPurchases: [], brokenStallIds: [], brokenStallAtMs: {}, ragingVendorStallIds: [],
+    }
+    const check = evaluateShopPurchase(state, 'kingBungeoppang', 'bungeoppang', { elapsedSec: 116, playerPosition: seller.position, signedIn: true })
+    expect(check).toMatchObject({ ok: true, onSale: true, listPrice: 3, price: 2, limit: 2, remaining: 2 })
+  })
+
+  it('붕어빵 한도 2, 보라 물약 60초, 다른 물약 120초', () => {
+    expect(STAGE_SHOP_ITEMS.bungeoppang.limitPerRun).toBe(2)
+    expect(STAGE_SHOP_ITEMS.purplePotion.effect.durationMs).toBe(60_000)
+    for (const id of ['orangePotion', 'bluePotion', 'greenPotion', 'yellowPotion']) expect(STAGE_SHOP_ITEMS[id].effect.durationMs, id).toBe(120_000)
   })
 })
