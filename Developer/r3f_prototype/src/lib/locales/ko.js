@@ -541,7 +541,7 @@ export default {
   'shop.openAria': '{name} 가게 열기',
   'shop.cardAria': '{name} 상점',
   'shop.gold': '가진 골드 {gold}',
-  'shop.buy': '사기',
+  'shop.buyItem': '사기',
   'shop.close': '닫기',
   'shop.closeAria': '상점 닫기',
   'shop.saleTag': '세일',

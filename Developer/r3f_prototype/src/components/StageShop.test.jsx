@@ -357,7 +357,7 @@ describe('상점 카드(기획 §5-5 2~6)', () => {
     act(() => setLocale('en'))
     openCardAt('pharmacy')
     expect(q('stage-shop-name').textContent).toBe('Sprout Pharmacy')
-    expect(q('stage-shop-item-bluePotion').textContent).toContain('Blue Potion (Wind)')
+    expect(q('stage-shop-item-bluePotion').textContent).toContain('Blue Potion (Speed)')
     act(() => setLocale('ja'))
     expect(q('stage-shop-name').textContent).toBe('新芽薬局')
   })

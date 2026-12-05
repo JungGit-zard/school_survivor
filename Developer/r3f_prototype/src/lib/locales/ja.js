@@ -549,7 +549,7 @@ export default {
   'shop.openAria': '{name}を開く',
   'shop.cardAria': '{name}のお店',
   'shop.gold': '所持ゴールド {gold}',
-  'shop.buy': '買う',
+  'shop.buyItem': '買う',
   'shop.close': '閉じる',
   'shop.closeAria': 'お店を閉じる',
   'shop.saleTag': 'セール',

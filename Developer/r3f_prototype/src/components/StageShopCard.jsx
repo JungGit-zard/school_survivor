@@ -169,11 +169,11 @@ export default function StageShopCard() {
                     // 구매·거절음은 onBuy가 낸다.
                     data-ui-sfx="none"
                     aria-disabled={item.canBuy ? undefined : 'true'}
-                    aria-label={`${name} · ${item.canBuy ? t('shop.buy') : shopReasonShort(item.reason)}`}
+                    aria-label={`${name} · ${item.canBuy ? t('shop.buyItem') : shopReasonShort(item.reason)}`}
                     style={{ ...styles.buy, ...(item.canBuy ? styles.buyEnabled : styles.buyDisabled) }}
                     onClick={(event) => onBuy(event, item)}
                   >
-                    {item.canBuy ? t('shop.buy') : shopReasonShort(item.reason)}
+                    {item.canBuy ? t('shop.buyItem') : shopReasonShort(item.reason)}
                   </button>
                 </li>
               )
