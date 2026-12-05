@@ -44,6 +44,8 @@ import { NOVEL2_TYPE_CODES, NOVEL2_ZOMBIE_STATS } from './novelZombie2Content.js
 import { isChiefTypeCode } from './stageChiefContent.js'
 // Stage 7 마을 좀비(2026-11-29): E110 택배 상자(단순 추격) · E111 전단지 알바(오라) · E112 붕어빵 리어카(치프, E104 공 경로 복제).
 import { E111_FLYER_AURA, E112_CART, VILLAGE_TYPE_CODES, isVillageTypeCode } from './villageZombieContent.js'
+// Stage 8 시장 좀비(2026-12-05): E117 쌀가마·E119 떡메 장사(자리표시 — 단순 추격) · E118 확성기 호객꾼(E111과 같은 오라 경로).
+import { MARKET_TYPE_CODES, isMarketTypeCode } from './marketZombieContent.js'
 import { advanceExpansionSnapshot, emitExpansionHazardSnapshot, expansionAttackContains, expansionAttackSnapshots, expansionChannelFree } from './expansionAttackRuntime.js'
 import { EXPANSION_PLAYER_RADIUS, buildExpansionSafetyGeometry, certifyExpansionEscape, novel2NearSafetyObstacles } from './expansionAttackSafety.js'
 import { isStageObjectSightBlocked } from '../components/StageObjects/stageObjectColliders.js'
@@ -86,6 +88,7 @@ export const E01_CODE = 1
 export const E110_CODE = VILLAGE_TYPE_CODES.E110
 export const E111_CODE = VILLAGE_TYPE_CODES.E111
 export const E112_CODE = VILLAGE_TYPE_CODES.E112
+export const E118_CODE = MARKET_TYPE_CODES.E118
 const ROAD_ZOMBIE_CODE = 112
 
 // ── E89 반장 좀비 "차렷! 경례!" ─────────────────────────────────────────────
@@ -177,7 +180,7 @@ export function isFlyerAuraTargetTypeCode(typeCode) {
   if (!Number.isInteger(typeCode) || typeCode <= 0) return false
   if (typeCode === 16 || typeCode === 7 || typeCode === 8 || typeCode === 13 || typeCode === 14 || typeCode === 113 || typeCode === 114) return false
   if (isChiefTypeCode(typeCode)) return false
-  return isBuffableTypeCode(typeCode) || typeCode === E103_CODE || typeCode === ROAD_ZOMBIE_CODE || isVillageTypeCode(typeCode)
+  return isBuffableTypeCode(typeCode) || typeCode === E103_CODE || typeCode === ROAD_ZOMBIE_CODE || isVillageTypeCode(typeCode) || isMarketTypeCode(typeCode)
 }
 
 // 공 경로 파라미터: E104 공 / E112 리어카(lib/villageZombieContent.js — 같은 키).
@@ -860,7 +863,8 @@ export class Novel2Runtime {
     this.auraMark.fill(0, 0, Math.min(this.capacity, highest + 2))
     const r2 = E111_FLYER_AURA.radius * E111_FLYER_AURA.radius
     for (let flyer = 0; flyer <= highest; flyer += 1) {
-      if (pool.active[flyer] !== 1 || pool.type[flyer] !== E111_CODE) continue
+      // E118 확성기 호객꾼(스8)도 같은 오라(반경·배율이 E111과 같다 — lib/marketZombieContent.js E118_MEGAPHONE_AURA).
+      if (pool.active[flyer] !== 1 || (pool.type[flyer] !== E111_CODE && pool.type[flyer] !== E118_CODE)) continue
       const fx = pool.posX[flyer]
       const fz = pool.posZ[flyer]
       for (let index = 0; index <= highest; index += 1) {

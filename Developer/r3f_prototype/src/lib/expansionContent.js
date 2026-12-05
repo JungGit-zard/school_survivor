@@ -809,172 +809,185 @@ const DATA = {
         ]
       }
     },
+    // ── Stage 8 「새싹 상점가」(2026-12-05 Terry "스테이지 8 구현진행", 기획 정본 Planner/stage8_market_street_plan_20261205.md) ──
+    // 옛 「월광 유리온실」 초안은 lib/expansionStage8GreenhouseArchive.js로 보관(E25~E27·B07 행은 typeCode 때문에 아래 DATA에 그대로 있다).
+    // id·기록 키(stage8Clears·stage8BestSurvivalSec)·order 8·기존 종 HP 배율 3.5832(1.2^7)·마일스톤 8/10/14/26·점수 보너스 420은 초안 값 그대로.
+    // 개발용 초안: VISIBLE_STAGE_IDS에 없다(공개·해금은 Terry 결정, 기획 §16-2). 해금 키(unlockClearsKey stage7Clears)도 초안 그대로.
+    // 좌표: 맵 가운데 (0, 0), −Z = 화면 위(북문), 1블록 = 4u. 구역(위→아래): ① 북문 −18~−14(걷지 못함) · ② 먹자골목 −14~−4(시작점 (0, −11)) ·
+    //   ③ 시계탑 광장 −4~+4(보스 앵커) · ④ 잡화골목 +4~+14 · ⑤ 남문 +14~+18(탈출구 (0, 14.5)).
+    // 단계 A(데이터): 시장 신규 종 E113~E119는 lib/marketZombieContent.js에 행과 번호만 있고 런타임 배선 전이다(스폰되면 거둬진다).
     {
       "id": "stage8",
       "order": 8,
-      "nameKo": "월광 유리온실",
-      "themeKey": "greenhouse",
-      "palette": "옥색·분홍",
-      "spectacle": "별빛 유리 돔, 외곽 거대 발광 꽃, 공중 수로와 꽃가루 흐름",
-      "lesson": "부채꼴 빈틈 → 직선 경고 → 착지 회피",
+      "nameKo": "새싹 상점가",
+      "descriptionKo": "반짝 세일을 노리며 시장 거리를 뚫고 남문 밖 니쿠오의 바이크까지 달려가세요.",
+      "themeKey": "market",
+      "palette": "청사초롱 빨강·파라솔 노랑·콘크리트 회색",
+      "spectacle": "북문 철골 아치, 양옆 노점 줄과 가게 정면 12채, 대형 붕어빵 간판 리어카, 시장 시계탑 광장, 뻥튀기 기계, 남문 아치",
+      "lesson": "반짝 세일 박자로 가게에 들어갔다 빠지기 → 노점을 지키거나 버리기 → 남문까지 거리를 뚫고 탈출",
       "enemyIds": [
-        "E25",
-        "E26",
-        "E27"
+        "E113",
+        "E114",
+        "E115",
+        "E116",
+        "E117",
+        "E118"
       ],
-      "bossId": "B07",
+      "chiefId": "E119",
+      "bossId": "B12",
       "durationSec": 240,
       "bossSec": 150,
       "portalSec": 210,
       "matildaWarningSec": 205,
       "matildaSec": 210,
-      "mapHalfXUnits": 7.5,
-      "mapHalfXBlocks": 1.875,
-      "mapHalfZUnits": 19.2,
-      "mapHalfZBlocks": 4.8,
+      "e04IntroSec": 5,
+      // 18.72 × 36u(4.68 × 9블록). 반폭 9.36은 스4·스5·스7과 같아 넓은 화면 zoom도 1.0으로 같다(기획 §3-1). 카메라 줌은 그대로.
+      "mapHalfXUnits": 9.36,
+      "mapHalfXBlocks": 2.34,
+      "mapHalfZUnits": 18,
+      "mapHalfZBlocks": 4.5,
       "unlockClearsKey": "stage7Clears",
       "unlockClearsRequired": 1,
       "clearRecordKey": "stage8Clears",
       "bestRecordKey": "stage8BestSurvivalSec",
       "nextStageId": "stage9",
       "spawnClock": "gameplayElapsedSec",
+      // 풀 좀비 접촉 피해 × 0.8(스7과 같음, 기획 §9-1 — 새 위협(세일 무리·노점 주인·셔터)이 늘어서 올리지 않음).
+      "contactDamageMultiplier": 0.8,
+      "earlyRowStagger": {
+        "beforeSec": 90,
+        "spreadSec": 2
+      },
       "stageHpMultiplier": 1,
       "newEnemyHpMode": "absolute",
       "existingEnemyHpMultiplier": 3.583180799999999,
+      // 시장 신규 종은 절대 HP(lib/marketZombieContent.js MARKET_ABSOLUTE_HP와 같은 값 — 테스트가 본다). 기존 종 배율 3.5832를 타지 않는다.
+      "absoluteHpOverrides": {
+        "E113": 28,
+        "E114": 72,
+        "E115": 84,
+        "E116": 60,
+        "E117": 264,
+        "E118": 96,
+        "E119": 360
+      },
       "milestones": [
         {
           "sec": 48,
-          "gold": 8
+          "gold": 8,
+          "label": "개장 적응 보너스"
         },
         {
           "sec": 144,
-          "gold": 10
+          "gold": 10,
+          "label": "반짝 세일 단골 보너스"
         },
         {
           "sec": 192,
-          "gold": 14
+          "gold": 14,
+          "label": "상인회장 조우 보너스"
         },
         {
           "sec": 240,
-          "gold": 26
+          "gold": 26,
+          "label": "상점가 탈출 보너스"
         }
       ],
+      // 30초 웨이브 W1~W8(기획 §9-3 초 단위 표). 일반 적 315마리(밥줄 E113 228 = 72.4%)·HP 17,138(보스 B12·치프 E119 제외).
+      // 창별 밥줄 몫 W1~W8 = 73.3 · 71.0 · 71.1 · 74.5 · 73.3 · 71.1 · 72.3 · 71.8%. 창 HP [1149, 1634, 1952, 2393, 2935, 1913, 3445, 1717].
+      // 사다리 목표 3,710 × 1.3^7 = 23,280: 일반 17,138 + 보스 B12 5,832 + 소환 E113 6 × 28 × 3~4회 → 23,474(+0.83%) · 23,642(+1.55%).
+      // 'sale_crowd' = 반짝 세일 「떨이 손님」(layout.marketStalls/marketShops의 saleCrowdDoorsUnits에서 나와 saleTarget 가게로 감, 단계 B).
+      //   205·235초 줄은 셔터 뒤라 세일이 없다 — saleTarget 'nearest'(가장 가까운 가게 문). 단계 B 전에는 일반 링 스폰으로 나온다.
+      // 'shop_doors' = 마네킹 기습 앵커(layout.ambushAnchorsUnits — 스7 가게 문 앞 기습과 같은 경로).
       "events": [
-        {
-          "sec": 5,
-          "type": "E25",
-          "count": 6
-        },
-        {
-          "sec": 24,
-          "type": "E25",
-          "count": 8
-        },
-        {
-          "sec": 40,
-          "type": "E26",
-          "count": 2
-        },
-        {
-          "sec": 60,
-          "type": "E25",
-          "count": 8
-        },
-        {
-          "sec": 60,
-          "type": "E26",
-          "count": 3
-        },
-        {
-          "sec": 72,
-          "type": "E27",
-          "count": 1
-        },
-        {
-          "sec": 96,
-          "type": "E25",
-          "count": 8
-        },
-        {
-          "sec": 96,
-          "type": "E26",
-          "count": 4
-        },
-        {
-          "sec": 110,
-          "type": "E07",
-          "count": 3
-        },
-        {
-          "sec": 110,
-          "type": "E02",
-          "count": 3
-        },
-        {
-          "sec": 120,
-          "type": "E25",
-          "count": 8
-        },
-        {
-          "sec": 120,
-          "type": "E27",
-          "count": 2
-        },
-        {
-          "sec": 144,
-          "type": "E26",
-          "count": 4
-        },
-        {
-          "sec": 144,
-          "type": "E27",
-          "count": 2
-        },
-        {
-          "sec": 150,
-          "type": "B07",
-          "count": 1
-        },
-        {
-          "sec": 168,
-          "type": "E25",
-          "count": 8
-        },
-        {
-          "sec": 168,
-          "type": "E26",
-          "count": 3
-        },
-        {
-          "sec": 184,
-          "type": "E25",
-          "count": 8
-        },
-        {
-          "sec": 184,
-          "type": "E27",
-          "count": 2
-        },
-        {
-          "sec": 200,
-          "type": "E26",
-          "count": 4
-        },
-        {
-          "sec": 216,
-          "type": "E25",
-          "count": 8
-        },
-        {
-          "sec": 216,
-          "type": "E26",
-          "count": 3
-        },
-        {
-          "sec": 216,
-          "type": "E27",
-          "count": 2
-        }
+        { "sec": 5, "type": "E113", "count": 10, "formation": "assembly_row", "side": "top" },
+        { "sec": 5, "type": "E04", "count": 1 },
+        { "sec": 10, "type": "E79", "count": 1 },
+        { "sec": 12, "type": "E114", "count": 1 },
+        { "sec": 14, "type": "E113", "count": 2 },
+        { "sec": 16, "type": "E114", "count": 2 },
+        { "sec": 20, "type": "E79", "count": 1 },
+        { "sec": 22, "type": "E113", "count": 3 },
+        { "sec": 25, "type": "E113", "count": 6, "formation": "sale_crowd", "saleTarget": "redPocha" },
+        { "sec": 26, "type": "E114", "count": 2 },
+        { "sec": 28, "type": "E113", "count": 1 },
+        { "sec": 32, "type": "E113", "count": 6 },
+        { "sec": 36, "type": "E116", "count": 1, "formation": "shop_doors" },
+        { "sec": 38, "type": "E115", "count": 2 },
+        { "sec": 42, "type": "E113", "count": 5 },
+        { "sec": 44, "type": "E02", "count": 1 },
+        { "sec": 48, "type": "E115", "count": 2 },
+        { "sec": 50, "type": "E113", "count": 5 },
+        { "sec": 55, "type": "E113", "count": 6, "formation": "sale_crowd", "saleTarget": "honeyHotteok" },
+        { "sec": 56, "type": "E116", "count": 2, "formation": "shop_doors" },
+        { "sec": 58, "type": "E02", "count": 1 },
+        { "sec": 62, "type": "E113", "count": 4 },
+        { "sec": 64, "type": "E113", "count": 10, "formation": "assembly_row", "side": "bottom" },
+        { "sec": 66, "type": "E114", "count": 2 },
+        { "sec": 68, "type": "E81", "count": 2 },
+        { "sec": 72, "type": "E119", "count": 1 },
+        { "sec": 76, "type": "E117", "count": 2 },
+        { "sec": 78, "type": "E113", "count": 5 },
+        { "sec": 80, "type": "E114", "count": 2 },
+        { "sec": 82, "type": "E81", "count": 2 },
+        { "sec": 85, "type": "E113", "count": 6, "formation": "sale_crowd", "saleTarget": "pharmacy" },
+        { "sec": 86, "type": "E117", "count": 1 },
+        { "sec": 88, "type": "E113", "count": 2 },
+        { "sec": 92, "type": "E113", "count": 9 },
+        { "sec": 94, "type": "E116", "count": 2, "formation": "shop_doors" },
+        { "sec": 98, "type": "E115", "count": 3 },
+        { "sec": 102, "type": "E113", "count": 7 },
+        { "sec": 104, "type": "E05", "count": 2 },
+        { "sec": 108, "type": "E116", "count": 2 },
+        { "sec": 110, "type": "E113", "count": 8 },
+        { "sec": 112, "type": "E115", "count": 2 },
+        { "sec": 115, "type": "E113", "count": 6, "formation": "sale_crowd", "saleTarget": "kingBungeoppang" },
+        { "sec": 118, "type": "E05", "count": 1 },
+        { "sec": 118, "type": "E113", "count": 5 },
+        { "sec": 122, "type": "E113", "count": 8 },
+        { "sec": 124, "type": "E118", "count": 2 },
+        { "sec": 126, "type": "E114", "count": 3 },
+        { "sec": 130, "type": "E113", "count": 8 },
+        { "sec": 134, "type": "E114", "count": 3 },
+        { "sec": 138, "type": "E113", "count": 6 },
+        { "sec": 140, "type": "E118", "count": 1 },
+        { "sec": 144, "type": "E06", "count": 1 },
+        { "sec": 145, "type": "E113", "count": 6, "formation": "sale_crowd", "saleTarget": "warmHands" },
+        { "sec": 146, "type": "E114", "count": 2 },
+        { "sec": 148, "type": "E113", "count": 5 },
+        { "sec": 150, "type": "B12", "count": 1 },
+        { "sec": 150, "type": "E113", "count": 6 },
+        { "sec": 154, "type": "E56", "count": 1 },
+        { "sec": 158, "type": "E79", "count": 2 },
+        { "sec": 162, "type": "E113", "count": 7 },
+        { "sec": 166, "type": "E114", "count": 2 },
+        { "sec": 168, "type": "E56", "count": 2 },
+        { "sec": 172, "type": "E79", "count": 2 },
+        { "sec": 175, "type": "E113", "count": 6, "formation": "sale_crowd", "saleTarget": "stationery" },
+        { "sec": 176, "type": "E114", "count": 2 },
+        { "sec": 178, "type": "E113", "count": 8 },
+        { "sec": 182, "type": "E113", "count": 8 },
+        { "sec": 184, "type": "E117", "count": 1 },
+        { "sec": 186, "type": "E117", "count": 3 },
+        { "sec": 188, "type": "E113", "count": 6 },
+        { "sec": 192, "type": "E113", "count": 10, "formation": "assembly_row", "side": "gate" },
+        { "sec": 196, "type": "E05", "count": 2 },
+        { "sec": 198, "type": "E115", "count": 3 },
+        { "sec": 202, "type": "E113", "count": 4 },
+        { "sec": 204, "type": "E117", "count": 1 },
+        { "sec": 205, "type": "E113", "count": 6, "formation": "sale_crowd", "saleTarget": "nearest" },
+        { "sec": 206, "type": "E05", "count": 1 },
+        { "sec": 208, "type": "E115", "count": 2 },
+        { "sec": 212, "type": "E116", "count": 3, "formation": "shop_doors" },
+        { "sec": 216, "type": "E113", "count": 12, "formation": "assembly_row", "side": "auto" },
+        { "sec": 220, "type": "E04", "count": 2 },
+        { "sec": 224, "type": "E118", "count": 2 },
+        { "sec": 226, "type": "E113", "count": 6 },
+        { "sec": 230, "type": "E116", "count": 2 },
+        { "sec": 232, "type": "E04", "count": 1 },
+        { "sec": 235, "type": "E113", "count": 6, "formation": "sale_crowd", "saleTarget": "nearest" },
+        { "sec": 236, "type": "E118", "count": 1 },
+        { "sec": 238, "type": "E113", "count": 4 }
       ],
       "bonusEvents": [
         {
@@ -988,14 +1001,15 @@ const DATA = {
           "count": 1
         }
       ],
+      // 오버타임 240초부터(스6·스7과 같음). 탈출 뒤 반복 웨이브 +10%/회는 공용 규칙 그대로.
       "overtime": {
-        "startSec": 300,
+        "startSec": 240,
         "intervalSec": 30,
         "count": 30,
         "mixedTypes": [
-          "E25",
-          "E26",
-          "E27"
+          "E113",
+          "E114",
+          "E115"
         ],
         "scaleStartSec": 300,
         "scaleIntervalSec": 90,
@@ -1007,74 +1021,174 @@ const DATA = {
         "minDistanceBlocks": 2.125,
         "maxDistanceUnits": 12.5,
         "maxDistanceBlocks": 3.125,
-        "maxAttempts": 16,
+        "maxAttempts": 24,
         "unsafeAction": "skip_individual",
         "introSpecialDelayMs": 2500,
         "formation": "ring_safe_candidates",
         "bossSpawnDistanceUnits": 6,
-        "bossSpawnDistanceBlocks": 1.5
+        "bossSpawnDistanceBlocks": 1.5,
+        "offscreenMarginUnits": 1.0,
+        "offscreenMarginBlocks": 0.25
+      },
+      // 반짝 세일(규칙 R08, 기획 §6-1) — 단계 B가 읽는 데이터. 205초 셔터(마틸다 예고와 같은 순간) 뒤로는 상점이 닫히고 주인 있는 노점이 부서지지 않는다.
+      "flashSale": {
+        "id": "R08",
+        "nameKo": "반짝 세일",
+        "times": [25, 55, 85, 115, 145, 175],
+        "order": ["redPocha", "honeyHotteok", "pharmacy", "kingBungeoppang", "warmHands", "stationery"],
+        "warningMs": 2000,
+        "windowMs": 15000,
+        "priceMultiplier": 0.5,
+        "extraPurchasesPerItem": 1,
+        "crowdType": "E113",
+        "crowdCount": 6,
+        "crowdSpeedMultiplier": 1.5,
+        "crowdChasePlayerWithinUnits": 2.5,
+        "crowdChasePlayerWithinBlocks": 0.625,
+        "shutterSec": 205
+      },
+      // 뻥튀기 기계 「뻥이요!」(위험 요소 H08, 기획 §6-2) — 단계 C가 읽는 데이터. 로사리 피해 0.
+      "popCannon": {
+        "id": "H08",
+        "nameKo": "뻥이요!",
+        "originUnits": [-2.6, 12.15],
+        "originBlocks": [-0.65, 3.0375],
+        "times": [40, 100, 160, 220],
+        "warningMs": 1500,
+        "radiusUnits": 2.5,
+        "radiusBlocks": 0.625,
+        "zombieDamage": 40,
+        "zombiePushUnits": 1.5,
+        "killCapPerPop": 6,
+        "bossChiefDamage": 10,
+        "playerDamage": 0,
+        "playerPushUnits": 1.0,
+        "affectsMatilda": false
       },
       "layout": {
-        "layoutId": "expansion_greenhouse",
-        "centralSafeHalfXUnits": 2,
-        "centralSafeHalfXBlocks": 0.5,
-        "clearLaneWidthUnits": 2,
-        "clearLaneWidthBlocks": 0.5,
+        "layoutId": "expansion_market",
+        // 가게 정면 선(경계 밖 건물 앞면 |x|)과 가장자리 띠 안쪽 여유 — threemini 보드(marketProps 등)가 읽는다.
+        "marketShopFaceUnits": 8.76,
+        "marketEdgeInset": 1.31,
+        "centralSafeHalfXUnits": 0,
+        "centralSafeHalfXBlocks": 0.0,
+        // 장애물 가장자리 돌기(2026-12-05, lib/enemySimulation.js isObstacleSteerStage): 노점 줄 뒤에 막힌 좀비가 가까운 골목 틈으로 돌아간다.
+        // 이 스테이지에만 켠다 — 스1~7은 이 키가 없어 이동이 바이트 단위로 그대로다(enemySimulation.obstacleSteer.test.js).
+        "obstacleSteer": true,
+        // 통로 판정 기준 2.4u(스7 2u보다 올림 — 시장은 막히는 곳이 많다, 기획 §3-6).
+        "clearLaneWidthUnits": 2.4,
+        "clearLaneWidthBlocks": 0.6,
+        "zonesUnits": {
+          "northGate": [-18, -14],
+          "foodAlley": [-14, -4],
+          "plaza": [-4, 4],
+          "goodsAlley": [4, 14],
+          "southGate": [14, 18]
+        },
+        // 경기장 안 콜라이더 21개(노점·시계탑·뻥튀기 기계 13 + 가게 앞 진열대 8, 기획 §3-5 표 그대로 — threemini 보드 소품이 id로 읽는다).
+        // 투사체 규칙: 로사리 무기는 스7과 같이 막히고, 좀비 탄도 스5처럼 막힌다(lib/stageRangedBlockers.js RANGED_PROP_BLOCK_STAGE_IDS, 2026-12-05).
+        // 2026-12-05 중앙통로 반폭 1.8u(세로 폰 시작 화면 검토 뒤 threemini 결정): 노점 줄 x ±1.8~±3.4, 보도 ±3.4~±7.36. 노점 x ±3.5 → ±2.6.
+        // 노점은 긴 쪽이 z, 카운터가 중앙통로 쪽. 주인 있는 노점 4개(wa3·ea1·wb1·eb1)도 단계 A에서는 보통 장애물이다 —
+        // 부서지는 노점(스7 breakables 경로)으로 옮기는 것은 단계 B(노점 여러 개를 다루는 컴포넌트가 생긴 뒤). 그 데이터는 아래 marketStalls.
         "obstacles": [
-          {
-            "id": "exp_s8_prop_1",
-            "xUnits": -4,
-            "xBlocks": -1.0,
-            "zUnits": -10,
-            "zBlocks": -2.5,
-            "halfXUnits": 0.6,
-            "halfXBlocks": 0.15,
-            "halfZUnits": 1,
-            "halfZBlocks": 0.25
-          },
-          {
-            "id": "exp_s8_prop_2",
-            "xUnits": 4,
-            "xBlocks": 1.0,
-            "zUnits": -5,
-            "zBlocks": -1.25,
-            "halfXUnits": 0.6,
-            "halfXBlocks": 0.15,
-            "halfZUnits": 1,
-            "halfZBlocks": 0.25
-          },
-          {
-            "id": "exp_s8_prop_3",
-            "xUnits": -4,
-            "xBlocks": -1.0,
-            "zUnits": 2,
-            "zBlocks": 0.5,
-            "halfXUnits": 0.6,
-            "halfXBlocks": 0.15,
-            "halfZUnits": 1,
-            "halfZBlocks": 0.25
-          },
-          {
-            "id": "exp_s8_prop_4",
-            "xUnits": 4,
-            "xBlocks": 1.0,
-            "zUnits": 9,
-            "zBlocks": 2.25,
-            "halfXUnits": 0.6,
-            "halfXBlocks": 0.15,
-            "halfZUnits": 1,
-            "halfZBlocks": 0.25
-          }
+          { "id": "exp_s8_stall_wa1", "xUnits": -2.6, "xBlocks": -0.65, "zUnits": -12.6, "zBlocks": -3.15, "halfXUnits": 0.8, "halfXBlocks": 0.2, "halfZUnits": 1.25, "halfZBlocks": 0.3125, "kind": "stallClassic" },
+          { "id": "exp_s8_stall_wa2", "xUnits": -2.6, "xBlocks": -0.65, "zUnits": -10.15, "zBlocks": -2.5375, "halfXUnits": 0.75, "halfXBlocks": 0.1875, "halfZUnits": 1.2, "halfZBlocks": 0.3, "kind": "stallKitGimbap" },
+          { "id": "exp_s8_stall_wa3", "xUnits": -2.6, "xBlocks": -0.65, "zUnits": -5.2, "zBlocks": -1.3, "halfXUnits": 0.7, "halfXBlocks": 0.175, "halfZUnits": 1.2, "halfZBlocks": 0.3, "kind": "stallMascot" },
+          { "id": "exp_s8_stall_ea1", "xUnits": 2.6, "xBlocks": 0.65, "zUnits": -12.95, "zBlocks": -3.2375, "halfXUnits": 0.75, "halfXBlocks": 0.1875, "halfZUnits": 1.2, "halfZBlocks": 0.3, "kind": "stallKitPocha" },
+          { "id": "exp_s8_stall_ea2", "xUnits": 2.6, "xBlocks": 0.65, "zUnits": -8.1, "zBlocks": -2.025, "halfXUnits": 0.8, "halfXBlocks": 0.2, "halfZUnits": 1.25, "halfZBlocks": 0.3125, "kind": "stallClassic" },
+          { "id": "exp_s8_stall_ea3", "xUnits": 2.6, "xBlocks": 0.65, "zUnits": -5.65, "zBlocks": -1.4125, "halfXUnits": 0.75, "halfXBlocks": 0.1875, "halfZUnits": 1.2, "halfZBlocks": 0.3, "kind": "stallKitSkewer" },
+          { "id": "exp_s8_clock_tower", "xUnits": 0, "xBlocks": 0.0, "zUnits": 0, "zBlocks": 0.0, "halfXUnits": 0.9, "halfXBlocks": 0.225, "halfZUnits": 0.9, "halfZBlocks": 0.225, "kind": "clockTower" },
+          { "id": "exp_s8_stall_wb1", "xUnits": -2.6, "xBlocks": -0.65, "zUnits": 5.35, "zBlocks": 1.3375, "halfXUnits": 0.75, "halfXBlocks": 0.1875, "halfZUnits": 1.2, "halfZBlocks": 0.3, "kind": "stallKitEggBread" },
+          { "id": "exp_s8_stall_wb2", "xUnits": -2.6, "xBlocks": -0.65, "zUnits": 7.8, "zBlocks": 1.95, "halfXUnits": 0.8, "halfXBlocks": 0.2, "halfZUnits": 1.25, "halfZBlocks": 0.3125, "kind": "stallClassic" },
+          { "id": "exp_s8_pop_machine", "xUnits": -2.6, "xBlocks": -0.65, "zUnits": 12.15, "zBlocks": 3.0375, "halfXUnits": 0.7, "halfXBlocks": 0.175, "halfZUnits": 0.7, "halfZBlocks": 0.175, "kind": "popMachine" },
+          { "id": "exp_s8_stall_eb1", "xUnits": 2.6, "xBlocks": 0.65, "zUnits": 5.35, "zBlocks": 1.3375, "halfXUnits": 0.75, "halfXBlocks": 0.1875, "halfZUnits": 1.2, "halfZBlocks": 0.3, "kind": "stallKitHotteok" },
+          { "id": "exp_s8_stall_eb2", "xUnits": 2.6, "xBlocks": 0.65, "zUnits": 10.55, "zBlocks": 2.6375, "halfXUnits": 1.15, "halfXBlocks": 0.2875, "halfZUnits": 1.6, "halfZBlocks": 0.4, "kind": "stallTent" },
+          { "id": "exp_s8_stall_eb3", "xUnits": 2.6, "xBlocks": 0.65, "zUnits": 13.35, "zBlocks": 3.3375, "halfXUnits": 0.75, "halfXBlocks": 0.1875, "halfZUnits": 1.2, "halfZBlocks": 0.3, "kind": "stallKitCottonCandy" },
+        // 2026-12-05 가게 앞 진열대 8개(보도 가운데가 비어 보이지 않게, 플레이어 손이 닿는 x 6.8~7.4라 콜라이더가 있다).
+        //   서로 2.4u 이상 떨어지고, 약국·문방구 매대(광장)·떨이 손님 문(x ±7.8)·마네킹 앵커·자판기 앞은 비운다.
+        //   w4·e4는 아래 이동 한계(z 17.2)에 붙여 보도 끝에 2.4u보다 좁은 주머니가 생기지 않게 한다.
+          { "id": "exp_s8_rack_w1", "xUnits": -7.1, "xBlocks": -1.775, "zUnits": -13.0, "zBlocks": -3.25, "halfXUnits": 0.3, "halfXBlocks": 0.075, "halfZUnits": 0.8, "halfZBlocks": 0.2, "kind": "displayRack" },
+          { "id": "exp_s8_rack_w2", "xUnits": -7.1, "xBlocks": -1.775, "zUnits": -5.3, "zBlocks": -1.325, "halfXUnits": 0.3, "halfXBlocks": 0.075, "halfZUnits": 0.8, "halfZBlocks": 0.2, "kind": "displayRack" },
+          { "id": "exp_s8_rack_w3", "xUnits": -7.1, "xBlocks": -1.775, "zUnits": 10.3, "zBlocks": 2.575, "halfXUnits": 0.3, "halfXBlocks": 0.075, "halfZUnits": 0.8, "halfZBlocks": 0.2, "kind": "displayRack" },
+          { "id": "exp_s8_rack_w4", "xUnits": -7.1, "xBlocks": -1.775, "zUnits": 16.4, "zBlocks": 4.1, "halfXUnits": 0.3, "halfXBlocks": 0.075, "halfZUnits": 0.8, "halfZBlocks": 0.2, "kind": "displayRack" },
+          { "id": "exp_s8_rack_e1", "xUnits": 7.1, "xBlocks": 1.775, "zUnits": -13.0, "zBlocks": -3.25, "halfXUnits": 0.3, "halfXBlocks": 0.075, "halfZUnits": 0.8, "halfZBlocks": 0.2, "kind": "displayRack" },
+          { "id": "exp_s8_rack_e2", "xUnits": 7.1, "xBlocks": 1.775, "zUnits": -8.2, "zBlocks": -2.05, "halfXUnits": 0.3, "halfXBlocks": 0.075, "halfZUnits": 0.8, "halfZBlocks": 0.2, "kind": "displayRack" },
+          { "id": "exp_s8_rack_e3", "xUnits": 7.1, "xBlocks": 1.775, "zUnits": 10.3, "zBlocks": 2.575, "halfXUnits": 0.3, "halfXBlocks": 0.075, "halfZUnits": 0.8, "halfZBlocks": 0.2, "kind": "displayRack" },
+          { "id": "exp_s8_rack_e4", "xUnits": 7.1, "xBlocks": 1.775, "zUnits": 16.4, "zBlocks": 4.1, "halfXUnits": 0.3, "halfXBlocks": 0.075, "halfZUnits": 0.8, "halfZBlocks": 0.2, "kind": "displayRack" }
         ],
+        // 주인 있는 노점 4개 = 판매 노점(기획 §5-2·§5-7). Terry 결정 12-05 "노점 주인은 모두 격노한다": 부서지면 주인이 격노(상한 없음).
+        // 노점 HP 45(스7 30 × 1.5, 기획 §5-7). 카운터 지점 = 상호작용 원 중심(반경 1.0u — 중앙통로 3.6u라 가운데를 걸으면 안 뜬다, 건물 매대는 1.6u), 주인 = 노점 뒤 보도 쪽, 떨이 손님 문 = 판매처 z ±2.5의 x ±7.8.
+        "marketStalls": [
+          { "shopId": "kingBungeoppang", "obstacleId": "exp_s8_stall_wa3", "nameKo": "왕붕어빵", "design": "mascot", "hasVendor": true, "maxHp": 45, "counterRadiusUnits": 1.0, "counterRadiusBlocks": 0.25,
+            "counterUnits": [-1.9, -5.2], "counterBlocks": [-0.475, -1.3], "vendorUnits": [-3.7, -5.2], "vendorBlocks": [-0.925, -1.3],
+            "saleCrowdDoorsUnits": [[-7.8, -7.7], [-7.8, -2.7]], "saleCrowdDoorsBlocks": [[-1.95, -1.925], [-1.95, -0.675]],
+            "itemIds": ["bungeoppang"] },
+          { "shopId": "redPocha", "obstacleId": "exp_s8_stall_ea1", "nameKo": "빨간포차", "design": "kitPocha", "hasVendor": true, "maxHp": 45, "counterRadiusUnits": 1.0, "counterRadiusBlocks": 0.25,
+            "counterUnits": [1.85, -12.95], "counterBlocks": [0.4625, -3.2375], "vendorUnits": [3.75, -12.95], "vendorBlocks": [0.9375, -3.2375],
+            "saleCrowdDoorsUnits": [[7.8, -15.45], [7.8, -10.45]], "saleCrowdDoorsBlocks": [[1.95, -3.8625], [1.95, -2.6125]],
+            "itemIds": ["fishcakeBroth", "spicyTteokbokki"] },
+          { "shopId": "warmHands", "obstacleId": "exp_s8_stall_wb1", "nameKo": "따순손", "design": "kitEggBread", "hasVendor": true, "maxHp": 45, "counterRadiusUnits": 1.0, "counterRadiusBlocks": 0.25,
+            "counterUnits": [-1.85, 5.35], "counterBlocks": [-0.4625, 1.3375], "vendorUnits": [-3.75, 5.35], "vendorBlocks": [-0.9375, 1.3375],
+            "saleCrowdDoorsUnits": [[-7.8, 2.85], [-7.8, 7.85]], "saleCrowdDoorsBlocks": [[-1.95, 0.7125], [-1.95, 1.9625]],
+            "itemIds": ["eggBread", "roastedSweetPotato"] },
+          { "shopId": "honeyHotteok", "obstacleId": "exp_s8_stall_eb1", "nameKo": "꿀단지 호떡", "design": "kitHotteok", "hasVendor": true, "maxHp": 45, "counterRadiusUnits": 1.0, "counterRadiusBlocks": 0.25,
+            "counterUnits": [1.85, 5.35], "counterBlocks": [0.4625, 1.3375], "vendorUnits": [3.75, 5.35], "vendorBlocks": [0.9375, 1.3375],
+            "saleCrowdDoorsUnits": [[7.8, 2.85], [7.8, 7.85]], "saleCrowdDoorsBlocks": [[1.95, 0.7125], [1.95, 1.9625]],
+            "itemIds": ["honeyHotteok"] }
+        ],
+        // 가게 건물(경계 밖 정면, 매대는 가장자리 띠) — 부서지지 않는다.
+        "marketShops": [
+          { "shopId": "pharmacy", "nameKo": "새싹약국", "building": true, "hasVendor": false, "counterRadiusUnits": 1.6, "counterRadiusBlocks": 0.4,
+            "counterUnits": [-7.36, 0], "counterBlocks": [-1.84, 0.0],
+            "saleCrowdDoorsUnits": [[-7.8, -2.5], [-7.8, 2.5]], "saleCrowdDoorsBlocks": [[-1.95, -0.625], [-1.95, 0.625]],
+            "itemIds": ["redPotion", "orangePotion", "bluePotion", "greenPotion", "purplePotion", "yellowPotion"] },
+          { "shopId": "stationery", "nameKo": "참잘했어요 문방구", "building": true, "hasVendor": false, "counterRadiusUnits": 1.6, "counterRadiusBlocks": 0.4,
+            "counterUnits": [7.36, 0], "counterBlocks": [1.84, 0.0],
+            "saleCrowdDoorsUnits": [[7.8, -2.5], [7.8, 2.5]], "saleCrowdDoorsBlocks": [[1.95, -0.625], [1.95, 0.625]],
+            "itemIds": ["workbookBundle", "cheerSticker"] }
+        ],
+        // 마네킹 기습 앵커(E116, 'shop_doors' 경로): 옷가게 「꼬까옷」 앞 둘, 「반짝액세서리」 앞 하나.
+        "ambushAnchorsUnits": [
+          [-6.8, 4.5],
+          [-6.8, 7.0],
+          [6.8, 5.5]
+        ],
+        "ambushAnchorsBlocks": [
+          [-1.7, 1.125],
+          [-1.7, 1.75],
+          [1.7, 1.375]
+        ],
+        // 랜드마크(구역마다 하나, 기획 §3-7). 비주얼 전용 좌표(콜라이더는 위 obstacles만).
+        "landmarksUnits": {
+          "northGateArch": [0, -18.6],
+          "bungeoppangMascotStall": [-2.6, -5.2],
+          "clockTower": [0, 0],
+          "popMachine": [-2.6, 12.15],
+          "southGateArch": [0, 18.6],
+          "exitBike": [0, 14.5]
+        },
+        "portalMode": "anchor",
+        // 탈출구 = 남문 밖 주차장 입구, 끝에서 3.5u 안쪽(스6·스7 규칙과 같다).
         "portalAnchorUnits": [
           0,
           0,
-          -16
+          14.5
         ],
         "portalAnchorBlocks": [
           0,
           0,
-          -4
+          3.625
+        ],
+        // 보스 B12 상인회장: 시계탑 북쪽(광장 = 가장 넓은 자리).
+        "bossAnchorUnits": [
+          0,
+          0,
+          -2.8
+        ],
+        "bossAnchorBlocks": [
+          0,
+          0,
+          -0.7
         ]
       }
     },
@@ -2378,6 +2492,86 @@ const DATA = {
         "id": "b11_summon",
         "nameKo": "보충수업 출석 체크",
         "type": "RDZ",
+        "count": 6,
+        "formation": "assembly_row",
+        "warningMs": 1000,
+        "firstDelayMs": 12000,
+        "intervalMs": 30000,
+        "phase2IntervalMs": 25000,
+        "summonOnEnrage": true
+      }
+    },
+    // ── Stage 8 보스 B12 「상인회장 좀비」(2026-12-05, 기획 정본 Planner/stage8_market_street_plan_20261205.md §8) ──
+    // typeCode 129 = ENEMY_TYPE_NAMES 끝(122~128 시장 좀비 E113~E119 다음). 17~36 자리에는 들어가지 않는다(enemyEntityPool이 거른다).
+    // 단계 A 자리표시: 몸은 B11 모델 열쇠를 빌리고, 패턴은 '주판알 튕기기'를 확장 보스 런타임의 부채꼴(sector) 행 둘(p1·p2)로 둔다.
+    //   기획의 알 7개 탄 부채꼴·광폭화 0.5초 간격 두 번·'셔터 내리기'(가로 셔터 벽)는 새 패턴이라 단계 C에서 만든다.
+    // 보상은 B11과 같은 값(교과서 4 × 50XP + 골드 11).
+    {
+      "id": "B12",
+      "typeCode": 129,
+      "nameKo": "상인회장 좀비",
+      "stageId": "stage8",
+      "hp": 5832,
+      "speedUnitsPerSec": 0.5,
+      "speedBlocksPerSec": 0.125,
+      "contactDamage": 22,
+      "scale": 2.2,
+      "contactDistUnits": 0.4,
+      "contactDistBlocks": 0.1,
+      "xp": 0,
+      "studioItemId": "zombie-b11",
+      "modelKey": "expansion-b11",
+      "silhouette": "번영회 어깨띠, 주판, 확성기",
+      "enrageHpRatio": 0.3,
+      "enrageTransitionMs": 1500,
+      "firstAttackDelayMs": 2500,
+      "textbooks": 4,
+      "textbookXp": 50,
+      "gold": 11,
+      "patterns": [
+        {
+          "id": "b12_p1",
+          "nameKo": "주판알 튕기기",
+          "windupMs": 1000,
+          "activeMs": 350,
+          "recoveryMs": 1000,
+          "cooldownMs": 6000,
+          "phase2CooldownMs": 5000,
+          "rangeUnits": 6,
+          "rangeBlocks": 1.5,
+          "widthUnits": 0,
+          "widthBlocks": 0.0,
+          "damage": 10,
+          "maxHitsPerTarget": 1,
+          "shape": "sector",
+          "origin": "boss_snapshot",
+          "angleDeg": 50,
+          "targetLockedAtWindupStart": true
+        },
+        {
+          "id": "b12_p2",
+          "nameKo": "주판알 튕기기",
+          "windupMs": 1000,
+          "activeMs": 350,
+          "recoveryMs": 1000,
+          "cooldownMs": 6000,
+          "phase2CooldownMs": 5000,
+          "rangeUnits": 6,
+          "rangeBlocks": 1.5,
+          "widthUnits": 0,
+          "widthBlocks": 0.0,
+          "damage": 10,
+          "maxHitsPerTarget": 1,
+          "shape": "sector",
+          "origin": "boss_snapshot",
+          "angleDeg": 50,
+          "targetLockedAtWindupStart": true
+        }
+      ],
+      "summon": {
+        "id": "b12_summon",
+        "nameKo": "떨이 손님 호출",
+        "type": "E113",
         "count": 6,
         "formation": "assembly_row",
         "warningMs": 1000,

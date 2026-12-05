@@ -64,7 +64,7 @@ export const ENEMY_STUCK_MOVE_EPSILON_SQ = 1e-6
 // RZT(코드 13) hp 28→140 (2026-08-16): ENEMY_STATS는 커밋 10240ef "Double Stage 2 trench zombie
 // size and raise HP"에서 이미 140/1.76으로 올랐는데 이 복사본만 옛 28/0.88로 남아 있었다.
 // 프로브가 경비추격 탱커 리더를 1/5 체력으로 계산해 "고쳤는데 프로브는 옛 값으로 합격"이 나던 자리다.
-import { EXPANSION_ENEMIES } from './expansionContent.js'
+import { EXPANSION_ENEMIES, getExpansionStage } from './expansionContent.js'
 import { stepExpansionPooledAttack, cleanupExpansionPoolAttacks, resetExpansionPoolAttacks } from './expansionAttackRuntime.js'
 import {
   ENEMY_STATE_NOVEL_RECOVER,
@@ -109,6 +109,9 @@ import {
 // 115~120 = Stage 7 마을 좀비 E107~E112(2026-11-29). E107·E108·E109는 투사체 좀비 공용 경로(isProjectileZombieType),
 // E110·E111·E112는 2차 신규 좀비 런타임을 탄다. 수치 정본 lib/villageZombieContent.js — 여기서는 배선만 한다.
 import { VILLAGE_LAST_TYPE_CODE, VILLAGE_TYPE_CODES, VILLAGE_TYPE_IDS, VILLAGE_ZOMBIE_STATS, isVillageNovel2TypeCode } from './villageZombieContent.js'
+// 122~128 = Stage 8 시장 좀비 E113~E119(2026-12-05). E113 밥줄은 E01 기본 추격 경로(스7 도로 좀비와 같음), E114·E115·E116은 투사체 좀비
+// 공용 경로(isProjectileZombieType), E117·E118·E119는 2차 신규 좀비 런타임. 수치 정본 lib/marketZombieContent.js — 여기서는 배선만 한다.
+import { MARKET_LAST_TYPE_CODE, MARKET_TYPE_CODES, MARKET_TYPE_IDS, MARKET_ZOMBIE_STATS, isMarketChaseTypeCode, isMarketNovel2TypeCode } from './marketZombieContent.js'
 import { E90_CODE, E91_CODE, E98_CODE, E99_CODE, E101_CODE, E104_CODE, E112_CODE, N2_STATE_ATTACK, N2_STATE_STUN, N2_STATE_TELEGRAPH, createNovel2Result, createNovel2Runtime } from './novelZombie2Behavior.js'
 // 행동 신호음(2026-11-14). 시뮬레이션은 "무슨 일이 일어났다"만 알리고 소리 선택·간격·거리 감쇠는
 // enemyAbilitySfx.js가 소유한다. 그 모듈은 throw하지 않고 Math.random을 쓰지 않는다(결정성 유지).
@@ -146,7 +149,7 @@ const NOVEL_RUNTIME_ROWS = [
 // 49~63·65~74 = 투사체 좀비 25종(E46~E70). 수치 정본은 projectileZombieBehavior.js 한 곳이다(복사본 없음).
 const extendRuntime = (values, key, novelKey) => {
   // 94~111 = 2차 신규 좀비(구현분만 값이 있다. 예약 id는 0 — 스폰되면 아래 유효성 검사가 격리한다).
-  const table = new Float32Array(Math.max(PZ_TYPE_MAX, NOVEL2_LAST_TYPE_CODE, ROAD_ZOMBIE_TYPE_CODE, SANTA_GIFT_TYPE_CODE, SANTA_SLEIGH_TYPE_CODE, VILLAGE_LAST_TYPE_CODE) + 1)
+  const table = new Float32Array(Math.max(PZ_TYPE_MAX, NOVEL2_LAST_TYPE_CODE, ROAD_ZOMBIE_TYPE_CODE, SANTA_GIFT_TYPE_CODE, SANTA_SLEIGH_TYPE_CODE, VILLAGE_LAST_TYPE_CODE, MARKET_LAST_TYPE_CODE) + 1)
   const head = [...values, ...expansionRows.map(e => e[key])]
   table.set(head, 0)
   for (let i = 0; i < NOVEL_RUNTIME_ROWS.length; i += 1) table[NOVEL_TYPE_MIN + i] = NOVEL_RUNTIME_ROWS[i][novelKey]
@@ -159,6 +162,7 @@ const extendRuntime = (values, key, novelKey) => {
   table[SANTA_GIFT_TYPE_CODE] = SANTA_GIFT_STATS[novelKey]
   table[SANTA_SLEIGH_TYPE_CODE] = SANTA_SLEIGH_STATS[novelKey]
   for (const id of VILLAGE_TYPE_IDS) table[VILLAGE_TYPE_CODES[id]] = VILLAGE_ZOMBIE_STATS[id][novelKey]
+  for (const id of MARKET_TYPE_IDS) table[MARKET_TYPE_CODES[id]] = MARKET_ZOMBIE_STATS[id][novelKey]
   return table
 }
 
@@ -220,7 +224,7 @@ export function ignoresObstacles(type) {
 // "예고 중 피해 없음" 불변식이 깨진다. 접근 중 접촉에서 멈추는 처리도 각 루프가 직접 한다.
 // 2차 신규 좀비 구현분(94~111)은 공통 접촉 경로를 탄다. 단 자기 예고(상태 8) 중에는 noContact로 끈다(novelZombie2Behavior 불변식 1).
 function isMelee(type) {
-  return type >= 17 && type <= 31 || isNovel2ImplementedTypeCode(type) || isVillageNovel2TypeCode(type) || type === ROAD_ZOMBIE_TYPE_CODE || type === SANTA_SLEIGH_TYPE_CODE || type === 1 || type === 2 || type === 3 || type === 5 || type === 6 || type === 7 || type === 8 || type === 13 || type === 14 || type === 15
+  return type >= 17 && type <= 31 || isNovel2ImplementedTypeCode(type) || isVillageNovel2TypeCode(type) || isMarketNovel2TypeCode(type) || isMarketChaseTypeCode(type) || type === ROAD_ZOMBIE_TYPE_CODE || type === SANTA_SLEIGH_TYPE_CODE || type === 1 || type === 2 || type === 3 || type === 5 || type === 6 || type === 7 || type === 8 || type === 13 || type === 14 || type === 15
 }
 
 export function enemyContactDistance(type) {
@@ -692,12 +696,120 @@ export function moveEnemyWithObstacleSlideInto(out, x, z, velocityX, velocityZ, 
   return false
 }
 
+// ── 장애물 가장자리 돌기(2026-12-05, Stage 8 「새싹 상점가」 — stage layout.obstacleSteer: true인 스테이지만) ──
+// 좀비는 길 찾기 없이 로사리 쪽으로 곧게 와서 장애물에 미끄러진다. 노점 줄 뒤(보도)에서 로사리가 거의 정면이면
+// 미끄러질 방향이 없어 노점 뒤에 붙어 선다(실측 스8 1분당 13.81건 vs 스7 2.97건). 플래그가 켜진 스테이지에서만,
+// 곧은 이동이 장애물에 막혀 추격 방향 진척이 거의 없을 때 막은 면의 접선을 따라 로사리로 가는 가까운 끝(이어 붙은
+// 노점 줄이면 줄 끝 = 골목 틈)으로 돌아가고, 틈을 지나 곧은 이동이 다시 풀리면 직선 추격으로 돌아간다.
+// 고른 쪽은 OBSTACLE_STEER_COMMIT_MS 동안 유지하고(모서리 떨림 방지), 유지 중에는 풀림 기준을 더 높게 본다(히스테리시스).
+// 프레임 할당 없음, 길 찾기 격자 없음: 막힌 좀비 하나당 장애물 목록 한 바퀴 + 산술 몇 개다. 스1~7은 이 경로를 타지 않는다.
+export const OBSTACLE_STEER_TRIGGER_PROGRESS = 0.3
+export const OBSTACLE_STEER_RELEASE_PROGRESS = 0.85
+export const OBSTACLE_STEER_COMMIT_MS = 700
+const OBSTACLE_STEER_END_MARGIN = 0.15
+const OBSTACLE_STEER_CHAIN_LIMIT = 6
+const OBSTACLE_STEER_BOUNDS_PENALTY = 1000
+
+export function isObstacleSteerStage(stageId) {
+  return getExpansionStage(stageId)?.layout?.obstacleSteer === true
+}
+
+// (x, z) 반지름 radius 원이 겹치는 첫 장애물의 번호, 없으면 -1(collidesEnemyObstacle과 같은 판정).
+function findEnemyObstacleIndex(x, z, radius, obstacles, obstacleCount) {
+  for (let obstacleIndex = 0; obstacleIndex < obstacleCount; obstacleIndex += 1) {
+    const obstacle = obstacles[obstacleIndex]
+    if (!obstacle || !isFiniteNumber(obstacle.x) || !isFiniteNumber(obstacle.z)
+      || !isFiniteNumber(obstacle.halfX) || !isFiniteNumber(obstacle.halfZ)) continue
+    const deltaX = x - obstacle.x
+    const deltaZ = z - obstacle.z
+    const sin = obstacleSin(obstacle)
+    const cos = sin === 0 ? 1 : obstacleCos(obstacle)
+    const localX = deltaX * cos - deltaZ * sin
+    const localZ = deltaX * sin + deltaZ * cos
+    if (localX >= -obstacle.halfX - radius && localX <= obstacle.halfX + radius
+      && localZ >= -obstacle.halfZ - radius && localZ <= obstacle.halfZ + radius) return obstacleIndex
+  }
+  return -1
+}
+
+// 장애물 OBB가 단위 방향 (tx, tz)로 중심에서 뻗는 최대 거리.
+function obstacleSupport(obstacle, tx, tz) {
+  const sin = obstacleSin(obstacle)
+  const cos = sin === 0 ? 1 : obstacleCos(obstacle)
+  return obstacle.halfX * Math.abs(cos * tx - sin * tz) + obstacle.halfZ * Math.abs(sin * tx + cos * tz)
+}
+
+// (x, z)에서 방향 (tx, tz)로 가면 막은 장애물(과 거기 이어 붙은 장애물들)을 벗어나기까지의 거리.
+// 이어 붙음 판정은 끝 지점에서 면 안쪽(inwardX, inwardZ)으로 반지름만큼 들어간 자리로 본다 — 옆 노점이 조금 얇아도
+// (wa1 반폭 0.8 / wa2 0.75) 같은 줄로 잡힌다. 그 자리가 비어 있으면 거기가 로사리 쪽으로 꺾어 들어갈 틈이다.
+function obstacleSteerEndDistance(x, z, tx, tz, inwardX, inwardZ, obstacle, radius, obstacles, obstacleCount) {
+  let distance = (obstacle.x - x) * tx + (obstacle.z - z) * tz + obstacleSupport(obstacle, tx, tz) + radius + OBSTACLE_STEER_END_MARGIN
+  for (let link = 0; link < OBSTACLE_STEER_CHAIN_LIMIT; link += 1) {
+    const nextIndex = findEnemyObstacleIndex(x + tx * distance + inwardX * radius, z + tz * distance + inwardZ * radius, radius, obstacles, obstacleCount)
+    if (nextIndex < 0) break
+    const next = obstacles[nextIndex]
+    const extended = (next.x - x) * tx + (next.z - z) * tz + obstacleSupport(next, tx, tz) + radius + OBSTACLE_STEER_END_MARGIN
+    if (extended <= distance + 1e-6) break
+    distance = extended
+  }
+  return distance
+}
+
+// 막힌 좀비의 돌기 방향을 out.x/out.z(단위 벡터)에 쓴다. 성공하면 고른 쪽(추격 방향 기준 -1/+1)을 돌려준다.
+// sideSign 0 = 아직 안 골랐다 → 두 끝 중 (좀비→끝 + 끝→로사리) 길이가 짧은 쪽을 고른다.
+function resolveObstacleSteerDirectionInto(out, x, z, dirX, dirZ, playerX, playerZ, radius, obstacle, obstacles, obstacleCount,
+  halfX, halfZ, allowOuterBounds, sideSign, paritySign) {
+  const sin = obstacleSin(obstacle)
+  const cos = sin === 0 ? 1 : obstacleCos(obstacle)
+  const deltaX = x - obstacle.x
+  const deltaZ = z - obstacle.z
+  const localX = deltaX * cos - deltaZ * sin
+  const localZ = deltaX * sin + deltaZ * cos
+  const onXFace = Math.abs(localX) - obstacle.halfX >= Math.abs(localZ) - obstacle.halfZ
+  // x면(로컬 x 쪽)에 붙어 있으면 접선은 로컬 z 축, 아니면 로컬 x 축. 안쪽 법선은 좀비 → 장애물 쪽 면 법선.
+  let tangentX = onXFace ? sin : cos
+  let tangentZ = onXFace ? cos : -sin
+  const inwardSign = (onXFace ? localX : localZ) >= 0 ? -1 : 1
+  const inwardX = (onXFace ? cos : sin) * inwardSign
+  const inwardZ = (onXFace ? -sin : cos) * inwardSign
+  // 추격 방향의 오른쪽 법선 (-dirZ, dirX) 기준으로 접선이 어느 쪽인지.
+  const rightDot = tangentX * -dirZ + tangentZ * dirX
+  let side = sideSign
+  if (side === 0) {
+    const forwardEnd = obstacleSteerEndDistance(x, z, tangentX, tangentZ, inwardX, inwardZ, obstacle, radius, obstacles, obstacleCount)
+    const backwardEnd = obstacleSteerEndDistance(x, z, -tangentX, -tangentZ, inwardX, inwardZ, obstacle, radius, obstacles, obstacleCount)
+    const forwardX = x + tangentX * forwardEnd
+    const forwardZ = z + tangentZ * forwardEnd
+    const backwardX = x - tangentX * backwardEnd
+    const backwardZ = z - tangentZ * backwardEnd
+    let forwardCost = forwardEnd + Math.hypot(playerX - forwardX, playerZ - forwardZ)
+    let backwardCost = backwardEnd + Math.hypot(playerX - backwardX, playerZ - backwardZ)
+    if (!allowOuterBounds) {
+      if (Math.abs(forwardX) > halfX - radius || Math.abs(forwardZ) > halfZ - radius) forwardCost += OBSTACLE_STEER_BOUNDS_PENALTY
+      if (Math.abs(backwardX) > halfX - radius || Math.abs(backwardZ) > halfZ - radius) backwardCost += OBSTACLE_STEER_BOUNDS_PENALTY
+    }
+    const forward = forwardCost < backwardCost || (forwardCost === backwardCost && paritySign > 0)
+    const chosenDot = forward ? rightDot : -rightDot
+    side = chosenDot > 0 ? 1 : chosenDot < 0 ? -1 : paritySign
+  }
+  if ((rightDot > 0 ? 1 : rightDot < 0 ? -1 : 1) !== side) {
+    tangentX = -tangentX
+    tangentZ = -tangentZ
+  }
+  out.x = tangentX
+  out.z = tangentZ
+  return side
+}
+
 export class EnemySimulationRuntime {
   constructor() {
     this.grid = new EnemySpatialGrid()
     this.events = new EnemyEventQueue()
     this._velocityScratch = { x: 0, z: 0 }
     this._positionScratch = { x: 0, z: 0, blocked: 0 }
+    // 장애물 가장자리 돌기(layout.obstacleSteer 스테이지) 전용 스크래치 — 프레임 경로에서 객체를 만들지 않는다.
+    this._steerScratch = { x: 0, z: 0 }
+    this._steerMoveScratch = { x: 0, z: 0, blocked: 0 }
     // Track B 신규 12종 중 E38 빈칸반응형이 "플레이어의 직전 이동 방향"을 읽는다.
     // 풀에는 플레이어 입력이 없으므로 런타임이 직전 프레임 좌표만 기억해 단위벡터로 환산한다.
     // reset()에서 지워야 일시정지·재시작·사망 뒤 옛 방향이 남지 않는다.
@@ -790,6 +902,8 @@ export class EnemySimulationRuntime {
     this._prevPlayerZ = playerZ
     const obstacles = context.obstacles
     const obstacleCount = obstacles && Number.isInteger(context.obstacleCount) ? Math.max(0, context.obstacleCount) : 0
+    // 장애물 가장자리 돌기: 스테이지 layout.obstacleSteer(스8)에서만. context.obstacleSteer(boolean)가 있으면 그 값이 우선(테스트용).
+    const obstacleSteer = obstacleCount > 0 && (typeof context.obstacleSteer === 'boolean' ? context.obstacleSteer : isObstacleSteerStage(context.stageId))
     const sightBlocked = context.sightBlocked
     let stepProjectileCount = initialProjectileCount
     let spatialChanged = false
@@ -837,6 +951,7 @@ export class EnemySimulationRuntime {
       if (pool.type[index] < 1 || pool.type[index] > 8 && pool.type[index] < 13
         || pool.type[index] > 31 && pool.type[index] < NOVEL_TYPE_MIN
         || pool.type[index] > NOVEL_TYPE_MAX && !isProjectileZombieType(pool.type[index]) && !isNovel2ImplementedTypeCode(pool.type[index]) && !isVillageNovel2TypeCode(pool.type[index]) && pool.type[index] !== ROAD_ZOMBIE_TYPE_CODE
+          && !isMarketNovel2TypeCode(pool.type[index]) && !isMarketChaseTypeCode(pool.type[index])
           && pool.type[index] !== SANTA_GIFT_TYPE_CODE && pool.type[index] !== SANTA_SLEIGH_TYPE_CODE
         || !hasFiniteSlot(pool, index)) {
         this._despawn(pool, index, ENEMY_EVENT_ERROR, 0, null)
@@ -1049,7 +1164,7 @@ export class EnemySimulationRuntime {
           pool.lastContactZ[index] = playerZ
           this._emit(ENEMY_EVENT_CONTACT, pool, index, playerX, 0, playerZ, novel.damage, context.onContact)
         }
-      } else if (isNovel2ImplementedTypeCode(type) || isVillageNovel2TypeCode(type)) {
+      } else if (isNovel2ImplementedTypeCode(type) || isVillageNovel2TypeCode(type) || isMarketNovel2TypeCode(type)) {
         const args = this._novel2Args ??= { playerX: 0, playerZ: 0, posX: 0, posZ: 0, distance: 0, nx: 0, nz: 0, speed: 0, deltaMs: 0 }
         args.playerX = playerX; args.playerZ = playerZ; args.posX = posX; args.posZ = posZ
         args.distance = distance; args.nx = nx; args.nz = nz
@@ -1209,6 +1324,53 @@ export class EnemySimulationRuntime {
           obstacles, obstacleCount, halfX, halfZ, allowOuterBounds, tangentSign)
         nextX = this._positionScratch.x
         nextZ = this._positionScratch.z
+        if (obstacleSteer) {
+          if (pool.steerMs[index] > 0) {
+            pool.steerMs[index] = Math.max(0, pool.steerMs[index] - deltaMs)
+            if (pool.steerMs[index] === 0) pool.steerSign[index] = 0
+          }
+          const speedSq = velocityX * velocityX + velocityZ * velocityZ
+          if (this._positionScratch.blocked === 1 && moving && !preserveFacing && !scriptedMove && !trainCharge && speedSq > 1e-8) {
+            // 곧은 이동(미끄러짐 포함)이 추격 방향으로 얼마나 나아갔나(1 = 막힘 없음).
+            const progress = ((nextX - posX) * velocityX + (nextZ - posZ) * velocityZ) / (speedSq * delta)
+            const committed = pool.steerSign[index] !== 0
+            if (progress < (committed ? OBSTACLE_STEER_RELEASE_PROGRESS : OBSTACLE_STEER_TRIGGER_PROGRESS)) {
+              const speed = Math.sqrt(speedSq)
+              const blockerIndex = findEnemyObstacleIndex(posX + velocityX * delta, posZ + velocityZ * delta, radius, obstacles, obstacleCount)
+              if (blockerIndex >= 0) {
+                const steerDir = this._steerScratch
+                const paritySign = ((index + generation) & 1) === 0 ? 1 : -1
+                let side = resolveObstacleSteerDirectionInto(steerDir, posX, posZ, velocityX / speed, velocityZ / speed, playerX, playerZ, radius,
+                  obstacles[blockerIndex], obstacles, obstacleCount, halfX, halfZ, allowOuterBounds, pool.steerSign[index], paritySign)
+                const steerScratch = this._steerMoveScratch
+                let steerClear = moveEnemyWithObstacleSlideInto(steerScratch, posX, posZ, steerDir.x * speed, steerDir.z * speed, delta, radius,
+                  obstacles, obstacleCount, halfX, halfZ, allowOuterBounds, side)
+                let steerMovedX = steerScratch.x - posX
+                let steerMovedZ = steerScratch.z - posZ
+                if (steerMovedX * steerMovedX + steerMovedZ * steerMovedZ < ENEMY_STUCK_MOVE_EPSILON_SQ) {
+                  // 고른 쪽이 막혔다(맵 끝·다른 장애물) → 반대쪽으로 바꿔 한 번 더.
+                  side = -side
+                  steerDir.x = -steerDir.x
+                  steerDir.z = -steerDir.z
+                  steerClear = moveEnemyWithObstacleSlideInto(steerScratch, posX, posZ, steerDir.x * speed, steerDir.z * speed, delta, radius,
+                    obstacles, obstacleCount, halfX, halfZ, allowOuterBounds, side)
+                  steerMovedX = steerScratch.x - posX
+                  steerMovedZ = steerScratch.z - posZ
+                }
+                if (steerMovedX * steerMovedX + steerMovedZ * steerMovedZ >= ENEMY_STUCK_MOVE_EPSILON_SQ) {
+                  pool.steerSign[index] = side
+                  pool.steerMs[index] = OBSTACLE_STEER_COMMIT_MS
+                  moveClear = steerClear
+                  nextX = steerScratch.x
+                  nextZ = steerScratch.z
+                  pool.velX[index] = steerDir.x * speed
+                  pool.velZ[index] = steerDir.z * speed
+                  if (!preserveFacing) pool.yaw[index] = Math.atan2(steerDir.x, steerDir.z)
+                }
+              }
+            }
+          }
+        }
       } else {
         clampEnemyPosition(posX + velocityX * delta, posZ + velocityZ * delta, radius, halfX, halfZ, allowOuterBounds, this._positionScratch)
         nextX = this._positionScratch.x

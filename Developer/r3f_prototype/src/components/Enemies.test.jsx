@@ -415,7 +415,8 @@ describe('boss runtime spawn routes', () => {
 
     // B10(Stage 5 교감 좀비, 2026-11-08)은 확장 DATA.bosses 밖의 authored-attack 보스라 끝에 붙는다.
     // B11(Stage 7 학원 원장, 2026-11-29)은 확장 DATA.bosses 끝 행이라 B09 뒤에 온다.
-    expect(BOSS_BURST_TYPES).toEqual([...bossStages.map(([, type]) => type), 'B05','B06','B07','B08','B09','B11','B10'])
+    // B12(Stage 8 상인회장, 2026-12-05)도 확장 DATA.bosses 끝 행이라 B11 뒤에 온다.
+    expect(BOSS_BURST_TYPES).toEqual([...bossStages.map(([, type]) => type), 'B05','B06','B07','B08','B09','B11','B12','B10'])
     expect(pooledRendererSource).toContain('type>=1&&type<=8)||type===13||type===14')
     expect(enemySource).toContain('!useInstanced && <ZombieMesh')
     const previousPlayerPosition = { x: playerPos.x, z: playerPos.z }
@@ -1072,7 +1073,8 @@ describe('all zombie HP follows the cumulative 1.2x-per-stage curve', () => {
   it('applies the same cumulative Stage 1 baseline multiplier to every static zombie type', () => {
     expect(STAGE2_SAME_TYPE_HP_MULTIPLIER).toBe(1.2)
     // B11(Stage 7 보스, 2026-11-29)은 확장 보스 행(절대 HP)이라 B05~B09처럼 거른다.
-    expect(Object.keys(ENEMY_STATS).filter(id=>!/^E(?:19|2[0-9]|3[0-3])$|^B(?:0[5-9]|11)$/.test(id))).toEqual([
+    // B12(Stage 8 보스, 2026-12-05)도 같다.
+    expect(Object.keys(ENEMY_STATS).filter(id=>!/^E(?:19|2[0-9]|3[0-3])$|^B(?:0[5-9]|1[12])$/.test(id))).toEqual([
       'E01', 'E02', 'E03', 'E04', 'E05', 'E06', 'RZL', 'RZC', 'RZT', 'RZG', 'E07', 'E08', 'B01', 'B02', 'B03', 'B04',
       // Track B 신규 12종(2026-10-25). 확장 콘텐츠가 아니라 기존 곡선을 그대로 타는 잡몹이므로
       // 위 필터에서 빼지 않고 명단에 넣는다 — 아래 루프가 이 12종의 스테이지 HP 사다리까지 검증한다.
@@ -1097,13 +1099,15 @@ describe('all zombie HP follows the cumulative 1.2x-per-stage curve', () => {
       'XSG', 'XSL',
       // 2026-11-29 Stage 7 마을 좀비 E107~E112(lib/villageZombieContent.js): 절대 HP라 아래 루프에서 E105처럼 따로 다룬다.
       'E107', 'E108', 'E109', 'E110', 'E111', 'E112',
+      // 2026-12-05 Stage 8 시장 좀비 E113~E119(lib/marketZombieContent.js): 절대 HP라 아래 루프에서 마을 좀비처럼 따로 다룬다.
+      'E113', 'E114', 'E115', 'E116', 'E117', 'E118', 'E119',
     ])
     const stageMultipliers = { stage1: 1, stage2: 1.2, stage3: 1.44, stage4: 1.728, stage5: 1.2 ** 4 }
     for (const [stageId, multiplier] of Object.entries(stageMultipliers)) {
-      for (const [type, stats] of Object.entries(ENEMY_STATS).filter(([id])=>!/^E(?:19|2[0-9]|3[0-3])$|^B(?:0[5-9]|11)$/.test(id))) {
+      for (const [type, stats] of Object.entries(ENEMY_STATS).filter(([id])=>!/^E(?:19|2[0-9]|3[0-3])$|^B(?:0[5-9]|1[12])$/.test(id))) {
         const expectedHp = Math.round(stats.hp * multiplier)
         expect(sameTypeZombieHpForStage(stats.hp, stageId)).toBe(expectedHp)
-        if (type === 'E105' || type === 'E104' || type === 'E106' || type === 'XSG' || type === 'XSL' || /^E1(?:0[7-9]|1[0-2])$/.test(type)) { expect(stageHpOverride(type, stageId)).toBeUndefined(); continue }
+        if (type === 'E105' || type === 'E104' || type === 'E106' || type === 'XSG' || type === 'XSL' || /^E1(?:0[7-9]|1[0-9])$/.test(type)) { expect(stageHpOverride(type, stageId)).toBeUndefined(); continue }
         expect(stageHpOverride(type, stageId)).toEqual(stageId === 'stage1' ? undefined : { hp: expectedHp })
       }
     }

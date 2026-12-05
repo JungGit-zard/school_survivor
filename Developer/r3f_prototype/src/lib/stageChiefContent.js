@@ -12,10 +12,12 @@
 import { NOVEL2_CHIEF_IDS, NOVEL2_ROWS, NOVEL2_TYPE_CODES } from './novelZombie2Content.js'
 // Stage 7 마을 치프 E112 붕어빵 리어카(2026-11-29, lib/villageZombieContent.js). 같은 계층·같은 보상·같은 데뷔 장부.
 import { VILLAGE_CHIEF_IDS, VILLAGE_ROWS, VILLAGE_TYPE_CODES } from './villageZombieContent.js'
+// Stage 8 시장 치프 E119 떡메 장사(2026-12-05, lib/marketZombieContent.js). 같은 계층·같은 보상·같은 데뷔 장부.
+import { MARKET_CHIEF_IDS, MARKET_ROWS, MARKET_TYPE_CODES } from './marketZombieContent.js'
 
-export const CHIEF_IDS = Object.freeze([...NOVEL2_CHIEF_IDS, ...VILLAGE_CHIEF_IDS])
-const CHIEF_ROWS = Object.freeze({ ...NOVEL2_ROWS, ...VILLAGE_ROWS })
-const CHIEF_TYPE_CODES = Object.freeze({ ...NOVEL2_TYPE_CODES, ...VILLAGE_TYPE_CODES })
+export const CHIEF_IDS = Object.freeze([...NOVEL2_CHIEF_IDS, ...VILLAGE_CHIEF_IDS, ...MARKET_CHIEF_IDS])
+const CHIEF_ROWS = Object.freeze({ ...NOVEL2_ROWS, ...VILLAGE_ROWS, ...MARKET_ROWS })
+const CHIEF_TYPE_CODES = Object.freeze({ ...NOVEL2_TYPE_CODES, ...VILLAGE_TYPE_CODES, ...MARKET_TYPE_CODES })
 const CHIEF_ID_SET = new Set(CHIEF_IDS)
 const CHIEF_CODE_SET = new Set(CHIEF_IDS.map((id) => CHIEF_TYPE_CODES[id]))
 

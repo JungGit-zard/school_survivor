@@ -1,11 +1,14 @@
 // 원거리 탄·사선이 solid 프롭에 막히는 스테이지 규칙(2026-11-08, 스펙 Part B §3-4 "solid는 E04·투사체 좀비 시야를 끊는다").
-// Stage 5 교무실 전용이다. Stage 4 급식실은 balanceqa 기준선(사망 32%) 보존을 위해 일부러 넣지 않는다 —
+// Stage 5 교무실과 Stage 8 상점가(2026-12-05)다. Stage 4 급식실은 balanceqa 기준선(사망 32%) 보존을 위해 일부러 넣지 않는다 —
 // 이 술어에 stage4를 더하면 S4 난이도가 바뀐다.
+// Stage 8: 노점 줄이 로사리 조준·명중은 막는데 좀비 탄은 통과해서, 노점 뒤 보도의 E04·투사체 좀비가 일방적으로 쐈다
+// (프로브 사망의 47%가 E04 탄·26%가 투사체 좀비 탄, 스7은 탄 사망 17%). 스5와 같은 규칙을 그대로 건다:
+// E04는 사선이 막히면 쏘기 시작하지 않고, 날아가는 탄은 노점에 닿는 자리에서 사라진다(포물선 LOB는 넘어간다).
 //
 // 장애물은 getStageObjectSightObstacles가 만든 회전 OBB { x, z, halfX, halfZ, cosY, sinY }다(직접 만든 리터럴은
 // rotationY 폴백). 이 모듈은 React/Three/Rapier에 의존하지 않는 순수 기하다. 단위 u(1블록 = 4u).
 
-export const RANGED_PROP_BLOCK_STAGE_IDS = Object.freeze(['stage5'])
+export const RANGED_PROP_BLOCK_STAGE_IDS = Object.freeze(['stage5', 'stage8'])
 
 export function isRangedPropBlockStage(stageId) {
   return RANGED_PROP_BLOCK_STAGE_IDS.includes(stageId)

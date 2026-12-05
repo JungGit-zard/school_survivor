@@ -7,10 +7,10 @@ const STAGES = ['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6', 'sta
 const ASPECTS = [390 / 844, 375 / 667, 450 / 800]
 
 // Stage 7 학교 앞 마을 joined 2026-11-29 (school wall/gate past the top edge).
-const REVEAL_STAGES = ['stage6', 'stage7']
-const REVEAL_MIN = { stage6: { top: 4, bottom: 2 }, stage7: { top: 4, bottom: 1.5 } }
+const REVEAL_STAGES = ['stage6', 'stage7', 'stage8']
+const REVEAL_MIN = { stage6: { top: 4, bottom: 2 }, stage7: { top: 4, bottom: 1.5 }, stage8: { top: 4, bottom: 1.5 } } // stage8: north arch (z −18.6) and the south arch beam
 describe('Stage 6/7 camera end reveal (rendering only, constant zoom)', () => {
-  it('exists for stage6 and stage7 only: every other stage keeps the plain clamp camera (null at every position)', () => {
+  it('exists for stage6, stage7 and stage8 only: every other stage keeps the plain clamp camera (null at every position)', () => {
     expect(Object.keys(STAGE_CAMERA_END_REVEAL)).toEqual(REVEAL_STAGES)
     for (const stageId of STAGES.filter((id) => !REVEAL_STAGES.includes(id))) {
       const { halfZ } = getStageBounds(stageId)

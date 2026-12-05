@@ -448,7 +448,11 @@ export const VENDOR_PALETTE = Object.freeze({
 })
 const V = VENDOR_PALETTE
 const HIP_Y = 0.6; const NECK_Y = 1.13; const SHOULDER_Y = 1.04; const SHOULDER_X = 0.27; const LEG_X = 0.095
-export function buildVendorParts() {
+// 옷차림 바꾸기(S8 상점가 노점 주인 4명, 2026-12-05): palette = VENDOR_PALETTE 일부 덮어쓰기, hat = 'beanie'(기본, 털모자) ·
+// 'cap'(챙 모자) · 'headband'(수건 머리띠, 머리카락 보임) · 'scarf'(머릿수건), tool = 'tongs'(기본) · 'ladle'(국자) · 'spatula'(뒤집개),
+// mustache = false면 콧수염 없음. 인자 없이 부르면 S7 아저씨와 정점 하나까지 같다(뼈 배치도 같음).
+export function buildVendorParts({ palette = null, hat = 'beanie', tool = 'tongs', mustache = true } = {}) {
+  const V = palette ? { ...VENDOR_PALETTE, ...palette } : VENDOR_PALETTE
   const b = createStallBuilder()
   // 다리(바지 + 신발): 엉덩이 관절에서 매단다
   for (const [bone, x] of [[VENDOR_BONES.legL, -LEG_X], [VENDOR_BONES.legR, LEG_X]]) {
@@ -474,17 +478,35 @@ export function buildVendorParts() {
   b.end('face')
   for (const x of [-0.065, 0.065]) b.box([0.032, 0.05, 0.015], [x, NECK_Y + 0.185, 0.155], V.eye, { outline: false })
   for (const x of [-0.065, 0.065]) b.box([0.06, 0.016, 0.015], [x, NECK_Y + 0.225, 0.155], V.hair, { r: [0, 0, x > 0 ? -0.15 : 0.15], outline: false }) // 눈썹
-  b.box([0.13, 0.035, 0.03], [0, NECK_Y + 0.09, 0.16], V.mustache, { t: 0.012 })
-  b.ball(0.168, [0, NECK_Y + 0.21, 0], V.cap, { scale: [1.02, 0.82, 1.02], detail: 1 })
-  b.cyl(0.172, 0.172, 0.06, [0, NECK_Y + 0.2, 0], V.capFold, { seg: 12 })
-  b.ball(0.055, [0, NECK_Y + 0.36, 0], V.pom, { t: 0.015 })
+  if (mustache) b.box([0.13, 0.035, 0.03], [0, NECK_Y + 0.09, 0.16], V.mustache, { t: 0.012 })
+  if (hat === 'cap') {
+    b.ball(0.168, [0, NECK_Y + 0.2, 0], V.cap, { scale: [1.02, 0.7, 1.02], detail: 1 })
+    b.box([0.24, 0.025, 0.16], [0, NECK_Y + 0.21, 0.2], V.capFold, { r: [-0.12, 0, 0], t: 0.015 }) // 챙
+  } else if (hat === 'headband') {
+    b.ball(0.166, [0, NECK_Y + 0.2, -0.01], V.hair, { scale: [1.02, 0.78, 1.02], detail: 1 })
+    b.cyl(0.172, 0.172, 0.055, [0, NECK_Y + 0.24, 0], V.cap, { seg: 12 })
+    b.box([0.05, 0.1, 0.03], [0.05, NECK_Y + 0.2, -0.17], V.cap, { r: [0.3, 0, 0.4], t: 0.015 }) // 매듭
+  } else if (hat === 'scarf') {
+    b.ball(0.178, [0, NECK_Y + 0.19, -0.01], V.cap, { scale: [1.04, 0.86, 1.04], detail: 1 })
+    b.box([0.16, 0.06, 0.05], [0, NECK_Y + 0.05, 0.12], V.capFold, { t: 0.015 }) // 턱 밑 매듭
+  } else {
+    b.ball(0.168, [0, NECK_Y + 0.21, 0], V.cap, { scale: [1.02, 0.82, 1.02], detail: 1 })
+    b.cyl(0.172, 0.172, 0.06, [0, NECK_Y + 0.2, 0], V.capFold, { seg: 12 })
+    b.ball(0.055, [0, NECK_Y + 0.36, 0], V.pom, { t: 0.015 })
+  }
   // 팔(패딩 소매 + 손). 오른손 집게.
   for (const [bone, side] of [[VENDOR_BONES.armL, -1], [VENDOR_BONES.armR, 1]]) {
     b.bone(bone)
     const x = side * (SHOULDER_X + 0.02)
     b.cyl(0.075, 0.065, 0.4, [x, SHOULDER_Y - 0.2, 0.01], V.jacket, { seg: 8 })
     b.ball(0.058, [x, SHOULDER_Y - 0.44, 0.02], V.skin, { t: 0.015 })
-    if (side > 0) {
+    if (side > 0 && tool === 'ladle') {
+      b.bar([x, SHOULDER_Y - 0.44, 0.05], [x, SHOULDER_Y - 0.7, 0.12], 0.02, V.tong, { t: 0.01 })
+      b.ball(0.05, [x, SHOULDER_Y - 0.72, 0.13], V.tong, { scale: [1, 0.55, 1], t: 0.01 })
+    } else if (side > 0 && tool === 'spatula') {
+      b.bar([x, SHOULDER_Y - 0.44, 0.05], [x, SHOULDER_Y - 0.6, 0.12], 0.02, V.tong, { t: 0.01 })
+      b.box([0.1, 0.012, 0.1], [x, SHOULDER_Y - 0.62, 0.17], V.tong, { t: 0.01 })
+    } else if (side > 0) {
       b.bar([x, SHOULDER_Y - 0.44, 0.05], [x + 0.01, SHOULDER_Y - 0.62, 0.11], 0.018, V.tong, { t: 0.01 })
       b.bar([x, SHOULDER_Y - 0.44, 0.05], [x - 0.02, SHOULDER_Y - 0.62, 0.13], 0.018, V.tong, { t: 0.01 })
     }

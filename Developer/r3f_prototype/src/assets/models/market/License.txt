@@ -1,0 +1,263 @@
+market_dressing.glb - Stage 8 market street dressing (Escape! zombie school)
+
+Every model in this GLB comes from one of the 8 free asset packs below. All of them are released
+under Creative Commons Zero (CC0 1.0 Universal): http://creativecommons.org/publicdomain/zero/1.0/
+Attribution is not required; credit is given here anyway. Modifications: see PROVENANCE.json.
+
+========================================================================
+Kenney - Fantasy Town Kit  -  https://kenney.nl/assets/fantasy-town-kit
+License.txt inside the downloaded zip (verbatim):
+	
+
+	Fantasy Town Kit (2.0)
+
+	Created/distributed by Kenney (www.kenney.nl)
+	Creation date: 03-08-2025 13:56
+	
+			------------------------------
+
+	License: (Creative Commons Zero, CC0)
+	http://creativecommons.org/publicdomain/zero/1.0/
+
+	You can use this content for personal, educational, and commercial purposes.
+
+	Support by crediting 'Kenney' or 'www.kenney.nl' (this is not a requirement)
+
+			------------------------------
+
+	• Website : www.kenney.nl
+	• Donate  : www.kenney.nl/donate
+
+	• Patreon : patreon.com/kenney
+	
+	Follow on social media for updates:
+
+	• Twitter:	 twitter.com/KenneyNL
+	• BlueSky:	 kenney.bsky.social
+	• Instagram: instagram.com/kenney_nl
+
+========================================================================
+Kenney - Coaster Kit  -  https://kenney.nl/assets/coaster-kit
+License.txt inside the downloaded zip (verbatim):
+	
+
+	Coaster Kit (1.0)
+
+	Created/distributed by Kenney (www.kenney.nl)
+	Creation date: 13-11-2024 09:49
+	
+			------------------------------
+
+	License: (Creative Commons Zero, CC0)
+	http://creativecommons.org/publicdomain/zero/1.0/
+
+	You can use this content for personal, educational, and commercial purposes.
+
+	Support by crediting 'Kenney' or 'www.kenney.nl' (this is not a requirement)
+
+			------------------------------
+
+	• Website : www.kenney.nl
+	• Donate  : www.kenney.nl/donate
+
+	• Patreon : patreon.com/kenney
+	
+	Follow on social media for updates:
+
+	• Twitter:   twitter.com/KenneyNL
+	• Instagram: instagram.com/kenney_nl
+	• Mastodon:  mastodon.gamedev.place/@kenney
+
+========================================================================
+Kenney - Food Kit  -  https://kenney.nl/assets/food-kit
+License.txt inside the downloaded zip (verbatim):
+	
+
+	Food Kit (2.0)
+
+	Created/distributed by Kenney (www.kenney.nl)
+	Creation date: 26-06-2024 01:23
+	
+			------------------------------
+
+	License: (Creative Commons Zero, CC0)
+	http://creativecommons.org/publicdomain/zero/1.0/
+
+	You can use this content for personal, educational, and commercial purposes.
+
+	Support by crediting 'Kenney' or 'www.kenney.nl' (this is not a requirement)
+
+			------------------------------
+
+	• Website : www.kenney.nl
+	• Donate  : www.kenney.nl/donate
+
+	• Patreon : patreon.com/kenney
+	
+	Follow on social media for updates:
+
+	• Twitter:   twitter.com/KenneyNL
+	• Instagram: instagram.com/kenney_nl
+	• Mastodon:  mastodon.gamedev.place/@kenney
+
+========================================================================
+Kenney - Mini Shop  -  https://kenney.nl/assets/mini-shop
+License.txt inside the downloaded zip (verbatim):
+	
+
+	Mini Shop (2.1)
+
+	Created/distributed by Kenney (www.kenney.nl)
+	Creation date: 03-11-2026 11:05
+	
+			------------------------------
+
+	License: (Creative Commons Zero, CC0)
+	http://creativecommons.org/publicdomain/zero/1.0/
+
+	You can use this content for personal, educational, and commercial purposes.
+
+	Support by crediting 'Kenney' or 'www.kenney.nl' (this is not a requirement)
+
+			------------------------------
+
+	• Website : www.kenney.nl
+	• Donate  : www.kenney.nl/donate
+
+	• Patreon : patreon.com/kenney
+	
+	Follow on social media for updates:
+
+	• Twitter:	 twitter.com/KenneyNL
+	• BlueSky:	 kenney.bsky.social
+	• Instagram: instagram.com/kenney_nl
+
+========================================================================
+Kenney - Mini Arcade  -  https://kenney.nl/assets/mini-arcade
+License.txt inside the downloaded zip (verbatim):
+	
+
+	Mini Arcade (1.2)
+
+	Created/distributed by Kenney (www.kenney.nl)
+	Creation date: 22-07-2024 10:55
+	Additional credit(s): Fleur Keijsers, Guus Vermeulen
+
+			------------------------------
+
+	License: (Creative Commons Zero, CC0)
+	http://creativecommons.org/publicdomain/zero/1.0/
+
+	You can use this content for personal, educational, and commercial purposes.
+
+	Support by crediting 'Kenney' or 'www.kenney.nl' (this is not a requirement)
+
+			------------------------------
+
+	• Website : www.kenney.nl
+	• Donate  : www.kenney.nl/donate
+
+	• Patreon : patreon.com/kenney
+	
+	Follow on social media for updates:
+
+	• Twitter:   twitter.com/KenneyNL
+	• Instagram: instagram.com/kenney_nl
+	• Mastodon:  mastodon.gamedev.place/@kenney
+
+========================================================================
+Kenney - Pirate Kit  -  https://kenney.nl/assets/pirate-kit
+License.txt inside the downloaded zip (verbatim):
+	
+
+	Pirate Kit (2.1)
+
+	Created/distributed by Kenney (www.kenney.nl)
+	Creation date: 17-02-2026 13:57
+	
+			------------------------------
+
+	License: (Creative Commons Zero, CC0)
+	http://creativecommons.org/publicdomain/zero/1.0/
+
+	You can use this content for personal, educational, and commercial purposes.
+
+	Support by crediting 'Kenney' or 'www.kenney.nl' (this is not a requirement)
+
+			------------------------------
+
+	• Website : www.kenney.nl
+	• Donate  : www.kenney.nl/donate
+
+	• Patreon : patreon.com/kenney
+	
+	Follow on social media for updates:
+
+	• Twitter:	 twitter.com/KenneyNL
+	• BlueSky:	 kenney.bsky.social
+	• Instagram: instagram.com/kenney_nl
+
+========================================================================
+Kenney - Survival Kit  -  https://kenney.nl/assets/survival-kit
+License.txt inside the downloaded zip (verbatim):
+	
+
+	Survival Kit (2.0)
+
+	Created/distributed by Kenney (www.kenney.nl)
+	Creation date: 03-04-2024 14:59
+	
+			------------------------------
+
+	License: (Creative Commons Zero, CC0)
+	http://creativecommons.org/publicdomain/zero/1.0/
+
+	You can use this content for personal, educational, and commercial purposes.
+
+	Support by crediting 'Kenney' or 'www.kenney.nl' (this is not a requirement)
+
+			------------------------------
+
+	• Website : www.kenney.nl
+	• Donate  : www.kenney.nl/donate
+
+	• Patreon : patreon.com/kenney
+	
+	Follow on social media for updates:
+
+	• Twitter:   twitter.com/KenneyNL
+	• Instagram: instagram.com/kenney_nl
+	• Mastodon:  mastodon.gamedev.place/@kenney
+
+========================================================================
+Kenney - City Kit (Commercial)  -  https://kenney.nl/assets/city-kit-commercial
+License.txt inside the downloaded zip (verbatim):
+	
+
+	City Kit Commercial (2.1)
+
+	Created/distributed by Kenney (www.kenney.nl)
+	Creation date: 21-07-2025 18:16
+	
+			------------------------------
+
+	License: (Creative Commons Zero, CC0)
+	http://creativecommons.org/publicdomain/zero/1.0/
+
+	You can use this content for personal, educational, and commercial purposes.
+
+	Support by crediting 'Kenney' or 'www.kenney.nl' (this is not a requirement)
+
+			------------------------------
+
+	• Website : www.kenney.nl
+	• Donate  : www.kenney.nl/donate
+
+	• Patreon : patreon.com/kenney
+	
+	Follow on social media for updates:
+
+	• Twitter:	 twitter.com/KenneyNL
+	• BlueSky:	 kenney.bsky.social
+	• Instagram: instagram.com/kenney_nl
+

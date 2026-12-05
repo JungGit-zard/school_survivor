@@ -56,7 +56,8 @@ describe('expansion real integrations',()=>{
  it('keeps actual physical/sight blockers on every new map (4 + clear centre for 7-10, 2 goals for the stage6 schoolyard)',()=>{
   for(const stage of Object.values(EXPANSION_STAGES)){
    // 2026-11-29 stage7 학교 앞 마을: 작은 덩어리 7개(가로수 화단 2·뽑기 기계 2·벤치·미끄럼틀·파라솔 테이블), 가운데 2u 이상 비움.
-   const count=stage.id==='stage6'?2:stage.id==='stage7'?7:4
+   // 2026-12-05 stage8 새싹 상점가: 노점·시계탑·뻥튀기 기계 13개(기획 §3-5). 가운데 시계탑만 중앙에 선다(광장 랜드마크).
+   const count=stage.id==='stage6'?2:stage.id==='stage7'?7:stage.id==='stage8'?21:4
    // stage6은 퀘스트 의뢰 학생 2명(비 solid)이 배치에 더해진다(2026-11-13). solid·시야 장애물 수는 골대 2개 그대로.
    // 2026-12-05 stage7 붕어빵 노점(layout.breakables 1개): 장애물·시야 목록에는 들어가고, 로사리 콜라이더는 노점 컴포넌트가 직접 가진다(정적 콜라이더 목록 밖).
    const breakables=stage.layout?.breakables?.length??0
@@ -68,7 +69,8 @@ describe('expansion real integrations',()=>{
    const students=stage.id==='stage7'?['stage7-student-stationery-west','stage7-student-academy-east']:[]
    expect(getStageObjectPlacements(stage.id).filter(p=>p.type==='unconsciousStudent').map(p=>p.id)).toEqual(students)
    expect(getStageObjectPlacements(stage.id)).toHaveLength(count+breakables+students.length)
-   for(const p of placements)expect(Math.abs(p.position[0])-p.props.halfX).toBeGreaterThanOrEqual(2)
+   // stage8 중앙통로는 반폭 1.8u(2026-12-05, 천막 eb2 앞은 1.45u) — 그 스테이지는 1.4u 기준, 시계탑은 광장 한가운데라 뺀다.
+   for(const p of placements)if(p.id!=='exp_s8_clock_tower')expect(Math.abs(p.position[0])-p.props.halfX).toBeGreaterThanOrEqual(stage.id==='stage8'?1.4:2)
   }
  })
  it('keeps absolute new stats, normal 30-percent drops and exact boss gold/XP',()=>{

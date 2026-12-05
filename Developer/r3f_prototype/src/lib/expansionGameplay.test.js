@@ -11,14 +11,15 @@ describe('expansion live gameplay', () => {
   expect(Object.keys(EXPANSION_STAGES)).toHaveLength(5)
   expect(Object.keys(EXPANSION_ENEMIES)).toHaveLength(15)
   // 2026-11-29: B11(Stage 7 학원 원장)이 DATA.bosses 끝에 붙었다 — typeCode는 17~36 자리가 아니라 ENEMY_TYPE_NAMES 끝 121.
-  expect(Object.keys(EXPANSION_BOSSES)).toHaveLength(6)
+  // 2026-12-05: B12(Stage 8 상인회장)도 DATA.bosses 끝에 붙었다 — typeCode 129.
+  expect(Object.keys(EXPANSION_BOSSES)).toHaveLength(7)
   Object.values(EXPANSION_ENEMIES).forEach((e,i)=>{
    expect(enemyTypeToCode(e.id)).toBe(17+i)
    expect(ENEMY_RUNTIME_HP[17+i]).toBeCloseTo(e.hp)
    expect(ENEMY_RUNTIME_SPEED[17+i]).toBeCloseTo(e.speedUnitsPerSec)
    expect(getExpansionStats(e.id).hp).toBe(e.hp)
   })
-  Object.values(EXPANSION_BOSSES).forEach((b,i)=>expect(enemyTypeToCode(b.id)).toBe(b.id==='B11'?121:32+i))
+  Object.values(EXPANSION_BOSSES).forEach((b,i)=>expect(enemyTypeToCode(b.id)).toBe(b.id==='B11'?121:b.id==='B12'?129:32+i))
  })
  it('chains 5-10 by previous-stage boss proof while the release boundary hides navigation',()=>{
   const nav=(id,next)=>isStageVisible(id)&&isStageVisible(next)?next:null
@@ -75,15 +76,19 @@ describe('expansion live gameplay', () => {
   for(const boss of Object.values(EXPANSION_BOSSES)) {
    expect(boss.patterns).toHaveLength(2)
    const s=createExpansionAttackState(boss.id,boss.id,1)
-   const args={deltaMs:2500,playing:true,alive:true,gameKey:1,x:0,z:0,playerX:0,playerZ:1,hpRatio:1}
+   // 2026-12-05 stage8 새싹 상점가는 맵 가운데 (0, 0)에 시계탑 콜라이더가 있다 — 그런 보스는 자기 보스 앵커에서 쏜다.
+   const lay=EXPANSION_STAGES[boss.stageId]?.layout
+   const blocked=(lay?.obstacles??[]).some(o=>Math.abs(o.xUnits)<o.halfXUnits&&Math.abs(o.zUnits)<o.halfZUnits)
+   const [ox,,oz]=blocked?lay.bossAnchorUnits:[0,0,0]
+   const args={deltaMs:2500,playing:true,alive:true,gameKey:1,x:ox,z:oz,playerX:ox,playerZ:oz+1,hpRatio:1}
    stepExpansionAttack(s,args)
    expect(s.snapshot.patternId).toBe(boss.patterns[0].id)
    stepExpansionAttack(s,{...args,deltaMs:10000})
    stepExpansionAttack(s,{...args,deltaMs:10000})
    expect(s.snapshot.patternId).toBe(boss.patterns[1].id)
    if(s.snapshot.shape==='annulus'){
-    expect(expansionAttackContains(s.snapshot,0,0)).toBe(false)
-    expect(expansionAttackContains(s.snapshot,boss.patterns[1].rangeUnits,0)).toBe(true)
+    expect(expansionAttackContains(s.snapshot,ox,oz)).toBe(false)
+    expect(expansionAttackContains(s.snapshot,ox+boss.patterns[1].rangeUnits,oz)).toBe(true)
    }
    stepExpansionAttack(s,{...args,alive:false})
   }

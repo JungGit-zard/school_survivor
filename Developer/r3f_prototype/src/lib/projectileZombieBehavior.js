@@ -28,6 +28,7 @@ import {
 import { SHOT_KIND, SHOT_MOTION, createShotSpec } from './projectileZombieShotPool.js'
 import { BLOCKY_ZOMBIE_LAST_TYPE_CODE, blockyZombieTelegraphMs, isBlockyZombieTypeCode } from './blockyZombieRoster.js'
 import { E107_KICKBOARD, E108_TTEOKBOKKI, E109_CLERK, VILLAGE_ROAD_CENTERS_Z, VILLAGE_ROAD_HALF_WIDTH, VILLAGE_TYPE_CODES } from './villageZombieContent.js'
+import { E114_HAND_CART, E115_CHESTNUT, E116_MANNEQUIN, MARKET_TYPE_CODES } from './marketZombieContent.js'
 
 export const PZ_STATE = PROJECTILE_ZOMBIE_STATE
 export const PZ_TYPE_MIN = PROJECTILE_ZOMBIE_FIRST_TYPE_CODE
@@ -438,16 +439,42 @@ export const VILLAGE_PROJECTILE_BEHAVIORS = Object.freeze({
     volley: 'charge', chargeSpeed: E109.lungeSpeed, chargeMs: E109.lungeMs, chargeLegs: 1, chargeDamage: E109.damage, chargeHitOnce: true,
     telegraphDecal: 'line', decalSize: E109.lungeSpeed * E109.lungeMs / 1000, cooldownMs: 0, recoverMs: 500, shot: null }),
 })
+// ── Stage 8 시장 좀비(2026-12-05, typeCode 122~124) ──────────────────────────
+// 마을 종과 같은 문법의 파라미터 행. 수치 정본은 lib/marketZombieContent.js(E114_HAND_CART·E115_CHESTNUT·E116_MANNEQUIN).
+// 단계 A 자리표시: E115 군밤은 한 알만 던진다(세 알 흩뿌리기는 단계 C — 탄 모양은 배구공 lob 문법을 빌린다).
+const E114 = E114_HAND_CART
+const E115 = E115_CHESTNUT
+const E116 = E116_MANNEQUIN
+export const MARKET_PROJECTILE_BEHAVIORS = Object.freeze({
+  // E114 짐수레 짐꾼: 7u 안이면 1.0초 빨간 조준선(7u) → 고정 방향 5u/s × 1.4초 = 7u 돌진, 닿으면 1회 12. 도로 연장 없음.
+  [MARKET_TYPE_CODES.E114]: Object.freeze({ ...base, id: 'E114', name: '짐수레 짐꾼', telegraphMs: E114.telegraphMs,
+    move: 'chase', fireRange: E114.triggerDistance, minFireDist: 0.8,
+    volley: 'charge', chargeSpeed: E114.dashSpeed, chargeMs: E114.dashLength / E114.dashSpeed * 1000, chargeLegs: 1, chargeDamage: E114.damage,
+    chargeHitOnce: true,
+    telegraphDecal: 'line', decalSize: E114.dashLength, cooldownMs: E114.cooldownMs, recoverMs: 600, shot: null }),
+  // E115 군밤 장수: 예고 시작 때 로사리 자리로 군밤을 포물선으로 던진다. 착지 원 r 0.6u가 확정부터 1.0초 보이고, 맞으면 8. 웅덩이 없음.
+  [MARKET_TYPE_CODES.E115]: Object.freeze({ ...base, id: 'E115', name: '군밤 장수', telegraphMs: E115.telegraphMs,
+    prefDist: 4.0, minDist: 2.0, fireRange: E115.fireRange, target: 'player', telegraphDecal: 'ring', decalSize: E115.landingRadius,
+    cooldownMs: E115.cooldownMs, recoverMs: 500,
+    shot: shot({ kind: SHOT_KIND.VOLLEYBALL, motion: SHOT_MOTION.LOB, speed: 1, damage: E115.damagePerShot, lifeMs: 3500, hitRadius: 0,
+      p2: E115.flightMs, p3: E115.landingRadius, p4: 0, bounces: 0 }) }),
+  // E116 마네킹: 마네킹 앵커에 서 있다가(예고 없음) 3u 안이면 0.85초 빨간 선(2.4u) → 6u/s × 0.4초 덤빔(닿으면 1회 8) → 그 뒤 추격.
+  [MARKET_TYPE_CODES.E116]: Object.freeze({ ...base, id: 'E116', name: '마네킹', telegraphMs: E116.telegraphMs,
+    move: 'lurk', fireRange: E116.triggerDistance, minFireDist: 0, firstDelayMs: 0,
+    volley: 'charge', chargeSpeed: E116.lungeSpeed, chargeMs: E116.lungeMs, chargeLegs: 1, chargeDamage: E116.damage, chargeHitOnce: true,
+    telegraphDecal: 'line', decalSize: E116.lungeSpeed * E116.lungeMs / 1000, cooldownMs: 0, recoverMs: 500, shot: null }),
+})
 // 'lurk' 종이 한 번 덤빈 뒤의 attackCooldown 표식(다시는 예고하지 않는다). 유한한 값이어야 풀 유효성 검사를 지난다.
 export const PZ_LURK_SPENT_MS = 1e9
 
 function behaviorOf(typeCode) {
-  return PROJECTILE_ZOMBIE_BEHAVIORS[typeCode] ?? VILLAGE_PROJECTILE_BEHAVIORS[typeCode]
+  return PROJECTILE_ZOMBIE_BEHAVIORS[typeCode] ?? VILLAGE_PROJECTILE_BEHAVIORS[typeCode] ?? MARKET_PROJECTILE_BEHAVIORS[typeCode]
 }
 
 export function isProjectileZombieType(typeCode) {
   return (typeCode >= PZ_TYPE_MIN && typeCode <= PZ_TYPE_MAX && PROJECTILE_ZOMBIE_BEHAVIORS[typeCode] !== undefined)
     || VILLAGE_PROJECTILE_BEHAVIORS[typeCode] !== undefined
+    || MARKET_PROJECTILE_BEHAVIORS[typeCode] !== undefined
 }
 
 export function projectileZombieBehavior(typeCode) {
@@ -455,7 +482,7 @@ export function projectileZombieBehavior(typeCode) {
 }
 
 export function projectileZombieTelegraphMs(typeCode) {
-  const village = VILLAGE_PROJECTILE_BEHAVIORS[typeCode]
+  const village = VILLAGE_PROJECTILE_BEHAVIORS[typeCode] ?? MARKET_PROJECTILE_BEHAVIORS[typeCode]
   if (village) return village.telegraphMs
   if (isBlockyZombieTypeCode(typeCode)) return blockyZombieTelegraphMs(typeCode)
   const id = PROJECTILE_ZOMBIE_TYPES[projectileZombieIndex(typeCode) - 1]

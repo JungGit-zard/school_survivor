@@ -86,6 +86,7 @@ import { queueB10StampDeathMark } from './B10StampDeathMark.jsx'
 import { createB10StampImpactTracker, stepB10StampImpact } from '../lib/b10StampImpact.js'
 import { NOVEL2_ZOMBIE_STATS } from '../lib/novelZombie2Content.js'
 import { VILLAGE_ZOMBIE_STATS } from '../lib/villageZombieContent.js'
+import { MARKET_ZOMBIE_STATS } from '../lib/marketZombieContent.js'
 import { ROAD_ZOMBIE_STATS, ROAD_ZOMBIE_TYPE } from '../lib/roadZombieRoster.js'
 import { SANTA_GIFT_STATS, SANTA_GIFT_TYPE, SANTA_SLEIGH_STATS, SANTA_SLEIGH_TYPE } from '../lib/santaEvent.js'
 import { B10_SFX, STAGE5_BOSS_STATS, createB10SummonState, isAuthoredAttackBoss, isB10EnrageTransitionDone, stepB10SummonTriggers, AUTHORED_ATTACK_BOSSES } from '../lib/stage5ViceBoss.js'
@@ -558,6 +559,8 @@ export const ENEMY_STATS = {
   [SANTA_SLEIGH_TYPE]: SANTA_SLEIGH_STATS,
   // Stage 7 마을 좀비 E107~E112(2026-11-29, 절대 HP). 수치 정본 lib/villageZombieContent.js. B11 보스는 위 EXPANSION_STATS가 넣는다.
   ...VILLAGE_ZOMBIE_STATS,
+  // Stage 8 시장 좀비 E113~E119(2026-12-05, 절대 HP). 수치 정본 lib/marketZombieContent.js. B12 보스는 위 EXPANSION_STATS가 넣는다.
+  ...MARKET_ZOMBIE_STATS,
 }
 
 // 肄쒕씪?대뜑 湲곕낯 諛섑겕湲?(scale=1 湲곗?)

@@ -50,10 +50,12 @@ export const STAGE_LIGHTING_PROFILES = Object.freeze({
     { kind: 'spot', position: [5, 9, -2], target: [0, 0, -2], color: '#FFD2A8', intensity: 150, distance: 16, angle: 0.8, penumbra: 0.5 },
     { kind: 'spot', position: [2, 9, 13], target: [0, 0, 10], color: '#FF9E8C', intensity: 160, distance: 18, angle: 0.8, penumbra: 0.5 },
   ]),
+  // stage8 새싹 상점가(2026-12-05, plan §10): 스1~5 집 조명 그대로 — 중립 흰빛, 색은 등불·간판·파라솔이 낸다. 옛 「월광 유리온실」
+  // 값(민트·분홍·연두 스폿)은 lib/expansionStage8GreenhouseArchive.js 보관 대상. 확장 스테이지 런타임은 이 표를 굽지 않는다.
   stage8: freezeProfile([
-    {kind:'spot',position:[-1,7,-14],target:[0,0,-10],color:'#C2E3D9',intensity:152,distance:16,angle:.75,penumbra:.5},
-    {kind:'spot',position:[4,7,0],target:[0,0,0],color:'#F1BBD4',intensity:132,distance:14,angle:.72,penumbra:.5},
-    {kind:'spot',position:[0,7,14],target:[0,0,10],color:'#C8EAA2',intensity:148,distance:16,angle:.75,penumbra:.5},
+    { kind: 'spot', position: [0, 7, -13], target: [0, 0, -10], color: '#FFF4E0', intensity: 166, distance: 14, angle: 0.74, penumbra: 0.42 },
+    { kind: 'spot', position: [-4, 6.5, 0], target: [0, 0, 0], color: '#FFE9C7', intensity: 150, distance: 12, angle: 0.66, penumbra: 0.46 },
+    { kind: 'spot', position: [1.5, 7, 12], target: [0, 0, 9.5], color: '#F7F1E3', intensity: 160, distance: 14, angle: 0.72, penumbra: 0.42 },
   ]),
   stage9: freezeProfile([
     {kind:'spot',position:[-2,8,-14],target:[0,0,-10],color:'#F0D6A0',intensity:168,distance:16,angle:.75,penumbra:.5},

@@ -26,7 +26,9 @@ describe('Stage6 enemy data and overtime', () => {
     for (const id of ['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6']) expect(getOvertimeReinforcementStartSec(id), id).toBe(240)
     // 2026-11-29: stage7 학교 앞 마을은 기획대로 240초(스6과 같게 — 210~300초 압박 공백 제거). 초안 8~10은 300초 그대로.
     expect(getOvertimeReinforcementStartSec('stage7')).toBe(240)
-    for (const id of ['stage8', 'stage9', 'stage10']) expect(getOvertimeReinforcementStartSec(id), id).toBe(300)
+    // 2026-12-05: stage8 새싹 상점가도 240초(기획 §9-2). 초안 9~10은 300초 그대로.
+    expect(getOvertimeReinforcementStartSec('stage8')).toBe(240)
+    for (const id of ['stage9', 'stage10']) expect(getOvertimeReinforcementStartSec(id), id).toBe(300)
     expect(overtimeReinforcementCountForTick(3)).toBe(39)
     expect(shouldScheduleOvertimeReinforcement(-1, 240, 'stage6')).toEqual({ shouldSchedule: true, tick: 0 })
     expect(shouldScheduleOvertimeReinforcement(-1, 239.9, 'stage6').shouldSchedule).toBe(false)

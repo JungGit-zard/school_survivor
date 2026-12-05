@@ -6,6 +6,7 @@ import { NOVEL2_TYPE_CODES, NOVEL2_TYPE_IDS } from './novelZombie2Content.js'
 import { ROAD_ZOMBIE_TYPE, ROAD_ZOMBIE_TYPE_CODE } from './roadZombieRoster.js'
 import { SANTA_GIFT_TYPE, SANTA_GIFT_TYPE_CODE, SANTA_SLEIGH_TYPE, SANTA_SLEIGH_TYPE_CODE } from './santaEvent.js'
 import { VILLAGE_BOSS_ID, VILLAGE_BOSS_TYPE_CODE, VILLAGE_TYPE_CODES, VILLAGE_TYPE_IDS } from './villageZombieContent.js'
+import { MARKET_BOSS_ID, MARKET_BOSS_TYPE_CODE, MARKET_TYPE_CODES, MARKET_TYPE_IDS } from './marketZombieContent.js'
 import { MAX_ZOMBIE_LOOKS, pickLeastUsedLook, zombieLookCount } from './zombieLooks.js'
 import { waveRoleCode } from './waveRoleMarker.js'
 // 적 런타임의 정적 슬롯 풀. React/Three/Rapier 및 저장소에 의존하지 않는다.
@@ -75,11 +76,14 @@ export const ENEMY_TYPE_CODES = Object.freeze({
   // 115~120 = Stage 7 마을 좀비 E107~E112(2026-11-29, lib/villageZombieContent.js). 121 = B11(확장 DATA.bosses 끝 행, 학원 원장 좀비).
   ...VILLAGE_TYPE_CODES,
   [VILLAGE_BOSS_ID]: VILLAGE_BOSS_TYPE_CODE,
+  // 122~128 = Stage 8 시장 좀비 E113~E119(2026-12-05, lib/marketZombieContent.js). 129 = B12(확장 DATA.bosses 끝 행, 상인회장 좀비).
+  ...MARKET_TYPE_CODES,
+  [MARKET_BOSS_ID]: MARKET_BOSS_TYPE_CODE,
 })
 
 // 인덱스 = typeCode. 리터럴 17개(0~16) + 확장 20개(17~36) + Track B 12개(37~48) + 투사체 25개(49~74, 64 예약) + B10(75)
 // + 블록 좀비 18개(76~93) + 2차 신규 18종(94~111) + RDZ(112) + 산타 XSG(113)·XSL(114)
-// + 마을 좀비 E107~E112(115~120) + B11(121).
+// + 마을 좀비 E107~E112(115~120) + B11(121) + 시장 좀비 E113~E119(122~128) + B12(129).
 // ⚠ 순서를 바꾸면 모든 typeCode가 밀린다. 새 타입은 반드시 배열 끝에만 붙인다.
 export const NOVEL_ZOMBIE_TYPE_IDS = Object.freeze([
   'E34', 'E35', 'E36', 'E37', 'E38', 'E39', 'E40', 'E41', 'E42', 'E43', 'E44', 'E45',
@@ -105,6 +109,9 @@ export const ENEMY_TYPE_NAMES = Object.freeze([
   // 115~120 = Stage 7 마을 좀비 E107~E112, 121 = B11 학원 원장(보스 — 풀 슬롯을 쓰지 않는다). 끝에만 붙인다.
   ...VILLAGE_TYPE_IDS,
   VILLAGE_BOSS_ID,
+  // 122~128 = Stage 8 시장 좀비 E113~E119, 129 = B12 상인회장(보스 — 풀 슬롯을 쓰지 않는다). 끝에만 붙인다.
+  ...MARKET_TYPE_IDS,
+  MARKET_BOSS_ID,
 ])
 
 // 번호 자리 검사: 모든 확장 행·마을 행이 자기 typeCode 자리에 있어야 한다(어긋나면 저장·도감·시뮬레이션이 다른 종을 가리킨다).
@@ -114,6 +121,10 @@ for (const row of expansionRows) {
 if (ENEMY_TYPE_NAMES[VILLAGE_BOSS_TYPE_CODE] !== VILLAGE_BOSS_ID) throw new Error('enemyEntityPool: B11 typeCode mismatch')
 for (const id of VILLAGE_TYPE_IDS) {
   if (ENEMY_TYPE_NAMES[VILLAGE_TYPE_CODES[id]] !== id) throw new Error(`enemyEntityPool: ${id} typeCode mismatch`)
+}
+if (ENEMY_TYPE_NAMES[MARKET_BOSS_TYPE_CODE] !== MARKET_BOSS_ID) throw new Error('enemyEntityPool: B12 typeCode mismatch')
+for (const id of MARKET_TYPE_IDS) {
+  if (ENEMY_TYPE_NAMES[MARKET_TYPE_CODES[id]] !== id) throw new Error(`enemyEntityPool: ${id} typeCode mismatch`)
 }
 
 const MAX_GENERATION = MAX_ENEMY_GENERATION
@@ -246,6 +257,10 @@ export class EnemyEntityPool {
     this.stuckMs = new Float32Array(MAX_ENEMIES)
     this.detourMs = new Float32Array(MAX_ENEMIES)
     this.detourSign = new Int8Array(MAX_ENEMIES)
+    // 장애물 가장자리 돌기(layout.obstacleSteer 스테이지 전용, enemySimulation steerAroundObstacle).
+    // steerSign = 고른 쪽(추격 방향 기준 왼쪽 -1 / 오른쪽 +1, 0 = 미정), steerMs = 그 쪽을 유지하는 남은 시간.
+    this.steerSign = new Int8Array(MAX_ENEMIES)
+    this.steerMs = new Float32Array(MAX_ENEMIES)
     this.lastSafeX = new Float32Array(MAX_ENEMIES)
     this.lastSafeZ = new Float32Array(MAX_ENEMIES)
     // 스폰 기준 행동권. E08 코인 몬스터처럼 자기 영역을 도는 반응형 적이 쓴다.
@@ -442,6 +457,8 @@ export class EnemyEntityPool {
     this.stuckMs[index] = 0
     this.detourMs[index] = 0
     this.detourSign[index] = 0
+    this.steerSign[index] = 0
+    this.steerMs[index] = 0
     this.lastSafeX[index] = x
     this.lastSafeZ[index] = z
     this.homeX[index] = homeX
@@ -580,6 +597,8 @@ export class EnemyEntityPool {
     this.stuckMs[index] = 0
     this.detourMs[index] = 0
     this.detourSign[index] = 0
+    this.steerSign[index] = 0
+    this.steerMs[index] = 0
     this.lastSafeX[index] = 0
     this.lastSafeZ[index] = 0
     this.homeX[index] = 0

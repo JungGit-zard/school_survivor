@@ -66,7 +66,9 @@ describe('ENEMY_STATS ↔ ENEMY_RUNTIME_* 수치 패리티', () => {
     // 2026-11-22: 112 = RDZ 도로 좀비(E01 수치 복사) → 길이 113.
     // 2026-11-24: 113 = XSG 산타 좀비, 114 = XSL 썰매 산타(lib/santaEvent.js) → 길이 115.
     // 2026-11-29: 115~120 = Stage 7 마을 좀비 E107~E112(lib/villageZombieContent.js) → 길이 121. 121 = B11 보스는 풀 밖(표 밖).
-    expect(ENEMY_RUNTIME_HP.length).toBe(121)
+    // 2026-12-05: 122~128 = Stage 8 시장 좀비 E113~E119(lib/marketZombieContent.js) → 길이 129. 121(B11)·129(B12) 보스는 풀 밖 — 121은 0.
+    expect(ENEMY_RUNTIME_HP.length).toBe(129)
+    expect(ENEMY_RUNTIME_HP[121]).toBe(0)
     expect(ENEMY_RUNTIME_HP[75]).toBe(0)
     expect(ENEMY_RUNTIME_HP[64]).toBe(0)
     expect(ENEMY_RUNTIME_SPEED[64]).toBe(0)

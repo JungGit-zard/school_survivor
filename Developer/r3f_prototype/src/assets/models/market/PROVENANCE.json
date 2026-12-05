@@ -1,0 +1,730 @@
+{
+  "asset": "Stage 8 market street (새싹 상점가) free-pack dressing - edge goods tables and shop displays, food on the decorative stall shelves, market stalls / booths / hand cart / lanterns / parasol table past the north arch, low goods stands past the south edge",
+  "created": "2026-12-05",
+  "packs": [
+    {
+      "id": "kenney-fantasy-town-kit",
+      "pack": "Fantasy Town Kit",
+      "author": "Kenney (www.kenney.nl)",
+      "url": "https://kenney.nl/assets/fantasy-town-kit",
+      "license": {
+        "id": "CC0-1.0",
+        "url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "statement": "License.txt in zip"
+      },
+      "downloaded": "2026-11-17",
+      "zip": {
+        "file": "fantasy-town-kit.zip",
+        "bytes": 3854691,
+        "sha256": "1a7530c09f4d2fa2cdee259876f089334f8b1f27fa86a0c4f54ef86cdd8676ef"
+      },
+      "licenseSnapshot": "F:/ezs-work/assets_cc0/environment/kenney-fantasy-town-kit/LICENSE_SNAPSHOT.md"
+    },
+    {
+      "id": "kenney-coaster-kit",
+      "pack": "Coaster Kit",
+      "author": "Kenney (www.kenney.nl)",
+      "url": "https://kenney.nl/assets/coaster-kit",
+      "license": {
+        "id": "CC0-1.0",
+        "url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "statement": "License.txt in zip"
+      },
+      "downloaded": "2026-11-17",
+      "zip": {
+        "file": "coaster-kit.zip",
+        "bytes": 6697401,
+        "sha256": "7723d02e3ea822371e12e14722e72d572fdb0384c1379c1469e0598a371f5c7a"
+      },
+      "licenseSnapshot": "F:/ezs-work/assets_cc0/environment/kenney-coaster-kit/LICENSE_SNAPSHOT.md"
+    },
+    {
+      "id": "kenney-food-kit",
+      "pack": "Food Kit",
+      "author": "Kenney (www.kenney.nl)",
+      "url": "https://kenney.nl/assets/food-kit",
+      "license": {
+        "id": "CC0-1.0",
+        "url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "statement": "License.txt in zip"
+      },
+      "downloaded": "2026-12-02",
+      "zip": {
+        "file": "food-kit.zip",
+        "bytes": 4606270,
+        "sha256": "cdad90853682499b94c9fda2f87678b24bfd8f3264e0ed323f6b6a27fd7c6f6f"
+      },
+      "licenseSnapshot": "F:/ezs-work/assets_cc0/environment/kenney-food-kit/LICENSE_SNAPSHOT.md"
+    },
+    {
+      "id": "kenney-mini-shop",
+      "pack": "Mini Shop",
+      "author": "Kenney (www.kenney.nl)",
+      "url": "https://kenney.nl/assets/mini-shop",
+      "license": {
+        "id": "CC0-1.0",
+        "url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "statement": "License.txt in zip"
+      },
+      "downloaded": "2026-11-15",
+      "zip": {
+        "file": "mini-shop.zip",
+        "bytes": 3677965,
+        "sha256": "51f1fafb0f5efdc7aec3af57138665a12aee5610d47bf4108cd8d4bd044a57a2"
+      },
+      "licenseSnapshot": "F:/ezs-work/assets_cc0/characters/kenney-mini-shop/LICENSE_SNAPSHOT.md"
+    },
+    {
+      "id": "kenney-mini-arcade",
+      "pack": "Mini Arcade",
+      "author": "Kenney (www.kenney.nl)",
+      "url": "https://kenney.nl/assets/mini-arcade",
+      "license": {
+        "id": "CC0-1.0",
+        "url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "statement": "License.txt in zip"
+      },
+      "downloaded": "2026-11-15",
+      "zip": {
+        "file": "mini-arcade.zip",
+        "bytes": 1317439,
+        "sha256": "2acfe5cb44d392e834f77cf5488528c7cd45427cdf5fb941ce99856276158c19"
+      },
+      "licenseSnapshot": "F:/ezs-work/assets_cc0/characters/kenney-mini-arcade/LICENSE_SNAPSHOT.md"
+    },
+    {
+      "id": "kenney-pirate-kit",
+      "pack": "Pirate Kit",
+      "author": "Kenney (www.kenney.nl)",
+      "url": "https://kenney.nl/assets/pirate-kit",
+      "license": {
+        "id": "CC0-1.0",
+        "url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "statement": "License.txt in zip"
+      },
+      "downloaded": "2026-12-02",
+      "zip": {
+        "file": "pirate-kit.zip",
+        "bytes": 3154665,
+        "sha256": "667ed2caf92954ddb98f7b7cede831fe99ab75063c26b25e23d32715bee9c943"
+      },
+      "licenseSnapshot": "F:/ezs-work/assets_cc0/environment/kenney-pirate-kit/LICENSE_SNAPSHOT.md"
+    },
+    {
+      "id": "kenney-survival-kit",
+      "pack": "Survival Kit",
+      "author": "Kenney (www.kenney.nl)",
+      "url": "https://kenney.nl/assets/survival-kit",
+      "license": {
+        "id": "CC0-1.0",
+        "url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "statement": "License.txt in zip"
+      },
+      "downloaded": "2026-11-17",
+      "zip": {
+        "file": "survival-kit.zip",
+        "bytes": 1948174,
+        "sha256": "c3586341b5932c87eb43d75d915434f47daed168b17ed36a03e8ca9977c7443e"
+      },
+      "licenseSnapshot": "F:/ezs-work/assets_cc0/environment/kenney-survival-kit/LICENSE_SNAPSHOT.md"
+    },
+    {
+      "id": "kenney-city-kit-commercial",
+      "pack": "City Kit (Commercial)",
+      "author": "Kenney (www.kenney.nl)",
+      "url": "https://kenney.nl/assets/city-kit-commercial",
+      "license": {
+        "id": "CC0-1.0",
+        "url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "statement": "License.txt in zip"
+      },
+      "downloaded": "2026-11-17",
+      "zip": {
+        "file": "city-kit-commercial.zip",
+        "bytes": 4096974,
+        "sha256": "f8b09b081c2bb88bcc126e2dec1cb40fd0dad7e7e591b6c26aaefe96fb35276b"
+      },
+      "licenseSnapshot": "F:/ezs-work/assets_cc0/environment/kenney-city-kit-commercial/LICENSE_SNAPSHOT.md"
+    }
+  ],
+  "license": {
+    "id": "CC0-1.0",
+    "url": "http://creativecommons.org/publicdomain/zero/1.0/",
+    "attribution": "not required; credits in License.txt",
+    "file": "License.txt (pack License.txt texts verbatim)"
+  },
+  "nodes": [
+    {
+      "node": "goods_table",
+      "pack": "kenney-fantasy-town-kit",
+      "member": "Models/GLB format/stall.glb",
+      "memberSha256": "f0a636fccb7d57c38f5acd58881c468f4872f1bcda1e9fd9b1118e76110565a1",
+      "triangles": 106,
+      "size": [
+        0.65,
+        0.3655,
+        1
+      ]
+    },
+    {
+      "node": "stall_red",
+      "pack": "kenney-fantasy-town-kit",
+      "member": "Models/GLB format/stall-red.glb",
+      "memberSha256": "aa20a630f417032c46aaefbc779fd2b3355b451bf05d31acc36fd664146866b1",
+      "triangles": 270,
+      "size": [
+        1,
+        1.237,
+        1
+      ]
+    },
+    {
+      "node": "stall_green",
+      "pack": "kenney-fantasy-town-kit",
+      "member": "Models/GLB format/stall-green.glb",
+      "memberSha256": "2da2f7b31cde5d943d7c08c457bbb39797ef0a607921fde0b8455f338ce40205",
+      "triangles": 322,
+      "size": [
+        1,
+        1.237,
+        1
+      ]
+    },
+    {
+      "node": "hand_cart",
+      "pack": "kenney-fantasy-town-kit",
+      "member": "Models/GLB format/cart.glb",
+      "memberSha256": "63503cd0a7398310e01aabc8e3663f711a7517394d23d179d0695157fee99d40",
+      "triangles": 396,
+      "sourceTriangles": 608,
+      "simplify": {
+        "ratio": 0.35,
+        "error": 0.1
+      },
+      "size": [
+        0.893,
+        0.5355,
+        1.34
+      ]
+    },
+    {
+      "node": "pole_lantern",
+      "pack": "kenney-fantasy-town-kit",
+      "member": "Models/GLB format/lantern.glb",
+      "memberSha256": "f270637e3083d6e84a30626ee05df2b09597a642985a7f5c3e4ab5bb1c7a8d55",
+      "triangles": 158,
+      "size": [
+        0.2164,
+        1.556,
+        0.2243
+      ]
+    },
+    {
+      "node": "booth_snack",
+      "pack": "kenney-coaster-kit",
+      "member": "Models/GLB format/stall-food.glb",
+      "memberSha256": "c2598eaec07802394740e77b1248066522caf678e8306cf7ab7c53e7b22e4e43",
+      "triangles": 380,
+      "size": [
+        1.0421,
+        1.5447,
+        1.2
+      ]
+    },
+    {
+      "node": "booth_drinks",
+      "pack": "kenney-coaster-kit",
+      "member": "Models/GLB format/stall-drinks.glb",
+      "memberSha256": "8027c20449276162a78ae0288130b5cae113009f7fddcd45712b90b6fb3f769c",
+      "triangles": 274,
+      "size": [
+        1,
+        1.8802,
+        1.2
+      ]
+    },
+    {
+      "node": "flower_bed",
+      "pack": "kenney-coaster-kit",
+      "member": "Models/GLB format/flowers.glb",
+      "memberSha256": "55b401daea0065be2be7ab85b8a80344991107e6681792dca34e685c49496306",
+      "triangles": 132,
+      "sourceTriangles": 264,
+      "simplify": {
+        "ratio": 0.5,
+        "error": 0.08
+      },
+      "size": [
+        0.7728,
+        0.137,
+        0.7857
+      ]
+    },
+    {
+      "node": "parasol_table",
+      "pack": "kenney-city-kit-commercial",
+      "member": "Models/GLB format/detail-parasol-a.glb",
+      "memberSha256": "70e636bea8dc67c3bfd19b163333e824356118458c8c401017322ec43c10a7f7",
+      "triangles": 96,
+      "size": [
+        0.3464,
+        0.45,
+        0.4
+      ]
+    },
+    {
+      "node": "produce_crate",
+      "pack": "kenney-pirate-kit",
+      "member": "Models/GLB format/crate.glb",
+      "memberSha256": "b525674e07c8b83667512a8dd93be0d7684358347d0e64d2bb16b156ac382ed1",
+      "triangles": 76,
+      "size": [
+        1.078,
+        0.77,
+        1.309
+      ]
+    },
+    {
+      "node": "bottle_crate",
+      "pack": "kenney-pirate-kit",
+      "member": "Models/GLB format/crate-bottles.glb",
+      "memberSha256": "8412a3d3dc00a81ac61f0975682ef9f08288bee5c5eb783b09dbc1144e655302",
+      "triangles": 348,
+      "sourceTriangles": 572,
+      "simplify": {
+        "ratio": 0.5,
+        "error": 0.05
+      },
+      "size": [
+        1.078,
+        1.0569,
+        1.309
+      ]
+    },
+    {
+      "node": "barrel",
+      "pack": "kenney-pirate-kit",
+      "member": "Models/GLB format/barrel.glb",
+      "memberSha256": "7616dedf7c1023afa6ecd3c52a4609460aae0e582dee14e60ec5e47c1174793b",
+      "triangles": 148,
+      "size": [
+        1.3361,
+        1.2291,
+        1.3361
+      ]
+    },
+    {
+      "node": "bread_display",
+      "pack": "kenney-mini-shop",
+      "member": "Models/GLB format/display-bread.glb",
+      "memberSha256": "2583bbd02a8f6121faacecddb7ac503552bdfe115fc2defa2f2fc7a27a7e4438",
+      "triangles": 277,
+      "sourceTriangles": 462,
+      "simplify": {
+        "ratio": 0.6,
+        "error": 0.05
+      },
+      "size": [
+        0.7,
+        0.5,
+        0.6
+      ]
+    },
+    {
+      "node": "fruit_display",
+      "pack": "kenney-mini-shop",
+      "member": "Models/GLB format/display-fruit.glb",
+      "memberSha256": "59d0c1451ced220614526ee6a994d44c0cadfb057a1d0738f50fdd05affb8581",
+      "triangles": 390,
+      "sourceTriangles": 650,
+      "simplify": {
+        "ratio": 0.6,
+        "error": 0.05
+      },
+      "size": [
+        0.6,
+        0.516,
+        0.6
+      ]
+    },
+    {
+      "node": "accessory_stand",
+      "pack": "kenney-mini-shop",
+      "member": "Models/GLB format/display-small.glb",
+      "memberSha256": "b0eeff48a8282c76506b2a42a6e1123097a46027faa63d2fe0aa5b7b7b05e65b",
+      "triangles": 278,
+      "size": [
+        0.3911,
+        0.8326,
+        0.2834
+      ]
+    },
+    {
+      "node": "clothes_table",
+      "pack": "kenney-mini-shop",
+      "member": "Models/GLB format/clothing-table.glb",
+      "memberSha256": "4beca813406c885e025bce8eaaa83b50cf04e347f67111b5586bbb4a8a396652",
+      "triangles": 223,
+      "sourceTriangles": 373,
+      "simplify": {
+        "ratio": 0.6,
+        "error": 0.05
+      },
+      "size": [
+        0.88,
+        0.595,
+        0.58
+      ]
+    },
+    {
+      "node": "ice_freezer",
+      "pack": "kenney-mini-shop",
+      "member": "Models/GLB format/freezer.glb",
+      "memberSha256": "861963aa6a4a862272c0289ebc5e7376c983e4c1617ecb364b2a9a77971aedcc",
+      "triangles": 172,
+      "size": [
+        0.8,
+        0.3375,
+        0.6
+      ]
+    },
+    {
+      "node": "claw_machine",
+      "pack": "kenney-mini-arcade",
+      "member": "Models/GLB format/claw-machine.glb",
+      "memberSha256": "7639b404b51c8f6bcc6656fc3204da8ea668173eb5dea60c04f57a63ffa455a0",
+      "triangles": 326,
+      "sourceTriangles": 730,
+      "simplify": {
+        "ratio": 0.45,
+        "error": 0.08
+      },
+      "size": [
+        0.6237,
+        0.9354,
+        0.6932
+      ],
+      "recolour": {
+        "glass": "#BFE3F2"
+      }
+    },
+    {
+      "node": "bucket",
+      "pack": "kenney-survival-kit",
+      "member": "Models/GLB format/bucket.glb",
+      "memberSha256": "ff173908480929067cd634d5edfedba038428f1503db487521492975fa5c8274",
+      "triangles": 68,
+      "size": [
+        0.1441,
+        0.1921,
+        0.1441
+      ]
+    },
+    {
+      "node": "shovel",
+      "pack": "kenney-survival-kit",
+      "member": "Models/GLB format/tool-shovel.glb",
+      "memberSha256": "20abb2420f0215c59694287207b7a6324114552b9f59846ab2a2673e3a7c1147",
+      "triangles": 124,
+      "size": [
+        0.0709,
+        0.29,
+        0.0309
+      ]
+    },
+    {
+      "node": "hoe",
+      "pack": "kenney-survival-kit",
+      "member": "Models/GLB format/tool-hoe.glb",
+      "memberSha256": "5286bd677d5cf5266ac1a8f06ef034e1d30d442c4387bfc1b7e0dea6bcb34686",
+      "triangles": 58,
+      "size": [
+        0.0848,
+        0.24,
+        0.0709
+      ]
+    },
+    {
+      "node": "snack_pot",
+      "pack": "kenney-food-kit",
+      "member": "Models/GLB format/pot.glb",
+      "memberSha256": "ba84c5ebd769849b7cb0365adf1f6044680e024ba29e0bc1bec93d54100f72b3",
+      "triangles": 228,
+      "size": [
+        0.6574,
+        0.3608,
+        0.8221
+      ]
+    },
+    {
+      "node": "hot_dog",
+      "pack": "kenney-food-kit",
+      "member": "Models/GLB format/hot-dog.glb",
+      "memberSha256": "9248794c75184c195d495d93281a756e850a0f299e9734ac2bd88aa900d720d6",
+      "triangles": 162,
+      "sourceTriangles": 272,
+      "simplify": {
+        "ratio": 0.6,
+        "error": 0.05
+      },
+      "size": [
+        0.5859,
+        0.1525,
+        0.2026
+      ]
+    },
+    {
+      "node": "corn_dog",
+      "pack": "kenney-food-kit",
+      "member": "Models/GLB format/corn-dog.glb",
+      "memberSha256": "c7d58988b08d120385eb3a3d322e05e014aa1229729a7c3fed76b3784548df35",
+      "triangles": 64,
+      "size": [
+        0.6044,
+        0.094,
+        0.1085
+      ]
+    },
+    {
+      "node": "skewer",
+      "pack": "kenney-food-kit",
+      "member": "Models/GLB format/skewer.glb",
+      "memberSha256": "48427061cfbd066fa21d1dffc8a0fda0110062a1a43c816d4049adc0e17abed7",
+      "triangles": 116,
+      "size": [
+        0.5967,
+        0.094,
+        0.1085
+      ]
+    },
+    {
+      "node": "skewer_veg",
+      "pack": "kenney-food-kit",
+      "member": "Models/GLB format/skewer-vegetables.glb",
+      "memberSha256": "943cddcbddca0446f202b0331626d8b46b6126444dcb26d138ef13288b0c3905",
+      "triangles": 156,
+      "size": [
+        0.5967,
+        0.1077,
+        0.1085
+      ]
+    },
+    {
+      "node": "loaf_round",
+      "pack": "kenney-food-kit",
+      "member": "Models/GLB format/loaf-round.glb",
+      "memberSha256": "1c77ddba72374a869f165da16217a8e965a82dec61d911396002e1a61a2fe90e",
+      "triangles": 116,
+      "size": [
+        0.7717,
+        0.2932,
+        0.5145
+      ]
+    },
+    {
+      "node": "croissant",
+      "pack": "kenney-food-kit",
+      "member": "Models/GLB format/croissant.glb",
+      "memberSha256": "f2f8ee64d7850b262a6af2492cd042fa8eb6506cde49d439360ad1a3df48fe9e",
+      "triangles": 162,
+      "size": [
+        0.3461,
+        0.1936,
+        0.4777
+      ]
+    },
+    {
+      "node": "cupcake",
+      "pack": "kenney-food-kit",
+      "member": "Models/GLB format/cupcake.glb",
+      "memberSha256": "84b2681793445607b846023f0314abe74f70a65ee51c999df4322348934fb2ce",
+      "triangles": 204,
+      "size": [
+        0.3552,
+        0.4238,
+        0.3076
+      ]
+    },
+    {
+      "node": "pineapple",
+      "pack": "kenney-food-kit",
+      "member": "Models/GLB format/pineapple.glb",
+      "memberSha256": "dfa3b656350273eeddb92fd6a8bf6b90b3bae63b3285880eb66c8835e9c86b91",
+      "triangles": 196,
+      "size": [
+        0.2412,
+        0.4716,
+        0.2448
+      ]
+    },
+    {
+      "node": "banana",
+      "pack": "kenney-food-kit",
+      "member": "Models/GLB format/banana.glb",
+      "memberSha256": "67c90aa8bef35b8886d6b67c0c4c3249556e28176c893d451b95cd83a156908c",
+      "triangles": 104,
+      "size": [
+        0.1376,
+        0.1958,
+        0.6299
+      ]
+    },
+    {
+      "node": "cabbage",
+      "pack": "kenney-food-kit",
+      "member": "Models/GLB format/cabbage.glb",
+      "memberSha256": "6ec1db20d0d1900ed72ff66cb836fe0b0b6bcf63387fb0ff1c15ff80b7647a5c",
+      "triangles": 140,
+      "size": [
+        0.3795,
+        0.3074,
+        0.4036
+      ]
+    },
+    {
+      "node": "pumpkin",
+      "pack": "kenney-food-kit",
+      "member": "Models/GLB format/pumpkin.glb",
+      "memberSha256": "57f1667bfd266afd5eb650e81a7d207078f5d76cbd1a17351bf7503794f69592",
+      "triangles": 188,
+      "size": [
+        0.4189,
+        0.2291,
+        0.4189
+      ]
+    },
+    {
+      "node": "grain_sack",
+      "pack": "kenney-food-kit",
+      "member": "Models/GLB format/bag.glb",
+      "memberSha256": "17803bb1e467d5cfd5ca9479a206870e60d160548c884b07ea294f1265334a06",
+      "triangles": 46,
+      "size": [
+        0.2201,
+        0.5998,
+        0.4118
+      ]
+    },
+    {
+      "node": "oil_bottle",
+      "pack": "kenney-food-kit",
+      "member": "Models/GLB format/bottle-oil.glb",
+      "memberSha256": "a87a7a6146be0996b17aca3ccd011cfe0d045593db03f89829f88b6228b49d57",
+      "triangles": 96,
+      "size": [
+        0.14,
+        0.6218,
+        0.14
+      ]
+    },
+    {
+      "node": "maki_salmon",
+      "pack": "kenney-food-kit",
+      "member": "Models/GLB format/maki-salmon.glb",
+      "memberSha256": "aaf9e30eada4b6daa483c29ed6db0060b9e05c891a63d8a62671b66bb16535a5",
+      "triangles": 56,
+      "size": [
+        0.12,
+        0.07,
+        0.1039
+      ]
+    },
+    {
+      "node": "maki_veg",
+      "pack": "kenney-food-kit",
+      "member": "Models/GLB format/maki-vegetable.glb",
+      "memberSha256": "1594d0e3d2502dadf4a1e4a318aadb89f697ebd988f97bf7101451e97e5fec2c",
+      "triangles": 56,
+      "size": [
+        0.12,
+        0.07,
+        0.1039
+      ]
+    },
+    {
+      "node": "sushi_egg",
+      "pack": "kenney-food-kit",
+      "member": "Models/GLB format/sushi-egg.glb",
+      "memberSha256": "aa0a51a5e5b826e6712f256eabaf391f6c4f59db7c321567373be0fc3cc6a478",
+      "triangles": 78,
+      "size": [
+        0.1179,
+        0.0792,
+        0.1743
+      ]
+    },
+    {
+      "node": "rice_ball",
+      "pack": "kenney-food-kit",
+      "member": "Models/GLB format/rice-ball.glb",
+      "memberSha256": "1c68253d36c0705da38a63226521be1f949bd9ce4b7ff8f8529878cd0aae6e08",
+      "triangles": 104,
+      "size": [
+        0.0812,
+        0.1309,
+        0.1152
+      ]
+    },
+    {
+      "node": "lollipop",
+      "pack": "kenney-food-kit",
+      "member": "Models/GLB format/lollypop.glb",
+      "memberSha256": "b7bc189eca2aedcfe24445de9ec01a2fd4812caafcbe2f718b6b7f10e031a1a3",
+      "triangles": 108,
+      "size": [
+        0.0385,
+        0.3798,
+        0.1875
+      ]
+    },
+    {
+      "node": "ice_cream",
+      "pack": "kenney-food-kit",
+      "member": "Models/GLB format/ice-cream.glb",
+      "memberSha256": "6258b20c40102ec4e86679e39a0618e1a025f302bf7bc8fdc618ebdd520cf83e",
+      "triangles": 80,
+      "size": [
+        0.2352,
+        0.4632,
+        0.2716
+      ]
+    },
+    {
+      "node": "popsicle",
+      "pack": "kenney-food-kit",
+      "member": "Models/GLB format/popsicle.glb",
+      "memberSha256": "c599de8f09da9251563c660d5d2e41719e1654ea662b2a33f0da98d9501d6dff",
+      "triangles": 78,
+      "size": [
+        0.075,
+        0.49,
+        0.18
+      ]
+    }
+  ],
+  "modifications": [
+    "Only the 42 models listed under nodes are included (one root node each, named by our key).",
+    "Each model: all mesh nodes flattened (world matrix baked), centred on x/z, standing on y = 0, all primitives merged into one primitive.",
+    "Textures dropped: each Kenney colormap was sampled (bilinear) at every vertex UV and stored as linear vertex colours (COLOR_0); UVs dropped. The colormaps are plain colour swatches (no lettering, no logos).",
+    "Material-colour parts recoloured from a fixed table (RECOLOUR in the build script): Mini Arcade claw-machine \"glass\" -> #BFE3F2 (opaque pale blue).",
+    "Simplified with meshoptimizer (weld, then simplify toward the index ratio within the relative error): hand_cart 608 -> 396 tris (ratio 0.35, error 0.1), flower_bed 264 -> 132 tris (ratio 0.5, error 0.08), bottle_crate 572 -> 348 tris (ratio 0.5, error 0.05), bread_display 462 -> 277 tris (ratio 0.6, error 0.05), fruit_display 650 -> 390 tris (ratio 0.6, error 0.05), clothes_table 373 -> 223 tris (ratio 0.6, error 0.05), claw_machine 730 -> 326 tris (ratio 0.45, error 0.08), hot_dog 272 -> 162 tris (ratio 0.6, error 0.05).",
+    "One shared untextured material; @gltf-transform dedup + weld + prune + meshopt (EXT_meshopt_compression + KHR_mesh_quantization, position 12 bit, normal 8 bit, colour 8 bit)."
+  ],
+  "output": {
+    "file": "market_dressing.glb",
+    "bytes": 149568,
+    "sha256": "285e15c76f7515b1b8795527ec5124443fe9cd05798a347410cdbca652b51c25",
+    "nodes": 42,
+    "triangles": 7160,
+    "textures": 0,
+    "toolchain": {
+      "gltfTransform": "4.5.1",
+      "functions": "4.5.1",
+      "meshoptimizer": "1.2.0",
+      "sharp": "0.35.5",
+      "node": "v24.15.0"
+    },
+    "script": "scripts/build_market_dressing.mjs (--packs F:/ezs-work/assets_cc0)"
+  },
+  "runtime": "src/components/expansion/marketDressing.js (layout + merge into region chunks via schoolyardDressing.js buildDressingChunks, vertex-colour toon + inverted-hull outline shared with the hand-built props)"
+}

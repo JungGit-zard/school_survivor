@@ -8,6 +8,7 @@ import { createSchoolyardProps, animateSchoolyardProps, disposeSchoolyardProps, 
 import { getSchoolyardDressingLayout, schoolyardDressingFootprint, disposeSchoolyardDressing } from './schoolyardDressing.js'
 import { createSchoolyardGround, disposeSchoolyardGround } from './schoolyardGround.js'
 import { createVillageEnvironment } from './villageEnvironment.js'
+import { createMarketEnvironment } from './marketEnvironment.js'
 
 // Static scenery is geometry/material batched. It is decoration, not a second
 // collider registry: every raised prop footprint is outside the playable bounds.
@@ -17,6 +18,8 @@ export function createExpansionEnvironment(stageId,{halfX=7.5,halfZ=19.2}={}) {
  if(art.theme==='schoolyard')return createSchoolyardEnvironment(stageId,art,{halfX,halfZ})
  // Stage 7 학교 앞 마을(2026-11-29): 구역별 모듈(villageGround/Props/Signs/Dressing.js) — villageEnvironment.js.
  if(art.theme==='village')return createVillageEnvironment(stageId,art,{halfX,halfZ})
+ // Stage 8 새싹 상점가(2026-12-05): 구역별 모듈(marketGround/Props/StallModel/Signs/Dressing.js) — marketEnvironment.js.
+ if(art.theme==='market')return createMarketEnvironment(stageId,art,{halfX,halfZ})
  const root=new THREE.Group();root.name=`${stageId}-${art.theme}-environment`
  const records=[],bounds=[]
  const add=(name,shape,size,p,color=art.coat,r=[0,0,0],emissive=.06)=>records.push({name,shape,size,p,color,r,emissive})
@@ -400,6 +403,7 @@ export function animateExpansionEnvironment(root,time=0,reducedMotion=false,{gat
    stepSchoolyardGate(root,gateOpen,Number.isFinite(last)?t-last:0,reducedMotion)
  }
  if(root.userData.schoolyardProps)animateSchoolyardProps(root.userData.schoolyardProps,t,reducedMotion)
+ root.userData.animateBoard?.(t,reducedMotion)
  const spectacle=root.userData.spectacle;spectacle.visible=!reducedMotion
  if(reducedMotion)return
  for(const node of spectacle.children) {

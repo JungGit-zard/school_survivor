@@ -21,7 +21,8 @@ export default function ExpansionStageEnvironment({stageId,staticPose=false}) {
    // Stage 7 마을도 같은 CC0 GLB를 쓴다(villageDressing.js): root.userData.attachDressing이 있으면 그쪽 배치로 붙인다.
    if(!root?.userData.schoolyardDressingSlot&&!root?.userData.attachDressing)return undefined
    let live=true
-   loadSchoolyardDressingScene().then(scene=>{
+   // Stage 8 상점가는 자기 CC0 GLB(marketDressing.js)를 쓴다: root.userData.loadDressingScene이 있으면 그것으로 읽는다.
+   ;(root.userData.loadDressingScene??loadSchoolyardDressingScene)().then(scene=>{
      if(!live)return
      if(root.userData.attachDressing)root.userData.attachDressing(scene)
      else attachSchoolyardDressing(root,scene)

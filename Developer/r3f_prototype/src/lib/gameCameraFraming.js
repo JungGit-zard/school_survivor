@@ -61,6 +61,8 @@ export function keepPlayerInsideCameraX({
 export const STAGE_CAMERA_END_REVEAL = Object.freeze({
   stage6: Object.freeze({ beyondTop: 8, beyondBottom: 3.2 }),
   stage7: Object.freeze({ beyondTop: 5, beyondBottom: 2 }),
+  // Stage 8 새싹 상점가(2026-12-05, plan §3-2): 위 끝 북문 빨간 아치(z −18.6), 아래 끝 남문 파란 아치(z +21, 빔이 z 17.7~18.4만 가림).
+  stage8: Object.freeze({ beyondTop: 5, beyondBottom: 2 }),
 })
 
 // Exact ground reach (up = far side, down = near side) for a half vertical fov `a` (radians).

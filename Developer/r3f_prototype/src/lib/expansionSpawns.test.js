@@ -223,13 +223,13 @@ describe('refreshQueuedExpansionSpawn', () => {
     const ok = { type: 'E21', pos: [3, 0.3, 3.24] }
     expect(refreshQueuedExpansionSpawn(ok, cache, player, rect)).toBe(ok)
   })
-  // 2026-11-29: stage7(학교 앞 마을)은 화면 밖 규칙을 쓴다 — 규칙 없는 초안 예시는 stage8.
-  it('보스·치프·stage8·화면 사각형 없음은 그대로', () => {
+  // 2026-11-29: stage7(학교 앞 마을)·2026-12-05 stage8(새싹 상점가)은 화면 밖 규칙을 쓴다 — 규칙 없는 초안 예시는 stage9.
+  it('보스·치프·stage9·화면 사각형 없음은 그대로', () => {
     const player = { x: 0, z: 0 }
     const rect = portraitRect(player)
     for (const entry of [{ type: 'B05', pos: [0, 1, 0] }, { type: 'E104', pos: [0, 0.3, 1] }]) expect(refreshQueuedExpansionSpawn(entry, cache, player, rect)).toBe(entry)
     const e = { type: 'E01', pos: [0, 0.3, 1] }
-    expect(refreshQueuedExpansionSpawn(e, { id: 'stage8', bounds: getStageBounds('stage8'), obstacles: [] }, player, rect)).toBe(e)
+    expect(refreshQueuedExpansionSpawn(e, { id: 'stage9', bounds: getStageBounds('stage9'), obstacles: [] }, player, rect)).toBe(e)
     expect(refreshQueuedExpansionSpawn(e, cache, player, null)).toBe(e)
   })
 })
@@ -241,7 +241,7 @@ describe('A8 early-row stagger (stage6)', () => {
     expect(picked).toEqual([[5, 'E19', 10], [16, 'E01', 5], [36, 'E19', 10], [44, 'E21', 2], [52, 'E01', 9], [64, 'E19', 12], [64, 'E19', 12], [72, 'E20', 2], [72, 'E21', 3], [84, 'E05', 2]])
     expect(shouldStaggerExpansionBurst('stage6', { sec: 96, type: 'E19', count: 12 }, 12)).toBe(false)
     expect(shouldStaggerExpansionBurst('stage6', { sec: 5, type: 'E19', count: 10 }, 1)).toBe(false) // 상한에 잘려 한 마리면 그대로
-    expect(shouldStaggerExpansionBurst('stage8', { sec: 5, type: 'E25', count: 4 }, 4)).toBe(false)
+    expect(shouldStaggerExpansionBurst('stage9', { sec: 5, type: 'E28', count: 4 }, 4)).toBe(false)
   })
 
   it('i번째 몸은 now + 2 × i / n초, 같은 몸·같은 순서로 꺼내고 하나도 버리지 않는다', () => {

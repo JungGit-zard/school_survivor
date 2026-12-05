@@ -14,12 +14,12 @@ import { findStudioPartByKey } from '../StudioTunedGroup.jsx'
 beforeAll(()=>vi.spyOn(HTMLCanvasElement.prototype,'getContext').mockReturnValue({fillStyle:'',fillRect(){}}))
 describe('five elaborate bounded expansion sets',()=>{
  for(const stageId of Object.keys(EXPANSION_STAGE_VISUALS)) it(`${stageId}: real volumetric art, clear arena and stable spectacle count`,()=>{
-   // Stage 6 운동장 / Stage 7 학교 앞 마을 are laid out on their real bounds; the drafts keep the shared fixture.
-   const {halfX,halfZ}=stageId==='stage6'||stageId==='stage7'?getStageBounds(stageId):{halfX:7.5,halfZ:19.2}
+   // Stage 6 운동장 / Stage 7 학교 앞 마을 / Stage 8 새싹 상점가 are laid out on their real bounds; the drafts keep the shared fixture.
+   const {halfX,halfZ}=['stage6','stage7','stage8'].includes(stageId)?getStageBounds(stageId):{halfX:7.5,halfZ:19.2}
    const root=createExpansionEnvironment(stageId,{halfX,halfZ})
    expect(root.isGroup).toBe(true)
    expect(root.userData.staticPartCount).toBeGreaterThan(150)
-   const landmark={stage6:'school-facade',stage7:'village',stage8:'starlight',stage9:'great',stage10:'sky'}[stageId]
+   const landmark={stage6:'school-facade',stage7:'village',stage8:'market',stage9:'great',stage10:'sky'}[stageId]
    // Landmarks are batched by geometry/material; ensure their added transforms
    // expand actual scenery bounds, not merely descriptor names or counts.
    const box=new THREE.Box3().setFromObject(root)

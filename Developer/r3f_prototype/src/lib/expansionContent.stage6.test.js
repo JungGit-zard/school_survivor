@@ -44,11 +44,11 @@ describe('stage6 운동장 — 같은 id·기록 키·typeCode, 내용만 교체
     const config = getExpansionStageConfig('stage6')
     expect(config).toMatchObject({ title: '운동장 최후의 조회', description: S6.descriptionKo, mapHalfX: 8.5, mapHalfZ: 14, e04IntroSec: 8, portalAnchor: { x: 0, z: 10.5, fixed: true } })
     expect(config.survivalMilestones.map((m) => m.label)).toEqual(['운동장 진입 보너스', '조회 버티기 보너스', '교장 조우 보너스', '정문 탈출 보너스'])
-    // stage8~10은 필드가 없어 기존 결과 그대로(무작위 포탈, 공통 설명·라벨). stage7(2026-11-29 학교 앞 마을)은 자기 필드를 갖는다 — expansionContent.stage7.test.js.
-    const s8 = getExpansionStageConfig('stage8')
-    expect(s8.portalAnchor).toBeUndefined()
-    expect(s8.description).toBe('3분 30초 후 열린 탈출구로 탈출하기')
-    expect(s8.survivalMilestones[0].label).toBe(`${EXPANSION_STAGES.stage8.nameKo} 생존 보너스`)
+    // stage9~10은 필드가 없어 기존 결과 그대로(무작위 포탈, 공통 설명·라벨). stage7(학교 앞 마을)·stage8(2026-12-05 새싹 상점가)은 자기 필드를 갖는다 — expansionContent.stage7/stage8.test.js.
+    const s9 = getExpansionStageConfig('stage9')
+    expect(s9.portalAnchor).toBeUndefined()
+    expect(s9.description).toBe('3분 30초 후 열린 탈출구로 탈출하기')
+    expect(s9.survivalMilestones[0].label).toBe(`${EXPANSION_STAGES.stage9.nameKo} 생존 보너스`)
   })
 
   // 2026-11-13 S6 재조정(levelmini): 오프닝 0~60초 HP 1,740 → 1,256(S5 832의 2.09배 → 1.51배), 보스 창 150~180초
@@ -150,9 +150,10 @@ describe('stage6 운동장 — 같은 id·기록 키·typeCode, 내용만 교체
   })
 
   // 2026-11-29: stage7은 「학교 앞 마을」로 교체됐다(옛 과학실은 expansionStage7LabArchive.js 보관). E22~E24·B06 행은 typeCode 때문에 DATA에 남는다.
-  it('stage8~10은 건드리지 않았다(이름·보스·장애물 4개·이벤트 수), 옛 stage7 과학실 행은 DATA에 남아 있다', () => {
-    expect(['stage8', 'stage9', 'stage10'].map((id) => [EXPANSION_STAGES[id].bossId, EXPANSION_STAGES[id].layout.obstacles.length, EXPANSION_STAGES[id].overtime.startSec]))
-      .toEqual([['B07', 4, 300], ['B08', 4, 300], ['B09', 4, 300]])
+  // 2026-12-05: stage8은 「새싹 상점가」로 교체됐다(옛 온실은 expansionStage8GreenhouseArchive.js 보관) — expansionContent.stage8.test.js.
+  it('stage9~10은 건드리지 않았다(이름·보스·장애물 4개·이벤트 수), 옛 stage7 과학실 행은 DATA에 남아 있다', () => {
+    expect(['stage9', 'stage10'].map((id) => [EXPANSION_STAGES[id].bossId, EXPANSION_STAGES[id].layout.obstacles.length, EXPANSION_STAGES[id].overtime.startSec]))
+      .toEqual([['B08', 4, 300], ['B09', 4, 300]])
     expect(EXPANSION_ENEMIES.E22.stageId).toBe('stage7')
     expect(EXPANSION_BOSSES.B06.hp).toBe(2000)
   })
@@ -238,10 +239,12 @@ describe('stage6 A8 보정 상수', () => {
     expect(S6.contactDamageMultiplier).toBe(0.6)
     expect(S6.earlyRowStagger).toEqual({ beforeSec: 90, spreadSec: 2 })
     expect(getStageContactDamageMultiplier('stage6')).toBe(0.6)
-    for (const id of ['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage8', 'stage9', 'stage10']) expect(getStageContactDamageMultiplier(id), id).toBe(1)
+    for (const id of ['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage9', 'stage10']) expect(getStageContactDamageMultiplier(id), id).toBe(1)
     // stage7 학교 앞 마을: 초안 0.7 → 2026-12-01 balanceqa 측정 뒤 0.8 + 같은 나눠 내기.
     expect(getStageContactDamageMultiplier('stage7')).toBe(0.8)
-    for (const id of ['stage8', 'stage9', 'stage10']) expect(EXPANSION_STAGES[id].earlyRowStagger).toBeUndefined()
+    // stage8 새싹 상점가(2026-12-05): 스7과 같은 0.8 + 같은 나눠 내기(expansionContent.stage8.test.js).
+    expect(getStageContactDamageMultiplier('stage8')).toBe(0.8)
+    for (const id of ['stage9', 'stage10']) expect(EXPANSION_STAGES[id].earlyRowStagger).toBeUndefined()
   })
 })
 

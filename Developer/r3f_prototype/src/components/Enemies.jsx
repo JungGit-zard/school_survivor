@@ -39,6 +39,7 @@ import { isNovelZombieType } from '../lib/novelZombieBehavior.js'
 import { NOVEL2_DROP_BONUS, isNovel2AbsoluteHp, isNovel2ImplementedTypeCode } from '../lib/novelZombie2Content.js'
 // Stage 7 마을 좀비 E107~E112(2026-11-29, 절대 HP · E110 드롭 보너스). E107~E109는 isProjectileZombieType, E110~E112는 아래 풀 판정.
 import { VILLAGE_DROP_BONUS, isVillageAbsoluteHp, isVillageNovel2TypeCode } from '../lib/villageZombieContent.js'
+import { MARKET_DROP_BONUS, isMarketAbsoluteHp, isMarketTypeCode } from '../lib/marketZombieContent.js'
 import { cueNovel2Transitions } from '../lib/novelZombie2Sfx.js'
 import { cueStage6Programme } from '../lib/stage6ProgrammeSfx.js'
 import { CHIEF_ELITE_BONUS, admitChiefSpawn, createChiefDebutLedger } from '../lib/stageChiefContent.js'
@@ -132,6 +133,8 @@ export const ELITE_BONUS = {
   ...NOVEL2_DROP_BONUS,
   // Stage 7 E110 택배 상자: 교과서 1권 더(값 = 자기 xp, 골드 없음).
   ...VILLAGE_DROP_BONUS,
+  // Stage 8 E117 쌀가마: 교과서 1권 더(값 = 자기 xp, 골드 없음).
+  ...MARKET_DROP_BONUS,
 }
 
 export function getEliteBonusTextbookXp(type, fallbackXp) {
@@ -1205,7 +1208,8 @@ export function stageHpOverride(type, stageId) {
   if (Number.isFinite(absolute) && absolute > 0) return absolute === ENEMY_STATS[type]?.hp ? undefined : { hp: absolute }
   // 산타(XSG·XSL)는 스테이지와 무관한 고정 HP다 — 어느 스테이지든 초반 무기로 잡히는 보너스 몸(lib/santaEvent.js).
   // 마을 좀비(E107~E112)는 표의 절대 HP 그대로(스7 기존 종 배율 2.986을 타지 않는다).
-  if (isExpansionEnemy(type) || isExpansionBoss(type) || isNovel2AbsoluteHp(type) || isVillageAbsoluteHp(type) || isSantaType(type)) return undefined
+  // 시장 좀비(E113~E119)도 표의 절대 HP 그대로(스8 기존 종 배율 3.5832를 타지 않는다).
+  if (isExpansionEnemy(type) || isExpansionBoss(type) || isNovel2AbsoluteHp(type) || isVillageAbsoluteHp(type) || isMarketAbsoluteHp(type) || isSantaType(type)) return undefined
   const base = ENEMY_STATS[type]
   if (!base) return undefined
   const hp = sameTypeZombieHpForStage(base.hp, stageId)
@@ -1364,7 +1368,7 @@ export function isPooledEnemyType(type) {
   // Track B 신규 12종(37~48)도 풀 경로다 — 특수 적 경로는 동시 3마리가 상한이라
   // 여기서 빠지면 네 번째부터 조용히 스폰이 버려진다.
   return (code >= 1 && code <= STANDARD_POOL_TYPE_MAX || isExpansionEnemy(type) || isNovelZombieType(code) || isProjectileZombieType(code)
-    || isNovel2ImplementedTypeCode(code) || isVillageNovel2TypeCode(code) || code === ROAD_ZOMBIE_TYPE_CODE
+    || isNovel2ImplementedTypeCode(code) || isVillageNovel2TypeCode(code) || isMarketTypeCode(code) || code === ROAD_ZOMBIE_TYPE_CODE
     || code === SANTA_GIFT_TYPE_CODE || code === SANTA_SLEIGH_TYPE_CODE)
     && !isBossType(type)
 }

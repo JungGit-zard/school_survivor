@@ -50,6 +50,15 @@ export const STAGE_VENDING_PLACEMENTS = Object.freeze({
     interactionRadiusUnits: STAGE_VENDING_INTERACTION_RADIUS_UNITS,
     interactionRadiusBlocks: STAGE_VENDING_INTERACTION_RADIUS_BLOCKS,
   }),
+  // Stage 8 새싹 상점가(2026-12-05 기획 §3-9): 공통 자리 (6.25, −14)는 북문 동쪽 보도 위라 옮긴다 → 동쪽 벽 「새싹마트」 앞.
+  // 가게 정면 선이 x 8.76으로 당겨져(중앙통로 반폭 1.8 개편) 그 앞 x 8.3. 플레이어 최근접점 (7.36, −6.0)까지 0.94u ≤ 상호작용 반경 2.25u.
+  // 몸체는 플레이어 이동 밖(x > 7.36)이라 보도를 막지 않는다. 진열대 e2(z −9.0~−7.4)와 1.4u 떨어진다.
+  stage8: Object.freeze({
+    id: 'vending-stage8', stageId: 'stage8', wallSide: 'east',
+    position: Object.freeze({ x: 8.3, y: 0, z: -6.0 }),
+    interactionRadiusUnits: STAGE_VENDING_INTERACTION_RADIUS_UNITS,
+    interactionRadiusBlocks: STAGE_VENDING_INTERACTION_RADIUS_BLOCKS,
+  }),
   stage5: Object.freeze({
     id: 'vending-stage5', stageId: 'stage5', wallSide: 'east',
     position: Object.freeze({ x: 8.55, y: 0, z: -10.6 }),

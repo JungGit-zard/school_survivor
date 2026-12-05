@@ -62,7 +62,9 @@ describe('마을 좀비 번호·스탯(데이터)', () => {
     expect(EXPANSION_BOSSES.B11.typeCode).toBe(121)
     expect(VILLAGE_BOSS_TYPE_CODE).toBe(121)
     expect(enemyTypeToCode('B11')).toBe(121)
-    expect(ENEMY_TYPE_NAMES).toHaveLength(122)
+    // 2026-12-05: 그 뒤에 Stage 8 시장 좀비 E113~E119(122~128)·B12(129)가 붙었다(lib/marketZombieContent.js). 115~121 자리는 그대로.
+    expect(ENEMY_TYPE_NAMES).toHaveLength(130)
+    expect(ENEMY_TYPE_NAMES[121]).toBe('B11')
     // 앞 번호는 그대로: 확장 17~36, RDZ 112, 산타 113·114.
     expect(ENEMY_TYPE_NAMES[32]).toBe('B05')
     expect(ENEMY_TYPE_NAMES[36]).toBe('B09')

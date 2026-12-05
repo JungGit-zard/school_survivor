@@ -27,7 +27,8 @@ describe('RDZ road zombie registration', () => {
     expect(ENEMY_TYPE_NAMES[112]).toBe('RDZ')
     // 2026-11-24: 113·114 = 크리스마스 산타 XSG·XSL이 RDZ 뒤에 붙었다(lib/santaEvent.js). RDZ 자리는 그대로다.
     // 2026-11-29: 115~120 = Stage 7 마을 좀비 E107~E112, 121 = B11(lib/villageZombieContent.js)이 그 뒤에 붙었다.
-    expect(ENEMY_TYPE_NAMES.length).toBe(122)
+    // 2026-12-05: 122~128 = Stage 8 시장 좀비 E113~E119, 129 = B12(lib/marketZombieContent.js)가 그 뒤에 붙었다.
+    expect(ENEMY_TYPE_NAMES.length).toBe(130)
     expect(enemyTypeFromCode(112)).toBe('RDZ')
     // the novel2 set before it is untouched
     expect(ENEMY_TYPE_NAMES[111]).toBe('E106')

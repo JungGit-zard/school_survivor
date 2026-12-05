@@ -2,7 +2,8 @@
 // 스테이지 1~6의 규칙(측정):
 //   1) 로사리 무기: 모든 스테이지에서 solid 프롭(BLOCKING_STAGE_OBJECT_TYPES)이 조준·명중을 막는다
 //      (weaponTargeting isPlayerWeaponSightBlocked → getStageObjectSightObstacles). 스6 축구 골대도 막는다.
-//   2) 좀비 원거리 탄: 프롭이 막는 스테이지는 스5 교무실뿐(stageRangedBlockers RANGED_PROP_BLOCK_STAGE_IDS). 스6은 막지 않는다.
+//   2) 좀비 원거리 탄: 프롭이 막는 스테이지는 스5 교무실과 (2026-12-05부터) 스8 상점가뿐(stageRangedBlockers RANGED_PROP_BLOCK_STAGE_IDS,
+//      stage8PropProjectileRule.test.js). 스6은 막지 않는다.
 // 스테이지 7은 스6과 같은 공용 장애물 경로(expansionObstacle)라 이미 두 규칙 모두 스6과 같다. 이 테스트가 그걸 못 박는다.
 import { describe, expect, it } from 'vitest'
 import { playerPos } from './refs.js'
@@ -40,7 +41,7 @@ describe('Stage 7 props vs projectiles follow the Stage 6 rule', () => {
     }
   })
 
-  it('zombie ranged shots pass props in Stage 7, as in Stage 6 (only Stage 5 blocks them)', () => {
+  it('zombie ranged shots pass props in Stage 7, as in Stage 6 (only Stages 5 and 8 block them)', () => {
     expect(isRangedPropBlockStage('stage6')).toBe(false)
     expect(isRangedPropBlockStage('stage7')).toBe(false)
     expect(isRangedPropBlockStage('stage5')).toBe(true)

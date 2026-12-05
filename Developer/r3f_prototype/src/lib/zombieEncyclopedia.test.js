@@ -161,7 +161,9 @@ describe('등록된 모든 적 코드의 도감 표시명', () => {
   // 규칙에 막힐 수 있다. Terry가 배치를 정하면 백엔드(허용 목록·규칙)와 ko/en/ja 이름을 함께 넣고 이 예외를 지운다.
   // XSG·XSL(크리스마스 한정 산타, 2026-11-24)도 같은 이유로 도감·조우 저장 밖이다. 이름은 ko/en/ja 사전 키(zombie.XSG/XSL)만 둔다.
   // 2026-11-29 Stage 7 마을 좀비 E107~E112·B11: 이름 표시만(공개 전 — 조우 저장 없음), 도감에 넣지 않는다.
-  const NOT_YET_IN_ENCYCLOPEDIA = new Set(['RDZ', 'XSG', 'XSL', 'E107', 'E108', 'E109', 'E110', 'E111', 'E112', 'B11'])
+  // 2026-12-05 Stage 8 시장 좀비 E113~E119·B12도 같다(개발용 초안 — 조우 저장 없음).
+  const NOT_YET_IN_ENCYCLOPEDIA = new Set(['RDZ', 'XSG', 'XSL', 'E107', 'E108', 'E109', 'E110', 'E111', 'E112', 'B11',
+    'E113', 'E114', 'E115', 'E116', 'E117', 'E118', 'E119', 'B12'])
   const ALL = ENEMY_TYPE_NAMES.filter((id) => id && !NOT_YET_IN_ENCYCLOPEDIA.has(id))
   it('RDZ stays out of the encyclopedia until it is placed (no encounter save for an unknown key)', () => {
     for (const id of NOT_YET_IN_ENCYCLOPEDIA) expect(isKnownZombieType(id)).toBe(false)

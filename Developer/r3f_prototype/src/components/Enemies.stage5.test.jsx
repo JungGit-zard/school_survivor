@@ -26,8 +26,8 @@ describe('Stage5 production enemy runtime', () => {
       // E105(2인3각, 2026-11-14)도 Stage 6 절대 HP 계약이라 누적 배수를 타지 않는다.
       // E104(공굴리기 대장, 2026-11-16)·E106(기마전, 2026-11-17)도 같은 Stage 6 절대 HP 행이다(hpMode 'absolute').
       // XSG·XSL(크리스마스 한정 산타, lib/santaEvent.js)도 스테이지 무관 고정 HP다.
-      // E107~E112·B11(Stage 7 마을, 2026-11-29)도 절대 HP 행이다.
-      const expansionActor = /^E(?:19|2[0-9]|3[0-3])$|^B(?:0[5-9]|11)$/.test(type) || type === 'E105' || type === 'E104' || type === 'E106' || type === 'XSG' || type === 'XSL' || /^E1(?:0[7-9]|1[0-2])$/.test(type)
+      // E107~E112·B11(Stage 7 마을, 2026-11-29)도 절대 HP 행이다. E113~E119·B12(Stage 8 시장, 2026-12-05)도 같다.
+      const expansionActor = /^E(?:19|2[0-9]|3[0-3])$|^B(?:0[5-9]|1[12])$/.test(type) || type === 'E105' || type === 'E104' || type === 'E106' || type === 'XSG' || type === 'XSL' || /^E1(?:0[7-9]|1[0-9])$/.test(type)
       expect(stageHpOverride(type, 'stage5')?.hp ?? stats.hp, type).toBe(expansionActor ? stats.hp : Math.round(stats.hp * 1.2 ** 4))
       if (expansionActor) expect(stageHpOverride(type, 'stage5')).toBeUndefined()
       for (const [id, multiplier] of Object.entries({ stage1: 1, stage2: 1.2, stage3: 1.44, stage4: 1.728 })) {
