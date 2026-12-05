@@ -1,0 +1,173 @@
+{
+  "asset": "Stage 8 market zombie hand props (E113-E119): free-pack models re-coloured to the Kenney Mini zombie palette slots and stored as triangle data in src/lib/marketZombieProps.data.js (no GLB, no texture)",
+  "created": "2026-12-05",
+  "generator": "scripts/build_market_zombie_props.mjs",
+  "packs": [
+    {
+      "id": "kenney-food-kit",
+      "pack": "Food Kit",
+      "author": "Kenney (www.kenney.nl)",
+      "url": "https://kenney.nl/assets/food-kit",
+      "license": {
+        "id": "CC0-1.0",
+        "url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "statement": "License.txt in zip"
+      },
+      "downloaded": "2026-12-02",
+      "zip": {
+        "file": "food-kit.zip",
+        "sha256": "cdad90853682499b94c9fda2f87678b24bfd8f3264e0ed323f6b6a27fd7c6f6f"
+      },
+      "licenseSnapshot": "F:/ezs-work/assets_cc0/environment/kenney-food-kit/LICENSE_SNAPSHOT.md"
+    },
+    {
+      "id": "kenney-mini-shop",
+      "pack": "Mini Shop",
+      "author": "Kenney (www.kenney.nl)",
+      "url": "https://kenney.nl/assets/mini-shop",
+      "license": {
+        "id": "CC0-1.0",
+        "url": "http://creativecommons.org/publicdomain/zero/1.0/",
+        "statement": "License.txt in zip"
+      },
+      "downloaded": "2026-11-15",
+      "zip": {
+        "file": "mini-shop.zip",
+        "sha256": "51f1fafb0f5efdc7aec3af57138665a12aee5610d47bf4108cd8d4bd044a57a2"
+      },
+      "licenseSnapshot": "F:/ezs-work/assets_cc0/characters/kenney-mini-shop/LICENSE_SNAPSHOT.md"
+    }
+  ],
+  "props": [
+    {
+      "prop": "pkGroceryBag",
+      "pack": "Food Kit",
+      "packId": "kenney-food-kit",
+      "member": "GLB format/bag.glb",
+      "memberSha256": "17803bb1e467d5cfd5ca9479a206870e60d160548c884b07ea294f1265334a06",
+      "triangles": 46,
+      "colours": [
+        "bagMustard",
+        "ballOrange"
+      ]
+    },
+    {
+      "prop": "pkLeek",
+      "pack": "Food Kit",
+      "packId": "kenney-food-kit",
+      "member": "GLB format/leek.glb",
+      "memberSha256": "28aa881c1a71ebe7e480b24ccd215d7ffdfe16ba6fb2959e3132c1f761d8fe92",
+      "triangles": 60,
+      "simplified": {
+        "ratio": 0.35,
+        "error": 0.08
+      },
+      "colours": [
+        "shirtGreen",
+        "silver",
+        "copierGrey"
+      ]
+    },
+    {
+      "prop": "pkCarrot",
+      "pack": "Food Kit",
+      "packId": "kenney-food-kit",
+      "member": "GLB format/carrot.glb",
+      "memberSha256": "621949f7fb7947a810a3f6adca7d6166c8f7ef5a1016737cd0d245d12d60ab4e",
+      "triangles": 74,
+      "simplified": {
+        "ratio": 0.35,
+        "error": 0.08
+      },
+      "colours": [
+        "jerseyOrange",
+        "shirtGreen"
+      ]
+    },
+    {
+      "prop": "pkCabbage",
+      "pack": "Food Kit",
+      "packId": "kenney-food-kit",
+      "member": "GLB format/cabbage.glb",
+      "memberSha256": "6ec1db20d0d1900ed72ff66cb836fe0b0b6bcf63387fb0ff1c15ff80b7647a5c",
+      "triangles": 102,
+      "simplified": {
+        "ratio": 0.4,
+        "error": 0.08
+      },
+      "colours": [
+        "shirtGreen"
+      ]
+    },
+    {
+      "prop": "pkRadish",
+      "pack": "Food Kit",
+      "packId": "kenney-food-kit",
+      "member": "GLB format/radish.glb",
+      "memberSha256": "9cad692ec80a03d726a9ff7e284e99407ebc91e54102ebbadebcbcdcbca922e3",
+      "triangles": 62,
+      "simplified": {
+        "ratio": 0.35,
+        "error": 0.08
+      },
+      "colours": [
+        "shirtGreen",
+        "silver",
+        "mochiRose"
+      ]
+    },
+    {
+      "prop": "pkFryingPan",
+      "pack": "Food Kit",
+      "packId": "kenney-food-kit",
+      "member": "GLB format/frying-pan.glb",
+      "memberSha256": "66cd36e3361d47f068cd1fc06df422b550058adde2017f306ed93dad7c3d2b9f",
+      "triangles": 200,
+      "simplified": {
+        "ratio": 0.6,
+        "error": 0.05
+      },
+      "colours": [
+        "officeGrey",
+        "lidGrey",
+        "jerseyOrange",
+        "ballOrange"
+      ]
+    },
+    {
+      "prop": "pkHandTruck",
+      "pack": "Mini Shop",
+      "packId": "kenney-mini-shop",
+      "member": "GLB format/hand-truck.glb",
+      "memberSha256": "cf0a82712237091e792973592d3ab0d6aef2db4a985c59c26446aed4b5919296",
+      "triangles": 298,
+      "simplified": {
+        "ratio": 0.7,
+        "error": 0.04
+      },
+      "colours": [
+        "lidDark",
+        "suitCharcoal",
+        "officeGrey",
+        "giantBallRed",
+        "jerseyOrange",
+        "ballOrange",
+        "bagMustard"
+      ]
+    },
+    {
+      "prop": "pkMannequinStand",
+      "pack": "Mini Shop",
+      "packId": "kenney-mini-shop",
+      "member": "GLB format/mannequin.glb",
+      "memberSha256": "441d2c67e7ef81ef06f6429b371478d5667b702a3a7d40c705fd21951cf8b881",
+      "triangles": 44,
+      "kept": "triangles with centroid y < 0.09 (display stand only)",
+      "colours": [
+        "ballOrange",
+        "jerseyOrange"
+      ]
+    }
+  ],
+  "alsoUsed": "Bodies: Kenney Mini Characters 2.0 (CC0) already in src/assets/models/kenney_mini/mini_zombies_kenney.glb (see its PROVENANCE.json). Hand-built props (code boxes/cylinders in src/lib/marketZombieProps.js) are project-authored."
+}

@@ -71,12 +71,14 @@ const miniRoot = miniInner.type(miniInner.props).props.object
 const miniFrame = frameCb
 frameCb = instanceFrame
 function miniDrawn() {
-  const bodies = []; const outlines = []
+  const bodies = []; const outlines = []; const faces = []
   miniRoot.traverse((mesh) => {
     if (!(mesh instanceof THREE.InstancedMesh) || !mesh.visible || mesh.count <= 0) return
+    // 2026-12-05 Stage 8 시장 좀비 SDF 얼굴(lib/marketZombieFace.js): 외곽선 없는 효과 메시 1개(시장 좀비 전원 공용).
+    if (mesh.name === 'market-zombie-face') { faces.push(mesh); return }
     ;(mesh.material?.side === THREE.BackSide ? outlines : bodies).push(mesh)
   })
-  return { bodies, outlines }
+  return { bodies, outlines, faces }
 }
 const mm = new THREE.Matrix4()
 
@@ -215,13 +217,18 @@ describe('ZombieInstanceLayer body visibility after studio hydrate', () => {
     // E91 spawns asleep as a floor textbook: no shadow until it wakes (see the mimic block below).
     expect(drawnShadowInstances()).toBe(type === 'E91' ? 0 : 1)
     miniFrame({}, 0.016)
-    const { bodies, outlines } = miniDrawn()
+    const { bodies, outlines, faces } = miniDrawn()
     expect(bodies.length, type).toBeGreaterThanOrEqual(type === 'E91' ? 2 : 6)
     expect(outlines.length, type).toBe(bodies.length)
     for (const mesh of [...bodies, ...outlines]) {
       expect(mesh.count).toBe(1)
       expect(nonZeroInstances(mesh)).toBe(1)
     }
+    // 시장 좀비는 SDF 얼굴 1개(E116 마네킹은 진열 중 얼굴 없음 — 첫 덤빔 뒤에 생긴다).
+    if (MARKET_IDS.includes(type)) {
+      expect(faces.reduce((n, m) => n + m.count, 0), type).toBe(type === 'E116' ? 0 : 1)
+      for (const mesh of faces) expect(nonZeroInstances(mesh)).toBe(mesh.count)
+    } else expect(faces).toHaveLength(0)
   })
 
   // E91 textbook mimic: while asleep it must look like a real dropped textbook (XpTextbook has no blob shadow,

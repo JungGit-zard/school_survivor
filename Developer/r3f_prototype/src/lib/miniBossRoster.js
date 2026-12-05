@@ -16,6 +16,8 @@ const BOSS_PART_SCALE = Object.freeze({
   B05: Object.freeze({ torso: [1.35, 1.25, 1.3], armL: [1.2, 1.2, 1.2], armR: [1.2, 1.2, 1.2], legL: [1.25, 1.35, 1.25], legR: [1.25, 1.35, 1.25] }),
   // Stage 7 B11(2026-11-29 임시, levelmini): B05와 같은 몸 비율.
   B11: Object.freeze({ torso: [1.35, 1.25, 1.3], armL: [1.2, 1.2, 1.2], armR: [1.2, 1.2, 1.2], legL: [1.25, 1.35, 1.25], legR: [1.25, 1.35, 1.25] }),
+  // Stage 8 B12 상인회장(2026-12-05 단계 C): 배불뚝이 — 몸통을 옆·앞으로 더 키운다(머리는 그대로).
+  B12: Object.freeze({ torso: [1.55, 1.25, 1.5], armL: [1.25, 1.2, 1.25], armR: [1.25, 1.2, 1.25], legL: [1.3, 1.3, 1.3], legR: [1.3, 1.3, 1.3] }),
 })
 
 // 포즈 = 팔·몸통의 추가 회전(three XYZ, 라디안). 팔은 이미 쉬는 자세(MINI_ARM_REST_TILT)로 내려 둔 상태 기준이다.
@@ -57,6 +59,30 @@ export const MINI_BOSS_POSES = Object.freeze({
     // 격노 전환·보충수업 호출: 두 팔 위(가방도 함께 든다).
     stun: Object.freeze({ armL: [-2.6, 0, 0.4], armR: [-2.6, 0, -0.4], torso: [0, 0, 0] }),
   }),
+  // Stage 8 B12 상인회장(2026-12-05 단계 C). 왼손 = 주판, 오른손 = 주판알을 튕기는 손(정지 포즈 때 확성기).
+  // 지금 게임이 쓰는 공격은 부채꼴 두 줄(b12_p1·b12_p2 「주판알 튕기기」) — 예고 'warn' = 주판을 가슴 앞에 세우고 오른손 검지로 겨눔,
+  // 'charge' = 튕긴 직후(오른팔을 부채꼴 쪽으로 쭉 뻗음). 'stun' = 떨이 손님 호출·격노 전환(확성기를 입에 대고 왼팔 번쩍).
+  // 아래 shutterPull·shutterSlam·summonCall은 다음 작업(셔터 벽·주판알 7개 탄·호출 전용 예고)이 쓸 자리다 — patternPose 표로 연결한다.
+  B12: Object.freeze({
+    normal: Object.freeze({ armL: [-0.95, 0, 0.12], armR: [-0.3, 0, 0], torso: [0.02, 0, 0] }),
+    warn: Object.freeze({ armL: [-1.5, 0, 0.35], armR: [-1.45, 0, 0.75], torso: [-0.06, 0, 0] }),
+    lean: Object.freeze({ armL: [-1.3, 0, 0.25], armR: [-1.75, 0, -0.35], torso: [0.16, 0, 0] }),
+    stun: Object.freeze({ armL: [-2.75, 0, -0.45], armR: [-1.55, 0, 0.65], torso: [-0.05, 0, 0] }),
+    // ── 다음 패턴 자리(아직 게임 데이터에 없는 패턴 id — 들어오면 바로 이 자세를 쓴다) ──
+    // 셔터 내리기 예고: 두 손을 머리 위로 뻗어 셔터 손잡이를 잡는다 → 내리기: 두 팔을 아래로 확 당기며 몸을 숙인다.
+    shutterPull: Object.freeze({ armL: [-3.05, 0, -0.25], armR: [-3.05, 0, 0.25], torso: [-0.15, 0, 0] }),
+    shutterSlam: Object.freeze({ armL: [-0.55, 0, -0.2], armR: [-0.55, 0, 0.2], torso: [0.4, 0, 0] }),
+    // 떨이 손님 호출 예고(전용 예고가 생기면): 확성기를 입에, 왼손은 뒤로 손짓.
+    summonCall: Object.freeze({ armL: [0.6, 0, -0.5], armR: [-1.55, 0, 0.65], torso: [-0.1, 0, 0] }),
+  }),
+})
+
+// B12 패턴 id → 예고('warn')·실행('charge') 자세 이름. 지금 데이터의 두 부채꼴은 주판 자세, 나머지는 다음 작업의 자리다.
+export const B12_PATTERN_POSES = Object.freeze({
+  b12_p1: Object.freeze({ warn: 'warn', charge: 'lean' }),
+  b12_p2: Object.freeze({ warn: 'warn', charge: 'lean' }),
+  b12_shutter: Object.freeze({ warn: 'shutterPull', charge: 'shutterSlam' }),
+  b12_summon: Object.freeze({ warn: 'summonCall', charge: 'summonCall' }),
 })
 
 // ── Stage 6 B05 「교가 제창」(b05_p2) 타격 몸 연출 곡선 ─────────────────────────────────────────────
@@ -202,6 +228,38 @@ export const MINI_BOSS_VISUALS = Object.freeze({
       if (animPhase === 'charge') return MINI_BOSS_POSES.B11.lean
       if (animPhase === 'stun') return MINI_BOSS_POSES.B11.stun
       return MINI_BOSS_POSES.B11.normal
+    },
+  }),
+  // Stage 8 B12 「상인회장 좀비」(2026-12-05 단계 C, 기획 §8 — 지금까지는 B11 열쇠를 빌린 기본 리그였다). male-e 몸(안경):
+  // 겨자색 재킷 · 흰 셔츠 · 고동색 바지 · 금테 안경 + 중절모 · 빨간 번영회 어깨띠와 금 휘장 · 큰 주판 · 금 시계줄(lib/marketBossProps.js).
+  // 배불뚝이 몸 비율. 얼굴 = 'merchant'(실눈 웃음 + 금니). B05·B11 정장 보스(차콜/남색)와 색·모자·소품으로 한눈에 갈린다.
+  B12: Object.freeze({
+    id: 'B12',
+    studioItemId: 'zombie-b12',
+    body: 'male-e',
+    skin: 'zOlive',
+    skinParts: null,
+    eye: 'zOlive',
+    // 흰 가운(r3c15) → 겨자색 재킷, 안경테(r3c5) → 금색, 머리카락(r2c3) → 검정(모자 아래 옆머리), 바지·신발 칸, 입 조각 지움
+    recolor: Object.freeze({ r3c15: 'bagMustard', r3c5: 'conductorGold', r2c3: 'shadowBlack', r3c1: 'white', r3c7: 'coffeeDark', r3c3: 'coffeeDark', mouth: 'zOlive' }),
+    // 다리의 가운 자락(r3c15)은 바지색으로
+    partRecolor: Object.freeze({
+      legL: Object.freeze({ r3c15: 'coffeeDark', r3c1: 'coffeeDark' }),
+      legR: Object.freeze({ r3c15: 'coffeeDark', r3c1: 'coffeeDark' }),
+      head: Object.freeze({ r3c15: 'conductorGold' }),
+    }),
+    splits: Object.freeze([]),
+    partScale: BOSS_PART_SCALE.B12,
+    face: 'merchant',
+    fit: 2.2359,
+    legacyFootY: -0.665,
+    poseFor(animPhase, patternId) {
+      const P = MINI_BOSS_POSES.B12
+      const byPattern = patternId ? B12_PATTERN_POSES[patternId] : null
+      if (animPhase === 'warn' || animPhase === 'special') return P[byPattern?.warn ?? 'warn']
+      if (animPhase === 'charge') return P[byPattern?.charge ?? 'lean']
+      if (animPhase === 'stun') return P.stun
+      return P.normal
     },
   }),
 })

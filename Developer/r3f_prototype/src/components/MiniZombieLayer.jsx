@@ -34,6 +34,14 @@ import { VILLAGE_LAST_TYPE_CODE, VILLAGE_ROWS, VILLAGE_TYPE_CODES } from '../lib
 // Stage 8 시장 좀비 E113~E119 임시 몸(2026-12-05, lib/marketZombieVisuals.js). 마을 표와 같은 경로로 그린다.
 import { MARKET_MINI_VISUALS } from '../lib/marketZombieVisuals.js'
 import { MARKET_LAST_TYPE_CODE, MARKET_ROWS, MARKET_TYPE_CODES } from '../lib/marketZombieContent.js'
+// 2026-12-05 단계 C(threemini): 시장 표는 「모습 묶음」 — 한 종의 모든 모습을 파트마다 지오메트리 하나로 합치고(lib/marketZombieLookGeometry.js)
+// 개체마다 비트 마스크·색 채널로 고른다(전용 재질 한 쌍 — 아래 makeLook*Material). 얼굴은 SDF 셰이더 InstancedMesh 1개(lib/marketZombieFace.js).
+// 스1~7 몸은 이 경로를 타지 않는다(재질·지오메트리·포즈 바이트 그대로). 모습 묶음 재질·얼굴 메시는 시장 몸을 처음 만들 때 생긴다.
+import { getMarketLookSet } from '../lib/marketZombieLookGeometry.js'
+import { MARKET_FACE_LOCAL, createMarketZombieFaceMesh } from '../lib/marketZombieFace.js'
+// 'lurk' 종이 한 번 덤빈 뒤의 attackCooldown 표식 = lib/projectileZombieBehavior.js PZ_LURK_SPENT_MS(1e9). 무거운 행동 모듈을 이 레이어가
+// 끌어오지 않게 값만 둔다 — 두 값이 같은지 MiniZombieLayer.market.test.js가 본다.
+export const MINI_LURK_SPENT_MS = 1e9
 import { getMiniZombieAssets } from '../lib/miniZombieGeometry.js'
 import { MINI_POSE_BOB, MINI_POSE_LIFT, MINI_POSE_OFFSET, MINI_POSE_PROP_LIFT, MINI_POSE_PROP_SPIN, MINI_POSE_ROOT_ROLL, MINI_POSE_ROOT_YAW, createMiniPose, fillMiniZombiePose } from '../lib/miniZombiePose.js'
 import { createMiniBodyTransform, createMochiDrawMemory, miniBodyTransformInto, miniInstanceTintInto, miniPoseStyleFor, novel2ReducedMotion } from '../lib/novelZombie2Wave3Visuals.js'
@@ -103,6 +111,58 @@ function makeOutlineMaterial() {
   return material
 }
 
+// ── 모습 묶음 재질(시장 좀비 전용) ─────────────────────────────────────────────
+// 같은 툰 몸 재질·외곽선 재질에 정점 셰이더 두 줄만 더한다:
+//  1) aLookBit(정점) 비트가 aLookMask(인스턴스)에 없으면 정점을 원점으로 접는다(삼각형이 0 넓이 → 픽셀 0).
+//  2) aLookChan(정점, 1~8)이 있으면 그 채널의 팔레트 슬롯(aLookSlotsA/B, 인스턴스 — −1이면 그대로)의 UV로 옮긴다.
+//     슬롯 칸 위치는 lib/miniZombieRoster.js miniPaletteSlotRect와 같다(0~63 = 0행 8px 칸, 64~ = 1행 x 320부터).
+const LOOK_DECLARATIONS = /* glsl */`
+attribute float aLookBit;
+attribute float aLookChan;
+attribute float aLookMask;
+attribute vec4 aLookSlotsA;
+attribute vec4 aLookSlotsB;
+`
+const LOOK_UV = /* glsl */`
+#if defined( USE_INSTANCING ) && defined( USE_MAP )
+  if (aLookChan > 0.5) {
+    float lookSlot = aLookChan < 1.5 ? aLookSlotsA.x : aLookChan < 2.5 ? aLookSlotsA.y : aLookChan < 3.5 ? aLookSlotsA.z : aLookChan < 4.5 ? aLookSlotsA.w
+      : aLookChan < 5.5 ? aLookSlotsB.x : aLookChan < 6.5 ? aLookSlotsB.y : aLookChan < 7.5 ? aLookSlotsB.z : aLookSlotsB.w;
+    if (lookSlot > -0.5) {
+      vec2 lookUv = lookSlot < 63.5 ? vec2((lookSlot * 8.0 + 4.0) / 512.0, 64.0 / 512.0) : vec2((320.0 + (lookSlot - 64.0) * 8.0 + 4.0) / 512.0, 192.0 / 512.0);
+      vMapUv = lookUv;
+#ifdef USE_EMISSIVEMAP
+      vEmissiveMapUv = lookUv;
+#endif
+    }
+  }
+#endif
+`
+const LOOK_MASK = /* glsl */`
+#ifdef USE_INSTANCING
+  if (aLookBit > 0.5 && mod(floor(aLookMask / exp2(aLookBit - 1.0)), 2.0) < 0.5) transformed = vec3(0.0);
+#endif
+`
+function injectLook(vertexShader, withUv) {
+  let out = vertexShader.replace('#include <common>', `#include <common>\n${LOOK_DECLARATIONS}`)
+  if (withUv) out = out.replace('#include <uv_vertex>', `#include <uv_vertex>\n${LOOK_UV}`)
+  return out.replace('#include <begin_vertex>', `#include <begin_vertex>\n${LOOK_MASK}`)
+}
+export function makeLookBodyMaterial(atlas) {
+  const material = makeBodyMaterial(atlas)
+  material.name = 'mini-zombie-look-toon'
+  material.onBeforeCompile = (shader) => { shader.vertexShader = injectLook(shader.vertexShader, true) }
+  material.customProgramCacheKey = () => 'mini-zombie-look-toon'
+  return material
+}
+export function makeLookOutlineMaterial() {
+  const material = makeOutlineMaterial()
+  material.name = 'mini-zombie-look-outline'
+  material.onBeforeCompile = (shader) => { shader.vertexShader = injectLook(shader.vertexShader, false) }
+  material.customProgramCacheKey = () => 'mini-zombie-look-outline'
+  return material
+}
+
 function instanced(geometry, material, capacity, withColor) {
   const mesh = new THREE.InstancedMesh(geometry, material, capacity)
   mesh.frustumCulled = false
@@ -141,6 +201,43 @@ function createVariantSet(built, materials, capacity, name) {
   return { group, entries, loose, meshes, capacity, count: 0, torsoIndex: built.parts.findIndex((p) => p.key === 'torso') }
 }
 
+// 모습 묶음 세트: 파트는 모습 재질 + 공유 인스턴스 속성(마스크·채널 슬롯 — 파트 12 메시가 같은 버퍼를 쓴다), loose는 보통 재질.
+function createLookSet(built, lookMaterials, plainMaterials, capacity, name) {
+  const lookMask = new THREE.InstancedBufferAttribute(new Float32Array(capacity), 1)
+  const slotsA = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4).fill(-1), 4)
+  const slotsB = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4).fill(-1), 4)
+  for (const attr of [lookMask, slotsA, slotsB]) attr.setUsage(THREE.DynamicDrawUsage)
+  for (const part of built.parts) {
+    for (const g of [part.geometry, part.outlineGeometry]) {
+      if (!g) continue
+      g.setAttribute('aLookMask', lookMask); g.setAttribute('aLookSlotsA', slotsA); g.setAttribute('aLookSlotsB', slotsB)
+    }
+  }
+  const set = createVariantSet(built, lookMaterials, capacity, name)
+  // loose(짐수레·진열 받침)는 마스크가 없는 보통 재질로 바꿔 끼운다.
+  for (const entry of set.loose) { entry.body.material = plainMaterials.body; entry.outline.material = plainMaterials.outline }
+  set.look = true
+  set.looks = built.looks
+  set.flagBits = built.flagBits
+  set.hideBits = built.hideBits
+  set.lookAttrs = [lookMask, slotsA, slotsB]
+  set.lookMask = lookMask.array; set.slotsA = slotsA.array; set.slotsB = slotsB.array
+  return set
+}
+
+// 시장 몸을 처음 만들 때 한 번: 모습 재질 한 쌍 + 프리웜 메시 + 얼굴 InstancedMesh(시장 좀비 전원 공용, 드로콜 1).
+function ensureLookResources(state) {
+  if (state.lookMaterials) return state.lookMaterials
+  const atlas = state.assets?.map ?? null
+  state.lookMaterials = { body: makeLookBodyMaterial(atlas), outline: makeLookOutlineMaterial() }
+  const warmBody = instanced(state.warmGeometry, state.lookMaterials.body, 1, true); const warmOutline = instanced(state.warmGeometry, state.lookMaterials.outline, 1, false)
+  state.root.add(warmBody, warmOutline)
+  state.warmMeshes.push(warmBody, warmOutline)
+  state.face = createMarketZombieFaceMesh(POOLED_ENEMY_CAPACITY)
+  state.root.add(state.face.mesh)
+  return state.lookMaterials
+}
+
 /** 레이어 상태 1벌(GLB 장면당). 세트는 아직 없다 — prebuildMiniZombieStage / getMiniVariantSet이 만든다. */
 export function createMiniZombieLayerState(scene) {
   const assets = getMiniZombieAssets(scene, createOutlineGeometry)
@@ -160,7 +257,7 @@ export function createMiniZombieLayerState(scene) {
   const warmBody = instanced(warmGeometry, materials.body, 1, true); const warmOutline = instanced(warmGeometry, materials.outline, 1, false)
   root.add(warmBody, warmOutline)
   // byVisual: visualId → 몸 번호별 세트(문자열 열쇠를 프레임마다 만들지 않는다). sets: 순회용 배열.
-  return { assets, materials, root, warmGeometry, warmMeshes: [warmBody, warmOutline], byVisual: new Map(), sets: [], warmFrames: WARM_FRAMES }
+  return { assets, materials, root, warmGeometry, warmMeshes: [warmBody, warmOutline], byVisual: new Map(), sets: [], warmFrames: WARM_FRAMES, lookMaterials: null, face: null }
 }
 
 /** 변형 세트를 돌려준다. 없으면 만든다 — 스테이지 진입 때 prebuildMiniZombieStage가 미리 부르고, 프레임 경로에서는 표 밖 몸의 안전망이다. */
@@ -170,8 +267,17 @@ export function getMiniVariantSet(state, visualId, variantIndex) {
   const visual = MINI_ZOMBIE_VISUALS[visualId]
   if (!list) { list = new Array(visual.variants.length).fill(null); state.byVisual.set(visualId, list) }
   const variant = visual.variants[variantIndex]
-  const built = state.assets.variant(visualId, variantIndex, variant)
-  const set = createVariantSet(built, state.materials, visual.chief ? CHIEF_CAPACITY : POOLED_ENEMY_CAPACITY, `mini-${visualId}-${variantIndex}`)
+  const capacity = visual.chief ? CHIEF_CAPACITY : POOLED_ENEMY_CAPACITY
+  let set
+  if (visual.lookSet) {
+    const built = getMarketLookSet(state.assets.raw, visualId, visual.lookSet, createOutlineGeometry)
+    set = createLookSet(built, ensureLookResources(state), state.materials, capacity, `mini-${visualId}-${variantIndex}`)
+    set.lurk = Boolean(visual.lurk)
+    set.saleMarker = Boolean(visual.saleMarker)
+  } else {
+    const built = state.assets.variant(visualId, variantIndex, variant)
+    set = createVariantSet(built, state.materials, capacity, `mini-${visualId}-${variantIndex}`)
+  }
   set.style = variant.style ?? visual.style
   set.fast = Boolean(visual.fast)
   list[variantIndex] = set
@@ -252,6 +358,8 @@ function MiniZombieLayerInner({ resetKey, pickVariant, propScale = DEFAULT_PROP_
   useEffect(() => () => {
     for (const set of state.sets) for (const mesh of set.meshes) mesh.dispose()
     state.warmGeometry.dispose(); state.materials.body.dispose(); state.materials.outline.dispose()
+    if (state.lookMaterials) { state.lookMaterials.body.dispose(); state.lookMaterials.outline.dispose() }
+    if (state.face) { state.face.mesh.geometry.dispose(); state.face.mesh.material.dispose(); state.face.mesh.dispose() }
   }, [state])
 
   useLayoutEffect(() => {
@@ -272,13 +380,16 @@ function MiniZombieLayerInner({ resetKey, pickVariant, propScale = DEFAULT_PROP_
     xfCtx.current.memory.generation.fill(-1)
   }, [state, resetKey])
 
-  useFrame(() => {
+  useFrame((frameState) => {
     const pool = enemyPool
     if (!state.assets) return
     const warming = state.warmFrames > 0
     if (warming) state.warmFrames -= 1
     for (let n = 0; n < state.warmMeshes.length; n += 1) state.warmMeshes[n].visible = warming
     for (let n = 0; n < state.sets.length; n += 1) state.sets[n].count = 0
+    // 얼굴 메시는 시장 몸을 처음 만들 때 생긴다(표 밖 몸이 프레임 안에서 처음 만들어져도 같은 프레임에 그리도록 state.face를 그때그때 읽는다).
+    let faceCount = 0
+    if (state.face && frameState?.clock) state.face.mesh.material.uniforms.uTime.value = frameState.clock.elapsedTime
     if (pool) {
       const max = Math.min(POOLED_ENEMY_CAPACITY - 1, Number.isInteger(pool.highestActive) ? pool.highestActive : POOLED_ENEMY_CAPACITY - 1)
       const out = pose.current
@@ -308,8 +419,32 @@ function MiniZombieLayerInner({ resetKey, pickVariant, propScale = DEFAULT_PROP_
         // 미믹 깡충(stun = 깨어난 추격)은 행동 시계로 박자를 맞춘다 — 움직이는 0.3초에 뛰고, 서 있는 0.2초에 앉는다.
         const time = set.style === 'mimic' && posePhase === 'stun'
           ? miniBehaviorClockSec() : getPooledEnemyAnimationTime(timer, tier)
-        // wave 3: 복사기 스캔 예고(모드 1)는 부채꼴 예고와 다른 포즈('copierScan').
-        fillMiniZombiePose(out, miniPoseStyleFor(set.style, pool, i, enemySimulationRuntime), posePhase, time, set.fast, (i * 0.6180339887) % 1)
+        let style = set.style
+        let lurking = false
+        let lookFace = 0
+        let lookIndex = 0
+        if (set.look) {
+          // 모습 묶음(시장 좀비): 모습 번호 = 풀의 look(스폰 때 정해진다). 떨이 손님 = 빨간 머리띠 + 치켜든 전단(손 물건은 숨긴다).
+          // 마네킹 = 첫 덤빔 전(lurk 미사용)까지 진열 자세·받침·얼굴 없음. 군밤 장수 = 예고·던지기 동안 오른손 군밤.
+          const looks = set.looks
+          lookIndex = looks.length > 1 && pool.look ? pool.look[i] % looks.length : 0
+          const look = looks[lookIndex]
+          lurking = set.lurk && posePhase === 'normal' && pool.attackCooldown[i] < MINI_LURK_SPENT_MS
+          const sale = set.saleMarker && pool.saleShop !== undefined && pool.saleShop[i] >= 0
+          let mask = look.mask
+          if (sale) mask = (mask & ~set.hideBits.sale) | set.flagBits.sale
+          if (set.flagBits.warn && (posePhase === 'warn' || posePhase === 'charge')) mask |= set.flagBits.warn
+          set.lookMask[slot] = mask
+          const a = look.slotsA; const b = look.slotsB; const o = slot * 4
+          set.slotsA[o] = a[0]; set.slotsA[o + 1] = a[1]; set.slotsA[o + 2] = a[2]; set.slotsA[o + 3] = a[3]
+          set.slotsB[o] = b[0]; set.slotsB[o + 1] = b[1]; set.slotsB[o + 2] = b[2]; set.slotsB[o + 3] = b[3]
+          style = sale ? 'saleRaise' : lurking ? 'mannequinDisplay' : (look.pose ?? set.style)
+          lookFace = lurking ? 0 : look.face
+        } else {
+          // wave 3: 복사기 스캔 예고(모드 1)는 부채꼴 예고와 다른 포즈('copierScan').
+          style = miniPoseStyleFor(set.style, pool, i, enemySimulationRuntime)
+        }
+        fillMiniZombiePose(out, style, posePhase, time, set.fast, (i * 0.6180339887) % 1)
         const poolScale = (pool.visualScale[i] || 1) * ENEMY_VISUAL_WORLD_SCALE
         const scale = miniBodyWorldScale(visual, poolScale)
         // wave 3 둘째 묶음: 몸 변형(E100 찹쌀떡만 — 그릴 자리·방향·높이·발 기준 비균일 배율). 나머지 종은 active=false.
@@ -343,7 +478,8 @@ function MiniZombieLayerInner({ resetKey, pickVariant, propScale = DEFAULT_PROP_
           const { item } = entry
           // part 'head' 소품(E106 기수 모자)은 머리 행렬에 붙는다 — 고개·상체를 돌려도 머리에 붙어 있다.
           const parent = item.part === 'head' ? headMat : base
-          const hookScale = item.spec.hook ? propScale(item.spec.hook, pool, i) : 1
+          // 'mannequinLurk' = E116 진열 받침(서 있는 동안만) — 이 레이어가 직접 판단한다.
+          const hookScale = item.spec.hook ? (item.spec.hook === 'mannequinLurk' ? (lurking ? 1 : 0) : propScale(item.spec.hook, pool, i)) : 1
           const worldPerModel = scale * MINI_MODEL_FIT
           const s = (item.spec.worldSize ? item.spec.worldSize / (item.maxDimension * worldPerModel) : 1) * hookScale
           const o = item.spec.offset ?? NO_OFFSET
@@ -352,6 +488,16 @@ function MiniZombieLayerInner({ resetKey, pickVariant, propScale = DEFAULT_PROP_
           if (item.spec.spin) partMat.multiply(rot.makeRotationX(out[MINI_POSE_PROP_SPIN]))
           partMat.multiply(tmp.makeScale(s, s, s))
           entry.body.setMatrixAt(slot, s > 0 ? partMat : ZERO); entry.outline.setMatrixAt(slot, s > 0 ? partMat : ZERO); entry.body.setColorAt(slot, color)
+        }
+        // 시장 좀비 SDF 얼굴: 머리 행렬 × 얼굴 판. 예고·공격 중 눈 = 경고색, 피격 = 흰 섬광.
+        const face = state.face
+        if (lookFace > 0 && face && faceCount < POOLED_ENEMY_CAPACITY) {
+          partMat.copy(headMat).multiply(MARKET_FACE_LOCAL)
+          face.mesh.setMatrixAt(faceCount, partMat)
+          const f = face.face.array; const fo = faceCount * 4
+          f[fo] = lookFace; f[fo + 1] = (i * 0.6180339887) % 1; f[fo + 2] = posePhase === 'warn' || posePhase === 'charge' ? 1 : 0; f[fo + 3] = lookIndex
+          face.aux.array[faceCount * 2] = flashing ? 1 : 0; face.aux.array[faceCount * 2 + 1] = 0
+          faceCount += 1
         }
       }
     }
@@ -369,6 +515,15 @@ function MiniZombieLayerInner({ resetKey, pickVariant, propScale = DEFAULT_PROP_
           if (mesh.instanceColor) markInstanceUpload(mesh.instanceColor, count, 3)
         }
       }
+      if (set.lookAttrs && count > 0) {
+        markInstanceUpload(set.lookAttrs[0], count, 1); markInstanceUpload(set.lookAttrs[1], count, 4); markInstanceUpload(set.lookAttrs[2], count, 4)
+      }
+    }
+    const face = state.face
+    if (face) {
+      face.mesh.count = faceCount
+      face.mesh.visible = faceCount > 0 || warming
+      if (faceCount > 0) { markInstanceUpload(face.mesh.instanceMatrix, faceCount, 16); markInstanceUpload(face.face, faceCount, 4); markInstanceUpload(face.aux, faceCount, 2) }
     }
   })
 

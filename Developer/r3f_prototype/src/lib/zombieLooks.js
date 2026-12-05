@@ -10,6 +10,7 @@
 // accessories carry most of the difference, because the game camera sees heads from above.
 
 import { ROAD_ZOMBIE_COLORS } from './roadZombieRoster.js'
+import { MARKET_SHOPPER_LOOK_COUNT } from './marketZombieVisuals.js'
 
 export const LOOK_ALIVE_LIMIT = 10
 export const MAX_ZOMBIE_LOOKS = 16
@@ -322,10 +323,15 @@ export const ZOMBIE_BASE_LOOKS = Object.freeze({
   RDZ: L(ROAD.uniforms[0], ROAD.pants, ROAD.skins[0], ROAD_ACC, null),
 })
 
+// Look counts for types whose looks are NOT drawn from ZOMBIE_LOOKS (no box colour sets here): the pool still hands
+// out the least-used look index, and the type's own renderer reads it. 2026-12-05 Stage 8: E113 장보기 손님 has 12
+// Kenney Mini looks (lib/marketZombieVisuals.js, drawn by MiniZombieLayer) — 10 per look x 12 = 120 alive before any repeat.
+export const ZOMBIE_LOOK_COUNT_OVERRIDES = Object.freeze({ E113: MARKET_SHOPPER_LOOK_COUNT })
+
 // Look count per type name (1 = no variants).
 export function zombieLookCount(type) {
   if (ZOMBIE_LOOK_EXCLUDED.includes(type)) return 1
-  return ZOMBIE_LOOKS[type]?.length ?? 1
+  return ZOMBIE_LOOKS[type]?.length ?? ZOMBIE_LOOK_COUNT_OVERRIDES[type] ?? 1
 }
 export function getZombieLook(type, look) {
   const list = ZOMBIE_LOOKS[type]

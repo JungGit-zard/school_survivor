@@ -14,6 +14,8 @@ import { buildMiniBoss } from '../lib/miniBossGeometry.js'
 import { B05_CHANT_STRIKE, MINI_BOSS_POSES, MINI_BOSS_TYPES, MINI_BOSS_VISUALS, getMiniBossVisual } from '../lib/miniBossRoster.js'
 import MINI_BOSS_PROPS from '../lib/miniBossProps.data.js'
 import { VILLAGE_BOSS_PROPS } from '../lib/villageBossProps.js'
+import { MARKET_BOSS_PROPS } from '../lib/marketBossProps.js'
+import { B12_PATTERN_POSES } from '../lib/miniBossRoster.js'
 import { MINI_BODY_IDS, MINI_PALETTE_SLOT_INDEX, miniPaletteKeyAt } from '../lib/miniZombieRoster.js'
 import { readMiniZombieScene } from '../lib/miniZombieGeometry.js'
 import { createOutlineGeometry } from '../lib/projectileZombieShotGeometry.js'
@@ -64,7 +66,9 @@ afterEach(async () => {
 describe('Mini boss data (B10 male-a, B05 male-d)', () => {
   it('uses bodies and palette slots that are already baked into mini_zombies_kenney.glb (no rebake)', () => {
     // 2026-11-29 B11(Stage 7 학원 원장, levelmini 임시 몸 — male-d + 코드 상자 소품 lib/villageBossProps.js)이 끝에 붙었다.
-    expect(MINI_BOSS_TYPES).toEqual(['B10', 'B05', 'B11'])
+    // 2026-12-05 B12(Stage 8 상인회장, threemini 단계 C — male-e + 코드 상자 소품 lib/marketBossProps.js)가 끝에 붙었다.
+    expect(MINI_BOSS_TYPES).toEqual(['B10', 'B05', 'B11', 'B12'])
+    expect(MINI_BOSS_VISUALS.B12.body).toBe('male-e')
     expect(MINI_BOSS_VISUALS.B10.body).toBe('male-a')
     expect(MINI_BOSS_VISUALS.B05.body).toBe('male-d')
     const slots = new Set()
@@ -76,7 +80,7 @@ describe('Mini boss data (B10 male-a, B05 male-d)', () => {
       v.splits.forEach((s) => { slots.add(s.then); slots.add(s.otherwise) })
     }
     // B11 소품은 코드 상자(lib/villageBossProps.js) — 같은 모양·같은 슬롯 규칙.
-    const propsOf = (type) => MINI_BOSS_PROPS[type] ?? VILLAGE_BOSS_PROPS[type]
+    const propsOf = (type) => MINI_BOSS_PROPS[type] ?? VILLAGE_BOSS_PROPS[type] ?? MARKET_BOSS_PROPS[type]
     for (const type of MINI_BOSS_TYPES) for (const p of [...propsOf(type).props, ...propsOf(type).stunProps]) slots.add(p.slot)
     for (const slot of slots) expect(MINI_PALETTE_SLOT_INDEX[slot], slot).toBeTypeOf('number')
   })
@@ -105,6 +109,20 @@ describe('Mini boss data (B10 male-a, B05 male-d)', () => {
     expect(MINI_BOSS_POSES.B10.warn.armR[0]).toBeGreaterThan(2.5)
     expect(MINI_BOSS_POSES.B10.ledger.armL[0]).toBeGreaterThan(1)
   })
+
+  it('B12 maps its two abacus fan patterns onto the abacus poses and keeps hooks for the later shutter/summon patterns', () => {
+    const b12 = getMiniBossVisual('B12')
+    const P = MINI_BOSS_POSES.B12
+    expect(b12.poseFor('normal')).toBe(P.normal)
+    expect(b12.poseFor('warn')).toBe(P.warn)
+    expect(b12.poseFor('warn', 'b12_p1')).toBe(P.warn)
+    expect(b12.poseFor('charge', 'b12_p2')).toBe(P.lean)
+    expect(b12.poseFor('stun')).toBe(P.stun)
+    expect(b12.poseFor('warn', 'b12_shutter')).toBe(P.shutterPull)
+    expect(b12.poseFor('charge', 'b12_shutter')).toBe(P.shutterSlam)
+    expect(b12.poseFor('warn', 'b12_summon')).toBe(P.summonCall)
+    for (const id of EXPANSION_BOSSES.B12.patterns.map((p) => p.id)) expect(B12_PATTERN_POSES[id], id).toBeTruthy()
+  })
 })
 
 describe('Mini boss geometry from the real GLB', () => {
@@ -127,7 +145,7 @@ describe('Mini boss geometry from the real GLB', () => {
     const head = built.parts.find((p) => p.key === 'head')
     const keys = new Set(); const uv = head.geometry.attributes.uv
     for (let i = 0; i < uv.count; i += 1) keys.add(miniPaletteKeyAt(uv.getX(i), uv.getY(i)))
-    expect(keys.has('zPale')).toBe(true)
+    expect(keys.has(getMiniBossVisual(type).skin)).toBe(true)
     if (type === 'B05') expect(keys.has('white')).toBe(true) // 대머리 정수리 + 흰 옆머리
     expect(built.stunProps.length).toBeGreaterThan(0)
     expect(built.footY).toBeLessThan(0.02)

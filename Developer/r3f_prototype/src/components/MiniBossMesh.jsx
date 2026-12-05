@@ -68,6 +68,38 @@ void main() {
 }
 `
 
+// B12 상인회장(2026-12-05 단계 C): 금테 안경 안의 실눈 웃음(위로 굽은 호), 넉살 좋게 벌어진 입꼬리 + 금니 하나, 볼 홍조.
+// 경고(warn) 때 눈을 번쩍 뜬다(동그란 경고색 눈). B05·B10과 같은 좌표 규약(p.x × 1.27, 눈 ±0.165). 텍스처 없음.
+export const B12_FACE_FRAGMENT_SHADER = /* glsl */`
+uniform float uTime;
+uniform float uWarn;
+varying vec2 vUv;
+float cov(float d) { float a = max(fwidth(d), 1e-5) * 0.75; return 1.0 - smoothstep(-a, a, d); }
+float sdEll(vec2 p, vec2 c, vec2 r) { vec2 q = (p - c) / r; return (length(q) - 1.0) * min(r.x, r.y); }
+float sdArcUp(vec2 p, vec2 c, float R) { vec2 q = p - c; return q.y >= 0.0 ? abs(length(q) - R) : length(vec2(abs(q.x) - R, q.y)); }
+float stroke(float d, float w) { return cov(d - max(w, 0.75 * fwidth(d))); }
+void main() {
+  vec2 p = vUv - 0.5;
+  p.x *= 1.27;
+  vec3 color = vec3(0.0);
+  float alpha = 0.0;
+  float cheeks = max(cov(sdEll(p, vec2(-0.27, -0.09), vec2(0.06, 0.035))), cov(sdEll(p, vec2(0.27, -0.09), vec2(0.06, 0.035)))) * 0.55;
+  color = mix(color, vec3(0.86, 0.36, 0.34), cheeks); alpha = max(alpha, cheeks);
+  float smile = max(stroke(sdArcUp(p, vec2(-0.165, 0.015), 0.06), 0.018), stroke(sdArcUp(p, vec2(0.165, 0.015), 0.06), 0.018));
+  float wide = max(cov(sdEll(p, vec2(-0.165, 0.035), vec2(0.055))), cov(sdEll(p, vec2(0.165, 0.035), vec2(0.055))));
+  float eyes = mix(smile, wide, uWarn);
+  vec3 eyeColor = mix(vec3(0.07, 0.04, 0.05), vec3(1.0, 0.478, 0.102), uWarn);
+  color = mix(color, eyeColor, eyes); alpha = max(alpha, eyes);
+  float talk = 0.5 + 0.5 * sin(uTime * 6.0);
+  float mouth = cov(sdEll(p, vec2(0.0, -0.19), vec2(0.12, mix(0.035, 0.055, talk * (0.4 + 0.6 * uWarn))))) * (1.0 - cov(sdEll(p, vec2(0.0, -0.15), vec2(0.14, 0.045))));
+  color = mix(color, vec3(0.23, 0.05, 0.05), mouth); alpha = max(alpha, mouth);
+  float tooth = cov(sdEll(p, vec2(0.05, -0.175), vec2(0.022, 0.018))) * mouth;
+  color = mix(color, vec3(1.0, 0.8, 0.25), tooth);
+  gl_FragColor = vec4(color, alpha);
+}
+`
+const FACE_SHADERS = Object.freeze({ stern: B05_FACE_FRAGMENT_SHADER, merchant: B12_FACE_FRAGMENT_SHADER })
+
 const FACE_VERTEX_SHADER = /* glsl */`
 varying vec2 vUv;
 void main() {
@@ -107,7 +139,7 @@ function MiniBossFace({ type, warn }) {
         ref={materialRef}
         uniforms={uniforms}
         vertexShader={FACE_VERTEX_SHADER}
-        fragmentShader={getMiniBossVisual(type)?.face === 'stern' ? B05_FACE_FRAGMENT_SHADER : B10_FACE_FRAGMENT_SHADER}
+        fragmentShader={FACE_SHADERS[getMiniBossVisual(type)?.face] ?? B10_FACE_FRAGMENT_SHADER}
         transparent
         depthWrite={false}
         toneMapped={false}
@@ -161,7 +193,8 @@ export function MiniBossModel({ type, scene, animPhase = 'normal', hitFlash = fa
   const state = useRef({ armL: [...rest.armL], armR: [...rest.armR], torso: [...rest.torso] })
   const rootRef = useRef(null)
   const chant = useRef(null)
-  const pose = visual.poseFor(animPhase)
+  // B12는 공격 패턴 id로 예고 자세를 고른다(lib/miniBossRoster.js B12_PATTERN_POSES — 다른 보스는 두 번째 인자를 쓰지 않는다).
+  const pose = visual.poseFor(animPhase, attackStateRef?.current?.snapshot?.patternId)
   const stunned = animPhase === 'stun'
 
   useEffect(() => { for (const p of assets?.built.stunProps ?? []) { const n = nodes.current[`stun:${p.name}`]; if (n) n.visible = stunned } }, [assets, stunned])

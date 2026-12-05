@@ -12,6 +12,8 @@ import { getMiniBossVisual, miniBossCellTarget } from './miniBossRoster.js'
 import MINI_BOSS_PROPS from './miniBossProps.data.js'
 // Stage 7 B11 학원 원장 임시 소품(코드 상자 — lib/villageBossProps.js). Blender 빌드 소품이 생기면 위 데이터로 옮긴다.
 import { VILLAGE_BOSS_PROPS } from './villageBossProps.js'
+// Stage 8 B12 상인회장 소품(코드 상자 — lib/marketBossProps.js, 2026-12-05 단계 C).
+import { MARKET_BOSS_PROPS } from './marketBossProps.js'
 const NO_PROPS = Object.freeze({ props: Object.freeze([]), stunProps: Object.freeze([]) })
 
 function slotUv(slot) {
@@ -75,7 +77,7 @@ export function buildMiniBoss(raw, type, outline) {
   if (!visual) throw new Error(`mini boss: unknown type ${type}`)
   const body = raw?.bodies?.[visual.body]
   if (!body) throw new Error(`mini boss: body ${visual.body} missing from GLB`)
-  const data = MINI_BOSS_PROPS[type] ?? VILLAGE_BOSS_PROPS[type] ?? NO_PROPS
+  const data = MINI_BOSS_PROPS[type] ?? VILLAGE_BOSS_PROPS[type] ?? MARKET_BOSS_PROPS[type] ?? NO_PROPS
   const torsoPivot = body.parts.torso.pivot
   const torsoScale = visual.partScale.torso ?? [1, 1, 1]
   const parts = []

@@ -37,6 +37,8 @@ export const MINI_POSE_STYLES = Object.freeze([
   'copier', 'swivel', 'serve', 'roll', 'threeLegged', 'rider', 'horse', 'copierScan',
   // wave 3 둘째 묶음(2026-11-17): 행동 상태로 바꿔 끼우는 문법(novelZombie2Wave3Visuals miniPoseStyleFor)
   'clingHold', 'clingSplat', 'riderDown', 'horseFront', 'horseLoose',
+  // Stage 8 시장 좀비(2026-12-05 단계 C, lib/marketZombieVisuals.js) — 모습 묶음 레이어가 개체 상태로 고른다.
+  'shopper', 'saleRaise', 'cartPush', 'chestnut', 'mannequin', 'mannequinDisplay', 'sackCarry', 'megaphone', 'mallet',
 ])
 
 const LEG_L = 0; const LEG_R = 3; const TORSO = 6; const ARM_L = 9; const ARM_R = 12; const HEAD = 15
@@ -253,6 +255,58 @@ export function fillMiniZombiePose(out, style, phase, time, fast = false, seed =
         set(out, ARM_L, -0.6 + Math.sin(t * 11) * 0.6, 0, 0.9); set(out, ARM_R, -0.6 - Math.sin(t * 11) * 0.6, 0, -0.9)
         set(out, LEG_L, sway * 0.3, 0, 0.15); set(out, LEG_R, -sway * 0.3, 0, -0.15)
       }
+      break
+    // ── Stage 8 시장 좀비(2026-12-05 단계 C) ──
+    case 'shopper': // 장보기 손님: 오른손은 장바구니·봉지를 든 채 아래로 늘어뜨리고(걸음에 흔들림), 왼손만 앞으로 뻗는다.
+      set(out, ARM_R, -0.22 + Math.sin(t * 7) * 0.12, 0, -0.08)
+      set(out, ARM_L, -1.3 + Math.sin(t * 2.8) * 0.06, 0, 0.12)
+      break
+    case 'saleRaise': // 떨이 손님: 「떨이」 전단을 머리 위로 치켜들고 흔든다(위 카메라에서 전단·머리띠가 보인다).
+      set(out, ARM_R, -2.95 + Math.sin(t * 6) * 0.08, 0, -0.12 + Math.sin(t * 6) * 0.12)
+      set(out, ARM_L, -1.25, 0, 0.1)
+      break
+    case 'cartPush': { // 짐수레 짐꾼: 두 손으로 손잡이를 잡고 상체를 숙여 민다. 예고 = 뒤로 몸을 당겨 버팀, 돌진 = 깊이 숙여 내달림.
+      set(out, ARM_L, -1.0, 0, -0.22); set(out, ARM_R, -1.0, 0, 0.22); set(out, TORSO, 0.32, 0, out[TORSO + 2])
+      if (warn) { set(out, TORSO, 0.12, 0, 0); set(out, ARM_L, -0.75, 0, -0.22); set(out, ARM_R, -0.75, 0, 0.22); set(out, LEG_L, -0.55, 0, 0); set(out, LEG_R, 0.45, 0, 0); out[MINI_POSE_BOB] = -0.05 + Math.sin(t * 30) * 0.01 }
+      else if (charge) { const run = Math.sin(t * 17); set(out, TORSO, 0.62, 0, 0); set(out, ARM_L, -1.25, 0, -0.2); set(out, ARM_R, -1.25, 0, 0.2); set(out, LEG_L, run * 0.95, 0, 0); set(out, LEG_R, -run * 0.95, 0, 0); out[MINI_POSE_BOB] = Math.abs(run) * 0.05 }
+      else if (stun) { set(out, TORSO, 0.15, 0, 0); set(out, ARM_L, -0.6, 0, -0.3); set(out, ARM_R, -0.6, 0, 0.3); set(out, LEG_L, 0, 0, 0); set(out, LEG_R, 0, 0, 0) }
+      break
+    }
+    case 'chestnut': // 군밤 장수: 왼손 팬을 앞으로 수평으로. 예고 = 오른손을 뒤로 빼 한 줌 집기, 던지기 = 오른팔을 머리 위로 휘둘러 던짐.
+      set(out, ARM_L, -1.45, 0, 0.15); set(out, ARM_R, -0.55 + Math.sin(t * 7) * 0.1, 0, -0.1)
+      if (warn) { set(out, ARM_R, 0.65, 0, -0.35); set(out, TORSO, -0.08, 0.3, 0); set(out, HEAD, 0, -0.25, 0); set(out, LEG_L, -0.25, 0, 0); set(out, LEG_R, 0.2, 0, 0) }
+      else if (charge) { set(out, ARM_R, -2.75, 0, 0.1); set(out, TORSO, 0.28, -0.3, 0); set(out, LEG_L, 0.25, 0, 0); set(out, LEG_R, -0.25, 0, 0) }
+      else if (stun) { set(out, ARM_R, -1.2, 0, 0.2); set(out, TORSO, 0.15, -0.15, 0) }
+      break
+    case 'mannequinDisplay': // 마네킹 진열 자세(첫 덤빔 전): 꼼짝 않는다 — 왼손은 허리, 오른손은 들어 옷을 보여 주는 자세, 고개를 갸웃.
+      set(out, LEG_L, 0, 0, 0.1); set(out, LEG_R, 0, 0, -0.03); set(out, TORSO, 0, 0.22, 0)
+      set(out, ARM_L, 0.2, 0, 0.75); set(out, ARM_R, -1.35, 0.2, -0.65); set(out, HEAD, 0.08, 0.3, 0.1)
+      out[MINI_POSE_BOB] = 0; out[MINI_POSE_ROOT_ROLL] = 0
+      break
+    case 'mannequin': { // 깨어난 마네킹: 뻣뻣한 다리로 끊기듯(초당 6장 정지 화면) 걷는다. 예고 = 고개가 홱 돌며 떨림, 덤빔 = 두 팔을 뻗고 덮친다.
+      const tq = Math.floor(t * 6) / 6
+      const walk = Math.sin(tq * 7)
+      set(out, LEG_L, walk * 0.45, 0, 0); set(out, LEG_R, -walk * 0.45, 0, 0)
+      set(out, ARM_L, -1.55, 0, 0.08); set(out, ARM_R, -1.55, 0, -0.08); set(out, TORSO, 0.05, 0, 0); set(out, HEAD, 0.05, 0, Math.sin(tq * 2.3) * 0.25)
+      out[MINI_POSE_BOB] = 0; out[MINI_POSE_ROOT_ROLL] = 0
+      if (warn) { set(out, HEAD, -0.1, Math.sin(t * 41) * 0.18, 0.35); set(out, TORSO, -0.1, 0, Math.sin(t * 37) * 0.05); set(out, LEG_L, 0, 0, 0); set(out, LEG_R, 0, 0, 0) }
+      else if (charge) { set(out, TORSO, 0.58, 0, 0); set(out, ARM_L, -1.85, 0, 0.35); set(out, ARM_R, -1.85, 0, -0.35); set(out, LEG_L, 0.6, 0, 0); set(out, LEG_R, -0.5, 0, 0) }
+      else if (stun) { set(out, TORSO, 0.35, 0, 0.15); set(out, ARM_L, -0.6, 0, 0.3); set(out, ARM_R, -0.4, 0, -0.4) }
+      break
+    }
+    case 'sackCarry': // 쌀가마: 등에 진 가마니를 두 손을 어깨 위로 올려 붙잡고, 무게에 눌려 숙이고 느리게 뒤뚱.
+      set(out, ARM_L, -2.95, 0, 0.45); set(out, ARM_R, -2.95, 0, -0.45); set(out, TORSO, 0.3, 0, Math.sin(t * 3.4) * 0.07)
+      out[MINI_POSE_ROOT_ROLL] = Math.sin(t * 3.4) * 0.05
+      break
+    case 'megaphone': // 확성기 호객꾼: 오른손 확성기를 입 앞에, 왼손은 머리 위로 손짓하며 부른다.
+      set(out, ARM_R, -1.6, 0, 0.6); set(out, ARM_L, -2.55 + Math.sin(t * 5) * 0.35, 0, 0.45 + Math.sin(t * 5) * 0.15)
+      set(out, TORSO, -0.06, Math.sin(t * 2.5) * 0.15, 0)
+      break
+    case 'mallet': // 떡메 장사(치프): 평소 떡메를 오른 어깨 위로 메고 걷는다. 예고 = 두 손으로 머리 위로 높이, 내려치기 = 앞 바닥으로 쾅.
+      set(out, ARM_R, -2.5, 0, 0.3); set(out, ARM_L, -1.2, 0, -0.35)
+      if (warn) { set(out, ARM_R, -3.05 + Math.sin(t * 28) * 0.04, 0, 0.18); set(out, ARM_L, -3.0, 0, -0.18); set(out, TORSO, -0.28, 0, 0); set(out, LEG_L, -0.3, 0, 0.1); set(out, LEG_R, 0.3, 0, -0.1); out[MINI_POSE_BOB] = 0.02 }
+      else if (charge) { set(out, ARM_R, -0.75, 0, 0.15); set(out, ARM_L, -0.8, 0, -0.15); set(out, TORSO, 0.72, 0, 0); set(out, HEAD, 0.25, 0, 0); set(out, LEG_L, -0.45, 0, 0.1); set(out, LEG_R, 0.35, 0, -0.1); out[MINI_POSE_BOB] = -0.06 }
+      else if (stun) { set(out, ARM_R, -0.45, 0, 0.1); set(out, ARM_L, -0.5, 0, -0.1); set(out, TORSO, 0.3, 0, 0) }
       break
     default:
       break
