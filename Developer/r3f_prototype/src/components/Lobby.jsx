@@ -53,7 +53,7 @@ const TOUCH_FEEDBACK_MS = 320
 
 export const BOSS_SHOWTIME = Object.freeze({
   B01: { labelKey: 'lobby.showtime.B01', label: '돌진!', sounds: [{ id: 'bossRoar', volume: 0.9, rate: 0.9 }, { id: 'bossSpawn', volume: 0.62, delay: 170 }] },
-  B02: { labelKey: 'lobby.showtime.B02', label: '선생님 스윙!', sounds: [{ id: 'zombieTankGroan', volume: 0.78, rate: 1.12 }, { id: 'zombieRangedShoot', volume: 0.52, delay: 210, rate: 0.9 }] },
+  B02: { labelKey: 'lobby.showtime.B02', label: '출석부 내려찍기!', sounds: [{ id: 'zombieTankGroan', volume: 0.78, rate: 1.12 }, { id: 'zombieRangedShoot', volume: 0.52, delay: 210, rate: 0.9 }] },
   B03: { labelKey: 'lobby.showtime.B03', label: '근육 포즈!', sounds: [{ id: 'zombieChargeRoar', volume: 0.82, rate: 0.82 }, { id: 'zombieGiantThud', volume: 0.72, delay: 240, rate: 1.05 }] },
   // 2026-11-08 Stage 5·6 공개: B04·B10·B05가 B01 '돌진!'으로 대체되던 것을 각 보스 라벨/기존 패턴 SFX로 연결.
   B04: { labelKey: 'lobby.showtime.B04', label: '국자 휘두르기!', sounds: [{ id: 'zombieTankGroan', volume: 0.78, rate: 0.95 }, { id: 'zombieGiantThud', volume: 0.66, delay: 220, rate: 1.1 }] },

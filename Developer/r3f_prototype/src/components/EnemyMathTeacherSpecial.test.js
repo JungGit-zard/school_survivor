@@ -9,7 +9,7 @@ describe('B01 math teacher special runtime wiring', () => {
     expect(ENEMY_STATS.B01.mathTeacherSpecial).toBe(true)
     expect(ENEMY_STATS.B02.mathTeacherSpecial).toBeUndefined()
     expect(ENEMY_STATS.E05.mathTeacherSpecial).toBeUndefined()
-    expect(enemySource).toContain("stats.mathTeacherSpecial ? 'mathSwingWindup' : 'stun'")
+    expect(enemySource).toContain("stats.mathTeacherSpecial ? 'mathSwingWindup' : stats.attendanceBookSlam ? 'attendanceSlam' : 'stun'")
     expect(enemySource).toContain("chargeState.current === 'mathSwingWindup'")
     expect(enemySource).toContain("chargeState.current === 'mathSwingRecover'")
   })

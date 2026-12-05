@@ -138,7 +138,7 @@ export default {
   'lobby.bossPreviewAria': '{stage} boss in 3D',
   'lobby.lockPreviewAria': '{stage} locked 3D padlock',
   'lobby.showtime.B01': 'CHARGE!',
-  'lobby.showtime.B02': 'TEACHER SWING!',
+  'lobby.showtime.B02': 'ATTENDANCE SLAM!',
   'lobby.showtime.B03': 'MUSCLE POSE!',
   'lobby.showtime.B04': 'LADLE SWING!',
   'lobby.showtime.B10': 'APPROVED!',

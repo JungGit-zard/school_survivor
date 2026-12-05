@@ -136,7 +136,7 @@ export default {
   'lobby.bossPreviewAria': '{stage} 보스 3D',
   'lobby.lockPreviewAria': '{stage} 잠김 3D 자물쇠',
   'lobby.showtime.B01': '돌진!',
-  'lobby.showtime.B02': '선생님 스윙!',
+  'lobby.showtime.B02': '출석부 내려찍기!',
   'lobby.showtime.B03': '근육 포즈!',
   'lobby.showtime.B04': '국자 휘두르기!',
   'lobby.showtime.B10': '결재!',

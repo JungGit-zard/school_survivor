@@ -13,6 +13,7 @@ import ErrorBoundary from './ErrorBoundary.jsx'
 import { getMiniBossVisual } from '../lib/miniBossRoster.js'
 import StudioTunedGroup, { composeStudioPartPosition, composeStudioPartRotation, composeStudioPartScale } from './StudioTunedGroup.jsx'
 import BossProceduralFace from './BossProceduralFace.jsx'
+import { getAttendanceSlamLift } from '../lib/attendanceBookSlam.js'
 import { PROJECTILE_ZOMBIE_PALETTE_ENTRIES } from '../lib/projectileZombieVisuals.js'
 import { BLOCKY_ZOMBIE_PALETTE_ENTRIES } from '../lib/blockyZombieRoster.js'
 import { NOVEL2_PALETTE_ENTRIES } from '../lib/novelZombie2Visuals.js'
@@ -111,6 +112,23 @@ export const B01_MATH_SET_SQUARE_LAYOUT = {
     { size: [0.10, 1.24, 0.10], position: [0, 0.025, 0], rotation: [0, 0, 0.814] },
   ],
 }
+
+// B02 출석부(필살기 「출석부 내려찍기」 소품). 두 손바닥 사이에 끼운 납작한 하드커버 책.
+// 팔 로컬 좌표(팔은 -y로 뻗음): x = 두 손 사이 폭, y = 책 두께, z = 책 세로. 평소엔 숨기고 special 동안만 보인다.
+export const B02_ATTENDANCE_BOOK_LAYOUT = {
+  coverColor: 0x2f5a46,
+  pageColor: 0xf3ead2,
+  labelColor: 0xf7f3e6,
+  spineColor: 0x1f3b2f,
+  // armR 기준 책 중심: 왼손(x -0.86)과 오른손(x 0) 사이 가운데, 손바닥 높이.
+  position: [-0.43, -0.58, 0.02],
+  // 내려찍는 순간(팔 x -0.50rad) 책이 바닥과 거의 평행하게 닿도록 미리 기울여 둔다.
+  rotation: [0.42, 0, 0],
+}
+
+// 출석부 들기/내려찍기 팔 각도(rotation.x). 0 = 바로 아래, -π = 바로 위. lift 1 → 머리 위, 0 → 바닥에 찍음.
+export const B02_ATTENDANCE_ARM_OVERHEAD_X = -2.85
+export const B02_ATTENDANCE_ARM_SLAM_X = -0.50
 
 export const B03_PE_TEACHER_PALETTE = {
   skin: 0x91ad68,
@@ -756,6 +774,19 @@ function ZBlock({ name, studioPartId, size, position, rotation, color, emissive 
   )
 }
 
+function B02AttendanceBook({ hitFlash }) {
+  const layout = B02_ATTENDANCE_BOOK_LAYOUT
+  return (
+    <group name="b02AttendanceBook">
+      <ZBlock name="b02AttendanceBookPages" size={[0.60, 0.085, 0.44]} position={[0, 0, 0]} color={layout.pageColor} emissive={0.10} outlineScale={1.0} flash={hitFlash} />
+      <ZBlock name="b02AttendanceBookCoverTop" size={[0.64, 0.028, 0.48]} position={[0, -0.056, 0]} color={layout.coverColor} emissive={0.10} outlineScale={1.05} flash={hitFlash} />
+      <ZBlock name="b02AttendanceBookCoverBottom" size={[0.64, 0.028, 0.48]} position={[0, 0.056, 0]} color={layout.coverColor} emissive={0.10} outlineScale={1.05} flash={hitFlash} />
+      <ZBlock name="b02AttendanceBookSpine" size={[0.64, 0.14, 0.05]} position={[0, 0, -0.235]} color={layout.spineColor} emissive={0.08} outlineScale={1.02} flash={hitFlash} />
+      <ZBlock name="b02AttendanceBookLabel" size={[0.30, 0.012, 0.16]} position={[0, -0.074, 0.04]} color={layout.labelColor} emissive={0.16} outlineScale={1.0} flash={hitFlash} />
+    </group>
+  )
+}
+
 function B01MathSetSquare({ hitFlash }) {
   const layout = B01_MATH_SET_SQUARE_LAYOUT
 
@@ -1022,6 +1053,10 @@ function B02Stage2BossMesh({ hitFlash, reg, bossFaceRecipe }) {
         <ZBlock name="b02SleeveR" size={[0.23, 0.50, 0.22]} position={[0, -0.25, 0]} color={pal.blazer} emissive={0.065} outlineScale={1.05} flash={hitFlash} />
         <ZBlock name="b02HandR" size={[0.21, 0.17, 0.20]} position={[0, -0.55, 0]} color={pal.skin} emissive={0.07} outlineScale={1.04} flash={hitFlash} />
         <ZBlock name="b02SleeveTearR" size={[0.08, 0.13, 0.06]} position={[-0.08, -0.31, 0.13]} rotation={[0, 0, 0.2]} color={pal.tear} emissive={0.05} outlineScale={1.0} flash={hitFlash} />
+        {/* 마지막 자식으로 덧붙인다 — 기존 파츠의 Studio 숫자 자식 경로가 밀리지 않는다. */}
+        <group name="b02AttendanceBookRig" ref={reg('attendanceBook')} visible={false} position={B02_ATTENDANCE_BOOK_LAYOUT.position} rotation={B02_ATTENDANCE_BOOK_LAYOUT.rotation}>
+          <B02AttendanceBook hitFlash={hitFlash} />
+        </group>
       </group>
 
       <group name="b02LegLRig" ref={reg('legL')} position={[-0.16, 0.00, 0]}>
@@ -1205,9 +1240,11 @@ export default function ZombieMesh({ type = 'E01', animPhase = 'normal', hitFlas
     const pt = p.current
     if (!pt.legL) return
     const specialActive = type === 'B01' && animPhase === 'special'
+    const attendanceSlamActive = type === 'B02' && animPhase === 'special'
     if (pt.mathSetSquare) pt.mathSetSquare.visible = specialActive
+    if (pt.attendanceBook) pt.attendanceBook.visible = attendanceSlamActive
     const t = state.clock.elapsedTime
-    specialAgeRef.current = specialActive ? specialAgeRef.current + delta : 0
+    specialAgeRef.current = specialActive || attendanceSlamActive ? specialAgeRef.current + delta : 0
     const a = anim.current
     const restHeadX = posedRig ? posedRig.head.rot[0] : 0
     const restHeadZ = posedRig ? posedRig.head.rot[2] : 0
@@ -1253,6 +1290,40 @@ export default function ZombieMesh({ type = 'E01', animPhase = 'normal', hitFlas
       pt.armL.rotation.x = composeZombieRotation(pt.armL, 'x', -0.92)
       a.armLRotZ = 0.38
       pt.armL.rotation.z = composeZombieRotation(pt.armL, 'z', a.armLRotZ)
+      a.legLRotX *= 0.82
+      pt.legL.rotation.x = composeZombieRotation(pt.legL, 'x', a.legLRotX)
+      a.legRRotX *= 0.82
+      pt.legR.rotation.x = composeZombieRotation(pt.legR, 'x', a.legRRotX)
+      return
+    }
+
+    // B02 출석부 내려찍기: 두 팔을 나란히 머리 위로 들었다가 정면 바닥으로 내려찍기를 반복한다.
+    // 타이밍은 Enemy.jsx 판정과 같은 lib 함수(getAttendanceSlamLift)에서 나온다.
+    if (attendanceSlamActive) {
+      const lift = getAttendanceSlamLift(specialAgeRef.current * 1000)
+      const armX = B02_ATTENDANCE_ARM_SLAM_X + (B02_ATTENDANCE_ARM_OVERHEAD_X - B02_ATTENDANCE_ARM_SLAM_X) * lift
+      if (pt.body) {
+        setZombieScale(pt.body, 1)
+        a.bodyRotX = 0.24 - lift * 0.36
+        pt.body.rotation.x = composeZombieRotation(pt.body, 'x', a.bodyRotX)
+        a.bodyRotZ = 0
+        pt.body.rotation.z = composeZombieRotation(pt.body, 'z', a.bodyRotZ)
+      }
+      if (pt.head) {
+        a.headRotX = 0.10 - lift * 0.28
+        pt.head.rotation.x = composeZombieRotation(pt.head, 'x', a.headRotX)
+        pt.head.rotation.z = composeZombieRotation(pt.head, 'z', 0)
+      }
+      a.armLRotY = 0
+      a.armRRotY = 0
+      a.armLRotZ = 0
+      a.armRRotZ = 0
+      pt.armL.rotation.x = composeZombieRotation(pt.armL, 'x', armX)
+      pt.armL.rotation.y = composeZombieRotation(pt.armL, 'y', 0)
+      pt.armL.rotation.z = composeZombieRotation(pt.armL, 'z', 0)
+      pt.armR.rotation.x = composeZombieRotation(pt.armR, 'x', armX)
+      pt.armR.rotation.y = composeZombieRotation(pt.armR, 'y', 0)
+      pt.armR.rotation.z = composeZombieRotation(pt.armR, 'z', 0)
       a.legLRotX *= 0.82
       pt.legL.rotation.x = composeZombieRotation(pt.legL, 'x', a.legLRotX)
       a.legRRotX *= 0.82

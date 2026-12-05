@@ -138,7 +138,7 @@ export default {
   'lobby.bossPreviewAria': '{stage} ボス 3D',
   'lobby.lockPreviewAria': '{stage} ロック中の3D南京錠',
   'lobby.showtime.B01': '突進！',
-  'lobby.showtime.B02': '先生スイング！',
+  'lobby.showtime.B02': '出席簿たたきつけ！',
   'lobby.showtime.B03': '筋肉ポーズ！',
   'lobby.showtime.B04': 'おたまスイング！',
   'lobby.showtime.B10': '決裁！',

@@ -102,6 +102,17 @@ import {
   getMathTeacherPlayerDamage,
   isInMathTeacherSwingArc,
 } from '../lib/mathTeacherSpecial.js'
+import {
+  ATTENDANCE_SLAM_COUNT,
+  ATTENDANCE_SLAM_IMPACT_FLASH_MS,
+  ATTENDANCE_SLAM_RADIUS,
+  ATTENDANCE_SLAM_TOTAL_MS,
+  getAttendanceSlamCenter,
+  getAttendanceSlamImpactMs,
+  getAttendanceSlamPhase,
+  getAttendanceSlamPlayerDamage,
+  isInAttendanceSlamZone,
+} from '../lib/attendanceBookSlam.js'
 
 // "효과 없이는 스폰 없음" — 첫 스폰에서 텍스처 로딩 지연으로 연기가 스킵되지 않도록
 // 모듈 로드 시점에 스폰 연기 텍스처를 미리 로드해 캐시에 올려둔다.
@@ -511,8 +522,10 @@ export const ENEMY_STATS = {
   // ?댁쟾 0.80? ?묒큺 諛섍꼍??~1.6?대씪 蹂몄껜 ?명삎蹂대떎 ?⑥뵮 而ㅼ꽌 "???우븘???쇨꺽"?섎뒗 臾몄젣媛 ?덉뿀??
   B01: { hp: 1150, speed: 0.5225, damage: 22, scale: 2.00, xp: 0,  contactDist: 0.36,
          charger: true, mathTeacherSpecial: true, chargeSpeed: 1.4, warnDist: 6.0, warnDuration: 800, stunDuration: 1200, chargeDuration: 2200 },
+  // B02: 돌진 속도 2배(1.4 → 2.8, Terry 12-05). 돌진 시간을 2200 → 1100ms로 줄여 한 번 돌진 거리(3.08 units ≈ 0.77 블록)는 예전과 같다.
+  // 돌진이 끝나면 B01 삼각자처럼 「출석부 내려찍기」(lib/attendanceBookSlam.js)로 넘어간다.
   B02: { hp: 1150, speed: 0.5225, damage: 22, scale: 2.00, xp: 0,  contactDist: 0.36,
-         charger: true, chargeSpeed: 1.4, warnDist: 6.0, warnDuration: 800, stunDuration: 1200, chargeDuration: 2200 },
+         charger: true, attendanceBookSlam: true, chargeSpeed: 2.8, warnDist: 6.0, warnDuration: 800, stunDuration: 1200, chargeDuration: 1100 },
   // B03 체육교사 base 1246은 임의값이 아니라 역산값이다(2026-08-24 사용자 지시:
   // "스테이지 3 보스 hp를 2스테이지 보스보다 1.3배로 맞춰").
   //   목표 stage3 실효 HP = 스2 보스 실효 1,380(= round(1150 × 1.2)) × 1.3 = 1,794.
@@ -843,6 +856,52 @@ export function B04SoupBlastVisual({ phase, circles, stateRef }) {
         </group>
         )
       })}
+    </group>
+  )
+}
+
+// B02 출석부 내려찍기 바닥 경고. 판정 원(반경 ATTENDANCE_SLAM_RADIUS)을 옅게 깔고, 그 안에서 진한 원이
+// 사이클마다 0 → 가득 자라 "가득 찬 순간 = 찍힘"을 읽게 한다. 착지 직후 잠깐 진한 색으로 번쩍인다.
+// React 상태 없이 slamRef(게임시간 경과)를 매 프레임 읽어 visible·위치·크기만 바꾼다.
+export const B02_ATTENDANCE_SLAM_VISUALS = Object.freeze({
+  area: Object.freeze({ surface: TELEGRAPH_PALETTE.danger, surfaceOpacity: telegraphOpacity(0.28) }),
+  fill: Object.freeze({ surface: TELEGRAPH_PALETTE.danger, surfaceOpacity: telegraphOpacity(0.55) }),
+  impact: Object.freeze({ surface: TELEGRAPH_PALETTE.dangerStrike, surfaceOpacity: telegraphOpacity(0.85) }),
+})
+
+export function B02AttendanceSlamTelegraph({ slamRef }) {
+  const groupRef = useRef(null)
+  const fillRef = useRef(null)
+  const impactRef = useRef(null)
+  useFrame(() => {
+    const group = groupRef.current
+    const slam = slamRef.current
+    if (!group) return
+    group.visible = !!slam?.active
+    if (!group.visible) return
+    group.position.set(slam.x, 0, slam.z)
+    const phase = getAttendanceSlamPhase(slam.elapsedMs)
+    const fillScale = phase.slamIndex >= ATTENDANCE_SLAM_COUNT ? 0.001 : Math.max(0.001, phase.progress)
+    if (fillRef.current) fillRef.current.scale.set(fillScale, fillScale, 1)
+    if (impactRef.current) impactRef.current.visible = phase.impactAgeMs < ATTENDANCE_SLAM_IMPACT_FLASH_MS
+  })
+  const v = B02_ATTENDANCE_SLAM_VISUALS
+  return (
+    <group ref={groupRef} name="B02 출석부 내려찍기 표식" visible={false}>
+      <mesh name="b02-attendance-slam-area" position={[0, 0.045, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={8}>
+        <circleGeometry args={[ATTENDANCE_SLAM_RADIUS, 48]} />
+        <meshBasicMaterial color={v.area.surface} transparent opacity={v.area.surfaceOpacity} depthWrite={false} toneMapped={false} />
+        <TelegraphFeather disc={ATTENDANCE_SLAM_RADIUS} renderOrder={8} />
+      </mesh>
+      <mesh ref={fillRef} name="b02-attendance-slam-fill" position={[0, 0.047, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={9}>
+        <circleGeometry args={[ATTENDANCE_SLAM_RADIUS, 48]} />
+        <meshBasicMaterial color={v.fill.surface} transparent opacity={v.fill.surfaceOpacity} depthWrite={false} toneMapped={false} />
+      </mesh>
+      <mesh ref={impactRef} name="b02-attendance-slam-impact" position={[0, 0.049, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={10} visible={false}>
+        <circleGeometry args={[ATTENDANCE_SLAM_RADIUS, 48]} />
+        <meshBasicMaterial color={v.impact.surface} transparent opacity={v.impact.surfaceOpacity} depthWrite={false} toneMapped={false} />
+        <TelegraphFeather disc={ATTENDANCE_SLAM_RADIUS} renderOrder={10} />
+      </mesh>
     </group>
   )
 }
@@ -1189,6 +1248,10 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
   const mathStartLogRef = useRef({ bossId: '', trigger: '' })
   const mathImpactLogRef = useRef({ bossId: '', pushedZombies: 0, playerHit: false, playerDamage: 0, playerHpAfter: 0 })
   const mathEndLogRef = useRef({ bossId: '' })
+  // B02 출석부 내려찍기: 판정 원 중심·착지 횟수·경과를 한 객체에 담아 바닥 경고(B02AttendanceSlamTelegraph)가 매 프레임 읽는다.
+  const attendanceSlamRef = useRef({ active: false, x: 0, z: 0, elapsedMs: 0, slamsDone: 0 })
+  const attendanceSlamZoneArgsRef = useRef({ centerX: 0, centerZ: 0, targetX: 0, targetZ: 0, radius: ATTENDANCE_SLAM_RADIUS })
+  const attendanceSlamLogRef = useRef({ bossId: '', slam: 0, playerHit: false, playerDamage: 0, playerHpAfter: 0 })
 
   const damagePlayer = useGameStore((s) => s.damagePlayer)
   const killPlayer = useGameStore((s) => s.killPlayer)
@@ -1258,6 +1321,7 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
     nextSightCheckRef.current = getRuntimeElapsedMs(useGameStore.getState().elapsedMs) + (stableEnemyHash(id) % 90)
     b02BlockadeRef.current = createB02CorridorBlockadeState()
     syncB02BlockadeVisual(b02BlockadeRef.current)
+    attendanceSlamRef.current.active = false
     b03ShuttleRef.current = createB03ShuttleRunState()
     syncB03ShuttleVisual(b03ShuttleRef.current)
     // 셔틀런 홉 도중 슬롯이 재사용되면 시각 그룹이 공중에 뜬 채 넘어간다.
@@ -1944,14 +2008,22 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
         const chargeExpired = chargeStateElapsedRef.current > (active.chargeDuration ?? 1200)
         if (hitPlayer || chargeExpired) {
           if (hitPlayer) damagePlayer(stats.damage, ZOMBIE_CONTACT_DAMAGE)
-          chargeState.current = stats.mathTeacherSpecial ? 'mathSwingWindup' : 'stun'
+          chargeState.current = stats.mathTeacherSpecial ? 'mathSwingWindup' : stats.attendanceBookSlam ? 'attendanceSlam' : 'stun'
           chargeStateElapsedRef.current = 0
-          queueVisualState('animPhase', stats.mathTeacherSpecial ? 'special' : 'stun')
+          queueVisualState('animPhase', stats.mathTeacherSpecial || stats.attendanceBookSlam ? 'special' : 'stun')
           if (stats.mathTeacherSpecial) {
             const log = mathStartLogRef.current
             log.bossId = id
             log.trigger = hitPlayer ? 'charge-hit' : 'charge-timeout'
             logPlaytestEvent('b01-math-special-start', log)
+          }
+          if (stats.attendanceBookSlam) {
+            // 내려찍는 자리는 돌진했던 정면에 고정한다 — 3타 내내 플레이어를 다시 조준하지 않아 등 뒤가 안전지대로 남는다.
+            const slam = attendanceSlamRef.current
+            getAttendanceSlamCenter({ originX: t.x, originZ: t.z, yaw: Math.atan2(chargeDir.current.x, chargeDir.current.z), out: slam })
+            slam.active = true
+            slam.elapsedMs = 0
+            slam.slamsDone = 0
           }
           _vel.x = 0; _vel.z = 0
           rb.current.setLinvel(_vel, true)
@@ -2010,6 +2082,41 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
           logPlaytestEvent('b01-math-special-end', log)
         }
 
+      } else if (chargeState.current === 'attendanceSlam') {
+        _vel.x = 0; _vel.z = 0
+        rb.current.setLinvel(_vel, true)
+        // 돌진 방향을 그대로 바라본다. 플레이어 재조준 금지(등 뒤 안전지대 유지).
+        _applyRotation(groupRef, chargeDir.current.x, chargeDir.current.z, 1)
+        const slam = attendanceSlamRef.current
+        slam.elapsedMs = chargeStateElapsedRef.current
+        while (slam.slamsDone < ATTENDANCE_SLAM_COUNT && slam.elapsedMs >= getAttendanceSlamImpactMs(slam.slamsDone)) {
+          const zone = attendanceSlamZoneArgsRef.current
+          zone.centerX = slam.x
+          zone.centerZ = slam.z
+          zone.targetX = playerPos.x
+          zone.targetZ = playerPos.z
+          let playerDamage = 0
+          if (isInAttendanceSlamZone(zone)) {
+            const store = useGameStore.getState()
+            playerDamage = getAttendanceSlamPlayerDamage(store.player.hp)
+            store.damagePlayer(playerDamage, ZOMBIE_CONTACT_DAMAGE_IGNORE_INVULNERABILITY)
+          }
+          slam.slamsDone += 1
+          const log = attendanceSlamLogRef.current
+          log.bossId = id
+          log.slam = slam.slamsDone
+          log.playerHit = playerDamage > 0
+          log.playerDamage = playerDamage
+          log.playerHpAfter = useGameStore.getState().player.hp
+          logPlaytestEvent('b02-attendance-slam-impact', log)
+        }
+        if (slam.elapsedMs >= ATTENDANCE_SLAM_TOTAL_MS) {
+          slam.active = false
+          chargeState.current = 'stun'
+          chargeStateElapsedRef.current = 0
+          queueVisualState('animPhase', 'stun')
+        }
+
       } else if (chargeState.current === 'stun') {
         _vel.x = 0; _vel.z = 0
         rb.current.setLinvel(_vel, true)
@@ -2059,6 +2166,7 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
           <EnemyVisual groupRef={groupRef} type={type} animPhase={animPhase} hitFlash={hitFlash} hp={hp} maxHp={stats.hp} isMatilda={isMatilda} scale={stats.scale} isChefPhase2={isChefPhase2} attackStateRef={expansionAttackRef} />
         </RigidBody>
       )}
+      {stats.attendanceBookSlam && <B02AttendanceSlamTelegraph slamRef={attendanceSlamRef} />}
       {type === 'B02' && currentStageId === 'stage2' && (
         <B02CorridorBlockadeVisual
           phase={b02BlockadeVisual.phase}
