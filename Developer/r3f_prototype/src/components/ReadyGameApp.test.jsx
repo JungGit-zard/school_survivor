@@ -109,19 +109,27 @@ it('preserves the paused world across ranking close and resumes without a new ga
 
 const { default: ReadyGameApp } = await import('./ReadyGameApp.jsx')
 
-it('retries cloud progress while paused or on a result, and on network return, then removes the timer',async()=>{
+// Terry 2026-11-19(d18ca46d): 5초 틱은 랭킹 재시도만 한다 — 로그인 계정 진행도 재확인(클라우드 쓰기)은
+// 끊김 원인이라 5초 틱에서 뺐고, 네트워크가 돌아왔을 때(online)만 한다.
+it('the 5s tick retries only the ranking; cloud progress reconciles only on network return; unmount removes both',async()=>{
   vi.useFakeTimers()
   const view=await renderReadyWithoutEntering({authUser:{uid:'retry-user'},progressStatus:'ready'})
   mocks.gameStore.phase='paused'
   mocks.gameStore.reconcileCloudProgress.mockClear()
+  mocks.gameStore.retryRankingSubmission.mockClear()
   await act(async()=>{await vi.advanceTimersByTimeAsync(5000);await vi.dynamicImportSettled()})
-  expect(mocks.gameStore.reconcileCloudProgress).toHaveBeenCalledTimes(1)
+  expect(mocks.gameStore.retryRankingSubmission).toHaveBeenCalledTimes(1)
+  expect(mocks.gameStore.reconcileCloudProgress).not.toHaveBeenCalled()
   mocks.gameStore.phase='cleared'
   await act(async()=>{window.dispatchEvent(new Event('online'));await vi.dynamicImportSettled()})
-  expect(mocks.gameStore.reconcileCloudProgress).toHaveBeenCalledTimes(2)
+  expect(mocks.gameStore.reconcileCloudProgress).toHaveBeenCalledTimes(1)
+  expect(mocks.gameStore.retryRankingSubmission).toHaveBeenCalledTimes(2)
   view.unmount()
   await vi.advanceTimersByTimeAsync(10000)
-  expect(mocks.gameStore.reconcileCloudProgress).toHaveBeenCalledTimes(2)
+  window.dispatchEvent(new Event('online'))
+  await vi.dynamicImportSettled()
+  expect(mocks.gameStore.reconcileCloudProgress).toHaveBeenCalledTimes(1)
+  expect(mocks.gameStore.retryRankingSubmission).toHaveBeenCalledTimes(2)
   vi.useRealTimers()
 })
 

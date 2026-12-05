@@ -954,8 +954,13 @@ export const useGameStore = create(
     // 호출 사이트: damagePlayer HP≤0 분기, clearStage.
     // 순서가 정확성을 결정: 평가는 snapshot 전, 합본에 본 런 카운터 포함, snapshot은 평가 후.
     _onRunEnd: (phaseName) => {
+      // 결과 화면은 스토어 elapsedMs(10Hz 스냅숏)를 읽고, 기록·랭킹은 런타임 시계를 읽는다. 런이 끝나는
+      // 이 순간 스냅숏을 런타임 값에 맞춰 둬야 결과 화면의 시간·점수가 제출값과 같다(2026-12-05 폰 실측:
+      // 화면 238점/00:58, 랭킹 239점/0:59). 제출값은 원래도 max(런타임, 스토어)라 바뀌지 않는다.
+      const runEndElapsedMs = getRuntimeElapsedMs(get().elapsedMs)
+      markRuntimeTimePublished(runEndElapsedMs)
+      set({ elapsedMs: runEndElapsedMs, stageVendingPurchasedItemIds: [] })
       const s = get()
-      set({ stageVendingPurchasedItemIds: [] })
       // QA 샌드박스: 결과 화면만 띄운다. 미션·해금·기록·진행도 저장·랭킹·GA4 어느 것도 하지 않는다.
       if (s.qaSandboxRun) {
         set({ newlyUnlockedWeaponIds: Object.freeze([]), newlyUnlockedOutfitIds: Object.freeze([]) })
