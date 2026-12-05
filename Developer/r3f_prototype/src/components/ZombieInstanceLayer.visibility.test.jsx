@@ -151,8 +151,16 @@ describe('ZombieInstanceLayer body visibility after studio hydrate', () => {
     // ... but it still owns the blob shadow, like E07.
     expect(drawnShadowInstances()).toBe(1)
     blockyFrame({}, 0.016)
-    const bodies = blockyMeshes.filter((mesh) => mesh instanceof THREE.InstancedMesh && mesh.material?.side !== THREE.BackSide)
-    const outlines = blockyMeshes.filter((mesh) => mesh instanceof THREE.InstancedMesh && mesh.material?.side === THREE.BackSide)
+    // Since a70ae35e (2026-11-22 look variants) the layer also mounts one shared look-accessory pair
+    // (zombieLookAccessories.js) next to the six part meshes; it is not a body part, so count it separately.
+    const isLookAcc = (mesh) => mesh.name?.startsWith('zombie-look-accessories')
+    const parts = blockyMeshes.filter((mesh) => mesh instanceof THREE.InstancedMesh && !isLookAcc(mesh))
+    const bodies = parts.filter((mesh) => mesh.material?.side !== THREE.BackSide)
+    const outlines = parts.filter((mesh) => mesh.material?.side === THREE.BackSide)
+    const lookAcc = blockyMeshes.filter((mesh) => mesh instanceof THREE.InstancedMesh && isLookAcc(mesh))
+    expect(lookAcc.map((mesh) => mesh.name).sort()).toEqual(['zombie-look-accessories', 'zombie-look-accessories-outline'])
+    // Spawned with look 0 (base outfit): no accessories drawn.
+    for (const mesh of lookAcc) expect(mesh.count, mesh.name).toBe(0)
     expect(bodies).toHaveLength(KENNEY_BLOCKY_PARTS.length)
     expect(outlines).toHaveLength(KENNEY_BLOCKY_PARTS.length)
     for (const mesh of [...bodies, ...outlines]) {
@@ -164,6 +172,20 @@ describe('ZombieInstanceLayer body visibility after studio hydrate', () => {
     const offset = bodies[0].userData.atlas.array
     expect(cell).toBeGreaterThanOrEqual(0)
     expect([offset[0] > 0, offset[1] > 0]).toEqual([cell % 6 > 0, Math.floor(cell / 6) > 0])
+  })
+
+  it('E74 look variants: BlockyZombieLayer draws the six parts plus the look accessories (headphones) in its shared pair', () => {
+    clearPool(); spawn('E74', 1)
+    enemyPool.look[enemyPool.highestActive] = 1 // look 1 = headphones (lib/zombieLooks.js)
+    blockyFrame({}, 0.016)
+    const acc = blockyMeshes.find((mesh) => mesh.name === 'zombie-look-accessories')
+    const accOut = blockyMeshes.find((mesh) => mesh.name === 'zombie-look-accessories-outline')
+    expect(acc.visible).toBe(true)
+    expect(acc.count).toBeGreaterThan(0)
+    expect(accOut.count).toBe(acc.count)
+    expect(nonZeroInstances(acc)).toBe(acc.count)
+    const parts = blockyMeshes.filter((mesh) => mesh instanceof THREE.InstancedMesh && !mesh.name?.startsWith('zombie-look-accessories') && mesh.material?.side !== THREE.BackSide)
+    for (const mesh of parts) expect(nonZeroInstances(mesh)).toBe(1)
   })
 
   it('BlockyZombieLayer draws nothing for non-blocky zombies', () => {
