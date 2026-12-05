@@ -193,8 +193,8 @@ export function applyPlayerV9Outfit(root, outfitId) {
 // (rosariOutfits.js accessories). v9 is the default gameplay player, so it gets the same cues,
 // refit to v9's own nodes: same detail ids, same colors (read from rosariOutfits.js), the
 // hand-held props are the very same geometry moved onto the v9 hand. Budget per outfit is the
-// room's: <=100 triangles, one mesh per detail. Head shells are near-square box rings around
-// the block hair (playerV9BlockHead.js, 2026-12-04; before that the crown was an octagonal prism): each ring is the hair box
+// room's: <=100 triangles, one mesh per detail. Head shells are octagonal like v9's own hair
+// (Hair_crown_flat_round_skull is an octagonal prism): each ring is the hair's support
 // polygon over its height band + a small margin, measured from every hair/face surface
 // sample in grp_head space (playerV9Outfits.test.js re-checks enclosure against the GLB).
 const V9_HEAD_NODE = 'grp_head'
@@ -232,48 +232,37 @@ function octShell(rings, { apex = null, open = [] } = {}) {
   return geometry
 }
 
-// Block head (Terry 2026-12-04, playerV9BlockHead.js): the hair is boxes — x ±0.71, back z −0.53, top
-// y 1.2, crown front z 0.6, fringe blocks front z 0.70 (y 0.535..1.18). Every head shell is a near-square
-// "box ring" in the same 8-vertex order octShell uses (front-left, front-right, then clockwise seen from
-// above), 0.04 outside the hair, with small 0.05 chamfers so the outline hull stays clean.
-function blockRing(hx, zf, zb, c = 0.05) {
-  return [[-hx + c, zf], [hx - c, zf], [hx, zf - c], [hx, zb + c], [hx - c, zb], [-hx + c, zb], [-hx, zb + c], [-hx, zf - c]]
-}
-const V9_HEAD_RING = blockRing(0.75, 0.74, -0.57) // hood, kerchief, cap crowns, hachimaki
-const V9_HOOD_LOW = V9_HEAD_RING
-const V9_HOOD_TOP = V9_HEAD_RING
-const V9_SCARF = V9_HEAD_RING
-const V9_CAP = V9_HEAD_RING
-const V9_BAND = V9_HEAD_RING
-const V9_HEAD_AXIS_Z = 0.085 // centre of the box rings
-const V9_HEAD_RING_TOP_Y = 1.24 // just above the hair top (1.2)
+// Fitted rings (grp_head space, margin 0.03–0.04 outside the hair).
+const V9_HOOD_LOW = [[-0.439, 0.735], [0.439, 0.735], [0.75, 0.423], [0.75, -0.368], [0.587, -0.531], [-0.587, -0.531], [-0.75, -0.368], [-0.75, 0.423]]
+const V9_HOOD_TOP = [[-0.44, 0.694], [0.44, 0.694], [0.66, 0.474], [0.66, -0.33], [0.487, -0.503], [-0.487, -0.503], [-0.66, -0.33], [-0.66, 0.474]]
+const V9_SCARF = [[-0.438, 0.689], [0.438, 0.689], [0.655, 0.471], [0.655, -0.327], [0.484, -0.498], [-0.484, -0.498], [-0.655, -0.327], [-0.655, 0.471]]
+const V9_CAP = [[-0.4, 0.637], [0.4, 0.637], [0.605, 0.433], [0.605, -0.301], [0.437, -0.468], [-0.437, -0.468], [-0.605, -0.301], [-0.605, 0.433]]
+const V9_BAND = [[-0.437, 0.703], [0.437, 0.703], [0.68, 0.459], [0.68, -0.37], [0.529, -0.521], [-0.529, -0.521], [-0.68, -0.37], [-0.68, 0.459]]
+const V9_HEAD_AXIS_Z = 0.05
 
 // 비옷 hood: from y 0.40 (the pink bob shows below it all round, as on Rosari) over the crown,
 // the front segment of the lowest band left open as the face window; the forehead band covers
 // the fringe top.
-const buildV9Hood = () => octShell([[0.4, V9_HOOD_LOW], [0.85, V9_HOOD_LOW], [V9_HEAD_RING_TOP_Y, V9_HOOD_TOP]], { apex: [0, 1.3, V9_HEAD_AXIS_Z], open: [[0]] })
+const buildV9Hood = () => octShell([[0.4, V9_HOOD_LOW], [0.85, V9_HOOD_LOW], [1.1, V9_HOOD_TOP]], { apex: [0, 1.42, V9_HEAD_AXIS_Z], open: [[0]] })
 // 급식 삼각건: crown-only from the brow line up; knot tail behind the nape.
-const buildV9HeadScarf = () => octShell([[0.85, V9_SCARF], [V9_HEAD_RING_TOP_Y, V9_SCARF]], { apex: [0, 1.3, V9_HEAD_AXIS_Z] })
-const buildV9ScarfKnot = () => extrudedTriangle([[-0.18, 0.95], [0.18, 0.95], [0, 0.58]], -0.6)
+const buildV9HeadScarf = () => octShell([[0.85, V9_SCARF], [1.1, V9_SCARF]], { apex: [0, 1.4, V9_HEAD_AXIS_Z] })
+const buildV9ScarfKnot = () => extrudedTriangle([[-0.18, 0.95], [0.18, 0.95], [0, 0.58]], -0.575)
 // 졸업 mortarboard on the crown, board on top, cord to the front-right corner, tassel hanging.
-const buildV9CapCrown = () => octShell([[1.0, V9_CAP], [V9_HEAD_RING_TOP_Y, V9_CAP]])
+const buildV9CapCrown = () => octShell([[1.0, V9_CAP], [1.22, V9_CAP]])
 function buildV9CapBoard() {
-  const geometry = new THREE.BoxGeometry(1.62, 0.04, 1.62)
-  geometry.translate(0, 1.26, V9_HEAD_AXIS_Z)
+  const geometry = new THREE.BoxGeometry(1.3, 0.04, 1.3)
+  geometry.translate(0, 1.24, 0.07)
   return geometry
 }
-// cord on the board from its centre to the front-right corner, where the tassel hangs
-const V9_CAP_TASSEL = [0.74, 0.82]
 function buildV9CapCord() {
-  const dx = V9_CAP_TASSEL[0]; const dz = V9_CAP_TASSEL[1] - V9_HEAD_AXIS_Z
-  const geometry = new THREE.BoxGeometry(Math.hypot(dx, dz), 0.02, 0.025)
-  geometry.rotateY(-Math.atan2(dz, dx))
-  geometry.translate(dx / 2, 1.29, V9_HEAD_AXIS_Z + dz / 2)
+  const geometry = new THREE.BoxGeometry(0.85, 0.02, 0.025)
+  geometry.rotateY(-Math.PI / 4)
+  geometry.translate(0.3, 1.27, 0.37)
   return geometry
 }
 function buildV9CapTassel() {
   const geometry = new THREE.BoxGeometry(0.035, 0.26, 0.035)
-  geometry.translate(V9_CAP_TASSEL[0], 1.15, V9_CAP_TASSEL[1])
+  geometry.translate(0.6, 1.13, 0.67)
   return geometry
 }
 // 운동회 hachimaki across the bangs on the forehead line (y 0.72..0.86), around fringe and side bob.
@@ -347,13 +336,10 @@ function rosariHandProp(accessoryId, scale = 1) {
 // 삼각건 ring just inside the brim top and tips back-right to the pompom, so it is wider than the
 // 삼각건's own apex fan (which encloses the crown) at every height. Budget: brim 16 + hat 8 +
 // pompom 8 + belt 8 + buckle 2 + hem 16 + sack 20 + tie 8 = 86.
-// Block head: the brim is a box ring 0.03 outside the other head rings, from the brow to just above the
-// hair top; the red cone starts on the head ring at y 1.22 (above the hair, so the square crown corners
-// stay inside the brim) and tips back-right to the pompom.
-const V9_SANTA_BRIM = blockRing(0.78, 0.77, -0.6)
-const V9_SANTA_APEX = [0.3, 1.9, -0.3]
-const buildV9SantaHatBrim = () => octShell([[0.84, V9_SANTA_BRIM], [V9_HEAD_RING_TOP_Y, V9_SANTA_BRIM]])
-const buildV9SantaHat = () => fanToApex(V9_HEAD_RING.map(([x, z]) => [x, 1.22, z]), V9_SANTA_APEX)
+const V9_SANTA_BRIM = [[-0.46, 0.72], [0.46, 0.72], [0.685, 0.49], [0.685, -0.345], [0.505, -0.525], [-0.505, -0.525], [-0.685, -0.345], [-0.685, 0.49]]
+const V9_SANTA_APEX = [0.3, 1.85, -0.3]
+const buildV9SantaHatBrim = () => octShell([[0.84, V9_SANTA_BRIM], [1.1, V9_SANTA_BRIM]])
+const buildV9SantaHat = () => fanToApex(V9_SCARF.map(([x, z]) => [x, 1.08, z]), V9_SANTA_APEX)
 function buildV9SantaPompom() {
   const geometry = new THREE.OctahedronGeometry(0.25, 0)
   geometry.rotateY(Math.PI / 4)
@@ -478,7 +464,7 @@ function buildV9LabcoatPen() {
 // Goggles in grp_head space: the strap is the 산타 brim's fitted octagon (which encloses the hair
 // over y 0.84..1.10) as a thin band at y 0.92..1.02; two yellow lenses on its front, tipped back
 // so they face up-forward, clear of the fringe (z ≤ 0.685).
-export const V9_LABCOAT_GOGGLE_CENTER = Object.freeze([0, 1.02, 0.9]) // in front of the fringe blocks (z 0.70)
+export const V9_LABCOAT_GOGGLE_CENTER = Object.freeze([0, 1.02, 0.8])
 const buildV9LabcoatGoggleStrap = () => octShell([[0.92, V9_SANTA_BRIM], [1.02, V9_SANTA_BRIM]])
 function buildV9LabcoatGoggles() {
   const parts = [-1, 1].map((s) => {
@@ -498,7 +484,7 @@ function buildV9LabcoatGoggles() {
 // slope (the apex fan is at y ≈ 1.2 at radius 0.45, so the ear base just meets it above the hair
 // top y 1.195), facing front.
 function buildV9PajamaBearEars() {
-  const parts = [-1, 1].map((s) => hexEar(s * 0.45, V9_HEAD_RING_TOP_Y + 0.17, V9_HEAD_AXIS_Z + 0.02, 0.17, 0.07))
+  const parts = [-1, 1].map((s) => hexEar(s * 0.45, 1.37, V9_HEAD_AXIS_Z + 0.02, 0.17, 0.07))
   const merged = mergeGeometries(parts)
   for (const part of parts) part.dispose()
   return merged
@@ -553,7 +539,7 @@ const buildV9BaseballCapCrown = buildV9HeadScarf
 function buildV9BaseballCapBill() {
   const geometry = new THREE.BoxGeometry(0.6, 0.04, 0.32)
   geometry.rotateX(0.1)
-  geometry.translate(0, 0.92, 0.9)
+  geometry.translate(0, 0.92, 0.83)
   return geometry
 }
 // Mitt: an oversized box shell round the Hand_L sphere (local half extents 0.09, 0.078, 0.11).
@@ -565,9 +551,9 @@ function buildV9BaseballGlove() {
 // Shako: the 산타 brim's fitted octagon from the brow line straight up past the hair crown top
 // (y 1.195), then narrowing 8% to a flat top at y 1.5.
 const V9_SHAKO_TOP_Y = 1.5
-const V9_SHAKO_CENTER_Z = V9_HEAD_AXIS_Z
+const V9_SHAKO_CENTER_Z = 0.1
 const V9_SHAKO_TOP = V9_SANTA_BRIM.map(([x, z]) => [x * 0.92, V9_SHAKO_CENTER_Z + (z - V9_SHAKO_CENTER_Z) * 0.92])
-const buildV9BandShako = () => octShell([[0.84, V9_SANTA_BRIM], [V9_HEAD_RING_TOP_Y, V9_SANTA_BRIM], [V9_SHAKO_TOP_Y, V9_SHAKO_TOP]], { apex: [0, V9_SHAKO_TOP_Y, V9_SHAKO_CENTER_Z] })
+const buildV9BandShako = () => octShell([[0.84, V9_SANTA_BRIM], [1.22, V9_SANTA_BRIM], [V9_SHAKO_TOP_Y, V9_SHAKO_TOP]], { apex: [0, V9_SHAKO_TOP_Y, V9_SHAKO_CENTER_Z] })
 function buildV9BandPlume() {
   const geometry = new THREE.OctahedronGeometry(0.14, 0)
   geometry.scale(1, 2.4, 1)

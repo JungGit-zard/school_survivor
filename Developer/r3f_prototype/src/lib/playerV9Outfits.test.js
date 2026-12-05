@@ -15,7 +15,7 @@ import { getRosariOutfitAccessoryColor, resolveRosariOutfit } from './rosariOutf
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { clonePlayerV9Scene } from '../components/PlayerV9Model.jsx'
-import { V9_BLOCK_FACE_MATERIALS, V9_BLOCK_HAIR_BOXES, applyPlayerV9BlockHair, applyPlayerV9BlockHead, blockifyPlayerV9HeadGeometry } from './playerV9BlockHead.js'
+import { V9_BLOCK_FACE_MATERIALS, applyPlayerV9BlockHead, blockifyPlayerV9HeadGeometry } from './playerV9BlockHead.js'
 
 const WINTER = resolveRosariOutfit('winter').colors
 
@@ -117,7 +117,6 @@ function buildV9GlbScene() {
   }
   const root = new THREE.Group()
   for (const index of gltf.scenes[0].nodes) root.add(build(index))
-  applyPlayerV9BlockHair(root) // the clone path's block hair (playerV9BlockHead.js)
   return root
 }
 
@@ -349,9 +348,7 @@ describe('v9 player outfit (stage-clear outfits)', () => {
   // Minimum hair/face samples each head detail must cover: the santa cone, the two goggle lenses
   // (a small patch of the fringe top) and the bear ears (on the hood, above the hair: nothing to
   // cover, nothing may poke through) span far less of the head than a shell round it.
-  // Block head (2026-12-04): the santa cone now starts above the flat hair top, so like the bear ears it
-  // has nothing under it to cover; it is still checked that nothing pokes through.
-  const MIN_COVERED = { santaHat: -1, labcoatGoggleStrap: 100, labcoatGoggles: 0, pajamaBearEars: -1 }
+  const MIN_COVERED = { santaHat: 50, labcoatGoggles: 0, pajamaBearEars: -1 }
   it.each([
     ['raincoat', 'hood'], ['apron', 'headScarf'], ['grad', 'capCrown'], ['sportsDay', 'headband'], ['santa', 'santaHatBrim'], ['santa', 'santaHat'],
     ['labcoat', 'labcoatGoggleStrap'], ['labcoat', 'labcoatGoggles'], ['pajama', 'pajamaHood'], ['pajama', 'pajamaBearEars'],
@@ -583,58 +580,15 @@ describe('v9 block face (playerV9BlockHead.js)', () => {
     }
   })
 
-  it('the clone path swaps only the head-skin surfaces and the hair pieces, once, and owns the new geometry', () => {
+  it('the clone path swaps only the two head-skin surfaces, once, and owns the new geometry', () => {
     const root = buildV9LikeScene()
     const face = root.getObjectByName('Head_skin_broad_short_chin')
     face.material.name = 'Face_source_surface_uv'
     const changed = applyPlayerV9BlockHead(root)
-    expect(changed.map((mesh) => mesh.name).sort()).toEqual(['Hair_bob_back', 'Head_skin_broad_short_chin'])
+    expect(changed).toEqual([face])
     expect(face.userData.ownedGeometry).toBe(true)
     expect(applyPlayerV9BlockHead(root)).toEqual([]) // idempotent
     const cloned = clonePlayerV9Scene(buildV9LikeScene(), true)
     expect(cloned.getObjectByName('Torso_short_school_jacket').userData.v9BlockHead).toBeUndefined()
-  })
-})
-
-describe('v9 block hair (Terry 2026-12-04 second pass)', () => {
-  it('every hair piece is one box on its own node: flat top, vertical sides, square fringe', () => {
-    const scene = buildV9GlbScene()
-    const head = scene.getObjectByName('grp_head')
-    const names = Object.keys(V9_BLOCK_HAIR_BOXES)
-    for (const name of names) {
-      const mesh = head.getObjectByName(name)
-      expect(mesh.parent, name).toBe(head)
-      expect(mesh.userData.v9BlockHair, name).toBe(true)
-      expect(mesh.userData.ownedGeometry, name).toBe(true)
-      expect(mesh.geometry.index.count / 3, name).toBe(12)
-      const box = new THREE.Box3().setFromBufferAttribute(mesh.geometry.attributes.position)
-      box.translate(mesh.position)
-      const [min, max] = V9_BLOCK_HAIR_BOXES[name]
-      expect(box.min.toArray().map((v) => +v.toFixed(4)), name).toEqual(min)
-      expect(box.max.toArray().map((v) => +v.toFixed(4)), name).toEqual(max)
-    }
-    // front silhouette: one box — the crown and both side bobs share the outer x, the crown top is the
-    // highest point, and the fringe blocks reach below the crown on a straight bottom line.
-    const hair = new THREE.Box3()
-    for (const name of names) hair.union(new THREE.Box3().setFromBufferAttribute(head.getObjectByName(name).geometry.attributes.position).translate(head.getObjectByName(name).position))
-    expect(hair.min.x).toBeCloseTo(-0.71, 4)
-    expect(hair.max.x).toBeCloseTo(0.71, 4)
-    expect(hair.max.y).toBeCloseTo(1.2, 4)
-    // the block face sits between the side bobs and under the fringe
-    const face = new THREE.Box3().setFromObject(head.getObjectByName('Head_skin_broad_short_chin'))
-    head.updateMatrixWorld(true)
-    expect(V9_BLOCK_HAIR_BOXES.Hair_bob_side_R[0][0]).toBeGreaterThanOrEqual(0.46)
-    expect(V9_BLOCK_HAIR_BOXES.Fringe_02[1][2]).toBeGreaterThan(0.645)
-    // the bob blocks are a step darker than the crown (per clone)
-    expect(head.getObjectByName('Hair_bob_side_L').material.color.r).toBeLessThan(head.getObjectByName('Hair_crown_flat_round_skull').material.color.r)
-    expect(face).toBeTruthy()
-  })
-
-  it('applyPlayerV9BlockHead also squares the hair, once', () => {
-    const scene = buildV9LikeScene()
-    const hair = scene.getObjectByName('Hair_bob_back')
-    hair.position.set(0, -1.91, 0.035)
-    expect(applyPlayerV9BlockHead(scene)).toContain(hair)
-    expect(applyPlayerV9BlockHead(scene)).toEqual([])
   })
 })
