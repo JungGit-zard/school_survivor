@@ -2880,6 +2880,326 @@
       "licenseEvidence": "project-generated-procedural"
     },
     {
+      "logicalId": "b01ChalkScreech",
+      "category": "enemies",
+      "paths": [
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b01ChalkScreech.ogg",
+          "bytes": 6023,
+          "sha256": "0a2930e1a2b8afca991e03e110b3df33c88f4c4320be683c91fa3d84aa7b4366"
+        },
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b01ChalkScreech.mp3",
+          "bytes": 2969,
+          "sha256": "d455e81e7fc288cac84c270c4ed7d0e7e929ebf6b6f258ef13af2b1ea07a46b1"
+        }
+      ],
+      "provenanceType": "generated",
+      "source": "scripts/generate_sfx.mjs (procedural WAV synthesis, recipe 'enemies/b01ChalkScreech'; OGG libvorbis q2 / MP3 64k 44.1kHz mono via --encode with @ffmpeg-installer/ffmpeg)",
+      "notes": "2026-12-05 soundmini. Boss special upgrade. B01 chalk squeak windup tell for the triangle-ruler swing, 0.3s: 2.7-3.3kHz square sweep with 22Hz stick-slip gating plus band noise. Project procedural SFX; no external samples.",
+      "licenseEvidence": "project-generated-procedural"
+    },
+    {
+      "logicalId": "b01RulerWhack",
+      "category": "enemies",
+      "paths": [
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b01RulerWhack.ogg",
+          "bytes": 4255,
+          "sha256": "b4eebc5e87d2235401a336d5d4fdf7cc46ca4a7bd47af091a4bdc0c0eb6f39c5"
+        },
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b01RulerWhack.mp3",
+          "bytes": 1924,
+          "sha256": "faa0e6968e720f38501fb0f12145e844d0b9d517b5b6f8f70233487aa8101f2a"
+        }
+      ],
+      "provenanceType": "generated",
+      "source": "scripts/generate_sfx.mjs (procedural WAV synthesis, recipe 'enemies/b01RulerWhack'; OGG libvorbis q2 / MP3 64k 44.1kHz mono via --encode with @ffmpeg-installer/ffmpeg)",
+      "notes": "2026-12-05 soundmini. Boss special upgrade. B01 wooden ruler whack, 0.16s: inharmonic wood strike 820Hz plus low body and click. Project procedural SFX; no external samples.",
+      "licenseEvidence": "project-generated-procedural"
+    },
+    {
+      "logicalId": "b01CompassSweep",
+      "category": "enemies",
+      "paths": [
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b01CompassSweep.ogg",
+          "bytes": 9693,
+          "sha256": "e62018cad9dc31aee4fd2a61dd040a96a23822c1b77a511fb92c0eb6422ae912"
+        },
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b01CompassSweep.mp3",
+          "bytes": 6940,
+          "sha256": "c130adba42d6477917b20c2d318c61d4f6b248358c4ab54e347e85f7b6f71d31"
+        }
+      ],
+      "provenanceType": "generated",
+      "source": "scripts/generate_sfx.mjs (procedural WAV synthesis, recipe 'enemies/b01CompassSweep'; OGG libvorbis q2 / MP3 64k 44.1kHz mono via --encode with @ffmpeg-installer/ffmpeg)",
+      "notes": "2026-12-05 soundmini. Boss special upgrade. B01 compass leg scraping a circle, 0.8s: band noise with 14Hz rotation AM and a faint triangle ring. Project procedural SFX; no external samples.",
+      "licenseEvidence": "project-generated-procedural"
+    },
+    {
+      "logicalId": "b01CompassThunk",
+      "category": "enemies",
+      "paths": [
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b01CompassThunk.ogg",
+          "bytes": 4263,
+          "sha256": "98026d837614c775b509d21146c475ab250eb20ce4f0d1f84952c9e5ce56c60c"
+        },
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b01CompassThunk.mp3",
+          "bytes": 1924,
+          "sha256": "a8a602ddaf463d23db9fcfca92132ceb5dcbea30e4cb5ea2485f36fc3e93557b"
+        }
+      ],
+      "provenanceType": "generated",
+      "source": "scripts/generate_sfx.mjs (procedural WAV synthesis, recipe 'enemies/b01CompassThunk'; OGG libvorbis q2 / MP3 64k 44.1kHz mono via --encode with @ffmpeg-installer/ffmpeg)",
+      "notes": "2026-12-05 soundmini. Boss special upgrade. B01 compass stab into the floor, 0.18s: dull 260Hz strike, metal ping and click. Project procedural SFX; no external samples.",
+      "licenseEvidence": "project-generated-procedural"
+    },
+    {
+      "logicalId": "b02PageFlip",
+      "category": "enemies",
+      "paths": [
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b02PageFlip.ogg",
+          "bytes": 5307,
+          "sha256": "eb459e34455837258b1861809e91a41edaf9efb47f5e54bb28a5df158915e06b"
+        },
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b02PageFlip.mp3",
+          "bytes": 2342,
+          "sha256": "b01cbb55e47e8764e9bd25c8b285cb6f4a0ec49ebb04c424647f5a845fd37191"
+        }
+      ],
+      "provenanceType": "generated",
+      "source": "scripts/generate_sfx.mjs (procedural WAV synthesis, recipe 'enemies/b02PageFlip'; OGG libvorbis q2 / MP3 64k 44.1kHz mono via --encode with @ffmpeg-installer/ffmpeg)",
+      "notes": "2026-12-05 soundmini. Boss special upgrade. B02 attendance book lifted, 0.22s: two fluttering paper noise bursts. Project procedural SFX; no external samples.",
+      "licenseEvidence": "project-generated-procedural"
+    },
+    {
+      "logicalId": "b02BookSlam",
+      "category": "enemies",
+      "paths": [
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b02BookSlam.ogg",
+          "bytes": 6359,
+          "sha256": "eb83ece459eaa579418a783b0c41b850fd8cb11ce2ee0c07a919fd2bf2152e72"
+        },
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b02BookSlam.mp3",
+          "bytes": 4223,
+          "sha256": "9fa5abf5372db7020f5dddb0896acdcfbfd51a0f8fe5f50deda7d81403d5c8a5"
+        }
+      ],
+      "provenanceType": "generated",
+      "source": "scripts/generate_sfx.mjs (procedural WAV synthesis, recipe 'enemies/b02BookSlam'; OGG libvorbis q2 / MP3 64k 44.1kHz mono via --encode with @ffmpeg-installer/ffmpeg)",
+      "notes": "2026-12-05 soundmini. Boss special upgrade. B02 heavy book slam, 0.45s: 92-38Hz thump, cover slap noise and short tail; third slam reuses it at lower rate. Project procedural SFX; no external samples.",
+      "licenseEvidence": "project-generated-procedural"
+    },
+    {
+      "logicalId": "b02RollCallBeep",
+      "category": "enemies",
+      "paths": [
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b02RollCallBeep.ogg",
+          "bytes": 6441,
+          "sha256": "6abbfb3fbd118d012fe600ec1ca6661fd2ef867047d6a3930e872ffaffb08d81"
+        },
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b02RollCallBeep.mp3",
+          "bytes": 3596,
+          "sha256": "edd97236b1182b4dfdd2454542fb2c1c564b68002ac9a0629007b737b25d71e6"
+        }
+      ],
+      "provenanceType": "generated",
+      "source": "scripts/generate_sfx.mjs (procedural WAV synthesis, recipe 'enemies/b02RollCallBeep'; OGG libvorbis q2 / MP3 64k 44.1kHz mono via --encode with @ffmpeg-installer/ffmpeg)",
+      "notes": "2026-12-05 soundmini. Boss special upgrade. B02 roll-call beep, 0.38s: three square notes B5 B5 E6; no voice. Project procedural SFX; no external samples.",
+      "licenseEvidence": "project-generated-procedural"
+    },
+    {
+      "logicalId": "b03Whistle",
+      "category": "enemies",
+      "paths": [
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b03Whistle.ogg",
+          "bytes": 7664,
+          "sha256": "a43aaf86df266379ee29817f509ca0f736a45b5a5c3108303fa5b7b2773d6fe8"
+        },
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b03Whistle.mp3",
+          "bytes": 4641,
+          "sha256": "28311e0514361b8c2f3125bebacbc9db867b6665a061f658fad90242ee32e406"
+        }
+      ],
+      "provenanceType": "generated",
+      "source": "scripts/generate_sfx.mjs (procedural WAV synthesis, recipe 'enemies/b03Whistle'; OGG libvorbis q2 / MP3 64k 44.1kHz mono via --encode with @ffmpeg-installer/ffmpeg)",
+      "notes": "2026-12-05 soundmini. Boss special upgrade. B03 PE whistle, 0.5s: 2.25-2.55kHz sine with 48Hz pea-trill AM; distinct from stage6RelayWhistle. Project procedural SFX; no external samples.",
+      "licenseEvidence": "project-generated-procedural"
+    },
+    {
+      "logicalId": "b03DodgeballThrow",
+      "category": "enemies",
+      "paths": [
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b03DodgeballThrow.ogg",
+          "bytes": 7173,
+          "sha256": "037861cabd7e96745f3ee68e86e459959030f8ae20c8c9ba9dd06fb60e6cd792"
+        },
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b03DodgeballThrow.mp3",
+          "bytes": 5268,
+          "sha256": "1530bca8164483b2e2d9520296cfe34b27b3f80cd2527c63923a4c9e6cae2e80"
+        }
+      ],
+      "provenanceType": "generated",
+      "source": "scripts/generate_sfx.mjs (procedural WAV synthesis, recipe 'enemies/b03DodgeballThrow'; OGG libvorbis q2 / MP3 64k 44.1kHz mono via --encode with @ffmpeg-installer/ffmpeg)",
+      "notes": "2026-12-05 soundmini. Boss special upgrade. B03 dodgeball throw, 0.6s: rising whoosh then two triangle rubber boings. Project procedural SFX; no external samples.",
+      "licenseEvidence": "project-generated-procedural"
+    },
+    {
+      "logicalId": "b04PanSizzle",
+      "category": "enemies",
+      "paths": [
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b04PanSizzle.ogg",
+          "bytes": 9027,
+          "sha256": "b08b0a4c1c313c6f1df590b4545b3a1d80442226567777131c40801cb04e47b0"
+        },
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b04PanSizzle.mp3",
+          "bytes": 5268,
+          "sha256": "3c9ce95c0367a86640bd2602adcf86b0949e1afd05abd246a657a8c9d9dc8d47"
+        }
+      ],
+      "provenanceType": "generated",
+      "source": "scripts/generate_sfx.mjs (procedural WAV synthesis, recipe 'enemies/b04PanSizzle'; OGG libvorbis q2 / MP3 64k 44.1kHz mono via --encode with @ffmpeg-installer/ffmpeg)",
+      "notes": "2026-12-05 soundmini. Boss special upgrade. B04 oil sizzle windup, 0.6s: high-band noise with seeded crackle pops. Project procedural SFX; no external samples.",
+      "licenseEvidence": "project-generated-procedural"
+    },
+    {
+      "logicalId": "b04PanBang",
+      "category": "enemies",
+      "paths": [
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b04PanBang.ogg",
+          "bytes": 5502,
+          "sha256": "9a29bb3638790719427c234d0512449fdc9b2fb0ac11b13e30856d04521c1018"
+        },
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b04PanBang.mp3",
+          "bytes": 4641,
+          "sha256": "7ad8c90fe010a4ca2a374d7c5491c2eb0b210b2e00f288a2e43c1aa2edc4ebf5"
+        }
+      ],
+      "provenanceType": "generated",
+      "source": "scripts/generate_sfx.mjs (procedural WAV synthesis, recipe 'enemies/b04PanBang'; OGG libvorbis q2 / MP3 64k 44.1kHz mono via --encode with @ffmpeg-installer/ffmpeg)",
+      "notes": "2026-12-05 soundmini. Boss special upgrade. B04 frying-pan bang, 0.5s: inharmonic 520Hz metal strike, low body, click. Project procedural SFX; no external samples.",
+      "licenseEvidence": "project-generated-procedural"
+    },
+    {
+      "logicalId": "b05WaveHum",
+      "category": "enemies",
+      "paths": [
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b05WaveHum.ogg",
+          "bytes": 8597,
+          "sha256": "6d5ed8a9b2e78cb1c5a917e80904c81f0293a6f630570198ec5cc81f051148e8"
+        },
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b05WaveHum.mp3",
+          "bytes": 4223,
+          "sha256": "0e103808d71f503fc5344e40477641cb9e3458a5eeb629ea5fe7a34ecd8c5564"
+        }
+      ],
+      "provenanceType": "generated",
+      "source": "scripts/generate_sfx.mjs (procedural WAV synthesis, recipe 'enemies/b05WaveHum'; OGG libvorbis q2 / MP3 64k 44.1kHz mono via --encode with @ffmpeg-installer/ffmpeg)",
+      "notes": "2026-12-05 soundmini. Boss special upgrade. B05 microphone speech-wave hum, 0.45s: band-passed 110Hz saw plus 55Hz sub with 6Hz pulse; distinct from stage6MicFeedback; no voice. Project procedural SFX; no external samples.",
+      "licenseEvidence": "project-generated-procedural"
+    },
+    {
+      "logicalId": "b11VanHorn",
+      "category": "enemies",
+      "paths": [
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b11VanHorn.ogg",
+          "bytes": 10263,
+          "sha256": "2c8bb02b07502d5c13083074576653b6dd8277482880cc81fc8a9ba5d07f1619"
+        },
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b11VanHorn.mp3",
+          "bytes": 7358,
+          "sha256": "794ec8c6ceefc7da20f66b77a93b1089549089654c3542860f31c9b178c79a5e"
+        }
+      ],
+      "provenanceType": "generated",
+      "source": "scripts/generate_sfx.mjs (procedural WAV synthesis, recipe 'enemies/b11VanHorn'; OGG libvorbis q2 / MP3 64k 44.1kHz mono via --encode with @ffmpeg-installer/ffmpeg)",
+      "notes": "2026-12-05 soundmini. Boss special upgrade. B11 academy van horn plus pass-by, 0.85s: 494/622Hz short toot with doppler bend and a swelling whoosh. Project procedural SFX; no external samples.",
+      "licenseEvidence": "project-generated-procedural"
+    },
+    {
+      "logicalId": "b11GradingScratch",
+      "category": "enemies",
+      "paths": [
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b11GradingScratch.ogg",
+          "bytes": 5771,
+          "sha256": "c0256b87c75f4cd87f8615c69f0554bf1c39e4817bc73c2fac34626f07e7d03f"
+        },
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b11GradingScratch.mp3",
+          "bytes": 2969,
+          "sha256": "d7719f3cd60f7450a578a24dd7d13d54b705444e549bac2f13d512db36f53ddd"
+        }
+      ],
+      "provenanceType": "generated",
+      "source": "scripts/generate_sfx.mjs (procedural WAV synthesis, recipe 'enemies/b11GradingScratch'; OGG libvorbis q2 / MP3 64k 44.1kHz mono via --encode with @ffmpeg-installer/ffmpeg)",
+      "notes": "2026-12-05 soundmini. Boss special upgrade. B11 red pen grading scratch, 0.3s: two band-noise strokes with nib flutter AM. Project procedural SFX; no external samples.",
+      "licenseEvidence": "project-generated-procedural"
+    },
+    {
+      "logicalId": "b11RedPenPop",
+      "category": "enemies",
+      "paths": [
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b11RedPenPop.ogg",
+          "bytes": 5336,
+          "sha256": "043ab61aa2b49c9a4dbf9b24bc124b5ac3a95dace891855d589756b58e93e457"
+        },
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b11RedPenPop.mp3",
+          "bytes": 2342,
+          "sha256": "4eb120010e4bd6bdcf88b1af1147ff9d13678a18d4d9435fd8b9850df9c83f4c"
+        }
+      ],
+      "provenanceType": "generated",
+      "source": "scripts/generate_sfx.mjs (procedural WAV synthesis, recipe 'enemies/b11RedPenPop'; OGG libvorbis q2 / MP3 64k 44.1kHz mono via --encode with @ffmpeg-installer/ffmpeg)",
+      "notes": "2026-12-05 soundmini. Boss special upgrade. B11 red-pen pop burst, 0.22s: rising sine pop, noise burst and two square sparkle notes. Project procedural SFX; no external samples.",
+      "licenseEvidence": "project-generated-procedural"
+    },
+    {
+      "logicalId": "b12MegaphoneCall",
+      "category": "enemies",
+      "paths": [
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b12MegaphoneCall.ogg",
+          "bytes": 8210,
+          "sha256": "a58fc93690375a23eb3f91bfab005aba4317ecb265d690f9b400590c9cf87d27"
+        },
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b12MegaphoneCall.mp3",
+          "bytes": 5268,
+          "sha256": "552cec5c4c132ecda355cc2980de0bf09e3775b306eddcfa795b47822a22eacc"
+        }
+      ],
+      "provenanceType": "generated",
+      "source": "scripts/generate_sfx.mjs (procedural WAV synthesis, recipe 'enemies/b12MegaphoneCall'; OGG libvorbis q2 / MP3 64k 44.1kHz mono via --encode with @ffmpeg-installer/ffmpeg)",
+      "notes": "2026-12-05 soundmini. Boss special upgrade. B12 megaphone call cue for Stage 8, 0.6s: three square-wave syllable-contour notes (660, 880, 740-620Hz) through a 500-3000Hz megaphone band with soft saturation; instrumental approximation only, no human voice or speech synthesis. Project procedural SFX; no external samples.",
+      "licenseEvidence": "project-generated-procedural"
+    },
+    {
       "logicalId": "stage7Bgm",
       "category": "bgm",
       "paths": [

@@ -112,6 +112,23 @@ export const SOUND_MAP = {
   b10LedgerSwing:     '/sfx/enemies/b10LedgerSwing.ogg',  // 출석부 휘두르기 active 진입
   b10MeetingBell:     '/sfx/enemies/b10MeetingBell.ogg',  // 교무회의 소집 정지 시작
   b03ShuttleStomp:    '/sfx/enemies/b03ShuttleStomp.ogg', // 셔틀런 홉 착지마다 1회
+  // 보스 필살기 업그레이드 16종(2026-12-05 soundmini). 전부 scripts/generate_sfx.mjs 자체 합성, 사람 목소리 없음.
+  b01ChalkScreech:    '/sfx/enemies/b01ChalkScreech.ogg',     // B01 분필 끼익 — 삼각자 휘두르기 예고 0.3s
+  b01RulerWhack:      '/sfx/enemies/b01RulerWhack.ogg',       // B01 나무 자 딱! 0.16s
+  b01CompassSweep:    '/sfx/enemies/b01CompassSweep.ogg',     // B01 컴퍼스 원 긁기 슥— 0.8s
+  b01CompassThunk:    '/sfx/enemies/b01CompassThunk.ogg',     // B01 컴퍼스 바닥 꽂기 탁 0.18s
+  b02PageFlip:        '/sfx/enemies/b02PageFlip.ogg',         // B02 출석부 들기 펄럭 0.22s
+  b02BookSlam:        '/sfx/enemies/b02BookSlam.ogg',         // B02 출석부 쾅(3타는 rate 낮춰 재사용) 0.45s
+  b02RollCallBeep:    '/sfx/enemies/b02RollCallBeep.ogg',     // B02 호명 삑삑삐 3음 0.38s
+  b03Whistle:         '/sfx/enemies/b03Whistle.ogg',          // B03 체육 호루라기 삐익(S6 relayWhistle과 다른 음) 0.5s
+  b03DodgeballThrow:  '/sfx/enemies/b03DodgeballThrow.ogg',   // B03 피구공 휙-뽕 0.6s
+  b04PanSizzle:       '/sfx/enemies/b04PanSizzle.ogg',        // B04 기름 치익 예고 0.6s
+  b04PanBang:         '/sfx/enemies/b04PanBang.ogg',          // B04 프라이팬 탕! 0.5s
+  b05WaveHum:         '/sfx/enemies/b05WaveHum.ogg',          // B05 마이크 훈화 파동 웅(파동당 1회, micFeedback과 별개) 0.45s
+  b11VanHorn:         '/sfx/enemies/b11VanHorn.ogg',          // B11 학원 승합차 빵 + 통과 쉬익 0.85s
+  b11GradingScratch:  '/sfx/enemies/b11GradingScratch.ogg',   // B11 빨간펜 채점 슥슥 0.3s
+  b11RedPenPop:       '/sfx/enemies/b11RedPenPop.ogg',        // B11 빨간펜 뽁 터짐 0.22s
+  b12MegaphoneCall:   '/sfx/enemies/b12MegaphoneCall.ogg',    // B12 확성기 떨이요 칩튠 근사(목소리 없음, Stage 8) 0.6s
 
   // ── 신규 좀비 행동·사망 개그 (21 ID, 2026-11-14) ─────────────────────────────
   // 배정(종별 피치 포함)·간격·거리 감쇠 정본은 lib/enemyAbilitySfx.js. 전부 scripts/generate_sfx.mjs 자체 합성.
@@ -261,6 +278,23 @@ export const PROTECTED_DANGER_SFX = Object.freeze([
   'b10LedgerSwing',
   'b10MeetingBell',
   'b03ShuttleStomp',
+  // 보스 필살기 업그레이드(2026-12-05) — 예고·타격 모두 회피 정보.
+  'b01ChalkScreech',
+  'b01RulerWhack',
+  'b01CompassSweep',
+  'b01CompassThunk',
+  'b02PageFlip',
+  'b02BookSlam',
+  'b02RollCallBeep',
+  'b03Whistle',
+  'b03DodgeballThrow',
+  'b04PanSizzle',
+  'b04PanBang',
+  'b05WaveHum',
+  'b11VanHorn',
+  'b11GradingScratch',
+  'b11RedPenPop',
+  'b12MegaphoneCall',
 ])
 const _protectedDangerSfx = new Set(PROTECTED_DANGER_SFX)
 export const SFX_VOICE_CLASS = Object.freeze(Object.fromEntries(
@@ -439,6 +473,23 @@ export const POLYPHONY_COOLDOWN = Object.freeze({
   stage6DrumRollHit:     1200,
   // 착지 간격은 홉 1회(목표 500ms, 최소 약 333ms)다. 음원 0.22s보다 길고 홉보다 짧게.
   b03ShuttleStomp:       250,
+  // 보스 필살기 업그레이드(2026-12-05). 예고·긴 소리는 음원 길이 이상, 연타 타격음은 같은 프레임 중복만 거른다.
+  b01ChalkScreech:       400,
+  b01RulerWhack:         150,
+  b01CompassSweep:       800,
+  b01CompassThunk:       180,
+  b02PageFlip:           220,
+  b02BookSlam:           200,
+  b02RollCallBeep:       400,
+  b03Whistle:            500,
+  b03DodgeballThrow:     300,
+  b04PanSizzle:          600,
+  b04PanBang:            200,
+  b05WaveHum:            300,
+  b11VanHorn:            700,
+  b11GradingScratch:     300,
+  b11RedPenPop:          150,
+  b12MegaphoneCall:      650,
   // 슬테라 코믹 효과음(2026-11-15). 등장·회전·착지·급가속은 지나가기 1회라 같은 프레임 중복만 거른다.
   // 치기는 SlteraEvent가 게임 시간 150ms에 한 번만 보낸다 — 120ms면 그 연타는 전부 통과하고 같은 프레임 중복만 접힌다.
   slteraEngine:          1000,

@@ -1053,6 +1053,142 @@ const sounds = {
     strike({ freq: 180, freqEnd: 110, dur: 0.1, vol: 0.5, tau: 0.035, partials: [[1, 1], [2, 0.35, 0.6]] }),
     sweptNoise({ dur: 0.04, from: 900, to: 300, vol: 0.35, attack: 0.001, release: 0.03 }),
   ), 0.22), 0.9),
+  // ── 보스 필살기 업그레이드 16종 (2026-12-05 soundmini, Terry 승인) ──────────────────────────
+  // 8-bit 카툰 학교 코미디. 전부 자체 합성(사각·삼각·사인 + 대역 노이즈). 사람 목소리·외부 샘플·기존 게임 음원 없음.
+  // 보스 신호는 회피 정보라 sfxRegistry PROTECTED_DANGER_SFX에 들어간다. 길이는 각 정의의 trimTo가 정본.
+  // B01 칠판 분필 '끼익' 0.3s — 삼각자 휘두르기 예고. 2.7→3.3kHz 사각파 + 스틱슬립 22Hz 끊김.
+  'enemies/b01ChalkScreech': () => (() => {
+    const tone = bandpass(synth({ wave: 'square', freq: 2700, freqEnd: 3300, dur: 0.3, vol: 0.5, attack: 0.01,
+      decay: 0.05, sustain: 0.85, release: 0.06, vibRate: 38, vibDepth: 240 }), 1800, 6500)
+    const grit = sweptNoise({ dur: 0.3, from: 4200, to: 5200, vol: 0.18, attack: 0.01, release: 0.06 })
+    const out = mix(tone, grit)
+    for (let i = 0; i < out.length; i++) out[i] *= 0.5 + 0.5 * (Math.sin(PI2 * 22 * i / SR) > -0.3 ? 1 : 0.15)
+    return peakTo(trimTo(out, 0.3), 0.6)
+  })(),
+  // B01 나무 자 '딱!' 0.18s — 마른 나무 비조화 부분음 + 클릭 + 보스용 낮은 몸통.
+  'enemies/b01RulerWhack': () => peakTo(trimTo(mix(
+    strike({ freq: 820, freqEnd: 620, dur: 0.16, vol: 0.8, tau: 0.025, partials: [[1, 1], [2.7, 0.5, 0.5], [4.1, 0.25, 0.3]] }),
+    strike({ freq: 180, freqEnd: 110, dur: 0.16, vol: 0.55, tau: 0.04, partials: [[1, 1], [2, 0.3, 0.5]] }),
+    sweptNoise({ dur: 0.025, from: 5200, to: 2000, vol: 0.5, attack: 0.001, release: 0.02 }),
+  ), 0.18), 0.9),
+  // B01 컴퍼스 원 긁기 '슥—' 0.8s — 금속 다리 마찰 노이즈(회전 AM 14Hz) + 희미한 금속 울림.
+  'enemies/b01CompassSweep': () => peakTo(trimTo(mix(
+    sweptNoise({ dur: 0.8, from: 2200, to: 3600, vol: 0.6, attack: 0.08, release: 0.25, am: 14, amDepth: 0.45 }),
+    synth({ wave: 'triangle', freq: 1180, freqEnd: 1320, dur: 0.8, vol: 0.08, attack: 0.1, decay: 0.1, sustain: 0.8, release: 0.3, vibRate: 7, vibDepth: 20 }),
+  ), 0.8), 0.6),
+  // B01 컴퍼스 바닥 꽂기 '탁' 0.2s — 둔탁한 충격 + 바늘 금속 '팅'.
+  'enemies/b01CompassThunk': () => peakTo(trimTo(mix(
+    strike({ freq: 260, freqEnd: 140, dur: 0.18, vol: 0.85, tau: 0.035, partials: [[1, 1], [2.2, 0.3, 0.5]] }),
+    strike({ freq: 2600, dur: 0.12, vol: 0.18, tau: 0.03, partials: [[1, 1], [2.76, 0.4, 0.5]] }),
+    sweptNoise({ dur: 0.03, from: 4000, to: 1500, vol: 0.45, attack: 0.001, release: 0.025 }),
+  ), 0.2), 0.88),
+  // B02 출석부 들어올리기 '펄럭' 0.25s — 종이 노이즈 두 번(올라가고 내려오는 컷오프) + 60Hz 펄럭임.
+  'enemies/b02PageFlip': () => peakTo(trimTo(mix(
+    sweptNoise({ dur: 0.09, from: 1800, to: 5000, vol: 0.5, attack: 0.02, release: 0.04, am: 60, amDepth: 0.5 }),
+    at(sweptNoise({ dur: 0.12, from: 4500, to: 1500, vol: 0.55, attack: 0.01, release: 0.07, am: 48, amDepth: 0.45 }), 0.1),
+  ), 0.25), 0.6),
+  // B02 출석부 내리치기 '쾅' 0.45s — 무거운 저역 쿵 + 표지 '팍' + 짧은 잔향. 3타는 런타임에서 rate를 낮춰 재사용.
+  'enemies/b02BookSlam': () => peakTo(trimTo(mix(
+    strike({ freq: 92, freqEnd: 38, dur: 0.45, vol: 1, tau: 0.11, partials: [[1, 1], [2, 0.3, 0.5], [3, 0.12, 0.3]] }),
+    strike({ freq: 210, freqEnd: 120, dur: 0.14, vol: 0.45, tau: 0.035 }),
+    sweptNoise({ dur: 0.06, from: 3200, to: 900, vol: 0.55, attack: 0.001, release: 0.05 }),
+    at(sweptNoise({ dur: 0.3, from: 1400, to: 500, vol: 0.08, attack: 0.01, release: 0.25 }), 0.04),
+  ), 0.45), 0.95),
+  // B02 출석 호명 '삑삑삐-' 0.4s — 사각파 3음(B5·B5·E6), 목소리 없음.
+  'enemies/b02RollCallBeep': () => peakTo(trimTo(mix(
+    synth({ wave: 'square', freq: 988, dur: 0.07, vol: 0.4, attack: 0.003, decay: 0.02, sustain: 0.8, release: 0.015 }),
+    at(synth({ wave: 'square', freq: 988, dur: 0.07, vol: 0.4, attack: 0.003, decay: 0.02, sustain: 0.8, release: 0.015 }), 0.12),
+    at(synth({ wave: 'square', freq: 1319, dur: 0.14, vol: 0.42, attack: 0.003, decay: 0.03, sustain: 0.8, release: 0.04 }), 0.24),
+  ), 0.4), 0.4),
+  // B03 체육 호루라기 '삐익' 0.5s — 콩 호루라기 트릴(진폭 48Hz 떨림) + 끝 피치 올림.
+  // S6 stage6RelayWhistle(3.2kHz, FM 비브라토 끊어 불기 여러 번)과 달리 낮은 2.3kHz 한 번 + AM 트릴이다.
+  'enemies/b03Whistle': () => (() => {
+    const out = mix(
+      synth({ wave: 'sine', freq: 2250, freqEnd: 2550, dur: 0.5, vol: 0.6, attack: 0.008, decay: 0.04, sustain: 0.9, release: 0.07,
+        noiseAmt: 0.06, overtones: [{ ratio: 2, amp: 0.12 }] }),
+      synth({ wave: 'square', freq: 1125, freqEnd: 1275, dur: 0.5, vol: 0.06, attack: 0.008, decay: 0.04, sustain: 0.9, release: 0.07 }),
+    )
+    for (let i = 0; i < out.length; i++) out[i] *= 0.62 + 0.38 * Math.sin(PI2 * 48 * i / SR)
+    return peakTo(trimTo(out, 0.5), 0.6)
+  })(),
+  // B03 피구공 던지기 '휙-뽕(-뽕)' 0.65s — 휙 스윕 + 고무공 삼각파 '뽕' 두 번(두 번째는 작게).
+  'enemies/b03DodgeballThrow': () => (() => {
+    const boing = (vol) => synth({ wave: 'triangle', freq: 150, freqEnd: 300, dur: 0.14, vol, attack: 0.003, decay: 0.05, sustain: 0.4, release: 0.06, vibRate: 22, vibDepth: 25 })
+    return peakTo(trimTo(mix(
+      sweptNoise({ dur: 0.18, from: 600, to: 2400, vol: 0.45, attack: 0.08, release: 0.06 }),
+      at(boing(0.75), 0.2),
+      at(sweptNoise({ dur: 0.02, from: 1500, to: 600, vol: 0.3, attack: 0.001, release: 0.015 }), 0.2),
+      at(boing(0.35), 0.45),
+    ), 0.65), 0.8)
+  })(),
+  // B04 기름 '치익' 0.6s — 고역 노이즈 + 무작위 탁탁 튀김(시드 고정 LCG라 재생성해도 같은 위치).
+  'enemies/b04PanSizzle': () => (() => {
+    const base = sweptNoise({ dur: 0.6, from: 5500, to: 7000, vol: 0.4, attack: 0.02, release: 0.2 })
+    let seed = 12345
+    const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff)
+    for (let k = 0; k < 16; k++) {
+      const s0 = Math.floor(rnd() * 0.5 * SR)
+      const len = Math.floor(SR * 0.004)
+      for (let j = 0; j < len && s0 + j < base.length; j++) base[s0 + j] += (rnd() * 2 - 1) * 0.6 * (1 - j / len)
+    }
+    return peakTo(trimTo(highpass(base, 1500), 0.6), 0.75)
+  })(),
+  // B04 프라이팬 '탕!' 0.5s — 철판 비조화 부분음 + 저역 몸통 + 클릭.
+  'enemies/b04PanBang': () => peakTo(trimTo(mix(
+    strike({ freq: 520, dur: 0.5, vol: 0.75, tau: 0.16, partials: [[1, 1], [1.59, 0.7, 0.8], [2.13, 0.5, 0.6], [2.92, 0.35, 0.5], [4.1, 0.2, 0.3]] }),
+    strike({ freq: 140, freqEnd: 70, dur: 0.18, vol: 0.6, tau: 0.04 }),
+    sweptNoise({ dur: 0.02, from: 6000, to: 2500, vol: 0.5, attack: 0.001, release: 0.015 }),
+  ), 0.5), 0.92),
+  // B05 마이크 훈화 파동 '웅' 0.45s — 낮은 확성 험(톱니 110→95Hz 대역 200~900 + 55Hz 저역), 6Hz 맥동.
+  // stage6MicFeedback(2.4kHz 하울링 '삐-')과 정반대 대역이라 섞이지 않는다.
+  'enemies/b05WaveHum': () => (() => {
+    const out = mix(
+      peakTo(bandpass(synth({ wave: 'sawtooth', freq: 110, freqEnd: 95, dur: 0.45, vol: 0.6, attack: 0.08, decay: 0.1, sustain: 0.8, release: 0.15 }), 200, 900), 0.6),
+      synth({ wave: 'sine', freq: 55, freqEnd: 48, dur: 0.45, vol: 0.35, attack: 0.06, decay: 0.1, sustain: 0.8, release: 0.15 }),
+    )
+    for (let i = 0; i < out.length; i++) out[i] *= 0.75 + 0.25 * Math.sin(PI2 * 6 * i / SR)
+    return peakTo(trimTo(out, 0.45), 0.8)
+  })(),
+  // B11 학원 승합차 '빵!' + 지나가는 '쉬익' 0.9s — 494/622Hz 짧은 경적(b11BusCall 415/523, stage7BusHorn과 다른 음),
+  // 통과하며 피치가 살짝 내려가고 노이즈가 차올랐다 빠진다.
+  'enemies/b11VanHorn': () => (() => {
+    const dur = 0.22
+    const n = Math.floor(SR * dur)
+    const horn = new Float32Array(n)
+    const ph = [0, 0]
+    for (let i = 0; i < n; i++) {
+      const t = i / SR
+      const bend = 1 - 0.05 * Math.max(0, (t - 0.1) / 0.12)
+      let s = 0
+      ;[494, 622].forEach((f, k) => { ph[k] += (f * bend) / SR; const p = ph[k] % 1; s += 0.6 * (2 * p - 1) + 0.4 * (p < 0.5 ? 1 : -1) })
+      horn[i] = s * Math.min(1, t / 0.006) * Math.min(1, (dur - t) / 0.04)
+    }
+    const whoosh = sweptNoise({ dur: 0.65, from: 700, to: 2600, vol: 0.5, attack: 0.3, release: 0.3 })
+    for (let i = 0; i < whoosh.length; i++) { const t = i / SR; whoosh[i] *= 0.3 + 0.7 * Math.exp(-Math.pow((t - 0.32) / 0.16, 2)) }
+    return peakTo(trimTo(mix(louden(peakTo(lowpass(horn, 3500), 1), 1.8, 0.8), at(whoosh, 0.2)), 0.9), 0.85)
+  })(),
+  // B11 빨간펜 채점 '슥슥' 0.34s — 두 번 긋기(두 번째가 조금 높고 짧다), 펜촉 80Hz 떨림.
+  'enemies/b11GradingScratch': () => peakTo(trimTo(mix(
+    sweptNoise({ dur: 0.13, from: 2500, to: 4200, vol: 0.55, attack: 0.02, release: 0.05, am: 80, amDepth: 0.5 }),
+    at(sweptNoise({ dur: 0.11, from: 3000, to: 5000, vol: 0.55, attack: 0.015, release: 0.05, am: 90, amDepth: 0.5 }), 0.18),
+  ), 0.34), 0.6),
+  // B11 빨간펜 '뽁!' 터짐 0.3s — 상승 사인 '뽁' + 짧은 노이즈 터짐 + 사각파 반짝 두 음.
+  'enemies/b11RedPenPop': () => peakTo(trimTo(mix(
+    synth({ wave: 'sine', freq: 500, freqEnd: 1500, dur: 0.06, vol: 0.75, attack: 0.002, decay: 0.02, sustain: 0.6, release: 0.03 }),
+    sweptNoise({ dur: 0.08, from: 3500, to: 1200, vol: 0.4, attack: 0.001, release: 0.06 }),
+    at(synth({ wave: 'square', freq: 1568, dur: 0.06, vol: 0.18, attack: 0.002, decay: 0.02, sustain: 0.6, release: 0.03 }), 0.07),
+    at(synth({ wave: 'square', freq: 2093, dur: 0.09, vol: 0.16, attack: 0.002, decay: 0.02, sustain: 0.6, release: 0.05 }), 0.13),
+  ), 0.3), 0.8),
+  // B12 확성기 호객 '떨-이-요!' 칩튠 근사 0.62s — 사각파 세 음절(660·880·740→620 꺾기), 확성기 대역(500~3000Hz)
+  // + 약한 포화. 음절 윤곽만 흉내 낸 악기음이고 사람 목소리·발음 합성 없음. Stage 8(다른 세션) 사용분.
+  'enemies/b12MegaphoneCall': () => (() => {
+    const note = (freq, freqEnd, dur, t0) => at(synth({ wave: 'square', freq, freqEnd, dur, vol: 0.5, attack: 0.004, decay: 0.03, sustain: 0.85, release: 0.03, vibRate: 9, vibDepth: freq * 0.01 }), t0)
+    const body = mix(
+      note(660, 660, 0.12, 0), note(880, 870, 0.1, 0.14), note(740, 620, 0.32, 0.27),
+      sweptNoise({ dur: 0.015, from: 3000, to: 1500, vol: 0.25, attack: 0.001, release: 0.01 }),
+    )
+    return peakTo(trimTo(louden(peakTo(bandpass(body, 500, 3000), 1), 1.6, 0.9), 0.62), 0.42)
+  })(),
 
   // ── 신규 좀비 행동·사망 개그 21종 (2026-11-14 soundmini, Terry "각종 재미있는 효과음 모두 적용해") ──
   // 전부 자체 합성(용수철·휙·끽·슬픈 트롬본·소품 소리). 기존 게임/만화 음원·실존 멜로디 복제 없음.

@@ -7,7 +7,8 @@ describe('audition generator', () => {
     // 2026-11-15: 125 → 130 (슬테라 코믹 효과음 5종 slteraEngine/Flip/Land/Crash/Boost).
     // 2026-12-01: 130 → 138 (11-17 gagChomp, 11-19 Stage 6 순서표 3종, 11-29 santaSleighBells — 갱신 누락분 — 과 Stage 7 버스 2종 + B11 b11BusCall).
     // 2026-12-05: 138 → 162 (노점·주인 12종 + 스8 상점·세일·셔터·뻥튀기 12종 — lib/stallSfx.js, lib/stageShopSfx.js).
-    expect(entries).toHaveLength(162)
+    // 2026-12-05: 162 → 178 (보스 필살기 업그레이드 16종, soundmini).
+    expect(entries).toHaveLength(178)
     for (const entry of entries) {
       const source = makeSource(entry)
       expect(source.samples.length, entry.id).toBeGreaterThan(100)
