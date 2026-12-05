@@ -11,6 +11,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { toonMat } from './toon.js'
+import { V9_FACE_CURVE } from './playerV9FaceCurve.js'
 import {
   DEFAULT_ROSARI_OUTFIT_ID,
   GYM_STRIPE_THICK,
@@ -611,7 +612,9 @@ function buildV9LibraryHem() {
 }
 // Glasses on the v9 face (grp_head): painted eyes centred at x ±0.275, y 0.375 (dark face-atlas
 // texels mapped through the face UVs), the face front at z ≈0.62 there, the fringe ends at y 0.535.
-const buildV9LibraryGlasses = () => buildGlasses({ axisX: 0, y: 0.375, z: 0.66, eyeX: 0.275, outer: 0.155, inner: 0.11, turn: 0.3 })
+// The lenses turn outward with the face; since the face wrap is softened (playerV9FaceCurve.js,
+// V9_FACE_CURVE), they turn by the same fraction so they follow the gentler curve.
+const buildV9LibraryGlasses = () => buildGlasses({ axisX: 0, y: 0.375, z: 0.66, eyeX: 0.275, outer: 0.155, inner: 0.11, turn: 0.3 * V9_FACE_CURVE })
 
 // outfit id -> [detail id (= rosariOutfits.js accessory id, which owns the color), build, attach node, doubleSided]
 const V9_OUTFIT_DETAILS = Object.freeze({

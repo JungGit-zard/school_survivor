@@ -15,6 +15,7 @@ import { getRosariOutfitAccessoryColor, resolveRosariOutfit } from './rosariOutf
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { clonePlayerV9Scene } from '../components/PlayerV9Model.jsx'
+import { V9_FACE_CURVE, V9_FACE_PANEL_MATERIAL, applyPlayerV9FaceCurve, measureV9FaceFront, softenV9FaceGeometry } from './playerV9FaceCurve.js'
 
 const WINTER = resolveRosariOutfit('winter').colors
 
@@ -113,6 +114,14 @@ function buildV9GlbScene() {
   }
   const root = new THREE.Group()
   for (const index of gltf.scenes[0].nodes) root.add(build(index))
+  // the clone path (clonePlayerV9Scene) softens the face wrap before anything is attached; so does the fixture
+  const face = root.getObjectByName('Head_skin_broad_short_chin')
+  const primitives = gltf.meshes[gltf.nodes.find((n) => n.name === face.name).mesh].primitives.map((p) => gltf.materials[p.material].name)
+  const geometries = [face.geometry, ...face.userData.extraGeometries]
+  const profile = measureV9FaceFront(geometries[primitives.indexOf(V9_FACE_PANEL_MATERIAL)])
+  const softened = geometries.map((geometry, i) => softenV9FaceGeometry(geometry, primitives[i], profile))
+  face.geometry = softened[0]
+  face.userData.extraGeometries = softened.slice(1)
   return root
 }
 
@@ -511,5 +520,102 @@ describe('v9 player outfit (stage-clear outfits)', () => {
         expect(Math.abs((box.min.x + box.max.x) / 2 - 0.69), mesh.name).toBeLessThan(0.3)
       }
     }
+  })
+})
+
+// ── Gentler face wrap (Terry 2026-12-05: "좌우로 휘어지는 정도를 완만하게") ─────────────────────────
+describe('v9 face curve (playerV9FaceCurve.js)', () => {
+  const rawHead = () => {
+    const { gltf } = V9_GLB
+    const node = gltf.nodes.find((entry) => entry.name === 'Head_skin_broad_short_chin')
+    return gltf.meshes[node.mesh].primitives.map((primitive) => {
+      const geometry = new THREE.BufferGeometry()
+      geometry.setAttribute('position', new THREE.BufferAttribute(readAccessor(primitive.attributes.POSITION), 3))
+      geometry.setIndex(readAccessor(primitive.indices))
+      return { geometry, materialName: gltf.materials[primitive.material].name }
+    })
+  }
+
+  it('is one tunable constant, softer than the shipped curve but still a curve', () => {
+    expect(V9_FACE_CURVE).toBeGreaterThan(0.3)
+    expect(V9_FACE_CURVE).toBeLessThan(0.7)
+  })
+
+  it('keeps x, y, the centre line, vertex count and indices; the side wrap depth shrinks by V9_FACE_CURVE', () => {
+    const head = rawHead()
+    const panel = head.find((p) => p.materialName === V9_FACE_PANEL_MATERIAL)
+    const profile = measureV9FaceFront(panel.geometry)
+    for (const { geometry, materialName } of head) {
+      const before = geometry.attributes.position
+      const after = softenV9FaceGeometry(geometry, materialName, profile).attributes.position
+      expect(after.count, materialName).toBe(before.count)
+      for (let i = 0; i < before.count; i += 1) {
+        expect(after.getX(i)).toBe(before.getX(i))
+        expect(after.getY(i)).toBe(before.getY(i))
+        expect(after.getZ(i)).toBeGreaterThanOrEqual(before.getZ(i) - 1e-9) // only ever comes forward
+      }
+    }
+    // centre vs cheek on the eye rows: the centre stays, the cheek wrap is V9_FACE_CURVE of the original
+    const after = softenV9FaceGeometry(panel.geometry, panel.materialName, profile).attributes.position
+    const before = panel.geometry.attributes.position
+    for (let i = 0; i < before.count; i += 1) {
+      const y = before.getY(i)
+      if (Math.abs(y + 0.22) > 0.005) continue
+      const front = Math.max(...Array.from({ length: before.count }, (_, k) => k).filter((k) => Math.abs(before.getY(k) - y) < 0.0005).map((k) => before.getZ(k)))
+      if (Math.abs(before.getX(i)) < 0.01) expect(after.getZ(i)).toBeCloseTo(before.getZ(i), 6)
+      expect(front - after.getZ(i)).toBeCloseTo((front - before.getZ(i)) * V9_FACE_CURVE, 2) // row front is interpolated between sub-rows
+    }
+  })
+
+  it('the panel and the skin rim stay sealed (shared seam positions move together)', () => {
+    const head = rawHead()
+    const panel = head.find((p) => p.materialName === V9_FACE_PANEL_MATERIAL)
+    const skin = head.find((p) => p.materialName !== V9_FACE_PANEL_MATERIAL)
+    const profile = measureV9FaceFront(panel.geometry)
+    const key = (p, i) => `${p.getX(i).toFixed(4)},${p.getY(i).toFixed(4)},${p.getZ(i).toFixed(4)}`
+    const panelBefore = panel.geometry.attributes.position
+    const skinBefore = skin.geometry.attributes.position
+    const panelAfter = softenV9FaceGeometry(panel.geometry, panel.materialName, profile).attributes.position
+    const skinAfter = softenV9FaceGeometry(skin.geometry, skin.materialName, profile).attributes.position
+    const panelMoved = new Map()
+    for (let i = 0; i < panelBefore.count; i += 1) panelMoved.set(key(panelBefore, i), panelAfter.getZ(i))
+    let seam = 0
+    for (let i = 0; i < skinBefore.count; i += 1) {
+      const moved = panelMoved.get(key(skinBefore, i))
+      if (moved === undefined) continue
+      expect(skinAfter.getZ(i)).toBeCloseTo(moved, 6)
+      seam += 1
+    }
+    expect(seam).toBeGreaterThan(10)
+  })
+
+  it('the softened face stays behind the fringe where the fringe hangs over it', () => {
+    const scene = buildV9GlbScene()
+    const head = scene.getObjectByName('grp_head')
+    const fringe = []
+    for (const child of head.children) {
+      if (!/Fringe/.test(child.name)) continue
+      const p = child.geometry.attributes.position
+      for (let i = 0; i < p.count; i += 1) fringe.push(new THREE.Vector3().fromBufferAttribute(p, i).add(child.position))
+    }
+    const face = scene.getObjectByName('Head_skin_broad_short_chin')
+    for (const geometry of [face.geometry, ...face.userData.extraGeometries]) {
+      const p = geometry.attributes.position
+      for (let i = 0; i < p.count; i += 1) {
+        const v = new THREE.Vector3().fromBufferAttribute(p, i).add(face.position)
+        const over = fringe.filter((f) => Math.abs(f.x - v.x) < 0.06 && Math.abs(f.y - v.y) < 0.04)
+        if (!over.length) continue
+        expect(v.z, `face vertex ${v.toArray().map((k) => k.toFixed(3))}`).toBeLessThan(Math.max(...over.map((f) => f.z)))
+      }
+    }
+  })
+
+  it('the clone path softens only the head-skin surfaces, once, and owns the copies', () => {
+    const root = buildV9LikeScene()
+    const face = root.getObjectByName('Head_skin_broad_short_chin')
+    face.material.name = V9_FACE_PANEL_MATERIAL
+    expect(applyPlayerV9FaceCurve(root)).toEqual([face])
+    expect(face.userData.ownedGeometry).toBe(true)
+    expect(applyPlayerV9FaceCurve(root)).toEqual([])
   })
 })
