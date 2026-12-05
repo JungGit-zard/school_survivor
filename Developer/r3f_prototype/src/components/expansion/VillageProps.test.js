@@ -11,6 +11,10 @@ import { EXPANSION_STAGE_VISUALS } from '../../lib/expansionVisuals.js'
 import { getStageBounds } from '../../lib/stageConfig.js'
 import { getPlayerMovementBounds } from '../../lib/playerMovementBounds.js'
 import { getStageVendingPlacement } from '../../lib/stageVending.js'
+import { createBungeoppangStallScene, disposeStallObject } from './bungeoppangStallModel.js'
+import { getStageObjectColliders, getStageObjectSightObstacles, retireBreakableStageObstacle, restoreBreakableStageObstacle } from '../StageObjects/stageObjectColliders.js'
+import { collidesEnemyObstacle } from '../../lib/enemySimulation.js'
+import { getStageObjectPlacements } from '../StageObjects/stageObjectPlacements.js'
 
 // Stubbed at module load: the sets are built while the describe blocks are collected.
 vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
@@ -167,3 +171,73 @@ describe('Stage 7 학교 앞 마을 props, landmarks and dressing', () => {
     disposeExpansionEnvironment(root)
   })
 })
+
+// 2026-12-05 Terry: 붕어빵 노점(시안 3) + 주인아저씨 — 부서지는 장애물 하나(layout.breakables)가 둘을 함께 덮는다.
+describe('Stage 7 붕어빵 노점 (breakable obstacle)', () => {
+  const stallData = (layout.breakables ?? []).find((b) => b.kind === 'bungeoppangStall')
+  const r = stallData && footprint(stallData)
+
+  it('exists at the alley east end with a sane rectangle that stays clear of everything else', () => {
+    expect(stallData?.id).toBe('exp_s7_bungeoppang_stall')
+    expect(stallData.halfXUnits * 4).toBeCloseTo(stallData.halfXBlocks * 16, 6)
+    expect(stallData.xUnits).toBeCloseTo(stallData.xBlocks * 4, 6)
+    // east boundary, between the 분식집 end wall (z −1.6) and road B (z 3)
+    expect(r.x1).toBeLessThanOrEqual(halfX + EPS)
+    expect(r.x1).toBeGreaterThan(halfX - 0.1)
+    expect(r.z0).toBeGreaterThan(-1.6)
+    expect(r.z1).toBeLessThan(layout.zonesUnits.roadB[0])
+    expect(stallData.halfXUnits * 2).toBeGreaterThan(1.5); expect(stallData.halfXUnits * 2).toBeLessThan(2.6)
+    expect(stallData.halfZUnits * 2).toBeGreaterThan(2); expect(stallData.halfZUnits * 2).toBeLessThan(3)
+    // Rosari can touch its front (it is breakable by her bumps) and the walkable alley loses almost nothing.
+    const move = getPlayerMovementBounds('stage7')
+    expect(r.x0).toBeLessThan(move.maxX + 0.19)
+    expect(move.maxX - r.x0).toBeLessThan(0.2)
+    const overlaps = (a, b) => !(a.x1 <= b.x0 || a.x0 >= b.x1 || a.z1 <= b.z0 || a.z0 >= b.z1)
+    for (const o of layout.obstacles.map(footprint)) expect(overlaps(r, o)).toBe(false)
+    for (const p of Object.values(getVillagePassableFootprintsSafe()).flat()) expect(overlaps(r, { x0: p.x - p.hx, x1: p.x + p.hx, z0: p.z - p.hz, z1: p.z + p.hz })).toBe(false)
+    const vend = getStageVendingPlacement('stage7').position
+    expect(Math.hypot(Math.max(0, Math.abs(vend.x - stallData.xUnits) - stallData.halfXUnits), Math.max(0, Math.abs(vend.z - stallData.zUnits) - stallData.halfZUnits))).toBeGreaterThan(2)
+    for (const [ax, az] of layout.ambushAnchorsUnits) expect(Math.hypot(Math.max(0, Math.abs(ax - stallData.xUnits) - stallData.halfXUnits), Math.max(0, Math.abs(az - stallData.zUnits) - stallData.halfZUnits))).toBeGreaterThan(1)
+    for (const st of getStageObjectPlacements('stage7').filter((p) => p.type === 'unconsciousStudent')) expect(Math.hypot(Math.max(0, Math.abs(st.position[0] - stallData.xUnits) - stallData.halfXUnits), Math.max(0, Math.abs(st.position[2] - stallData.zUnits) - stallData.halfZUnits))).toBeGreaterThan(1.5)
+  })
+
+  it('cart and vendor are drawn inside that one rectangle, cheaply', () => {
+    const scene = createBungeoppangStallScene(stallData)
+    scene.root.updateMatrixWorld(true)
+    const verts = [...solidVertices(scene.stall.userData.body), ...solidVertices(scene.vendor)]
+    expect(verts.length).toBeGreaterThan(0)
+    for (const v of verts) expect(inRect(v, r, 0.002), `stall vertex ${v.x.toFixed(2)},${v.z.toFixed(2)}`).toBe(true)
+    const box = new THREE.Box3().setFromPoints(verts)
+    expect(box.max.y).toBeGreaterThan(2.3) // big fish sign reads as a landmark
+    expect(box.max.x - box.min.x).toBeGreaterThanOrEqual(stallData.halfXUnits * 2 * 0.7)
+    expect(box.max.z - box.min.z).toBeGreaterThanOrEqual(stallData.halfZUnits * 2 * 0.75)
+    // vendor stands behind the cart (east of it) and faces the alley (−x)
+    expect(scene.home.x).toBeGreaterThan(scene.origin.x + 0.5)
+    expect(Math.sin(scene.vendor.rotation.y)).toBeCloseTo(-1, 6)
+    const { stall, vendor } = scene.root.userData.stats
+    expect(stall.drawCalls).toBeLessThanOrEqual(7)
+    expect(vendor.drawCalls).toBe(2)
+    expect(vendor.triangles).toBeLessThan(2500)
+    disposeStallObject(scene.root)
+  })
+
+  it('blocks zombies while standing; breaking retires it; the Rapier collider belongs to the stall component', () => {
+    const obstacles = getStageObjectSightObstacles('stage7')
+    const entry = obstacles.find((o) => o.id === stallData.id)
+    expect(entry).toBeTruthy()
+    expect(collidesEnemyObstacle(stallData.xUnits, stallData.zUnits, 0.28, obstacles, obstacles.length)).toBe(true)
+    expect(getStageObjectColliders('stage7').some((c) => c.id.startsWith(stallData.id))).toBe(false)
+    retireBreakableStageObstacle(stallData.id)
+    expect(collidesEnemyObstacle(stallData.xUnits, stallData.zUnits, 0.28, obstacles, obstacles.length)).toBe(false)
+    expect(collidesEnemyObstacle(r.x0 + 0.05, stallData.zUnits, 0.28, obstacles, obstacles.length)).toBe(false)
+    restoreBreakableStageObstacle(stallData.id)
+    expect(collidesEnemyObstacle(stallData.xUnits, stallData.zUnits, 0.28, obstacles, obstacles.length)).toBe(true)
+  })
+})
+
+function getVillagePassableFootprintsSafe() {
+  const root = createExpansionEnvironment('stage7', { halfX, halfZ })
+  const out = root.userData.villageProps.userData.passableFootprints
+  disposeExpansionEnvironment(root)
+  return out
+}

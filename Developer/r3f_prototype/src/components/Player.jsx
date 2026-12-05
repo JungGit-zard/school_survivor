@@ -259,8 +259,10 @@ export default function Player() {
       // 먹어 1.4u가 0.5u로 줄었다. 끌림은 피해가 들어간 명중에만 걸리고 뒤이은 무적(INV_DURATION) 동안 일반 피격은 없으니 지금 끌림은 이 피격의 것이다.
       // 예외: 무적을 뚫는 피해(B01 삼각자·S4 압력솥)가 끌림 0.25초 안에 들어오면 그 넉백도 생략된다. S1-5에선 E63(S2)과 겹치지 않는다.
       // Sltera에 치여 날아가는 중이면 그 비행(_applyKnockback)이 이 피격의 넉백이다 — 짧은 일반 넉백으로 덮지 않는다.
+      // 넉백 없는 피격 번쩍임(S7 붕어빵 백열난타 — useGameStore.applyUnmitigatedPlayerDamage flash)은 밀지 않는다(넉백 시간 0).
+      const noKnockback = useGameStore.getState().player.noKnockbackHitToken === hitFlashToken
       if (!(playerImpulse.ms > 0) && !slteraPlayerLaunch.active) {
-        knockbackRemainingMs.current = PLAYER_HIT_KNOCKBACK_MS
+        knockbackRemainingMs.current = noKnockback ? 0 : PLAYER_HIT_KNOCKBACK_MS
         // 피격 넉백은 facing 기준. 예외: 곰돌이 잠옷이 마틸다 즉사를 막은 피격은 마틸다 반대쪽으로 밀린다(Terry 2026-11-29).
         const shove = useGameStore.getState().pajamaShove
         knockbackVel.current = shove && shove.hitFlashToken === hitFlashToken

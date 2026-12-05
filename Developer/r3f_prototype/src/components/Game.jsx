@@ -12,6 +12,7 @@ import { STAGE6_SFX, advanceAssemblySpeech, createAssemblySpeechState, emitAssem
 import Enemies from './Enemies.jsx'
 import SlteraEvent from './SlteraEvent.jsx'
 import VillageBus from './VillageBus.jsx'
+import VillageBungeoppangStall, { hasBungeoppangStall } from './VillageBungeoppangStall.jsx'
 import { isVillageBusStage } from '../lib/villageBus.js'
 import { isSlteraStage } from '../lib/slteraEvent.js'
 import LunchItems from './LunchItems.jsx'
@@ -357,6 +358,9 @@ export default function Game() {
 
       {/* ── Stage 7 노란 학원 버스(도로 A·B 30초 번갈아 + 보스 B11 세로 호출, lib/villageBus.js) ── */}
       {isVillageBusStage(currentStageId) && <VillageBus key={`${gameKey}:${currentStageId}:bus`} stageId={currentStageId} gameKey={gameKey} />}
+
+      {/* ── Stage 7 붕어빵 노점 + 주인아저씨(부서지는 장애물, 부서지면 아저씨 「붕어빵 백열난타」 — lib/bungeoppangStall.js) ── */}
+      {hasBungeoppangStall(currentStageId) && <VillageBungeoppangStall key={`${gameKey}:${currentStageId}:bungeoppang`} stageId={currentStageId} gameKey={gameKey} />}
 
       {/* ── Escape Portal (스테이지 설정 시간 이후 등장) ── */}
       <EscapePortalSceneLight />

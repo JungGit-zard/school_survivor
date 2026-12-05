@@ -749,6 +749,14 @@ const DATA = {
           { "id": "exp_s7_playground_slide", "xUnits": -6, "xBlocks": -1.5, "zUnits": 11, "zBlocks": 2.75, "halfXUnits": 0.8, "halfXBlocks": 0.2, "halfZUnits": 1.4, "halfZBlocks": 0.35 },
           { "id": "exp_s7_parasol_table", "xUnits": 6, "xBlocks": 1.5, "zUnits": 12.5, "zBlocks": 3.125, "halfXUnits": 0.5, "halfXBlocks": 0.125, "halfZUnits": 0.5, "halfZBlocks": 0.125 }
         ],
+        // 부서지는 장애물(2026-12-05 Terry 붕어빵 노점 시안 3 + 주인아저씨). 서 있는 동안은 위 장애물과 똑같이 막고(좀비 이동·스폰·사선),
+        // 부서지면 콜라이더가 빠져 골목이 다시 열린다. 규칙 lib/bungeoppangStall.js, 그림·로사리 콜라이더 components/VillageBungeoppangStall.jsx.
+        // 자리: 골목 동쪽 끝, 분식집 끝 벽(z −1.6)과 도로 B(z 3) 사이. 사각형 x 7.3~9.36(동쪽 경계까지), z −0.5~1.9.
+        //   노점 앞(가격판·진열장)은 서쪽 골목을 보고, 아저씨는 노점과 경계 사이 뒤편에 선다. 로사리 이동 한계 x 7.36 — 앞면에 몸이 닿는다.
+        //   로사리가 걷는 골목 폭은 0.06u만 준다(x 7.3~7.36). 좀비 쪽은 동쪽 가장자리 2.06u × 2.4u가 막힌다.
+        "breakables": [
+          { "id": "exp_s7_bungeoppang_stall", "kind": "bungeoppangStall", "xUnits": 8.33, "xBlocks": 2.0825, "zUnits": 0.7, "zBlocks": 0.175, "halfXUnits": 1.03, "halfXBlocks": 0.2575, "halfZUnits": 1.2, "halfZBlocks": 0.3 }
+        ],
         // 기습 좀비(편의점 알바 E109)가 서 있는 가게 문 앞: 문방구 · 분식집 · 편의점. 자판기(8.55, 10)와 3u 넘게 떨어진다.
         "ambushAnchorsUnits": [
           [-6.8, -5],

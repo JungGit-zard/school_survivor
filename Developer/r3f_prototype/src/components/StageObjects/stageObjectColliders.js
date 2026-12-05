@@ -446,7 +446,8 @@ export function getStageObjectFootprint(placement = {}) {
 
 export function getStageObjectColliders(stageId = 'stage1') {
   return getStageObjectPlacements(stageId)
-    .filter(({ type, blocking }) => BLOCKING_STAGE_OBJECT_TYPES.has(type) && (stageId === 'stage3' || blocking !== false))
+    // breakable(S7 붕어빵 노점)의 로사리 콜라이더는 노점 컴포넌트가 직접 마운트·해제한다(부서지면 빠진다).
+    .filter(({ type, blocking, breakable }) => BLOCKING_STAGE_OBJECT_TYPES.has(type) && !breakable && (stageId === 'stage3' || blocking !== false))
     .map((placement) => ({
       id: `${placement.id}-collider`,
       position: placement.position,
@@ -490,6 +491,21 @@ function horizontalObb(matrix, halfX, halfY, halfZ) {
 
 const sightObstacleCache = new Map()
 
+// ── 부서지는 장애물(breakable) ──
+// 은퇴한 장애물은 맵 밖 아주 먼 곳으로 옮긴다: 좀비 이동·스폰·사선·탄 막힘이 전부 같은 객체를 보므로 한 번에 풀린다.
+export const RETIRED_OBSTACLE_FAR = 100000
+const retiredBreakableIds = new Set()
+const breakableObstacleEntries = new Map()
+export function retireBreakableStageObstacle(id) {
+  retiredBreakableIds.add(id)
+  for (const entry of breakableObstacleEntries.get(id) ?? []) { entry.x = RETIRED_OBSTACLE_FAR; entry.z = RETIRED_OBSTACLE_FAR }
+}
+export function restoreBreakableStageObstacle(id) {
+  retiredBreakableIds.delete(id)
+  for (const entry of breakableObstacleEntries.get(id) ?? []) { entry.x = entry.homeX; entry.z = entry.homeZ }
+}
+export function isBreakableStageObstacleRetired(id) { return retiredBreakableIds.has(id) }
+
 // 스튜디오 프랍 배치 오버라이드가 바뀌면 시야 장애물 캐시를 무효화한다.
 if (typeof window !== 'undefined') {
   window.addEventListener(STAGE_PROP_PLACEMENTS_EVENT, () => sightObstacleCache.clear())
@@ -512,7 +528,7 @@ export function getStageObjectSightObstacles(stageId = 'stage1') {
       const matrix = new THREE.Matrix4().makeRotationFromQuaternion(rotation).elements
       const [halfX, halfY, halfZ] = part.args
       const obb = horizontalObb(matrix, halfX, halfY, halfZ)
-      return Object.freeze({
+      const entry = {
         id: placement.id,
         type: placement.type,
         x: center.x,
@@ -524,7 +540,17 @@ export function getStageObjectSightObstacles(stageId = 'stage1') {
         // Math.cos/Math.sin을 부르지 않도록 여기서 한 번만 계산해 얼린다.
         cosY: obb.cos,
         sinY: obb.sin,
-      })
+      }
+      // 부서지는 장애물은 얼리지 않는다: 부서지면 그 자리(x, z)를 맵 밖 멀리로 옮겨 은퇴시킨다(retireBreakableStageObstacle).
+      // 런타임(Enemies 스테이지 캐시)이 이 객체를 그대로 들고 있으므로 핫 패스에 검사 하나 늘리지 않고 막힘이 사라진다.
+      if (!placement.breakable) return Object.freeze(entry)
+      entry.homeX = entry.x
+      entry.homeZ = entry.z
+      if (retiredBreakableIds.has(placement.id)) { entry.x = RETIRED_OBSTACLE_FAR; entry.z = RETIRED_OBSTACLE_FAR }
+      let list = breakableObstacleEntries.get(placement.id)
+      if (!list) { list = []; breakableObstacleEntries.set(placement.id, list) }
+      list.push(entry)
+      return entry
       })
     })
   const frozen = Object.freeze(obstacles)

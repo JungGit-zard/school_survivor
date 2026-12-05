@@ -716,6 +716,41 @@ export const useGameStore = create(
       return true
     },
 
+    // 감산 없는 피해 전용(2026-12-05 Terry 「무조건」): S7 붕어빵 아저씨 「붕어빵 백열난타」(lib/bungeoppangStall.js)가 쓴다.
+    // damagePlayer를 쓰지 않는 이유 — 그 경로는 무적 프레임·잠옷 가드에서 막히고, 의상 배율·방어력·이누콘 흡수로 피해를 줄인다.
+    // 난타는 그 모든 감산을 명시적으로 건너뛴다(무적 상태도 바꾸지 않는다 — 다른 피해의 무적 판정에 끼어들지 않게).
+    // 같은 이유로 소스 배율(투사체 ×2·접촉 ×1.5)도 곱하지 않는다. 마스터 갓모드만 killPlayer와 같은 규칙으로 막는다.
+    // showNumber=false: 틱마다 숫자를 띄우지 않는다(난타는 첫 접촉 때 1/3 전체를 큰 숫자 하나로 띄운다 — VillageBungeoppangStall.jsx).
+    // flash=true: 빨간 피격 번쩍임(hitFlashToken)만 — noKnockbackHitToken으로 Player.jsx의 피격 넉백을 건너뛰고, 무적도 켜지 않는다.
+    // 반환: 실제로 깎았으면 true.
+    applyUnmitigatedPlayerDamage: (amount, { source = null, flash = false, showNumber = true } = {}) => {
+      const { player, phase, godMode } = get()
+      if (phase !== 'playing') return false
+      if (!(amount > 0)) return false
+      if (godMode) {
+        if (isProjectMaster(useAuthStore.getState().user)) return false
+        set({ godMode: false })
+      }
+      const hp = Math.max(0, player.hp - amount)
+      logDamageTaken(amount, hp)
+      if (showNumber) emitDamageNumber({ x: playerPos.x, y: 1.4, z: playerPos.z, amount, colorHex: DAMAGE_NUMBER_COLORS.player })
+      if (hp <= 0) {
+        set({ player: { ...player, hp }, phase: 'gameover', pauseSource: null, deathCause: source })
+        emitSfx({ id: 'playerDeath' })
+        vibrateRuntimeFeedback([40, 60, 40])
+        get()._onRunEnd('gameover')
+        return true
+      }
+      if (flash) {
+        emitSfx({ id: 'playerHit' }); vibrateRuntimeFeedback(18)
+        const hitFlashToken = player.hitFlashToken + 1
+        set({ player: { ...player, hp, hitFlashToken, noKnockbackHitToken: hitFlashToken } })
+        return true
+      }
+      set({ player: { ...player, hp } })
+      return true
+    },
+
     // Inucon.jsx가 기절 중에만 매 프레임 부른다. 게임 시간 35초가 지나면 만피로 깨운다.
     updateInucon: () => {
       const s = get()

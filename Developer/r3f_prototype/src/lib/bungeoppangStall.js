@@ -1,0 +1,299 @@
+// Stage 7 「학교 앞 마을」 붕어빵 노점 + 주인아저씨 규칙 정본 (2026-12-05 Terry, threemini). three.js 없는 순수 모듈.
+// 그림·충돌체·연결은 components/VillageBungeoppangStall.jsx, 모델은 components/expansion/bungeoppangStallModel.js.
+//
+// ① 노점은 부서진다: 좀비나 로사리가 몸으로 부딪칠 때마다 1씩 깎인다(부딪친 몸마다 1초 쿨다운). HP 30.
+//    2026-12-05 balanceqa 실측(S7 실제 판 21회): HP 100이면 한 번도 안 부서졌다 — 좀비는 로사리를 쫓다 스치기만 해서 동시에 최대 4마리,
+//    한 마리당 1~2만 깎았다. HP 30이면 로사리 혼자 비비면 약 30초, 좀비 무리(동시 2~3마리)면 약 10~15초. 무기·좀비 탄은 피해를 주지 않는다
+//    (코드베이스에 '부서지는 소품' 규칙이 따로 없다 — 다른 장애물처럼 무기 사선은 막기만 한다). 보상(골드·XP·점수) 없음, 판 안 재생성 없음.
+// ② 부서지면 주인아저씨가 화가 나 로사리에게 달려들어 「붕어빵 백열난타」를 쓴다(아래 BUNGEOPPANG_VENDOR_RAGE — 다시 맞추는 값은 전부 여기).
+//    피해 = 난타가 처음 닿는 순간 로사리 남은 HP의 정확히 1/3(0.01 HP 단위 반올림). 방어력·의상·이누콘·잠옷·무적 프레임을 모두 무시한다
+//    (useGameStore.applyUnmitigatedPlayerDamage — damagePlayer의 감산 경로를 타지 않는다). 닿는 순간 큰 숫자 하나(1/3 전체)와 빨간 피격 번쩍임
+//    (넉백·무적 없음)만 보이고, 그 1/3은 난타 타격들에 정수(0.01 HP)로 나눠
+//    합이 정확히 맞고, 닿은 뒤 영역 밖으로 나가도 끝까지 다 들어간다. 난타 한 번에 1/3을 넘지 않는다. 1/3은 혼자서 절대 죽이지 못한다
+//    (HP 0.01 = 1센트에서는 반올림으로 0 — 바닥값을 두지 않는다).
+// ③ 난타 2번 또는 분노 12초가 지나면 크게 한숨 쉬고 부서진 노점 옆으로 돌아가 주저앉는다(맵 밖으로 나가지 않는다).
+// 사람이다: 무기 표적이 아니고 죽지 않는다. 좀비는 그를 무시하고 그도 좀비를 무시한다. 보상 없음.
+
+export const BUNGEOPPANG_STALL_ID = 'exp_s7_bungeoppang_stall'
+
+export const BUNGEOPPANG_STALL_RULES = Object.freeze({
+  maxHp: 30,
+  contactDamage: 1,
+  contactCooldownMs: 1000,
+  // 닿음 판정: 콜라이더 사각형에서 이만큼 바깥까지(좀비 몸 반경 ≈0.21~0.3 + 여유). 로사리는 몸 반경 0.192 + 0.08.
+  zombieContactPadUnits: 0.36,
+  playerContactPadUnits: 0.272,
+  // 마모 단계: HP 비율이 이 값 이하로 내려가면 1단계(간판 기울기·김 하나), 2단계(간판 축 늘어짐·차양 처짐·김 없음).
+  wearThresholds: Object.freeze([0.66, 0.33]),
+})
+
+// Terry 12-05 "빠르게 다가온 다음 … 어지간하면 피하기 힘들게": 로사리보다 확실히 빠르고, 예고는 아주 짧고, 영역은 넓다.
+// 영역 = 예고 시작 순간 로사리 자리 중심 반지름 1.2u 원(로사리 몸 중심이 원 안이면 맞는다). 첫 타격까지 0.3초(예고 0.2 + 0.1):
+//   기본 속도 3u/s로 곧장 도망쳐도 0.9u라 원 안 → 맞는다. 이동 속도 약 +33%(4u/s) 이상이어야 빠져나간다(4.2u/s → 1.26u, 빗나감).
+// 정지·레벨업이 예고 도중에 걸리면 재개 순간 예고를 처음부터 다시(0.2초) 하고 영역도 그때 로사리 자리로 다시 잡는다(restartVendorTelegraph).
+export const BUNGEOPPANG_VENDOR_RAGE = Object.freeze({
+  enrageSec: 0.6, // 분노 연출(빨간 얼굴·머리 김·주먹 흔들기)
+  chaseSpeedMultiplier: 1.6, // × 로사리 현재 이동 속도(balanceqa: 1.35면 도망치는 로사리와 거리를 초당 1u밖에 못 좁혀 12초 안에 난타가 안 났다)
+  triggerRangeUnits: 1.5, // 이 거리 안이면 예고 시작
+  telegraphSec: 0.2, // 바닥 예고(거의 경고만)
+  areaRadiusUnits: 1.2, // 난타 영역: 예고 시작 순간 로사리 자리 중심 원
+  hitPadUnits: 0, // 로사리 몸 중심 판정에 더하는 여유(0 = 바닥 원 = 맞는 범위)
+  barrageSec: 1.5,
+  barrageTicks: 10, // 타격 틱(첫 틱 firstTickSec, 그 뒤 tickIntervalSec마다)
+  firstTickSec: 0.1,
+  tickIntervalSec: 0.15,
+  recoverSec: 0.45, // 난타 뒤 다시 쫓기까지
+  maxBarrages: 2,
+  rageMaxSec: 12,
+  sighSec: 1.4,
+  returnSpeedUnits: 1.2,
+})
+
+// 탈출구 빨려 들어가기 시작 반경(components/EscapePortal.jsx PORTAL_TRIGGER_RADIUS와 같은 값 — stageRuntimeProbe도 같은 방식으로 따라 쓴다).
+export const PORTAL_SUCTION_TRIGGER_UNITS = 0.6
+export function isPortalSuctionStarted(portal, x, z) {
+  return portal?.active === true && Math.hypot(x - portal.x, z - portal.z) < PORTAL_SUCTION_TRIGGER_UNITS
+}
+
+export const VENDOR_PHASE = Object.freeze({
+  IDLE: 'idle', ENRAGED: 'enraged', CHASE: 'chase', TELEGRAPH: 'telegraph', BARRAGE: 'barrage', RECOVER: 'recover',
+  CALM: 'calm', RETURN: 'return', SEATED: 'seated',
+})
+
+// ── 노점 HP ─────────────────────────────────────────────────────────────────────
+export function createStallState(rules = BUNGEOPPANG_STALL_RULES) {
+  return { hp: rules.maxHp, maxHp: rules.maxHp, broken: false, brokenAtMs: -1, lastHitMs: -Infinity, hits: 0, cooldowns: new Map() }
+}
+
+/**
+ * 몸 하나(key: 풀 좀비 index*65536+generation, 특수 적 id, 로사리 'player')가 닿았다. 쿨다운이 지났으면 피해를 넣는다.
+ * 반환: 'hit' | 'broken'(이번 타격으로 부서짐) | null(쿨다운 중·이미 부서짐).
+ */
+export function claimStallContact(stall, key, nowMs, rules = BUNGEOPPANG_STALL_RULES) {
+  if (stall.broken) return null
+  const last = stall.cooldowns.get(key)
+  if (last !== undefined && nowMs - last < rules.contactCooldownMs) return null
+  stall.cooldowns.set(key, nowMs)
+  stall.hp = Math.max(0, stall.hp - rules.contactDamage)
+  stall.hits += 1
+  stall.lastHitMs = nowMs
+  if (stall.hp > 0) return 'hit'
+  stall.broken = true
+  stall.brokenAtMs = nowMs
+  stall.cooldowns.clear()
+  return 'broken'
+}
+
+// 쿨다운이 끝난 기록을 버린다(몇 초에 한 번 — 죽은 좀비 키가 쌓이지 않게).
+export function pruneStallCooldowns(stall, nowMs, rules = BUNGEOPPANG_STALL_RULES) {
+  for (const [key, ms] of stall.cooldowns) if (nowMs - ms >= rules.contactCooldownMs) stall.cooldowns.delete(key)
+}
+
+// 0 멀쩡 · 1 간판 기울어짐 · 2 많이 망가짐 · 3 부서짐
+export function stallWearLevel(stall, rules = BUNGEOPPANG_STALL_RULES) {
+  if (stall.broken) return 3
+  const f = stall.hp / stall.maxHp
+  if (f <= rules.wearThresholds[1]) return 2
+  if (f <= rules.wearThresholds[0]) return 1
+  return 0
+}
+
+// 사각형(cx, cz, hx, hz)과 점 사이 거리 ≤ pad
+export function isNearRect(rect, x, z, pad) {
+  const dx = Math.max(0, Math.abs(x - rect.x) - rect.halfX)
+  const dz = Math.max(0, Math.abs(z - rect.z) - rect.halfZ)
+  return dx * dx + dz * dz <= pad * pad
+}
+
+// ── 난타 피해: 남은 HP의 1/3 ─────────────────────────────────────────────────────
+// HP는 소수(플로트)다(damagePlayer도 소수를 그대로 둔다). 0.01 HP(센트) 정수로 계산해 틱 합이 정확히 맞게 한다.
+export function barrageThirdCents(hp) {
+  const cents = Math.round(Math.max(0, Number.isFinite(hp) ? hp : 0) * 100)
+  return Math.round(cents / 3) // cents ≥ 1이면 언제나 cents보다 작다 → 혼자서는 죽이지 못한다
+}
+// total 센트를 n틱에 정수로 나눴을 때 k번째(0부터) 틱 몫. Σ = total.
+export function barrageTickCents(total, n, k) {
+  if (!(n > 0) || k < 0 || k >= n) return 0
+  const base = Math.floor(total / n)
+  return base + (k < total - base * n ? 1 : 0)
+}
+
+// 한 틱(HP 단위)을 넣기 직전: 다른 피해(좀비)로 HP가 그새 줄었어도 난타 틱 자체가 마지막 0.01 HP를 넘겨 죽이지는 않는다.
+// 계획대로라면(1/3) 이 자르기는 일어나지 않는다.
+export function clampBarrageTickHp(amountHp, currentHp) {
+  if (!(amountHp > 0) || !(currentHp > 0)) return 0
+  return Math.min(amountHp, Math.max(0, Math.round((currentHp - 0.01) * 100) / 100))
+}
+
+// ── 주인아저씨 상태 기계 ─────────────────────────────────────────────────────────
+export function createVendorState(home = { x: 0, z: 0, yaw: 0 }) {
+  return {
+    phase: VENDOR_PHASE.IDLE, phaseStartMs: 0, rageStartMs: -1,
+    x: home.x, z: home.z, yaw: home.yaw, homeX: home.x, homeZ: home.z, homeYaw: home.yaw,
+    seatX: home.x, seatZ: home.z, moving: false, speed: 0,
+    dirX: 0, dirZ: 1, areaX: 0, areaZ: 0, barrages: 0,
+    nextTick: 0, connected: false, planCents: 0, planTicks: 0, planIndex: 0, deliveredCents: 0,
+  }
+}
+
+export function createVendorEvents() {
+  return { damageCents: 0, connectedCents: 0, enraged: false, telegraphStarted: false, barrageStarted: false, connected: false, tick: false, barrageEnded: false, calmed: false, seated: false }
+}
+function clearEvents(ev) {
+  ev.damageCents = 0; ev.connectedCents = 0; ev.enraged = false; ev.telegraphStarted = false; ev.barrageStarted = false; ev.connected = false
+  ev.tick = false; ev.barrageEnded = false; ev.calmed = false; ev.seated = false
+}
+
+function enter(v, phase, nowMs) { v.phase = phase; v.phaseStartMs = nowMs }
+
+// 노점이 부서진 순간. seat = 한숨 뒤 주저앉을 자리(부서진 노점 옆).
+export function startVendorRage(v, nowMs, seat = null) {
+  if (v.phase !== VENDOR_PHASE.IDLE) return false
+  enter(v, VENDOR_PHASE.ENRAGED, nowMs)
+  v.rageStartMs = nowMs
+  if (seat) { v.seatX = seat.x; v.seatZ = seat.z }
+  return true
+}
+
+export function isPointInBarrageArea(v, x, z, cfg = BUNGEOPPANG_VENDOR_RAGE) {
+  const r = cfg.areaRadiusUnits + (cfg.hitPadUnits ?? 0)
+  const dx = x - v.areaX; const dz = z - v.areaZ
+  return dx * dx + dz * dz <= r * r
+}
+
+// 지금 이 상태가 '판이 끝나면 정리할 것'(예고·난타 중 표식/탄)이 있는가.
+export function isVendorAttacking(v) { return v.phase === VENDOR_PHASE.TELEGRAPH || v.phase === VENDOR_PHASE.BARRAGE }
+
+// 정지·레벨업에서 게임으로 돌아온 순간 부른다: 예고 중이었으면 예고를 처음부터(0.2초) 다시 하고 영역을 지금 로사리 자리로 다시 잡는다.
+// 폰에서 엄지가 스틱에 돌아오기 전에 남은 예고가 끝나 버리지 않게(balanceqa 12-05). 반환: 다시 시작했으면 true.
+export function restartVendorTelegraph(v, nowMs, playerX, playerZ) {
+  if (v.phase !== VENDOR_PHASE.TELEGRAPH) return false
+  v.phaseStartMs = nowMs
+  const dx = playerX - v.x; const dz = playerZ - v.z; const d = Math.hypot(dx, dz)
+  if (d > 1e-6) { v.dirX = dx / d; v.dirZ = dz / d; v.yaw = Math.atan2(dx, dz) }
+  v.areaX = playerX; v.areaZ = playerZ
+  return true
+}
+
+// 판이 끝나거나(게임오버·클리어) 스테이지가 바뀌면 부른다: 진행 중인 예고·난타·남은 틱을 버리고 제자리에 멈춘다.
+export function cancelVendorAttack(v, nowMs) {
+  v.connected = false; v.planCents = 0; v.planTicks = 0; v.planIndex = 0; v.nextTick = 0; v.deliveredCents = 0
+  v.moving = false; v.speed = 0
+  if (v.phase === VENDOR_PHASE.IDLE || v.phase === VENDOR_PHASE.SEATED) return
+  enter(v, VENDOR_PHASE.SEATED, nowMs)
+  v.x = v.seatX; v.z = v.seatZ
+}
+
+/**
+ * 한 고정 스텝. ctx: { nowMs, dtSec, playerX, playerZ, playerSpeed, playerHp, bounds:{halfX,halfZ}, collides?(x,z)→bool }.
+ * 피해는 ev.damageCents(0.01 HP 단위 정수)로 돌려주고, 부르는 쪽이 applyUnmitigatedPlayerDamage로 넣는다.
+ */
+export function stepVendor(v, ctx, ev = createVendorEvents(), cfg = BUNGEOPPANG_VENDOR_RAGE) {
+  clearEvents(ev)
+  const { nowMs } = ctx
+  const t = (nowMs - v.phaseStartMs) / 1000
+  const rageSec = v.rageStartMs >= 0 ? (nowMs - v.rageStartMs) / 1000 : 0
+  v.moving = false; v.speed = 0
+  switch (v.phase) {
+    case VENDOR_PHASE.IDLE:
+    case VENDOR_PHASE.SEATED:
+      return ev
+    case VENDOR_PHASE.ENRAGED:
+      faceToward(v, ctx.playerX, ctx.playerZ)
+      if (t >= cfg.enrageSec) { enter(v, VENDOR_PHASE.CHASE, nowMs); ev.enraged = true }
+      return ev
+    case VENDOR_PHASE.RECOVER:
+      faceToward(v, ctx.playerX, ctx.playerZ)
+      if (t >= cfg.recoverSec) enter(v, VENDOR_PHASE.CHASE, nowMs)
+      return ev
+    case VENDOR_PHASE.CHASE: {
+      if (rageSec >= cfg.rageMaxSec) { enter(v, VENDOR_PHASE.CALM, nowMs); ev.calmed = true; return ev }
+      const dx = ctx.playerX - v.x; const dz = ctx.playerZ - v.z
+      const d = Math.hypot(dx, dz)
+      if (d <= cfg.triggerRangeUnits) {
+        faceToward(v, ctx.playerX, ctx.playerZ)
+        v.dirX = d > 1e-6 ? dx / d : Math.sin(v.yaw); v.dirZ = d > 1e-6 ? dz / d : Math.cos(v.yaw)
+        v.areaX = ctx.playerX; v.areaZ = ctx.playerZ
+        enter(v, VENDOR_PHASE.TELEGRAPH, nowMs); ev.telegraphStarted = true
+        return ev
+      }
+      const speed = Math.max(0.5, (ctx.playerSpeed > 0 ? ctx.playerSpeed : 3) * cfg.chaseSpeedMultiplier)
+      const step = Math.min(d - cfg.triggerRangeUnits * 0.6, speed * ctx.dtSec)
+      moveBy(v, dx / d * step, dz / d * step, ctx)
+      faceToward(v, ctx.playerX, ctx.playerZ)
+      v.moving = true; v.speed = speed
+      return ev
+    }
+    case VENDOR_PHASE.TELEGRAPH:
+      if (t >= cfg.telegraphSec) {
+        enter(v, VENDOR_PHASE.BARRAGE, nowMs); ev.barrageStarted = true
+        v.nextTick = 0; v.connected = false; v.planCents = 0; v.planTicks = 0; v.planIndex = 0; v.deliveredCents = 0
+        return stepBarrage(v, ctx, ev, cfg, 0)
+      }
+      return ev
+    case VENDOR_PHASE.BARRAGE:
+      return stepBarrage(v, ctx, ev, cfg, t)
+    case VENDOR_PHASE.CALM:
+      if (t >= cfg.sighSec) enter(v, VENDOR_PHASE.RETURN, nowMs)
+      return ev
+    case VENDOR_PHASE.RETURN: {
+      const dx = v.seatX - v.x; const dz = v.seatZ - v.z
+      const d = Math.hypot(dx, dz)
+      const step = cfg.returnSpeedUnits * ctx.dtSec
+      if (d <= step || d < 1e-4) {
+        v.x = v.seatX; v.z = v.seatZ; v.yaw = v.homeYaw
+        enter(v, VENDOR_PHASE.SEATED, nowMs); ev.seated = true
+        return ev
+      }
+      v.x += dx / d * step; v.z += dz / d * step
+      v.yaw = Math.atan2(dx, dz); v.moving = true; v.speed = cfg.returnSpeedUnits
+      return ev
+    }
+    default:
+      return ev
+  }
+}
+
+function stepBarrage(v, ctx, ev, cfg, t) {
+  const n = cfg.barrageTicks
+  while (v.nextTick < n && t >= cfg.firstTickSec + v.nextTick * cfg.tickIntervalSec) {
+    ev.tick = true
+    if (!v.connected && isPointInBarrageArea(v, ctx.playerX, ctx.playerZ, cfg)) {
+      // 첫 접촉 = 확정. 이 순간 HP로 1/3을 정하고 남은 틱에 나눈다.
+      v.connected = true; ev.connected = true
+      v.planCents = barrageThirdCents(ctx.playerHp)
+      v.planTicks = n - v.nextTick
+      v.planIndex = 0
+      ev.connectedCents = v.planCents
+    }
+    if (v.connected && v.planIndex < v.planTicks) {
+      const c = barrageTickCents(v.planCents, v.planTicks, v.planIndex)
+      v.planIndex += 1
+      v.deliveredCents += c
+      ev.damageCents += c
+    }
+    v.nextTick += 1
+  }
+  if (v.nextTick >= n && t >= cfg.barrageSec) {
+    v.barrages += 1
+    ev.barrageEnded = true
+    const rageSec = (ctx.nowMs - v.rageStartMs) / 1000
+    if (v.barrages >= cfg.maxBarrages || rageSec >= cfg.rageMaxSec) { enter(v, VENDOR_PHASE.CALM, ctx.nowMs); ev.calmed = true }
+    else enter(v, VENDOR_PHASE.RECOVER, ctx.nowMs)
+  }
+  return ev
+}
+
+function faceToward(v, x, z) {
+  const dx = x - v.x; const dz = z - v.z
+  if (dx * dx + dz * dz > 1e-8) v.yaw = Math.atan2(dx, dz)
+}
+
+// 축별로 미끄러지며 움직인다(장애물이면 그 축만 막힌다). 맵 경계 안으로 자른다.
+function moveBy(v, mx, mz, ctx) {
+  const hx = (ctx.bounds?.halfX ?? Infinity) - 0.3; const hz = (ctx.bounds?.halfZ ?? Infinity) - 0.3
+  const nx = Math.max(-hx, Math.min(hx, v.x + mx))
+  if (!ctx.collides || !ctx.collides(nx, v.z)) v.x = nx
+  const nz = Math.max(-hz, Math.min(hz, v.z + mz))
+  if (!ctx.collides || !ctx.collides(v.x, nz)) v.z = nz
+}

@@ -18,7 +18,8 @@ describe('Stage 7 props vs projectiles follow the Stage 6 rule', () => {
       const solid = getStageObjectPlacements(stageId).filter(({ type }) => type === 'expansionObstacle').map(({ id }) => id)
       expect(getStageObjectSightObstacles(stageId).map(({ id }) => id), stageId).toEqual(solid)
     }
-    expect(getStageObjectSightObstacles('stage7')).toHaveLength(7)
+    // 고정 장애물 7 + 부서지는 붕어빵 노점 1(2026-12-05, layout.breakables — 서 있는 동안은 다른 장애물과 똑같이 막는다).
+    expect(getStageObjectSightObstacles('stage7')).toHaveLength(8)
     // 쓰러진 의뢰 학생은 시야를 막지 않는다(스6과 같다).
     expect(getStageObjectSightObstacles('stage7').some(({ type }) => type === 'unconsciousStudent')).toBe(false)
   })

@@ -58,13 +58,16 @@ describe('expansion real integrations',()=>{
    // 2026-11-29 stage7 학교 앞 마을: 작은 덩어리 7개(가로수 화단 2·뽑기 기계 2·벤치·미끄럼틀·파라솔 테이블), 가운데 2u 이상 비움.
    const count=stage.id==='stage6'?2:stage.id==='stage7'?7:4
    // stage6은 퀘스트 의뢰 학생 2명(비 solid)이 배치에 더해진다(2026-11-13). solid·시야 장애물 수는 골대 2개 그대로.
-   const placements=getStageObjectPlacements(stage.id).filter(p=>p.type==='expansionObstacle');expect(placements).toHaveLength(count)
-   expect(getStageObjectColliders(stage.id)).toHaveLength(count);expect(getStageObjectSightObstacles(stage.id)).toHaveLength(count)
+   // 2026-12-05 stage7 붕어빵 노점(layout.breakables 1개): 장애물·시야 목록에는 들어가고, 로사리 콜라이더는 노점 컴포넌트가 직접 가진다(정적 콜라이더 목록 밖).
+   const breakables=stage.layout?.breakables?.length??0
+   const placements=getStageObjectPlacements(stage.id).filter(p=>p.type==='expansionObstacle'&&!p.breakable);expect(placements).toHaveLength(count)
+   expect(getStageObjectPlacements(stage.id).filter(p=>p.breakable)).toHaveLength(breakables)
+   expect(getStageObjectColliders(stage.id)).toHaveLength(count);expect(getStageObjectSightObstacles(stage.id)).toHaveLength(count+breakables)
    if(stage.id==='stage6'){expect(placements.map(p=>[p.position[0],p.position[2]])).toEqual([[0,-7.7],[0,7.7]]);expect(getStageObjectPlacements(stage.id).filter(p=>p.type==='unconsciousStudent').map(p=>p.id)).toEqual(['stage6-student-relay-east','stage6-student-roll-west']);continue}
    // stage7은 퀘스트 의뢰 학생 2명(비 solid, 2026-12-01)이 더해진다. solid·시야 장애물은 7개 그대로.
    const students=stage.id==='stage7'?['stage7-student-stationery-west','stage7-student-academy-east']:[]
    expect(getStageObjectPlacements(stage.id).filter(p=>p.type==='unconsciousStudent').map(p=>p.id)).toEqual(students)
-   expect(getStageObjectPlacements(stage.id)).toHaveLength(count+students.length)
+   expect(getStageObjectPlacements(stage.id)).toHaveLength(count+breakables+students.length)
    for(const p of placements)expect(Math.abs(p.position[0])-p.props.halfX).toBeGreaterThanOrEqual(2)
   }
  })
