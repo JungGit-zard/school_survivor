@@ -1588,6 +1588,27 @@ const sounds = {
     }
     return peakTo(louden(peakTo(trimTo(mix(...layers), 0.85), 1), 2.2, 0.95), 0.9)
   })(),
+
+  // ── 스8 치프 E119 떡메 장사(상인 우두머리) 내려찍기 (2026-12-06 soundmini) ──
+  // 배정·간격·거리 감쇠 정본: src/lib/enemyAbilitySfx.js MARKET_CHIEF_ABILITY_SFX, 엣지 판정: src/lib/novelZombie2Sfx.js.
+  // 떡메 들어 올림 '후웅' 0.52s — 1.0초 빨간 원 예고 시작에 한 번. 손잡이 '덜컥'(나무 180Hz 비조화) 뒤 무거운 나무 덩어리가
+  // 올라가는 어두운 바람(대역 노이즈 컷오프 180→700Hz, 0.3초에 걸쳐 차오름) + 힘주는 낮은 '웅'(삼각파 72→118Hz).
+  // 고역을 1.2kHz 아래로 눌러 다른 예고음(높은 삐삑·뾰잉)과 겹치지 않는다.
+  'enemies/e119MalletWindup': () => peakTo(trimTo(mix(
+    strike({ freq: 180, dur: 0.08, vol: 0.32, tau: 0.016, partials: [[1, 1], [2.71, 0.45, 0.5], [4.13, 0.22, 0.35]] }),
+    at(peakTo(lowpass(sweptNoise({ dur: 0.5, from: 220, to: 850, vol: 1, attack: 0.3, release: 0.18 }), 1500), 0.65), 0.02),
+    at(peakTo(lowpass(synth({ wave: 'triangle', freq: 72, freqEnd: 118, dur: 0.48, vol: 1, attack: 0.26, decay: 0.06, sustain: 0.85, release: 0.16 }), 900), 0.3), 0.03),
+  ), 0.52), 0.6),
+  // 떡메 내려찍기 '쿵' 0.42s — 빨간 원이 터지는 순간 한 번. 나무 떡판 '둥'(236Hz 비조화 2.71·4.13 — 폰 스피커가 듣는 대역) +
+  // 몸통 저역(88→44Hz, 2배음) + 막힌 충격 노이즈(1.4kHz 아래) + 떡 '쩍'(짧은 중역 노이즈) + 짧은 저음 꼬리(52→40Hz).
+  // 뻥튀기 「뻥!」(70→34Hz 0.85s + 밝은 6kHz 파열·김·튀밥)과 달리 고역 파열·김이 없고 반 길이다.
+  'enemies/e119MalletSlam': () => peakTo(louden(peakTo(trimTo(mix(
+    strike({ freq: 88, freqEnd: 44, dur: 0.42, vol: 0.75, tau: 0.07, partials: [[1, 1], [2, 0.5, 0.6], [3.1, 0.25, 0.4]] }),
+    strike({ freq: 236, dur: 0.14, vol: 0.9, tau: 0.032, partials: [[1, 1], [2.71, 0.5, 0.5], [4.13, 0.25, 0.35]] }),
+    peakTo(lowpass(sweptNoise({ dur: 0.05, from: 2000, to: 500, vol: 1, attack: 0.0008, release: 0.035 }), 1600), 0.55),
+    at(peakTo(bandpass(sweptNoise({ dur: 0.035, from: 900, to: 400, vol: 1, attack: 0.001, release: 0.025 }), 250, 1200), 0.22), 0.012),
+    at(strike({ freq: 52, freqEnd: 40, dur: 0.38, vol: 0.4, tau: 0.13 }), 0.03),
+  ), 0.42), 1), 1.6, 0.92), 0.85),
 }
 
 // 고정 시드 난수(타이밍·음높이 재현용). 노이즈 자체는 다른 음원처럼 Math.random(osc.noise)이다.

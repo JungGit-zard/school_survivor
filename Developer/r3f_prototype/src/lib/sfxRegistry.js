@@ -243,6 +243,10 @@ export const SOUND_MAP = {
   stage8PopWhistle:      '/sfx/events/stage8PopWhistle.ogg',      // 뻥튀기 예고 압력 휘슬 1.41s (단계 C, 아직 미배선)
   stage8PopBlast:        '/sfx/events/stage8PopBlast.ogg',        // 뻥튀기 「뻥!」 0.72s (단계 C, 아직 미배선)
   stage8PopCall:         '/sfx/events/stage8PopCall.ogg',         // 할아버지 「뻥이요~」(의사 음성) 1.17s (단계 C, 아직 미배선)
+
+  // ── 스8 치프 E119 떡메 장사 내려찍기 (2026-12-06 soundmini). 배정 정본 lib/enemyAbilitySfx.js MARKET_CHIEF_ABILITY_SFX, 자체 합성 ──
+  e119MalletWindup:      '/sfx/enemies/e119MalletWindup.ogg',     // 1.0초 빨간 원 예고 시작 — 떡메 들어 올림 '후웅' 0.52s
+  e119MalletSlam:        '/sfx/enemies/e119MalletSlam.ogg',       // 원이 터지는 순간 — 나무 떡판 '쿵' + 짧은 저음 꼬리 0.42s
 }
 
 export const DEFAULT_SFX_TUNING = {
@@ -295,6 +299,9 @@ export const PROTECTED_DANGER_SFX = Object.freeze([
   'b11GradingScratch',
   'b11RedPenPop',
   'b12MegaphoneCall',
+  // 스8 치프 E119 떡메 내려찍기(2026-12-06) — 예고·타격 모두 회피 정보.
+  'e119MalletWindup',
+  'e119MalletSlam',
 ])
 const _protectedDangerSfx = new Set(PROTECTED_DANGER_SFX)
 export const SFX_VOICE_CLASS = Object.freeze(Object.fromEntries(
@@ -561,6 +568,9 @@ export const POLYPHONY_COOLDOWN = Object.freeze({
   stage8PopWhistle:    1400,
   stage8PopBlast:       700,
   stage8PopCall:       1200,
+  // 스8 E119 떡메. 한 마리는 8초에 한 번이라 음원 길이만큼이면 같은 프레임·같은 순간 여러 마리를 한 번으로 접는다.
+  e119MalletWindup:     500,
+  e119MalletSlam:       400,
 })
 
 const AUTH_OVERLAY_ALLOWED_SFX = new Set([

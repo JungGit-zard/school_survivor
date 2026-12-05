@@ -177,6 +177,27 @@ export function cueNovel2AbilitySfx(typeId, moment, x, z, playerX, playerZ) {
   return play(NOVEL2_ABILITY_SFX[typeId]?.[moment], 'ability', x, z, playerX, playerZ)
 }
 
+// Stage 8 상점가 치프(2026-12-06 soundmini). 행동은 novel2 런타임(novelZombie2Behavior.js _stepE119)이 돌리지만
+// 스테이지 1~6 표(NOVEL2_ABILITY_SFX)와 따로 둔다. 순간 판정은 같은 엣지 모듈(lib/novelZombie2Sfx.js)이 한다.
+// E119 떡메 장사: 1.0초 빨간 원 예고 시작 = 떡메 들어 올림 '후웅', 원이 터지는 순간 = 떡판 '쿵'. 전용 음원 2종(자체 합성).
+// 음량: 예고 0.34·타격 0.45 — novel2 예고(0.26~0.32)·판정(0.32~0.42)보다 조금 위(치프의 큰 한 방), 뻥튀기 「뻥!」(0.85)보다 확실히 아래.
+// 같은 소리 간격(gapMs = 음원 길이)·ability 창 예산·거리 감쇠는 다른 행동 신호와 같은 게이트를 지난다.
+export const MARKET_CHIEF_ABILITY_SFX = Object.freeze({
+  E119: Object.freeze({ telegraph: cue('e119MalletWindup', 1, 0.34, 500), hit: cue('e119MalletSlam', 1, 0.45, 400) }),
+})
+
+/** 스8 판 시작에 미리 받을 치프 행동 소리 id(components/MarketBreakableStalls.jsx가 노점·상점 소리와 함께 부른다). */
+export function marketChiefPreloadSfxIds() {
+  const ids = []
+  for (const moments of Object.values(MARKET_CHIEF_ABILITY_SFX)) for (const entry of Object.values(moments)) ids.push(entry.id)
+  return ids
+}
+
+/** 스8 치프의 한 순간(lib/novelZombie2Sfx.js가 엣지에서만 부른다). throw하지 않는다. */
+export function cueMarketChiefAbilitySfx(typeId, moment, x, z, playerX, playerZ) {
+  return play(MARKET_CHIEF_ABILITY_SFX[typeId]?.[moment], 'ability', x, z, playerX, playerZ)
+}
+
 export const DEFAULT_SPAWN_SFX = cue('zombieSpawn', 1, 0.3, 180)
 export const AMBIENT_GROAN_SFX = cue('zombieGroan', 1, 0.36, AMBIENT_GROAN_MIN_MS)
 

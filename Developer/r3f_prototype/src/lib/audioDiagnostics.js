@@ -19,8 +19,9 @@ import { TITLE_BGM_URL as titleBgmUrl } from './titleBgm.js'
 // 2026-12-01: 135 → 138 (Stage 7 버스 stage7BusHorn/stage7BusPass, B11 쇼타임 b11BusCall).
 // 2026-12-05: 138 → 162 (노점·주인 12종 stall*/vendor*, 스8 상점·세일·셔터·뻥튀기 12종 shop*/buff*/stage8* — lib/stallSfx.js, lib/stageShopSfx.js).
 // 2026-12-05: 162 → 178 (보스 필살기 업그레이드 16종 B01·B02·B03·B04·B05·B11·B12, soundmini).
-export const AUDIO_DIAGNOSTIC_SFX_COUNT = 178
-export const AUDIO_DIAGNOSTIC_EXPECTED_COUNT = 179
+// 2026-12-06: 178 → 180 (스8 치프 E119 떡메 e119MalletWindup/e119MalletSlam, soundmini).
+export const AUDIO_DIAGNOSTIC_SFX_COUNT = 180
+export const AUDIO_DIAGNOSTIC_EXPECTED_COUNT = 181
 
 // This is intentionally derived from the runtime SFX authority plus the
 // shared title BGM CDN URL. It is not a second audio manifest.

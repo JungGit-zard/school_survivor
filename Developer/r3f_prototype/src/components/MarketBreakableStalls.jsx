@@ -18,6 +18,7 @@ import { getRuntimeElapsedMs, setRuntimeElapsedMs } from '../lib/gameRuntimeTime
 import { preloadSfx } from '../lib/sfxRegistry.js'
 import { stallPreloadSfxIds, vendorVoiceKind } from '../lib/stallSfx.js'
 import { createFlashSaleSfxTracker, cueShutterDown, stage8ShopPreloadSfxIds, stepFlashSaleSfx } from '../lib/stageShopSfx.js'
+import { marketChiefPreloadSfxIds } from '../lib/enemyAbilitySfx.js'
 import { getFlashSaleAt } from '../lib/stageShops.js'
 import { EXPANSION_STAGES } from '../lib/expansionContent.js'
 import { TELEGRAPH_PALETTE, telegraphOpacity } from '../lib/telegraphStyle.js'
@@ -104,10 +105,10 @@ export default function MarketBreakableStalls({ stageId, gameKey }) {
     for (const d of defs) restoreBreakableStageObstacle(d.id)
     return () => { for (const d of defs) restoreBreakableStageObstacle(d.id) }
   }, [defs])
-  // 노점·주인(남녀)·상점·세일·셔터 소리를 판 시작에 미리 받아 디코드한다(싸움 한가운데 첫 재생에서 디코드하지 않게).
+  // 노점·주인(남녀)·상점·세일·셔터·치프 E119 떡메 소리를 판 시작에 미리 받아 디코드한다(싸움 한가운데 첫 재생에서 디코드하지 않게).
   useEffect(() => {
     if (!fx || import.meta.env?.MODE === 'test') return
-    preloadSfx([...stallPreloadSfxIds(defs.map(vendorVoiceKind)), ...stage8ShopPreloadSfxIds()])
+    preloadSfx([...stallPreloadSfxIds(defs.map(vendorVoiceKind)), ...stage8ShopPreloadSfxIds(), ...marketChiefPreloadSfxIds()])
   }, [fx, defs])
   useEffect(() => () => {
     const st = s.current

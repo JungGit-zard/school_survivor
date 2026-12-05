@@ -5,13 +5,14 @@
 // (헤드리스 프로브·패리티 테스트 결과가 이 모듈과 무관하다). 슬롯마다 직전 상태만 기억하고,
 // 상태가 바뀐 프레임(엣지)에만 낸다. 소리 선택·간격·창 예산·거리 감쇠는 enemyAbilitySfx.js가 소유한다.
 // 스테이지 7~10용 종은 다루지 않는다(이 표의 종은 전부 스테이지 1~6). 예외: 스7 E112 리어카는 E104 소리를 빌린다.
+// 예외 2(2026-12-06): 스8 치프 E119 떡메 장사 — 예고 진입 '후웅', 예고 → 내려침 '쿵'(전용 음원, MARKET_CHIEF_ABILITY_SFX).
 
 import { MAX_ENEMIES } from './enemyEntityPool.js'
 import {
   E89_CODE, E90_CODE, E91_CODE, E92_CODE, E95_CODE, E98_CODE, E100_CODE, E101_CODE, E102_CODE, E104_CODE, E106_CODE, E112_CODE,
-  N2_STATE_ATTACK, N2_STATE_RECOVER, N2_STATE_TELEGRAPH,
+  E119_CODE, N2_STATE_ATTACK, N2_STATE_RECOVER, N2_STATE_TELEGRAPH,
 } from './novelZombie2Behavior.js'
-import { cueNovel2AbilitySfx } from './enemyAbilitySfx.js'
+import { cueMarketChiefAbilitySfx, cueNovel2AbilitySfx } from './enemyAbilitySfx.js'
 
 const ID_BY_CODE = new Map([
   [E89_CODE, 'E89'], [E90_CODE, 'E90'], [E91_CODE, 'E91'], [E92_CODE, 'E92'], [E95_CODE, 'E95'], [E98_CODE, 'E98'],
@@ -64,6 +65,18 @@ export function cueNovel2Transitions(pool, rt, playerX, playerZ) {
         _aux[index] = id ? auxOf(type, rt, index, valid) : 0
         // 복사기(E101)가 막 찍어 낸 복사본: 새 슬롯이 복사본이면 그 자리에서 '뿅'.
         if (valid && rt.copyOwner?.[index] >= 0) cueNovel2AbilitySfx('E101', 'copy', pool.posX[index], pool.posZ[index], playerX, playerZ)
+        // E119: 처음 본 스텝에 이미 예고 중이면 그 스텝에 예고가 시작된 것이다(첫 내려침 대기가 다 찬 채로 나온 치프).
+        if (type === E119_CODE && _state[index] === N2_STATE_TELEGRAPH) cueMarketChiefAbilitySfx('E119', 'telegraph', pool.posX[index], pool.posZ[index], playerX, playerZ)
+        continue
+      }
+      if (type === E119_CODE) {
+        // 스8 E119 떡메: 예고(빨간 원) 진입 한 번, 예고 → 내려침 한 번. 숫자·판정은 _stepE119 그대로 — 여기는 읽기만 한다.
+        const prevState = _state[index]
+        const nowState = pool.state[index]
+        _state[index] = nowState
+        if (prevState === nowState) continue
+        if (nowState === N2_STATE_TELEGRAPH) cueMarketChiefAbilitySfx('E119', 'telegraph', pool.posX[index], pool.posZ[index], playerX, playerZ)
+        else if (nowState === N2_STATE_ATTACK && prevState === N2_STATE_TELEGRAPH) cueMarketChiefAbilitySfx('E119', 'hit', pool.posX[index], pool.posZ[index], playerX, playerZ)
         continue
       }
       if (!id) continue

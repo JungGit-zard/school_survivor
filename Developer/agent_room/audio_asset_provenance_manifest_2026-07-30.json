@@ -3708,6 +3708,46 @@
       "source": "scripts/generate_stage8_bgm.mjs (procedural stereo synthesis of an original score written in the script: chords, bass, melodies, drums; same engine as generate_stage7_bgm.mjs; seeded noise, byte-reproducible; MP3 libmp3lame 96kbps stereo 44.1kHz via @ffmpeg-installer/ffmpeg)",
       "notes": "2026-12-05 soundmini. Stage 8 \"Sprout Market Street\" stage BGM (plan Planner/stage8_market_street_plan_20261205.md §10), served same-origin from public/music/ (no R2 upload). Original composition: 108 BPM, F major with D-minor B section, 40 bars = 88.89s seamless loop (tail folded into the head). Market-day colour: oom-pah bass, off-beat reed stabs, accordion-style detuned pulse lead with bellows tremolo, flute-style lead, wooden marimba arps, woodblock, claps. -16.4 LUFS / peak -4.3dBFS like the Stage 7 song. Avoids metal hand-bell timbres (flash-sale bell), long noise rolls (shutter) and long rising whistles (pop-cannon warning) so game cues stay readable. No samples, no existing song quoted. The Stage 8 market ambience (sizzle + crowd murmur) is runtime WebAudio synthesis in src/lib/marketAmbience.js and ships no file.",
       "licenseEvidence": "project-generated-procedural"
+    },
+    {
+      "logicalId": "e119MalletWindup",
+      "category": "enemies",
+      "paths": [
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/e119MalletWindup.ogg",
+          "bytes": 7135,
+          "sha256": "67f5b0aac5e9a7869d19354daec0540d0a600afd7bb7d10ce7bff25d5756da23"
+        },
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/e119MalletWindup.mp3",
+          "bytes": 4641,
+          "sha256": "58a6273e2ba55dcb18f2ec777f6bd5d3583a5452e8c6c09f4362dd58077a7b05"
+        }
+      ],
+      "provenanceType": "generated",
+      "source": "scripts/generate_sfx.mjs (procedural WAV synthesis, recipe 'enemies/e119MalletWindup'; OGG libvorbis q2 / MP3 64k 44.1kHz mono via --encode with @ffmpeg-installer/ffmpeg)",
+      "notes": "2026-12-06 soundmini. Stage 8 chief E119 (rice-cake mallet merchant boss) mallet slam windup, played once when the 1.0s red-circle telegraph starts, 0.52s: wooden handle knock (180Hz inharmonic 2.71/4.13), dark rising air whoosh (band noise cutoff 220->850Hz, 0.3s swell, low-passed 1.5kHz) and a straining low triangle hum 72->118Hz. Measured -19.2 LUFS (1s pad) / peak -4.7dBFS. Project procedural SFX; no external samples.",
+      "licenseEvidence": "project-generated-procedural"
+    },
+    {
+      "logicalId": "e119MalletSlam",
+      "category": "enemies",
+      "paths": [
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/e119MalletSlam.ogg",
+          "bytes": 4640,
+          "sha256": "88c802578b45aa273c887ded3954d4e8899b577598e60e0641da520a9d913748"
+        },
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/e119MalletSlam.mp3",
+          "bytes": 4014,
+          "sha256": "75d9219223d68a65f21c9047d79f2180c5a3cab6c7e4ba404adc7ef26fd42374"
+        }
+      ],
+      "provenanceType": "generated",
+      "source": "scripts/generate_sfx.mjs (procedural WAV synthesis, recipe 'enemies/e119MalletSlam'; OGG libvorbis q2 / MP3 64k 44.1kHz mono via --encode with @ffmpeg-installer/ffmpeg)",
+      "notes": "2026-12-06 soundmini. Stage 8 chief E119 mallet slam impact, played once when the red circle resolves, 0.42s: wooden rice-cake board thud (236Hz inharmonic 2.71/4.13), body 88->44Hz with 2nd/3rd partials, muffled impact noise below 1.6kHz, a short sticky mid-noise smack and a short low tail 52->40Hz. Kept darker and about half as long as the pop-cannon blast (no bright burst, steam or popcorn). Measured -19.0 LUFS (1s pad) / peak -1.4dBFS. Project procedural SFX; no external samples.",
+      "licenseEvidence": "project-generated-procedural"
     }
   ]
 }
