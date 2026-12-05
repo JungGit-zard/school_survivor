@@ -82,7 +82,7 @@ describe('웨이브 표준 표 (2026-11-21 Terry: 밥줄 1종 70% + 특수 2~3�
     expect(waveIndexAt(270)).toBe(9)
     expect(waveIndexAt(300)).toBe(8)
     expect(waveIndexAt(335)).toBe(9)
-    expect(getStageWave('stage1', 100).specials).toEqual(['E02', 'E66'])
+    expect(getStageWave('stage1', 100).specials).toEqual(['E02', 'E66', 'E34'])
   })
 })
 

@@ -16,10 +16,10 @@ export const WAVE_STANDARD_OVERTIME_START_SEC = 240
 export const WAVE_STANDARD = Object.freeze({
   stage1: Object.freeze([
     Object.freeze({ fodder: 'E01', specials: Object.freeze(['E34']) }), // W1 0–30초 초록 좀비 | 박자접기형(돌진)
-    Object.freeze({ fodder: 'E01', specials: Object.freeze(['E34', 'E35']) }), // W2 30–60초 초록 좀비 | 박자접기형(돌진), 모서리비껴형(근접기술)
+    Object.freeze({ fodder: 'E01', specials: Object.freeze(['E35']) }), // W2 30–60초 초록 좀비 | 모서리비껴형(근접기술) — 2026-12-05 돌진 분산: E34는 W1·W4로(이 칸엔 작성 행 없음)
     Object.freeze({ fodder: 'E01', specials: Object.freeze(['E35', 'E66', 'E02']) }), // W3 60–90초 초록 좀비 | 모서리비껴형(근접기술), 플라나리아 좀비(분열), 덩치 좀비(탱크)
-    Object.freeze({ fodder: 'E01', specials: Object.freeze(['E02', 'E66']) }), // W4 90–120초 초록 좀비 | 덩치 좀비(탱크), 플라나리아 좀비(분열)
-    Object.freeze({ fodder: 'E01', specials: Object.freeze(['E05', 'E56', 'E91']) }), // W5 120–150초 초록 좀비 | 돌진 좀비(돌진), 보건실 좀비(지원), 교과서 미믹(기습)
+    Object.freeze({ fodder: 'E01', specials: Object.freeze(['E02', 'E66', 'E34']) }), // W4 90–120초 초록 좀비 | 덩치 좀비(탱크), 플라나리아 좀비(분열), 박자접기형(돌진) — 2026-12-05 중반 돌진
+    Object.freeze({ fodder: 'E01', specials: Object.freeze(['E77', 'E56', 'E91']) }), // W5 120–150초 초록 좀비 | 충돌실험 인형 좀비(돌진), 보건실 좀비(지원), 교과서 미믹(기습) — 2026-12-05: E05(밥줄 몫 규칙에 늘 밥줄로 바뀌어 0마리) → 120초 작성 행 E77
     Object.freeze({ fodder: 'E01', specials: Object.freeze(['E56', 'E90']) }), // W6 150–180초 초록 좀비 | 보건실 좀비(지원), 숙제 걷기 당번 좀비(방해)
     Object.freeze({ fodder: 'E01', specials: Object.freeze(['E36', 'E90', 'E06']) }), // W7 180–210초 초록 좀비 | 반걸음되짚기형(돌진), 숙제 걷기 당번 좀비(방해), 거대 좀비(탱크)
     Object.freeze({ fodder: 'E01', specials: Object.freeze(['E77', 'E06', 'E91']) }), // W8 210–240초 초록 좀비 | 충돌실험 인형 좀비(돌진), 거대 좀비(탱크), 교과서 미믹(기습)
@@ -28,12 +28,12 @@ export const WAVE_STANDARD = Object.freeze({
   ]),
   stage2: Object.freeze([
     Object.freeze({ fodder: 'E01', specials: Object.freeze(['E37', 'E38']) }), // W1 0–30초 초록 좀비 | 빗금엇갈림형(돌진), 빈칸반응형(근접기술)
-    Object.freeze({ fodder: 'E01', specials: Object.freeze(['E37', 'E46']) }), // W2 30–60초 초록 좀비 | 빗금엇갈림형(돌진), 지우개튕김 좀비(원거리)
+    Object.freeze({ fodder: 'E01', specials: Object.freeze(['E46']) }), // W2 30–60초 초록 좀비 | 지우개튕김 좀비(원거리) — 2026-12-05 돌진 분산: E37은 W1·W5·W7로(이 칸엔 작성 행 없음)
     Object.freeze({ fodder: 'E01', specials: Object.freeze(['E93', 'E47', 'E02']) }), // W3 60–90초 초록 좀비 | 그림자밟기 좀비(기습), 종이비행기 좀비(원거리), 덩치 좀비(탱크)
     Object.freeze({ fodder: 'E01', specials: Object.freeze(['E39', 'E63', 'E94']) }), // W4 90–120초 초록 좀비 | 선끝접기형(돌진), 마이크줄 좀비(원거리), 대걸레 밀기 좀비(방해)
-    Object.freeze({ fodder: 'E01', specials: Object.freeze(['E49', 'E51']) }), // W5 120–150초 초록 좀비 | 양동이청소 좀비(장판·포격), 합창지휘 좀비(원거리)
+    Object.freeze({ fodder: 'E01', specials: Object.freeze(['E49', 'E51', 'E37']) }), // W5 120–150초 초록 좀비 | 양동이청소 좀비(장판·포격), 합창지휘 좀비(원거리), 빗금엇갈림형(돌진) — 2026-12-05 중반 돌진
     Object.freeze({ fodder: 'E01', specials: Object.freeze(['E65', 'E81']) }), // W6 150–180초 초록 좀비 | 시험감독 좀비(장판·포격), PC방 게이머 좀비(원거리)
-    Object.freeze({ fodder: 'E01', specials: Object.freeze(['E05', 'E67', 'E57']) }), // W7 180–210초 초록 좀비 | 돌진 좀비(돌진), 학생회방패 좀비(지원), 출석부 생활지도 좀비(원거리)
+    Object.freeze({ fodder: 'E01', specials: Object.freeze(['E37', 'E67', 'E57']) }), // W7 180–210초 초록 좀비 | 빗금엇갈림형(돌진), 학생회방패 좀비(지원), 출석부 생활지도 좀비(원거리) — 2026-12-05 후반 돌진: E05(늘 밥줄로 바뀌어 0마리) → E37
     Object.freeze({ fodder: 'E01', specials: Object.freeze(['E06', 'E74', 'E56']) }), // W8 210–240초 초록 좀비 | 거대 좀비(탱크), 로봇부 번개 좀비(원거리), 보건실 좀비(지원)
     Object.freeze({ fodder: 'E01', specials: Object.freeze(['E04', 'E34', 'E02']) }), // W9 240–270초 초록 좀비 | 투척 좀비(원거리), 박자접기형(돌진), 덩치 좀비(탱크)
     Object.freeze({ fodder: 'E01', specials: Object.freeze(['E38', 'E46', 'E06']) }), // W10 270–초 초록 좀비 | 빈칸반응형(근접기술), 지우개튕김 좀비(원거리), 거대 좀비(탱크)
@@ -53,11 +53,11 @@ export const WAVE_STANDARD = Object.freeze({
   stage4: Object.freeze([
     Object.freeze({ fodder: 'E01', specials: Object.freeze(['E37', 'E04']) }), // W1 0–30초 초록 좀비 | 빗금엇갈림형(돌진), 투척 좀비(원거리)
     Object.freeze({ fodder: 'E01', specials: Object.freeze(['E43', 'E04']) }), // W2 30–60초 초록 좀비 | 엇높이교차형(탱크), 투척 좀비(원거리)
-    Object.freeze({ fodder: 'E01', specials: Object.freeze(['E60', 'E61']) }), // W3 60–90초 초록 좀비 | 배수구잠복 좀비(기습), 급식판 좀비(돌진)
+    Object.freeze({ fodder: 'E01', specials: Object.freeze(['E60']) }), // W3 60–90초 초록 좀비 | 배수구잠복 좀비(기습) — 2026-12-05 돌진 분산: E61은 W4(중반)에서, 초반 돌진은 W1 E37
     Object.freeze({ fodder: 'E01', specials: Object.freeze(['E61', 'E44', 'E84']) }), // W4 90–120초 초록 좀비 | 급식판 좀비(돌진), 발맞춤후퇴형(근접기술), 영양사 좀비(지원)
     Object.freeze({ fodder: 'E01', specials: Object.freeze(['E99', 'E59', 'E84']) }), // W5 120–150초 초록 좀비 | 압력밥솥 좀비(탱크), 우유당번 좀비(장판·포격), 영양사 좀비(지원)
     Object.freeze({ fodder: 'E01', specials: Object.freeze(['E45', 'E100']) }), // W6 150–180초 초록 좀비 | 무게중심넘김형(근접기술), 찹쌀떡 좀비(기습)
-    Object.freeze({ fodder: 'E01', specials: Object.freeze(['E69', 'E47', 'E05']) }), // W7 180–210초 초록 좀비 | 도미노 좀비(장판·포격), 종이비행기 좀비(원거리), 돌진 좀비(돌진)
+    Object.freeze({ fodder: 'E01', specials: Object.freeze(['E69', 'E47', 'E37']) }), // W7 180–210초 초록 좀비 | 도미노 좀비(장판·포격), 종이비행기 좀비(원거리), 빗금엇갈림형(돌진) — 2026-12-05 후반 돌진: E05(밥줄로 거의 바뀜) → E37
     Object.freeze({ fodder: 'E01', specials: Object.freeze(['E06', 'E85', 'E49']) }), // W8 210–240초 초록 좀비 | 거대 좀비(탱크), 매점 아저씨 좀비(돌진), 양동이청소 좀비(장판·포격)
     Object.freeze({ fodder: 'E01', specials: Object.freeze(['E02', 'E37', 'E59']) }), // W9 240–270초 초록 좀비 | 덩치 좀비(탱크), 빗금엇갈림형(돌진), 우유당번 좀비(장판·포격)
     Object.freeze({ fodder: 'E01', specials: Object.freeze(['E06', 'E05', 'E84']) }), // W10 270–초 초록 좀비 | 거대 좀비(탱크), 돌진 좀비(돌진), 영양사 좀비(지원)
@@ -95,7 +95,7 @@ export const WAVE_STANDARD = Object.freeze({
     Object.freeze({ fodder: 'RDZ', specials: Object.freeze(['E109', 'E79', 'E85']) }), // W4 90–120초 도로 좀비 | 편의점 알바 좀비(기습), 학부모회장 좀비(원거리), 매점 아저씨 좀비(돌진)
     Object.freeze({ fodder: 'RDZ', specials: Object.freeze(['E107', 'E108', 'E111']) }), // W5 120–150초 도로 좀비 | 전동킥보드 좀비(돌진), 떡볶이 좀비(장판·포격), 전단지 알바 좀비(지원)
     Object.freeze({ fodder: 'RDZ', specials: Object.freeze(['E56', 'E72', 'E107']) }), // W6 150–180초 도로 좀비 | 보건실 좀비(지원), 교통지도 좀비(원거리), 전동킥보드 좀비(돌진) — 12-01 마릿수 보강
-    Object.freeze({ fodder: 'RDZ', specials: Object.freeze(['E05', 'E110', 'E81']) }), // W7 180–210초 도로 좀비 | 돌진 좀비(돌진), 택배 상자 좀비(탱크), PC방 게이머 좀비(원거리)
+    Object.freeze({ fodder: 'RDZ', specials: Object.freeze(['E107', 'E110', 'E81']) }), // W7 180–210초 도로 좀비 | 전동킥보드 좀비(돌진), 택배 상자 좀비(탱크), PC방 게이머 좀비(원거리) — 2026-12-05 후반 돌진: E05(0마리) → E107
     Object.freeze({ fodder: 'RDZ', specials: Object.freeze(['E108', 'E109', 'E04']) }), // W8 210–240초 도로 좀비 | 떡볶이 좀비(장판·포격), 편의점 알바 좀비(기습), 투척 좀비(원거리)
     Object.freeze({ fodder: 'E01', specials: Object.freeze(['E05', 'E06', 'E93']) }), // W9 240–270초 초록 좀비 | 돌진 좀비(돌진), 거대 좀비(탱크), 그림자밟기 좀비(기습)
     Object.freeze({ fodder: 'RDZ', specials: Object.freeze(['E107', 'E02', 'E108']) }), // W10 270–초 도로 좀비 | 전동킥보드 좀비(돌진), 덩치 좀비(탱크), 떡볶이 좀비(장판·포격)

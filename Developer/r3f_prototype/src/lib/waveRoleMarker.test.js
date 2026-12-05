@@ -84,8 +84,9 @@ describe('wave rule hands out roles to specials only', () => {
     }
     expect(fodderCount).toBeGreaterThanOrEqual(6)
     const fresh = composer('stage1')
-    const special = { type: pickWaveType(fresh, 'E34', 41) }
-    noteWaveSpawn(fresh, special, 41)
+    // 2026-12-05: 스1 E34는 W1·W4 특수(W2에서 빠짐) — W1(11초)에서 확인한다.
+    const special = { type: pickWaveType(fresh, 'E34', 11) }
+    noteWaveSpawn(fresh, special, 11)
     expect(special.type).toBe('E34')
     expect(special.waveRole).toBe('돌진')
   })
