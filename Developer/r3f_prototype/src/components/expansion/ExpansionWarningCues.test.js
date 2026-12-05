@@ -28,7 +28,8 @@ function verifyFillOnly(root){
 function verifyInside(root,polygons){root.updateMatrixWorld(true);const v=new THREE.Vector3();for(const mesh of coreMeshes(root)){const a=mesh.geometry.attributes.position;for(let i=0;i<a.count;i+=3){const x=(a.getX(i)+a.getX(i+1)+a.getX(i+2))/3,z=(a.getZ(i)+a.getZ(i+1)+a.getZ(i+2))/3;v.set(x,0,z).applyMatrix4(mesh.matrixWorld);expect(polygons.some(p=>inPolygon(p,v.x,v.z)),'fill triangle centroid').toBe(true)}}
  const feathers=allMeshes(root).filter(isFeather);expect(feathers.length,'one soft edge band').toBe(1)
  for(const mesh of feathers){const a=mesh.geometry.attributes.position,c=mesh.geometry.attributes.color;for(let i=0;i<a.count;i++){v.set(a.getX(i),0,a.getZ(i)).applyMatrix4(mesh.matrixWorld);const d=distToPolygons(polygons,v.x,v.z);expect(d,'feather vertex within band').toBeLessThanOrEqual(TELEGRAPH_FEATHER.widthUnits+1e-4);if(c.getW(i)===1)expect(d,'full-alpha feather vertex sits on the fill boundary').toBeLessThan(1e-4)}}}
-for(const b of Object.values(EXPANSION_BOSSES))for(let i=0;i<b.patterns.length;i++)it(`${b.patterns[i].id}: warning is a borderless fill clipped to the real damage pieces; opacity rises with windup only`,()=>{
+// 2026-12-05 S5~S7 보스 특수기(p.special)는 전용 그림(bossSpecialTelegraphs.js)이라 BossSpecialTelegraphs.test.js에서 본다.
+for(const b of Object.values(EXPANSION_BOSSES))for(let i=0;i<b.patterns.length;i++)if(!b.patterns[i].special)it(`${b.patterns[i].id}: warning is a borderless fill clipped to the real damage pieces; opacity rises with windup only`,()=>{
  const s=snapshot(b.id,i),saved=JSON.stringify(s),group=new THREE.Group(),cache=new Map();syncExpansionTelegraphs(group,cache,[s]);const root=group.children[0]
  verifyFillOnly(root);verifyInside(root,s.safetyPolygons)
  const F=EXPANSION_TELEGRAPH_FILL,footprint=Array.from(root.children[0].geometry.attributes.position.array)

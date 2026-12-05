@@ -1,0 +1,354 @@
+// Stage 5~7 보스 특수기(2026-12-05) 바닥 예고·잔상 그림 — 읽기 전용 뷰. 규칙·판정 정본은 lib/bossSpecials.js + expansionAttackRuntime.
+// 정적 기하(도장·십자·시험지 X 칸)는 스냅샷의 safetyPolygons(sourceIndex = 하위 타격 번호)를 그대로 삼각형으로 깐다 → 바닥 = 실제 피격 범위.
+// 퍼지는 고리는 판정 함수와 같은 수식(반지름·폭·틈)을 셰이더 하나로 그린다(매 프레임 할당 없음).
+// 색 규칙(공통): 빨강 = 피해(TELEGRAPH_PALETTE.danger/dangerStrike), 노랑 = 방향 안내(caution — 고리 틈 화살표). 테두리 굵은 선 없음(2026-11-14 Terry).
+// 잉크 자국·글자(결재·X·O·♪)는 캔버스 텍스처를 모듈 수명 동안 한 장씩만 만든다(캔버스가 없으면 글자 없이 그린다).
+import * as THREE from 'three'
+import { TELEGRAPH_FEATHER, TELEGRAPH_PALETTE, addOpaqueVertexAlpha, buildTelegraphFeatherGeometry, telegraphBoundaryEdges, telegraphOpacity } from '../../lib/telegraphStyle.js'
+import { waveRingEmitMs, waveRingGapCenter, waveRingTravelMs } from '../../lib/bossSpecials.js'
+
+export const BOSS_SPECIAL_VISUAL = Object.freeze({
+  windupOpacity: telegraphOpacity(0.36),
+  windupGain: telegraphOpacity(0.2),
+  strikeOpacity: telegraphOpacity(0.6),
+  fadeOutMs: 420,
+  inkOpacity: 0.9,
+  ringOpacity: 0.62,
+  arrowRadiusUnits: 2.2,
+  noteCountPerRing: 6,
+  paperColor: '#f4f1e8',
+})
+const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v)
+const smooth01 = (v) => { const t = clamp01(v); return t * t * (3 - 2 * t) }
+
+// ── 글자 텍스처(모듈 공유) ─────────────────────────────────────────────────────────────────────
+const glyphCache = new Map()
+function glyphTexture(key, draw) {
+  if (glyphCache.has(key)) return glyphCache.get(key)
+  let texture = null
+  if (typeof document !== 'undefined') {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 128
+    const ctx = canvas.getContext?.('2d')
+    if (ctx && typeof ctx.fillText === 'function') {
+      ctx.clearRect(0, 0, 128, 128)
+      draw(ctx)
+      texture = new THREE.CanvasTexture(canvas)
+      texture.colorSpace = THREE.SRGBColorSpace
+    }
+  }
+  glyphCache.set(key, texture)
+  return texture
+}
+const INK = '#c81e32'
+export function getApprovalInkTexture() {
+  return glyphTexture('approval', (g) => {
+    g.strokeStyle = INK; g.fillStyle = INK
+    g.lineWidth = 9; g.beginPath(); g.arc(64, 64, 56, 0, Math.PI * 2); g.stroke()
+    g.font = 'bold 44px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('결재', 64, 68)
+  })
+}
+function getXTexture() {
+  return glyphTexture('x', (g) => {
+    g.strokeStyle = INK; g.lineWidth = 16; g.lineCap = 'round'
+    g.beginPath(); g.moveTo(28, 28); g.lineTo(100, 100); g.moveTo(100, 28); g.lineTo(28, 100); g.stroke()
+  })
+}
+function getOTexture() {
+  return glyphTexture('o', (g) => {
+    g.strokeStyle = '#1d2b4f'; g.lineWidth = 12
+    g.beginPath(); g.arc(64, 64, 38, 0, Math.PI * 2); g.stroke()
+  })
+}
+function getNoteTexture() {
+  return glyphTexture('note', (g) => {
+    g.fillStyle = '#fff4f0'; g.strokeStyle = '#3a0a10'; g.lineWidth = 6
+    g.font = 'bold 96px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'
+    g.strokeText('♪', 64, 70); g.fillText('♪', 64, 70)
+  })
+}
+
+function fillMaterial(color, opacity) {
+  return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, vertexColors: true })
+}
+function decalMaterial(map, opacity, color = 0xffffff) {
+  return new THREE.MeshBasicMaterial({ map, color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false, toneMapped: false })
+}
+// 월드 다각형 조각들 → 그룹 원점 기준 채움 메시(+ 바깥 번짐). 판정 조각 그대로.
+function polygonsMesh(polys, ox, oz, material) {
+  const fill = []
+  for (const p of polys) for (let i = 1; i + 1 < p.length; i += 1) for (const v of [p[0], p[i], p[i + 1]]) fill.push(v[0] - ox, 0, v[1] - oz)
+  const group = new THREE.Group()
+  if (!fill.length) return group
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(fill, 3))
+  addOpaqueVertexAlpha(geometry)
+  const mesh = new THREE.Mesh(geometry, material); mesh.renderOrder = 3; group.add(mesh)
+  const loops = polys.filter((p) => p.length >= 3).map((p) => p.map((v) => [v[0] - ox, v[1] - oz]))
+  if (loops.length) {
+    const feather = new THREE.Mesh(buildTelegraphFeatherGeometry(loops, { boundary: telegraphBoundaryEdges(loops) }), material)
+    feather.name = TELEGRAPH_FEATHER.name; feather.renderOrder = 3; group.add(feather)
+  }
+  return group
+}
+function flatDecal(material, size, x, z, y = 0.01) {
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), material)
+  mesh.rotation.x = -Math.PI / 2; mesh.position.set(x, y, z); mesh.renderOrder = 6
+  return mesh
+}
+const piecesFor = (d, index) => (d.safetyPolygons ?? []).filter((p) => (p.sourceIndex ?? 0) === index)
+
+// ── 결재 라인 ────────────────────────────────────────────────────────────────────────────────────
+function buildStampLine(root, d, [ox, oz]) {
+  const parts = d.hits.map((h, k) => {
+    const fill = fillMaterial(TELEGRAPH_PALETTE.danger, BOSS_SPECIAL_VISUAL.windupOpacity)
+    const area = polygonsMesh(piecesFor(d, k), ox, oz, fill)
+    area.name = `b10-stamp-${k}`
+    root.add(area)
+    const [sx, sz] = d.diskOffsetsUnits[k]
+    const tex = getApprovalInkTexture()
+    const ink = tex ? decalMaterial(tex, 0) : null
+    const inkMesh = ink ? flatDecal(ink, d.rangeUnits * 1.7, d.originXZ[0] + sx - ox, d.originXZ[1] + sz - oz) : null
+    if (inkMesh) { inkMesh.name = `b10-approval-ink-${k}`; root.add(inkMesh) }
+    return { area, fill, ink }
+  })
+  root.userData.parts = parts
+}
+function updateStampLine(root, d) {
+  const t = d.elapsedMs
+  const V = BOSS_SPECIAL_VISUAL
+  d.hits.forEach((h, k) => {
+    const part = root.userData.parts[k]
+    const before = t < h.strikeAtMs
+    part.area.visible = before || t < h.strikeAtMs + h.activeMs
+    if (before) {
+      const progress = clamp01(t / h.strikeAtMs)
+      part.fill.opacity = V.windupOpacity + V.windupGain * progress
+      part.fill.color.set(TELEGRAPH_PALETTE.danger)
+    } else {
+      part.fill.opacity = V.strikeOpacity
+      part.fill.color.set(TELEGRAPH_PALETTE.dangerStrike)
+    }
+    if (part.ink) part.ink.opacity = before ? 0 : V.inkOpacity * (1 - smooth01((t - h.strikeAtMs - (d.inkMarkMs ?? 2000) + 400) / 400))
+  })
+}
+
+// ── 교가 제창 3절 ────────────────────────────────────────────────────────────────────────────────
+function buildCrossSequence(root, d, [ox, oz]) {
+  root.userData.parts = d.hits.map((h, k) => {
+    const fill = fillMaterial(TELEGRAPH_PALETTE.danger, 0)
+    const area = polygonsMesh(piecesFor(d, k), ox, oz, fill)
+    area.name = `b05-chant-verse-${k}`
+    root.add(area)
+    return { area, fill }
+  })
+}
+function updateCrossSequence(root, d) {
+  const t = d.elapsedMs
+  const V = BOSS_SPECIAL_VISUAL
+  d.hits.forEach((h, k) => {
+    const part = root.userData.parts[k]
+    const end = h.strikeAtMs + h.activeMs
+    const shown = t >= h.telegraphAtMs && t < end + V.fadeOutMs
+    part.area.visible = shown
+    if (!shown) return
+    if (t < h.strikeAtMs) {
+      const p = clamp01((t - h.telegraphAtMs) / (h.strikeAtMs - h.telegraphAtMs))
+      part.fill.color.set(TELEGRAPH_PALETTE.danger)
+      part.fill.opacity = (V.windupOpacity + V.windupGain * p) * smooth01((t - h.telegraphAtMs) / 280)
+      const s = 0.2 + 0.8 * smooth01((t - h.telegraphAtMs) / 280)
+      part.area.scale.set(s, 1, s)
+    } else {
+      part.fill.color.set(TELEGRAPH_PALETTE.dangerStrike)
+      part.area.scale.set(1, 1, 1)
+      part.fill.opacity = t < end ? V.strikeOpacity : V.strikeOpacity * (1 - smooth01((t - end) / V.fadeOutMs))
+    }
+  })
+}
+
+// ── 레벨테스트 시험지 ────────────────────────────────────────────────────────────────────────────
+function buildTestGrid(root, d) {
+  const cell = d.gridCellUnits
+  const paperMat = new THREE.MeshBasicMaterial({ color: BOSS_SPECIAL_VISUAL.paperColor, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide })
+  const paper = new THREE.Mesh(new THREE.PlaneGeometry(cell * 3, cell * 3), paperMat)
+  paper.rotation.x = -Math.PI / 2; paper.position.y = 0.002; paper.renderOrder = 2; paper.name = 'b11-test-paper'
+  root.add(paper)
+  // 칸 구분선(얇은 남색 줄 4개) — 시험지 칸이 읽히게. 굵은 테두리 아님.
+  const lineMat = new THREE.MeshBasicMaterial({ color: '#2b3a63', transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide })
+  for (const o of [-cell / 2, cell / 2]) {
+    const a = new THREE.Mesh(new THREE.PlaneGeometry(0.04, cell * 3), lineMat); a.rotation.x = -Math.PI / 2; a.position.set(o, 0.004, 0); root.add(a)
+    const b = new THREE.Mesh(new THREE.PlaneGeometry(cell * 3, 0.04), lineMat); b.rotation.x = -Math.PI / 2; b.position.set(0, 0.004, o); root.add(b)
+  }
+  const fill = fillMaterial(TELEGRAPH_PALETTE.danger, 0)
+  const area = polygonsMesh(d.safetyPolygons ?? [], d.originXZ[0], d.originXZ[1], fill)
+  area.name = 'b11-test-x-cells'
+  root.add(area)
+  const xTex = getXTexture()
+  const oTex = getOTexture()
+  const xMat = xTex ? decalMaterial(xTex, 0) : null
+  const oMat = oTex ? decalMaterial(oTex, 0) : null
+  for (let i = 0; i < 9; i += 1) {
+    const x = ((i % 3) - 1) * cell
+    const z = (Math.floor(i / 3) - 1) * cell
+    const mat = d.gridXCells.includes(i) ? xMat : oMat
+    if (mat) root.add(flatDecal(mat, cell * 0.78, x, z))
+  }
+  root.userData.parts = { paperMat, lineMat, fill, area, xMat, oMat }
+}
+function updateTestGrid(root, d) {
+  const t = d.elapsedMs
+  const V = BOSS_SPECIAL_VISUAL
+  const h = d.hits[0]
+  const part = root.userData.parts
+  const end = h.strikeAtMs + h.activeMs
+  const appear = smooth01(t / 220)
+  const fade = t < end ? 1 : 1 - smooth01((t - end) / V.fadeOutMs)
+  part.paperMat.opacity = 0.78 * appear * fade
+  part.lineMat.opacity = 0.7 * appear * fade
+  if (part.oMat) part.oMat.opacity = 0.9 * appear * fade
+  if (t < h.strikeAtMs) {
+    const p = clamp01(t / h.strikeAtMs)
+    part.fill.color.set(TELEGRAPH_PALETTE.danger)
+    part.fill.opacity = (V.windupOpacity + V.windupGain * p) * appear
+    if (part.xMat) part.xMat.opacity = 0.95 * appear
+    part.area.scale.set(1, 1, 1)
+  } else {
+    part.fill.color.set(TELEGRAPH_PALETTE.dangerStrike)
+    part.fill.opacity = V.strikeOpacity * fade
+    if (part.xMat) part.xMat.opacity = 0.95 * fade
+  }
+}
+
+// ── 끝나지 않는 훈화(퍼지는 음파 고리) ─────────────────────────────────────────────────────────
+const RING_VERTEX = `varying vec2 vXZ; void main(){ vXZ = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`
+// vXZ = 평면 로컬(x, y). 평면은 x축 −90° 회전 → 로컬 y = 월드 −z. 판정 각도 atan2(x, z)와 맞추려고 z = −y.
+const RING_FRAGMENT = `
+uniform vec3 uOuter; uniform vec3 uGap; uniform float uWidth; uniform float uHalfGap; uniform float uOpacity; uniform vec3 uColor; uniform vec3 uCore;
+varying vec2 vXZ;
+float band(float d, float outer, float gc){
+  if(outer <= 0.0) return 0.0;
+  float inner = max(0.0, outer - uWidth);
+  if(d < inner || d > outer) return 0.0;
+  float a = atan(vXZ.x, -vXZ.y);
+  float diff = abs(mod(a - gc + 3.14159265, 6.2831853) - 3.14159265);
+  if(diff < uHalfGap) return 0.0;
+  float edge = min(d - inner, outer - d) / (uWidth * 0.5);
+  return 0.55 + 0.45 * smoothstep(0.0, 1.0, edge);
+}
+void main(){
+  float d = length(vXZ);
+  float b = max(max(band(d, uOuter.x, uGap.x), band(d, uOuter.y, uGap.y)), band(d, uOuter.z, uGap.z));
+  if(b <= 0.0) discard;
+  gl_FragColor = vec4(mix(uColor, uCore, b * 0.35), uOpacity * b);
+}`
+function buildWaveRings(root, d) {
+  const size = d.ringMaxRadiusUnits * 2 + 0.4
+  const material = new THREE.ShaderMaterial({
+    uniforms: {
+      uOuter: { value: new THREE.Vector3(-1, -1, -1) },
+      uGap: { value: new THREE.Vector3(waveRingGapCenter(d, 0), waveRingGapCenter(d, 1), waveRingGapCenter(d, 2)) },
+      uWidth: { value: d.ringWidthUnits },
+      uHalfGap: { value: d.ringGapRad / 2 },
+      uOpacity: { value: BOSS_SPECIAL_VISUAL.ringOpacity },
+      uColor: { value: new THREE.Color(TELEGRAPH_PALETTE.danger) },
+      uCore: { value: new THREE.Color('#ffe9ec') },
+    },
+    vertexShader: RING_VERTEX, fragmentShader: RING_FRAGMENT, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
+  })
+  const plane = new THREE.Mesh(new THREE.PlaneGeometry(size, size), material)
+  plane.rotation.x = -Math.PI / 2; plane.position.y = 0.004; plane.renderOrder = 4; plane.name = 'b05-speech-wave-rings'
+  root.add(plane)
+  // 틈 방향 노란 화살표(고리마다 1개, 바깥을 가리킨다).
+  const arrowShape = new THREE.Shape()
+  arrowShape.moveTo(-0.16, -0.5); arrowShape.lineTo(0.16, -0.5); arrowShape.lineTo(0.16, 0.05); arrowShape.lineTo(0.38, 0.05)
+  arrowShape.lineTo(0, 0.55); arrowShape.lineTo(-0.38, 0.05); arrowShape.lineTo(-0.16, 0.05); arrowShape.closePath()
+  const arrowGeo = new THREE.ShapeGeometry(arrowShape)
+  const arrows = []
+  for (let k = 0; k < d.ringCount; k += 1) {
+    const mat = new THREE.MeshBasicMaterial({ color: TELEGRAPH_PALETTE.caution, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide })
+    const pivot = new THREE.Group()
+    pivot.rotation.y = waveRingGapCenter(d, k)
+    const mesh = new THREE.Mesh(arrowGeo, mat)
+    // 셰이프 +Y(화살 끝) → 월드 +Z(pivot 기준 바깥). 고리 순서대로 바깥으로 조금씩 밀어 겹치지 않게.
+    mesh.rotation.x = Math.PI / 2
+    mesh.position.set(0, 0.012 + k * 0.002, BOSS_SPECIAL_VISUAL.arrowRadiusUnits + k * 1.1)
+    mesh.renderOrder = 5; mesh.name = `b05-gap-arrow-${k}`
+    pivot.add(mesh); root.add(pivot)
+    arrows.push({ mat, pivot })
+  }
+  const noteTex = getNoteTexture()
+  const notes = []
+  if (noteTex) {
+    const noteMat = new THREE.SpriteMaterial({ map: noteTex, transparent: true, depthWrite: false, toneMapped: false })
+    for (let k = 0; k < d.ringCount; k += 1) for (let i = 0; i < BOSS_SPECIAL_VISUAL.noteCountPerRing; i += 1) {
+      const sprite = new THREE.Sprite(noteMat)
+      sprite.scale.set(0.42, 0.42, 1); sprite.visible = false; sprite.renderOrder = 7
+      root.add(sprite); notes.push({ sprite, ring: k, i })
+    }
+    root.userData.noteMat = noteMat
+  }
+  root.userData.parts = { material, arrows, notes, arrowGeo }
+}
+function updateWaveRings(root, d) {
+  const t = d.elapsedMs
+  const { material, arrows, notes } = root.userData.parts
+  const outer = material.uniforms.uOuter.value
+  const travel = waveRingTravelMs(d)
+  const radius = (k) => {
+    const since = t - waveRingEmitMs(d, k)
+    return since < 0 || since > travel ? -1 : d.ringStartRadiusUnits + (d.ringSpeedUnitsPerSec * since) / 1000
+  }
+  outer.set(radius(0), d.ringCount > 1 ? radius(1) : -1, d.ringCount > 2 ? radius(2) : -1)
+  arrows.forEach((arrow, k) => {
+    const emit = waveRingEmitMs(d, k)
+    const fadeIn = smooth01(t / 240)
+    const fadeOut = 1 - smooth01((t - emit) / 500)
+    arrow.mat.opacity = 0.92 * fadeIn * fadeOut * (k === 0 || t > emit - 700 ? 1 : 0.55)
+  })
+  const n = BOSS_SPECIAL_VISUAL.noteCountPerRing
+  for (const note of notes) {
+    const r = radius(note.ring)
+    if (r <= 0) { note.sprite.visible = false; continue }
+    // 음표는 틈 밖 띠 위에 고르게(틈 양 끝 제외), 고리가 퍼질수록 조금씩 돈다.
+    const gap = waveRingGapCenter(d, note.ring)
+    const a = gap + d.ringGapRad / 2 + ((note.i + 0.5) / n) * (Math.PI * 2 - d.ringGapRad) + r * 0.05
+    const rr = r - d.ringWidthUnits / 2
+    note.sprite.visible = true
+    note.sprite.position.set(Math.sin(a) * rr, 0.32 + 0.06 * Math.sin(t / 120 + note.i), Math.cos(a) * rr)
+  }
+  const end = waveRingEmitMs(d, d.ringCount - 1) + travel
+  material.uniforms.uOpacity.value = BOSS_SPECIAL_VISUAL.ringOpacity * (t < end ? 1 : 1 - smooth01((t - end) / 300))
+}
+
+// ── 진입점(expansionTelegraphs가 부른다) ─────────────────────────────────────────────────────────
+const BUILDERS = { stamp_line: buildStampLine, cross_seq: buildCrossSequence, test_grid: buildTestGrid, wave_rings: buildWaveRings }
+const UPDATERS = { stamp_line: updateStampLine, cross_seq: updateCrossSequence, test_grid: updateTestGrid, wave_rings: updateWaveRings }
+export function isBossSpecialTelegraph(d) { return Boolean(d?.special) }
+// van_lane은 null(노랑/검정 빗금 길은 VillageBus.jsx가 그린다 — 두 번 그리지 않는다).
+export function createBossSpecialVisual(d) {
+  const build = BUILDERS[d?.special]
+  if (!build || !Array.isArray(d.hits) || !d.originXZ) return null
+  const origin = d.originXZ
+  if (!Number.isFinite(origin[0] + origin[1])) return null
+  const root = new THREE.Group()
+  root.name = `boss-special-${d.special}`
+  root.position.set(origin[0], 0.035, origin[1])
+  root.userData.bossSpecial = d.special
+  build(root, d, origin)
+  root.userData.expansionSnapshot = d
+  updateBossSpecialVisual(root, d)
+  return root
+}
+export function updateBossSpecialVisual(root, d) {
+  const update = UPDATERS[root?.userData.bossSpecial]
+  if (update && Number.isFinite(d?.elapsedMs)) update(root, d)
+}
+export function disposeBossSpecialVisual(root) {
+  if (!root) return
+  const mats = new Set()
+  root.traverse((n) => {
+    if (n.isMesh) { n.geometry.dispose(); mats.add(n.material) }
+  })
+  for (const m of mats) m?.dispose?.()
+  root.userData.noteMat?.dispose()
+}

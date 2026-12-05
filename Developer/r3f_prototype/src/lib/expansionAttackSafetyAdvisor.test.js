@@ -14,7 +14,10 @@ it('does not indefinitely defer boss patterns at body-valid map corners',()=>{
   clearExpansionAttacks();const a={...args,x:sx*6,z:sz*17,playerX:sx*(7.5-.192),playerZ:sz*(19.2-.192)}
   const state=createExpansionAttackState(type,'corner');stepExpansionAttack(state,a)
   expect(state.snapshot,`${type} corner ${sx},${sz}`).toBeTruthy()
-  const ch=state.snapshot.escapeChannel;expect(ch).toBeTruthy();expect(ch.boundaryIngress).toBe(true)
+  const ch=state.snapshot.escapeChannel;expect(ch).toBeTruthy()
+  // 2026-12-05 B05 「끝나지 않는 훈화」(퍼지는 고리)는 정적 통로 대신 시뮬레이션 인증(bossSpecials.certifyWaveRingsEscape) — 경로 모양이 다르다.
+  if(ch.simulated){expect(ch.strategy).toBeTruthy();continue}
+  expect(ch.boundaryIngress).toBe(true)
   // Body-valid ingress, then full 1.2/.3-block centre-lane plus .192/.048-block body.
   for(let i=0;i<=100;i++){
    const t=i/100,x=ch.fromXZ[0]+t*(ch.toXZ[0]-ch.fromXZ[0]),z=ch.fromXZ[1]+t*(ch.toXZ[1]-ch.fromXZ[1])

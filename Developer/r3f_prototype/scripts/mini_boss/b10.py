@@ -79,9 +79,13 @@ def stamp(parent, img, scale=1.0, s=None):
     L.box_obj('stampInk', (s(.155), s(.022), s(.155)), (0, -s(.165), 0), color=0, parent=parent, outline=.004, slot='stampRed', img=img)
 
 
+# 2026-12-05 levelmini: 출석부 → 결재판(클립보드). S2 출석부와 겹치지 않게 'B10 결재판 휘두르기' 소품을 바꿨다.
+# 판(stampWood → woodBrown)·종이(shirtWhite → white)는 예전 표지·속지 자리, 은색 집게(micGrey → silver)·빨간 결재 도장 자국(stampRed → armRed).
 def ledger(parent, img, scale=1.0):
-    L.box_obj('ledgerCover', (.028 * scale, .17 * scale, .13 * scale), (0, -.05 * scale, 0), color=0, parent=parent, outline=.006, slot='ledgerBlue', img=img)
-    L.box_obj('ledgerPages', (.03 * scale, .155 * scale, .118 * scale), (.004, -.05 * scale, .004), color=0, parent=parent, outline=0, slot='shirtWhite', img=img)
+    L.box_obj('clipboardBoard', (.028 * scale, .17 * scale, .13 * scale), (0, -.05 * scale, 0), color=0, parent=parent, outline=.006, slot='stampWood', img=img)
+    L.box_obj('clipboardPaper', (.03 * scale, .155 * scale, .118 * scale), (.004, -.05 * scale, .004), color=0, parent=parent, outline=0, slot='shirtWhite', img=img)
+    L.box_obj('clipboardClip', (.045 * scale, .031 * scale, .052 * scale), (0, .0265 * scale, 0), color=0, parent=parent, outline=.004, slot='micGrey', img=img)
+    L.box_obj('clipboardStampMark', (.0105 * scale, .0248 * scale, .033 * scale), (.0213 * scale, -.0934 * scale, .0276 * scale), color=0, parent=parent, outline=0, slot='stampRed', img=img)
 
 
 def bell(parent, img):

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { EXPANSION_STAGES, EXPANSION_ENEMIES, EXPANSION_BOSSES, getExpansionStats } from './expansionContent.js'
 import { createExpansionAttackState, stepExpansionAttack, expansionAttackContains, expansionAttackSnapshots, clearExpansionAttacks } from './expansionAttackRuntime.js'
+import {eligibleBossPatterns} from './bossSpecials.js'
 import { createEnemyEntityPool, enemyTypeToCode } from './enemyEntityPool.js'
 import { createEnemySimulationRuntime, ENEMY_RUNTIME_HP, ENEMY_RUNTIME_SPEED } from './enemySimulation.js'
 import { getNextStageId, isStageUnlocked, getStageConfig, isStageVisible } from './stageConfig.js'
@@ -74,7 +75,9 @@ describe('expansion live gameplay', () => {
  it('executes both distinct patterns per boss with interior ring safe and edge hit',()=>{
   clearExpansionAttacks()
   for(const boss of Object.values(EXPANSION_BOSSES)) {
-   expect(boss.patterns).toHaveLength(2)
+   expect(boss.patterns.length).toBeGreaterThanOrEqual(2)
+   // 2026-12-05 S5~S7 보스 특수기: 패턴 선택은 HP 구간(hpRatioMin/Max)으로 거르고, 승합차 호출(gate bossVan)은 버스가 없는 이 테스트에서 건너뛴다.
+   const rotation=eligibleBossPatterns(boss.patterns,1).filter(p=>p.gate!=='bossVan')
    const s=createExpansionAttackState(boss.id,boss.id,1)
    // 2026-12-05 stage8 새싹 상점가는 맵 가운데 (0, 0)에 시계탑 콜라이더가 있다 — 그런 보스는 자기 보스 앵커에서 쏜다.
    const lay=EXPANSION_STAGES[boss.stageId]?.layout
@@ -82,13 +85,15 @@ describe('expansion live gameplay', () => {
    const [ox,,oz]=blocked?lay.bossAnchorUnits:[0,0,0]
    const args={deltaMs:2500,playing:true,alive:true,gameKey:1,x:ox,z:oz,playerX:ox,playerZ:oz+1,hpRatio:1}
    stepExpansionAttack(s,args)
-   expect(s.snapshot.patternId).toBe(boss.patterns[0].id)
+   expect(s.snapshot.patternId).toBe(rotation[0].id)
    stepExpansionAttack(s,{...args,deltaMs:10000})
    stepExpansionAttack(s,{...args,deltaMs:10000})
-   expect(s.snapshot.patternId).toBe(boss.patterns[1].id)
+   // 건너뛴 승합차 호출은 재시도 한 번(250ms)을 쓰고 다음 패턴으로 넘어간다.
+   if(!s.snapshot)stepExpansionAttack(s,{...args,deltaMs:300})
+   expect(s.snapshot.patternId).toBe(rotation[1%rotation.length].id)
    if(s.snapshot.shape==='annulus'){
     expect(expansionAttackContains(s.snapshot,ox,oz)).toBe(false)
-    expect(expansionAttackContains(s.snapshot,ox+boss.patterns[1].rangeUnits,oz)).toBe(true)
+    expect(expansionAttackContains(s.snapshot,ox+rotation[1%rotation.length].rangeUnits,oz)).toBe(true)
    }
    stepExpansionAttack(s,{...args,alive:false})
   }

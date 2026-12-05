@@ -55,8 +55,10 @@ describe('Stage 7 bus and B11 cues', () => {
 
   it('VillageBus plays the bus horn and pass-by instead of the borrowed placeholder cues', () => {
     const village = src('../components/VillageBus.jsx')
-    expect(village).toMatch(/ev\.warningStarted\) \{ try \{ emitSfx\(getStage7BusHornCue\(\)\)/)
-    expect(village).toMatch(/ev\.driveStarted\) \{ try \{ emitSfx\(getStage7BusPassCue\(bus\.durationMs\)\)/)
+    // 2026-12-05: 보스 승합차는 예고 소리를 보스 손종(b11BusCall, 런타임)이 내므로 버스 경적은 도로 버스 예고에만, 출발 때 승합차 경적 b11VanHorn.
+    expect(village).toMatch(/ev\.warningStarted && !bossVan\) \{ try \{ emitSfx\(getStage7BusHornCue\(\)\)/)
+    expect(village).toMatch(/try \{ emitSfx\(getStage7BusPassCue\(bus\.durationMs\)\)/)
+    expect(village).toMatch(/id: 'b11VanHorn'/)
     expect(village).not.toMatch(/'stage5CallStart'|'slteraEngine'/)
     expect(getStage7BusHornCue().id).toBe(STAGE7_BUS_HORN_SFX)
     expect(getStage7BusPassCue(3000).id).toBe(STAGE7_BUS_PASS_SFX)

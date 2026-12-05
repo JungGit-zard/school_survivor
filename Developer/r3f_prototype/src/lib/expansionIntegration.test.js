@@ -103,7 +103,8 @@ describe('expansion real integrations',()=>{
  it('waits for attack completion before one HP50 transition, preserves windup duration',()=>{
   const s=createExpansionAttackState('B05','transition',1);stepExpansionAttack(s,args());const first=s.snapshot
   stepExpansionAttack(s,{...args(100),hpRatio:.4});expect(s.snapshot).toBe(first);expect(s.enrageRemainingMs).toBe(0)
-  stepExpansionAttack(s,{...args(4000),hpRatio:.4});stepExpansionAttack(s,{...args(1),hpRatio:.4});expect(s.enrageRemainingMs).toBeGreaterThan(0)
+  // 2026-12-05: 첫 패턴 '끝나지 않는 훈화'는 화살표 1.2초 + 고리 3.8초 + 회복 1.0초 = 6.0초 동안 이어진다(예전 훈화 고리 2.95초).
+  stepExpansionAttack(s,{...args(6000),hpRatio:.4});stepExpansionAttack(s,{...args(1),hpRatio:.4});expect(s.enrageRemainingMs).toBeGreaterThan(0)
   stepExpansionAttack(s,{...args(1500),hpRatio:.4});expect(s.enraged).toBe(true)
   stepExpansionAttack(s,{...args(6000),hpRatio:.4});expect(s.snapshot.windupMs).toBe(EXPANSION_BOSSES.B05.patterns[s.snapshot.patternId==='b05_p1'?0:1].windupMs)
  })

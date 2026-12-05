@@ -45,16 +45,17 @@ describe('B10 교감 좀비 데이터(스펙 Part B §6)', () => {
     expect(effective / 2592).toBeCloseTo(1.25, 2)
   })
 
-  it('패턴은 결재 도장(disk, 플레이어 스냅샷) → 출석부 휘두르기(120° sector, 보스 스냅샷) 2종 교대', () => {
+  // 2026-12-05 보스 특수기 업그레이드: 결재 도장(disk 1.6u, 1.3초, 18) → 결재 라인(도장 4개), 출석부 → 결재판 휘두르기(20 → 지금 HP 20%).
+  it('패턴은 결재 라인(도장 4개, 보스 스냅샷) → 결재판 휘두르기(120° sector, 보스 스냅샷) 2종 교대', () => {
     const [p1, p2] = AUTHORED_ATTACK_BOSSES.B10.patterns
     expect(AUTHORED_ATTACK_BOSSES.B10.patterns).toHaveLength(2)
-    expect(p1).toMatchObject({ id: 'b10_p1', shape: 'disk', origin: 'player_snapshot', rangeUnits: 1.6, windupMs: 1300, activeMs: 300,
-      recoveryMs: 900, cooldownMs: 5000, phase2CooldownMs: 4000, damage: 18, maxHitsPerTarget: 1 })
-    expect(p2).toMatchObject({ id: 'b10_p2', shape: 'sector', angleDeg: 120, origin: 'boss_snapshot', rangeUnits: 3.2, windupMs: 1000,
-      activeMs: 250, recoveryMs: 900, cooldownMs: 5000, phase2CooldownMs: 4000, damage: 20, maxHitsPerTarget: 1 })
-    // 회피 여유: 도장 반지름+플레이어 반폭 1.79u를 1.3s에 = 1.38u/s < 플레이어 3.0u/s.
-    expect((1.6 + 0.192) / (p1.windupMs / 1000)).toBeLessThan(3.0)
-    // 출석부 최악(정면 0.7u)에서 3.4u까지 2.7u를 1.0s에 = 2.7u/s < 3.0u/s.
+    expect(p1).toMatchObject({ id: 'b10_p1', nameKo: '결재 라인', special: 'stamp_line', shape: 'disks', origin: 'boss_snapshot', stampCount: 4, stampRadiusUnits: 1,
+      stampSpacingUnits: 1.8, firstStrikeMs: 1000, stampIntervalMs: 250, inkMarkMs: 2000, cooldownMs: 5000, phase2CooldownMs: 4000, damageRatio: 0.15, standAfterMs: 1000 })
+    expect(p2).toMatchObject({ id: 'b10_p2', nameKo: '결재판 휘두르기', shape: 'sector', angleDeg: 120, origin: 'boss_snapshot', rangeUnits: 3.2, windupMs: 1000,
+      activeMs: 250, recoveryMs: 1000, cooldownMs: 5000, phase2CooldownMs: 4000, damageRatio: 0.2, maxHitsPerTarget: 1 })
+    // 회피 여유: 도장 줄 옆으로 반지름+플레이어 반폭 1.19u를 1.0s에 = 1.19u/s < 플레이어 3.0u/s.
+    expect((p1.stampRadiusUnits + 0.192) / (p1.firstStrikeMs / 1000)).toBeLessThan(3.0)
+    // 결재판 최악(정면 0.7u)에서 3.4u까지 2.7u를 1.0s에 = 2.7u/s < 3.0u/s.
     expect((3.4 - 0.7) / (p2.windupMs / 1000)).toBeLessThan(3.0)
   })
 

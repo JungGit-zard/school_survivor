@@ -1,7 +1,7 @@
 // Stage 7 「학교 앞 마을」 신규 마을 좀비 E107~E112(typeCode 115~120) + 보스 B11(121) — 2026-11-29 levelmini.
 // 못박는 것: 번호는 끝에만 붙고 기존 번호는 그대로 · 스탯·절대 HP · RDZ 스7 36(다른 스테이지 그대로) · 치프 1회 · 리어카 3마리 상한 ·
 // 킥보드 1.0초 예고·6u(도로 8u)·1회 1타 · 떡볶이 웅덩이(r 1.2u · 1.2초 · 3초 · −30%) · 편의점 알바 대기 → 덤빔 → 추격 ·
-// 전단지 오라 +15%(치프 제외, 겹침 없음) · 가게 문 앞 배치 · 웨이브 급 판정 · B11 격노 두 방향 부채꼴.
+// 전단지 오라 +15%(치프 제외, 겹침 없음) · 가게 문 앞 배치 · 웨이브 급 판정 · B11 패턴 페이즈(2026-12-05 보스 특수기: 전단지는 1페이즈만).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ENEMY_TYPE_CODES, ENEMY_TYPE_NAMES, EnemyEntityPool, enemyTypeFromCode, enemyTypeToCode } from './enemyEntityPool.js'
 import { ENEMY_RUNTIME_HP, ENEMY_SIZE_MULTIPLIER, ENEMY_SPAWN_REVEAL_MS, createEnemySimulationRuntime } from './enemySimulation.js'
@@ -99,11 +99,15 @@ describe('마을 좀비 번호·스탯(데이터)', () => {
     expect(ELITE_BONUS.E110).toEqual({ textbook: 1 })
   })
 
-  it('B11 학원 원장: 기획 §5 수치 · 전단지 폭풍 60° r 6u · 소환 RDZ×6 · 격노 30%', () => {
+  // 2026-12-05 보스 특수기 업그레이드: 같은 전단지 두 행(p1·p2, 격노 거울 부채꼴) → 전단지(1페이즈, 지금 HP 10%) · 레벨테스트 시험지(2페이즈) ·
+  // 학원 차량 호출(b11_van, 예전 버스 자체 타이머를 보스 패턴으로 옮김). 새 기술 수치는 bossSpecials.test.js가 본다.
+  it('B11 학원 원장: 기획 §5 수치 · 전단지 폭풍 60° r 6u(1페이즈) · 시험지 · 차량 호출 · 소환 RDZ×6 · 격노 30%', () => {
     const b = EXPANSION_BOSSES.B11
     expect(b).toMatchObject({ stageId: 'stage7', hp: 4860, speedUnitsPerSec: 0.5, contactDamage: 22, scale: 2.2, enrageHpRatio: 0.3, textbooks: 4, textbookXp: 50, gold: 11 })
-    expect(b.patterns).toHaveLength(2)
-    for (const p of b.patterns) expect(p).toMatchObject({ shape: 'sector', angleDeg: 60, rangeUnits: 6, damage: 10, windupMs: 1000, cooldownMs: 7000, phase2CooldownMs: 6000, phase2MirrorSector: true })
+    expect(b.patterns.map((p) => p.id)).toEqual(['b11_p1', 'b11_p2', 'b11_van'])
+    expect(b.patterns[0]).toMatchObject({ shape: 'sector', angleDeg: 60, rangeUnits: 6, damage: 10, damageRatio: 0.1, windupMs: 1000, cooldownMs: 7000, phase2CooldownMs: 6000, hpRatioMin: 0.6 })
+    expect(b.patterns[1]).toMatchObject({ special: 'test_grid', hpRatioMax: 0.6 })
+    expect(b.patterns[2]).toMatchObject({ special: 'van_lane', gate: 'bossVan' })
     expect(b.summon).toMatchObject({ type: 'RDZ', count: 6, warningMs: 1000, intervalMs: 30000, phase2IntervalMs: 25000, summonOnEnrage: true })
     expect(ELITE_BONUS.B11).toEqual({ textbook: 4, textbookXp: 50, gold: 11 })
     expect(stageHpOverride('B11', 'stage7')).toBeUndefined()
@@ -357,26 +361,25 @@ describe('E111 전단지 알바(지원 오라)', () => {
   })
 })
 
-describe('B11 학원 원장 — 격노 두 방향 전단지 폭풍', () => {
-  const args = (deltaMs, hpRatio = 1) => ({ deltaMs, playing: true, alive: true, gameKey: 1, x: 0, z: 0, playerX: 0, playerZ: 2, hpRatio })
-  it('평시 부채꼴 1개, 격노(HP 30% 이하) 뒤에는 반대쪽(180°) 부채꼴이 같이 나온다', () => {
+describe('B11 학원 원장 — 페이즈별 패턴(2026-12-05)', () => {
+  const args = (deltaMs, hpRatio = 1) => ({ deltaMs, playing: true, alive: true, gameKey: 1, x: 0, z: 0, playerX: 0, playerZ: 2, hpRatio, obstacles: [] })
+  it('1페이즈 전단지는 부채꼴 1개(거울 없음), HP 60% 이하에서는 같은 자리에 시험지가 나오고 격노(30% 이하)에도 두 방향 전단지는 없다', () => {
     const s = createExpansionAttackState('B11', 'b11-test', 1)
     stepExpansionAttack(s, args(2500))
     expect(s.snapshot?.patternId).toBe('b11_p1')
     expect(expansionAttackSnapshots.size).toBe(1)
     stepExpansionAttack(s, args(10000))
     expect(expansionAttackSnapshots.size).toBe(0)
+    // 다음 차례는 차량 호출 — 이 테스트엔 버스가 없어 건너뛰고(다음 패턴), HP 50%라 시험지가 나온다.
+    stepExpansionAttack(s, args(0, 0.5))
+    stepExpansionAttack(s, args(300, 0.5))
+    expect(s.snapshot?.patternId).toBe('b11_p2')
+    stepExpansionAttack(s, args(10000, 0.5))
     stepExpansionAttack(s, args(0, 0.2)) // 격노 전환 시작
     stepExpansionAttack(s, args(1500, 0.2))
-    stepExpansionAttack(s, args(8000, 0.2))
-    expect(s.snapshot).toBeTruthy()
-    expect(expansionAttackSnapshots.size).toBe(2)
-    const mirror = expansionAttackSnapshots.get('b11-test:mirror')
-    expect(mirror.directionXZ[0]).toBeCloseTo(-s.snapshot.directionXZ[0], 6)
-    expect(mirror.directionXZ[1]).toBeCloseTo(-s.snapshot.directionXZ[1], 6)
-    expect(mirror.angleDeg).toBe(60)
-    // 거울 부채꼴은 주 공격과 함께 끝난다.
-    stepExpansionAttack(s, args(10000, 0.2))
-    expect(expansionAttackSnapshots.size).toBe(0)
+    for (let i = 0; i < 40 && !s.snapshot; i += 1) stepExpansionAttack(s, args(300, 0.2))
+    expect(s.snapshot?.patternId).toBe('b11_p2')
+    expect(s.snapshot.gridXCells).toHaveLength(5)
+    expect(expansionAttackSnapshots.get('b11-test:mirror')).toBeUndefined()
   })
 })

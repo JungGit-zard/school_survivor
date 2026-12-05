@@ -82,6 +82,13 @@ export function expansionAuthoredPolygons(s){
  case 'cross':{const a=(s.angleDeg??0)*Math.PI/180;line(a,0,0,true);line(a+Math.PI/2,0,0,true);break}
  case 'three_lines':s.anglesDeg.forEach(a=>line((s.yaw??0)+a*Math.PI/180));break
  case 'grid':s.lineOffsetsUnits.forEach(o=>{line(0,o,0,true);line(Math.PI/2,0,o,true)});break
+ // 2026-12-05 S5~S7 보스 특수기(lib/bossSpecials.js). 조각마다 sourceIndex = 하위 타격 번호(도장 k·십자 k) — 판정과 그림이 같은 조각을 쓴다.
+ case 'disks':s.diskOffsetsUnits.forEach(([ox,oz],k)=>{const from=out.length;circle(ox,oz);for(let i=from;i<out.length;i++)out[i].sourceIndex=k});break
+ case 'crosses':s.crossAnglesDeg.forEach((deg,k)=>{const from=out.length,a=deg*Math.PI/180;line(a,0,0,true);line(a+Math.PI/2,0,0,true);for(let i=from;i<out.length;i++)out[i].sourceIndex=k});break
+ case 'cells':{const h=(s.gridCellUnits??1.6)/2;s.cellOffsetsUnits.forEach(([ox,oz],k)=>{const p=ccw([[x+ox-h,z+oz-h],[x+ox+h,z+oz-h],[x+ox+h,z+oz+h],[x+ox-h,z+oz+h]]);p.sourceIndex=k;out.push(p)});break}
+ case 'lane':line(s.yaw??0,0,0,true);break
+ // 움직이는 고리의 안전 발자국 = 최대 반지름 원판(다른 공격의 탈출 인증이 이 안으로 길을 내지 않게). 실제 판정은 bossSpecials.waveRingContains.
+ case 'wave_rings':circle();break
  }
  return out
 }
@@ -120,7 +127,7 @@ export function buildExpansionSafetyGeometry(s,ctx){
  const cache=new Map()
  authored.forEach((poly,index)=>{
   const clipped=clip(poly,bounds);if(!clipped.length)return
-  const sourceIndex=s.shape==='three_disks'?index:0
+  const sourceIndex=poly.sourceIndex??(s.shape==='three_disks'?index:0)
   if(!ctx.obstacles.length){clipped.sourceIndex=sourceIndex;pieces.push(clipped);return}
   const origin=origins?.[index]??s.originXZ,key=origin.join(',')
   let visible=cache.get(key);if(!visible){visible=visibility(origin,ctx);cache.set(key,visible)}

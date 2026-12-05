@@ -23,6 +23,7 @@ import { STAGE5_CALL_STAGE_ID, addStage5CallLanePulse, clearStage5CallLanePulseB
 import { getStage5CallLaneState, publishStage5CallLaneState, resetStage5CallLaneState } from '../lib/stage5CallLaneRuntime.js'
 import { drainBossSummonInto, resetBossSummonQueue } from '../lib/bossSummonQueue.js'
 import { b10SummonRingPositions } from '../lib/stage5ViceBoss.js'
+import { setExpansionPlayerHpReader } from '../lib/bossSpecials.js'
 import { STAGE6_SFX } from '../lib/stage6AssemblySpeech.js'
 import { isRangedPropBlockStage } from '../lib/stageRangedBlockers.js'
 import { subscribeShopTextbookDrops } from '../lib/stageShops.js'
@@ -78,6 +79,9 @@ import { KNOCK_FLIGHT_DEATH_STYLE, knockFlightDeathPool, spawnKnockFlightDeath }
 import { BOSS_TELEGRAPH_LEAD_SEC, LOW_DENSITY_ENEMY_THRESHOLD, advanceSpawnCatchUp, createSpawnCatchUpState, publishSpawnCatchUpOffsetSec, resetSpawnCatchUpState } from '../lib/spawnCatchUp.js'
 import { LOW_DENSITY_REINFORCEMENT_ENTRIES, advanceLowDensityReinforcement, createLowDensityReinforcementState, finishLowDensityReinforcement, resetLowDensityReinforcementState } from '../lib/lowDensityReinforcement.js'
 import { createDominanceSwarmSpawnPlan, createDominanceSwarmState, evaluateDominanceSwarm, recordDominanceSwarmSpawn, recordEmptyField, recordEnemyKill, recordPlayerDamage, resetDominanceSwarmState } from '../lib/dominanceSwarmRespawn.js'
+
+// S5~S7 보스 특수기 피해 = 지금 HP의 %(lib/bossSpecials.js). 확장 공격 런타임은 스토어를 import하지 못해(순환) 여기서 HP 읽기를 등록한다.
+setExpansionPlayerHpReader(() => useGameStore.getState().player?.hp)
 
 // 황금 코인 시계 드랍: 4분에 약 10개 → 20–28s 무작위 간격 (5분 기준 ×0.8)
 const GOLD_INTERVAL_MIN_MS = 20_000

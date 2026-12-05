@@ -21,41 +21,34 @@ const B05 = EXPANSION_BOSSES.B05
 const bossArgs = { x: 0, z: -11, playerX: 0, playerZ: -6, playing: true, alive: true, gameKey: 0, hpRatio: 1, deltaMs: 0 }
 
 describe('B05 교장 데이터', () => {
-  it('typeCode 32 유지, HP 4,050, 패턴 훈화 고리(annulus) → 교가 제창(cross)', () => {
+  // 2026-12-05 보스 특수기 업그레이드: 훈화 고리(annulus, 9) → 끝나지 않는 훈화(퍼지는 고리 3개, 14%),
+  // 교가 제창(cross 1회, 9) → 교가 제창 3절(십자 3번, 12%). 새 패턴 수치는 bossSpecials.test.js가 본다.
+  it('typeCode 32 유지, HP 4,050, 패턴 끝나지 않는 훈화(wave_rings) → 교가 제창 3절(cross 3번)', () => {
     expect(B05).toMatchObject({ typeCode: 32, nameKo: '교장 선생님 좀비', hp: 4050, contactDamage: 22, scale: 2.2, textbooks: 4, textbookXp: 45, gold: 10 })
-    expect(B05.patterns.map((p) => [p.id, p.nameKo, p.shape])).toEqual([['b05_p1', '훈화 고리', 'annulus'], ['b05_p2', '교가 제창', 'cross']])
+    expect(B05.patterns.map((p) => [p.id, p.nameKo, p.special])).toEqual([['b05_p1', '끝나지 않는 훈화', 'wave_rings'], ['b05_p2', '교가 제창 3절', 'cross_seq']])
     expect(B05.patterns.some((p) => p.nameKo.includes('애국가'))).toBe(false)
   })
 })
 
+// R1~R3은 이제 훈화 말씀 해저드(H06)와 런타임 규칙 자체를 본다(보스 B05는 2026-12-05부터 퍼지는 고리를 쓴다).
 describe('R1 플레이어 거리 반지름', () => {
-  it('보스에서 5u 떨어진 플레이어 → b05_p1 외반경 5.6u, 범위는 2~40u로 자른다', () => {
-    const state = createExpansionAttackState('B05', 'b05', 0)
-    stepExpansionAttack(state, { ...bossArgs, deltaMs: 2500 })
-    expect(state.snapshot).toMatchObject({ patternId: 'b05_p1', shape: 'annulus' })
-    expect(state.snapshot.rangeUnits).toBeCloseTo(5.6, 9)
-    const p = B05.patterns[0]
+  it('해저드 H06 고리: 외반경 = 원점–플레이어 거리 + 0.6u, 범위는 2~40u로 자른다', () => {
+    const p = H06.pattern
+    expect(snapshotRangeUnits(p, [0, 0], 0, 5)).toBeCloseTo(5.6, 9)
     expect(snapshotRangeUnits(p, [0, 0], 0, 0.5)).toBe(2)
     expect(snapshotRangeUnits(p, [0, 0], 0, 100)).toBe(40)
     expect(snapshotRangeUnits(B05.patterns[1], [0, 0], 0, 3)).toBe(7)
   })
 })
 
-describe('R2·R3 격노 2중 고리', () => {
-  it('격노 후 훈화 고리는 extraRingOffsetsUnits [2.4]를 싣고, 폴리곤 수가 1중의 2배', () => {
-    const calm = createExpansionAttackState('B05', 'calm', 0)
-    stepExpansionAttack(calm, { ...bossArgs, deltaMs: 2500 })
-    expect(calm.snapshot.extraRingOffsetsUnits).toBeUndefined()
-    const single = expansionAuthoredPolygons(calm.snapshot).length
-    clearExpansionAttacks()
-    const angry = createExpansionAttackState('B05', 'angry', 0)
-    angry.enraged = true
-    stepExpansionAttack(angry, { ...bossArgs, deltaMs: 2500, hpRatio: 0.4 })
-    expect(angry.snapshot.extraRingOffsetsUnits).toEqual([2.4])
-    expect(expansionAuthoredPolygons(angry.snapshot)).toHaveLength(single * 2)
-    // 바깥 고리 띠(외반경 5.6+2.4 = 8.0, 내반경 6.8) 위는 피해, 두 고리 사이(6.0)는 안전.
-    expect(expansionAttackContains(angry.snapshot, 0, -11 + 7.4)).toBe(true)
-    expect(expansionAttackContains(angry.snapshot, 0, -11 + 6.2)).toBe(false)
+describe('R2·R3 2중 고리 기하', () => {
+  it('extraRingOffsetsUnits [2.4]를 실은 고리는 폴리곤 수가 1중의 2배, 두 고리 사이는 안전', () => {
+    const ring = { shape: 'annulus', originXZ: [0, -11], rangeUnits: 5.6, widthUnits: 1.2 }
+    const single = expansionAuthoredPolygons(ring).length
+    const double = { ...ring, extraRingOffsetsUnits: [2.4] }
+    expect(expansionAuthoredPolygons(double)).toHaveLength(single * 2)
+    expect(expansionAttackContains(double, 0, -11 + 7.4)).toBe(true)
+    expect(expansionAttackContains(double, 0, -11 + 6.2)).toBe(false)
   })
 })
 

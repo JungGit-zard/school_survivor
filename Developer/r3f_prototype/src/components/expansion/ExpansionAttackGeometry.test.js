@@ -10,7 +10,9 @@ const args={x:1.31,z:-2.17,playerX:2.1,playerZ:-1.1,alive:true,playing:true,delt
 function snapshot(type,index=0){clearExpansionAttacks();const state=createExpansionAttackState(type,`${type}:${index}`);state.patternIndex=index;state.nextMs=0;stepExpansionAttack(state,{...args,playerX:args.x+.05,playerZ:args.z+.07});return state.snapshot}
 afterEach(clearExpansionAttacks)
 describe('authoritative snapshot damage / rendered triangle coverage',()=>{
- const cases=Object.values(EXPANSION_BOSSES).flatMap(b=>b.patterns.map((p,i)=>[b.id,i,p.id]))
+ // 2026-12-05 S5~S7 보스 특수기(p.special: 도장 4개·퍼지는 고리·십자 3절·시험지·승합차 길)는 여러 조각/움직이는 그림이라
+ // 전용 그림 테스트(BossSpecialTelegraphs.test.js)가 같은 대조(그림 = 판정 조각)를 한다. 여기서는 단일 채움 패턴만 본다.
+ const cases=Object.values(EXPANSION_BOSSES).flatMap(b=>b.patterns.map((p,i)=>[b.id,i,p.id,p])).filter(c=>!c[3].special)
  for(const [type,index,id]of cases)it(`${id}: nonempty warning/active fill matches actual damage shape`,()=>{
    const s=snapshot(type,index);expect(s).toBeTruthy();expect(EXPANSION_PATTERN_SHAPES[id]).toBe(s.shape)
    verifyCoverage(s)

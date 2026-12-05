@@ -14,7 +14,7 @@ const base = { x: 0, z: 0, playerX: 1.5, playerZ: 0.5, playing: true, alive: tru
 describe('B10 stamp impact signal on the real attack runtime', () => {
   afterEach(() => clearExpansionAttacks())
 
-  it('fires on the active (damage) frame, never during the windup telegraph, and once per stamp', () => {
+  it('fires on the active (damage) frame, never during the windup telegraph, and once per attack', () => {
     const state = createExpansionAttackState('B10', 'b10', 0)
     const tracker = createB10StampImpactTracker()
     const events = []
@@ -25,17 +25,19 @@ describe('B10 stamp impact signal on the real attack runtime', () => {
       return { damage: out.damage, fired, phase: state.snapshot?.phase ?? null }
     }
 
-    // 첫 공격 대기 2.5s → b10_p1 windup 생성. windup 1,300ms 동안 16ms 프레임으로 돌려도 한 번도 안 뜬다.
+    // 2026-12-05 결재 라인: 첫 도장까지 1,000ms(예전 결재 도장 1,300ms), 첫 도장 피해 = 지금 HP 15%(이 인자엔 HP가 없어 고정 폴백 15).
+    // 화면 도장 자국은 첫 도장(active 진입) 1회 — 2~4번째 도장은 바닥 잉크·효과음만 낸다.
+    // 첫 공격 대기 2.5s → b10_p1 windup 생성. windup 1,000ms 동안 16ms 프레임으로 돌려도 한 번도 안 뜬다.
     expect(frame(2500)).toMatchObject({ fired: false, phase: 'windup' })
     expect(state.snapshot.patternId).toBe('b10_p1')
-    for (let ms = 0; ms + 16 < 1300; ms += 16) {
+    for (let ms = 0; ms + 16 < 1000; ms += 16) {
       expect(frame(16)).toMatchObject({ fired: false, damage: 0, phase: 'windup' })
     }
     expect(events).toHaveLength(0)
 
-    // active로 넘어가는 프레임 = 피해 18이 들어가는 프레임 = 도장 자국 1회.
+    // active로 넘어가는 프레임 = 첫 도장 피해 15가 들어가는 프레임 = 도장 자국 1회.
     const impact = frame(32)
-    expect(impact).toEqual({ damage: 18, fired: true, phase: 'active' })
+    expect(impact).toEqual({ damage: 15, fired: true, phase: 'active' })
     expect(events).toHaveLength(1)
     expect(events[0].gameKey).toBe(0)
 
@@ -49,7 +51,7 @@ describe('B10 stamp impact signal on the real attack runtime', () => {
     const state = createExpansionAttackState('B10', 'b10-dodge', 0)
     const tracker = createB10StampImpactTracker()
     stepExpansionAttack(state, { ...base, deltaMs: 2500 })
-    const out = stepExpansionAttack(state, { ...base, deltaMs: 1300, playerX: 1.5 + 1.9 })
+    const out = stepExpansionAttack(state, { ...base, deltaMs: 1000, playerX: 1.5 + 1.9 })
     expect(out.damage).toBe(0)
     expect(stepB10StampImpact(tracker, state.snapshot, 0)).toBe(true)
   })

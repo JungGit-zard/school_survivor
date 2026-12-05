@@ -278,6 +278,8 @@ function stepVirtualBoss(context, spawnDrain, stats, args) {
   a.playerX = playerPos.x
   a.playerZ = playerPos.z
   a.hpRatio = ratio
+  // S5~S7 보스 특수기 피해 = 지금 HP의 %(lib/bossSpecials.js) — Enemies.jsx 등록 읽기와 같은 값.
+  a.playerHp = useGameStore.getState().player.hp
   if (isAuthoredAttackBoss(boss.type)) { a.stageId = context.stageId; a.halfX = context.halfX; a.halfZ = context.halfZ } else { a.stageId = undefined; a.halfX = undefined; a.halfZ = undefined }
   const before = boss.attack.snapshot
   const attack = stepExpansionAttack(boss.attack, a)

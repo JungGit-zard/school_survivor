@@ -1165,6 +1165,7 @@ export function runStageRuntimeProbe({
     a.playerX = playerPos.x
     a.playerZ = playerPos.z
     a.hpRatio = special.hp / special.maxHp
+    a.playerHp = hp // S5~S7 보스 특수기 피해 = 지금 HP의 %(lib/bossSpecials.js)
     if (authoredB10) { a.stageId = stageId; a.halfX = bounds.halfX; a.halfZ = bounds.halfZ } else { a.stageId = undefined; a.halfX = undefined; a.halfZ = undefined }
     const snapshotBefore = state.snapshot
     const attack = stepExpansionAttack(state, a)

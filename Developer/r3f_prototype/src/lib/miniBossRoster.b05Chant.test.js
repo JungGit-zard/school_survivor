@@ -8,8 +8,10 @@ const chant = EXPANSION_BOSSES.B05.patterns.find((p) => p.id === B05_CHANT_STRIK
 const W = chant.windupMs
 
 describe('B05 chant strike body-motion curve', () => {
-  it('reads the real b05_p2 timing, which stays as authored (visual-only change)', () => {
-    expect(chant).toMatchObject({ windupMs: 1400, activeMs: 350, recoveryMs: 1000, cooldownMs: 9000, rangeUnits: 7, widthUnits: 0.8, damage: 9, shape: 'cross' })
+  // 2026-12-05 보스 특수기 업그레이드(교가 제창 3절): 절마다 예고 1.4초·active 0.35초는 그대로, 쿨다운 9,000 → 7,000ms, 피해 9 → 지금 HP 12%(폴백 12).
+  // 몸짓 곡선은 첫 절 타격(elapsedMs === windupMs)에 맞춘다.
+  it('reads the real b05_p2 timing (verse windup 1.4s stays; cooldown/damage from the 2026-12-05 upgrade)', () => {
+    expect(chant).toMatchObject({ windupMs: 1400, activeMs: 350, recoveryMs: 1000, cooldownMs: 7000, rangeUnits: 7, widthUnits: 0.8, damage: 12, damageRatio: 0.12, shape: 'cross', special: 'cross_seq' })
   })
 
   it('strike peaks exactly at the impact time (elapsedMs === windupMs) and nowhere else', () => {

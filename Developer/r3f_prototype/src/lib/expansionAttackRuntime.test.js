@@ -13,33 +13,44 @@ const step = (state, extra) => stepExpansionAttack(state, { ...base, ...extra })
 afterEach(() => clearExpansionAttacks())
 
 describe('B10 authored-attack boss on the expansion runtime', () => {
-  it('첫 공격은 2.5초 뒤 결재 도장(disk, 플레이어 스냅샷 1.6u), 다음은 출석부 휘두르기(120° sector, 보스 스냅샷 3.2u)', () => {
+  // 2026-12-05 보스 특수기 업그레이드: 결재 도장(disk 1.6u, 18) → 결재 라인(도장 4개 r 1.0u, 1.8u 간격, 15%·HP 모르면 고정 15),
+  // 출석부 휘두르기 → 결재판 휘두르기(같은 120° 부채꼴, 20 → 지금 HP 20%). 이 파일의 인자는 playerHp가 없어 고정 폴백 값으로 본다.
+  it('첫 공격은 2.5초 뒤 결재 라인(도장 4개, 보스 스냅샷), 다음은 결재판 휘두르기(120° sector, 보스 스냅샷 3.2u)', () => {
     const state = createExpansionAttackState('B10', 'b10', 0)
     step(state, { deltaMs: 2400 })
     expect(state.snapshot).toBeNull()
     step(state, { deltaMs: 100 })
-    expect(state.snapshot).toMatchObject({ patternId: 'b10_p1', shape: 'disk', origin: 'player_snapshot', rangeUnits: 1.6, damage: 18, phase: 'windup' })
-    expect(state.snapshot.originXZ).toEqual([1.5, 0.5])
+    expect(state.snapshot).toMatchObject({ patternId: 'b10_p1', special: 'stamp_line', shape: 'disks', rangeUnits: 1, damage: 15, damageRatio: 0.15, phase: 'windup' })
+    expect(state.snapshot.originXZ).toEqual([0, 0])
+    // 플레이어 거리 1.58u < 간격 1.8u → 첫 도장은 보스에서 1.8u(플레이어 방향).
+    const d = Math.hypot(1.5, 0.5)
+    expect(state.snapshot.diskOffsetsUnits[0][0]).toBeCloseTo((1.5 / d) * 1.8, 9)
     expect(expansionAttackSnapshots.get('b10')).toBe(state.snapshot)
 
-    // windup 1,300ms → active: 원 안의 플레이어가 18 피해를 1회 받는다.
-    expect(step(state, { deltaMs: 1300 }).damage).toBe(18)
-    expect(step(state, { deltaMs: 100 }).damage).toBe(0)
-    // active 300 + recovery 900 끝나면 스냅샷 해제.
-    step(state, { deltaMs: 1200 })
+    // 첫 도장 1,000ms: 도장 밑의 플레이어가 15(폴백)를 1회 받는다. 2~4번째 도장은 플레이어에 닿지 않는다.
+    expect(step(state, { deltaMs: 1000 }).damage).toBe(15)
+    let later = 0
+    for (let i = 0; i < 60; i += 1) later += step(state, { deltaMs: 1000 / 60 }).damage
+    expect(later).toBe(0)
+    // 도장 870ms + 잉크 recovery 2,000ms가 끝나면 스냅샷 해제(합 3,870ms).
+    step(state, { deltaMs: 3870 - 2000 })
     expect(state.snapshot).toBeNull()
 
     // P1 쿨다운 5,000ms(생성 시점부터) 뒤 두 번째 패턴.
-    step(state, { deltaMs: 2500 })
-    expect(state.snapshot).toMatchObject({ patternId: 'b10_p2', shape: 'sector', angleDeg: 120, origin: 'boss_snapshot', rangeUnits: 3.2, damage: 20 })
+    step(state, { deltaMs: 1130 })
+    expect(state.snapshot).toMatchObject({ patternId: 'b10_p2', nameKo: '결재판 휘두르기', shape: 'sector', angleDeg: 120, origin: 'boss_snapshot', rangeUnits: 3.2, damage: 20, damageRatio: 0.2 })
     expect(state.snapshot.originXZ).toEqual([0, 0])
   })
 
-  it('도장 원 밖으로 한 걸음 나가면 맞지 않는다(1.6 + 몸 0.192u 밖)', () => {
+  it('도장 줄에서 옆으로 한 걸음(1.0 + 몸 0.192u 밖) 비키면 맞지 않는다', () => {
     const state = createExpansionAttackState('B10', 'b10', 0)
     step(state, { deltaMs: 2500 })
     expect(state.snapshot?.patternId).toBe('b10_p1')
-    expect(step(state, { deltaMs: 1300, playerX: 1.5 + 1.9, playerZ: 0.5 }).damage).toBe(0)
+    const d = Math.hypot(1.5, 0.5)
+    const side = { playerX: 1.5 - (0.5 / d) * 1.3, playerZ: 0.5 + (1.5 / d) * 1.3 }
+    let total = 0
+    for (let i = 0; i < 150; i += 1) total += step(state, { deltaMs: 1000 / 60, ...side }).damage
+    expect(total).toBe(0)
     expect(expansionAttackContains(state.snapshot, 1.5, 0.5)).toBe(true)
   })
 

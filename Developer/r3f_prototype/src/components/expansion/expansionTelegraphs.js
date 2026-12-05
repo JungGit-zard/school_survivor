@@ -1,7 +1,9 @@
 import * as THREE from 'three'
+import { createBossSpecialVisual, disposeBossSpecialVisual, isBossSpecialTelegraph, updateBossSpecialVisual } from './bossSpecialTelegraphs.js'
 import { TELEGRAPH_FEATHER, TELEGRAPH_PALETTE, addOpaqueVertexAlpha, buildTelegraphFeatherGeometry, circleLoop, rectLoop, telegraphBoundaryEdges, telegraphOpacity } from '../../lib/telegraphStyle.js'
 const tau=Math.PI*2
-export const EXPANSION_PATTERN_SHAPES=Object.freeze({b05_p1:'annulus',b05_p2:'cross',b06_p1:'disk',b06_p2:'three_disks',b07_p1:'three_lines',b07_p2:'annulus',b08_p1:'cross',b08_p2:'sector',b09_p1:'grid',b09_p2:'annulus',b10_p1:'disk',b10_p2:'sector',b11_p1:'sector',b11_p2:'sector',b12_p1:'sector',b12_p2:'sector'})
+// 2026-12-05 S5~S7 보스 특수기: b05_p1 퍼지는 고리 · b05_p2 십자 3절 · b10_p1 도장 4개 · b11_p2 시험지 칸 · b11_van 가로 길(그림은 VillageBus).
+export const EXPANSION_PATTERN_SHAPES=Object.freeze({b05_p1:'wave_rings',b05_p2:'cross',b06_p1:'disk',b06_p2:'three_disks',b07_p1:'three_lines',b07_p2:'annulus',b08_p1:'cross',b08_p2:'sector',b09_p1:'grid',b09_p2:'annulus',b10_p1:'disks',b10_p2:'sector',b11_p1:'sector',b11_p2:'cells',b11_van:'lane',b12_p1:'sector',b12_p2:'sector'})
 export const EXPANSION_TELEGRAPH_CAPACITY=32
 // B10 결재 도장(b10_p1) disk 중심 "決" 도장 무늬 데칼(스펙 Part B §12-3).
 // 2026-11-14 Terry: 경고는 원형 색상만 — windup(경고) 중에는 도장 무늬를 띄우지 않는다(windupMaxOpacity 0).
@@ -89,6 +91,7 @@ function updateB05ChantTelegraph(root,event,progress) {
 }
 export function updateExpansionTelegraphVisual(root,event) {
  if(!root)return
+ if(root.userData.bossSpecial){updateBossSpecialVisual(root,event);return}
  const raw=event.windupMs>0?event.elapsedMs/event.windupMs:event.progress??0
  const progress=Number.isFinite(raw)?Math.max(0,Math.min(1,raw)):0
  if(root.userData.b05Chant){updateB05ChantTelegraph(root,event,progress);return}
@@ -100,6 +103,8 @@ export function updateExpansionTelegraphVisual(root,event) {
 // lookup exists here; all dimensions/offsets/angles come from the actual snapshot.
 export function createExpansionTelegraphVisual(event) {
  if(!event)return null
+ // S5~S7 보스 특수기(여러 번 때리는 스냅샷)는 전용 그림(bossSpecialTelegraphs.js) — windup·active·recovery 내내 같은 root를 쓴다.
+ if(isBossSpecialTelegraph(event))return createBossSpecialVisual(event)
  const d=event.pattern?{...event.pattern,...event}:event
  const raw=d.shape,shape=({circle:'disk',ring:'annulus',fan:'sector'})[raw]??raw
  if(!['disk','annulus','line','cross','sector','three_disks','three_lines','grid'].includes(shape))return null
@@ -186,6 +191,7 @@ export function createExpansionTelegraphVisual(event) {
 }
 export function disposeExpansionTelegraphVisual(root) {
  if(!root)return
+ if(root.userData.bossSpecial){disposeBossSpecialVisual(root);return}
  root.traverse(n=>{if(n.isMesh)n.geometry.dispose()})
  root.userData.fillMat?.dispose()
  root.userData.stampMat?.dispose()

@@ -56,8 +56,8 @@ describe('B10 Vice Principal zombie mesh (spec Part B §12-2)', () => {
     expect(face.material.isShaderMaterial).toBe(true)
     expect(face.material.uniforms.uWarn.value).toBe(0)
     expect(face.material.fragmentShader).not.toMatch(/texture2D|sampler2D/)
-    // The three silhouette points exist: comb-over, thick glasses, stamp + attendance ledger.
-    for (const name of ['b10ViceCombOver1', 'b10ViceGlasses', 'b10ViceStampInk', 'b10ViceLedgerCover', 'b10ViceIdCard']) {
+    // The three silhouette points exist: comb-over, thick glasses, stamp + approval clipboard (2026-12-05: was the attendance ledger).
+    for (const name of ['b10ViceCombOver1', 'b10ViceGlasses', 'b10ViceStampInk', 'b10ViceClipboardBoard', 'b10ViceClipboardClip', 'b10ViceIdCard']) {
       expect(state.scene.getObjectByName(name), name).toBeDefined()
     }
     // Desk bell is only shown in the summon/phase-change stun pose.
@@ -86,7 +86,7 @@ describe('B10 Vice Principal zombie mesh (spec Part B §12-2)', () => {
   })
 
   it('uses the spec palette and registers the zombie-b10 Studio item and death-collapse palette', () => {
-    expect(B10_VICE_PALETTE).toMatchObject({ skin: 0x9dbf8a, vest: 0x4b5d7a, shirt: 0xedebe4, stampHandle: 0x7a4e2d, stampInk: 0xd7263d, ledgerCover: 0x2f4f7f })
+    expect(B10_VICE_PALETTE).toMatchObject({ skin: 0x9dbf8a, vest: 0x4b5d7a, shirt: 0xedebe4, stampHandle: 0x7a4e2d, stampInk: 0xd7263d, clipboardBoard: 0x9a6a3a, clipboardClip: 0xc9ced6 })
     expect(ZOMBIE_PALETTE.B10).toEqual({ body: 0x4b5d7a, skin: 0x9dbf8a, eye: 0x101010 })
     expect(getStudioZombieItemId('B10')).toBe('zombie-b10')
     const item = GRAPHICS_STUDIO_CATALOG.find(({ id }) => id === 'zombie-b10')

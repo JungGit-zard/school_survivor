@@ -1,8 +1,11 @@
-import { EXPANSION_ENEMIES, EXPANSION_BOSSES, EXPANSION_BEHAVIORS, EXPANSION_LIMITS } from './expansionContent.js'
+import { EXPANSION_ENEMIES, EXPANSION_BOSSES, EXPANSION_BEHAVIORS, EXPANSION_LIMITS, EXPANSION_STAGES } from './expansionContent.js'
 import { AUTHORED_ATTACK_BOSSES } from './stage5ViceBoss.js'
 import { NOVEL2_EXPANSION_ENEMIES } from './novelZombie2Content.js'
 import { getStageObjectSightObstacles } from '../components/StageObjects/stageObjectColliders.js'
 import { cueExpansionBehaviorSfx } from './enemyAbilitySfx.js'
+import { emitSfx } from './sfxEvents.js'
+import { applyBossSpecial, armMoveHpBudget, bossSpecialHitContains, certifyWaveRingsEscape, eligibleBossPatterns, readExpansionPlayerHp, resolveBossHitDamage } from './bossSpecials.js'
+import { canCallBossVan, isVillageBusQuietFor, villageBusLive } from './villageBus.js'
 import { expansionAuthoredPolygons, expansionPolygonContains, expansionSafetyContext, buildExpansionSafetyGeometry, certifyExpansionEscape, EXPANSION_PLAYER_RADIUS, EXPANSION_SAFETY_LIMITS, EXPANSION_SAFE_WIDTH } from './expansionAttackSafety.js'
 // Gameplay-owned snapshots; visuals consume the identical locked geometry used by damage.
 export const expansionAttackSnapshots = new Map()
@@ -56,10 +59,26 @@ export function snapshotRangeUnits(p,origin,playerX,playerZ) {
  return Math.min(p.maxRangeUnits??Infinity,Math.max(p.minRangeUnits??0,d+(p.radiusPaddingUnits??0)))
 }
 // R4: ignoresSightBlockers면 피해 기하는 장애물 없이 만든다(훈화는 골대 뒤에서도 들린다). 탈출 인증은 원래 문맥(실제 골대).
+// 2026-12-05 보스 특수기: 퍼지는 고리(wave_rings)는 정적 탈출 인증 대신 시뮬레이션 인증(bossSpecials.certifyWaveRingsEscape)을 쓴다.
 function buildSnapshotSafety(s,p,context,a,others) {
  s.safetyBounds={halfX:context.halfX,halfZ:context.halfZ}
- s.safetyPolygons=buildExpansionSafetyGeometry(s,p.ignoresSightBlockers?{...context,obstacles:[]}:context)
- s.escapeChannel=certifyExpansionEscape(s,a,context,others)
+ s.safetyPolygons=buildExpansionSafetyGeometry(s,(p.ignoresSightBlockers||s.ignoresSightBlockers)?{...context,obstacles:[]}:context)
+ s.escapeChannel=s.special==='wave_rings'?certifyWaveRingsEscape(s,a,context,[...others]):certifyExpansionEscape(s,a,context,others)
+}
+// 오디오는 선택 사항 — 모르는 id(soundmini 추가 전)는 sfxRegistry가 조용히 버리고, emitSfx는 throw하지 않는다.
+function cueSfx(id){if(id)try{emitSfx({id,volume:.7})}catch{/* 오디오는 선택 사항 */}}
+// 여러 번 때리는 특수기(s.hits): 하위 타격마다 자기 창·자기 조각으로 1회씩 판정한다. 건너뛴 창은 되살리지 않는다(아래 규칙과 같다).
+function advanceSnapshotHits(s,a,old){
+ let damage=0
+ for(const h of s.hits){
+  if(!h.telegraphCued && s.elapsedMs>=h.telegraphAtMs){h.telegraphCued=true;if(h.telegraphAtMs>0)cueSfx(h.telegraphSfx)}
+  const end=h.strikeAtMs+h.activeMs
+  if(s.elapsedMs<h.strikeAtMs)continue
+  if(!h.struck){h.struck=true;cueSfx(h.sfx)}
+  if(h.hit || !(a.deltaMs>0) || old>=end || s.elapsedMs>=end)continue
+  if(bossSpecialHitContains(s,h,s.elapsedMs,a.playerX,a.playerZ,expansionPolygonContains)){h.hit=true;damage+=resolveBossHitDamage(s,h.ratio,readExpansionPlayerHp(a))}
+ }
+ return damage
 }
 // 스냅샷 페이즈 진행 + 피격 판정(보스·일반 적·해저드 공유). 이번 프레임 피해(0 또는 s.damage)를 돌려준다.
 // The current player position is not a historical swept trajectory. Never
@@ -69,7 +88,8 @@ function advanceSnapshotPhase(s,a) {
  s.elapsedMs+=a.deltaMs
  const activeStart=s.windupMs,activeEnd=activeStart+s.activeMs
  s.phase=s.elapsedMs<activeStart?'windup':s.elapsedMs<activeEnd?'active':'recovery'
- if(a.deltaMs>0 && old<activeEnd && s.phase==='active' && !s.hit && expansionAttackContains(s,a.playerX,a.playerZ,EXPANSION_PLAYER_RADIUS)){s.hit=true;return s.damage}
+ if(s.hits)return advanceSnapshotHits(s,a,old)
+ if(a.deltaMs>0 && old<activeEnd && s.phase==='active' && !s.hit && expansionAttackContains(s,a.playerX,a.playerZ,EXPANSION_PLAYER_RADIUS)){s.hit=true;return s.damageRatio>0?resolveBossHitDamage(s,s.damageRatio,readExpansionPlayerHp(a)):s.damage}
  return 0
 }
 const snapshotTotalMs=s=>s.windupMs+s.activeMs+s.recoveryMs
@@ -119,17 +139,36 @@ export function stepExpansionAttack(state,a) {
     state.nextSafetyMs=state.ageMs+EXPANSION_SAFETY_LIMITS.retryMs;return out
    }
   }
-  const p=boss?boss.patterns[state.patternIndex%boss.patterns.length]:normalPattern(enemy)
-  s=buildSnapshot(state,p,a)
-  // R2: 격노(2페이즈) 보스 고리는 같은 스냅샷에 바깥 고리를 더한다(B05 훈화 고리 +2.4u).
-  if(boss && state.enraged && p.phase2ExtraRingOffsetsUnits) s.extraRingOffsetsUnits=p.phase2ExtraRingOffsetsUnits
+  const patterns=boss?eligibleBossPatterns(boss.patterns,a.hpRatio):null
+  const p=boss?patterns[state.patternIndex%patterns.length]:normalPattern(enemy)
   const context=expansionSafetyContext(state.type,a)
+  // 2026-12-05 S5~S7 보스(B05·B10·B11): 스테이지 해저드(H06 훈화 말씀 스냅샷·S7 노란 버스 H07)와 겹치면 기술을 미룬다.
+  if(boss && S57_BOSSES.has(state.type)){
+   const gate=bossPatternGate(state,p,a,context)
+   if(gate!=='open'){
+    // 승합차를 부를 수 없으면(버스가 없거나 ±3초 안) 이번 호출은 건너뛰고 다음 패턴으로 넘어간다.
+    if(gate==='skip')state.patternIndex++
+    state.nextSafetyMs=state.ageMs+EXPANSION_SAFETY_LIMITS.retryMs;return out
+   }
+  }
   state.safetyAttempts++
   // Failed admission is retried on gameplay time, not every render frame.
   state.nextSafetyMs=state.ageMs+EXPANSION_SAFETY_LIMITS.retryMs
-  buildSnapshotSafety(s,p,context,a,expansionAttackSnapshots.values())
+  // 특수기는 변형(시험지 X 배치·고리 틈 위치) 후보를 차례로 인증해 안전한 답이 있는 첫 변형을 쓴다.
+  const attempts=p.special?Math.max(1,p.variantAttempts??1):1
+  for(let attempt=0;attempt<attempts;attempt++){
+   s=buildSnapshot(state,p,a)
+   // R2: 격노(2페이즈) 보스 고리는 같은 스냅샷에 바깥 고리를 더한다(B05 훈화 고리 +2.4u).
+   if(boss && state.enraged && p.phase2ExtraRingOffsetsUnits) s.extraRingOffsetsUnits=p.phase2ExtraRingOffsetsUnits
+   if(p.special)applyBossSpecial(s,p,a,{enraged:state.enraged,castIndex:state.specialCasts?.[p.id]??0,attempt,halfX:context.halfX,halfZ:context.halfZ})
+   else if(p.damageRatio>0){s.damageRatio=p.damageRatio;s.standAfterMs=p.standAfterMs??0}
+   buildSnapshotSafety(s,p,context,a,expansionAttackSnapshots.values())
+   if(s.safetyPolygons.length && s.escapeChannel)break
+  }
   // Defer without consuming the authored pattern/cooldown; caller keeps chasing.
   if(!s.safetyPolygons.length || !s.escapeChannel)return out
+  if(p.special){(state.specialCasts??={})[p.id]=(state.specialCasts[p.id]??0)+1;cueSfx(p.windupSfx)}
+  if(s.damageRatio>0)armMoveHpBudget(s,readExpansionPlayerHp(a))
   state.patternIndex++;state.snapshot=s;state.hit=false
   expansionAttackSnapshots.set(state.key,s)
   if(state.mirror){expansionAttackSnapshots.delete(state.mirror.key);state.mirror=null}
@@ -158,12 +197,29 @@ export function stepExpansionAttack(state,a) {
    out.velocityZ=side?s.directionXZ[0]*speed*side:s.directionXZ[1]*speed
   }
  }
- out.stop=s.phase!=='recovery'
+ // 보스는 기술마다 recovery 앞 standAfterMs(≥1.0초) 동안 더 서 있는다(보스 특수기 공통 규칙). 필드가 없으면 예전과 같다.
+ out.stop=s.phase!=='recovery' || s.elapsedMs<s.windupMs+s.activeMs+(s.standAfterMs??0)
  if(s.elapsedMs>=total){
   expansionAttackSnapshots.delete(state.key);state.snapshot=null
   if(state.mirror){expansionAttackSnapshots.delete(state.mirror.key);state.mirror=null}
  }
  return out
+}
+// ── S5~S7 보스 기술과 스테이지 해저드 겹침 방지(2026-12-05) ───────────────────────────────────────────
+const S57_BOSSES=new Set(['B05','B10','B11'])
+// 해저드와 떨어뜨릴 여유: 일반 기술 ±1.5초, 승합차 호출은 ±3초(villageBus.canCallBossVan 안의 minGapFromRoadPassMs).
+export const BOSS_HAZARD_MARGIN_MS=1500
+// 'open' = 지금 시작해도 된다, 'wait' = 잠시 미룬다(같은 패턴 재시도), 'skip' = 이번 패턴을 건너뛴다(승합차를 부를 수 없음).
+function bossPatternGate(state,p,a,context){
+ // Stage 6 훈화 말씀(H06) 등 비보스 해저드 스냅샷이 떠 있으면(회복 포함) 미룬다.
+ for(const snap of expansionAttackSnapshots.values())if(snap.hazard)return 'wait'
+ const stage=EXPANSION_STAGES[context.stageId]
+ const bus=stage?.busHazard
+ if(!bus)return 'open'
+ const bounds={halfX:context.halfX,halfZ:context.halfZ}
+ if(p.gate==='bossVan')return canCallBossVan(villageBusLive,state.gameKey,bus,bounds)?'open':'skip'
+ const needMs=(p.special==='wave_rings'?p.arrowLeadMs+3800:p.windupMs+(p.activeMs??0))
+ return isVillageBusQuietFor(villageBusLive,state.gameKey,needMs,BOSS_HAZARD_MARGIN_MS)?'open':'wait'
 }
 export function stepExpansionPooledAttack(pool,index,a) {
  let states=poolStates.get(pool);if(!states){states=new Array(pool.active.length);poolStates.set(pool,states)}

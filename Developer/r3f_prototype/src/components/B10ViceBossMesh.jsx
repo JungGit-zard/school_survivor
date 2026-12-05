@@ -1,7 +1,7 @@
 // B10 교감 좀비(Stage 5 보스) 메시 — 스펙 Part B §12-2.
 //
 // 실루엣 3포인트: (1) 정수리가 벗겨진 머리 + 옆머리를 빗어 넘김 (2) 두꺼운 검정 뿔테 안경
-// (3) 오른손 거대 빨간 결재 도장, 왼손 출석부. 의상: 남색 니트 조끼 + 흰 셔츠 + 교직원 목걸이 명찰.
+// (3) 오른손 거대 빨간 결재 도장, 왼손 결재판(클립보드 — 2026-12-05 출석부에서 바꿈, S2 출석부와 겹치지 않게). 의상: 남색 니트 조끼 + 흰 셔츠 + 교직원 목걸이 명찰.
 // 피부는 좀비 녹색. 얼굴은 텍스처 이미지 없이 SDF 셰이더로 그린다(E07 절차적 얼굴 표준).
 //
 // 재질·외곽선: 다른 보스와 같은 캐시 MeshToonMaterial + 반전 헐 외곽선(getSharedOutlineMat).
@@ -10,8 +10,8 @@
 // 포즈(animPhase):
 //   normal — 도장을 어깨에 메고 걷는다.
 //   warn   — b10_p1 결재 도장 windup: 도장을 머리 위로 치켜든다.
-//   charge — b10_p2 출석부 휘두르기 windup: 출석부를 뒤로 크게 젖힌다(도장은 어깨에).
-//   stun   — 페이즈 전환·교무회의 소집 정지: 출석부 위 탁상 종을 도장 손으로 친다.
+//   charge — b10_p2 결재판 휘두르기 windup: 결재판을 뒤로 크게 젖힌다(도장은 어깨에).
+//   stun   — 페이즈 전환·교무회의 소집 정지: 결재판 위 탁상 종을 도장 손으로 친다.
 // Enemy.jsx가 진행 중인 패턴에 따라 warn / charge를 골라 넘긴다.
 // staticPose(로비 카드)에서는 프레임 애니메이션을 돌리지 않고 선언된 rest 포즈를 유지한다.
 import { useLayoutEffect, useMemo, useRef } from 'react'
@@ -39,8 +39,9 @@ export const B10_VICE_PALETTE = Object.freeze({
   stampHandle: 0x7a4e2d,
   stampHead: 0x5a3820,
   stampInk: 0xd7263d,
-  ledgerCover: 0x2f4f7f,
-  ledgerPages: 0xf4f1e8,
+  clipboardBoard: 0x9a6a3a,
+  clipboardPaper: 0xf4f1e8,
+  clipboardClip: 0xc9ced6,
   bell: 0xe2b84a,
   bellBase: 0x3a3f45,
 })
@@ -275,13 +276,15 @@ export default function B10ViceBossMesh({ animPhase = 'normal', hitFlash = false
         </group>
       </group>
 
-      {/* ── 왼팔: 출석부 + 탁상 종(교무회의 소집 정지에서만 보임) ── */}
+      {/* ── 왼팔: 결재판(클립보드) + 탁상 종(교무회의 소집 정지에서만 보임) ── */}
       <group name="b10ViceArmL" ref={reg('armL')} position={[-0.53, 0.61, 0]} rotation={[restR.armLX, 0, restR.armLZ]}>
         <ViceBlock name="b10ViceSleeveL" size={[0.25, 0.46, 0.25]} position={[0, -0.23, 0]} color={pal.shirt} emissive={0.07} outlineScale={1.06} flash={hitFlash} />
         <ViceBlock name="b10ViceHandL" size={[0.22, 0.18, 0.22]} position={[0, -0.53, 0]} color={pal.skin} emissive={0.07} outlineScale={1.05} flash={hitFlash} />
         <group name="b10ViceLedger" position={[0.02, -0.72, 0.04]}>
-          <ViceBlock name="b10ViceLedgerCover" size={[0.08, 0.5, 0.38]} position={[0, 0, 0]} color={pal.ledgerCover} emissive={0.06} outlineScale={1.06} flash={hitFlash} />
-          <ViceBlock name="b10ViceLedgerPages" size={[0.09, 0.46, 0.35]} position={[0.012, 0, 0.012]} color={pal.ledgerPages} emissive={0.08} outlineScale={1.0} flash={hitFlash} />
+          <ViceBlock name="b10ViceClipboardBoard" size={[0.08, 0.5, 0.38]} position={[0, 0, 0]} color={pal.clipboardBoard} emissive={0.06} outlineScale={1.06} flash={hitFlash} />
+          <ViceBlock name="b10ViceClipboardPaper" size={[0.09, 0.44, 0.33]} position={[0.012, -0.02, 0.012]} color={pal.clipboardPaper} emissive={0.08} outlineScale={1.0} flash={hitFlash} />
+          <ViceBlock name="b10ViceClipboardClip" size={[0.13, 0.09, 0.15]} position={[0, 0.23, 0]} color={pal.clipboardClip} emissive={0.12} outlineScale={1.05} flash={hitFlash} />
+          <ViceBlock name="b10ViceClipboardStampMark" size={[0.03, 0.07, 0.1]} position={[0.055, -0.14, 0.06]} color={pal.stampInk} emissive={0.16} outlineScale={1.0} flash={hitFlash} />
           <group name="b10ViceDeskBell" ref={reg('bell')} position={[0.12, -0.1, 0]} visible={false}>
             <ViceBlock size={[0.06, 0.2, 0.2]} position={[0, 0, 0]} color={pal.bellBase} emissive={0.04} outlineScale={1.04} flash={hitFlash} />
             <ViceBlock size={[0.12, 0.16, 0.16]} position={[0.08, 0, 0]} color={pal.bell} emissive={0.22} outlineScale={1.05} flash={hitFlash} />

@@ -85,15 +85,18 @@ describe('Mini boss data (B10 male-a, B05 male-d)', () => {
     for (const slot of slots) expect(MINI_PALETTE_SLOT_INDEX[slot], slot).toBeTypeOf('number')
   })
 
+  // 2026-12-05 보스 특수기 업그레이드(Terry 승인)로 패턴 수치가 바뀌었다 — 이 표는 그 새 값을 못박는다(몸 모양 변경과 무관).
+  // B10 결재 라인(첫 도장 1,000ms, 도장 4개 870ms, 잉크 2,000ms, r 1.0u, 15%) · 결재판 휘두르기(20%).
+  // B05 끝나지 않는 훈화(화살표 1,200ms, 고리 3,800ms, 최대 8u, 폭 0.8u, 14%) · 교가 제창 3절(쿨다운 7,000ms, 12%).
   it('keeps every gameplay value of both bosses (visual-only change)', () => {
     expect(STAGE5_BOSS_STATS.B10).toMatchObject({ hp: 1563, speed: 0.5225, damage: 22, scale: 2.0, contactDist: 0.36 })
     const b10 = AUTHORED_ATTACK_BOSSES.B10
     expect(b10.patterns.map((p) => [p.id, p.windupMs, p.activeMs, p.recoveryMs, p.cooldownMs, p.rangeUnits, p.damage])).toEqual([
-      ['b10_p1', 1300, 300, 900, 5000, 1.6, 18], ['b10_p2', 1000, 250, 900, 5000, 3.2, 20]])
+      ['b10_p1', 1000, 870, 2000, 5000, 1, 15], ['b10_p2', 1000, 250, 1000, 5000, 3.2, 20]])
     const b05 = EXPANSION_BOSSES.B05
     expect(b05).toMatchObject({ hp: 4050, speedUnitsPerSec: 0.5, contactDamage: 22, scale: 2.2, contactDistUnits: 0.4 })
     expect(b05.patterns.map((p) => [p.id, p.windupMs, p.activeMs, p.recoveryMs, p.cooldownMs, p.rangeUnits, p.widthUnits, p.damage])).toEqual([
-      ['b05_p1', 1600, 350, 1000, 9000, 6, 1.2, 9], ['b05_p2', 1400, 350, 1000, 9000, 7, 0.8, 9]])
+      ['b05_p1', 1200, 3800, 1000, 9000, 8, 0.8, 14], ['b05_p2', 1400, 350, 1000, 7000, 7, 0.8, 12]])
   })
 
   it('maps the game anim phases onto the existing attack poses', () => {

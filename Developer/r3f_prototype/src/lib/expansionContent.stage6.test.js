@@ -131,9 +131,11 @@ describe('stage6 운동장 — 같은 id·기록 키·typeCode, 내용만 교체
     expect(withChief < windows[3] && windows[3] < windows[4]).toBe(true)
   })
 
-  it('훈화 고리(H06) 피해는 같은 고리를 쓰는 교장 B05 훈화 고리와 같다(튜토리얼 기믹이 보스판보다 아프지 않게)', () => {
+  // 2026-12-05 보스 특수기 업그레이드: B05 훈화는 '끝나지 않는 훈화'(퍼지는 고리, 지금 HP 14%)로 바뀌었다. 튜토리얼 기믹(H06 고정 9)이
+  // 보스판보다 아프지 않다는 원래 의도는 그대로 — 만피(100) 기준 보스 고리 한 번 = 14 ≥ 9.
+  it('훈화 고리(H06) 피해는 교장 B05 훈화 고리 한 번보다 아프지 않다(튜토리얼 기믹이 보스판보다 아프지 않게)', () => {
     expect(EXPANSION_HAZARDS.H06.pattern.damage).toBe(9)
-    expect(EXPANSION_HAZARDS.H06.pattern.damage).toBe(EXPANSION_BOSSES.B05.patterns[0].damage)
+    expect(EXPANSION_HAZARDS.H06.pattern.damage).toBeLessThanOrEqual(EXPANSION_BOSSES.B05.patterns[0].damageRatio * 100)
   })
 
   it('E19~E21·B05 typeCode 17·18·19·32 유지, 이름·수치·행동 교체', () => {
@@ -142,10 +144,10 @@ describe('stage6 운동장 — 같은 id·기록 키·typeCode, 내용만 교체
     expect(EXPANSION_ENEMIES.E20).toMatchObject({ typeCode: 18, nameKo: '국민체조 좀비', hp: 64, speedUnitsPerSec: 0.55, contactDamage: 10, xpPerTextbook: 12, scale: 1.1, contactDistUnits: 0.3, behaviorId: 'ring' })
     expect(EXPANSION_ENEMIES.E21).toMatchObject({ typeCode: 19, nameKo: '계주 바통 좀비', hp: 36, speedUnitsPerSec: 1.1, contactDamage: 9, xpPerTextbook: 8, scale: 0.9, contactDistUnits: 0.25, behaviorId: 'dash' })
     expect(EXPANSION_BOSSES.B05).toMatchObject({ typeCode: 32, nameKo: '교장 선생님 좀비', hp: 4050, speedUnitsPerSec: 0.5, contactDamage: 22, scale: 2.2, enrageHpRatio: 0.5, enrageTransitionMs: 1500, studioItemId: 'zombie-b05', modelKey: 'expansion-b05' })
-    expect(EXPANSION_BOSSES.B05.patterns[1].nameKo).toBe('교가 제창')
-    // wave 5: 확장 행동 표(ring 14)는 stage7~10과 공유라 그대로 두고 E20만 적별 덮어쓰기 7. B05 패턴 피해 9·쿨다운 9,000/8,000ms.
+    expect(EXPANSION_BOSSES.B05.patterns[1].nameKo).toBe('교가 제창 3절')
+    // wave 5: 확장 행동 표(ring 14)는 stage7~10과 공유라 그대로 두고 E20만 적별 덮어쓰기 7. B05 패턴(2026-12-05 업그레이드): 고정 폴백 14·12(= 만피 기준 14%·12%), 쿨다운 9,000/8,000 · 7,000/6,000ms, 첫 예고 1,200 · 1,400ms.
     expect(EXPANSION_ENEMIES.E20.attackDamage).toBe(7)
-    expect(EXPANSION_BOSSES.B05.patterns.map((p) => [p.damage, p.cooldownMs, p.phase2CooldownMs, p.windupMs])).toEqual([[9, 9000, 8000, 1600], [9, 9000, 8000, 1400]])
+    expect(EXPANSION_BOSSES.B05.patterns.map((p) => [p.damage, p.cooldownMs, p.phase2CooldownMs, p.windupMs])).toEqual([[14, 9000, 8000, 1200], [12, 7000, 6000, 1400]])
     expect(EXPANSION_HAZARDS.H06.stageId).toBe('stage6')
   })
 

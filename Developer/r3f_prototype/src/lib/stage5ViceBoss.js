@@ -44,42 +44,63 @@ export const AUTHORED_ATTACK_BOSSES = deepFreeze({
     xp: 0,
     studioItemId: 'zombie-b10',
     modelKey: 'stage5-b10',
-    silhouette: '결재판을 든 정장 차림, 한 손에 큰 결재 도장, 옆구리에 출석부',
+    silhouette: '정장 차림, 한 손에 큰 결재 도장, 다른 손에 결재판(클립보드)',
     enrageHpRatio: 0.5,
     enrageTransitionMs: 1500,
     firstAttackDelayMs: 2500,
     // stepExpansionAttack가 patternIndex % 2로 p1 → p2 → p1 … 고정 교대한다.
+    // 2026-12-05 보스 특수기 업그레이드(Terry 승인, 규칙 정본 lib/bossSpecials.js): 피해 = 지금 HP의 %(damageRatio), 기술 하나 합 ≤ 35%.
+    // damage = HP를 읽지 못할 때만 쓰는 고정 폴백(100 HP 기준 같은 값).
     patterns: [
       {
+        // 「결재 라인」(결재 도장 대체): 보스 → 플레이어 직선 위 도장 4개(반지름 1.0u = 0.25블록, 간격 1.8u = 0.45블록).
+        // 첫 도장(플레이어 발밑)은 예고 1,000ms 뒤, 이어서 앞에서부터 0.25초 간격으로 찍힌다(도장당 15%, 무적 존중). 뒤로 물러나면 계속 찍히고 옆으로 비키면 산다.
+        // 찍힌 자리에 빨간 「결재」 잉크 자국이 2초 남는다. 효과음 b10StampSlam: 첫 도장은 Enemy.jsx(active 진입), 2~4번째는 런타임이 낸다.
         id: 'b10_p1',
-        nameKo: '결재 도장',
-        windupMs: 1300,
-        activeMs: 300,
-        recoveryMs: 900,
+        nameKo: '결재 라인',
+        special: 'stamp_line',
+        windupMs: 1000,
+        activeMs: 870,
+        recoveryMs: 2000,
+        standAfterMs: 1000,
         cooldownMs: 5000,
         phase2CooldownMs: 4000,
-        rangeUnits: 1.6,      // 반지름 1.6u = 0.4블록
-        rangeBlocks: 0.4,
+        rangeUnits: 1.0,      // 도장 반지름 1.0u = 0.25블록
+        rangeBlocks: 0.25,
         widthUnits: 0,
         widthBlocks: 0,
-        damage: 18,
-        maxHitsPerTarget: 1,
-        shape: 'disk',
-        origin: 'player_snapshot',
+        stampCount: 4,
+        stampRadiusUnits: 1.0,
+        stampRadiusBlocks: 0.25,
+        stampSpacingUnits: 1.8,
+        stampSpacingBlocks: 0.45,
+        firstStrikeMs: 1000,
+        stampIntervalMs: 250,
+        stampActiveMs: 120,
+        inkMarkMs: 2000,
+        strikeSfx: 'b10StampSlam',
+        damageRatio: 0.15,
+        damage: 15,
+        maxHitsPerTarget: 4,
+        shape: 'disks',
+        origin: 'boss_snapshot',
         targetLockedAtWindupStart: true,
       },
       {
+        // 「결재판 휘두르기」(출석부 휘두르기 대체 — 소품을 결재판으로 바꿔 S2 출석부와 겹치지 않게). 120° 부채꼴 반지름 3.2u, 지금 HP 20%.
         id: 'b10_p2',
-        nameKo: '출석부 휘두르기',
+        nameKo: '결재판 휘두르기',
         windupMs: 1000,
         activeMs: 250,
-        recoveryMs: 900,
+        recoveryMs: 1000,
+        standAfterMs: 1000,
         cooldownMs: 5000,
         phase2CooldownMs: 4000,
         rangeUnits: 3.2,      // 반지름 3.2u = 0.8블록
         rangeBlocks: 0.8,
         widthUnits: 0,
         widthBlocks: 0,
+        damageRatio: 0.2,
         damage: 20,
         maxHitsPerTarget: 1,
         shape: 'sector',
@@ -138,7 +159,7 @@ export function stepB10SummonTriggers(state, prevRatio, ratio, enrageDone) {
   return count
 }
 
-// 패턴·소환 오디오 id. soundmini가 SOUND_MAP에 넣기 전까지는 sfxRegistry가 모르는 id라 조용히 무시된다
+// 패턴·소환 오디오 id. b10_p1 = 결재 라인 첫 도장(Enemy.jsx가 active 진입 프레임에 1회), 2~4번째 도장은 런타임이 strikeSfx로 낸다. soundmini가 SOUND_MAP에 넣기 전까지는 sfxRegistry가 모르는 id라 조용히 무시된다
 // (sfxRegistry: `if (!SOUND_MAP[id]) return`, emitSfx는 절대 throw하지 않는다).
 export const B10_SFX = Object.freeze({ b10_p1: 'b10StampSlam', b10_p2: 'b10LedgerSwing', summon: 'b10MeetingBell' })
 

@@ -34,7 +34,8 @@ function blocked(a,b,o,pad=0){const c=Math.cos(o.rotationY??0),s=Math.sin(o.rota
  }return true
 }
 describe('independent expansion attack safety oracle',()=>{
- for(const boss of Object.values(EXPANSION_BOSSES))for(let index=0;index<2;index++)it(`${boss.patterns[index].id}: body circle equals actual clipped warning AND active triangles`,()=>{
+ // 2026-12-05 S5~S7 보스 특수기(p.special)는 여러 조각·움직이는 고리라 bossSpecials.test.js·BossSpecialTelegraphs.test.js가 판정/그림을 대조한다.
+ for(const boss of Object.values(EXPANSION_BOSSES))for(let index=0;index<2;index++)if(!boss.patterns[index].special)it(`${boss.patterns[index].id}: body circle equals actual clipped warning AND active triangles`,()=>{
   const state=start(boss.id,index,{x:5.8,z:0,playerX:5.9,playerZ:.3,obstacles:[{x:4,z:2,halfX:2,halfZ:.25,rotationY:.3}]})
   const snap=state.snapshot;expect(snap).toBeTruthy();expect(snap.patternId).toBe(boss.patterns[index].id)
   for(const phase of ['windup','active']){

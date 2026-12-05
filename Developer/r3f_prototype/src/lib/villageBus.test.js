@@ -5,7 +5,7 @@ import { getStageBounds } from './stageConfig.js'
 import {
   VILLAGE_BUS_BODY_PAD, VILLAGE_BUS_PHASE, claimVillageBusPlayerHit, claimVillageBusZombieHit, createVillageBusState, getPassDurationMs,
   getRoadPassStartMs, getVillageBusShoveDir, getVillageBusSweepBox, getVillageBusWarnRect, isInsideVillageBusWarning, listRoadPasses,
-  planBossPass, planRoadPass, stepVillageBus,
+  canCallBossVan, planBossPass, planRoadPass, publishVillageBusLive, startBossVanPass, stepVillageBus, villageBusLive,
 } from './villageBus.js'
 
 const CFG = EXPANSION_STAGES.stage7.busHazard
@@ -31,7 +31,10 @@ describe('노란 학원 버스 데이터(기획 §4)', () => {
     expect(CFG).toMatchObject({ playerDamageMaxHpRatio: 0.12, zombieDamage: 60, bossDamage: 20, killCapPerPass: 8, affectsMatilda: false })
     // 예고는 최소 예고 규칙 0.85초보다 넉넉하다.
     expect(CFG.warningMs).toBeGreaterThanOrEqual(2000)
-    expect(CFG.bossCall).toMatchObject({ bossId: 'B11', warningMs: 1500, cooldownMs: 20000, laneHalfWidthUnits: 1.5 })
+    // 2026-12-05 보스 특수기 업그레이드: 보스 호출은 자체 타이머(6초 뒤·20초마다 세로 버스, 최대 HP 12%) → 보스 패턴 b11_van이 부르는
+    // 가로 길(폭 2u) 1.4초 예고 + 작은 승합차 3.2 × 1.6u, 지금 HP 25%.
+    expect(CFG.bossCall).toMatchObject({ bossId: 'B11', trigger: 'bossPattern', warningMs: 1400, laneHalfWidthUnits: 1, vanLengthUnits: 3.2, vanWidthUnits: 1.6, playerDamageCurrentHpRatio: 0.25, minGapFromRoadPassMs: 3000 })
+    expect(CFG.bossCall.cooldownMs).toBeUndefined()
   })
 
   it('탈출 전(240초 안) 도로 버스는 20·50·…·230초 8번, A·B 번갈아', () => {
@@ -73,30 +76,36 @@ describe('버스 스케줄 상태기계', () => {
     expect(st.passCount).toBe(1)
   })
 
-  it('보스가 살아 있으면 등장 6초 뒤부터 20초마다 로사리 x에 세로 버스, 도로 버스와 겹치지 않는다', () => {
+  it('보스 승합차는 보스 패턴 요청으로만 온다 — 가로 길, 쉬는 중에만, 같은 요청은 한 번, 도로 버스와 ±3초 안이면 부르지 못한다', () => {
     const st = createVillageBusState()
-    run(st, 0, 149_000)
-    const log = run(st, 150_000, 215_000, { bossAlive: true, playerX: 3 })
-    const warns = log.filter((e) => e.ev === 'warn')
-    const boss = warns.filter((w) => w.kind === 'boss')
-    expect(boss.length).toBeGreaterThanOrEqual(2)
-    expect(boss[0].t).toBeGreaterThanOrEqual(156_000)
-    // 보스 버스 예고·주행 구간이 어떤 도로 버스 예고·주행 구간과도 겹치지 않는다.
-    const spans = []
-    for (const w of warns) {
-      const plan = w.kind === 'boss' ? planBossPass(CFG, 3, BOUNDS) : planRoadPass(CFG, w.lane, BOUNDS)
-      spans.push({ kind: w.kind, from: w.t, to: w.driveAt + getPassDurationMs(CFG, plan) })
-    }
-    for (const b of spans.filter((x) => x.kind === 'boss')) {
-      for (const r of spans.filter((x) => x.kind === 'road')) expect(b.to <= r.from || r.to <= b.from).toBe(true)
-    }
-    const plan = planBossPass(CFG, 3, BOUNDS)
-    expect(plan.fromX).toBe(3)
-    expect(plan.warn.halfX).toBe(1.5)
-    expect(plan.warn.halfZ).toBe(BOUNDS.halfZ)
+    // 보스가 살아 있어도 스스로 부르지 않는다(자체 타이머 없음).
+    const quiet = run(st, 0, 60_000, { bossAlive: true, playerX: 3 })
+    expect(quiet.filter((e) => e.ev === 'warn').every((w) => w.kind === 'road')).toBe(true)
+    // 60초: 도로 B가 막 끝났다(50초 + 약 3.1초) → 다음 도로 예고는 78초. 65초에 부르면 1.4 + 3.0 + 3초가 들어간다.
+    run(st, 60_000, 65_000)
+    publishVillageBusLive(st, CFG, 4)
+    expect(canCallBossVan(villageBusLive, 4, CFG, BOUNDS)).toBe(true)
+    expect(startBossVanPass(st, CFG, { attackId: 'B11:3', laneZ: -1.5, direction: -1, driveStartMs: 66_400 }, 65_000, BOUNDS)).toBe(true)
+    expect(startBossVanPass(st, CFG, { attackId: 'B11:3', laneZ: -1.5, direction: -1, driveStartMs: 66_400 }, 65_000, BOUNDS)).toBe(false)
+    expect(st.plan).toMatchObject({ kind: 'boss', fromZ: -1.5, toZ: -1.5, heading: -Math.PI / 2, lengthUnits: 3.2, widthUnits: 1.6 })
+    expect(st.plan.warn).toMatchObject({ centerX: 0, centerZ: -1.5, halfX: BOUNDS.halfX, halfZ: 1 })
+    const log = run(st, 65_000 + 1000 / 60, 70_000)
+    expect(log.find((e) => e.ev === 'drive').t).toBeGreaterThanOrEqual(66_400)
+    const durationMs = getPassDurationMs(CFG, st.plan)
+    expect(durationMs).toBeCloseTo(((BOUNDS.halfX + 1.6 + 1) * 2 / 8) * 1000, 6)
+    // 75초: 도로 A 예고(78초)까지 1.4 + 3.0 + 3초가 안 들어간다 → 못 부른다. 다른 판(gameKey)이면 버스가 없는 것과 같다(못 부른다).
+    run(st, 70_000, 75_000)
+    publishVillageBusLive(st, CFG, 4)
+    expect(canCallBossVan(villageBusLive, 4, CFG, BOUNDS)).toBe(false)
+    expect(canCallBossVan(villageBusLive, 5, CFG, BOUNDS)).toBe(false)
+    // 승합차는 지금 HP 25%(한 번), 도로 버스는 최대 HP 12% 그대로.
+    const van = createVillageBusState()
+    startBossVanPass(van, CFG, { attackId: 'x', laneZ: 0, direction: 1, driveStartMs: 0 }, 0, BOUNDS)
+    expect(claimVillageBusPlayerHit(van, CFG, 100, 40)).toBeCloseTo(10, 9)
+    expect(claimVillageBusPlayerHit(van, CFG, 100, 30)).toBe(0)
   })
 
-  it('보스가 죽으면 세로 버스는 멈추고 도로 버스는 탈출 뒤에도 계속된다', () => {
+  it('보스 요청이 없으면 도로 버스만, 도로 버스는 탈출 뒤에도 계속된다', () => {
     const st = createVillageBusState()
     run(st, 0, 160_000, { bossAlive: true })
     const log = run(st, 160_000 + 1000 / 60, 300_000, { bossAlive: false })
@@ -189,7 +198,8 @@ describe('예고 빗금은 버스가 아직 지나가지 않은 길만 덮는다
       expect(JSON.stringify({ ...st, hitPool: [...st.hitPool], hitSpecial: [...st.hitSpecial] })).toBe(snap)
       expect(before).not.toBe(snap)
       const busPos = axis === 'x' ? st.x : st.z
-      const rear = busPos - dir * (CFG.busLengthUnits / 2 + VILLAGE_BUS_BODY_PAD)
+      const bodyLength = st.plan.lengthUnits ?? CFG.busLengthUnits
+      const rear = busPos - dir * (bodyLength / 2 + VILLAGE_BUS_BODY_PAD)
       if (!rect.visible) {
         // 버스 뒤끝이 길 끝을 넘었다 = 길 전체를 지나갔다.
         expect((rear - farEdge) * dir).toBeGreaterThanOrEqual(0)
@@ -211,8 +221,8 @@ describe('예고 빗금은 버스가 아직 지나가지 않은 길만 덮는다
       if (len < full[halfKey] * 2 - 1e-6) {
         sawPartial = true
         // 버스 몸(앞끝~뒤끝)은 빗금 안에 있다 — 빗금이 버스를 앞지르거나 뒤처지지 않는다.
-        expect((busPos + dir * CFG.busLengthUnits / 2 - nearEdge) * dir).toBeGreaterThan(0)
-        expect((busPos - dir * CFG.busLengthUnits / 2 - nearEdge) * dir).toBeGreaterThanOrEqual(-1e-9)
+        expect((busPos + dir * bodyLength / 2 - nearEdge) * dir).toBeGreaterThan(0)
+        expect((busPos - dir * bodyLength / 2 - nearEdge) * dir).toBeGreaterThanOrEqual(-1e-9)
         // 비워진 구간은 다음 스텝 쓸기 박스(+ 몸 여유) 밖이다: 비워진 쪽 가장자리 바로 뒤 점은 다시 맞지 않는다.
         const box = getVillageBusSweepBox({ ...st, prevX: st.x, prevZ: st.z }, CFG)
         const behind = nearEdge - dir * 0.01
@@ -234,17 +244,12 @@ describe('예고 빗금은 버스가 아직 지나가지 않은 길만 덮는다
     checkPass(st, { nowMs: 48_500, playerX: 0, bossAlive: false }, 'x')
   })
 
-  it('보스 B11 세로 길(위→아래)도 같다', () => {
+  it('보스 B11 승합차 가로 길(오→왼)도 같다', () => {
     const st = createVillageBusState()
-    run(st, 0, 149_000)
-    const out = {}
-    let t = 150_000
-    for (; t < 200_000; t += 1000 / 60) {
-      stepVillageBus(st, CFG, { nowMs: t, bounds: BOUNDS, playerX: 3, bossAlive: true }, out)
-      if (out.warningStarted && st.plan.kind === 'boss') break
-    }
+    run(st, 0, 60_000)
+    expect(startBossVanPass(st, CFG, { attackId: 'v', laneZ: 2, direction: -1, driveStartMs: 61_400 }, 60_000, BOUNDS)).toBe(true)
     expect(st.plan.kind).toBe('boss')
-    checkPass(st, { nowMs: t + 1000 / 60, playerX: 3, bossAlive: true }, 'z')
+    checkPass(st, { nowMs: 60_000 + 1000 / 60, playerX: 0, bossAlive: true }, 'x')
   })
 
   it('쉬는 중엔 빗금이 없다', () => {

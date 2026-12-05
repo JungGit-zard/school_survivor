@@ -1,7 +1,8 @@
 // Stage 7 「학교 앞 마을」 노란 학원 버스(H07) 런타임. 규칙 정본은 lib/villageBus.js, 데이터는 expansionContent.js stage7.busHazard.
 // - 도로 A·B를 30초마다 번갈아 지나간다(20초 첫 버스). 2.0초 예고(도로 전체 빨간 빗금) 뒤 맵 밖에서 들어와 8u/s로 가로지른다.
 //   주행 중 빗금은 버스가 아직 지나가지 않은 앞쪽만 남는다(지나간 구간은 바로 비움 — lib getVillageBusWarnRect). 보스 세로 길도 같다.
-// - 보스 B11 '학원 차량 호출': 보스가 살아 있으면 로사리 x에 세로 길(폭 3u) 1.5초 예고 뒤 위 → 아래로 지나간다.
+// - 보스 B11 '학원 차량 호출'(2026-12-05): 보스 패턴 b11_van 스냅샷(확장 공격 런타임)이 windup에 들어오면 그 길(로사리 z 가로, 폭 2u)에
+//   노랑/검정 빗금 1.4초 → 작은 학원 승합차(버스 모델 0.8배, 3.2u × 1.6u)가 8u/s로 가로지른다. 로사리 피해 = 지금 HP 25%. 경적 b11VanHorn.
 // - 좀비: 처음 닿은 좀비 피해 60 + 밀려남('치여 날아가 펑' 사망 연출), 한 번에 8마리까지만 피해 — 그 뒤는 밀기만. 보스 20.
 // - 로사리: 지나갈 때마다 1회 최대 HP 12% + 밀려남. 마틸다는 건드리지 않는다(B01 — 스테이지 7 보스는 B11이라 B01은 마틸다뿐).
 // 소리(2026-12-01 soundmini): 예고 = 버스 경적 stage7BusHorn, 주행 = 엔진 통과음 stage7BusPass(배정 정본 lib/stage7BusSfx.js), 치기 = slteraCrash.
@@ -19,12 +20,14 @@ import { applyEnemyHit, isPointInOrientedBox2D } from '../lib/weaponCollision.js
 import { isBossType } from '../lib/burstEvents.js'
 import { getStageBounds } from '../lib/stageConfig.js'
 import { EXPANSION_STAGES } from '../lib/expansionContent.js'
+import { expansionAttackSnapshots } from '../lib/expansionAttackRuntime.js'
 import { slteraPlayerLaunch, startSlteraPlayerLaunch } from '../lib/slteraEvent.js'
 import { KNOCK_FLIGHT_DEATH_STYLE } from '../lib/knockFlightDeath.js'
 import {
   VILLAGE_BUS_BODY_PAD, VILLAGE_BUS_BOSS_PAD, VILLAGE_BUS_BOSS_SHOVE, VILLAGE_BUS_DAMAGE_SOURCE, VILLAGE_BUS_PHASE,
   VILLAGE_BUS_PLAYER_SHOVE, VILLAGE_BUS_ZOMBIE_SHOVE, claimVillageBusPlayerHit, claimVillageBusZombieHit,
-  createVillageBusState, getVillageBusShoveDir, getVillageBusSweepBox, getVillageBusWarnRect, publishVillageBusLive, resetVillageBusLive, stepVillageBus,
+  VILLAGE_BUS_KIND, createVillageBusState, getVillageBusShoveDir, getVillageBusSweepBox, getVillageBusWarnRect, publishVillageBusLive, resetVillageBusLive,
+  startBossVanPass, stepVillageBus,
 } from '../lib/villageBus.js'
 import VillageBusModel from './VillageBusModel.jsx'
 
@@ -46,6 +49,29 @@ function getHatchTexture() {
   hatchTexture.wrapS = hatchTexture.wrapT = THREE.RepeatWrapping
   hatchTexture.colorSpace = THREE.SRGBColorSpace
   return hatchTexture
+}
+
+// 노랑/검정 빗금(보스 승합차 길 — 공통 규칙: 노랑/검정 빗금 = 길 막힘).
+let vanHatchTexture = null
+function getVanHatchTexture() {
+  if (vanHatchTexture || typeof document === 'undefined') return vanHatchTexture
+  const c = document.createElement('canvas')
+  c.width = 64; c.height = 64
+  const g = c.getContext('2d')
+  g.fillStyle = '#FFC61A'; g.fillRect(0, 0, 64, 64)
+  g.strokeStyle = '#14120F'; g.lineWidth = 12
+  for (let i = -64; i < 128; i += 32) { g.beginPath(); g.moveTo(i, 64); g.lineTo(i + 64, 0); g.stroke() }
+  vanHatchTexture = new THREE.CanvasTexture(c)
+  vanHatchTexture.wrapS = vanHatchTexture.wrapT = THREE.RepeatWrapping
+  vanHatchTexture.colorSpace = THREE.SRGBColorSpace
+  return vanHatchTexture
+}
+// 보스 승합차 = 버스 모델 0.8배(길이 4u → 3.2u, 폭 2u → 1.6u, bossCall.vanLengthUnits/vanWidthUnits와 같다).
+const VAN_MODEL_SCALE = 0.8
+// 이 판 B11의 b11_van 스냅샷(windup 중) 찾기. 없으면 null.
+function findBossVanSnapshot(bossId) {
+  for (const snap of expansionAttackSnapshots.values()) if (snap.special === 'van_lane' && snap.type === bossId && snap.phase === 'windup') return snap
+  return null
 }
 
 function createImpact() {
@@ -71,8 +97,10 @@ export default function VillageBus({ stageId, gameKey }) {
       scratch: createWeaponTargetScratch(), impact: createImpact(), lastThudMs: -Infinity, warnRect: { visible: false, centerX: 0, centerZ: 0, halfX: 0, halfZ: 0 },
     }
   }
+  const vanRef = useRef(null)
   const warnMaterial = useMemo(() => new THREE.MeshBasicMaterial({ map: getHatchTexture(), transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false }), [])
-  useEffect(() => () => { warnMaterial.dispose(); resetVillageBusLive() }, [warnMaterial])
+  const vanWarnMaterial = useMemo(() => new THREE.MeshBasicMaterial({ map: getVanHatchTexture(), transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false }), [])
+  useEffect(() => () => { warnMaterial.dispose(); vanWarnMaterial.dispose(); resetVillageBusLive() }, [warnMaterial, vanWarnMaterial])
 
   usePlayingFrame(() => {
     if (!cfg) return
@@ -80,11 +108,22 @@ export default function VillageBus({ stageId, gameKey }) {
     const bus = st.bus
     const nowMs = getRuntimeElapsedMs()
     const live = useGameStore.getState()
-    const bossAlive = (live.bossAliveCount ?? 0) > 0 && live.currentStageId === stageId
-    const ev = stepVillageBus(bus, cfg, { nowMs, bounds: st.bounds, playerX: playerPos.x, bossAlive }, st.events)
+    // 보스 승합차 호출: B11 패턴 스냅샷이 windup이면 그 길·방향으로 예고를 시작하고, 예고가 끝나는 순간(스냅샷 windup 끝) 출발한다.
+    if (cfg.bossCall && bus.phase === VILLAGE_BUS_PHASE.IDLE) {
+      const snap = findBossVanSnapshot(cfg.bossCall.bossId)
+      if (snap && snap.gameKey === live.gameKey) {
+        startBossVanPass(bus, cfg, { attackId: snap.attackId, laneZ: snap.vanLaneZ, direction: snap.vanDirection, driveStartMs: nowMs + Math.max(0, snap.windupMs - snap.elapsedMs) }, nowMs, st.bounds)
+      }
+    }
+    const ev = stepVillageBus(bus, cfg, { nowMs, bounds: st.bounds }, st.events)
     publishVillageBusLive(bus, cfg, gameKey)
-    if (ev.warningStarted) { try { emitSfx(getStage7BusHornCue()) } catch { /* 오디오는 선택 사항 */ } }
-    if (ev.driveStarted) { try { emitSfx(getStage7BusPassCue(bus.durationMs)) } catch { /* 오디오는 선택 사항 */ } }
+    const bossVan = bus.plan?.kind === VILLAGE_BUS_KIND.BOSS
+    // 도로 버스: 예고 = 버스 경적, 주행 = 통과음. 보스 승합차: 예고 소리는 보스 손종(b11BusCall, 런타임), 출발 = 승합차 경적 b11VanHorn.
+    if (ev.warningStarted && !bossVan) { try { emitSfx(getStage7BusHornCue()) } catch { /* 오디오는 선택 사항 */ } }
+    if (ev.driveStarted) {
+      if (bossVan) { try { emitSfx({ id: 'b11VanHorn', volume: 0.8 }) } catch { /* 오디오는 선택 사항 */ } }
+      try { emitSfx(getStage7BusPassCue(bus.durationMs)) } catch { /* 오디오는 선택 사항 */ }
+    }
 
     // 예고 빗금: 예고 중 = 길 전체, 주행 중 = 버스가 아직 지나가지 않은 앞쪽만(지나간 구간은 바로 비워 버스 뒤로 건널 수 있게).
     // 깜빡임으로 박자를 보인다. 빗금 무늬는 월드 좌표에 고정(2u 한 칸) — 사각형이 줄어도 무늬가 미끄러지지 않는다.
@@ -92,10 +131,12 @@ export default function VillageBus({ stageId, gameKey }) {
     const w = getVillageBusWarnRect(bus, cfg, st.warnRect)
     if (warn) {
       warn.visible = w.visible
+      const mat = bossVan ? vanWarnMaterial : warnMaterial
+      if (warn.material !== mat) warn.material = mat
       if (w.visible) {
         warn.position.set(w.centerX, WARN_Y, w.centerZ)
         warn.scale.set(w.halfX * 2, w.halfZ * 2, 1)
-        const map = warnMaterial.map
+        const map = mat.map
         if (map) {
           // 평면은 x축 −90° 회전: 로컬 u = 월드 +x, 로컬 v = 월드 −z. 반복 = 반폭(2u당 한 칸), 오프셋으로 월드에 고정.
           map.repeat.set(w.halfX, w.halfZ)
@@ -103,14 +144,15 @@ export default function VillageBus({ stageId, gameKey }) {
           map.offset.set(ou - Math.floor(ou), ov - Math.floor(ov))
         }
         const sinceWarn = nowMs - bus.warnStartMs
-        warnMaterial.opacity = bus.phase === VILLAGE_BUS_PHASE.WARNING ? 0.45 + 0.3 * (0.5 + 0.5 * Math.sin(sinceWarn / 90)) : 0.5
+        mat.opacity = bus.phase === VILLAGE_BUS_PHASE.WARNING ? 0.45 + 0.3 * (0.5 + 0.5 * Math.sin(sinceWarn / 90)) : 0.5
       }
     }
 
-    const model = busRef.current
     const driving = bus.phase === VILLAGE_BUS_PHASE.DRIVING || ev.passEnded
-    if (model) {
-      model.visible = bus.phase === VILLAGE_BUS_PHASE.DRIVING
+    for (const [ref, mine] of [[busRef, !bossVan], [vanRef, bossVan]]) {
+      const model = ref.current
+      if (!model) continue
+      model.visible = mine && bus.phase === VILLAGE_BUS_PHASE.DRIVING
       if (model.visible) { model.position.set(bus.x, 0, bus.z); model.rotation.y = bus.heading }
     }
     if (!driving) return
@@ -161,7 +203,7 @@ export default function VillageBus({ stageId, gameKey }) {
 
     // ── 로사리 ──
     if (live.phase === 'playing' && isPointInOrientedBox2D(box.centerX, box.centerZ, box.yaw, box.halfWidth + VILLAGE_BUS_BODY_PAD, box.halfDepth + VILLAGE_BUS_BODY_PAD, playerPos.x, playerPos.z)) {
-      const damage = claimVillageBusPlayerHit(bus, cfg, live.player?.maxHp ?? 0)
+      const damage = claimVillageBusPlayerHit(bus, cfg, live.player?.maxHp ?? 0, live.player?.hp ?? 0)
       if (damage > 0) {
         const dir = getVillageBusShoveDir(bus, playerPos.x, playerPos.z, st.dir)
         startSlteraPlayerLaunch(slteraPlayerLaunch, dir.x, dir.z, VILLAGE_BUS_PLAYER_SHOVE.distance, VILLAGE_BUS_PLAYER_SHOVE.sec)
@@ -186,6 +228,13 @@ export default function VillageBus({ stageId, gameKey }) {
       <group ref={busRef} visible={false} name="village-bus">
         <VillageBusModel speed={cfg.speedUnitsPerSec} />
       </group>
+      {cfg.bossCall && (
+        <group ref={vanRef} visible={false} name="village-boss-van">
+          <group scale={VAN_MODEL_SCALE}>
+            <VillageBusModel speed={cfg.speedUnitsPerSec} />
+          </group>
+        </group>
+      )}
     </>
   )
 }

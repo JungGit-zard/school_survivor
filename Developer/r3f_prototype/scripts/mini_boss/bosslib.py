@@ -573,7 +573,7 @@ def ground_root(root):
     bpy.context.view_layer.update()
 
 
-PROP_WORDS = ('stamp', 'ledger', 'bell', 'mic', 'stand', 'flag', '_hand', 'sash', 'podium')
+PROP_WORDS = ('stamp', 'ledger', 'clipboard', 'bell', 'mic', 'stand', 'flag', '_hand', 'sash', 'podium')
 
 
 def _is_prop(o):

@@ -18,8 +18,9 @@ import { TELEGRAPH_FEATHER } from '../../lib/telegraphStyle.js'
 afterEach(() => vi.restoreAllMocks())
 
 describe('B10 telegraph shapes (spec Part B §6-1 · §12-3)', () => {
-  it('maps the approval stamp to a disk and the attendance-ledger swing to a sector', () => {
-    expect(EXPANSION_PATTERN_SHAPES.b10_p1).toBe('disk')
+  // 2026-12-05 보스 특수기: 결재 도장(disk) → 결재 라인(도장 4개 'disks', 전용 그림 bossSpecialTelegraphs.js).
+  it('maps the approval line to disks and the approval-board swing to a sector', () => {
+    expect(EXPANSION_PATTERN_SHAPES.b10_p1).toBe('disks')
     expect(EXPANSION_PATTERN_SHAPES.b10_p2).toBe('sector')
   })
 
@@ -104,46 +105,9 @@ describe('B05 chant cross telegraph eases in and out (visual only)', () => {
     expect(at('windup', undefined)).toMatchObject({ fade: 1, scale: 1, flash: 0 })
   })
 
-  it('keeps one root from windup through the hit into the fade-out, then removes it (no pop in, no pop out)', () => {
-    clearExpansionAttacks()
-    const state = createExpansionAttackState('B05', 'b05-chant'); state.patternIndex = 1
-    const base = { x: 0, z: 0, playerX: 0, playerZ: 2, alive: true, playing: true, gameKey: 0, hpRatio: 1, deltaMs: 2500, stageId: 'stage6', halfX: 7.5, halfZ: 19.2, obstacles: [] }
-    stepExpansionAttack(state, base)
-    const snap = state.snapshot
-    expect(snap?.patternId).toBe('b05_p2')
-    const group = new THREE.Group(), cache = new Map()
-    syncExpansionTelegraphs(group, cache, [snap])
-    const root = group.children[0]
-    expect(root.userData.b05Chant).toBe(true)
-    expect(root.scale.x).toBeCloseTo(B05_CHANT_TELEGRAPH.startScale, 6)
-    expect(root.userData.fillMat.opacity).toBe(0)
-    const geometries = []; root.traverse((n) => { if (n.isMesh) geometries.push(n.geometry) })
-    const step = (ms) => { stepExpansionAttack(state, { ...base, playerX: 6, playerZ: 6, deltaMs: ms }); syncExpansionTelegraphs(group, cache, [snap]) }
-    step(700)
-    expect(root.scale.x).toBe(1)
-    step(699) // 1399ms: 타격 직전
-    expect(snap.phase).toBe('windup')
-    expect(root.userData.fillMat.opacity).toBeCloseTo(EXPANSION_TELEGRAPH_FILL.windupOpacity + EXPANSION_TELEGRAPH_FILL.windupOpacityGain * 1399 / 1400, 5)
-    step(1) // 1400ms: 타격 순간
-    expect(snap.phase).toBe('active')
-    expect(group.children[0]).toBe(root)
-    expect(root.scale.x).toBe(1)
-    expect(root.userData.fillMat.color.getHexString()).toBe(new THREE.Color(EXPANSION_TELEGRAPH_FILL.activeColor).getHexString())
-    expect(root.userData.fillMat.opacity).toBeCloseTo(EXPANSION_TELEGRAPH_FILL.activeOpacity + B05_CHANT_TELEGRAPH.impactFlashOpacity, 5)
-    step(350) // recovery 시작: 예전에는 여기서 바로 사라졌다.
-    expect(snap.phase).toBe('recovery')
-    expect(group.children[0]).toBe(root)
-    expect(root.userData.fillMat.opacity).toBeCloseTo(EXPANSION_TELEGRAPH_FILL.activeOpacity, 5)
-    step(210)
-    expect(root.userData.fillMat.opacity).toBeGreaterThan(0)
-    expect(root.userData.fillMat.opacity).toBeLessThan(EXPANSION_TELEGRAPH_FILL.activeOpacity)
-    const kept = []; root.traverse((n) => { if (n.isMesh) kept.push(n.geometry) })
-    expect(kept).toEqual(geometries) // 페이즈가 바뀌어도 지오메트리를 다시 만들지 않는다
-    step(220)
-    expect(group.children).toHaveLength(0)
-    expect(cache.size).toBe(0)
-    clearExpansionAttacks()
-  })
+  // 2026-12-05 교가 제창 3절: b05_p2는 이제 십자 3번(cross_seq)이라 전용 그림(bossSpecialTelegraphs.js)이 그린다.
+  // 한 root 유지·recovery 페이드·타격 순간 그림 = 피격 범위 대조는 BossSpecialTelegraphs.test.js가 절마다 본다.
+  // 아래 envelope 곡선(b05ChantTelegraphEnvelope)은 순수 함수로 남아 있어 위 테스트가 계속 본다.
 
   it('other bosses keep the old behaviour (no envelope, gone in recovery)', () => {
     const event = { patternId: 'b08_p1', shape: 'cross', phase: 'windup', originXZ: [0, 0], rangeUnits: 5, widthUnits: 0.7, windupMs: 1400, activeMs: 350, elapsedMs: 0 }
@@ -158,44 +122,4 @@ describe('B05 chant cross telegraph eases in and out (visual only)', () => {
     expect(group.children).toHaveLength(0)
   })
 
-  it('at the moment of impact the drawn cross is exactly the damage area (independent triangle oracle)', () => {
-    clearExpansionAttacks()
-    const state = createExpansionAttackState('B05', 'b05-oracle'); state.patternIndex = 1
-    const base = { x: 5.8, z: 0, playerX: 5.9, playerZ: 0.3, alive: true, playing: true, gameKey: 0, hpRatio: 1, deltaMs: 2500, stageId: 'stage6', halfX: 7.5, halfZ: 19.2, obstacles: [{ x: 4, z: 2, halfX: 2, halfZ: 0.25, rotationY: 0.3 }] }
-    stepExpansionAttack(state, base)
-    const snap = state.snapshot
-    expect(snap?.patternId).toBe('b05_p2')
-    const group = new THREE.Group(), cache = new Map()
-    syncExpansionTelegraphs(group, cache, [snap])
-    stepExpansionAttack(state, { ...base, playerX: -7, playerZ: -18, deltaMs: snap.windupMs }) // 정확히 타격 순간
-    expect(snap.phase).toBe('active')
-    syncExpansionTelegraphs(group, cache, [snap])
-    const root = group.children[0]
-    group.updateMatrixWorld(true)
-    const tris = []
-    let featherMeshes = 0
-    root.traverse((mesh) => {
-      if (!mesh.isMesh) return
-      // 2026-11-22 soft edge: the feather band lies OUTSIDE the hit area and fades to 0 — the opaque core is what must match.
-      if (mesh.name === TELEGRAPH_FEATHER.name) { featherMeshes++; return }
-      const p = mesh.geometry.attributes.position, idx = mesh.geometry.index
-      for (let i = 0; i < (idx?.count ?? p.count); i += 3) {
-        const vs = [0, 1, 2].map((j) => { const v = new THREE.Vector3().fromBufferAttribute(p, idx ? idx.getX(i + j) : i + j).applyMatrix4(mesh.matrixWorld); v.y = 0; return v })
-        const t = new THREE.Triangle(...vs); if (t.getArea() > 1e-10) tris.push(t)
-      }
-    })
-    expect(tris.length).toBeGreaterThan(0)
-    expect(featherMeshes).toBe(1)
-    const q = new THREE.Vector3()
-    let checked = 0
-    for (let ix = 0; ix < 23; ix++) for (let iz = 0; iz < 25; iz++) {
-      const x = -7.4 + ix * 0.67, z = -8.17 + iz * 0.71, pt = new THREE.Vector3(x, 0, z)
-      let d = Infinity; for (const t of tris) { t.closestPointToPoint(pt, q); d = Math.min(d, pt.distanceTo(q)) }
-      if (Math.abs(d - 0.192) < 1e-5) continue
-      expect(expansionAttackContains(snap, x, z, 0.192), `${x},${z}`).toBe(Math.abs(x) <= 7.5 && Math.abs(z) <= 19.2 && d <= 0.192)
-      checked++
-    }
-    expect(checked).toBeGreaterThan(500)
-    clearExpansionAttacks()
-  })
 })
