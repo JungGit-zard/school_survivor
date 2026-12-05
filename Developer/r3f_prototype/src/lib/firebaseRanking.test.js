@@ -327,7 +327,9 @@ describe('firebaseRanking submitRun — direct RTDB write (Spark, no Cloud Funct
     await submitRun(user, { stageId: 'stage1', score: 0, timeMs: 0 })
     await submitRun(user, { stageId: 'stage1', score: 30, timeMs: 30000 })
     await submitRun(user, { stageId: 'stage1', score: 60, timeMs: 60000 })
-    expect(mod.get).toHaveBeenCalledTimes(6)
+    // 6 bucket reads + 1 once-per-session read of the account's carried-over ranking nickname
+    // (no saved profile nickname in this test).
+    expect(mod.get).toHaveBeenCalledTimes(7)
     expect(mod.update).toHaveBeenCalledTimes(3)
     expect(Object.values(writes).every((entry) => entry.score === 60)).toBe(true)
   })

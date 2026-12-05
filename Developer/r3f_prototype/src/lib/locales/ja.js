@@ -274,6 +274,8 @@ export default {
   'settings.err.network': 'ネットワークエラーで削除できませんでした。接続を確認してもう一度お試しください。',
   'settings.err.progressDeleteFailed': '進行データの削除に失敗しました。しばらくしてからもう一度お試しください。',
   'settings.err.unknown': '不明なエラーで削除できませんでした。しばらくしてからもう一度お試しください。',
+  'settings.err.nicknameSave': 'ニックネームを保存できませんでした。接続を確認してもう一度お試しください。',
+  'settings.err.nicknameRanking': 'ニックネームは保存されましたが、ランキングの名前はまだ更新されていません。もう一度保存を押してください。',
   'settings.err.reauthFailed': '再認証に失敗しました。再ログインしてお試しください。',
 
   // ─── ニックネーム検証 ───

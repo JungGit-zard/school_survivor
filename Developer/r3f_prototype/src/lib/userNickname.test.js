@@ -60,4 +60,21 @@ describe('displayNickname', () => {
       setLocale('ko')
     }
   })
+
+  it('shows new 생존학생 guest names and old 생존자 guest names the same way in every language (Terry 12-05)', async () => {
+    const { displayNickname } = await import('./userNickname.js')
+    const { setLocale } = await import('./i18n.js')
+    try {
+      setLocale('ko')
+      expect(displayNickname('생존학생-a1B2c3')).toBe('생존학생-a1B2c3')
+      expect(displayNickname('생존자-a1B2c3')).toBe('생존학생-a1B2c3')
+      expect(displayNickname('생존학생-a1B2c3x')).toBe('생존학생-a1B2c3x')
+      setLocale('en')
+      expect(displayNickname('생존학생-a1B2c3')).toBe('Survivor-a1B2c3')
+      setLocale('ja')
+      expect(displayNickname('생존학생-a1B2c3')).toBe('サバイバー-a1B2c3')
+    } finally {
+      setLocale('ko')
+    }
+  })
 })

@@ -1,5 +1,5 @@
 import { getFirebaseConfig, isFirebaseAuthConfigured } from './firebaseAuth.js'
-import { validateNickname } from './userNickname.js'
+import { GUEST_AUTO_NICKNAME_PREFIX, validateNickname } from './userNickname.js'
 
 const APP_NAME = 'guest-ranking'
 let clientPromise = null
@@ -85,7 +85,7 @@ async function loadNickname(uid) {
   const snapshot = await mod.get(ref)
   let nickname = snapshot.val()
   if (!snapshot.exists()) {
-    nickname = `생존자-${uid.slice(-6)}`
+    nickname = `${GUEST_AUTO_NICKNAME_PREFIX}-${uid.slice(-6)}`
     await mod.set(ref, nickname)
   } else if (!validateNickname(nickname).ok) {
     throw new Error('Firebase guest nickname is invalid.')
@@ -109,15 +109,55 @@ export async function saveGuestRankingNickname(value) {
     const { db, mod } = await getClient()
     await mod.set(mod.ref(db, nicknamePath(user.uid)), result.nickname)
     nicknames.set(user.uid, result.nickname)
+    // 여기부터 닉네임은 저장됐다. 랭킹 표시명 갱신만 실패하면 reason 'rankingRename'으로 알린다.
     const { renameRankingEntriesForUser } = await import('./firebaseRanking.js')
-    const renamed = await renameRankingEntriesForUser(user, result.nickname)
+    const renamed = await renameRankingEntriesForUser(user, result.nickname).catch(() => ({ failed: ['error'] }))
     if (renamed?.failed?.length || renamed?.reason) {
-      throw new Error('닉네임은 저장됐지만 랭킹 이름을 갱신하지 못했습니다. 다시 시도해 주세요.')
+      return { ok: false, nickname: result.nickname, error: '', reason: 'rankingRename' }
     }
     return result
-  } catch (error) {
-    return { ok: false, nickname: getGuestRankingNickname(), error: error?.message || '닉네임을 저장하지 못했습니다.' }
+  } catch {
+    return { ok: false, nickname: getGuestRankingNickname(), error: '', reason: 'saveFailed' }
   }
+}
+
+// 게스트 → Google 로그인 직전: 이 기기에 이미 저장된 게스트(익명) 세션만 돌려준다.
+// 새 익명 계정을 만들지 않고, 네트워크도 타지 않는다(팝업이 사용자 탭 직후에 열려야 한다).
+// 닉네임은 이번 접속에서 이미 읽어 둔 값만 담는다 — 없으면 전환 단계에서 readGuestNickname으로 읽는다.
+export async function peekGuestSession() {
+  let client
+  try {
+    client = await getClient()
+  } catch {
+    return null
+  }
+  const user = client.auth.currentUser
+  if (!user?.uid || !user.isAnonymous) return null
+  return { user, auth: client.auth, authModule: client.authModule, nickname: nicknames.get(user.uid) ?? '' }
+}
+
+// 저장된 게스트 닉네임을 읽기만 한다(없으면 ''). 자동 닉네임을 새로 만들지 않는다.
+export async function readGuestNickname(uid) {
+  if (nicknames.has(uid)) return nicknames.get(uid)
+  const { db, mod } = await getClient()
+  const snapshot = await mod.get(mod.ref(db, nicknamePath(uid)))
+  const nickname = snapshot.exists() ? snapshot.val() : ''
+  return validateNickname(nickname).ok ? nickname : ''
+}
+
+// 게스트 기록을 Google 계정으로 넘긴 뒤 이 기기의 게스트 세션을 닫는다. 다음 게스트 플레이는
+// 새 익명 uid와 새 자동 닉네임으로 시작한다(넘긴 기록이 옛 게스트 이름으로 다시 쌓이지 않게).
+// removeProfile: 기록을 다른 uid로 옮긴 경우(이미 있던 계정)에만 옛 게스트 닉네임 노드를 지운다.
+// 같은 uid로 연결된 경우 그 노드는 이제 계정의 랭킹용 닉네임이라 지우지 않는다.
+export async function endGuestSession({ removeProfile = false } = {}) {
+  if (!clientPromise) return
+  const { auth, authModule, db, mod } = await getClient()
+  const uid = auth.currentUser?.uid
+  if (removeProfile && uid && auth.currentUser?.isAnonymous) {
+    await Promise.resolve().then(() => mod.remove(mod.ref(db, `rankingService/v1/guestProfiles/${uid}`))).catch(() => {})
+  }
+  await authModule.signOut(auth)
+  if (uid) nicknames.delete(uid)
 }
 
 export async function getGuestRankingClient() {

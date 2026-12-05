@@ -274,6 +274,8 @@ export default {
   'settings.err.network': 'Deletion failed due to a network error. Check your connection and try again.',
   'settings.err.progressDeleteFailed': 'Failed to delete your progress. Please try again in a moment.',
   'settings.err.unknown': 'Deletion failed due to an unknown error. Please try again in a moment.',
+  'settings.err.nicknameSave': "Couldn't save your nickname. Check your connection and try again.",
+  'settings.err.nicknameRanking': "Your nickname was saved, but the ranking name hasn't updated yet. Tap Save again.",
   'settings.err.reauthFailed': 'Re-authentication failed. Please sign in again and retry.',
 
   // ─── Nickname validation ───

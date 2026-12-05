@@ -272,6 +272,8 @@ export default {
   'settings.err.network': '네트워크 오류로 삭제하지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요.',
   'settings.err.progressDeleteFailed': '진행도 삭제에 실패했습니다. 잠시 후 다시 시도해 주세요.',
   'settings.err.unknown': '알 수 없는 오류로 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+  'settings.err.nicknameSave': '닉네임을 저장하지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요.',
+  'settings.err.nicknameRanking': '닉네임은 저장됐지만 랭킹 이름을 아직 바꾸지 못했습니다. 저장을 다시 눌러 주세요.',
   'settings.err.reauthFailed': '재인증에 실패했습니다. 다시 로그인한 뒤 시도해 주세요.',
 
   // ─── 닉네임 검증 ───

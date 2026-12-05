@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { getFirebaseProgressRuntimeSnapshot, isFirebaseProgressHydrated, requestCloudProgressSave, updateFirebasePlayerProfile } from '../lib/firebaseProgress.js'
 import { getGuestRankingNickname, getRankingUser, saveGuestRankingNickname } from '../lib/guestRankingIdentity.js'
-import { getSavedNickname, saveNicknameForUser, validateNickname } from '../lib/userNickname.js'
+import { displayNickname, getSavedNickname, saveNicknameForUser, validateNickname } from '../lib/userNickname.js'
 import { DEFAULT_SETTINGS, applyHitCameraShake, applyLanguage, applyReducedEffects, applyScientificNotation, loadGuestSessionSettings, loadTitleSettings, saveGuestSessionSettings, saveTitleSettings } from '../lib/titleSettings.js'
 import { schoolPanel, schoolButton, uiBorders, uiPalette, uiShadows, uiType } from '../lib/uiStyle.js'
 import { LOCALE_OPTIONS, useLocale, useT } from '../lib/i18n.js'
@@ -146,7 +146,7 @@ export default function LobbySettingsModal({ onClose, onNicknameChange, onLogout
   }
 
   const openNicknameEditor = () => {
-    setNicknameInput(authUser ? getSavedNickname(authUser) || authUser.displayName || '' : getGuestRankingNickname())
+    setNicknameInput(authUser ? getSavedNickname(authUser) || authUser.displayName || '' : displayNickname(getGuestRankingNickname()))
     setNicknameError('')
     setNicknameOpen(true)
   }
@@ -169,6 +169,14 @@ export default function LobbySettingsModal({ onClose, onNicknameChange, onLogout
         if (!remoteSettingsReady) throw new Error('progress-not-ready')
         result = saveNicknameForUser(authUser, nicknameInput)
         if (!await requestCloudProgressSave()) throw new Error('save-failed')
+        // 계정 닉네임이 저장된 뒤 내 랭킹 엔트리(오늘·이번 주·전체 보드)의 표시명도 바꾼다.
+        if (result.ok) {
+          const { renameRankingEntriesForUser } = await import('../lib/firebaseRanking.js')
+          const renamed = await renameRankingEntriesForUser(authUser, result.nickname).catch(() => ({ failed: ['error'] }))
+          if (renamed?.failed?.length || (renamed?.reason && renamed.reason !== 'unavailable')) {
+            result = { ok: false, nickname: result.nickname, error: '', reason: 'rankingRename' }
+          }
+        }
       } else {
         result = await saveGuestRankingNickname(nicknameInput)
       }
@@ -177,8 +185,10 @@ export default function LobbySettingsModal({ onClose, onNicknameChange, onLogout
         setGuestNickname(getGuestRankingNickname())
       }
       if (!result.ok) {
-        if (!authUser) onNicknameChange?.(getGuestRankingNickname())
-        setNicknameError(result.error || t('settings.err.network'))
+        // 닉네임은 저장됐고 랭킹 표시명만 못 바꿨다: 화면 이름은 새 닉네임으로, 저장을 다시 누르면 랭킹만 재시도된다.
+        if (result.reason === 'rankingRename') onNicknameChange?.(result.nickname)
+        else if (!authUser) onNicknameChange?.(getGuestRankingNickname())
+        setNicknameError(result.reason === 'rankingRename' ? t('settings.err.nicknameRanking') : (result.error || t('settings.err.nicknameSave')))
         return
       }
       setNicknameOpen(false)
@@ -188,7 +198,7 @@ export default function LobbySettingsModal({ onClose, onNicknameChange, onLogout
       if (authUser && isFirebaseProgressHydrated(authUser)) {
         updateFirebasePlayerProfile((profile) => ({ ...profile, nickname: previous }))
       }
-      setNicknameError(t('settings.err.network'))
+      setNicknameError(t('settings.err.nicknameSave'))
     } finally {
       setNicknameBusy(false)
     }
@@ -394,7 +404,7 @@ export default function LobbySettingsModal({ onClose, onNicknameChange, onLogout
             <button type="button" data-ui-sfx="open" style={styles.settingRow} onClick={openNicknameEditor} disabled={!!authUser && !remoteSettingsReady}>
               <span style={styles.rowText}>
                 <strong style={styles.rowTitle}>{t('settings.nickname')}</strong>
-                <span style={styles.rowDescription}>{(authUser ? getSavedNickname(authUser) || authUser.displayName : guestNickname) || t('settings.notSet')}</span>
+                <span style={styles.rowDescription}>{(authUser ? getSavedNickname(authUser) || authUser.displayName : displayNickname(guestNickname)) || t('settings.notSet')}</span>
               </span>
               <span style={styles.arrow}>›</span>
             </button>

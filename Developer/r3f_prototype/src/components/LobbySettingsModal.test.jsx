@@ -18,6 +18,11 @@ vi.mock('../lib/guestRankingIdentity.js', () => ({
   saveGuestRankingNickname: vi.fn(async (nickname) => ({ ok: true, nickname })),
 }))
 
+vi.mock('../lib/firebaseRanking.js', async (importOriginal) => ({
+  ...await importOriginal(),
+  renameRankingEntriesForUser: vi.fn(async () => ({ attempted: 33, updated: ['a'], failed: [] })),
+}))
+
 vi.mock('../lib/firebaseProgress.js', async (importOriginal) => ({
   ...await importOriginal(),
   requestCloudProgressSave: vi.fn(async () => true),
@@ -34,6 +39,15 @@ vi.mock('../lib/accountDeletion.js', () => ({
 }))
 
 const { deleteAccountAndData, reauthenticateForDeletion } = await import('../lib/accountDeletion.js')
+const { renameRankingEntriesForUser } = await import('../lib/firebaseRanking.js')
+
+async function typeNickname(container, value) {
+  const input = container.querySelector('#lobby-nickname-input')
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
 
 describe('LobbySettingsModal', () => {
   it.each([true, false])('edits a guest nickname without Google/progress and handles save outcome %s', async (ok) => {
@@ -73,6 +87,61 @@ describe('LobbySettingsModal', () => {
     // 위 mockDeleteResult/mockReauthResult를 읽는 기본 구현으로 되돌린다.
     deleteAccountAndData.mockImplementation(async () => mockDeleteResult)
     reauthenticateForDeletion.mockImplementation(async () => mockReauthResult)
+  })
+
+  it('signed in: saves the nickname to the account, then renames my ranking entries', async () => {
+    renameRankingEntriesForUser.mockResolvedValueOnce({ attempted: 33, updated: ['a'], failed: [] })
+    const onNicknameChange = vi.fn()
+    const view = renderSettings({ onNicknameChange })
+    await clickButtonByText(view.container, '닉네임')
+    await typeNickname(view.container, '  새   이름 ')
+    await clickButtonByText(view.container, '저장')
+    await flushAsyncWork()
+    expect(getFirebaseProgressRuntimeSnapshot().profile.nickname).toBe('새 이름')
+    expect(requestCloudProgressSave).toHaveBeenCalled()
+    expect(renameRankingEntriesForUser).toHaveBeenCalledWith(expect.objectContaining({ uid: 'test-user' }), '새 이름')
+    expect(onNicknameChange).toHaveBeenCalledWith('새 이름')
+    expect(view.container.querySelector('#lobby-nickname-input')).toBeNull()
+    view.unmount()
+  })
+
+  it('signed in: keeps the saved nickname but says so when the ranking names could not be updated', async () => {
+    renameRankingEntriesForUser.mockResolvedValueOnce({ attempted: 33, updated: [], failed: ['p'] })
+    const onNicknameChange = vi.fn()
+    const view = renderSettings({ onNicknameChange })
+    await clickButtonByText(view.container, '닉네임')
+    await typeNickname(view.container, '새이름')
+    await clickButtonByText(view.container, '저장')
+    await flushAsyncWork()
+    expect(getFirebaseProgressRuntimeSnapshot().profile.nickname).toBe('새이름')
+    expect(onNicknameChange).toHaveBeenCalledWith('새이름')
+    expect(view.container.textContent).toContain('랭킹 이름을 아직 바꾸지 못했습니다')
+    view.unmount()
+  })
+
+  it('signed in: rejects a too-short or too-long nickname before saving anything', async () => {
+    const view = renderSettings()
+    await clickButtonByText(view.container, '닉네임')
+    await typeNickname(view.container, 'a')
+    await clickButtonByText(view.container, '저장')
+    expect(view.container.textContent).toContain('2글자 이상')
+    expect(requestCloudProgressSave).not.toHaveBeenCalled()
+    expect(renameRankingEntriesForUser).not.toHaveBeenCalled()
+    view.unmount()
+  })
+
+  it('guest: shows the ranking-name message when only the ranking rename failed', async () => {
+    useAuthStore.setState({ user: null, status: 'signedOut', progressStatus: 'idle' })
+    saveGuestRankingNickname.mockResolvedValueOnce({ ok: false, nickname: '새이름', error: '', reason: 'rankingRename' })
+    const onNicknameChange = vi.fn()
+    const view = renderSettings({ onNicknameChange })
+    await flushAsyncWork()
+    await clickButtonByText(view.container, '닉네임')
+    await typeNickname(view.container, '새이름')
+    await clickButtonByText(view.container, '저장')
+    expect(onNicknameChange).toHaveBeenCalledWith('새이름')
+    expect(view.container.textContent).toContain('랭킹 이름을 아직 바꾸지 못했습니다')
+    view.unmount()
   })
 
   it('offers one option per savable appearance, in detail order, with exactly one selected', () => {

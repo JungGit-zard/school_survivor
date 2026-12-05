@@ -35,8 +35,9 @@ it('retries idempotently and never replaces a newer event timestamp with an old 
   expect(result.skipped).toHaveLength(6)
   await submitRun(user, { ...run, lastPlayedAt: 1000 })
   expect(JSON.stringify([...rows])).toBe(initial)
-  // One read per bucket for the session, one coalesced write; the unchanged repeats send nothing.
-  expect(mod.get).toHaveBeenCalledTimes(6)
+  // One read per bucket for the session (+1 once-per-session read of the account's carried-over
+  // ranking nickname), one coalesced write; the unchanged repeats send nothing.
+  expect(mod.get).toHaveBeenCalledTimes(7)
   expect(mod.update).toHaveBeenCalledTimes(1)
 })
 

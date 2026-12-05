@@ -1,6 +1,7 @@
 import { create } from 'zustand'
-import { createFirebaseAuthClient, isFirebaseAuthConfigured } from '../lib/firebaseAuth.js'
+import { captureGuestSession, createFirebaseAuthClient, isFirebaseAuthConfigured, peekPersistedGuest } from '../lib/firebaseAuth.js'
 import { flushCloudProgressBeforeSignOut, hydrateCloudProgress, isFirebaseProgressHydrated, setCloudProgressUser } from '../lib/firebaseProgress.js'
+import { applyPendingProfileNickname, completeGuestAccountTransfer, hasCapturedGuest, noteSignedInAccount } from '../lib/guestAccountTransfer.js'
 
 let authClientPromise = null
 let unsubscribeAuth = null
@@ -34,6 +35,11 @@ export const useAuthStore = create((set, get) => ({
         return
       }
 
+      // 리다이렉트 로그인이 이번 로드에서 끝났으면 이 기기의 게스트 기록을 그 계정으로 옮긴다.
+      // 게스트 세션 확인은 기기 저장소만 본다. 그래도 로그인 표시가 막히지 않게 최대 3초만 기다린다.
+      if (client.redirectSignInUser) {
+        await Promise.race([captureGuestAfterRedirect(client.redirectSignInUser), new Promise((resolve) => setTimeout(resolve, 3000))])
+      }
       unsubscribeAuth?.()
       unsubscribeAuth = client.subscribe((user) => {
         syncCloudProgressUser(user)
@@ -74,6 +80,7 @@ export const useAuthStore = create((set, get) => ({
           set({ status: 'checking', user: null, signingIn: false, error: null })
           return null
         }
+        startGuestAccountTransfer(user)
         syncCloudProgressUser(user)
         set({ status: 'signedIn', user, signingIn: false, error: null })
         return user
@@ -128,6 +135,24 @@ export function _resetAuthStoreForTests() {
   })
 }
 
+async function captureGuestAfterRedirect(user) {
+  try {
+    await captureGuestSession(await peekPersistedGuest())
+    startGuestAccountTransfer(user)
+  } catch (error) {
+    if (typeof console !== 'undefined') console.warn('Guest session could not be checked after Google redirect sign-in.', error?.message ?? error)
+  }
+}
+
+// 게스트 → Google 전환 직후 한 번. 진행도 불러오기와 나란히 백그라운드로 돈다.
+function startGuestAccountTransfer(user) {
+  if (!user?.uid || !hasCapturedGuest()) return
+  noteSignedInAccount(user)
+  void completeGuestAccountTransfer(user).catch((error) => {
+    if (typeof console !== 'undefined') console.warn('Guest records were not moved to the Google account.', error?.message ?? error)
+  })
+}
+
 function getAuthClient() {
   if (!authClientPromise) authClientPromise = createFirebaseAuthClient()
   return authClientPromise
@@ -152,6 +177,8 @@ export function syncCloudProgressUser(user) {
   void (async () => {
     await hydrateCloudProgress(user)
     if (!isCurrentHydratedUser()) return
+    // 게스트에서 넘어온 닉네임: 계정 닉네임이 비어 있을 때만 채운다(진행도 화면이 'ready'를 보기 전에).
+    applyPendingProfileNickname(user)
     await refreshGameStoreFromStorage().catch(() => {})
     if (!isCurrentHydratedUser()) return
     useAuthStore.setState({ progressStatus: 'ready', progressError: null })

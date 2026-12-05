@@ -31,6 +31,8 @@ const firebaseAuthMock = vi.hoisted(() => ({
     signInWithPopup: vi.fn(),
     signInWithRedirect: vi.fn(),
     signInWithCredential: vi.fn(),
+    linkWithPopup: vi.fn(),
+    linkWithCredential: vi.fn(),
     signOut: vi.fn(),
     reauthenticateWithPopup: vi.fn(),
     deleteUser: vi.fn(),
@@ -38,9 +40,16 @@ const firebaseAuthMock = vi.hoisted(() => ({
       setCustomParameters = vi.fn()
       constructor() {}
       static credential = vi.fn(() => ({}))
+      static credentialFromResult = vi.fn(() => ({ kind: 'from-result' }))
+      static credentialFromError = vi.fn(() => ({ kind: 'from-error' }))
     },
   },
 }))
+
+// 게스트 세션은 기본값으로 없음. 게스트 → Google 연결 테스트만 값을 넣는다.
+const guestMock = vi.hoisted(() => ({ peekGuestSession: vi.fn(async () => null), captureGuestForSignIn: vi.fn() }))
+vi.mock('./guestRankingIdentity.js', () => ({ peekGuestSession: (...args) => guestMock.peekGuestSession(...args) }))
+vi.mock('./guestAccountTransfer.js', () => ({ captureGuestForSignIn: (...args) => guestMock.captureGuestForSignIn(...args) }))
 
 vi.mock('firebase/app', () => ({
   initializeApp: (...args) => firebaseAuthMock.app.initializeApp(...args),
@@ -63,6 +72,8 @@ vi.mock('firebase/auth', () => ({
   signInWithPopup: (...args) => firebaseAuthMock.auth.signInWithPopup(...args),
   signInWithRedirect: (...args) => firebaseAuthMock.auth.signInWithRedirect(...args),
   signInWithCredential: (...args) => firebaseAuthMock.auth.signInWithCredential(...args),
+  linkWithPopup: (...args) => firebaseAuthMock.auth.linkWithPopup(...args),
+  linkWithCredential: (...args) => firebaseAuthMock.auth.linkWithCredential(...args),
   signOut: (...args) => firebaseAuthMock.auth.signOut(...args),
   reauthenticateWithPopup: (...args) => firebaseAuthMock.auth.reauthenticateWithPopup(...args),
   deleteUser: (...args) => firebaseAuthMock.auth.deleteUser(...args),
@@ -460,5 +471,91 @@ describe('firebase auth configuration', () => {
 
     expect(firebaseAuthMock.auth.signOut).toHaveBeenCalledExactlyOnceWith(authInstance)
     expect(nativeAuthMock.signOut).not.toHaveBeenCalled()
+  })
+
+  describe('guest → Google sign-in keeps the guest records', () => {
+    const guestUser = { uid: 'guest-uid', isAnonymous: true }
+    const googleUser = (uid) => ({ uid, displayName: 'G', email: 'g@example.com', photoURL: '', emailVerified: true, providerData: [{ providerId: 'google.com' }] })
+    const reset = () => {
+      firebaseAuthMock.app.getApps.mockReturnValue([])
+      firebaseAuthMock.auth.getRedirectResult.mockReset().mockResolvedValue(null)
+      firebaseAuthMock.auth.signInWithPopup.mockReset()
+      firebaseAuthMock.auth.signInWithRedirect.mockReset()
+      firebaseAuthMock.auth.linkWithPopup.mockReset()
+      firebaseAuthMock.auth.linkWithCredential.mockReset()
+      firebaseAuthMock.auth.signInWithCredential.mockReset()
+      guestMock.peekGuestSession.mockReset().mockResolvedValue({ user: guestUser, nickname: '생존학생-uid123' })
+      guestMock.captureGuestForSignIn.mockReset()
+    }
+
+    it('links a new Google account to the guest uid with one popup, then signs the game app in with the same credential', async () => {
+      reset()
+      firebaseAuthMock.auth.linkWithPopup.mockResolvedValueOnce({ user: { ...guestUser, isAnonymous: false } })
+      firebaseAuthMock.auth.signInWithCredential.mockResolvedValueOnce({ user: googleUser('guest-uid') })
+      const client = await createFirebaseAuthClient(COMPLETE_ENV, DESKTOP_GAME_SCOPE)
+
+      await expect(client.signInWithGoogle()).resolves.toMatchObject({ uid: 'guest-uid' })
+      expect(firebaseAuthMock.auth.linkWithPopup).toHaveBeenCalledWith(guestUser, expect.anything(), firebaseAuthMock.auth.browserPopupRedirectResolver)
+      expect(firebaseAuthMock.auth.signInWithCredential).toHaveBeenCalledWith(expect.anything(), { kind: 'from-result' })
+      expect(firebaseAuthMock.auth.signInWithPopup).not.toHaveBeenCalled()
+      expect(guestMock.captureGuestForSignIn).toHaveBeenCalledWith(expect.objectContaining({ user: guestUser }))
+    })
+
+    it('signs in to the existing Google account when the credential is already in use, and marks the guest for a merge', async () => {
+      reset()
+      firebaseAuthMock.auth.linkWithPopup.mockRejectedValueOnce(Object.assign(new Error('in use'), { code: 'auth/credential-already-in-use' }))
+      firebaseAuthMock.auth.signInWithCredential.mockResolvedValueOnce({ user: googleUser('existing-uid') })
+      const client = await createFirebaseAuthClient(COMPLETE_ENV, DESKTOP_GAME_SCOPE)
+
+      await expect(client.signInWithGoogle()).resolves.toMatchObject({ uid: 'existing-uid' })
+      expect(firebaseAuthMock.auth.signInWithCredential).toHaveBeenCalledWith(expect.anything(), { kind: 'from-error' })
+      expect(firebaseAuthMock.auth.signInWithPopup).not.toHaveBeenCalled()
+      expect(guestMock.captureGuestForSignIn).toHaveBeenCalledOnce()
+    })
+
+    it('falls back to redirect when the link popup is blocked (the guest records move after the redirect)', async () => {
+      reset()
+      firebaseAuthMock.auth.linkWithPopup.mockRejectedValueOnce(Object.assign(new Error('blocked'), { code: 'auth/popup-blocked' }))
+      const client = await createFirebaseAuthClient(COMPLETE_ENV, DESKTOP_GAME_SCOPE)
+
+      await expect(client.signInWithGoogle()).resolves.toBeNull()
+      expect(firebaseAuthMock.auth.signInWithRedirect).toHaveBeenCalledOnce()
+      expect(guestMock.captureGuestForSignIn).not.toHaveBeenCalled()
+    })
+
+    it('uses the plain popup when there is no guest on this device', async () => {
+      reset()
+      guestMock.peekGuestSession.mockResolvedValue(null)
+      firebaseAuthMock.auth.signInWithPopup.mockResolvedValueOnce({ user: googleUser('plain-uid') })
+      const client = await createFirebaseAuthClient(COMPLETE_ENV, DESKTOP_GAME_SCOPE)
+
+      await expect(client.signInWithGoogle()).resolves.toMatchObject({ uid: 'plain-uid' })
+      expect(firebaseAuthMock.auth.linkWithPopup).not.toHaveBeenCalled()
+      expect(guestMock.captureGuestForSignIn).not.toHaveBeenCalled()
+    })
+
+    it('links the native credential to the guest inside the app shell', async () => {
+      reset()
+      firebaseAuthMock.auth.linkWithCredential.mockResolvedValueOnce({ user: guestUser })
+      firebaseAuthMock.auth.signInWithCredential.mockResolvedValueOnce({ user: googleUser('guest-uid') })
+      nativeAuthMock.signInWithGoogle.mockReset().mockResolvedValueOnce({ credential: { idToken: 'id', accessToken: 'at' } })
+      const client = await createFirebaseAuthClient(COMPLETE_ENV, {
+        Capacitor: { getPlatform: () => 'android', isNativePlatform: () => true },
+        location: { pathname: '/game', protocol: 'http:', href: 'http://localhost/game' },
+      })
+
+      await expect(client.signInWithGoogle()).resolves.toMatchObject({ uid: 'guest-uid' })
+      expect(firebaseAuthMock.auth.linkWithCredential).toHaveBeenCalledWith(guestUser, expect.anything())
+      expect(firebaseAuthMock.auth.signInWithCredential).toHaveBeenCalledOnce()
+      expect(guestMock.captureGuestForSignIn).toHaveBeenCalledOnce()
+    })
+
+    it('reports a finished redirect sign-in so the store can move the guest records', async () => {
+      reset()
+      firebaseAuthMock.auth.getRedirectResult.mockResolvedValueOnce({ user: googleUser('redirect-uid') })
+      const client = await createFirebaseAuthClient(COMPLETE_ENV, DESKTOP_GAME_SCOPE)
+      expect(client.redirectSignInUser).toMatchObject({ uid: 'redirect-uid' })
+      expect(guestMock.peekGuestSession).not.toHaveBeenCalled()
+    })
   })
 })

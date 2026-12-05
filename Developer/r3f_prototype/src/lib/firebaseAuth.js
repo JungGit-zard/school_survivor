@@ -170,11 +170,15 @@ export async function createFirebaseAuthClient(env = getDefaultEnv(), globalScop
     const redirectResult = await consumePendingRedirectResult(authModule, auth, globalScope)
     pendingRedirectUser = toAuthUser(redirectResult?.user)
   }
+  const redirectSignInUser = pendingRedirectUser
   const provider = new authModule.GoogleAuthProvider()
   provider.setCustomParameters({ prompt: 'select_account' })
 
   return {
     configured: true,
+    // 이번 페이지 로드에서 리다이렉트 로그인이 끝난 계정(없으면 null). 사용자가 방금 직접 로그인했다는 뜻이라
+    // 스토어가 이 기기의 게스트 기록을 그 계정으로 옮긴다(merge, uid는 바뀐다).
+    redirectSignInUser,
     subscribe: (onChange) => {
       let redirectUser = pendingRedirectUser
       pendingRedirectUser = null
@@ -187,7 +191,7 @@ export async function createFirebaseAuthClient(env = getDefaultEnv(), globalScop
     },
     signInWithGoogle: async () => {
       if (useNativeGoogle) {
-        return signInWithNativeGoogle(authModule, auth)
+        return signInWithNativeGoogle(authModule, auth, isStudioRoute ? null : await peekPersistedGuest())
       }
       if (isEmbeddedInFrame(globalScope)) {
         globalScope.open?.(`${globalScope.location?.origin ?? ''}/`, '_blank', 'noopener')
@@ -196,8 +200,14 @@ export async function createFirebaseAuthClient(env = getDefaultEnv(), globalScop
         throw error
       }
       if (useWebRedirectGoogle) {
+        // 리다이렉트는 다음 페이지 로드에서 끝난다. 게스트 기록은 그때 merge로 옮긴다(uid는 바뀐다).
         await authModule.signInWithRedirect(auth, provider)
         return null
+      }
+      const guest = isStudioRoute ? null : await peekPersistedGuest()
+      if (guest) {
+        const linked = await linkGuestWithGooglePopup(authModule, auth, provider, guest)
+        if (linked !== undefined) return linked
       }
       try {
         const credential = await authModule.signInWithPopup(auth, provider)
@@ -235,6 +245,55 @@ export async function createFirebaseAuthClient(env = getDefaultEnv(), globalScop
       await authModule.reauthenticateWithPopup(current, provider)
     },
   }
+}
+
+// 게스트(익명 uid)에 Google을 연결한다. 반환: 로그인한 사용자 / null(리다이렉트 시작) /
+// undefined(연결 경로를 쓸 수 없어 일반 팝업 로그인으로 넘어가야 함).
+//  - 처음 쓰는 Google 계정: linkWithPopup 성공 → 같은 credential로 기본 앱에도 로그인 → uid가 그대로다.
+//  - 이미 있는 계정: credential-already-in-use → 그 credential로 기본 앱에 로그인 → 기록은 merge로 옮긴다.
+async function linkGuestWithGooglePopup(authModule, auth, provider, guest) {
+  try {
+    const result = await authModule.linkWithPopup(guest.user, provider, authModule.browserPopupRedirectResolver)
+    const credential = authModule.GoogleAuthProvider.credentialFromResult?.(result)
+    if (!credential) throw Object.assign(new Error('Google link returned no credential.'), { code: 'auth/missing-credential' })
+    await captureGuestSession(guest)
+    const signedIn = await authModule.signInWithCredential(auth, credential)
+    return toAuthUser(signedIn.user)
+  } catch (error) {
+    if (error?.code === 'auth/credential-already-in-use') {
+      const credential = authModule.GoogleAuthProvider.credentialFromError?.(error)
+      if (credential) {
+        await captureGuestSession(guest)
+        const signedIn = await authModule.signInWithCredential(auth, credential)
+        return toAuthUser(signedIn.user)
+      }
+    }
+    if (shouldFallbackToRedirect(error)) {
+      // 팝업을 못 띄웠다. 리다이렉트로 로그인하고, 다음 로드에서 게스트 기록을 merge로 옮긴다.
+      await authModule.signInWithRedirect(auth, provider)
+      return null
+    }
+    if (error?.code === 'auth/credential-already-in-use') throw error
+    // 연결 자체가 안 되는 환경(설정·SDK 문제 등): 일반 로그인으로 진행하고 기록은 merge로 옮긴다.
+    await captureGuestSession(guest)
+    return undefined
+  }
+}
+
+// 이 기기에 저장된 게스트(익명) 세션. 없거나 설정이 없으면 null. 새 익명 계정을 만들지 않는다.
+export async function peekPersistedGuest() {
+  try {
+    const { peekGuestSession } = await import('./guestRankingIdentity.js')
+    return await peekGuestSession()
+  } catch {
+    return null
+  }
+}
+
+export async function captureGuestSession(guest) {
+  if (!guest) return
+  const { captureGuestForSignIn } = await import('./guestAccountTransfer.js')
+  captureGuestForSignIn(guest)
 }
 
 // The only device store for the game's Google session: Firebase's IndexedDB, then memory.
@@ -284,7 +343,7 @@ async function maybeInitAppCheck(app, env) {
   appCheckInitialized = true
 }
 
-async function signInWithNativeGoogle(authModule, auth) {
+async function signInWithNativeGoogle(authModule, auth, guest = null) {
   const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication')
   const result = await FirebaseAuthentication.signInWithGoogle({ skipNativeAuth: true }).catch((error) => {
     throw getNativeGoogleSignInError(error)
@@ -297,6 +356,18 @@ async function signInWithNativeGoogle(authModule, auth) {
   }
 
   const googleCredential = authModule.GoogleAuthProvider.credential(idToken, accessToken)
+  if (guest) {
+    // 앱(Capacitor)도 웹 팝업과 같다: 처음 쓰는 계정은 게스트 uid에 연결, 이미 있는 계정은 merge.
+    let credential = googleCredential
+    try {
+      await authModule.linkWithCredential(guest.user, googleCredential)
+    } catch (error) {
+      if (error?.code === 'auth/credential-already-in-use') credential = authModule.GoogleAuthProvider.credentialFromError?.(error) ?? googleCredential
+    }
+    await captureGuestSession(guest)
+    const userCredential = await authModule.signInWithCredential(auth, credential)
+    return toAuthUser(userCredential.user)
+  }
   const userCredential = await authModule.signInWithCredential(auth, googleCredential)
   return toAuthUser(userCredential.user)
 }

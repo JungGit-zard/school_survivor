@@ -9,9 +9,10 @@ const sdk = vi.hoisted(() => ({
 vi.mock('firebase/app', () => ({ getApps: () => sdk.apps, initializeApp: sdk.initializeApp }))
 vi.mock('firebase/auth', () => ({
   initializeAuth: sdk.initializeAuth, inMemoryPersistence: sdk.memory, signInAnonymously: sdk.signInAnonymously,
+  signOut: (...args) => sdk.signOut(...args),
   indexedDBLocalPersistence: sdk.indexedDB, browserLocalPersistence: sdk.local,
 }))
-vi.mock('firebase/database', () => ({ getDatabase: sdk.getDatabase, ref: (db, path) => ({ db, path }), get: sdk.get, set: sdk.set }))
+vi.mock('firebase/database', () => ({ getDatabase: sdk.getDatabase, ref: (db, path) => ({ db, path }), get: sdk.get, set: sdk.set, remove: (...args) => sdk.remove(...args) }))
 vi.mock('./firebaseRanking.js', () => ({ renameRankingEntriesForUser: sdk.rename }))
 
 beforeEach(() => {
@@ -66,11 +67,11 @@ describe('guest ranking identity', () => {
     const [first, second, client] = await Promise.all([
       getRankingUser(null), getRankingUser(null), getGuestRankingClient(),
     ])
-    expect(first).toEqual({ uid: 'firebase-opaque-abc123', isAnonymous: true, displayName: '생존자-abc123' })
+    expect(first).toEqual({ uid: 'firebase-opaque-abc123', isAnonymous: true, displayName: '생존학생-abc123' })
     expect(second).toEqual(first)
     expect(sdk.signInAnonymously).toHaveBeenCalledTimes(1)
     expect(sdk.get).toHaveBeenCalledTimes(1)
-    expect(sdk.set).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ path: 'rankingService/v1/guestProfiles/firebase-opaque-abc123/nickname' }), '생존자-abc123')
+    expect(sdk.set).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ path: 'rankingService/v1/guestProfiles/firebase-opaque-abc123/nickname' }), '생존학생-abc123')
     expect(sdk.initializeApp).toHaveBeenCalledTimes(1)
     expect(sdk.initializeAuth).toHaveBeenCalledExactlyOnceWith(client.db.app, { persistence: [sdk.indexedDB, sdk.local, sdk.memory] })
     expect(client.db.app.name).toBe('guest-ranking')
@@ -142,8 +143,8 @@ describe('guest ranking identity', () => {
     const { getRankingUser, saveGuestRankingNickname, getGuestRankingNickname } = await import('./guestRankingIdentity.js')
     await getRankingUser(null)
     sdk.set.mockRejectedValueOnce(new Error('permission denied'))
-    expect(await saveGuestRankingNickname('새 이름')).toEqual({ ok: false, nickname: '생존자-abc123', error: 'permission denied' })
-    expect(getGuestRankingNickname()).toBe('생존자-abc123')
+    expect(await saveGuestRankingNickname('새 이름')).toEqual({ ok: false, nickname: '생존학생-abc123', error: '', reason: 'saveFailed' })
+    expect(getGuestRankingNickname()).toBe('생존학생-abc123')
     expect(sdk.rename).not.toHaveBeenCalled()
   })
 
@@ -161,7 +162,7 @@ describe('guest ranking identity', () => {
     const { getRankingUser, saveGuestRankingNickname, getGuestRankingNickname } = await import('./guestRankingIdentity.js')
     await getRankingUser(null)
     sdk.rename.mockRejectedValueOnce(new Error('ranking offline'))
-    expect(await saveGuestRankingNickname('새 이름')).toEqual({ ok: false, nickname: '새 이름', error: 'ranking offline' })
+    expect(await saveGuestRankingNickname('새 이름')).toEqual({ ok: false, nickname: '새 이름', error: '', reason: 'rankingRename' })
     expect(getGuestRankingNickname()).toBe('새 이름')
   })
 
@@ -171,7 +172,7 @@ describe('guest ranking identity', () => {
     const result = await saveGuestRankingNickname('새 이름')
     expect(result.ok).toBe(false)
     expect(result.nickname).toBe('새 이름')
-    expect(result.error).toContain('랭킹 이름')
+    expect(result.reason).toBe('rankingRename')
   })
 
   it('restores the persisted guest of this device instead of creating a new anonymous account', async () => {
@@ -191,5 +192,42 @@ describe('guest ranking identity', () => {
       .toEqual([sdk.indexedDB, sdk.local, sdk.memory])
     expect(getGuestPersistence({ inMemoryPersistence: sdk.memory })).toEqual([sdk.memory])
     expect(getGuestPersistence({})).toEqual([])
+  })
+
+  it('gives a new guest the 생존학생 auto-name; an old 생존자 name stays stored as it is', async () => {
+    const { getRankingUser } = await import('./guestRankingIdentity.js')
+    expect((await getRankingUser(null)).displayName).toBe('생존학생-abc123')
+    expect(sdk.set).toHaveBeenCalledWith(expect.anything(), '생존학생-abc123')
+  })
+
+  it('peeks only an already-persisted guest without creating an anonymous account or a nickname', async () => {
+    const { peekGuestSession } = await import('./guestRankingIdentity.js')
+    expect(await peekGuestSession()).toBeNull()
+    expect(sdk.signInAnonymously).not.toHaveBeenCalled()
+    sdk.auth.currentUser = { uid: 'persisted-guest', isAnonymous: true }
+    expect(await peekGuestSession()).toMatchObject({ user: { uid: 'persisted-guest' }, nickname: '' })
+    sdk.auth.currentUser = { uid: 'google-linked', isAnonymous: false }
+    expect(await peekGuestSession()).toBeNull()
+    expect(sdk.set).not.toHaveBeenCalled()
+  })
+
+  it('reads a guest nickname without writing one', async () => {
+    sdk.get.mockResolvedValue({ exists: () => true, val: () => '내 닉네임' })
+    const { readGuestNickname } = await import('./guestRankingIdentity.js')
+    expect(await readGuestNickname('persisted-guest')).toBe('내 닉네임')
+    sdk.get.mockResolvedValue({ exists: () => false, val: () => null })
+    expect(await readGuestNickname('other')).toBe('')
+    expect(sdk.set).not.toHaveBeenCalled()
+  })
+
+  it('ends the guest session; removes the old guest nickname node only when asked (records moved to another uid)', async () => {
+    sdk.signOut = vi.fn(async () => { sdk.auth.currentUser = null })
+    sdk.remove = vi.fn(async () => {})
+    const { getRankingUser, endGuestSession, getGuestRankingNickname } = await import('./guestRankingIdentity.js')
+    await getRankingUser(null)
+    await endGuestSession({ removeProfile: true })
+    expect(sdk.remove).toHaveBeenCalledWith(expect.objectContaining({ path: 'rankingService/v1/guestProfiles/firebase-opaque-abc123' }))
+    expect(sdk.signOut).toHaveBeenCalledOnce()
+    expect(getGuestRankingNickname()).toBe('')
   })
 })

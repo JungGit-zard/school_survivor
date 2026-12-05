@@ -1,6 +1,6 @@
 import { getFirebaseConfig } from './firebaseAuth.js'
 import { getAdminRankingSeasonConfig } from './adminConfig.js'
-import { getSavedNickname } from './userNickname.js'
+import { getSavedNickname, validateNickname } from './userNickname.js'
 import { t } from './i18n.js'
 import { isPlayerOutfitId } from './playerOutfitIds.js'
 import {
@@ -56,6 +56,9 @@ const serverEntries = new Map()
 const lastBucketOutcome = new Map()
 // uid → 진행 중/대기 중 flush 체인. 한 uid의 버킷 쓰기는 한 번에 하나만, 나머지는 병합돼 뒤따른다.
 const flushQueues = new Map()
+// uid → 로그인 계정의 랭킹용 닉네임(rankingService/v1/guestProfiles/{uid}/nickname). 게스트에서 Google로
+// 넘어온 계정이 계정 진행도에 닉네임이 아직 없을 때 Google 실명 대신 쓰인다. '' = 읽었고 없음.
+const accountRankingNicknames = new Map()
 export function resumeRankingSubmissions(user) { if (user?.uid) deletingRankingUids.delete(user.uid) }
 export function completeRankingAccountDeletion(user) {
   for (const [path, request] of pendingBuckets) if (request.user.uid === user?.uid) pendingBuckets.delete(path)
@@ -90,6 +93,7 @@ export function _setFirebaseRankingClientForTests(client) {
   lastBucketOutcome.clear()
   flushQueues.clear()
   deletingRankingUids.clear()
+  accountRankingNicknames.clear()
   _testClient = client
   _clientPromise = null
 }
@@ -166,6 +170,7 @@ export async function submitRun(user, run = {}) {
   }
   if (deletingRankingUids.has(user.uid)) return notSubmitted('accountDeleting')
   if (!isFirebaseRankingConfigured()) return notSubmitted('unconfigured')
+  if (!user.isAnonymous && !readSavedNickname()) await loadAccountRankingNickname(user)
   const requests = captured.flatMap(stageRun => enqueueRunBuckets(user, stageRun))
   await flushPendingBuckets(user)
   const paths = [...new Set(requests.map(request => request.path))]
@@ -374,6 +379,10 @@ const RANKING_STAGE_IDS = Object.freeze(['stage1', 'stage2', 'stage3', 'stage4',
 // 각 경로는 독립적으로 시도하고(Promise.allSettled) 실패해도 나머지를 계속한다.
 // 호출자는 failed로 "남는 데이터"를 알 수 있다.
 function knownRankingEntryPaths(uid) {
+  return knownRankingBuckets().map((path) => `${path}/${uid}`)
+}
+
+function knownRankingBuckets() {
   const now = Date.now()
   // 삭제는 시즌 활성 여부와 무관하게 시도한다(비활성 시즌에도 데이터는 남아 있다).
   const { seasonId } = getActiveSeason(now)
@@ -388,7 +397,7 @@ function knownRankingEntryPaths(uid) {
     globalEntriesPath(seasonId, 'weekly', weeklyKey),
     ...RANKING_STAGE_IDS.map((stageId) => entriesPath('all-time', stageId, 'allTime', 'all-time')),
     globalEntriesPath('all-time', 'allTime', 'all-time'),
-  ].map((path) => `${path}/${uid}`)
+  ]
 }
 
 export async function deleteRankingEntriesForUser(user) {
@@ -406,6 +415,11 @@ export async function deleteRankingEntriesForUser(user) {
   }
 
   const { db, mod } = client
+  // 로그인 계정: 게스트 시절에서 넘어온 랭킹용 닉네임도 함께 지운다(best-effort, 결과 집계에는 넣지 않는다).
+  if (!user.isAnonymous) {
+    accountRankingNicknames.delete(user.uid)
+    await Promise.resolve().then(() => mod.remove(mod.ref(db, `rankingService/v1/guestProfiles/${user.uid}`))).catch(() => {})
+  }
   const results = await Promise.allSettled(paths.map((path) => mod.remove(mod.ref(db, path))))
   const deleted = []
   const failed = []
@@ -458,12 +472,107 @@ async function renameRankingEntriesNow(user, nickname) {
     failed: results.filter((result) => result.status === 'failed').map((result) => result.path) }
 }
 
-// 랭킹 표시명: 저장된 닉네임 우선, 없으면 구글 표시명, 그래도 없으면 익명. 상한 40자(규칙과 일치).
+// 랭킹 표시명: 계정 진행도의 닉네임 → 게스트 시절에서 넘어온 랭킹용 닉네임 → 구글 표시명 → 익명.
+// 상한 40자(규칙과 일치).
 function readDisplayName(user) {
   if (user?.isAnonymous) return (user.displayName?.trim() || t('ranking.anonymousSurvivor', null, '익명 생존자')).slice(0, MAX_DISPLAY_NAME)
-  const nickname = typeof getSavedNickname() === 'string' ? getSavedNickname().trim() : ''
+  const nickname = readSavedNickname() || accountRankingNicknames.get(user?.uid) || ''
   const googleName = typeof user?.displayName === 'string' ? user.displayName.trim() : ''
   return (nickname || googleName || t('ranking.anonymousSurvivor', null, '익명 생존자')).slice(0, MAX_DISPLAY_NAME)
+}
+
+function readSavedNickname() {
+  const nickname = getSavedNickname()
+  return typeof nickname === 'string' ? nickname.trim() : ''
+}
+
+function accountNicknamePath(uid) {
+  return `rankingService/v1/guestProfiles/${uid}/nickname`
+}
+
+// 로그인 계정의 랭킹용 닉네임을 세션에 한 번만 읽는다. 읽기 실패는 캐시하지 않는다(다음 제출에서 다시).
+async function loadAccountRankingNickname(user) {
+  if (!user?.uid || accountRankingNicknames.has(user.uid)) return
+  try {
+    const { db, mod } = await getClient(user)
+    const snapshot = await mod.get(mod.ref(db, accountNicknamePath(user.uid)))
+    const value = snapshot?.exists?.() ? snapshot.val() : ''
+    accountRankingNicknames.set(user.uid, validateNickname(value).ok && typeof value === 'string' ? value : '')
+  } catch { /* 이름은 구글 표시명으로 대신한다 */ }
+}
+
+export function rememberAccountRankingNickname(uid, nickname) {
+  if (typeof uid === 'string' && uid && validateNickname(nickname).ok) accountRankingNicknames.set(uid, nickname)
+}
+
+// 게스트에서 넘어온 닉네임을 로그인 계정의 랭킹용 닉네임으로 저장한다(계정 진행도는 건드리지 않는다).
+export async function saveAccountRankingNickname(user, nickname) {
+  if (!user?.uid || user.isAnonymous || !validateNickname(nickname).ok) return false
+  const { db, mod } = await getClient(user)
+  await mod.set(mod.ref(db, accountNicknamePath(user.uid)), nickname)
+  accountRankingNicknames.set(user.uid, nickname)
+  return true
+}
+
+// 계정 진행도(users/{uid}/profile/nickname)에 플레이어가 직접 정한 닉네임이 있는지 읽기만 한다.
+// 진행도 하이드레이트를 기다리지 않으려고 한 필드만 직접 읽는다. 쓰지 않는다.
+export async function readAccountProfileNickname(user) {
+  if (!user?.uid || user.isAnonymous) return ''
+  const { db, mod } = await getClient(user)
+  const snapshot = await mod.get(mod.ref(db, `users/${user.uid}/profile/nickname`))
+  const value = snapshot?.exists?.() ? snapshot.val() : ''
+  return typeof value === 'string' ? value.trim() : ''
+}
+
+// 게스트 → 이미 있던 Google 계정: 게스트 uid의 랭킹 최고 기록을 계정 uid로 옮긴다.
+// 보드(오늘 daily·이번 주 weekly·all-time, 스테이지별 + 통합)마다 둘 중 더 좋은 기록 하나만 남기고
+// 표시명은 displayName으로 맞춘다. 계정 쪽 쓰기는 한 번의 멀티패스 update(원자적)이고, 그게 서버에서
+// 확인된 뒤에만 게스트 uid의 엔트리를 지운다 — 중간에 실패하면 게스트 기록은 그대로 남는다.
+// 과거 날짜·지난 주 보드는 열거할 수 없어 옮기지도 지우지도 않는다(deleteRankingEntriesForUser와 같은 한계).
+export async function transferGuestRankingEntries(guestUser, accountUser, displayName = readDisplayName(accountUser)) {
+  const result = { moved: [], kept: [], removed: [], failed: [] }
+  if (!guestUser?.uid || !accountUser?.uid || guestUser.uid === accountUser.uid) return { ...result, reason: 'sameUser' }
+  if (!isFirebaseRankingConfigured()) return { ...result, reason: 'unavailable' }
+  await retryPendingRankings(guestUser).catch(() => {})
+  await waitForRankingWrites(guestUser.uid)
+  const name = String(displayName ?? '').trim().slice(0, MAX_DISPLAY_NAME) || readDisplayName(accountUser)
+  const buckets = knownRankingBuckets()
+  const updates = {}
+  const nextByPath = new Map()
+  try {
+    const { db, mod } = await getClient(accountUser)
+    const read = async (path) => {
+      const snapshot = await mod.get(mod.ref(db, path))
+      return snapshot.exists() ? snapshot.val() : null
+    }
+    await Promise.all(buckets.map(async (bucket) => {
+      const guestPath = `${bucket}/${guestUser.uid}`
+      const accountPath = `${bucket}/${accountUser.uid}`
+      const [guestServer, accountServer] = await Promise.all([read(guestPath), read(accountPath)])
+      const guestBest = [guestServer, ownSubmittedEntries.get(guestPath)]
+        .filter((entry) => entry && entry.uid === guestUser.uid).sort(compareRankingWindowEntries)[0] ?? null
+      if (!guestBest) return
+      const accountEntry = accountServer && accountServer.uid === accountUser.uid ? accountServer : null
+      const best = !accountEntry || compareRankingWindowEntries(guestBest, accountEntry) < 0 ? guestBest : accountEntry
+      const lastPlayedAt = Math.max(readNonNegInt(guestBest.lastPlayedAt), readNonNegInt(accountEntry?.lastPlayedAt))
+      const { lastPlayedAt: _drop, ...rest } = best
+      const next = { ...rest, uid: accountUser.uid, displayName: name, ...(lastPlayedAt > 0 ? { lastPlayedAt } : {}) }
+      if (accountEntry && JSON.stringify(next) === JSON.stringify(accountEntry)) { result.kept.push(accountPath); return }
+      updates[accountPath] = next
+      nextByPath.set(accountPath, { next, moved: best === guestBest })
+    }))
+    if (Object.keys(updates).length > 0) await mod.update(mod.ref(db), updates)
+  } catch (error) {
+    return { ...result, failed: Object.keys(updates), reason: 'transferFailed', error }
+  }
+  for (const [path, { next, moved }] of nextByPath) {
+    serverEntries.set(path, next)
+    ownSubmittedEntries.set(path, next)
+    ;(moved ? result.moved : result.kept).push(path)
+  }
+  const removal = await deleteRankingEntriesForUser(guestUser)
+  completeRankingAccountDeletion(guestUser)
+  return { ...result, removed: removal.deleted, failed: removal.failed }
 }
 
 // 스테이지별 top N. window=daily|weekly|allTime; 영구 보드는 시즌과 무관하다.
