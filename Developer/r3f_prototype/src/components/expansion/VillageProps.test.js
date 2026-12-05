@@ -44,14 +44,18 @@ describe('Stage 7 학교 앞 마을 props, landmarks and dressing', () => {
   const obstacleRects = layout.obstacles.map(footprint)
   const passableRects = Object.values(passable).flat().map(({ x, z, hx, hz }) => ({ x0: x - hx, x1: x + hx, z0: z - hz, z1: z + hz }))
 
-  it('uses the village theme and a warm late-afternoon ambient', () => {
+  it('uses the village theme and a neutral daylight ambient (no orange tint on the zombies)', () => {
     expect(EXPANSION_STAGE_VISUALS.stage7).toMatchObject({ theme: 'village', label: '학교 앞 마을' })
     expect(root.name).toBe('stage7-village-environment')
     const { ambient, canvasBackground } = EXPANSION_STAGE_VISUALS.stage7
-    const amb = new THREE.Color(ambient.color), hsl = {}
-    amb.getHSL(hsl)
-    expect(hsl.h).toBeLessThan(0.12) // orange-pink
-    expect(amb.r).toBeGreaterThan(amb.b)
+    // 2026-12-04 Terry "그래픽 스타일이 갑자기 너무달라": the sunset orange ambient/key/rim tinted every zombie.
+    // Ambient and key are now near-neutral (low saturation) and the ambient stays dim like Stage 1-5.
+    for (const hex of [ambient.color, ambient.keyColor]) {
+      const hsl = {}
+      new THREE.Color(hex).getHSL(hsl, THREE.SRGBColorSpace)
+      expect(hsl.s * Math.min(hsl.l, 1 - hsl.l) * 2, hex).toBeLessThan(0.15) // HSV-ish chroma
+    }
+    expect(ambient.intensity).toBeLessThanOrEqual(0.45)
     expect(canvasBackground).toMatch(/^#[0-9A-F]{6}$/i)
   })
 

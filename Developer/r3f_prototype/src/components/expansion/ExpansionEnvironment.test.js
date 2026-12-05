@@ -53,7 +53,7 @@ describe('five elaborate bounded expansion sets',()=>{
    expect(['5.0','5.2','5.3','5.5','5.7'].map(k=>findStudioPartByKey(root,k)?.name)).toEqual(['schoolyard-ground-outfield','schoolyard-ground-dirt','schoolyard-ground-track','schoolyard-ground-turf','schoolyard-ground-markings'])
    expect(findStudioPartByKey(root,'5.2').visible).toBe(false)
    expect(EXPANSION_STAGE_VISUALS.stage6).toMatchObject({theme:'schoolyard',label:'운동장 최후의 조회',floor:'#D8B57A',canvasBackground:'#7DBF68',spectacleCount:10})
-   expect(EXPANSION_STAGE_VISUALS.stage6.ambient).toEqual({intensity:.6,color:'#FFF4DC',rimColor:'#FFF0C8'})
+   expect(EXPANSION_STAGE_VISUALS.stage6.ambient).toEqual({intensity:.42,color:'#8A8798',rimColor:'#FFE2B0',keyIntensity:3.4})
    const names=new Set();root.traverse(n=>names.add(n.name))
    const batchNames=[...names].join('\n')
    // Static parts are batched by shape/colour; the record names are counted instead.

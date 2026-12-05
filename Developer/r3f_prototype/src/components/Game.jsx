@@ -303,7 +303,7 @@ export default function Game() {
       <ambientLight intensity={stageAmbient?.intensity ?? 0.38} color={stageAmbient?.color ?? 0x6d6780} />
       <directionalLight
         position={[-10, 22, 12]}
-        intensity={3.2}
+        intensity={stageAmbient?.keyIntensity ?? 3.2}
         color={stageAmbient?.keyColor ?? 0xffffff}
       />
       <directionalLight position={[10, 12, -10]} intensity={0.85} color={stageAmbient?.rimColor ?? 0xffe2b0} />
