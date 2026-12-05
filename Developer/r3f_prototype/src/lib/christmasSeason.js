@@ -7,7 +7,7 @@
 // 새 날짜 상수는 만들지 않는다. 기간이 끝나면 타이틀·스테이지 모두 오늘(낮 타이틀, 장식 없음)과 완전히 같다.
 //
 // 순수 데이터 + 순수 함수. three / React / Firebase / storage import 없음.
-import { isSantaEventActive, isSantaEventStage } from './santaEvent.js'
+import { isSantaEventActive } from './santaEvent.js'
 
 // 크리스마스 장식(트리·선물·눈사람)·게임 화면 눈이 보이는 기간.
 export function isChristmasSeason(date = new Date()) {
@@ -45,6 +45,10 @@ export const CHRISTMAS_STAGE_DECOR = Object.freeze({
   stage4: Object.freeze({ x: -1.4, z: 4.2, snowman: SNOWMAN_LEFT }),
   stage5: Object.freeze({ x: -4.2, z: -0.4, snowman: Object.freeze([0, 1.6]) }),
   stage6: Object.freeze({ x: -1.4, z: -2.8, snowman: SNOWMAN_LEFT }),
+  // 2026-12-05 그래픽 전수 검토: stage7 학교 앞 마을에도 눈은 내리는데 트리·눈사람이 없었다. 장식만 추가한다
+  // (산타 좀비 스폰은 공개 스테이지 1~6 그대로 — 스폰·밸런스 변경 아님). 시작점 위쪽 골목(보도블록, z -9..3),
+  // 서쪽 화분(-3.5, -3) 안쪽.
+  stage7: Object.freeze({ x: -1.4, z: -2.8, snowman: SNOWMAN_LEFT }),
 })
 
 // 트리·눈사람 중심(월드 x,z)과 반지름. 배치 안전 검사·출구 위치 고르기가 같은 값을 쓴다.
@@ -59,9 +63,11 @@ export function christmasStageDecorPieces(stageId) {
 }
 
 const NO_DECOR = Object.freeze([])
-// 기간 안이고 공개 스테이지 1~6이면 그 스테이지 장식 세트 하나, 아니면 빈 목록.
+// 장식이 있는 스테이지: 산타 이벤트 스테이지 1~6 + stage7(장식만, 산타 좀비 없음).
+export const CHRISTMAS_DECOR_STAGE_IDS = Object.freeze(['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6', 'stage7'])
+// 기간 안이고 장식 스테이지면 그 스테이지 장식 세트 하나, 아니면 빈 목록.
 export function getChristmasStageDecor(stageId, date = new Date()) {
-  if (!isChristmasSeason(date) || !isSantaEventStage(stageId) || !CHRISTMAS_STAGE_DECOR[stageId]) return NO_DECOR
+  if (!isChristmasSeason(date) || !CHRISTMAS_DECOR_STAGE_IDS.includes(stageId) || !CHRISTMAS_STAGE_DECOR[stageId]) return NO_DECOR
   return [CHRISTMAS_STAGE_DECOR[stageId]]
 }
 

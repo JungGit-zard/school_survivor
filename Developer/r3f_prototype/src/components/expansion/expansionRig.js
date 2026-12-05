@@ -19,6 +19,11 @@ export function getExpansionGeometry(shape) {
   }
   return geometryCache.get(shape)
 }
+// Outline hull inflation per leaf, matching the Stage 1-5 pooled zombie parts (ZombieInstanceLayer STANDARD:
+// head 1.08, body 1.09, arms 1.05, hands/feet 1.03, legs 1.06, eyes/mouth 1 = no hull). Gear, collar, belt
+// and badge keep the earlier 1.035. 2026-12-05 graphics audit: Stage 6 outlines were half the S1-S5 width.
+const OUTLINE_BY_LEAF=Object.freeze({'head-shell':1.08,coat:1.09,sleeveL:1.05,sleeveR:1.05,handL:1.03,handR:1.03,trouserL:1.06,trouserR:1.06,shoeL:1.03,shoeR:1.03,eyeL:1,eyeR:1,browL:1,browR:1,mouth:1,tooth:1})
+export function expansionOutlineInflation(name){return OUTLINE_BY_LEAF[name]??1.035}
 function makeNode(def) {
   const node = new THREE.Group()
   node.name=def.name;node.position.fromArray(def.position??[0,0,0]);node.rotation.fromArray(def.rotation??[0,0,0])
@@ -31,7 +36,7 @@ function makeNode(def) {
     solid.userData.expansionShape=def.shape
     solid.castShadow=false
     const outline=new THREE.Mesh(geo,getCachedOutlineMat())
-    outline.name=`${def.name}-outline`;outline.scale.fromArray(def.size.map(v=>v*inflateScale(1.035)))
+    outline.name=`${def.name}-outline`;outline.scale.fromArray(def.size.map(v=>v*inflateScale(expansionOutlineInflation(def.name))))
     outline.userData.expansionShape=def.shape;outline.userData.expansionOutline=true;outline.renderOrder=1
     node.add(solid,outline)
   }

@@ -17,6 +17,7 @@ import { getStageObjectPlacements } from '../components/StageObjects/stageObject
 import { PRESSURE_CAULDRON_DAMAGE_RADIUS } from './stage4PressureCauldronHazard.js'
 import { STAGE5_CALL_LANES } from './stage5CallLane.js'
 import { TITLE_SNOW_COUNT_PHONE } from '../components/TitleSnow.jsx'
+import { getVillagePassableFootprints } from '../components/expansion/villageProps.js'
 
 const IN_SEASON = new Date(2026, 11, 25, 23, 59, 59, 999)
 const AFTER = new Date(2026, 11, 26, 0, 0, 0, 0)
@@ -65,9 +66,16 @@ describe('stage decor list', () => {
     }
   })
 
-  // Stage 7 (public since 2026-12-01) is outside the Part 1 seasonal event, like the drafts.
-  it('never decorates stage 7, draft stages, the racer or unknown boards', () => {
-    for (const stageId of ['stage7', 'stage8', 'stage10', 'racer', 'tutorial', undefined]) {
+  // 2026-12-05: Stage 7 gets the tree + snowman (it already had the falling snow) but stays outside the Santa
+  // zombie event (spawns unchanged). Drafts, the racer and unknown boards stay bare.
+  it('decorates stage 7 in season without making it a Santa spawn stage', () => {
+    expect(getChristmasStageDecor('stage7', IN_SEASON)).toEqual([CHRISTMAS_STAGE_DECOR.stage7])
+    expect(getChristmasStageDecor('stage7', AFTER)).toEqual([])
+    expect(SANTA_EVENT_STAGE_IDS).not.toContain('stage7')
+  })
+
+  it('never decorates draft stages, the racer or unknown boards', () => {
+    for (const stageId of ['stage8', 'stage10', 'racer', 'tutorial', undefined]) {
       expect(getChristmasStageDecor(stageId, IN_SEASON)).toEqual([])
     }
   })
@@ -86,7 +94,7 @@ describe('stage decor placement safety', () => {
   // 폰(390x844) 시작 화면에 보이는 범위(시작점 기준 가로 ±3.1u, 세로 ±5u)에 트리가 들어온다(stage5 제외 — 아래 주석).
   const VIEW_HALF_X = 3.1
 
-  for (const stageId of SANTA_EVENT_STAGE_IDS) {
+  for (const stageId of [...SANTA_EVENT_STAGE_IDS, 'stage7']) {
     it(`${stageId}: tree and snowman sit on open floor near the start`, () => {
       const { halfX, halfZ } = getStageBounds(stageId)
       const [sx, , sz] = getPlayerStartPosition(stageId)
@@ -108,6 +116,13 @@ describe('stage decor placement safety', () => {
         if (anchor) expect(Math.hypot(x - anchor.x, z - anchor.z), `${piece.id} near the fixed exit`).toBeGreaterThan(EXIT_RING_RADIUS + 1 + r)
         if (stageId === 'stage4') {
           expect(Math.hypot(x, z), `${piece.id} inside the cauldron blast`).toBeGreaterThan(PRESSURE_CAULDRON_DAMAGE_RADIUS + r)
+        }
+        if (stageId === 'stage7') {
+          // Village decor without a collider (sandwich boards, jungle gym) — keep the tree/snowman off it too.
+          for (const list of Object.values(getVillagePassableFootprints())) for (const f of list) {
+            const overlaps = x > f.x - f.hx - r && x < f.x + f.hx + r && z > f.z - f.hz - r && z < f.z + f.hz + r
+            expect(overlaps, `${piece.id} on village decor`).toBe(false)
+          }
         }
         if (stageId === 'stage5') {
           for (const lane of STAGE5_CALL_LANES) {

@@ -12,6 +12,8 @@ import { beginLookAccessories, createLookAccessoryMeshes, disposeLookAccessoryMe
 const LOOKS_BY_CODE=new Map(Object.values(EXPANSION_VISUALS).filter(d=>!d.boss&&ZOMBIE_LOOKS[d.id]).map(d=>[d.typeCode,ZOMBIE_LOOKS[d.id]]))
 const LOOK_FIELD_BY_LEAF={coat:'shirt',sleeveL:'shirt',sleeveR:'shirt',trouserL:'pants',trouserR:'pants','head-shell':'skin',handL:'skin',handR:'skin','gear-cap':'cap','gear-cap-brim':'cap'}
 const WHITE=new THREE.Color(1,1,1)
+// Health bars: the same yellow fill as every other zombie bar (ZombieInstanceLayer / MiniHealthBar), hidden at full HP.
+export const HEALTH_BAR_FULL=.9999
 
 // Complete canonical material batches; bounded by twice the authored leaf count.
 // Rebuilt on tuning refresh only. Batch cleanup never disposes borrowed resources.
@@ -29,7 +31,7 @@ export function createExpansionInstanceState(capacity=200) {
  }
  const shadow=dynamicMesh(new THREE.CircleGeometry(1,12),new THREE.MeshBasicMaterial({color:'#111524',transparent:true,opacity:.22,depthWrite:false}),capacity)
  const healthBack=dynamicMesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:'#191824',depthTest:false}),capacity)
- const health=dynamicMesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:'#80d7a3',depthTest:false}),capacity)
+ const health=dynamicMesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:0xffd23c,depthTest:false}),capacity)
  healthBack.renderOrder=10;health.renderOrder=11
  const smoke=dynamicMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshToonMaterial({color:'#c7d6cb',gradientMap:getToonGradient(),transparent:true,opacity:.48,depthWrite:false}),capacity*3)
  const acc=createLookAccessoryMeshes(capacity);group.add(acc.body,acc.out)
@@ -144,6 +146,8 @@ export function updateExpansionInstances(state,pool,{time=0,cameraQuaternion,red
    }
    p.set(x,.019,z);s.set(scale*.64,scale*.39,1);matrix.compose(p,up,s);state.shadow.setMatrixAt(state.shadow.count++,matrix)
    const bar=state.health.count,ratio=Math.max(0,Math.min(1,pool.maxHp[i]>0?pool.hp[i]/pool.maxHp[i]:1))
+   // 2026-12-05 graphics audit: no bar until the first hit (crowds no longer stack bars over Rosari's face).
+   if(!(ratio<HEALTH_BAR_FULL))continue
    p.set(x,y+scale*1.65,z);s.set(scale*.95,scale*.13,1);matrix.compose(p,cameraQuaternion??q,s);state.healthBack.setMatrixAt(bar,matrix);state.healthBack.count++
    // Offset along camera's local X so the HP fill is left-anchored.
    const offset=(ratio-1)*scale*.95*.5

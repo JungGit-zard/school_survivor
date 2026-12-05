@@ -107,7 +107,8 @@ describe('ClassroomFloor tiling', () => {
     expect(source).toContain('tex.magFilter = THREE.LinearFilter')
     expect(source).toContain('useMemo(() => buildRepeatingTexture(texture), [texture])')
     // 색 구역 lightMap은 텍스처 슬롯 하나만 더 쓰고 런타임 광원은 늘리지 않는다.
-    expect(source).toContain('new THREE.MeshLambertMaterial({ map: floorTex, ...stageFloorLightMapProps(lightBake) })')
+    // 2026-12-05: the material colour carries the tile's optional tint (white = unchanged; stage4 = sRGB 0.8).
+    expect(source).toContain('new THREE.MeshLambertMaterial({ map: floorTex, color: floorTileTintColor(floorTile), ...stageFloorLightMapProps(lightBake) })')
     expect(source).toContain('useEffect(() => () => floorMat.dispose(), [floorMat])')
     expect(source).toContain('<FloorPlane\n      material={floorMat}')
     expect(source).toContain('useLoader(THREE.TextureLoader, STAGE2_CORRIDOR_END.src)')

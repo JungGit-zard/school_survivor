@@ -269,27 +269,27 @@ export const ZOMBIE_LOOKS = Object.freeze({
   // coat + cap colours change, plus hair / skin / build / accessory. No red headbands, bibs or sashes
   // (those are E20/E21 cues). Every look has its own cap colour (the cap is what the camera sees first).
   E19: [{},
-    L(0xc64b3c, 0x24324a, null, [acc('longhair', 0x141418)], [1, 1.04], { cap: 0xf2efe4 }),
-    L(0x3e8e4e, 0x24324a, 0xa8b5a0, [acc('bag', 0xe07b39, 0x8a4a1a)], [1.08, 0.94], { cap: 0xff5fa2 }),
-    L(0xe3e0d4, 0x3a3a44, null, [acc('scarf', 0x2fa8a0)], [0.92, 1.08], { cap: 0x24324a }),
-    L(0x7a4fa0, 0x24324a, 0xb9c98a, [acc('longhair', 0x6b4a2e)], [1.04, 0.96], { cap: 0xc9a8ee }),
+    L(0xc64b3c, 0x24324a, null, [acc('longhair', 0x141418)], [1, 1.04], { cap: 0x9b30c8 }),
+    L(0x3e8e4e, 0x24324a, 0x7fae5a, [acc('bag', 0xe07b39, 0x8a4a1a)], [1.08, 0.94], { cap: 0xff5fa2 }),
+    L(0xb03a6e, 0x3a3a44, null, [acc('scarf', 0x2fa8a0)], [0.92, 1.08], { cap: 0x24324a }),
+    L(0x7a4fa0, 0x24324a, 0x93b86a, [acc('longhair', 0x6b4a2e)], [1.04, 0.96], { cap: 0xf4f4f4 }),
     L(0xe08a2e, 0x1d1d24, null, [acc('bag', 0x24324a, 0x111824)], [1.06, 1.04], { cap: 0x2f5fa8 }),
-    L(0x1e2a3a, 0x3a3a44, 0xc9d8b0, [acc('scarf', 0xf2c94c)], [0.92, 1], { cap: 0x7ec8f0 }),
-    L(0xd96a9a, 0x24324a, null, [acc('longhair', 0x141418)], [1, 1.08], { cap: 0x6b4a2e }),
-    L(0x8b6a3e, 0x2a2a30, 0x9db4b8, [acc('bag', 0x3e8e4e, 0x1f4a26)], [1.08, 1], { cap: 0x2fa8a0 }),
+    L(0x1e2a3a, 0x3a3a44, 0x8ab060, [acc('scarf', 0xf2c94c)], [0.92, 1], { cap: 0x2a9ad8 }),
+    L(0xd2307a, 0x24324a, null, [acc('longhair', 0x141418)], [1, 1.08], { cap: 0x6b4a2e }),
+    L(0x8b6a3e, 0x2a2a30, 0x6b9a58, [acc('bag', 0x3e8e4e, 0x1f4a26)], [1.08, 1], { cap: 0x2fa8a0 }),
     L(0x2fa8a0, 0x24324a, null, [acc('scarf', 0xf2efe4)], [1.1, 0.92], { cap: 0xe08a2e }),
     // 2026-11-22 (+2): stage 6 assembly rows peak at 94 alive.
-    L(0xd8b44a, 0x24324a, 0xa8c09c, [acc('bag', 0x7a4fa0, 0x3a2450)], [1.04, 0.98], { cap: 0x3fae5e }),
-    L(0x9ab4c8, 0x3a3a44, null, [acc('tie', 0x24324a, 0x111824), acc('longhair', 0x6b4a2e)], [0.96, 1.06], { cap: 0x1d1d24 }),
+    L(0xd8b44a, 0x24324a, 0x7a9e50, [acc('bag', 0x7a4fa0, 0x3a2450)], [1.04, 0.98], { cap: 0x3fae5e }),
+    L(0x4a6fa0, 0x3a3a44, null, [acc('tie', 0x24324a, 0x111824), acc('longhair', 0x6b4a2e)], [0.96, 1.06], { cap: 0xd23a2e }),
   ],
   // Stage 6 relay zombie: keeps the baton, red sash and lean; coats change, plus hair (never a cap —
   // that is the E19 cue — and never a headband — that is E20).
   E21: [{},
-    L(0xe3e0d4, 0x24324a, null, [acc('mop', 0x141418)], [0.96, 1.05]),
-    L(0x3e8e4e, 0x2a2a30, 0xa8b5a0, [acc('spiky', 0xf2c94c)], [1.06, 0.95]),
+    L(0xd2a02e, 0x24324a, null, [acc('mop', 0x141418)], [0.96, 1.05]),
+    L(0x3e8e4e, 0x2a2a30, 0x7fae5a, [acc('spiky', 0xf2c94c)], [1.06, 0.95]),
     L(0xe08a2e, 0x1d1d24, null, [acc('bun', 0x141418)], [0.94, 1.06]),
-    L(0x7a4fa0, 0x3a3a44, 0xb9c98a, [acc('mop', 0x6b4a2e)], [1.05, 1]),
-    L(0x1e2a3a, 0x6b4a2e, 0xc9d8b0, [acc('spiky', 0xd23a2e)], [1, 1.07]),
+    L(0x7a4fa0, 0x3a3a44, 0x93b86a, [acc('mop', 0x6b4a2e)], [1.05, 1]),
+    L(0x1e2a3a, 0x6b4a2e, 0x8ab060, [acc('spiky', 0xd23a2e)], [1, 1.07]),
   ],
   // RDZ road zombie (lib/roadZombieRoster.js): the racer's six uniforms x four green skins. Every look keeps the
   // racer silhouette — hair cap, mouth, collar + tie — and its group variety comes from uniform + skin + build.

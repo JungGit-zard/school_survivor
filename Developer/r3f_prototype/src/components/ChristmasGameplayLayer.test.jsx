@@ -11,7 +11,7 @@ vi.mock('@react-three/fiber', () => ({
 }))
 
 vi.mock('./TitleSnow.jsx', () => ({
-  default: ({ count }) => <div data-testid="gameplay-snow" data-count={String(count)} />,
+  default: ({ count, gameplay }) => <div data-testid="gameplay-snow" data-count={String(count)} data-gameplay={String(gameplay)} />,
 }))
 
 vi.mock('./ChristmasDecor.jsx', () => ({
@@ -46,14 +46,26 @@ describe('ChristmasGameplayLayer', () => {
       expect(set).not.toBeNull()
       expect(Number(set.getAttribute('data-x'))).toBe(CHRISTMAS_STAGE_DECOR[stageId].x)
       expect(container.querySelector('[data-testid="gameplay-snow"]').getAttribute('data-count')).toBe(String(GAMEPLAY_SNOW_COUNT_PHONE))
+      // 2026-12-05: the in-game variant (half size, behind characters); the title never passes it.
+      expect(container.querySelector('[data-testid="gameplay-snow"]').getAttribute('data-gameplay')).toBe('true')
       unmount()
     }
+  })
+
+  // 2026-12-05: stage 7 now gets the tree + snowman too (decor only, no Santa spawns); drafts stay bare.
+  it('decorates stage 7 with the same decor set and snow', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 1, 12, 0, 0, 0))
+    const { container, unmount } = mount('stage7')
+    expect(container.querySelectorAll('[data-testid="christmas-decor-set"]')).toHaveLength(1)
+    expect(container.querySelector('[data-testid="gameplay-snow"]')).not.toBeNull()
+    unmount()
   })
 
   it('snows but adds no decor on draft stages', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 11, 1, 12, 0, 0, 0))
-    const { container, unmount } = mount('stage7')
+    const { container, unmount } = mount('stage8')
     expect(container.querySelector('[data-testid="christmas-decor-set"]')).toBeNull()
     expect(container.querySelector('[data-testid="gameplay-snow"]')).not.toBeNull()
     unmount()

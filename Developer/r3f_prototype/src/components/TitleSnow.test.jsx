@@ -166,3 +166,78 @@ describe('title snow (2026-11-24, spinning six-armed crystals)', () => {
     expect(material.uniforms.uTime.value).toBe(0)
   })
 })
+
+// 2026-12-05 graphics audit: gameplay snow only — half size, slightly translucent, masked behind every
+// toon-stencil (characters/props) pixel, darker edge + blue tint. The title snow must stay exactly as is.
+describe('gameplay snow variant (2026-12-05 audit)', () => {
+  it('leaves the title snow untouched: same sizes, opaque, no stencil, no define, title name', () => {
+    const title = createTitleSnow({ count: 80, createCanvas: noCanvas })
+    const again = createTitleSnow({ count: 80, createCanvas: noCanvas, gameplay: false })
+    expect(Array.from(again.geometry.getAttribute('aMotion').array)).toEqual(Array.from(title.geometry.getAttribute('aMotion').array))
+    const sway = title.geometry.getAttribute('aSway').array
+    for (let i = 0; i < 80; i += 1) expect(sway[i * 3 + 2]).toBe(1)
+    expect(title.material.stencilWrite).toBe(false)
+    expect(title.material.defines?.GAMEPLAY_SNOW).toBeUndefined()
+    expect(title.material.depthTest).toBe(false)
+    expect(title.mesh.renderOrder).toBe(1000)
+    expect(title.mesh.name).toBe('TitleSnow')
+    title.dispose(); again.dispose()
+  })
+
+  it('halves the flake size from the same random layout and makes flakes slightly translucent', async () => {
+    const { GAMEPLAY_SNOW_SIZE_SCALE, GAMEPLAY_SNOW_OPACITY } = await import('./TitleSnow.jsx')
+    const title = createTitleSnow({ count: 26, createCanvas: noCanvas })
+    const game = createTitleSnow({ count: 26, createCanvas: noCanvas, gameplay: true })
+    expect(GAMEPLAY_SNOW_SIZE_SCALE).toBe(0.5)
+    expect(GAMEPLAY_SNOW_OPACITY).toBeGreaterThanOrEqual(0.75)
+    expect(GAMEPLAY_SNOW_OPACITY).toBeLessThan(1)
+    const tm = title.geometry.getAttribute('aMotion').array, gm = game.geometry.getAttribute('aMotion').array
+    const ts = title.geometry.getAttribute('aSeed').array, gs = game.geometry.getAttribute('aSeed').array
+    for (let i = 0; i < 26; i += 1) {
+      expect(gm[i * 4 + 1]).toBeCloseTo(tm[i * 4 + 1] * 0.5, 5) // size
+      expect(gm[i * 4]).toBe(tm[i * 4]) // fall speed unchanged
+      expect(gm[i * 4 + 2]).toBe(tm[i * 4 + 2]) // screen-plane spin only (front-facing, Terry 12-02)
+      expect(gs[i * 4]).toBe(ts[i * 4])
+      expect(game.geometry.getAttribute('aSway').array[i * 3 + 2]).toBeCloseTo(GAMEPLAY_SNOW_OPACITY, 5)
+    }
+    title.dispose(); game.dispose()
+  })
+
+  it('is masked behind toon-stencil pixels (characters occlude it) in the same single draw call', async () => {
+    const { NotEqualStencilFunc, KeepStencilOp } = await import('three')
+    const game = createTitleSnow({ count: 18, createCanvas: noCanvas, gameplay: true })
+    expect(game.material.stencilWrite).toBe(true)
+    expect(game.material.stencilRef).toBe(1)
+    expect(game.material.stencilFunc).toBe(NotEqualStencilFunc)
+    expect([game.material.stencilFail, game.material.stencilZFail, game.material.stencilZPass]).toEqual([KeepStencilOp, KeepStencilOp, KeepStencilOp])
+    expect(game.material.defines.GAMEPLAY_SNOW).toBe(1)
+    expect(game.material.fragmentShader).toContain('#ifdef GAMEPLAY_SNOW')
+    expect(game.mesh.name).toBe('GameplaySnow')
+    expect(game.geometry.instanceCount).toBe(18)
+    game.dispose()
+  })
+
+  it('draws the gameplay atlas with a darker, thicker edge than the title atlas', () => {
+    const record = () => {
+      const strokes = []
+      const ctx = new Proxy({}, {
+        get: (target, key) => {
+          if (key in target) return target[key]
+          if (key === 'stroke') return () => { strokes.push([target.strokeStyle, target.lineWidth]) }
+          return () => {}
+        },
+        set: (target, key, value) => { target[key] = value; return true },
+      })
+      return { canvas: { getContext: () => ctx }, strokes }
+    }
+    const title = record(); drawSnowflakeAtlas(title.canvas)
+    expect(title.strokes[0]).toEqual(['rgb(70, 112, 160)', 11])
+    const game = record()
+    createTitleSnow({ count: 4, createCanvas: () => game.canvas, gameplay: true }).dispose()
+    const [edgeColor, edgeWidth] = game.strokes[0]
+    expect(edgeWidth).toBeGreaterThan(11)
+    const [r, g, b] = edgeColor.match(/\d+/g).map(Number)
+    expect(r + g + b).toBeLessThan(70 + 112 + 160)
+    expect(game.strokes[1]).toEqual(['#ffffff', 6])
+  })
+})

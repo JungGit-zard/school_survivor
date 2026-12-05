@@ -85,6 +85,11 @@ function spawn(type, x) {
   enemyPool.spawnInto({}, { type, x, y: 0, z: 1, hp: 10, maxHp: 10, visualScale: 1, runDirX: 1, runDirZ: 0 })
   enemyPool.spawnTimer[enemyPool.highestActive] = 5000
 }
+// 2026-12-05 graphics audit: ordinary zombies show no HP bar until their first hit. Tests that check the bar
+// damage the zombie first (chiefs keep the always-on bar and are tested at full HP below).
+function damageAll() {
+  for (let i = 0; i <= enemyPool.highestActive; i++) if (enemyPool.active[i]) enemyPool.hp[i] = enemyPool.maxHp[i] * 0.5
+}
 function drawnBodyInstances() {
   let n = 0
   for (const mesh of meshes) {
@@ -122,6 +127,8 @@ describe('ZombieInstanceLayer body visibility after studio hydrate', () => {
     expect(drawnBodyInstances()).toBe(0)
     expect(drawnShadowInstances()).toBe(0)
     const bar = meshes.find((mesh) => mesh instanceof THREE.InstancedMesh && mesh.material?.type === 'MeshBasicMaterial' && mesh.material.color.getHex() === 0xd72832)
+    expect(bar.count).toBe(0) // full HP: no bar yet (2026-12-05)
+    damageAll(); instanceFrame({}, 0.016)
     expect(bar.count).toBe(1)
     const code = ENEMY_TYPE_NAMES.indexOf(type)
     expect(code).toBeGreaterThan(0)
@@ -203,6 +210,7 @@ describe('ZombieInstanceLayer body visibility after studio hydrate', () => {
       clearPool(); spawn('E91', 1)
       const i = enemyPool.highestActive
       enemyPool.state[i] = state; enemyPool.spawnTimer[i] = spawnTimer
+      damageAll() // a hit mimic (a full-HP one shows no bar anyway since 2026-12-05)
       instanceFrame({}, 0.016)
       return i
     }
@@ -231,6 +239,7 @@ describe('ZombieInstanceLayer body visibility after studio hydrate', () => {
     it('a sleeping mimic hides only itself: other Mini zombies next to it keep their bar and shadow', () => {
       clearPool(); spawn('E91', 1); spawn('E90', 2); spawn('E89', 3)
       enemyPool.state[enemyPool.highestActive - 2] = 7
+      damageAll()
       instanceFrame({}, 0.016)
       expect(bar().count).toBe(2)
       expect(drawnShadowInstances()).toBe(2)
@@ -239,6 +248,17 @@ describe('ZombieInstanceLayer body visibility after studio hydrate', () => {
       instanceFrame({}, 0.016)
       expect(smoke().count).toBe(1)
     })
+  })
+
+  // 2026-12-05 graphics audit: a full-HP crowd draws no bars (they piled up over Rosari's face); the first hit shows it.
+  it('ordinary zombies: no HP bar at full health, one bar after the first hit', () => {
+    const back = () => meshes.find((mesh) => mesh instanceof THREE.InstancedMesh && mesh.material?.type === 'MeshBasicMaterial' && mesh.material.color.getHex() === 0xd72832)
+    clearPool(); spawn('E01', 1); spawn('E01', 2); spawn('E03', 3)
+    instanceFrame({}, 0.016)
+    expect(back().count).toBe(0)
+    enemyPool.hp[enemyPool.highestActive] = 9
+    instanceFrame({}, 0.016)
+    expect(back().count).toBe(1)
   })
 
   // 2026-11-29 Terry: 상단 중간보스(치프) 게이지를 없앴으니 머리 위 체력바는 반드시 있어야 한다.

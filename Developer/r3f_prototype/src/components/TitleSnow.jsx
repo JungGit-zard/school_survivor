@@ -4,9 +4,11 @@ import {
   CanvasTexture,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
+  KeepStencilOp,
   LinearFilter,
   LinearMipmapLinearFilter,
   Mesh,
+  NotEqualStencilFunc,
   PlaneGeometry,
   ShaderMaterial,
   Vector2,
@@ -109,7 +111,12 @@ function traceCrystal(ctx, r, variant) {
   }
 }
 
-export function drawSnowflakeAtlas(canvas) {
+// 게임 화면 눈 전용(2026-12-05 그래픽 전수 검토): 흰 S4 급식실 바닥에서도 읽히게 더 진하고 두꺼운 남색 테두리.
+// 타이틀 눈은 아래 기본값(옅은 푸른 테두리 11px) 그대로다.
+const TITLE_ATLAS_EDGE = Object.freeze({ color: 'rgb(70, 112, 160)', width: 11 })
+const GAMEPLAY_ATLAS_EDGE = Object.freeze({ color: 'rgb(30, 54, 98)', width: 16 })
+
+export function drawSnowflakeAtlas(canvas, edge = TITLE_ATLAS_EDGE) {
   const size = ATLAS_CELL * 2
   canvas.width = size
   canvas.height = size
@@ -126,8 +133,8 @@ export function drawSnowflakeAtlas(canvas) {
     ctx.translate(cx, cy)
     // 밝은 하늘 배경에서도 보이게 옅은 푸른 테두리를 먼저 깔고 그 위에 흰 선을 긋는다.
     traceCrystal(ctx, r, variant)
-    ctx.strokeStyle = 'rgb(70, 112, 160)'
-    ctx.lineWidth = 11
+    ctx.strokeStyle = edge.color
+    ctx.lineWidth = edge.width
     ctx.stroke()
     traceCrystal(ctx, r, variant)
     ctx.strokeStyle = '#ffffff'
@@ -191,6 +198,10 @@ const FRAGMENT_SHADER = /* glsl */ `
     if (a < 0.02) discard;
     // 텍스처는 premultiplied alpha로 올려 가장자리 검은 테두리(fringe)를 막는다.
     gl_FragColor = tex * vAlpha;
+  #ifdef GAMEPLAY_SNOW
+    // 게임 화면 눈: 살짝 푸른 기(흰 바닥 위에서 구분된다). 타이틀 셰이더에는 이 줄이 없다.
+    gl_FragColor.rgb *= vec3(0.84, 0.92, 1.0);
+  #endif
   }
 `
 
@@ -219,13 +230,24 @@ function buildInstanceAttributes(count, random) {
 }
 
 // 메시·지오메트리·재질·텍스처를 만들고 dispose 하나로 전부 정리한다(WebGL 없이도 생성 가능).
+// 게임 화면 눈(gameplay: true) — 2026-12-05 그래픽 전수 검토. 타이틀 눈(기본값)은 한 글자도 바뀌지 않는다.
+//  - 크기 절반(좀비 머리만 하던 결정이 로사리 얼굴을 덮었다). 같은 난수 순서로 만든 뒤 크기만 줄인다.
+//  - 살짝 반투명(게임 화면만; 타이틀은 Terry 지시로 불투명).
+//  - 캐릭터 뒤로 지나간다: 툰 재질(로사리·좀비·소품)이 픽셀에 적는 외곽선 스텐실(ref 1)이 있는 곳에는 그리지 않는다.
+//    깊이와 무관한 스텐실 비교뿐이라 드로콜·패스 추가 없음. 바닥은 스텐실을 쓰지 않아 바닥 위에는 그대로 보인다.
+//  - 진한 남색 테두리 + 살짝 푸른 기(흰 바닥에서도 읽힌다). 정면 유지(화면 평면 자전만 — Terry 12-02)는 그대로.
+export const GAMEPLAY_SNOW_SIZE_SCALE = 0.5
+export const GAMEPLAY_SNOW_OPACITY = 0.85
+const OUTLINE_STENCIL_REF = 1
+
 export function createTitleSnow({
   count = TITLE_SNOW_COUNT_PHONE,
   random = seededRandom(),
   createCanvas = () => (typeof document !== 'undefined' ? document.createElement('canvas') : null),
+  gameplay = false,
 } = {}) {
   const canvas = createCanvas()
-  if (canvas) drawSnowflakeAtlas(canvas)
+  if (canvas) drawSnowflakeAtlas(canvas, gameplay ? GAMEPLAY_ATLAS_EDGE : TITLE_ATLAS_EDGE)
   const texture = new CanvasTexture(canvas)
   texture.generateMipmaps = true
   texture.minFilter = LinearMipmapLinearFilter
@@ -239,6 +261,12 @@ export function createTitleSnow({
   geometry.setAttribute('position', plane.getAttribute('position'))
   geometry.setAttribute('uv', plane.getAttribute('uv'))
   const { seed, motion, sway } = buildInstanceAttributes(count, random)
+  if (gameplay) {
+    for (let i = 0; i < count; i += 1) {
+      motion[i * 4 + 1] *= GAMEPLAY_SNOW_SIZE_SCALE
+      sway[i * 3 + 2] = GAMEPLAY_SNOW_OPACITY
+    }
+  }
   geometry.setAttribute('aSeed', new InstancedBufferAttribute(seed, 4))
   geometry.setAttribute('aMotion', new InstancedBufferAttribute(motion, 4))
   geometry.setAttribute('aSway', new InstancedBufferAttribute(sway, 3))
@@ -257,9 +285,18 @@ export function createTitleSnow({
     depthTest: false,
     depthWrite: false,
   })
+  if (gameplay) {
+    material.defines = { GAMEPLAY_SNOW: 1 }
+    material.stencilWrite = true // three.js: 스텐실 테스트 켜기. 버퍼는 Keep으로 건드리지 않는다.
+    material.stencilRef = OUTLINE_STENCIL_REF
+    material.stencilFunc = NotEqualStencilFunc
+    material.stencilFail = KeepStencilOp
+    material.stencilZFail = KeepStencilOp
+    material.stencilZPass = KeepStencilOp
+  }
 
   const mesh = new Mesh(geometry, material)
-  mesh.name = 'TitleSnow'
+  mesh.name = gameplay ? 'GameplaySnow' : 'TitleSnow'
   mesh.frustumCulled = false
   mesh.renderOrder = 1000
   mesh.raycast = () => {}
@@ -286,15 +323,16 @@ export function createTitleSnow({
 }
 
 // count: 정하면 그 개수(게임 화면 눈은 훨씬 적게 — ChristmasGameplayLayer). 생략하면 타이틀 기본 개수.
-export default function TitleSnow({ reducedMotion = false, count = null }) {
+// gameplay: 게임 화면 눈(ChristmasGameplayLayer)만 true. 타이틀은 넘기지 않는다.
+export default function TitleSnow({ reducedMotion = false, count = null, gameplay = false }) {
   const width = useThree((state) => state.size.width)
   const height = useThree((state) => state.size.height)
   const getState = useThree((state) => state.get)
   // 개수는 처음 마운트할 때 정한다(창 크기 바뀔 때마다 다시 만들지 않는다).
   const snow = useMemo(() => {
     const size = getState?.()?.size ?? {}
-    return createTitleSnow({ count: count ?? titleSnowCount({ width: size.width, height: size.height, reducedMotion }) })
-  }, [getState, reducedMotion, count])
+    return createTitleSnow({ count: count ?? titleSnowCount({ width: size.width, height: size.height, reducedMotion }), gameplay })
+  }, [getState, reducedMotion, count, gameplay])
   useEffect(() => () => snow.dispose(), [snow])
   useEffect(() => {
     snow.setViewport(width, height)

@@ -10,7 +10,8 @@ const ring = (n,s,p,c,r=V) => part(n,'ring',s,p,c,r)
 const group = (name, position, children, motion = '', rotation = V) => ({ name,position,rotation,children,motion })
 const palettes = {
   // Stage 6 운동장(spec C-4-5): 파란 체육복 + 노란 줄, 좀비 녹색 피부.
-  stage6: { coat:'#2F5FA8', trim:'#F2C94C', skin:'#9CC79A', dark:'#24324A', light:'#FFF4D6' },
+  // 2026-12-05 graphics audit: skin was pastel '#9CC79A'; now the Stage 1 E01 olive range (ZombieMesh E01 skin 0x8ab060).
+  stage6: { coat:'#2F5FA8', trim:'#F2C94C', skin:'#86AC5A', dark:'#24324A', light:'#FFF4D6' },
   stage7: { coat:'#e4e8d3', trim:'#63e5d3', skin:'#a9c879', dark:'#224352', light:'#b8f9f0' },
   stage8: { coat:'#286455', trim:'#e39cae', skin:'#9fd572', dark:'#163d36', light:'#f5dda6' },
   stage9: { coat:'#733d75', trim:'#eec066', skin:'#c5a6c9', dark:'#382141', light:'#f5e8cf' },

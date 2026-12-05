@@ -55,6 +55,9 @@ export const STAGE_FLOOR_TILES = {
   },
   stage4: {
     src: stage4TileUrl,
+    // 2026-12-05 그래픽 전수 검토: 흰 세라믹이 평균 밝기 227로 거의 흰색이라 좀비·눈이 묻혔다(다른 스테이지 69~196).
+    // 텍스처 색에 sRGB 0.8을 곱한다(화면 밝기 약 ×0.8). 카메라·조명은 그대로.
+    tint: 0.8,
     repeatX: STAGE4_TILE_REPEAT_X,
     repeatZ: STAGE4_TILE_REPEAT_Z,
     floorWidth: STAGE4_FLOOR_WIDTH,
@@ -63,6 +66,12 @@ export const STAGE_FLOOR_TILES = {
 }
 
 // FloorPlane이 실제로 그리는 평면 크기. 색 구역 lightMap의 UV 변환이 이 크기에 걸려 있다.
+// 타일 spec의 tint(sRGB 배수, 없으면 1)를 재질 색으로. 흰색(1)이면 지금까지와 같은 색이다.
+export function floorTileTintColor(floorTile) {
+  const t = Number.isFinite(floorTile?.tint) ? floorTile.tint : 1
+  return new THREE.Color().setRGB(t, t, t, THREE.SRGBColorSpace)
+}
+
 export function getFloorPlaneSize(stageId) {
   // Stage 3는 절차적 나무마루라 STAGE_FLOOR_TILES 항목이 없고 FloorPlane 기본값을 쓴다.
   if (stageId === 'stage3') return { width: FLOOR_SIZE, depth: FLOOR_SIZE }
@@ -284,8 +293,8 @@ function TexturedFloor({ floorTile, lightBake }) {
   texture.userData.floorRepeatZ = floorTile.repeatZ ?? floorTile.repeat
   const floorTex = useMemo(() => buildRepeatingTexture(texture), [texture])
   const floorMat = useMemo(
-    () => new THREE.MeshLambertMaterial({ map: floorTex, ...stageFloorLightMapProps(lightBake) }),
-    [floorTex, lightBake],
+    () => new THREE.MeshLambertMaterial({ map: floorTex, color: floorTileTintColor(floorTile), ...stageFloorLightMapProps(lightBake) }),
+    [floorTex, lightBake, floorTile],
   )
   useEffect(() => () => floorMat.dispose(), [floorMat])
 
@@ -394,8 +403,10 @@ export function buildFloorBackdropGeometry(width, depth, { margin = FLOOR_BACKDR
 
 // 바닥과 같은 Lambert 음영(색 구역 lightMap만 없음)에 고정 색 하나만 곱한다. 매 프레임 작업이 없다.
 // Color.setScalar는 작업 색공간(선형) 값을 그대로 넣는다 — 16진 색은 sRGB로 해석돼 0.55가 되지 않는다.
-export function createFloorBackdropMaterial(map) {
-  return new THREE.MeshLambertMaterial({ map, color: new THREE.Color().setScalar(FLOOR_BACKDROP.tint) })
+export function createFloorBackdropMaterial(map, floorTile = null) {
+  const color = new THREE.Color().setScalar(FLOOR_BACKDROP.tint)
+  if (floorTile) color.multiply(floorTileTintColor(floorTile))
+  return new THREE.MeshLambertMaterial({ map, color })
 }
 
 // 게임 화면(Floor.jsx)에서만 그린다. Studio 미리보기(FloorVisual)와 StudioTunedGroup 숫자 파츠 경로 밖이다.
@@ -415,7 +426,7 @@ function FloorBackdropRing({ floorTile }) {
     [floorTile.floorWidth, floorTile.floorDepth],
   )
   // 텍스처는 캐시 소유라 dispose하지 않는다. 직접 만든 geometry·material만 해제한다.
-  const material = useMemo(() => createFloorBackdropMaterial(backdropTex), [backdropTex])
+  const material = useMemo(() => createFloorBackdropMaterial(backdropTex, floorTile), [backdropTex, floorTile])
   useEffect(() => () => geometry.dispose(), [geometry])
   useEffect(() => () => material.dispose(), [material])
 

@@ -13,7 +13,8 @@ import {
 // 2026-11-29 Terry: "12월 25일 자정까지 모든 스테이지에 보이게 해" — 트리(큰 별)·선물·3단 눈사람 + 내리는 눈.
 // 밤하늘·달·썰매는 타이틀 전용이라 여기 없다. 기간(현지 2026-12-26 00:00 전)이 지나면 이 레이어는 아무것도 그리지 않는다.
 // 그림뿐: 콜라이더·Rapier·적 풀과 무관(GameCanvas의 Physics 밖에 붙는다). 로사리·좀비·마틸다는 장식을 그냥 지나간다.
-// 눈: 타이틀 눈과 같은 화면 공간 결정(2배 크기·불투명, 드로콜 1회)을 훨씬 적게. 움직임 줄이기/효과 줄이기면 눈은 아예 없다.
+// 눈: 타이틀 눈과 같은 화면 공간 결정(드로콜 1회)을 훨씬 적게. 움직임 줄이기/효과 줄이기면 눈은 아예 없다.
+// 2026-12-05: 게임 화면 눈만 크기 절반·살짝 반투명·캐릭터 뒤(스텐실)·진한 테두리(TitleSnow gameplay). 타이틀 눈은 그대로.
 
 function reducedEffectsPreferred() {
   try {
@@ -27,7 +28,7 @@ function reducedEffectsPreferred() {
 function GameplaySnow() {
   const getState = useThree((state) => state.get)
   const [count] = useState(() => gameplaySnowCount(getState?.()?.size ?? {}))
-  return <TitleSnow count={count} />
+  return <TitleSnow count={count} gameplay />
 }
 
 export default function ChristmasGameplayLayer({ stageId }) {
