@@ -14,6 +14,9 @@ import { getMiniBossVisual } from '../lib/miniBossRoster.js'
 import StudioTunedGroup, { composeStudioPartPosition, composeStudioPartRotation, composeStudioPartScale } from './StudioTunedGroup.jsx'
 import BossProceduralFace from './BossProceduralFace.jsx'
 import { getAttendanceSlamLift } from '../lib/attendanceBookSlam.js'
+import { B03_DODGEBALL_TELEGRAPH_MS } from '../lib/b03WhistleDodgeball.js'
+import { B04_PAN_WINDUP_MS } from '../lib/b04PanFlip.js'
+import { B02_ROLL_CALL_FIRST_MARK_MS, B02_ROLL_CALL_MARK_INTERVAL_MS } from '../lib/b02RollCall.js'
 import { PROJECTILE_ZOMBIE_PALETTE_ENTRIES } from '../lib/projectileZombieVisuals.js'
 import { BLOCKY_ZOMBIE_PALETTE_ENTRIES } from '../lib/blockyZombieRoster.js'
 import { NOVEL2_PALETTE_ENTRIES } from '../lib/novelZombie2Visuals.js'
@@ -129,6 +132,20 @@ export const B02_ATTENDANCE_BOOK_LAYOUT = {
 // 출석부 들기/내려찍기 팔 각도(rotation.x). 0 = 바로 아래, -π = 바로 위. lift 1 → 머리 위, 0 → 바닥에 찍음.
 export const B02_ATTENDANCE_ARM_OVERHEAD_X = -2.85
 export const B02_ATTENDANCE_ARM_SLAM_X = -0.50
+
+// 2026-12-05 보스 필살기 업그레이드 포즈(animPhase). Enemy.jsx가 필살기 상태에 맞춰 넘긴다.
+//   compass  : B01 컴퍼스 원 그리기(두 팔을 머리 위로 들어 컴퍼스 머리를 돌린다)
+//   rollCall : B02 지각생 호명(출석부를 펼쳐 들고 이름을 부를 때마다 고개를 든다)
+//   whistle  : B03 호루라기 피구공(예고 동안 오른손을 입에, 그 뒤 오른팔로 던진다)
+//   panFlip  : B04 프라이팬 뒤집기(오른팔로 팬을 머리 위로 들었다가 내려친다)
+export const BOSS_SPECIAL_POSE_PHASES = Object.freeze(['compass', 'rollCall', 'whistle', 'panFlip'])
+
+// B04 프라이팬(팔 로컬: 팔은 -y로 뻗는다. 팔을 앞으로 뻗으면 로컬 z가 위쪽이라 팬 바닥이 수평이 된다).
+export const B04_CHEF_PAN_LAYOUT = {
+  panColor: 0x2c2c33,
+  rimColor: 0x3d3d46,
+  handleColor: 0x6e4524,
+}
 
 export const B03_PE_TEACHER_PALETTE = {
   skin: 0x91ad68,
@@ -774,6 +791,20 @@ function ZBlock({ name, studioPartId, size, position, rotation, color, emissive 
   )
 }
 
+function B04ChefPan({ hitFlash }) {
+  const layout = B04_CHEF_PAN_LAYOUT
+  return (
+    <group name="b04ChefPan">
+      <ZBlock name="b04PanHandle" size={[0.10, 0.44, 0.10]} position={[0, -0.92, 0]} color={layout.handleColor} emissive={0.06} outlineScale={1.05} flash={hitFlash} />
+      <ZBlock name="b04PanBase" size={[0.76, 0.76, 0.07]} position={[0, -1.50, 0]} color={layout.panColor} emissive={0.05} outlineScale={1.05} flash={hitFlash} />
+      <ZBlock name="b04PanRimNear" size={[0.80, 0.07, 0.16]} position={[0, -1.12, 0.06]} color={layout.rimColor} emissive={0.05} outlineScale={1.03} flash={hitFlash} />
+      <ZBlock name="b04PanRimFar" size={[0.80, 0.07, 0.16]} position={[0, -1.88, 0.06]} color={layout.rimColor} emissive={0.05} outlineScale={1.03} flash={hitFlash} />
+      <ZBlock name="b04PanRimL" size={[0.07, 0.80, 0.16]} position={[-0.40, -1.50, 0.06]} color={layout.rimColor} emissive={0.05} outlineScale={1.03} flash={hitFlash} />
+      <ZBlock name="b04PanRimR" size={[0.07, 0.80, 0.16]} position={[0.40, -1.50, 0.06]} color={layout.rimColor} emissive={0.05} outlineScale={1.03} flash={hitFlash} />
+    </group>
+  )
+}
+
 function B02AttendanceBook({ hitFlash }) {
   const layout = B02_ATTENDANCE_BOOK_LAYOUT
   return (
@@ -978,6 +1009,10 @@ function B04ChefBossMesh({ hitFlash, reg, bossFaceRecipe }) {
         <ZBlock name="chefSleeveR" size={[0.26, 0.48, 0.26]} position={[0, -0.24, 0]} color={pal.chefWhite} emissive={0.07} outlineScale={1.06} flash={hitFlash} />
         <ZBlock name="chefWristR" size={[0.20, 0.12, 0.20]} position={[0, -0.50, 0]} color={pal.skinShadow} emissive={0.05} outlineScale={1.03} flash={hitFlash} />
         <ZBlock name="chefFistR" size={[0.28, 0.23, 0.28]} position={[0, -0.66, 0]} color={pal.skin} emissive={0.07} outlineScale={1.05} flash={hitFlash} />
+        {/* 마지막 자식으로 덧붙인다 — 기존 파츠의 Studio 숫자 자식 경로가 밀리지 않는다. 프라이팬 뒤집기 동안만 보인다. */}
+        <group name="chefPanRig" ref={reg('chefPan')} visible={false}>
+          <B04ChefPan hitFlash={hitFlash} />
+        </group>
       </group>
 
       <group name="chefApron" position={[0, 0.16, 0]}>
@@ -1198,6 +1233,8 @@ export default function ZombieMesh({ type = 'E01', animPhase = 'normal', hitFlas
   // 리그 값으로 수렴시킨다. 그렇지 않으면 정체성인 포즈가 매 프레임 0으로 지워진다.
   const posedRig = POSED_ZOMBIE_RIGS[type] ?? null
   const specialAgeRef = useRef(0)
+  // 필살기 포즈(BOSS_SPECIAL_POSE_PHASES)에 들어간 뒤 경과(초). animPhase가 바뀌면 0부터 다시 센다.
+  const poseAgeRef = useRef({ phase: 'normal', age: 0 })
   // 누적(+=,*=) 애니메이션의 순수 오프셋만 담는다. THREE 오브젝트의 rotation을 직접
   // 읽어 누적하면 거기 이미 섞여 들어간 스튜디오 오프셋까지 감쇠·수렴 대상이 되어
   // 매 프레임 지수적으로 지워진다(스튜디오 튜닝이 서서히 사라지는 버그).
@@ -1241,8 +1278,13 @@ export default function ZombieMesh({ type = 'E01', animPhase = 'normal', hitFlas
     if (!pt.legL) return
     const specialActive = type === 'B01' && animPhase === 'special'
     const attendanceSlamActive = type === 'B02' && animPhase === 'special'
+    const rollCallActive = type === 'B02' && animPhase === 'rollCall'
+    const panFlipActive = type === 'B04' && animPhase === 'panFlip'
     if (pt.mathSetSquare) pt.mathSetSquare.visible = specialActive
-    if (pt.attendanceBook) pt.attendanceBook.visible = attendanceSlamActive
+    if (pt.attendanceBook) pt.attendanceBook.visible = attendanceSlamActive || rollCallActive
+    if (pt.chefPan) pt.chefPan.visible = panFlipActive
+    const pose = poseAgeRef.current
+    if (pose.phase !== animPhase) { pose.phase = animPhase; pose.age = 0 } else pose.age += delta
     const t = state.clock.elapsedTime
     specialAgeRef.current = specialActive || attendanceSlamActive ? specialAgeRef.current + delta : 0
     const a = anim.current
@@ -1324,6 +1366,90 @@ export default function ZombieMesh({ type = 'E01', animPhase = 'normal', hitFlas
       pt.armR.rotation.x = composeZombieRotation(pt.armR, 'x', armX)
       pt.armR.rotation.y = composeZombieRotation(pt.armR, 'y', 0)
       pt.armR.rotation.z = composeZombieRotation(pt.armR, 'z', 0)
+      a.legLRotX *= 0.82
+      pt.legL.rotation.x = composeZombieRotation(pt.legL, 'x', a.legLRotX)
+      a.legRRotX *= 0.82
+      pt.legR.rotation.x = composeZombieRotation(pt.legR, 'x', a.legRRotX)
+      return
+    }
+
+    // 2026-12-05 보스 필살기 포즈. 팔 각도(rotation.x): 0 = 아래, -π/2 = 정면, -π = 머리 위.
+    if (BOSS_SPECIAL_POSE_PHASES.includes(animPhase)) {
+      const ageMs = pose.age * 1000
+      let armLX = -1.1
+      let armRX = -1.1
+      let armLZ = 0
+      let armRZ = 0
+      let bodyX = 0
+      let bodyZ = 0
+      let headX = 0
+      if (animPhase === 'compass') {
+        // 두 팔을 머리 위로 들어 컴퍼스 머리를 잡고 천천히 돌린다.
+        armLX = -2.75
+        armRX = -2.75
+        armLZ = -0.32
+        armRZ = 0.32
+        bodyX = -0.10
+        headX = -0.22
+        bodyZ = Math.sin(pose.age * 7.8) * 0.06
+      } else if (animPhase === 'rollCall') {
+        // 출석부를 가슴 앞에 펼쳐 들고, 이름을 부를 때마다(0.5초마다) 고개를 번쩍 든다.
+        armLX = -1.38
+        armRX = -1.38
+        bodyX = 0.04
+        const sinceCall = (ageMs - B02_ROLL_CALL_FIRST_MARK_MS) % B02_ROLL_CALL_MARK_INTERVAL_MS
+        const call = ageMs >= B02_ROLL_CALL_FIRST_MARK_MS && sinceCall < 160 ? 1 - sinceCall / 160 : 0
+        headX = 0.26 - call * 0.42
+      } else if (animPhase === 'whistle') {
+        if (ageMs < B03_DODGEBALL_TELEGRAPH_MS) {
+          // 오른손 호루라기를 입에 문다(팔을 위·안쪽으로 접는다).
+          armRX = -2.55
+          armRZ = 0.62
+          armLX = -0.9
+          headX = -0.12
+          bodyX = -0.06 + Math.sin(pose.age * 30) * 0.02
+        } else {
+          // 오른팔을 뒤에서 앞으로 크게 휘둘러 던진다(150ms), 이후 팔을 뻗은 채 숨 고르기.
+          const k = Math.min(1, (ageMs - B03_DODGEBALL_TELEGRAPH_MS) / 150)
+          armRX = -3.0 + k * 1.9
+          armLX = -0.8
+          bodyX = 0.28 * k
+        }
+      } else if (animPhase === 'panFlip') {
+        // 팬이 바닥을 뚫지 않게 팔은 -1.4(앞으로 거의 수평)에서 들어 올려 -1.27(팬 바닥이 지면 바로 위)에서 멈춘다.
+        if (ageMs < B04_PAN_WINDUP_MS) {
+          const k = ageMs / B04_PAN_WINDUP_MS
+          armRX = -1.4 - k * 1.56
+          bodyX = -0.14 * k
+        } else {
+          const k = Math.min(1, (ageMs - B04_PAN_WINDUP_MS) / 80)
+          armRX = -2.96 + k * 1.69
+          bodyX = 0.30 * k
+        }
+        armLX = -0.9
+      }
+      if (pt.body) {
+        setZombieScale(pt.body, 1)
+        a.bodyRotX += (bodyX - a.bodyRotX) * Math.min(1, delta * 16)
+        pt.body.rotation.x = composeZombieRotation(pt.body, 'x', a.bodyRotX)
+        a.bodyRotZ += (bodyZ - a.bodyRotZ) * Math.min(1, delta * 10)
+        pt.body.rotation.z = composeZombieRotation(pt.body, 'z', a.bodyRotZ)
+      }
+      if (pt.head) {
+        a.headRotX += (headX - a.headRotX) * Math.min(1, delta * 18)
+        pt.head.rotation.x = composeZombieRotation(pt.head, 'x', a.headRotX)
+        pt.head.rotation.z = composeZombieRotation(pt.head, 'z', 0)
+      }
+      a.armLRotY = 0
+      a.armRRotY = 0
+      a.armLRotZ = armLZ
+      a.armRRotZ = armRZ
+      pt.armL.rotation.x = composeZombieRotation(pt.armL, 'x', armLX)
+      pt.armL.rotation.y = composeZombieRotation(pt.armL, 'y', 0)
+      pt.armL.rotation.z = composeZombieRotation(pt.armL, 'z', armLZ)
+      pt.armR.rotation.x = composeZombieRotation(pt.armR, 'x', armRX)
+      pt.armR.rotation.y = composeZombieRotation(pt.armR, 'y', 0)
+      pt.armR.rotation.z = composeZombieRotation(pt.armR, 'z', armRZ)
       a.legLRotX *= 0.82
       pt.legL.rotation.x = composeZombieRotation(pt.legL, 'x', a.legLRotX)
       a.legRRotX *= 0.82

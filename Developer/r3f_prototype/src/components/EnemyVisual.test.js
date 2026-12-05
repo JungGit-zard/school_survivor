@@ -152,7 +152,8 @@ describe('B03 shuttle run visual states', () => {
     expect(branch).toContain('stepB03ShuttleBodyToward(t.x, t.z, shuttleX, next.laneZ,')
     expect(branch).toContain('getB03ShuttleBodyMaxStep(stats.speed, frameDeltaMs)')
     expect(branch).toContain('rb.current.setTranslation({ x: body.x, y: t.y, z: body.z }, true)')
-    expect(branch).toContain('advanceB03ShuttleRun(previous, frameDeltaMs)')
+    // 12-05: 세 번째 레인(HP 30% 시전)을 옮기려고 플레이어 Z·반폭 ctx를 함께 넘긴다.
+    expect(branch).toContain('advanceB03ShuttleRun(previous, frameDeltaMs, shuttleCtx)')
     expect(branch).not.toContain('advanceB03ShuttleRun(previous, delta * 1000)')
     // 홉 높이는 시각 그룹에만 준다(물리 몸통은 바닥).
     expect(branch).toContain('groupRef.current.position.y = getB03ShuttleRunHopHeight(next)')

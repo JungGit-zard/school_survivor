@@ -245,7 +245,9 @@ describe('B03 왕복 오래달리기', () => {
     const second = consumeB03ShuttleRunPassHit({ ...first.state, passIndex: 1 }, 0, 0, 0)
     expect(second.hit).toBe(true)
     expect(consumeB03ShuttleRunPassHit(second.state, 0, 0, 0).hit).toBe(false)
-    expect(second.state.hitPasses).toEqual([true, true])
+    expect(second.state.hitPasses).toEqual([true, true, false])
+    // 2패스 시전(HP 65%)에는 세 번째 패스가 없다 — passIndex 2는 판정하지 않는다.
+    expect(consumeB03ShuttleRunPassHit({ ...second.state, passIndex: 2 }, 0, 0, 0).hit).toBe(false)
     // 무적시간을 무시했다면 100 HP 기준 30 + 21 = 51 손실이 되는 2연타다.
     // Enemy.jsx는 IGNORE_INVULNERABILITY 없이 damagePlayer를 호출해 i-frame이 걸러내게 둔다.
     const afterFirst = 100 - getB03ShuttleRunPlayerDamage(100)
@@ -404,7 +406,7 @@ describe('B03 왕복 오래달리기', () => {
   it('패스 경계와 마지막 착지에서 높이는 0이다(공중에서 방향을 꺾거나 공중에서 멈추지 않는다)', () => {
     const lane = getB03ShuttleRunLaneFromBoss(0, 0, STAGE3_HALF_X, STAGE3_HALF_Z)
     const active = advanceB03ShuttleRun(
-      startB03ShuttleRun(createB03ShuttleRunState(), 'thirty', { ...lane, baseSpeed: B03_SHUTTLE_BASE_SPEED }),
+      startB03ShuttleRun(createB03ShuttleRunState(), 'sixtyFive', { ...lane, baseSpeed: B03_SHUTTLE_BASE_SPEED }),
       B03_SHUTTLE_TELEGRAPH_MS,
     )
     expect(getB03ShuttleRunHopHeight(active)).toBeCloseTo(0, 9)

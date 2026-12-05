@@ -24,6 +24,13 @@ export const B03_SHUTTLE_LANE_EDGE_INSET = 0.9
 // 2026-11-14 Terry "커졌다,작아지는 속도를 절반으로": 3회(2.4Hz) → 1.5회(1.2Hz). 텔레그래프 길이는 그대로.
 export const B03_SHUTTLE_TELEGRAPH_BLINKS = 1.5
 export const B03_SHUTTLE_TELEGRAPH_BLINK_MIN = 0.25
+// 2026-12-05 Terry 승인 보스 필살기 업그레이드: HP 30% 시전만 편도 2 → 3번.
+// 두 번째 편도(복귀)가 끝나면 세 번째 레인이 플레이어 쪽으로 1.6 옮겨지고 800ms 동안 다시 깜빡인 뒤 한 번 더 달린다.
+// 피해(현재 HP 30%)·속도(×6)는 그대로다. HP 65% 시전은 예전과 같은 2번이다.
+export const B03_SHUTTLE_THIRTY_PASS_COUNT = 3
+export const B03_SHUTTLE_DEFAULT_PASS_COUNT = 2
+export const B03_SHUTTLE_THIRD_LANE_SHIFT = 1.6
+export const B03_SHUTTLE_RETELEGRAPH_MS = 800
 
 export function getB03ShuttleRunPlayerDamage(currentHp) {
   return Math.max(0, currentHp) * B03_SHUTTLE_PLAYER_DAMAGE_RATIO
@@ -45,8 +52,34 @@ export function createB03ShuttleRunState({
   return {
     phase, elapsedMs: 0, passIndex: -1, laneZ, startX, endX,
     passDurationMs: getB03ShuttleRunPassDurationMs(startX, endX, baseSpeed),
-    hitPasses: [false, false], triggeredSixtyFive, triggeredThirty,
+    passCount: B03_SHUTTLE_DEFAULT_PASS_COUNT,
+    hitPasses: [false, false, false], triggeredSixtyFive, triggeredThirty,
   }
+}
+
+function getPassCount(state) {
+  return state?.passCount === B03_SHUTTLE_THIRTY_PASS_COUNT ? B03_SHUTTLE_THIRTY_PASS_COUNT : B03_SHUTTLE_DEFAULT_PASS_COUNT
+}
+
+// 패스 번호 → 그 패스의 X 진행(짝수 = start → end, 홀수 = end → start).
+function getPassX(state, passIndex, local) {
+  return passIndex % 2 === 0
+    ? state.startX + (state.endX - state.startX) * local
+    : state.endX + (state.startX - state.endX) * local
+}
+
+// 마지막 패스가 끝난 자리(편도 수가 홀수면 endX, 짝수면 startX). 기절·마지막 착지 링 위치.
+export function getB03ShuttleRunFinishX(state) {
+  return getPassCount(state) % 2 === 1 ? state.endX : state.startX
+}
+
+// 세 번째 레인 Z: 지금 레인에서 플레이어 쪽으로 정확히 1.6 옮긴다(경계 안으로 당김).
+// 플레이어 Z를 모르거나 레인 위에 딱 서 있으면 아레나 중앙 쪽으로 옮긴다.
+export function getB03ShuttleThirdLaneZ(laneZ, playerZ, halfZ) {
+  let dir = Number.isFinite(playerZ) ? Math.sign(playerZ - laneZ) : 0
+  if (dir === 0) dir = laneZ > 0 ? -1 : 1
+  const shifted = laneZ + dir * B03_SHUTTLE_THIRD_LANE_SHIFT
+  return Number.isFinite(halfZ) ? getB03ShuttleRunLaneZ(shifted, halfZ) : shifted
 }
 
 // HP 임계에 닿으면 경과 시간과 무관하게 반드시 발현한다(2026-08-23 사용자 지시).
@@ -62,13 +95,15 @@ export function startB03ShuttleRun(state, trigger, { laneZ, startX, endX, baseSp
   return {
     ...state, phase: 'telegraph', elapsedMs: 0, passIndex: -1, laneZ, startX, endX,
     passDurationMs: getB03ShuttleRunPassDurationMs(startX, endX, baseSpeed),
-    hitPasses: [false, false],
+    passCount: trigger === 'thirty' ? B03_SHUTTLE_THIRTY_PASS_COUNT : B03_SHUTTLE_DEFAULT_PASS_COUNT,
+    hitPasses: [false, false, false],
     triggeredSixtyFive: state.triggeredSixtyFive || trigger === 'sixtyFive',
     triggeredThirty: state.triggeredThirty || trigger === 'thirty',
   }
 }
 
-export function advanceB03ShuttleRun(state, deltaMs = 0) {
+// ctx(선택): { playerZ, halfZ } — 세 번째 레인을 플레이어 쪽으로 옮길 때만 쓴다.
+export function advanceB03ShuttleRun(state, deltaMs = 0, ctx = null) {
   if (!state || state.phase === 'idle') return state
   const elapsedMs = state.elapsedMs + Math.max(0, deltaMs)
   if (state.phase === 'telegraph') {
@@ -76,23 +111,37 @@ export function advanceB03ShuttleRun(state, deltaMs = 0) {
     return { ...state, phase: 'active', elapsedMs: elapsedMs - B03_SHUTTLE_TELEGRAPH_MS, passIndex: 0 }
   }
   if (state.phase === 'active') {
+    const passCount = getPassCount(state)
     const passIndex = Math.floor(elapsedMs / state.passDurationMs)
-    if (passIndex < 2) return { ...state, elapsedMs, passIndex }
-    return { ...state, phase: 'stun', elapsedMs: elapsedMs - state.passDurationMs * 2, passIndex: -1 }
+    // 3패스 시전: 두 번째 편도가 끝나면 레인을 옮기고 다시 깜빡인다(retelegraph). 경과는 따로 센다.
+    if (passCount === B03_SHUTTLE_THIRTY_PASS_COUNT && passIndex >= 2 && !(state.elapsedMs >= state.passDurationMs * 2)) {
+      return {
+        ...state, phase: 'retelegraph', passIndex: -1,
+        elapsedMs: elapsedMs - state.passDurationMs * 2,
+        fromLaneZ: state.laneZ,
+        laneZ: getB03ShuttleThirdLaneZ(state.laneZ, ctx?.playerZ, ctx?.halfZ),
+      }
+    }
+    if (passIndex < passCount) return { ...state, elapsedMs, passIndex }
+    return { ...state, phase: 'stun', elapsedMs: elapsedMs - state.passDurationMs * passCount, passIndex: -1 }
+  }
+  if (state.phase === 'retelegraph') {
+    if (elapsedMs < B03_SHUTTLE_RETELEGRAPH_MS) return { ...state, elapsedMs }
+    const activeMs = state.passDurationMs * 2 + (elapsedMs - B03_SHUTTLE_RETELEGRAPH_MS)
+    return advanceB03ShuttleRun({ ...state, phase: 'active', elapsedMs: activeMs, passIndex: 2 }, 0, ctx)
   }
   if (state.phase === 'stun') {
     if (elapsedMs < B03_SHUTTLE_STUN_MS) return { ...state, elapsedMs }
-    return { ...state, phase: 'idle', elapsedMs: 0, passIndex: -1, hitPasses: [false, false] }
+    return { ...state, phase: 'idle', elapsedMs: 0, passIndex: -1, hitPasses: [false, false, false] }
   }
   return state
 }
 
 export function getB03ShuttleRunX(state) {
+  if (state?.phase === 'stun') return getB03ShuttleRunFinishX(state)
   if (state?.phase !== 'active') return state?.startX ?? 0
   const localProgress = Math.min(1, (state.elapsedMs % state.passDurationMs) / state.passDurationMs)
-  return state.passIndex === 0
-    ? state.startX + (state.endX - state.startX) * localProgress
-    : state.endX + (state.startX - state.endX) * localProgress
+  return getPassX(state, state.passIndex, localProgress)
 }
 
 export function getB03ShuttleRunLaneZ(laneZ, halfZ) {
@@ -139,21 +188,22 @@ export function getB03ShuttleRunLaneGeometry(startX, endX) {
 export function getB03ShuttleRunFacingX(state) {
   if (!state || state.phase === 'idle' || state.phase === 'stun') return 0
   const outbound = state.endX - state.startX
-  return state.phase === 'active' && state.passIndex === 1 ? -outbound : outbound
+  // 다시 깜빡이는 동안(retelegraph)은 세 번째 편도(= 바깥쪽) 방향으로 미리 돌아선다.
+  return state.phase === 'active' && state.passIndex % 2 === 1 ? -outbound : outbound
 }
 
 // 텔레그래프 경과 시간 → 예고선 불투명도 배수(1 = 원래 밝기, 0.25 = 가장 어두울 때).
 // 리액트 state를 매 프레임 갱신하면 리렌더가 폭주하므로, 호출부(useFrame)가 이 값을
 // 머티리얼 opacity에 직접 곱해 쓴다.
-export function getB03ShuttleTelegraphBlinkFactor(elapsedMs) {
-  const cycles = B03_SHUTTLE_TELEGRAPH_BLINKS * (Math.max(0, elapsedMs) / B03_SHUTTLE_TELEGRAPH_MS)
+export function getB03ShuttleTelegraphBlinkFactor(elapsedMs, durationMs = B03_SHUTTLE_TELEGRAPH_MS) {
+  const cycles = B03_SHUTTLE_TELEGRAPH_BLINKS * (Math.max(0, elapsedMs) / durationMs)
   const pulse = 0.5 + 0.5 * Math.cos(cycles * Math.PI * 2)
   return B03_SHUTTLE_TELEGRAPH_BLINK_MIN + (1 - B03_SHUTTLE_TELEGRAPH_BLINK_MIN) * pulse
 }
 
 export function consumeB03ShuttleRunPassHit(state, playerZ, playerX, bossX) {
   const passIndex = state?.passIndex
-  if (state?.phase !== 'active' || passIndex < 0 || passIndex > 1 || state.hitPasses[passIndex]
+  if (state?.phase !== 'active' || passIndex < 0 || passIndex >= getPassCount(state) || state.hitPasses[passIndex]
     || Math.abs(playerZ - state.laneZ) >= B03_SHUTTLE_LANE_WIDTH / 2
     || !Number.isFinite(playerX) || !Number.isFinite(bossX) || Math.abs(playerX - bossX) >= 0.7) return { state, hit: false }
   const hitPasses = [...state.hitPasses]
@@ -200,11 +250,9 @@ export function getB03ShuttleRunHopHeight(state) {
 
 function getB03ShuttleLaneXAtActiveMs(state, activeMs) {
   const passDurationMs = state.passDurationMs
-  const passIndex = Math.min(1, Math.max(0, Math.floor(activeMs / passDurationMs)))
+  const passIndex = Math.min(getPassCount(state) - 1, Math.max(0, Math.floor(activeMs / passDurationMs)))
   const local = Math.min(1, Math.max(0, (activeMs - passIndex * passDurationMs) / passDurationMs))
-  return passIndex === 0
-    ? state.startX + (state.endX - state.startX) * local
-    : state.endX + (state.startX - state.endX) * local
+  return getPassX(state, passIndex, local)
 }
 
 // 착지 충격 링: 직전 착지점에 바닥 링 하나가 퍼지며 사라진다. 상태에서 바로 유도하므로
@@ -214,11 +262,17 @@ export function getB03ShuttleStompRing(state) {
   if (!state || !(state.passDurationMs > 0)) return null
   if (state.phase === 'stun') {
     if (state.elapsedMs >= B03_SHUTTLE_STOMP_RING_MS) return null
-    return { x: state.startX, z: state.laneZ, progress: Math.max(0, state.elapsedMs) / B03_SHUTTLE_STOMP_RING_MS }
+    return { x: getB03ShuttleRunFinishX(state), z: state.laneZ, progress: Math.max(0, state.elapsedMs) / B03_SHUTTLE_STOMP_RING_MS }
+  }
+  // 두 번째 편도 끝 착지(레인을 옮기기 직전 자리). 링은 옮기기 전 레인에 남는다.
+  if (state.phase === 'retelegraph') {
+    if (state.elapsedMs >= B03_SHUTTLE_STOMP_RING_MS) return null
+    return { x: state.startX, z: state.fromLaneZ ?? state.laneZ, progress: Math.max(0, state.elapsedMs) / B03_SHUTTLE_STOMP_RING_MS }
   }
   if (state.phase !== 'active') return null
   const { hopIndex, hopElapsedMs } = getB03ShuttleHopTiming(state)
-  if (state.passIndex === 0 && hopIndex === 0) return null
+  // 첫 패스와, 레인을 옮긴 세 번째 패스의 출발 도약은 착지가 아니다.
+  if ((state.passIndex === 0 || state.passIndex === 2) && hopIndex === 0) return null
   if (hopElapsedMs >= B03_SHUTTLE_STOMP_RING_MS) return null
   const x = getB03ShuttleLaneXAtActiveMs(state, state.elapsedMs - hopElapsedMs)
   return { x, z: state.laneZ, progress: hopElapsedMs / B03_SHUTTLE_STOMP_RING_MS }

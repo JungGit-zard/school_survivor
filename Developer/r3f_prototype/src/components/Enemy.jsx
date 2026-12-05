@@ -5,7 +5,8 @@ import StudioTunedGroup from './StudioTunedGroup.jsx'
 import { RigidBody, CuboidCollider } from '@react-three/rapier'
 import * as THREE from 'three'
 import spawnSmokeUrl from '../assets/effects/spawn_smoke_puff.webp'
-import { enemyBodies, playerPos, enemyProjectilePool, enemyHandleScratch } from '../lib/refs.js'
+import { enemyBodies, playerPos, enemyProjectilePool, enemyHandleScratch, playerSlow } from '../lib/refs.js'
+import { applyPlayerSlow } from '../lib/projectileZombieShotPool.js'
 import { PROJECTILE_ZOMBIE_STATS } from '../lib/projectileZombieBehavior.js'
 import { getCachedBoxGeo, getCachedToonMat, getSharedOutlineMat, getFlashMat, inflateScale, outlineMat, toonMat } from '../lib/toon.js'
 import { useGameStore } from '../store/useGameStore.js'
@@ -46,6 +47,8 @@ import {
 } from '../lib/b02CorridorBlockade.js'
 import {
   B03_SHUTTLE_LANE_WIDTH,
+  B03_SHUTTLE_RETELEGRAPH_MS,
+  B03_SHUTTLE_TELEGRAPH_MS,
   advanceB03ShuttleRun,
   consumeB03ShuttleRunPassHit,
   createB03ShuttleRunState,
@@ -96,6 +99,7 @@ import { CHARGE_CUE_PULSE_RAD_PER_SEC } from '../lib/warningPulse.js'
 import { TELEGRAPH_PALETTE, telegraphOpacity } from '../lib/telegraphStyle.js'
 import TelegraphFeather from './TelegraphFeather.jsx'
 import {
+  MATH_TEACHER_SWING_ARC_HALF_RAD,
   MATH_TEACHER_SWING_RADIUS,
   MATH_TEACHER_SWING_RECOVERY_MS,
   MATH_TEACHER_SWING_WINDUP_MS,
@@ -114,6 +118,28 @@ import {
   getAttendanceSlamPlayerDamage,
   isInAttendanceSlamZone,
 } from '../lib/attendanceBookSlam.js'
+import {
+  getB01CompassPhase, getB01CompassPlayerDamage, didB01CompassSweepHit, isB01CompassReady,
+} from '../lib/b01CompassCircle.js'
+import {
+  B02_ROLL_CALL_MARK_COUNT, B02_ROLL_CALL_TOTAL_MS, getB02RollCallDetonateMs, getB02RollCallMarkMs,
+  getB02RollCallPlayerDamage, isB02RollCallReady, isInB02RollCallMark,
+} from '../lib/b02RollCall.js'
+import {
+  B03_DODGEBALL_COUNT, B03_DODGEBALL_START_DISTANCE, B03_DODGEBALL_TELEGRAPH_MS, B03_DODGEBALL_TOTAL_MS,
+  didB03DodgeballHit, getB03DodgeballDistance, getB03DodgeballLaneDir, getB03DodgeballPlayerDamage,
+} from '../lib/b03WhistleDodgeball.js'
+import {
+  B04_PAN_EGG_FLIGHT_MS, B04_PAN_FAN_HALF_RAD, B04_PAN_PUDDLE_MS, B04_PAN_RADIUS, B04_PAN_RECOVERY_MS, B04_PAN_SLOW_MUL,
+  B04_PAN_SLOW_REFRESH_MS, B04_PAN_WINDUP_MS, getB04PanEggTargets, getB04PanPlayerDamage, isInAnyB04PanPuddle, isInB04PanFan,
+} from '../lib/b04PanFlip.js'
+import {
+  advanceB04SoupChain, consumeB04SoupChainHits, countB04SoupChainNewExplosions, createB04SoupChainState,
+  getB04SoupChainPlayerDamage, startB04SoupChain, tickB04SoupChainCooldown,
+} from '../lib/b04SoupChain.js'
+import {
+  B01CompassVisual, B02RollCallVisual, B03DodgeballVisual, B04PanEggsVisual, B04SoupChainVisual, BossFanTelegraph,
+} from './BossSpecialVisuals.jsx'
 
 // "효과 없이는 스폰 없음" — 첫 스폰에서 텍스처 로딩 지연으로 연기가 스킵되지 않도록
 // 모듈 로드 시점에 스폰 연기 텍스처를 미리 로드해 캐시에 올려둔다.
@@ -144,6 +170,24 @@ export const MATILDA_CONTACT_KILL_DELAY_MS = 0
 // Terry 2026-11-22: 좀비·보스 직접 접촉(몸통·돌진·근접 휘두르기) 피해 ×1.5 태그(useGameStore.damagePlayer가 곱한다).
 const ZOMBIE_CONTACT_DAMAGE = Object.freeze({ source: ZOMBIE_CONTACT_DAMAGE_SOURCE })
 const ZOMBIE_CONTACT_DAMAGE_IGNORE_INVULNERABILITY = Object.freeze({ source: ZOMBIE_CONTACT_DAMAGE_SOURCE, ignoreInvulnerability: true })
+// 2026-12-05 보스 필살기 업그레이드(컴퍼스·호명·피구공·프라이팬·국물 연쇄): 사양의 "현재 HP N%"가 그대로 들어가도록
+// 접촉 ×1.5 태그를 쓰지 않는 별도 source. 무적시간은 존중한다(ignoreInvulnerability 없음).
+export const BOSS_SPECIAL_DAMAGE_SOURCE = 'bossSpecial'
+const BOSS_SPECIAL_DAMAGE = Object.freeze({ source: BOSS_SPECIAL_DAMAGE_SOURCE })
+// emitSfx 묶음(아이디는 soundmini 정본 sfxRegistry). 모르는 id면 레지스트리가 조용히 버린다.
+const B01_CHALK_SCREECH_SFX = Object.freeze({ id: 'b01ChalkScreech', volume: 0.8 })
+const B01_RULER_WHACK_SFX = Object.freeze({ id: 'b01RulerWhack', volume: 0.9 })
+const B01_COMPASS_SWEEP_SFX = Object.freeze({ id: 'b01CompassSweep', volume: 0.85 })
+const B01_COMPASS_THUNK_SFX = Object.freeze({ id: 'b01CompassThunk', volume: 0.85 })
+const B02_PAGE_FLIP_SFX = Object.freeze({ id: 'b02PageFlip', volume: 0.75 })
+const B02_BOOK_SLAM_SFX = Object.freeze({ id: 'b02BookSlam', volume: 0.8 })
+// 3타는 더 무겁게: 음량 ↑ + 재생 속도 ↓(낮은 음).
+const B02_BOOK_SLAM_HEAVY_SFX = Object.freeze({ id: 'b02BookSlam', volume: 1, rate: 0.82 })
+const B02_ROLL_CALL_BEEP_SFX = Object.freeze({ id: 'b02RollCallBeep', volume: 0.8 })
+const B03_WHISTLE_SFX = Object.freeze({ id: 'b03Whistle', volume: 0.85 })
+const B03_DODGEBALL_THROW_SFX = Object.freeze({ id: 'b03DodgeballThrow', volume: 0.85 })
+const B04_PAN_SIZZLE_SFX = Object.freeze({ id: 'b04PanSizzle', volume: 0.8 })
+const B04_PAN_BANG_SFX = Object.freeze({ id: 'b04PanBang', volume: 0.95 })
 
 // 諛⑺뼢 ?뚯쟾 ?ы띁 ??useFrame ???⑥닔 ?ъ깮??諛⑹?瑜??꾪빐 紐⑤뱢 ?덈꺼
 function _applyRotation(groupRef, dx, dz, turnRate = 0.12) {
@@ -522,25 +566,28 @@ export const ENEMY_STATS = {
   // contactDist 0.36: regular charge keeps the 1.5x grace distance; Matilda charge uses exact body contact only.
   // ?댁쟾 0.80? ?묒큺 諛섍꼍??~1.6?대씪 蹂몄껜 ?명삎蹂대떎 ?⑥뵮 而ㅼ꽌 "???우븘???쇨꺽"?섎뒗 臾몄젣媛 ?덉뿀??
   B01: { hp: 1150, speed: 0.5225, damage: 22, scale: 2.00, xp: 0,  contactDist: 0.36,
-         charger: true, mathTeacherSpecial: true, chargeSpeed: 1.4, warnDist: 6.0, warnDuration: 800, stunDuration: 1200, chargeDuration: 2200 },
+         charger: true, mathTeacherSpecial: true, compassCircle: true, chargeSpeed: 1.4, warnDist: 6.0, warnDuration: 800, stunDuration: 1200, chargeDuration: 2200 },
   // B02: 돌진 속도 2배(1.4 → 2.8, Terry 12-05). 돌진 시간을 2200 → 1100ms로 줄여 한 번 돌진 거리(3.08 units ≈ 0.77 블록)는 예전과 같다.
   // 돌진이 끝나면 B01 삼각자처럼 「출석부 내려찍기」(lib/attendanceBookSlam.js)로 넘어간다.
   B02: { hp: 1150, speed: 0.5225, damage: 22, scale: 2.00, xp: 0,  contactDist: 0.36,
-         charger: true, attendanceBookSlam: true, chargeSpeed: 2.8, warnDist: 6.0, warnDuration: 800, stunDuration: 1200, chargeDuration: 1100 },
+         charger: true, attendanceBookSlam: true, rollCall: true, chargeSpeed: 2.8, warnDist: 6.0, warnDuration: 800, stunDuration: 1200, chargeDuration: 1100 },
   // B03 체육교사 base 1246은 임의값이 아니라 역산값이다(2026-08-24 사용자 지시:
   // "스테이지 3 보스 hp를 2스테이지 보스보다 1.3배로 맞춰").
   //   목표 stage3 실효 HP = 스2 보스 실효 1,380(= round(1150 × 1.2)) × 1.3 = 1,794.
   //   실효 HP는 sameTypeZombieHpForStage(Enemies.jsx)가 round(base × STAGE_HP_MULTIPLIER)로 내므로
   //   stage3 배수 1.44로 역산 → base 1246, round(1246 × 1.44) = round(1794.24) = 1,794.
   // STAGE_HP_MULTIPLIER.stage3가 바뀌면 이 base도 같은 목표값에서 다시 역산해야 한다.
+  // whistleDodgeball: 일반 돌진 뒤 stun 대신 「호루라기 피구공」(lib/b03WhistleDodgeball.js, 2026-12-05).
   B03: { hp: 1246, speed: 0.5225, damage: 22, scale: 2.00, xp: 0,  contactDist: 0.36,
-         charger: true, chargeSpeed: 1.4, warnDist: 6.0, warnDuration: 800, stunDuration: 1200, chargeDuration: 2200 },
+         charger: true, whistleDodgeball: true, chargeSpeed: 1.4, warnDist: 6.0, warnDuration: 800, stunDuration: 1200, chargeDuration: 2200 },
   // B04 주방장: 단일 2페이즈 보스. Phase1(HP100~50%)=원거리 포격, Phase2(HP<=50%)=격노 돌진.
   // hp 1500: 더블보스 합(B02+B03=2300)의 절반보다 두툼하게. 페이즈 전환/텔레그래프는 lib/chefBossPhase.js.
   // chefPhase1: E04(cooldown2200/dmg8/speed1.9)보다 느리고 굵은 포격. 맵 halfX 12라 preferDist 5.0.
   // chefPhase2: B02/B03과 동일 차저 계열. mathTeacherSpecial 없음(→ 돌진 후 stun).
   B04: { hp: 1500, speed: 0.5225, damage: 22, scale: 2.00, xp: 0,  contactDist: 0.36,
          chefBoss: true,
+         // 2026-12-05: 2페이즈 돌진 뒤 「프라이팬 뒤집기」(lib/b04PanFlip.js) + 20초마다 「국물 연쇄 폭발」(lib/b04SoupChain.js).
+         panFlip: true, soupChain: true,
          chefPhase1: { ranged: true, rangedCooldown: 2600, rangedDmg: 14, rangedSpeed: 1.6, preferDist: 5.0, minDist: 3.0 },
          chefPhase2: { charger: true, chargeSpeed: 1.4, warnDist: 6.0, warnDuration: 800, stunDuration: 1200, chargeDuration: 2200 } },
   ...EXPANSION_STATS,
@@ -673,6 +720,60 @@ function ChargeToonCue({ y }) {
 }
 
 // ?? ???ъ궗泥?(E04 ?먭굅由??꾩슜. B01 遺梨꾧섦 ?⑦꽩? 2026-05-09 ?먭린) ??????????????
+// B02 「지각생 호명」 말풍선 — 돌진 "GO!" 말풍선(ChargeCueBlock 말풍선·꼬리)을 그대로 쓰고 글자만 "○○!"로 바꾼다.
+// 글자는 언어와 무관한 기호라 번역이 필요 없다. 캔버스 텍스처 1장을 모듈에서 한 번만 만든다(테스트 환경에선 생략).
+export const ROLL_CALL_CUE_LABEL = '○○!'
+let _rollCallLabelTexture = null
+function getRollCallLabelTexture() {
+  if (_rollCallLabelTexture || typeof document === 'undefined') return _rollCallLabelTexture
+  try {
+    const canvas = document.createElement('canvas')
+    canvas.width = 256
+    canvas.height = 112
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return null
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+    ctx.font = '900 84px "Arial Black", "Malgun Gothic", sans-serif'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.lineWidth = 10
+    ctx.strokeStyle = '#fff4d8'
+    ctx.strokeText(ROLL_CALL_CUE_LABEL, 128, 60)
+    ctx.fillStyle = '#c8102e'
+    ctx.fillText(ROLL_CALL_CUE_LABEL, 128, 60)
+    _rollCallLabelTexture = new THREE.CanvasTexture(canvas)
+    _rollCallLabelTexture.colorSpace = THREE.SRGBColorSpace
+  } catch {
+    _rollCallLabelTexture = null
+  }
+  return _rollCallLabelTexture
+}
+
+function RollCallToonCue({ y }) {
+  const ref = useRef()
+  const texture = getRollCallLabelTexture()
+  useFrame((state) => {
+    if (!ref.current) return
+    const t = performance.now() * 0.001
+    const pulse = 1 + Math.sin(t * CHARGE_CUE_PULSE_RAD_PER_SEC) * CHARGE_CUE_LAYOUT.pulseScale
+    ref.current.scale.set(pulse, pulse, pulse)
+    ref.current.lookAt(state.camera.position)
+  })
+  const { parts } = CHARGE_CUE_LAYOUT
+  return (
+    <group ref={ref} position={[0, y, 0]} name="b02-roll-call-cue">
+      <ChargeCueBlock {...parts.bubble} color={0xfff4d8} emissive={0.10} />
+      <ChargeCueBlock {...parts.tail} color={0xfff4d8} emissive={0.10} />
+      {texture && (
+        <mesh position={[0, 0.07, 0.05]} renderOrder={5}>
+          <planeGeometry args={[0.96, 0.42]} />
+          <meshBasicMaterial map={texture} transparent depthWrite={false} toneMapped={false} />
+        </mesh>
+      )}
+    </group>
+  )
+}
+
 export function getActiveE04ProjectileCount() {
   return enemyProjectilePool.activeCount
 }
@@ -718,6 +819,7 @@ export function EnemyVisual({ type = 'E01', animPhase = 'normal', hitFlash = fal
         {/* E01-E06: rendered imperatively by ZombieInstanceLayer ??no mesh here */}
         {!useInstanced && <ZombieMesh type={type} animPhase={animPhase} hitFlash={hitFlash} isMatilda={isMatilda} staticPose={staticPose} bossFaceRecipe={bossFaceRecipe} attackStateRef={attackStateRef} />}
         {!staticPose && canShowChargeCue && animPhase === 'warn' && <ChargeToonCue y={CHARGE_CUE_LAYOUT.y} />}
+        {!staticPose && animPhase === 'rollCall' && <RollCallToonCue y={CHARGE_CUE_LAYOUT.y} />}
       </group>
       {showHealthBar && <MiniHealthBar current={currentHp} max={maxHp ?? stats.hp} width={0.32 * cs} height={0.045} y={0.72 * cs} />}
     </>
@@ -910,7 +1012,8 @@ export function B02AttendanceSlamTelegraph({ slamRef }) {
 }
 
 export function getB03ShuttleRunVisualState({ phase, passIndex }) {
-  if (phase === 'telegraph') return 'telegraph'
+  // retelegraph = HP 30% 시전의 세 번째 레인(플레이어 쪽으로 1.6 옮김)이 800ms 다시 깜빡이는 중.
+  if (phase === 'telegraph' || phase === 'retelegraph') return 'telegraph'
   if (phase === 'active') return passIndex === 1 ? 'returning' : 'outbound'
   return 'stun'
 }
@@ -952,13 +1055,13 @@ function B03ShuttleRunVisual({ phase, passIndex, laneZ, startX, endX, stateRef }
     }
     const surfaceMaterial = surfaceMatRef.current
     if (!surfaceMaterial) return
-    if (phase !== 'telegraph') {
+    if (phase !== 'telegraph' && phase !== 'retelegraph') {
       telegraphMsRef.current = 0
       surfaceMaterial.opacity = visual.surfaceOpacity
       return
     }
     telegraphMsRef.current += delta * 1000
-    const blink = getB03ShuttleTelegraphBlinkFactor(telegraphMsRef.current)
+    const blink = getB03ShuttleTelegraphBlinkFactor(telegraphMsRef.current, phase === 'retelegraph' ? B03_SHUTTLE_RETELEGRAPH_MS : B03_SHUTTLE_TELEGRAPH_MS)
     surfaceMaterial.opacity = visual.surfaceOpacity * blink
   })
   if (phase === 'idle') return null
@@ -1255,6 +1358,30 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
   const attendanceSlamRef = useRef({ active: false, x: 0, z: 0, elapsedMs: 0, slamsDone: 0 })
   const attendanceSlamZoneArgsRef = useRef({ centerX: 0, centerZ: 0, targetX: 0, targetZ: 0, radius: ATTENDANCE_SLAM_RADIUS })
   const attendanceSlamLogRef = useRef({ bossId: '', slam: 0, playerHit: false, playerDamage: 0, playerHpAfter: 0 })
+  // 2026-12-05 보스 필살기 업그레이드. 전부 매 프레임 제자리 갱신하는 ref — 바닥 표시(BossSpecialVisuals.jsx)가 같은 ref를 읽는다.
+  // B01 삼각자 부채꼴 예고(윈드업 동안 채움 0 → 1, 타격 순간 번쩍).
+  const mathSwingFanRef = useRef({ active: false, x: 0, z: 0, yaw: 0, progress: 0, impactAgeMs: Infinity })
+  // B01 컴퍼스 원 그리기. lastStartAgeMs = 마지막 시전 시작 게임시간(쿨다운).
+  const compassRef = useRef({ active: false, x: 0, z: 0, startAngle: 0, elapsedMs: 0, hit: false, sweepSfx: false, lastStartAgeMs: -Infinity })
+  const compassHitArgsRef = useRef({ centerX: 0, centerZ: 0, startAngle: 0, fromProgress: 0, toProgress: 0, targetX: 0, targetZ: 0 })
+  const compassReadyArgsRef = useRef({ hpRatio: 1, ageMs: 0, lastStartAgeMs: -Infinity })
+  // B02 지각생 호명. marks = 호명 순간 플레이어 위치(조준 고정), marked/detonated = 처리한 원 수.
+  const rollCallRef = useRef({ active: false, elapsedMs: 0, marks: [{ x: 0, z: 0 }, { x: 0, z: 0 }, { x: 0, z: 0 }], marked: 0, detonated: 0, lastStartAgeMs: -Infinity })
+  const rollCallZoneArgsRef = useRef({ markX: 0, markZ: 0, targetX: 0, targetZ: 0 })
+  // B03 호루라기 피구공.
+  const dodgeRef = useRef({ active: false, x: 0, z: 0, yaw: 0, elapsedMs: 0, thrown: false, hit: [false, false, false] })
+  const dodgeHitArgsRef = useRef({ originX: 0, originZ: 0, dirX: 0, dirZ: 0, fromDist: 0, toDist: 0, targetX: 0, targetZ: 0 })
+  const dodgeLaneDirRef = useRef({ x: 0, z: 0 })
+  // B03 셔틀런 세 번째 레인 이동용(플레이어 Z·아레나 반폭).
+  const shuttleCtxRef = useRef({ playerZ: 0, halfZ: 0 })
+  // B04 프라이팬 뒤집기: 부채꼴 예고 + 달걀 4개/기름 웅덩이(웅덩이는 보스가 다시 움직여도 3초 남는다).
+  const panFanRef = useRef({ active: false, x: 0, z: 0, yaw: 0, progress: 0, impactAgeMs: Infinity })
+  const panEggsRef = useRef({ eggsActive: false, eggsElapsedMs: 0, eggs: [] })
+  const panFanArgsRef = useRef({ yaw: 0, originX: 0, originZ: 0, targetX: 0, targetZ: 0 })
+  const panEggArgsRef = useRef({ originX: 0, originZ: 0, yaw: 0, halfX: 0, halfZ: 0, out: [] })
+  const panPuddleArgsRef = useRef({ eggs: null, eggsElapsedMs: 0, targetX: 0, targetZ: 0 })
+  // B04 2페이즈 국물 연쇄 폭발(20초마다).
+  const soupChainRef = useRef(createB04SoupChainState())
 
   const damagePlayer = useGameStore((s) => s.damagePlayer)
   const killPlayer = useGameStore((s) => s.killPlayer)
@@ -1325,6 +1452,15 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
     b02BlockadeRef.current = createB02CorridorBlockadeState()
     syncB02BlockadeVisual(b02BlockadeRef.current)
     attendanceSlamRef.current.active = false
+    mathSwingFanRef.current.active = false
+    compassRef.current.active = false
+    compassRef.current.lastStartAgeMs = -Infinity
+    rollCallRef.current.active = false
+    rollCallRef.current.lastStartAgeMs = -Infinity
+    dodgeRef.current.active = false
+    panFanRef.current.active = false
+    panEggsRef.current.eggsActive = false
+    soupChainRef.current = createB04SoupChainState()
     b03ShuttleRef.current = createB03ShuttleRunState()
     syncB03ShuttleVisual(b03ShuttleRef.current)
     // 셔틀런 홉 도중 슬롯이 재사용되면 시각 그룹이 공중에 뜬 채 넘어간다.
@@ -1499,6 +1635,22 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
     // 나이와 접촉 쿨다운은 어느 분기로 빠지든 똑같이 흘러야 하므로 모든 early return 앞에서 민다.
     enemyAgeMsRef.current += frameDeltaMs
     if (contactDamageCooldownRef.current > 0) contactDamageCooldownRef.current -= frameDeltaMs
+    // B04 프라이팬 달걀 웅덩이: 보스 상태 머신과 별개로 3초 동안 남아 플레이어를 30% 감속한다(피해 없음).
+    // 넉백·배회 등 아래 early return 앞에서 흘려야 웅덩이 시계가 멈추지 않는다.
+    const panEggs = panEggsRef.current
+    if (panEggs.eggsActive) {
+      panEggs.eggsElapsedMs += frameDeltaMs
+      if (panEggs.eggsElapsedMs >= B04_PAN_EGG_FLIGHT_MS + B04_PAN_PUDDLE_MS) {
+        panEggs.eggsActive = false
+      } else {
+        const puddleArgs = panPuddleArgsRef.current
+        puddleArgs.eggs = panEggs.eggs
+        puddleArgs.eggsElapsedMs = panEggs.eggsElapsedMs
+        puddleArgs.targetX = playerPos.x
+        puddleArgs.targetZ = playerPos.z
+        if (isInAnyB04PanPuddle(puddleArgs)) applyPlayerSlow(playerSlow, B04_PAN_SLOW_MUL, B04_PAN_SLOW_REFRESH_MS)
+      }
+    }
 
     const authoredAttackBoss = isAuthoredAttackBoss(type)
     if (isExpansionBoss(type) || authoredAttackBoss) {
@@ -1634,7 +1786,11 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
       const previous = b03ShuttleRef.current
       if (previous.phase !== 'idle') {
         // 게임시간 delta(재개 프레임 고정·상한 적용)를 쓴다. 원시 delta는 히치 한 번에 코스를 건너뛴다.
-        let next = advanceB03ShuttleRun(previous, frameDeltaMs)
+        // 세 번째 편도(HP 30% 시전)의 레인은 "그 순간" 플레이어 쪽으로 1.6 옮긴다.
+        const shuttleCtx = shuttleCtxRef.current
+        shuttleCtx.playerZ = playerPos.z
+        shuttleCtx.halfZ = stageCombatConfig.bounds.halfZ
+        let next = advanceB03ShuttleRun(previous, frameDeltaMs, shuttleCtx)
         const shuttleX = getB03ShuttleRunX(next)
         const hit = consumeB03ShuttleRunPassHit(next, playerPos.z, playerPos.x, shuttleX)
         next = hit.state
@@ -1669,7 +1825,7 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
         if (next.phase === 'idle') {
           chargeState.current = 'chase'
           queueVisualState('animPhase', 'normal')
-        } else if (next.phase === 'telegraph') {
+        } else if (next.phase === 'telegraph' || next.phase === 'retelegraph') {
           queueVisualState('animPhase', 'warn')
         } else {
           // 활성 왕복 중에는 평소 이동 애니메이션을 그대로 쓴다(2026-08-29 사용자 지시:
@@ -1716,6 +1872,40 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
 
     if (type === 'B04' && currentStageId === 'stage4' && stats.chefBoss) {
       const soup = b04SoupBlastRef.current
+      // 2페이즈 「국물 연쇄 폭발」: HP 50% 전환 폭발이 끝난 뒤 20초(게임시간)마다. 원 배치는 전환 폭발과 같은 규칙.
+      if (stats.soupChain && chefPhaseRef.current === CHEF_PHASE2 && soup.phase === 'done') {
+        const chain = soupChainRef.current
+        if (chain.phase !== 'idle') {
+          const prevChainMs = chain.elapsedMs
+          const wasActive = chain.phase === 'active'
+          advanceB04SoupChain(chain, frameDeltaMs)
+          if (wasActive && countB04SoupChainNewExplosions(chain, prevChainMs) > 0) emitStage4B04Cue(type, 'flaskHit')
+          if (consumeB04SoupChainHits(chain, playerPos) > 0) {
+            const store = useGameStore.getState()
+            store.damagePlayer(getB04SoupChainPlayerDamage(store.player.hp), BOSS_SPECIAL_DAMAGE)
+          }
+          _vel.x = 0; _vel.y = 0; _vel.z = 0
+          rb.current.setLinvel(_vel, true)
+          queueVisualState('animPhase', 'stun')
+          if (chain.phase === 'idle') {
+            chargeState.current = 'chase'
+            queueVisualState('animPhase', 'normal')
+          }
+          return
+        }
+        if (tickB04SoupChainCooldown(chain, frameDeltaMs) && chargeState.current === 'chase') {
+          const circles = getB04SoupBlastCircles({ player: playerPos, halfX: stageCombatConfig.bounds.halfX, halfZ: stageCombatConfig.bounds.halfZ, obstacles: sightObstacles })
+          if (circles.length > 0) {
+            startB04SoupChain(chain, circles)
+            logPlaytestEvent('b04-soup-chain-start', { circles: circles.length, hpRatio: hpRef.current / stats.hp, elapsedSec: Math.round(elapsedMs / 100) / 10 })
+            emitStage4B04Cue(type, 'zombieChargeRoar')
+            _vel.x = 0; _vel.y = 0; _vel.z = 0
+            rb.current.setLinvel(_vel, true)
+            queueVisualState('animPhase', 'stun')
+            return
+          }
+        }
+      }
       if (soup.phase !== 'idle' && soup.phase !== 'done') {
         let next = advanceB04SoupBlast(soup, delta * 1000)
         const hit = consumeB04SoupBlastHit(next, playerPos)
@@ -1966,7 +2156,45 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
         applySpecialEnemyVelocity()
         _applyRotation(groupRef, _dir.x, _dir.z)
 
-        if (dist < active.warnDist) {
+        // 2026-12-05 필살기: 다음 돌진 대신 발동한다(HP 50% 이하 + 쿨다운). 돌진 거리 안에 들어왔을 때만.
+        const specialReadyArgs = compassReadyArgsRef.current
+        specialReadyArgs.hpRatio = hpRef.current / stats.hp
+        specialReadyArgs.ageMs = enemyAgeMsRef.current
+        specialReadyArgs.lastStartAgeMs = stats.compassCircle ? compassRef.current.lastStartAgeMs : rollCallRef.current.lastStartAgeMs
+        if (dist < active.warnDist && stats.compassCircle && isB01CompassReady(specialReadyArgs)) {
+          // B01 컴퍼스 원 그리기: 보스 발밑에 컴퍼스를 꽂고, 지금 플레이어 쪽 각도에서 시계 방향으로 원을 긋는다.
+          const c = compassRef.current
+          c.active = true
+          c.x = t.x
+          c.z = t.z
+          c.startAngle = Math.atan2(_dir.z, _dir.x)
+          c.elapsedMs = 0
+          c.hit = false
+          c.sweepSfx = false
+          c.lastStartAgeMs = enemyAgeMsRef.current
+          chargeState.current = 'compassCircle'
+          chargeStateElapsedRef.current = 0
+          queueVisualState('animPhase', 'compass')
+          _vel.x = 0; _vel.z = 0
+          rb.current.setLinvel(_vel, true)
+          emitSfx(B01_COMPASS_THUNK_SFX)
+          logPlaytestEvent('b01-compass-start', { bossId: id, hpRatio: specialReadyArgs.hpRatio })
+        } else if (dist < active.warnDist && stats.rollCall && isB02RollCallReady(specialReadyArgs)) {
+          // B02 지각생 호명: 멈춰 서서 출석부를 펼친다. 원은 호명 순간 플레이어 위치에 찍힌다.
+          const r = rollCallRef.current
+          r.active = true
+          r.elapsedMs = 0
+          r.marked = 0
+          r.detonated = 0
+          r.lastStartAgeMs = enemyAgeMsRef.current
+          chargeState.current = 'rollCall'
+          chargeStateElapsedRef.current = 0
+          queueVisualState('animPhase', 'rollCall')
+          _vel.x = 0; _vel.z = 0
+          rb.current.setLinvel(_vel, true)
+          emitSfx(B02_PAGE_FLIP_SFX)
+          logPlaytestEvent('b02-roll-call-start', { bossId: id, hpRatio: specialReadyArgs.hpRatio })
+        } else if (dist < active.warnDist) {
           chargeState.current = 'warn'
           chargeStateElapsedRef.current = 0
           chargeDir.current.copy(_dir)
@@ -2011,25 +2239,216 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
         const chargeExpired = chargeStateElapsedRef.current > (active.chargeDuration ?? 1200)
         if (hitPlayer || chargeExpired) {
           if (hitPlayer) damagePlayer(stats.damage, ZOMBIE_CONTACT_DAMAGE)
-          chargeState.current = stats.mathTeacherSpecial ? 'mathSwingWindup' : stats.attendanceBookSlam ? 'attendanceSlam' : 'stun'
+          chargeState.current = stats.whistleDodgeball ? 'whistleDodgeball' : stats.panFlip ? 'panWindup' : stats.mathTeacherSpecial ? 'mathSwingWindup' : stats.attendanceBookSlam ? 'attendanceSlam' : 'stun'
           chargeStateElapsedRef.current = 0
-          queueVisualState('animPhase', stats.mathTeacherSpecial || stats.attendanceBookSlam ? 'special' : 'stun')
+          queueVisualState('animPhase', stats.whistleDodgeball ? 'whistle' : stats.panFlip ? 'panFlip' : stats.mathTeacherSpecial || stats.attendanceBookSlam ? 'special' : 'stun')
+          // 필살기 조준은 전부 이 순간(돌진했던 정면)으로 고정한다 — 등 뒤 안전지대가 시전 내내 유지된다.
+          const lockedYaw = Math.atan2(chargeDir.current.x, chargeDir.current.z)
           if (stats.mathTeacherSpecial) {
             const log = mathStartLogRef.current
             log.bossId = id
             log.trigger = hitPlayer ? 'charge-hit' : 'charge-timeout'
             logPlaytestEvent('b01-math-special-start', log)
+            const fan = mathSwingFanRef.current
+            fan.active = true
+            fan.x = t.x
+            fan.z = t.z
+            fan.yaw = lockedYaw
+            fan.progress = 0
+            fan.impactAgeMs = Infinity
+            emitSfx(B01_CHALK_SCREECH_SFX)
           }
           if (stats.attendanceBookSlam) {
             // 내려찍는 자리는 돌진했던 정면에 고정한다 — 3타 내내 플레이어를 다시 조준하지 않아 등 뒤가 안전지대로 남는다.
             const slam = attendanceSlamRef.current
-            getAttendanceSlamCenter({ originX: t.x, originZ: t.z, yaw: Math.atan2(chargeDir.current.x, chargeDir.current.z), out: slam })
+            getAttendanceSlamCenter({ originX: t.x, originZ: t.z, yaw: lockedYaw, out: slam })
             slam.active = true
             slam.elapsedMs = 0
             slam.slamsDone = 0
+            emitSfx(B02_PAGE_FLIP_SFX)
+          }
+          if (stats.whistleDodgeball) {
+            const d = dodgeRef.current
+            d.active = true
+            d.x = t.x
+            d.z = t.z
+            d.yaw = lockedYaw
+            d.elapsedMs = 0
+            d.thrown = false
+            d.hit[0] = false; d.hit[1] = false; d.hit[2] = false
+            emitSfx(B03_WHISTLE_SFX)
+          }
+          if (stats.panFlip) {
+            const fan = panFanRef.current
+            fan.active = true
+            fan.x = t.x
+            fan.z = t.z
+            fan.yaw = lockedYaw
+            fan.progress = 0
+            fan.impactAgeMs = Infinity
+            emitSfx(B04_PAN_SIZZLE_SFX)
           }
           _vel.x = 0; _vel.z = 0
           rb.current.setLinvel(_vel, true)
+        }
+
+      } else if (chargeState.current === 'compassCircle') {
+        // B01 컴퍼스 원 그리기: 그리기 1000ms → 쓸기 800ms(띠 안에서 다리에 닿으면 18%) → 바닥에 박혀 1200ms.
+        _vel.x = 0; _vel.z = 0
+        rb.current.setLinvel(_vel, true)
+        const c = compassRef.current
+        const prevSweep = getB01CompassPhase(c.elapsedMs).sweepProgress
+        c.elapsedMs = chargeStateElapsedRef.current
+        const phaseNow = getB01CompassPhase(c.elapsedMs)
+        if (phaseNow.stage !== 'draw' && !c.sweepSfx) {
+          c.sweepSfx = true
+          emitSfx(B01_COMPASS_SWEEP_SFX)
+        }
+        if (!c.hit && phaseNow.sweepProgress > prevSweep) {
+          const hitArgs = compassHitArgsRef.current
+          hitArgs.centerX = c.x
+          hitArgs.centerZ = c.z
+          hitArgs.startAngle = c.startAngle
+          hitArgs.fromProgress = prevSweep
+          hitArgs.toProgress = phaseNow.sweepProgress
+          hitArgs.targetX = playerPos.x
+          hitArgs.targetZ = playerPos.z
+          if (didB01CompassSweepHit(hitArgs)) {
+            c.hit = true
+            const store = useGameStore.getState()
+            store.damagePlayer(getB01CompassPlayerDamage(store.player.hp), BOSS_SPECIAL_DAMAGE)
+          }
+        }
+        if (phaseNow.stage === 'stuck' && prevSweep < 1) {
+          // 쓸기가 끝난 프레임: 컴퍼스가 바닥에 박힌다(공략 구간 시작).
+          emitSfx(B01_COMPASS_THUNK_SFX)
+          queueVisualState('animPhase', 'stun')
+        }
+        if (phaseNow.stage === 'done') {
+          c.active = false
+          chargeState.current = 'chase'
+          chargeStateElapsedRef.current = 0
+          queueVisualState('animPhase', 'normal')
+        }
+
+      } else if (chargeState.current === 'rollCall') {
+        // B02 지각생 호명: 0.5초 간격 3번, 그 순간 플레이어 위치에 원. 원마다 1000ms 뒤 분필이 떨어져 10%.
+        _vel.x = 0; _vel.z = 0
+        rb.current.setLinvel(_vel, true)
+        if (dist > 0.0001) _applyRotation(groupRef, _dir.x / dist, _dir.z / dist, 0.22)
+        const r = rollCallRef.current
+        r.elapsedMs = chargeStateElapsedRef.current
+        while (r.marked < B02_ROLL_CALL_MARK_COUNT && r.elapsedMs >= getB02RollCallMarkMs(r.marked)) {
+          const mark = r.marks[r.marked]
+          mark.x = playerPos.x
+          mark.z = playerPos.z
+          r.marked += 1
+          emitSfx(B02_ROLL_CALL_BEEP_SFX)
+        }
+        while (r.detonated < r.marked && r.elapsedMs >= getB02RollCallDetonateMs(r.detonated)) {
+          const zone = rollCallZoneArgsRef.current
+          zone.markX = r.marks[r.detonated].x
+          zone.markZ = r.marks[r.detonated].z
+          zone.targetX = playerPos.x
+          zone.targetZ = playerPos.z
+          if (isInB02RollCallMark(zone)) {
+            const store = useGameStore.getState()
+            store.damagePlayer(getB02RollCallPlayerDamage(store.player.hp), BOSS_SPECIAL_DAMAGE)
+          }
+          r.detonated += 1
+        }
+        if (r.elapsedMs >= B02_ROLL_CALL_TOTAL_MS) {
+          r.active = false
+          chargeState.current = 'chase'
+          chargeStateElapsedRef.current = 0
+          queueVisualState('animPhase', 'normal')
+        }
+
+      } else if (chargeState.current === 'whistleDodgeball') {
+        // B03 호루라기 피구공: 예고 900ms → 3갈래 동시 투척(공마다 12%) → 1000ms 숨 고르기 → 추격.
+        _vel.x = 0; _vel.z = 0
+        rb.current.setLinvel(_vel, true)
+        _applyRotation(groupRef, chargeDir.current.x, chargeDir.current.z, 1)
+        const d = dodgeRef.current
+        const prevMs = d.elapsedMs
+        d.elapsedMs = chargeStateElapsedRef.current
+        if (!d.thrown && d.elapsedMs >= B03_DODGEBALL_TELEGRAPH_MS) {
+          d.thrown = true
+          emitSfx(B03_DODGEBALL_THROW_SFX)
+        }
+        const toDist = getB03DodgeballDistance(d.elapsedMs)
+        if (toDist != null) {
+          const fromDist = getB03DodgeballDistance(prevMs) ?? B03_DODGEBALL_START_DISTANCE
+          const hitArgs = dodgeHitArgsRef.current
+          hitArgs.originX = d.x
+          hitArgs.originZ = d.z
+          hitArgs.fromDist = fromDist
+          hitArgs.toDist = toDist
+          hitArgs.targetX = playerPos.x
+          hitArgs.targetZ = playerPos.z
+          for (let i = 0; i < B03_DODGEBALL_COUNT; i += 1) {
+            if (d.hit[i]) continue
+            const laneDir = getB03DodgeballLaneDir(d.yaw, i, dodgeLaneDirRef.current)
+            hitArgs.dirX = laneDir.x
+            hitArgs.dirZ = laneDir.z
+            if (didB03DodgeballHit(hitArgs)) {
+              d.hit[i] = true
+              const store = useGameStore.getState()
+              store.damagePlayer(getB03DodgeballPlayerDamage(store.player.hp), BOSS_SPECIAL_DAMAGE)
+            }
+          }
+        }
+        if (d.elapsedMs >= B03_DODGEBALL_TOTAL_MS) {
+          d.active = false
+          chargeState.current = 'chase'
+          chargeStateElapsedRef.current = 0
+          queueVisualState('animPhase', 'normal')
+        }
+
+      } else if (chargeState.current === 'panWindup') {
+        // B04 프라이팬 뒤집기: 600ms 머리 위로 → 정면 90° 부채꼴(r 2.2) 22% → 달걀 4개 웅덩이.
+        _vel.x = 0; _vel.z = 0
+        rb.current.setLinvel(_vel, true)
+        _applyRotation(groupRef, chargeDir.current.x, chargeDir.current.z, 1)
+        const fan = panFanRef.current
+        fan.progress = chargeStateElapsedRef.current / B04_PAN_WINDUP_MS
+        if (chargeStateElapsedRef.current >= B04_PAN_WINDUP_MS) {
+          const fanArgs = panFanArgsRef.current
+          fanArgs.yaw = fan.yaw
+          fanArgs.originX = fan.x
+          fanArgs.originZ = fan.z
+          fanArgs.targetX = playerPos.x
+          fanArgs.targetZ = playerPos.z
+          if (isInB04PanFan(fanArgs)) {
+            const store = useGameStore.getState()
+            store.damagePlayer(getB04PanPlayerDamage(store.player.hp), BOSS_SPECIAL_DAMAGE)
+          }
+          emitSfx(B04_PAN_BANG_SFX)
+          const eggArgs = panEggArgsRef.current
+          eggArgs.originX = fan.x
+          eggArgs.originZ = fan.z
+          eggArgs.yaw = fan.yaw
+          eggArgs.halfX = stageCombatConfig.bounds.halfX
+          eggArgs.halfZ = stageCombatConfig.bounds.halfZ
+          eggArgs.out = panEggsRef.current.eggs
+          getB04PanEggTargets(eggArgs)
+          panEggsRef.current.eggsActive = true
+          panEggsRef.current.eggsElapsedMs = 0
+          fan.progress = 1
+          fan.impactAgeMs = 0
+          chargeState.current = 'panRecover'
+          chargeStateElapsedRef.current = 0
+        }
+
+      } else if (chargeState.current === 'panRecover') {
+        _vel.x = 0; _vel.z = 0
+        rb.current.setLinvel(_vel, true)
+        panFanRef.current.impactAgeMs = chargeStateElapsedRef.current
+        if (chargeStateElapsedRef.current >= B04_PAN_RECOVERY_MS) {
+          panFanRef.current.active = false
+          chargeState.current = 'stun'
+          chargeStateElapsedRef.current = 0
+          queueVisualState('animPhase', 'stun')
         }
 
       } else if (chargeState.current === 'mathSwingWindup') {
@@ -2038,6 +2457,7 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
         // 돌진했던 전방(chargeDir)을 그대로 바라본 채 휘두른다. 플레이어 재조준 금지 —
         // 등 뒤로 돌아 들어온 플레이어를 따라 돌면 부채꼴 안전지대가 사라진다.
         _applyRotation(groupRef, chargeDir.current.x, chargeDir.current.z, 1)
+        mathSwingFanRef.current.progress = chargeStateElapsedRef.current / MATH_TEACHER_SWING_WINDUP_MS
         if (chargeStateElapsedRef.current >= MATH_TEACHER_SWING_WINDUP_MS) {
           // 히트박스는 실제 렌더 yaw를 쓴다(비주얼과 어긋나면 안 된다). 그룹이 아직 없으면 돌진 방향으로 폴백.
           const swingYaw = groupRef.current
@@ -2069,6 +2489,12 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
           log.playerDamage = playerDamage
           log.playerHpAfter = useGameStore.getState().player.hp
           logPlaytestEvent('b01-math-special-impact', log)
+          // 바닥 부채꼴을 실제 판정 yaw에 맞춰 두고 타격 번쩍임을 시작한다.
+          const fan = mathSwingFanRef.current
+          fan.yaw = swingYaw
+          fan.progress = 1
+          fan.impactAgeMs = 0
+          emitSfx(B01_RULER_WHACK_SFX)
           chargeState.current = 'mathSwingRecover'
           chargeStateElapsedRef.current = 0
         }
@@ -2076,7 +2502,9 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
       } else if (chargeState.current === 'mathSwingRecover') {
         _vel.x = 0; _vel.z = 0
         rb.current.setLinvel(_vel, true)
+        mathSwingFanRef.current.impactAgeMs = chargeStateElapsedRef.current
         if (chargeStateElapsedRef.current >= MATH_TEACHER_SWING_RECOVERY_MS) {
+          mathSwingFanRef.current.active = false
           chargeState.current = 'stun'
           chargeStateElapsedRef.current = 0
           queueVisualState('animPhase', 'stun')
@@ -2105,6 +2533,9 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
             store.damagePlayer(playerDamage, ZOMBIE_CONTACT_DAMAGE_IGNORE_INVULNERABILITY)
           }
           slam.slamsDone += 1
+          // 착지마다 쾅(3타는 더 무겁게), 다음 타를 위해 다시 들어 올릴 때 펄럭.
+          emitSfx(slam.slamsDone >= ATTENDANCE_SLAM_COUNT ? B02_BOOK_SLAM_HEAVY_SFX : B02_BOOK_SLAM_SFX)
+          if (slam.slamsDone < ATTENDANCE_SLAM_COUNT) emitSfx(B02_PAGE_FLIP_SFX)
           const log = attendanceSlamLogRef.current
           log.bossId = id
           log.slam = slam.slamsDone
@@ -2170,6 +2601,13 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
         </RigidBody>
       )}
       {stats.attendanceBookSlam && <B02AttendanceSlamTelegraph slamRef={attendanceSlamRef} />}
+      {stats.mathTeacherSpecial && <BossFanTelegraph fanRef={mathSwingFanRef} radius={MATH_TEACHER_SWING_RADIUS} halfAngleRad={MATH_TEACHER_SWING_ARC_HALF_RAD} name="B01 삼각자 부채꼴 경고" />}
+      {stats.compassCircle && <B01CompassVisual compassRef={compassRef} />}
+      {stats.rollCall && <B02RollCallVisual rollRef={rollCallRef} />}
+      {stats.whistleDodgeball && <B03DodgeballVisual dodgeRef={dodgeRef} />}
+      {stats.panFlip && <BossFanTelegraph fanRef={panFanRef} radius={B04_PAN_RADIUS} halfAngleRad={B04_PAN_FAN_HALF_RAD} name="B04 프라이팬 부채꼴 경고" />}
+      {stats.panFlip && <B04PanEggsVisual panRef={panEggsRef} />}
+      {stats.soupChain && <B04SoupChainVisual chainRef={soupChainRef} />}
       {type === 'B02' && currentStageId === 'stage2' && (
         <B02CorridorBlockadeVisual
           phase={b02BlockadeVisual.phase}

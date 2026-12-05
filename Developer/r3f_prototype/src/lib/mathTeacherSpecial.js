@@ -4,7 +4,11 @@ export const MATH_TEACHER_PLAYER_DAMAGE_RATIO = 0.3
 // B01 삼각자 공격 판정 반경: 기존 1.05 world units의 정확히 1.5배.
 // 플레이어 피해와 주변 좀비 밀치기가 이 단일 반경을 공유한다.
 export const MATH_TEACHER_SWING_RADIUS = 1.575
-export const MATH_TEACHER_SWING_WINDUP_MS = 320
+// 2026-12-05 Terry 승인 보스 필살기 업그레이드: 320 → 480ms. 돌진이 끝나는 순간 바닥에 140° 부채꼴 예고가 깔리고
+// 이 시간 동안 안쪽 채움이 0 → 가득 자란다(가득 찬 순간 = 타격). 반경·각도·피해는 그대로다.
+export const MATH_TEACHER_SWING_WINDUP_MS = 480
+// 타격 순간 부채꼴이 진하게 번쩍이는 시간(비주얼 전용).
+export const MATH_TEACHER_SWING_IMPACT_FLASH_MS = 140
 export const MATH_TEACHER_SWING_RECOVERY_MS = 430
 export const MATH_TEACHER_SWING_KNOCKBACK_SPEED = 4.8
 export const MATH_TEACHER_SWING_KNOCKBACK_MS = 420

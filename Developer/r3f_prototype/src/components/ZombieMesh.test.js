@@ -281,7 +281,11 @@ describe('Stage 4 chef zombie boss', () => {
     expect(blockTags).toHaveLength(44)
     expect(blockNames.every(Boolean)).toBe(true)
     expect(new Set(blockNames).size).toBe(blockNames.length)
-    expect(groupNames).toHaveLength(12)
+    // 12 body groups + chefPanRig (2026-12-05 프라이팬 뒤집기 소품). 팬 리그는 chefArmR의 마지막 자식이라 기존 숫자 경로가 밀리지 않는다.
+    expect(groupNames).toHaveLength(13)
+    expect(groupNames).toContain('chefPanRig')
+    const armR = chefSource.slice(chefSource.indexOf('<group name="chefArmR"'), chefSource.indexOf('<group name="chefApron"'))
+    expect(armR.lastIndexOf('<ZBlock')).toBeLessThan(armR.indexOf('chefPanRig'))
     expect(groupNames.every(Boolean)).toBe(true)
     expect(new Set(groupNames).size).toBe(groupNames.length)
     expect(blockNames).toEqual(expect.arrayContaining([

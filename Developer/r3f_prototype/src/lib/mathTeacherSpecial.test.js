@@ -35,8 +35,8 @@ describe('stage 1 math teacher special', () => {
     expect(getMathTeacherPlayerDamage(0)).toBe(0)
   })
 
-  it('keeps the existing windup and recovery timings unchanged', () => {
-    expect(MATH_TEACHER_SWING_WINDUP_MS).toBe(320)
+  it('uses the 12-05 480ms windup (fan telegraph fill) and keeps the recovery timing', () => {
+    expect(MATH_TEACHER_SWING_WINDUP_MS).toBe(480)
     expect(MATH_TEACHER_SWING_RECOVERY_MS).toBe(430)
   })
 
