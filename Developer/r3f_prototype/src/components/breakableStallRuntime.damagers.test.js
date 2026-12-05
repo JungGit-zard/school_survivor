@@ -33,12 +33,12 @@ afterEach(() => {
 })
 
 describe('노점 깎는 몸 — 규칙 데이터', () => {
-  it('stallDamagers 한 값: 스7 모두, 스8 떨이 손님만. 스8 노점 HP 52는 MARKET_STALL_RULES 하나뿐(layout에 HP 없음)', () => {
+  it('stallDamagers 한 값: 스7 모두, 스8 떨이 손님만. 스8 노점 HP 46은 MARKET_STALL_RULES 하나뿐(layout에 HP 없음)', () => {
     expect(STALL_STAGE_RULES.stage7.stallDamagers).toBe(STALL_DAMAGERS.ALL)
     expect(STALL_STAGE_RULES.stage8.stallDamagers).toBe(STALL_DAMAGERS.SALE_CROWD)
     expect(STALL_STAGE_RULES.stage7.stall).toBe(BUNGEOPPANG_STALL_RULES)
     expect(BUNGEOPPANG_STALL_RULES).toMatchObject({ maxHp: 30, contactDamage: 1, contactCooldownMs: 1000 })
-    expect(MARKET_STALL_RULES).toMatchObject({ maxHp: 52, contactDamage: 1, contactCooldownMs: 1000 })
+    expect(MARKET_STALL_RULES).toMatchObject({ maxHp: 46, contactDamage: 1, contactCooldownMs: 1000 })
     for (const s of EXPANSION_STAGES.stage8.layout.marketStalls) expect(s, s.shopId).not.toHaveProperty('maxHp')
     // 런타임은 이 값만 읽는다.
     expect(createBreakableStallRuntime('stage8', getMarketBreakableStallDefs('stage8')).crowdOnly).toBe(true)
@@ -58,7 +58,7 @@ describe('스8 노점(빨간포차 ea1): 떨이 손님만 깎는다', () => {
     spawnBody(FACE_X + E113_RADIUS, -12.5)
     spawnBody(FACE_X + E113_RADIUS, -13.4)
     rub(rt, 10)
-    expect(stall.hp).toBe(52)
+    expect(stall.hp).toBe(46)
     expect(stall.hits).toBe(0)
   })
 
@@ -66,7 +66,7 @@ describe('스8 노점(빨간포차 ea1): 떨이 손님만 깎는다', () => {
     const { rt, stall } = setup()
     playerPos.set(FACE_X + 0.1, 0, -12.95)
     rub(rt, 10)
-    expect(stall.hp).toBe(52)
+    expect(stall.hp).toBe(46)
   })
 
   it('이 노점 세일 손님 2마리 × 10초 = 20 깎인다(몸마다 1/초)', () => {
@@ -77,7 +77,7 @@ describe('스8 노점(빨간포차 ea1): 떨이 손님만 깎는다', () => {
     spawnBody(FACE_X + E113_RADIUS, -12.0) // 보통 좀비 하나는 섞여도 0
     playerPos.set(FACE_X + 0.1, 0, -13.9) // 로사리도 붙어 있지만 0
     rub(rt, 10)
-    expect(stall.hp).toBe(32)
+    expect(stall.hp).toBe(26)
   })
 
   it('다른 판매처 세일 손님, 놓여난 손님(세일 창 끝·추격 전환)은 0', () => {
@@ -86,7 +86,7 @@ describe('스8 노점(빨간포차 ea1): 떨이 손님만 깎는다', () => {
     spawnBody(FACE_X + E113_RADIUS, -13.4, saleCrowdTagFor('stage8', 'redPocha', 'redPocha', 25))
     retargetSaleCrowd(enemyPool, 'stage8', null, { fromShopId: 'redPocha' })
     rub(rt, 10)
-    expect(stall.hp).toBe(52)
+    expect(stall.hp).toBe(46)
   })
 })
 

@@ -123,12 +123,12 @@ describe('stage8 시장 좀비 번호·HP (A1 바탕)', () => {
 })
 
 describe('stage8 웨이브 — 밥줄 E113 70%, HP 사다리 한 칸 (A1~A3)', () => {
-  it('A1: 일반 적 315마리(밥줄 228)·HP 17,138, 보스 B12 150초 1행, 치프 E119 72초 1행, 보너스 E08 90·180초', () => {
+  it('A1: 일반 적 303마리(밥줄 218)·HP 16,702(2026-12-06 초반 몸 수 조정 — 전 315·228·17,138), 보스 B12 150초 1행, 치프 E119 72초 1행, 보너스 E08 90·180초', () => {
     const normal = normalEvents()
-    expect(sum(normal, (e) => e.count)).toBe(315)
-    expect(sum(normal.filter((e) => e.type === 'E113'), (e) => e.count)).toBe(228)
+    expect(sum(normal, (e) => e.count)).toBe(303)
+    expect(sum(normal.filter((e) => e.type === 'E113'), (e) => e.count)).toBe(218)
     for (const e of normal) expect(S8_HP[e.type], e.type).toBeGreaterThan(0)
-    expect(sum(normal, (e) => e.count * S8_HP[e.type])).toBe(17138)
+    expect(sum(normal, (e) => e.count * S8_HP[e.type])).toBe(16702)
     expect(S8.events.filter((e) => isBossRow(e.type))).toEqual([{ sec: 150, type: 'B12', count: 1 }])
     expect(S8.events.filter((e) => e.type === 'E119')).toEqual([{ sec: 72, type: 'E119', count: 1 }])
     expect(S8.bonusEvents.map((e) => [e.sec, e.type])).toEqual([[90, 'E08'], [180, 'E08']])
@@ -159,7 +159,7 @@ describe('stage8 웨이브 — 밥줄 E113 70%, HP 사다리 한 칸 (A1~A3)', (
       expect(specials.length, `W${w + 1}`).toBeGreaterThanOrEqual(2)
     }
     const hp = windows.map((evts) => sum(evts, (e) => e.count * S8_HP[e.type]))
-    expect(hp).toEqual([1149, 1634, 1952, 2393, 2935, 1913, 3445, 1717])
+    expect(hp).toEqual([937, 1410, 1952, 2393, 2935, 1913, 3445, 1717])
     expect(hp[2] < hp[3] && hp[3] < hp[4]).toBe(true)
     expect(hp[5]).toBeGreaterThan(hp[0])
   })
@@ -278,7 +278,7 @@ describe('stage8 맵 — 콜라이더 13개·판매처·통로 (기획 §3-5·§
     expect(lay.ambushAnchorsBlocks).toEqual(lay.ambushAnchorsUnits.map(([x, z]) => [x / 4, z / 4]))
   })
 
-  it('주인 있는 판매 노점 4개(wa3·ea1·wb1·eb1 — HP는 layout에 없고 bungeoppangStall MARKET_STALL_RULES 52 하나)와 가게 2곳 — 카운터는 걸을 수 있는 땅에서 닿고, 주인 자리는 노점 뒤 보도', () => {
+  it('주인 있는 판매 노점 4개(wa3·ea1·wb1·eb1 — HP는 layout에 없고 bungeoppangStall MARKET_STALL_RULES 46 하나)와 가게 2곳 — 카운터는 걸을 수 있는 땅에서 닿고, 주인 자리는 노점 뒤 보도', () => {
     expect(lay.marketStalls.map((s) => [s.shopId, s.obstacleId])).toEqual([
       ['kingBungeoppang', 'exp_s8_stall_wa3'], ['redPocha', 'exp_s8_stall_ea1'], ['warmHands', 'exp_s8_stall_wb1'], ['honeyHotteok', 'exp_s8_stall_eb1'],
     ])

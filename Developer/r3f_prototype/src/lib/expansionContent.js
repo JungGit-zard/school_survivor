@@ -893,31 +893,33 @@ const DATA = {
           "label": "상점가 탈출 보너스"
         }
       ],
-      // 30초 웨이브 W1~W8(기획 §9-3 초 단위 표). 일반 적 315마리(밥줄 E113 228 = 72.4%)·HP 17,138(보스 B12·치프 E119 제외).
-      // 창별 밥줄 몫 W1~W8 = 73.3 · 71.0 · 71.1 · 74.5 · 73.3 · 71.1 · 72.3 · 71.8%. 창 HP [1149, 1634, 1952, 2393, 2935, 1913, 3445, 1717].
-      // 사다리 목표 3,710 × 1.3^7 = 23,280: 일반 17,138 + 보스 B12 5,832 + 소환 E113 6 × 28 × 3~4회 → 23,474(+0.83%) · 23,642(+1.55%).
+      // 30초 웨이브 W1~W8(기획 §9-3 초 단위 표). 일반 적 303마리(밥줄 E113 218 = 71.9%)·HP 16,702(보스 B12·치프 E119 제외).
+      // 창별 밥줄 몫 W1~W8 = 70.8 · 68.0 · 71.1 · 74.5 · 73.3 · 71.1 · 72.3 · 71.8%. 창 HP [937, 1410, 1952, 2393, 2935, 1913, 3445, 1717].
+      // 사다리 목표 3,710 × 1.3^7 = 23,280: 일반 16,702 + 보스 B12 5,832 + 소환 E113 6 × 28 × 3~4회 → 23,038(−1.04%) · 23,206(−0.32%).
+      // 2026-12-06 초반 몸 수 조정(기획 §14-6, balanceqa 2차 필수 수정 ②): 5초 개장 행렬 10 → 6, 22초 E113 3 → 2, 26초 E114 2 → 1,
+      //   32초 E113 6 → 4, 42초 5 → 4, 48초 E115 2 → 1, 50초 E113 5 → 3. 회피 봇 약한 봇 생존 중앙 56.7 → 66.9초(104판).
       // 'sale_crowd' = 반짝 세일 「떨이 손님」(layout.marketStalls/marketShops의 saleCrowdDoorsUnits에서 나와 saleTarget 가게로 감, 단계 B).
       //   205·235초 줄은 셔터 뒤라 세일이 없다 — saleTarget 'nearest'(가장 가까운 가게 문). 단계 B 전에는 일반 링 스폰으로 나온다.
       // 'shop_doors' = 마네킹 기습 앵커(layout.ambushAnchorsUnits — 스7 가게 문 앞 기습과 같은 경로).
       "events": [
-        { "sec": 5, "type": "E113", "count": 10, "formation": "assembly_row", "side": "top" },
+        { "sec": 5, "type": "E113", "count": 6, "formation": "assembly_row", "side": "top" },
         { "sec": 5, "type": "E04", "count": 1 },
         { "sec": 10, "type": "E79", "count": 1 },
         { "sec": 12, "type": "E114", "count": 1 },
         { "sec": 14, "type": "E113", "count": 2 },
         { "sec": 16, "type": "E114", "count": 2 },
         { "sec": 20, "type": "E79", "count": 1 },
-        { "sec": 22, "type": "E113", "count": 3 },
+        { "sec": 22, "type": "E113", "count": 2 },
         { "sec": 25, "type": "E113", "count": 6, "formation": "sale_crowd", "saleTarget": "redPocha" },
-        { "sec": 26, "type": "E114", "count": 2 },
+        { "sec": 26, "type": "E114", "count": 1 },
         { "sec": 28, "type": "E113", "count": 1 },
-        { "sec": 32, "type": "E113", "count": 6 },
+        { "sec": 32, "type": "E113", "count": 4 },
         { "sec": 36, "type": "E116", "count": 1, "formation": "shop_doors" },
         { "sec": 38, "type": "E115", "count": 2 },
-        { "sec": 42, "type": "E113", "count": 5 },
+        { "sec": 42, "type": "E113", "count": 4 },
         { "sec": 44, "type": "E02", "count": 1 },
-        { "sec": 48, "type": "E115", "count": 2 },
-        { "sec": 50, "type": "E113", "count": 5 },
+        { "sec": 48, "type": "E115", "count": 1 },
+        { "sec": 50, "type": "E113", "count": 3 },
         { "sec": 55, "type": "E113", "count": 6, "formation": "sale_crowd", "saleTarget": "honeyHotteok" },
         { "sec": 56, "type": "E116", "count": 2, "formation": "shop_doors" },
         { "sec": 58, "type": "E02", "count": 1 },
@@ -1117,7 +1119,7 @@ const DATA = {
           { "id": "exp_s8_rack_e4", "xUnits": 7.1, "xBlocks": 1.775, "zUnits": 16.4, "zBlocks": 4.1, "halfXUnits": 0.3, "halfXBlocks": 0.075, "halfZUnits": 0.8, "halfZBlocks": 0.2, "kind": "displayRack" }
         ],
         // 주인 있는 노점 4개 = 판매 노점(기획 §5-2·§5-7). Terry 결정 12-05 "노점 주인은 모두 격노한다": 부서지면 주인이 격노(상한 없음).
-        // 노점 HP는 여기 두지 않는다 — 정본은 lib/bungeoppangStall.js MARKET_STALL_RULES.maxHp(52, 2026-12-05 balanceqa). 카운터 지점 = 상호작용 원 중심(반경 1.0u — 중앙통로 3.6u라 가운데를 걸으면 안 뜬다, 건물 매대는 1.6u), 주인 = 노점 뒤 보도 쪽, 떨이 손님 문 = 판매처 z ±2.5의 x ±7.8.
+        // 노점 HP는 여기 두지 않는다 — 정본은 lib/bungeoppangStall.js MARKET_STALL_RULES.maxHp(46, 2026-12-06 balanceqa 2차 — 12-05에는 52). 카운터 지점 = 상호작용 원 중심(반경 1.0u — 중앙통로 3.6u라 가운데를 걸으면 안 뜬다, 건물 매대는 1.6u), 주인 = 노점 뒤 보도 쪽, 떨이 손님 문 = 판매처 z ±2.5의 x ±7.8.
         "marketStalls": [
           { "shopId": "kingBungeoppang", "obstacleId": "exp_s8_stall_wa3", "nameKo": "왕붕어빵", "design": "mascot", "hasVendor": true, "counterRadiusUnits": 1.0, "counterRadiusBlocks": 0.25,
             "counterUnits": [-1.9, -5.2], "counterBlocks": [-0.475, -1.3], "vendorUnits": [-3.7, -5.2], "vendorBlocks": [-0.925, -1.3],

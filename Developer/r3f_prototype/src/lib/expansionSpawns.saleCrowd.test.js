@@ -206,7 +206,7 @@ describe('sale_crowd — 실제 판(런타임 프로브, 불사 봇)', () => {
   }, 60000)
 
   // 기획 §6-1·§5-7 표: 떨이 손님 접촉 1/초(몸마다, 노점 공용 닿음 규칙 claimStallContact). 2026-12-05 balanceqa 필수 수정 뒤:
-  // 스8 노점은 그 노점 세일의 떨이 손님만 깎고(보통 좀비·로사리 0, STALL_STAGE_RULES.stage8.stallDamagers) HP는 52다.
+  // 스8 노점은 그 노점 세일의 떨이 손님만 깎고(보통 좀비·로사리 0, STALL_STAGE_RULES.stage8.stallDamagers) HP는 46이다(2026-12-06 balanceqa 2차, 52 → 46).
   // 손님 6마리가 모두 붙어 1/초로 깎고, 창이 끝나면(또는 부서지면) 놓여나 더 깎지 않는다.
   it('세일 손님 6마리만 노점을 1/초로 깎고, 창이 끝나거나 부서지면 놓여나 더 깎지 않는다', () => {
     const defs = getMarketBreakableStallDefs('stage8')
@@ -257,11 +257,14 @@ describe('sale_crowd — 실제 판(런타임 프로브, 불사 봇)', () => {
       for (const d of defs) restoreBreakableStageObstacle(d.id)
       useGameStore.setState({ brokenStallIds: [], brokenStallAtMs: {}, ragingVendorStallIds: [] })
     }
-    expect(hpAt55).toBe(52) // 세일 전 55초 동안 아무도 깎지 못했다
+    expect(hpAt55).toBe(46) // 세일 전 55초 동안 아무도 깎지 못했다
     expect(maxCrowdTouching).toBe(6)
     expect(others.size).toBe(0) // 닿음 기록에 손님 아닌 몸(보통 좀비·로사리)이 하나도 없다
-    // 이 시드: 손님 6마리가 창 15초 안에 48을 깎고(52 → 4) 노점은 버틴다. 창이 끝난 뒤(71~80초)에는 더 깎이지 않는다.
-    expect(hpAt71).toBeLessThan(52)
+    // 이 시드: 손님 6마리가 창 15초 안에 48을 깎는다 — 12-05 HP 52에서는 4가 남아 버텼고, 12-06 HP 46에서는 창 안에 부서진다.
+    // 창이 끝난 뒤(71~80초)에는 더 깎이지 않는다.
+    expect(brokeAtSec).not.toBeNull()
+    expect(brokeAtSec).toBeLessThan(70)
+    expect(hpAt71).toBeLessThan(46)
     expect(eb1.stall.hp).toBe(hpAt71)
     if (brokeAtSec !== null) expect(taggedAfterBreak).toBe(0) // 부서지면 그 순간 놓여난다
   }, 60000)

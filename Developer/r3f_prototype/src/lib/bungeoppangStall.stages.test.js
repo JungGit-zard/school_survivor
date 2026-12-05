@@ -131,10 +131,10 @@ function primeNear(e, px, pz, nowMs) {
 
 describe('스8 값', () => {
   // 좀비 닿음만 몸 반경으로 잰다(스8 몸이 커서 — 밥줄 E113 반경 0.373u > 스7 고정 여유 0.36u, 고정 여유로는 노점에 붙은 몸이 닿지 않았다).
-  it('HP 52, 떨이 손님만 깎음, 좀비 닿음은 몸 반경 + 0.08u, 나머지 닿음 값·추격·예고·원·틱은 스7과 같다, 셔터 205초(마틸다 예고와 같은 시각), 단골 1번', () => {
+  it('HP 46, 떨이 손님만 깎음, 좀비 닿음은 몸 반경 + 0.08u, 나머지 닿음 값·추격·예고·원·틱은 스7과 같다, 셔터 205초(마틸다 예고와 같은 시각), 단골 1번', () => {
     const r = getStallStageRules('stage8')
     expect(r.stall).toBe(MARKET_STALL_RULES)
-    expect(MARKET_STALL_RULES).toEqual({ ...BUNGEOPPANG_STALL_RULES, maxHp: 52, zombieContactBodySlackUnits: 0.08, zombieContactScanPadUnits: 0.7 })
+    expect(MARKET_STALL_RULES).toEqual({ ...BUNGEOPPANG_STALL_RULES, maxHp: 46, zombieContactBodySlackUnits: 0.08, zombieContactScanPadUnits: 0.7 })
     expect(BUNGEOPPANG_STALL_RULES.zombieContactBodySlackUnits).toBeUndefined() // 스7은 고정 0.36u 그대로
     expect(r.rage).toBe(BUNGEOPPANG_VENDOR_RAGE)
     expect(r.shutterSec).toBe(205)
@@ -154,26 +154,26 @@ describe('스8 노점 4개', () => {
     const set = s8Set()
     expect(set.entries.map((e) => e.id)).toEqual(['exp_s8_stall_wa3', 'exp_s8_stall_ea1', 'exp_s8_stall_wb1', 'exp_s8_stall_eb1'])
     const [a, b, c, d] = set.entries
-    for (const e of set.entries) expect(e.stall.hp).toBe(52)
+    for (const e of set.entries) expect(e.stall.hp).toBe(46)
     // 같은 몸(좀비 키 7)이 두 노점에 동시에 닿으면 둘 다 깎인다(쿨다운은 노점마다)
     expect(claimStallContact(a.stall, 7, 0, set.rules.stall)).toBe('hit')
     expect(claimStallContact(b.stall, 7, 0, set.rules.stall)).toBe('hit')
     expect(claimStallContact(a.stall, 7, 500, set.rules.stall)).toBeNull()
-    for (let k = 1; k <= 51; k += 1) claimStallContact(a.stall, 'z' + k, 1000, set.rules.stall)
+    for (let k = 1; k <= 45; k += 1) claimStallContact(a.stall, 'z' + k, 1000, set.rules.stall)
     expect(a.stall).toMatchObject({ hp: 0, broken: true })
-    expect([b.stall.hp, c.stall.hp, d.stall.hp]).toEqual([51, 52, 52])
+    expect([b.stall.hp, c.stall.hp, d.stall.hp]).toEqual([45, 46, 46])
     expect(stallWearLevel(a.stall, set.rules.stall)).toBe(3)
     expect(stallWearLevel(b.stall, set.rules.stall)).toBe(0)
-    // 마모 단계는 HP 비율(52 기준): 34 → 1단계(≤ 0.66), 17 → 2단계(≤ 0.33)
-    b.stall.hp = 34; expect(stallWearLevel(b.stall, set.rules.stall)).toBe(1)
-    b.stall.hp = 17; expect(stallWearLevel(b.stall, set.rules.stall)).toBe(2)
+    // 마모 단계는 HP 비율(46 기준): 30 → 1단계(≤ 0.66), 15 → 2단계(≤ 0.33)
+    b.stall.hp = 30; expect(stallWearLevel(b.stall, set.rules.stall)).toBe(1)
+    b.stall.hp = 15; expect(stallWearLevel(b.stall, set.rules.stall)).toBe(2)
   })
 
-  it('떨이 손님 6마리를 그냥 두면 9번째 접촉(1초마다 6, 52 / 6 = 8.7)에서 부서진다(기획 §5-7: 세일 창 안)', () => {
+  it('떨이 손님 6마리를 그냥 두면 8번째 접촉(1초마다 6, 46 / 6 = 7.7)에서 부서진다(기획 §5-7: 세일 창 안)', () => {
     const set = s8Set(); const e = set.entries[1]
     let brokeAt = -1
     for (let s = 0; s < 20 && brokeAt < 0; s += 1) for (let k = 0; k < 6; k += 1) if (claimStallContact(e.stall, k, s * 1000, set.rules.stall) === 'broken') { brokeAt = s; break }
-    expect(brokeAt).toBe(8)
+    expect(brokeAt).toBe(7)
   })
 
   it('네 노점이 한꺼번에 부서지면 네 주인이 모두 화낸다(상한 없음)', () => {
@@ -299,11 +299,11 @@ describe('정리: 판 끝·정지·스테이지 전환', () => {
     for (const e of [a, b]) expect([e.vendor.areaX, e.vendor.areaZ, e.vendor.phaseStartMs]).toEqual([0.5, 0.4, 100])
   })
 
-  it('스테이지가 바뀌면(새 판) 노점 묶음을 새로 만든다: HP 52, 셔터 없음, 주인 제자리', () => {
+  it('스테이지가 바뀌면(새 판) 노점 묶음을 새로 만든다: HP 46, 셔터 없음, 주인 제자리', () => {
     const old = s8Set(); for (const e of old.entries) { e.stall.hp = 3; breakStallVendor(old, e, 0) }
     shutterStallSet(old)
     const fresh = s8Set()
-    for (const e of fresh.entries) { expect(e.stall).toMatchObject({ hp: 52, broken: false, shuttered: false }); expect(e.vendor.phase).toBe(VENDOR_PHASE.IDLE) }
+    for (const e of fresh.entries) { expect(e.stall).toMatchObject({ hp: 46, broken: false, shuttered: false }); expect(e.vendor.phase).toBe(VENDOR_PHASE.IDLE) }
     expect(fresh.shuttered).toBe(false)
   })
 })
