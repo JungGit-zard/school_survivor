@@ -34,6 +34,7 @@ let updateNotesOpenedThisSession = false
 
 const REVEAL_CHEATS_CODE = ['arrowup', 'arrowdown', 'arrowup', 'arrowdown', 'a', 's', 'd']
 import { SlteraInstantSpawnToggle, SlteraMasterTitleToggle } from './SlteraInstantSpawn.jsx'
+import PopupMascotTitle from './PopupMascotTitle.jsx'
 const DEV_CHEATS_ENABLED = import.meta.env.DEV
 const P = sunnyPalette
 
@@ -532,7 +533,7 @@ export default function TitleScreen({
           <button type="button" data-ui-sfx="close" aria-label={t('title.cheatCloseAria')} style={styles.modalScrim} onClick={closeCheat} />
           <section role="dialog" aria-modal="true" aria-labelledby="title-cheat-heading" style={styles.cheatModal}>
             <div style={styles.modalHeader}>
-              <h2 id="title-cheat-heading" style={styles.modalTitle}>{t('title.cheatHeading')}</h2>
+              <h2 id="title-cheat-heading" style={styles.modalTitle}><PopupMascotTitle popup="titleCheat">{t('title.cheatHeading')}</PopupMascotTitle></h2>
               <button type="button" data-ui-sfx="close" aria-label={t('common.close')} style={styles.closeButton} onClick={closeCheat}>
                 ×
               </button>

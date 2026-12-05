@@ -27,6 +27,7 @@ import bikittyCutterIconSrc from '../assets/weapon_icon/17_wea_bikitty_cutter.we
 import lineDrawIconSrc from '../assets/weapon_icon/18_wea_line_draw.webp'
 import sharkMissileIconSrc from '../assets/weapon_icon/14_wea_shark_missile.webp'
 import lanternIconSrc from '../assets/weapon_icon/16_wea_lantern.webp'
+import PopupMascotTitle from './PopupMascotTitle.jsx'
 
 const panelTone = {
   navy: '#18372f',
@@ -178,7 +179,7 @@ export default function WeaponModal({ onClose, initialWeaponId = null, newlyUnlo
         <div style={styles.header}>
           <div>
             <div style={styles.eyebrow}>{t('weaponModal.eyebrow')}</div>
-            <h2 id="lobby-weapon-heading" style={styles.title}>{t('weaponModal.title')}</h2>
+            <h2 id="lobby-weapon-heading" style={styles.title}><PopupMascotTitle popup="weaponModal">{t('weaponModal.title')}</PopupMascotTitle></h2>
           </div>
           <div style={styles.countBadge} aria-label={t('weaponModal.countAria', { unlocked: unlockedCount, total: accountIds.length }, `${unlockedCount}/${accountIds.length} 해금`)}>
             <span style={styles.countLabel}>{t('weaponModal.countLabel')}</span>

@@ -10,6 +10,7 @@ import { useT } from '../lib/i18n.js'
 import OutfitIcon from './OutfitIcon.jsx'
 import ButtonCurrencyIcon from './ButtonCurrencyIcon.jsx'
 import { getButtonBalance, getOutfitButtonPrice, isButtonShopOutfitId, purchaseOutfitWithButtons } from '../lib/buttonCurrency.js'
+import PopupMascotTitle from './PopupMascotTitle.jsx'
 
 const PRO_COLOR = '#16703a'
 const CON_COLOR = '#b3261e'
@@ -379,7 +380,7 @@ export function OutfitFeatureTable({ onClose }) {
     >
       <div style={styles.tablePanel}>
         <div style={styles.tableHeader}>
-          <h2 id="outfit-feature-table-title" style={styles.tableTitle}>{t('outfit.table.title')}</h2>
+          <h2 id="outfit-feature-table-title" style={styles.tableTitle}><PopupMascotTitle popup="outfitTable">{t('outfit.table.title')}</PopupMascotTitle></h2>
           <button ref={closeRef} type="button" aria-label={t('outfit.table.closeAria')} style={styles.closeButton} onClick={onClose}>×</button>
         </div>
         <div style={styles.tableScroll}>

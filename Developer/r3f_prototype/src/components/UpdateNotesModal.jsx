@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { UPDATE_NOTES, UPDATE_NOTE_TAGS, countUpdateNoteItems, formatUpdateNoteDate, pickUpdateNoteText } from '../data/updateNotes.js'
 import { sunnyPalette, uiType } from '../lib/uiStyle.js'
 import { useLocale, useT } from '../lib/i18n.js'
+import PopupMascotTitle from './PopupMascotTitle.jsx'
 
 // 타이틀 "업데이트 노트" 시트 (Terry 2026-12-04 "예쁘게 만들어").
 // 타이틀과 같은 손그림 학교 문구 톤: 칠판 머리 + 줄 공책 본문 + 테이프 붙은 날짜 쪽지 카드.
@@ -116,7 +117,7 @@ export default function UpdateNotesModal({ onClose }) {
         <header style={styles.header}>
           <span aria-hidden="true" style={styles.tape} />
           <div style={styles.headerText}>
-            <h2 id="update-notes-heading" style={styles.heading}>{t('updateNotes.title')}</h2>
+            <h2 id="update-notes-heading" style={styles.heading}><PopupMascotTitle popup="updateNotes">{t('updateNotes.title')}</PopupMascotTitle></h2>
             <p style={styles.subheading}>{t('updateNotes.subtitle')}</p>
             <p style={styles.countLine}>{t('updateNotes.count', { batches: UPDATE_NOTES.length, count: totalItems })}</p>
           </div>

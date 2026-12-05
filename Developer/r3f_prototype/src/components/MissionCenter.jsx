@@ -9,6 +9,7 @@ import { useAuthStore } from '../store/useAuthStore.js'
 import { useGameStore } from '../store/useGameStore.js'
 import { emitUiSfx } from '../lib/uiSfx.js'
 import { useGameNumber } from '../lib/numberFormat.js'
+import PopupMascotTitle from './PopupMascotTitle.jsx'
 
 const STATE_ORDER = { completed_unclaimed: 0, active: 1, claimed: 2 }
 
@@ -79,7 +80,7 @@ export default function MissionCenter({ onBack }) {
     <main style={styles.root} aria-label={t('missions.title')}>
       <section style={styles.panel}>
         <header style={styles.header}>
-          <div><h1 style={styles.title}>{t('missions.title')}</h1><p style={styles.subTitle}>{t('missions.subtitle')}</p></div>
+          <div><h1 style={styles.title}><PopupMascotTitle popup="missions">{t('missions.title')}</PopupMascotTitle></h1><p style={styles.subTitle}>{t('missions.subtitle')}</p></div>
           <button type="button" aria-label={t('missions.close')} style={styles.closeButton} onClick={onBack}>×</button>
         </header>
         <div style={styles.body}>
@@ -128,7 +129,7 @@ function GuestLock({ t }) {
         <div style={styles.lockIcon}>
           <StageLockPreview testId="mission-guest-lock-icon" framing="icon" ariaLabel={t('missions.guest.lockAria')} />
         </div>
-        <h2 id="mission-guest-lock-title" style={styles.lockTitle}>{t('missions.guest.lockTitle')}</h2>
+        <h2 id="mission-guest-lock-title" style={styles.lockTitle}><PopupMascotTitle popup="missionGuestLock">{t('missions.guest.lockTitle')}</PopupMascotTitle></h2>
         <button type="button" data-testid="mission-guest-signin" disabled={busy} style={{ ...styles.signInButton, ...(busy ? styles.pendingButton : null) }} onClick={handleSignIn}>
           {busy ? t('lobby.rosariRoomGate.signingIn') : t('lobby.rosariRoomGate.signIn')}
         </button>

@@ -4,6 +4,7 @@ import { useGameStore } from '../store/useGameStore.js'
 import PassiveUpgradeList from './PassiveUpgradeList.jsx'
 import { schoolPanel, schoolButton, uiPalette, uiType, warningSticker } from '../lib/uiStyle.js'
 import { useT } from '../lib/i18n.js'
+import PopupMascotTitle from './PopupMascotTitle.jsx'
 
 export default function AbilityModal({ onClose }) {
   const t = useT()
@@ -16,7 +17,7 @@ export default function AbilityModal({ onClose }) {
         <div style={styles.header}>
           <div>
             <div style={styles.eyebrow}>{t('shop.eyebrow')}</div>
-            <h2 id="lobby-ability-heading" style={styles.title}>{t('ability.title')}</h2>
+            <h2 id="lobby-ability-heading" style={styles.title}><PopupMascotTitle popup="abilityModal">{t('ability.title')}</PopupMascotTitle></h2>
           </div>
           <div style={styles.coinBadge}>
             <span style={styles.coinBadgeLabel}>{t('common.ownedCoins')}</span>

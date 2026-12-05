@@ -17,6 +17,7 @@ import { recordConsent } from '../lib/consent.js'
 import { CONSENT_ITEMS, SERVICE_NAME } from '../lib/legalDocuments.js'
 import { schoolButton, schoolPanel, uiBorders, uiPalette, uiShadows, uiType } from '../lib/uiStyle.js'
 import { useT } from '../lib/i18n.js'
+import PopupMascotTitle from './PopupMascotTitle.jsx'
 
 export default function ConsentGate({ user, onConfirmed, onCancel }) {
   const t = useT()
@@ -131,7 +132,7 @@ export default function ConsentGate({ user, onConfirmed, onCancel }) {
         style={styles.dialog}
       >
         <div style={styles.header}>
-          <h2 id="consent-gate-heading" style={styles.title}>{t('consent.heading')}</h2>
+          <h2 id="consent-gate-heading" style={styles.title}><PopupMascotTitle popup="consent">{t('consent.heading')}</PopupMascotTitle></h2>
           <button
             type="button"
             aria-label={t('common.close')}

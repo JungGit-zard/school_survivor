@@ -5,6 +5,7 @@ import { emitUiSfx } from '../lib/uiSfx.js'
 import { useAuthStore } from '../store/useAuthStore.js'
 import { playerPos } from '../lib/refs.js'
 import { useLocale } from '../lib/i18n.js'
+import PopupMascotTitle from './PopupMascotTitle.jsx'
 import {
   STAGE_VENDING_ITEM_IDS,
   getStageVendingItem,
@@ -275,7 +276,7 @@ export default function StageVendingPrompt() {
         <div className="stage-vending-title" style={styles.titleRow}>
           <span aria-hidden="true" style={styles.icon}>🧃</span>
           <div>
-            <div style={styles.title}>{STATUS_COPY.title}</div>
+            <div style={styles.title}><PopupMascotTitle popup="vending">{STATUS_COPY.title}</PopupMascotTitle></div>
             <div style={styles.meta}>{fill(STATUS_COPY.meta, { price: item.priceGold, heal: item.healHp })}</div>
             <div data-testid="stage-vending-limit" style={styles.meta}>{fill(STATUS_COPY.remaining, { left: getStageVendingRemainingPurchases(item, purchasedItemIds), limit: item.purchaseLimitPerStage })}</div>
           </div>

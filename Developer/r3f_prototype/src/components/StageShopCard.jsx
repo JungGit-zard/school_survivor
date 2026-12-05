@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import './StageShop.css'
+import PopupMascotTitle from './PopupMascotTitle.jsx'
 import { selectShopItems, useGameStore } from '../store/useGameStore.js'
 import { emitUiSfx } from '../lib/uiSfx.js'
 import { cueShopPurchaseResult, cueShopRefuse } from '../lib/stageShopSfx.js'
@@ -123,7 +124,7 @@ export default function StageShopCard() {
           <header style={styles.header}>
             <span aria-hidden="true" style={styles.headerIcon}>🏪</span>
             <div style={styles.headerText}>
-              <div data-testid="stage-shop-name" style={styles.title}>{sellerName}</div>
+              <div data-testid="stage-shop-name" style={styles.title}><PopupMascotTitle popup="stageShop">{sellerName}</PopupMascotTitle></div>
               <div data-testid="stage-shop-gold" style={styles.gold}>
                 <span aria-hidden="true" style={styles.coin} />
                 {t('shop.gold', { gold: Number.isFinite(goldTotal) ? goldTotal : 0 })}

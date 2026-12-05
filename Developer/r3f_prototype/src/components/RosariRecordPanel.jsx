@@ -15,6 +15,7 @@
 import { ROOM_RECORD_STAGE_IDS, getStageBossType } from '../lib/stageConfig.js'
 import { getZombieTypeLabel } from '../lib/zombieEncyclopedia.js'
 import { useT } from '../lib/i18n.js'
+import PopupMascotTitle from './PopupMascotTitle.jsx'
 
 const stageNumberOf = (stageId) => Number(String(stageId).replace(/\D/g, ''))
 
@@ -69,7 +70,7 @@ function RecordBody({ onClose, records, sheet }) {
       }}
     >
       <div style={styles.header}>
-        <h2 style={styles.title}>{t('roomRecord.title')}</h2>
+        <h2 style={styles.title}><PopupMascotTitle popup="roomRecord">{t('roomRecord.title')}</PopupMascotTitle></h2>
         <button autoFocus type="button" data-room-record-close aria-label={t('roomRecord.closeAria')} style={styles.closeButton} onClick={onClose}>×</button>
       </div>
       <div data-room-record-scroll style={styles.scroll}>

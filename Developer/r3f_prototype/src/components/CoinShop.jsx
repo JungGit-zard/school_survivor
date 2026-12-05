@@ -4,6 +4,7 @@ import PassiveUpgradeList from './PassiveUpgradeList.jsx'
 import WeaponPermanentUpgradeList from './WeaponPermanentUpgradeList.jsx'
 import { schoolButton, schoolPanel, uiBorders, uiPalette, uiType, warningSticker } from '../lib/uiStyle.js'
 import { useT } from '../lib/i18n.js'
+import PopupMascotTitle from './PopupMascotTitle.jsx'
 
 // 가로 폰(높이 ≤500px)에서는 앱이 약 200px 폭의 9:16 세로 컬럼이 된다(Lobby와 같은 조건).
 // 헤더를 한 줄로 줄이고, 상점 카드(주인공·무기 공통)는 가격/버튼 열을 카드 아래 한 줄로 내린다.
@@ -44,7 +45,7 @@ export default function CoinShop({ onBack, backLabel, onGoToTitle, onOpenWeaponD
       <div className="coinshop-header" style={styles.header}>
         <div style={styles.headerCopy}>
           <div className="coinshop-eyebrow" style={styles.eyebrow}>{t('shop.eyebrow')}</div>
-          <div className="coinshop-title" style={styles.title}>{t('shop.title')}</div>
+          <div className="coinshop-title" style={styles.title}><PopupMascotTitle popup="coinShop">{t('shop.title')}</PopupMascotTitle></div>
         </div>
         <div className="coinshop-coin" style={styles.coinBadge}>
           <span style={styles.coinBadgeLabel}>{t('common.ownedCoins')}</span>

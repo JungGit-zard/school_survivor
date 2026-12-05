@@ -12,6 +12,7 @@
 import { useEffect, useState } from 'react'
 import { ROOM_MUSIC_TRACK_ID, ROOM_RADIO_TRACKS, getRoomRadioTrack, roomRadio, useRoomRadio } from '../lib/roomRadio.js'
 import { useT } from '../lib/i18n.js'
+import PopupMascotTitle from './PopupMascotTitle.jsx'
 
 export function roomRadioTrackName(t, trackId) {
   const index = ROOM_RADIO_TRACKS.findIndex((track) => track.id === trackId)
@@ -76,7 +77,7 @@ function RadioBody({ onClose, sheet }) {
       }}
     >
       <div style={styles.header}>
-        <h2 style={styles.title}>{t('roomRadio.title')}</h2>
+        <h2 style={styles.title}><PopupMascotTitle popup="roomRadio">{t('roomRadio.title')}</PopupMascotTitle></h2>
         <button autoFocus type="button" data-room-radio-close aria-label={t('roomRadio.closeAria')} style={styles.closeButton} onClick={onClose}>×</button>
       </div>
       <p data-room-radio-status aria-live="polite" style={styles.status}>{status}</p>

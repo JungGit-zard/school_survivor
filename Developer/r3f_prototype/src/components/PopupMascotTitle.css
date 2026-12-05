@@ -1,0 +1,48 @@
+/* 팝업 제목 마스코트. 제목 글꼴 크기(em)를 따라 28~32px, 첫 글자 바로 왼쪽. */
+.popup-mascot-title {
+  --popup-mascot-size: clamp(28px, 1.1em, 32px);
+  --popup-mascot-gap: 0.2em;
+}
+
+.popup-mascot {
+  display: inline-block;
+  vertical-align: middle;
+  margin: -0.15em var(--popup-mascot-gap) -0.15em 0;
+  box-sizing: border-box;
+  width: var(--popup-mascot-size);
+  height: var(--popup-mascot-size);
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.28);
+  background: #ffd6e4;
+  transform-origin: 50% 85%;
+  animation: popup-mascot-bob 2.4s ease-in-out infinite;
+}
+
+.popup-mascot-title--hang .popup-mascot {
+  /* 음수 왼쪽 여백 = 마스코트+간격 → 줄 안에서 차지하는 폭 0. 글자 줄바꿈·중앙은 그대로. */
+  margin-left: calc(-1 * (var(--popup-mascot-size) + var(--popup-mascot-gap)));
+}
+
+.popup-mascot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.popup-mascot--nikuo { background: #cfe3ff; }
+.popup-mascot--zombie_student { background: #c8f0c0; }
+.popup-mascot--zombie_teacher { background: #e4dcff; }
+.popup-mascot--zombie_matilda { background: #ffd0c8; }
+
+@keyframes popup-mascot-bob {
+  0%, 100% { transform: translateY(0) rotate(-7deg); }
+  50% { transform: translateY(-2px) rotate(-2deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popup-mascot { animation: none; transform: rotate(-5deg); }
+}

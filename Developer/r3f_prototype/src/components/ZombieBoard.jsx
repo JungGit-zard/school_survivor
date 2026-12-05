@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { isProjectMaster } from '../lib/projectAdmin.js'
 import { useAuthStore } from '../store/useAuthStore.js'
 import { ZOMBIE_BOARD_COPY } from './zombieBoardCopy.js'
+import PopupMascotTitle from './PopupMascotTitle.jsx'
 
 const LIMITS = { title: 120, body: 4000, comment: 1000, nickname: 24 }
 const BOARD_MODES = { list: 'list', write: 'write', detail: 'detail' }
@@ -411,7 +412,7 @@ function BoardSession({ open, onClose, language = 'ko', copy, api = null, initia
       >
         <header className="zombie-board__header">
           <div>
-            <h2 id="zombie-board-title">{boardCopy.title}</h2>
+            <h2 id="zombie-board-title"><PopupMascotTitle popup="zombieBoard">{boardCopy.title}</PopupMascotTitle></h2>
             <p>{boardCopy.subtitle}</p>
           </div>
           <div className="zombie-board__header-actions">

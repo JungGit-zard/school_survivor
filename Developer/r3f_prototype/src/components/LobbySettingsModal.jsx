@@ -12,6 +12,7 @@ import { DEFAULT_PLAYER_APPEARANCE as DEFAULT_APPEARANCE } from '../lib/playerAp
 import { deleteAccountAndData, reauthenticateForDeletion } from '../lib/accountDeletion.js'
 import { TERMS_TITLE, TERMS_TEXT, PRIVACY_TITLE, PRIVACY_TEXT } from '../lib/legalDocuments.js'
 import { getAudioVolumes, onAudioVolumesChange, setMusicVolume, setSfxVolume } from '../lib/audioSettings.js'
+import PopupMascotTitle from './PopupMascotTitle.jsx'
 
 const panelTone = {
   navy: '#18372f',
@@ -293,7 +294,7 @@ export default function LobbySettingsModal({ onClose, onNicknameChange, onLogout
       <button type="button" data-ui-sfx="close" aria-label={t('settings.closeBackdropAria')} style={styles.scrim} onClick={onClose} disabled={appearanceBusy || nicknameBusy} />
       <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="lobby-settings-heading" style={styles.modal}>
         <div style={styles.modalHeader}>
-          <h2 id="lobby-settings-heading" style={styles.modalTitle}>{t('settings.title')}</h2>
+          <h2 id="lobby-settings-heading" style={styles.modalTitle}><PopupMascotTitle popup="settings">{t('settings.title')}</PopupMascotTitle></h2>
           <button type="button" aria-label={t('common.close')} style={styles.closeButton} onClick={onClose} disabled={appearanceBusy || nicknameBusy}>×</button>
         </div>
 

@@ -8,6 +8,7 @@ import { formatRankScore, formatSurvivalTime, formatLastPlayedAt, RANKING_LIMIT 
 import { stageTitle, t as translate, useT } from '../lib/i18n.js'
 import RankingWindowTabs from './RankingWindowTabs.jsx'
 import { displayNickname } from '../lib/userNickname.js'
+import PopupMascotTitle from './PopupMascotTitle.jsx'
 
 const panelTone = {
   navy: '#18372f',
@@ -73,7 +74,7 @@ export default function StageRanking({ stageId = 'stage1', onBack }) {
       <header style={styles.hero}>
         <div style={styles.heroText}>
           <div style={styles.eyebrow}>{stage.label} · {stageTitle(stageId, stage.title)}</div>
-          <h1 style={styles.title}>{t('ranking.stageTitle')}</h1>
+          <h1 style={styles.title}><PopupMascotTitle popup="stageRanking">{t('ranking.stageTitle')}</PopupMascotTitle></h1>
         </div>
         <button type="button" data-ui-sfx="close" style={styles.backTop} onClick={onBack}>{t('common.back')}</button>
       </header>

@@ -118,6 +118,7 @@ import escapeSuccessSrc from '../assets/escape_success.webp'
 import NikuoCut, { STAGE7_RIDE_LINES, STAGE7_RIDE_QUESTION_KEY, STAGE7_RIDE_RACER_SRC, isNikuoCutStage as isNikuoCutStageFor } from './NikuoCut.jsx'
 import ButtonCurrencyIcon from './ButtonCurrencyIcon.jsx'
 import { isStage6RacerLegEnabled } from '../lib/slteraRacerBonus.js'
+import PopupMascotTitle from './PopupMascotTitle.jsx'
 
 const GAMEOVER_TRANSITION_MS = 1000
 const QUEST_TRANSIENT_BASE_MS = 2000
@@ -1849,7 +1850,7 @@ export default function HUD({
       {phase === 'levelup' && (
         <div data-testid="levelup-upgrade-overlay" style={styles.levelupOverlay}>
           <div data-testid="levelup-upgrade-panel" style={styles.levelupPanel}>
-            <h2 style={styles.levelupTitle}>{t('hud.levelUp', { level: player.level })}</h2>
+            <h2 style={styles.levelupTitle}><PopupMascotTitle popup="levelUp">{t('hud.levelUp', { level: player.level })}</PopupMascotTitle></h2>
             <div data-testid="levelup-upgrade-choices" className="levelup-upgrade-choices" style={styles.levelupChoices}>
               {choices.map((c, i) => (
                 <button
@@ -1930,7 +1931,7 @@ export default function HUD({
           <div style={styles.modal}>
             {/* 최종 점수 한 줄이 늘어난 만큼 제목 아래 여백을 줄여, 세로로 이미 긴 모달이
                 작은 뷰포트에서 더 밀려나지 않게 한다(사망 대사 여백도 같이 맞춰 간격 유지). */}
-            <h2 style={{ ...styles.modalTitle, color: '#ff4060', marginBottom: 14 }}>GAME OVER</h2>
+            <h2 style={{ ...styles.modalTitle, color: '#ff4060', marginBottom: 14 }}><PopupMascotTitle popup="gameOver">GAME OVER</PopupMascotTitle></h2>
             {isMatildaGameover && <p data-testid="gameover-death-line" style={styles.gameoverDeathLine}>{getDialogueText('matilda.gameover')}</p>}
             <p style={{ color: '#ccc', marginBottom: 2 }}>{t('hud.survivalTime', { time: runClock })}</p>
             {/* 결과창 점수는 랭킹에 실제로 올라가는 점수와 같아야 한다. 게임오버는 미클리어라
@@ -2025,7 +2026,7 @@ export default function HUD({
         <aside id="quest-inventory-panel" className="quest-inventory-panel" role="dialog" aria-modal="true" aria-labelledby="quest-inventory-title" style={styles.questInventoryPanel}>
           <div style={styles.questPanelHeader}>
             <div>
-              <h2 id="quest-inventory-title" style={styles.questPanelTitle}>{t('hud.questBagTitle')}</h2>
+              <h2 id="quest-inventory-title" style={styles.questPanelTitle}><PopupMascotTitle popup="questBag">{t('hud.questBagTitle')}</PopupMascotTitle></h2>
               <div style={styles.questSummary}>{t('hud.questSummary', { active: activeQuestCount, items: heldQuestItems.length })}</div>
             </div>
             <button ref={questCloseButtonRef} type="button" aria-label={t('hud.questBagCloseLabel')} style={styles.questCloseButton} onClick={closeQuestInventory}>×</button>
@@ -2102,7 +2103,7 @@ export default function HUD({
           >
             {isTitleReturnConfirmOpen ? (
               <>
-                <h2 style={styles.modalTitle}>{t(exitConfirmTarget === 'title' ? 'hud.confirmTitleHeading' : 'hud.confirmLobbyHeading')}</h2>
+                <h2 style={styles.modalTitle}><PopupMascotTitle popup="exitConfirm">{t(exitConfirmTarget === 'title' ? 'hud.confirmTitleHeading' : 'hud.confirmLobbyHeading')}</PopupMascotTitle></h2>
                 <p style={styles.pauseMessage}>{t('hud.confirmLobbyBody')}</p>
                 <div style={styles.modalButtons}>
                   <button data-ui-sfx="close" style={styles.pauseCancelBtn} onClick={() => setIsTitleReturnConfirmOpen(false)}>
@@ -2116,7 +2117,7 @@ export default function HUD({
             ) : (
               <>
                 <h2 style={styles.modalTitle}>
-                  {pauseSource === 'auto' ? t('hud.awayTitle') : t('hud.pausedTitle')}
+                  <PopupMascotTitle popup="pause">{pauseSource === 'auto' ? t('hud.awayTitle') : t('hud.pausedTitle')}</PopupMascotTitle>
                 </h2>
                 {pauseSource === 'auto' && (
                   <p style={styles.pauseMessage}>{t('hud.awayBody')}</p>
@@ -2158,7 +2159,7 @@ export default function HUD({
           <section style={styles.escapePanel} aria-labelledby="escape-success-title">
             <img src={escapeSuccessSrc} alt="" style={styles.escapeImage} />
             <div style={styles.escapeContent}>
-              <h2 id="escape-success-title" style={styles.escapeTitle}>{t(isPart1Finale ? 'hud.part1Complete.title' : 'hud.escapeSuccess')}</h2>
+              <h2 id="escape-success-title" style={styles.escapeTitle}><PopupMascotTitle popup="escapeSuccess">{t(isPart1Finale ? 'hud.part1Complete.title' : 'hud.escapeSuccess')}</PopupMascotTitle></h2>
               <p data-testid="escape-total-score" style={styles.escapeScore}>{t('hud.continuousScore', { score: gameNumber(clearTotalScore) })}</p>
               <p style={styles.escapeStageScore}>{t('hud.stageScore', { score: gameNumber(stageClearScore) })}</p>
               <p data-testid="escape-continue-hint" style={styles.escapeHint}>{t(isPart1Finale ? 'hud.part1Complete.hint' : continuationStageId ? 'hud.continueScoreHint' : nextStageId ? 'hud.bossRequiredForNextStage' : 'hud.continuousRunComplete')}</p>

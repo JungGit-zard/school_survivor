@@ -19,6 +19,7 @@ import { load as loadPlayerRecords } from '../lib/playerRecords.js'
 import { isFirebaseProgressHydrated } from '../lib/firebaseProgress.js'
 import { t as translate, useT } from '../lib/i18n.js'
 import RankingWindowTabs, { RANKING_WINDOWS } from './RankingWindowTabs.jsx'
+import PopupMascotTitle from './PopupMascotTitle.jsx'
 
 const ROW_COLUMNS = '56px minmax(0, 1fr) auto'
 
@@ -131,7 +132,7 @@ export default function UserRanking({ onBack, entries }) {
       <header style={styles.header}>
         <div>
           <div style={styles.eyebrow}>TOP {RANKING_LIMIT}</div>
-          <h1 style={styles.title}>{t('ranking.globalTitle')}</h1>
+          <h1 style={styles.title}><PopupMascotTitle popup="userRanking">{t('ranking.globalTitle')}</PopupMascotTitle></h1>
         </div>
         <div style={styles.playerStats}>
           <span style={styles.playerStatChip}>{t('ranking.myRuns')} <strong>{progressKnown ? totalRuns : unknownProgress}</strong>{progressKnown && t('ranking.myRunsUnit')}</span>

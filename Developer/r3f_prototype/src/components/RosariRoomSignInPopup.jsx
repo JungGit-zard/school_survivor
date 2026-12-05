@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useAuthStore } from '../store/useAuthStore.js'
 import { schoolButton, schoolPanel, uiBorders, uiPalette, uiType } from '../lib/uiStyle.js'
 import { useT } from '../lib/i18n.js'
+import PopupMascotTitle from './PopupMascotTitle.jsx'
 
 // 게스트가 로비의 「로자리의 방」을 누르면 뜨는 안내 팝업. 로그인은 기존 useAuthStore.signInWithGoogle
 // (타이틀 계정 패널과 같은 경로)만 부른다. ESC·뒤로가기·닫기 버튼·바깥 탭으로 닫힌다.
@@ -52,7 +53,7 @@ export default function RosariRoomSignInPopup({ onClose, manageHistory = true })
         style={styles.modal}
       >
         <div style={styles.header}>
-          <h2 id="rosari-gate-title" style={styles.title}>{t('rosariRoom.title')}</h2>
+          <h2 id="rosari-gate-title" style={styles.title}><PopupMascotTitle popup="roomSignIn">{t('rosariRoom.title')}</PopupMascotTitle></h2>
           <button type="button" aria-label={t('lobby.rosariRoomGate.close')} style={styles.closeButton} onClick={onClose}>×</button>
         </div>
         <p id="rosari-gate-body" style={styles.body}>{t('lobby.rosariRoomGate.body')}</p>

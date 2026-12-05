@@ -9,6 +9,7 @@ import { VISIBLE_STAGE_IDS } from '../lib/stageConfig.js'
 import { schoolPanel, uiBorders, uiPalette, uiShadows, uiType } from '../lib/uiStyle.js'
 import { useT } from '../lib/i18n.js'
 import MusicRoomBgm from './MusicRoomBgm.jsx'
+import PopupMascotTitle from './PopupMascotTitle.jsx'
 
 // 음악실을 열었을 때 실제로 들리고 있는 곡(로비 BGM).
 const AUDIBLE_WHEN_NOTHING_PICKED = 'lobby'
@@ -78,7 +79,7 @@ export default function MusicRoomModal({ onClose, stageIds = VISIBLE_STAGE_IDS }
         style={styles.modal}
       >
         <div style={styles.header}>
-          <h2 id="music-room-heading" style={styles.title}>{t('musicRoom.title')}</h2>
+          <h2 id="music-room-heading" style={styles.title}><PopupMascotTitle popup="musicRoom">{t('musicRoom.title')}</PopupMascotTitle></h2>
           <button type="button" aria-label={t('common.close')} data-testid="music-room-close" style={styles.closeButton} onClick={onClose}>×</button>
         </div>
         <p id="music-room-hint" style={styles.hint}>{t('musicRoom.hint')}</p>

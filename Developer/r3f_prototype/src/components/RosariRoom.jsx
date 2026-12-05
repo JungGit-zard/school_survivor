@@ -34,6 +34,7 @@ import { joystickDir } from '../lib/refs.js'
 import { emitUiSfx } from '../lib/uiSfx.js'
 import { isMobileJoystickEnvironment } from '../lib/mobileInput.js'
 import VirtualJoystick from './VirtualJoystick.jsx'
+import PopupMascotTitle from './PopupMascotTitle.jsx'
 
 // Touch phone/tablet: same detection as the gameplay joystick (ReadyGameApp), so the web page and the
 // Android app (same bundle, same UA rules) show the same hints. Touch players see no keyboard hints.
@@ -446,7 +447,7 @@ export default function RosariRoom({ onBack }) {
         {ribbonOpen && (
           <section role="dialog" aria-modal="false" aria-label={t('rosariRoom.ribbon.title')} data-room-ribbon-panel style={styles.ribbonPanel}>
             <div style={styles.ribbonHeader}>
-              <h2 style={styles.ribbonTitle}>{t('rosariRoom.ribbon.title')}</h2>
+              <h2 style={styles.ribbonTitle}><PopupMascotTitle popup="roomRibbon">{t('rosariRoom.ribbon.title')}</PopupMascotTitle></h2>
               <button type="button" data-ui-sfx="close" aria-label={t('rosariRoom.ribbon.closeAria')} style={styles.smallClose} onClick={() => setRibbonOpen(false)}>×</button>
             </div>
             <div role="group" aria-label={t('rosariRoom.ribbon.title')} style={styles.ribbonRow}>
@@ -500,7 +501,7 @@ export default function RosariRoom({ onBack }) {
             }}
           >
             <div style={styles.wardrobeHeader}>
-              <h2 style={styles.wardrobeTitle}>{t('outfit.wardrobe.title')}</h2>
+              <h2 style={styles.wardrobeTitle}><PopupMascotTitle popup="roomWardrobe">{t('outfit.wardrobe.title')}</PopupMascotTitle></h2>
               <div style={styles.wardrobeHeaderActions}>
                 {/* Portrait sheet: the 단추 balance rides in the header row instead of taking its own line. */}
                 {bottomSheet && <ButtonBalance inline />}
