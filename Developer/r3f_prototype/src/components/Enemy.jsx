@@ -202,6 +202,12 @@ function _applyRotation(groupRef, dx, dz, turnRate = 0.12) {
 
 export const ENEMY_SIZE_MULTIPLIER = 4 / 3
 const BASE_COL = [0.14, 0.26, 0.10]
+// 특수 적(보스 B01~B12 — 이 컴포넌트로 그리는 몸은 보스와 마틸다뿐, 마틸다는 센서라 마찰이 없다) 콜라이더 마찰(2026-12-06 balanceqa B12 측정).
+// 기본 0.5에서는 보스(로사리보다 약 15배 무거움)가 로사리를 이동 경계에 밀어붙이면 옆으로 빠지는 입력이 16%만 먹었다 → 0 + 'Min'이면 96%.
+// 'Min'은 상대 콜라이더(로사리 0.5·노점/셔터 1)와 섞을 때 0을 고르게 한다(기본 'Average'면 0.25로 섞여 91%). 되돌리기 = 이 두 값을 지운다.
+export const SPECIAL_ENEMY_COLLIDER_FRICTION = 0
+// Rapier CoefficientCombineRule.Min = 1(숫자로 둔다 — rapier를 가짜로 바꾸는 테스트들이 이 enum을 내보내지 않는다. 같은 값인지는 Enemy.bossFriction.test.js가 본다).
+export const SPECIAL_ENEMY_FRICTION_COMBINE_RULE = 1
 export const PLAYER_CONTACT_HALF_EXTENT = 0.136
 // 마틸다는 표면이 스치는 순간이 아니라 플레이어 반폭의 약 절반만큼 실제로 겹친 뒤 즉사한다.
 // "닿자마자" 판정처럼 보였던 가장자리 접촉 억제값이다.
@@ -2606,7 +2612,7 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
           linearDamping={8}
           colliders={false}
         >
-          <CuboidCollider args={colArgs} sensor={isMatilda} />
+          <CuboidCollider args={colArgs} sensor={isMatilda} friction={SPECIAL_ENEMY_COLLIDER_FRICTION} frictionCombineRule={SPECIAL_ENEMY_FRICTION_COMBINE_RULE} />
           <EnemyVisual groupRef={groupRef} type={type} animPhase={animPhase} hitFlash={hitFlash} hp={hp} maxHp={stats.hp} isMatilda={isMatilda} scale={stats.scale} isChefPhase2={isChefPhase2} attackStateRef={expansionAttackRef} />
         </RigidBody>
       )}
