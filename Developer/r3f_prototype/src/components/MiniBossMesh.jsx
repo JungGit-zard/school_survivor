@@ -193,14 +193,30 @@ export function MiniBossModel({ type, scene, animPhase = 'normal', hitFlash = fa
   const state = useRef({ armL: [...rest.armL], armR: [...rest.armR], torso: [...rest.torso] })
   const rootRef = useRef(null)
   const chant = useRef(null)
-  // B12는 공격 패턴 id로 예고 자세를 고른다(lib/miniBossRoster.js B12_PATTERN_POSES — 다른 보스는 두 번째 인자를 쓰지 않는다).
-  // posePatternId(2026-12-06): 스냅샷이 없는 자세(B12 '떨이 손님 호출' 예고 = b12_summon)를 Enemy.jsx가 공격 상태에 적어 둔다.
-  const pose = visual.poseFor(animPhase, attackStateRef?.current?.posePatternId ?? attackStateRef?.current?.snapshot?.patternId)
   const stunned = animPhase === 'stun'
+  // 확성기 자세(B12 summonCall)에서도 정지 포즈 소품(확성기)을 든다(2026-12-06 threemini — 예전엔 'stun'에서만 보여
+  // '떨이 손님 호출' 예고 1초 동안 빈손으로 입에 손만 대고 있었다). 다른 보스는 summonCall이 없어 예전과 같다.
+  const megaphonePose = MINI_BOSS_POSES[type]?.summonCall ?? null
+  const stunList = useRef(null)
 
   useEffect(() => { for (const p of assets?.built.stunProps ?? []) { const n = nodes.current[`stun:${p.name}`]; if (n) n.visible = stunned } }, [assets, stunned])
 
   useFrame(({ clock }, delta) => {
+    // B12는 공격 패턴 id로 예고 자세를 고른다(lib/miniBossRoster.js B12_PATTERN_POSES — 다른 보스는 두 번째 인자를 쓰지 않는다).
+    // posePatternId(2026-12-06): 스냅샷이 없는 자세(B12 '떨이 손님 호출' 예고 = b12_summon)를 Enemy.jsx가 공격 상태에 적어 둔다.
+    // 매 프레임 다시 고른다: animPhase가 'warn' 그대로인 채 공격 예고 → 호출 예고로 넘어가도(다시 그리기 없음) 자세가 따라간다.
+    const pose = visual.poseFor(animPhase, attackStateRef?.current?.posePatternId ?? attackStateRef?.current?.snapshot?.patternId)
+    const holdProps = stunned || (megaphonePose !== null && pose === megaphonePose)
+    const stunProps = assets?.built.stunProps
+    if (stunProps?.length) {
+      if (!stunList.current || stunList.current.assets !== assets) {
+        const list = []
+        for (let i = 0; i < stunProps.length; i += 1) { const n = nodes.current[`stun:${stunProps[i].name}`]; if (n) list.push(n) }
+        stunList.current = list.length === stunProps.length ? { assets, list } : null
+      }
+      const list = stunList.current?.list
+      if (list) for (let i = 0; i < list.length; i += 1) if (list[i].visible !== holdProps) list[i].visible = holdProps
+    }
     if (staticPose) return
     const pt = nodes.current
     if (!pt.legL || !pt.legR || !pt.torso) return

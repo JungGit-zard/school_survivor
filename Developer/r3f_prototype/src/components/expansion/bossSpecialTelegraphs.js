@@ -322,8 +322,38 @@ function updateWaveRings(root, d) {
 
 // ── B12 주판알 튕기기(Stage 8, 2026-12-06) ───────────────────────────────────────────────────────
 // 바닥: 직선마다 빨간 띠(판정 조각 sourceIndex = 직선 번호 그대로). 예고 동안 진해지고, 그 직선의 마지막 알이 지나가면 사라진다.
-// 알: 짙은 밤색 납작 원기둥(주판알, 반지름 = 판정 반지름) — 날아가는 자리 = 판정 수식(bossSpecials.abacusBeadAlong) 그대로. 외곽선 없음.
-const BEAD_COLOR = '#5a2f17'
+// 알: 밤색 주판알(위아래 원뿔 두 개를 맞붙인 모양 + 가운데 구멍, 반지름 = 판정 반지름) — 날아가는 자리 = 판정 수식(bossSpecials.abacusBeadAlong) 그대로. 외곽선 없음.
+// 2026-12-06 그림 손질(threemini, 실제 판 폰 세로 화면): 예전 '세워 굴리는 납작 원기둥'은 위 카메라에서 0.3u 갈색 네모 조각으로 보였고
+//   빨간 띠·벽돌 바닥·보스 모자(같은 고동색)에 묻혔다. → 축을 세운 주판알(위 카메라에서 동그라미 + 구멍)로 바꾸고, 몸은 짙은 밤색 그대로
+//   가장 넓은 둘레에만 가는 크림색 띠(빛 받는 모서리)를 둬 빨간 띠 위에서도 테두리가 읽히게 했다. 바닥에 그림자 원(인스턴스 1개 = 드로콜 +1)을 깔아
+//   허리 높이(0.35u)에 떠 있는 알의 실제 바닥 자리를 보여 준다. 크기·높이·속도·자리는 그대로.
+const BEAD_TIP = new THREE.Color('#3f1d0c')     // 구멍 둘레(가장 짙은 밤색)
+const BEAD_BODY = new THREE.Color('#6e3618')    // 위 원뿔 몸(짙은 밤색 — 예전 알 색 계열)
+const BEAD_BOTTOM = new THREE.Color('#2a1207')  // 아래 원뿔(그늘)
+const BEAD_RIM = new THREE.Color('#f0c890')     // 가장 넓은 둘레의 가는 띠(빛 받는 모서리)
+const BEAD_SHADOW_OPACITY = 0.42
+const _beadMatrix = new THREE.Matrix4()
+const _beadHidden = new THREE.Matrix4().makeScale(0, 0, 0)
+function buildBeadGeometry(r) {
+  // 주판알: 구멍 반지름 0.27r, 위아래 높이 ±0.5r. 둘레에서 위아래 원뿔이 만난다. 위 원뿔 25% 지점에 고리 하나를 더 둬
+  // 밝은 색이 바깥 띠(약 18%)에만 머물게 한다(세그먼트 12 → 삼각형 72개).
+  const h = r * 0.5
+  const ring = new THREE.Vector2(r - 0.25 * (r - r * 0.27), 0.25 * h)
+  const geometry = new THREE.LatheGeometry([new THREE.Vector2(r * 0.27, -h), new THREE.Vector2(r, 0), ring, new THREE.Vector2(r * 0.27, h)], 12)
+  const pos = geometry.getAttribute('position')
+  const colors = new Float32Array(pos.count * 3)
+  const c = new THREE.Color()
+  for (let i = 0; i < pos.count; i += 1) {
+    const y = pos.getY(i)
+    if (y > h * 0.5) c.copy(BEAD_TIP)
+    else if (y > 1e-6) c.copy(BEAD_BODY)
+    else if (y < -1e-6) c.copy(BEAD_BOTTOM)
+    else c.copy(BEAD_RIM)
+    colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b
+  }
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+  return geometry
+}
 function buildAbacusVolley(root, d, [ox, oz]) {
   const rays = d.rayAnglesRad.map((_, k) => {
     const fill = fillMaterial(TELEGRAPH_PALETTE.danger, BOSS_SPECIAL_VISUAL.windupOpacity)
@@ -335,24 +365,32 @@ function buildAbacusVolley(root, d, [ox, oz]) {
     for (const h of d.hits) if (h.index === k) endMs = Math.max(endMs, h.strikeAtMs + h.activeMs)
     return { area, fill, endMs }
   })
-  const beadGeo = new THREE.CylinderGeometry(d.beadRadiusUnits, d.beadRadiusUnits, d.beadRadiusUnits * 0.9, 12)
-  const beadMat = new THREE.MeshBasicMaterial({ color: BEAD_COLOR, toneMapped: false })
+  const beadGeo = buildBeadGeometry(d.beadRadiusUnits)
+  const beadMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })
   const beads = d.hits.map((h, i) => {
     const mesh = new THREE.Mesh(beadGeo, beadMat)
-    mesh.rotation.z = Math.PI / 2
-    mesh.rotation.y = d.rayAnglesRad[h.index]
     mesh.visible = false
     mesh.renderOrder = 6
     mesh.name = `b12-abacus-bead-${i}`
     root.add(mesh)
     return mesh
   })
-  root.userData.parts = { rays, beads }
+  // 알 그림자: 바닥(빨간 띠 바로 위)에 알 수만큼 인스턴스 하나. 날지 않는 알은 크기 0.
+  const shadowGeo = new THREE.CircleGeometry(d.beadRadiusUnits * 1.05, 12)
+  shadowGeo.rotateX(-Math.PI / 2)
+  const shadowMat = new THREE.MeshBasicMaterial({ color: '#1a0c05', transparent: true, opacity: BEAD_SHADOW_OPACITY, depthWrite: false, toneMapped: false })
+  const shadows = new THREE.InstancedMesh(shadowGeo, shadowMat, Math.max(1, d.hits.length))
+  shadows.name = 'b12-abacus-shadows'
+  shadows.renderOrder = 5
+  shadows.frustumCulled = false
+  for (let i = 0; i < shadows.count; i += 1) shadows.setMatrixAt(i, _beadHidden)
+  root.add(shadows)
+  root.userData.parts = { rays, beads, shadows }
 }
 function updateAbacusVolley(root, d) {
   const t = d.elapsedMs
   const V = BOSS_SPECIAL_VISUAL
-  const { rays, beads } = root.userData.parts
+  const { rays, beads, shadows } = root.userData.parts
   const progress = clamp01(t / d.windupMs)
   rays.forEach((ray) => {
     const struck = t >= d.windupMs
@@ -368,32 +406,48 @@ function updateAbacusVolley(root, d) {
     const end = d.rayLengthsUnits?.[h.index] ?? d.rangeUnits
     const live = t >= h.strikeAtMs && t < h.strikeAtMs + h.activeMs && along < end - 1e-3
     mesh.visible = live
-    if (!live) return
+    if (!live) { shadows?.setMatrixAt(i, _beadHidden); return }
     const angle = d.rayAnglesRad[h.index]
     // root 원점 = 보스 원점(originXZ). 알 높이 0.35u(허리춤에서 튕겨 나간다).
-    mesh.position.set(Math.sin(angle) * along, 0.35, Math.cos(angle) * along)
+    const x = Math.sin(angle) * along
+    const z = Math.cos(angle) * along
+    mesh.position.set(x, 0.35, z)
+    // 튕겨진 알이 날면서 팽이처럼 기울어 흔들린다(그림만).
+    mesh.rotation.set(0.35 * Math.sin(along * 9), 0, 0.35 * Math.cos(along * 9))
+    shadows?.setMatrixAt(i, _beadMatrix.makeTranslation(x, 0.012, z))
   })
+  if (shadows) shadows.instanceMatrix.needsUpdate = true
 }
 
 // ── B12 셔터 내리기(Stage 8, 2026-12-06) — 예고만 ─────────────────────────────────────────────────
-// 노랑/검정 빗금 줄(공통 규칙: 노랑/검정 = 길 막힘, 피해 없음). 조각 = 실제로 내려올 벽 조각 그대로. 내려친 뒤의 셔터 벽(3D)·콜라이더는
+// 노랑/검정 줄(공통 규칙: 노랑/검정 = 길 막힘, 피해 없음). 조각 = 실제로 내려올 벽 조각 그대로. 내려친 뒤의 셔터 벽(3D)·콜라이더는
 // components/MarketShutterWall.jsx가 그린다 — 여기서는 내려치는 순간까지만 보이고 짧게 사라진다.
-function getShutterHatchTexture() {
-  return glyphTexture('shutter-hatch', (g) => {
+// 2026-12-06 그림 손질(threemini, 폰 세로 실제 판): 열린 보도 틈(x ±4.96~±7.36)은 폰 세로 화면(로사리 둘레 ±3u) 밖이라 예고 줄이
+//   화면 끝에서 끝까지 막힌 것처럼만 보였다. → 빗금 대신 '열린 쪽을 가리키는 꺾쇠(>>>)' 무늬로 바꿔 어느 쪽으로 돌아가야 하는지 읽히게 했다.
+//   벽 조각은 모두 틈의 반대편에 있으므로(lib/marketShutter.js planMarketShutter) 꺾쇠 방향 = gapSide. 같은 무늬를 셔터 벽 바닥 턱도 쓴다.
+export const SHUTTER_CHEVRON_TILE_UNITS = 0.8
+// 꺾쇠 한 칸(128×128) — u(+x)쪽을 가리킨다. 반대쪽은 반복 수를 음수로 줘 뒤집는다(shutterChevronRepeatX).
+export function getShutterChevronTexture() {
+  return glyphTexture('shutter-chevron', (g) => {
     g.fillStyle = '#FFC61A'; g.fillRect(0, 0, 128, 128)
-    g.strokeStyle = '#14120F'; g.lineWidth = 22
-    for (let i = -128; i < 256; i += 64) { g.beginPath(); g.moveTo(i, 128); g.lineTo(i + 128, 0); g.stroke() }
+    g.strokeStyle = '#14120F'; g.lineWidth = 24; g.lineJoin = 'miter'; g.lineCap = 'butt'
+    g.beginPath(); g.moveTo(30, -6); g.lineTo(94, 64); g.lineTo(30, 134); g.stroke()
   })
 }
+export function shutterChevronRepeatX(length, gapSide) {
+  const n = Math.max(1, Math.round(length / SHUTTER_CHEVRON_TILE_UNITS))
+  return gapSide < 0 ? -n : n
+}
 function buildShutterWall(root, d) {
-  const tex = getShutterHatchTexture()
+  const tex = getShutterChevronTexture()
   const pieces = []
   const z = d.shutterZ - d.originXZ[1]
   const depth = d.shutterThicknessUnits
+  const gapSide = d.shutterPlan?.gapSide ?? 1
   for (const [x0, x1] of d.shutterPiecesUnits) {
     const length = x1 - x0
     let map = null
-    if (tex) { map = tex.clone(); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(Math.max(1, length / 0.8), 1); map.needsUpdate = true }
+    if (tex) { map = tex.clone(); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(shutterChevronRepeatX(length, gapSide), 1); map.needsUpdate = true }
     const mat = new THREE.MeshBasicMaterial({ map, color: map ? 0xffffff : TELEGRAPH_PALETTE.caution, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide })
     // 예고 띠는 벽 두께보다 넓게(0.8u) — 멀리서도 읽히게. 판정(피해 0)과 무관한 안내 그림이다.
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(length, Math.max(depth, 0.8)), mat)
@@ -443,6 +497,7 @@ export function disposeBossSpecialVisual(root) {
   const mats = new Set()
   root.traverse((n) => {
     if (n.isMesh) { n.geometry.dispose(); mats.add(n.material) }
+    if (n.isInstancedMesh) n.dispose()   // B12 알 그림자 인스턴스 버퍼
   })
   for (const m of mats) m?.dispose?.()
   root.userData.noteMat?.dispose()
