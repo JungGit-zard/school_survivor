@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { createPlayerArmActionState, clearPlayerArmAction } from './playerArmAction.js'
 import { createEnemyEntityPool } from './enemyEntityPool.js'
-import { createEnemySimulationRuntime } from './enemySimulation.js'
+import { createEnemySimulationRuntime, enemyCollisionRadius, ignoresObstacles } from './enemySimulation.js'
+import { bindMarketShutterZombiePool } from './marketShutter.js'
 import { createEnemyProjectilePool } from './enemyProjectilePool.js'
 import { createPlayerImpulseState, createPlayerSlowState, createProjectileZombieShotPool } from './projectileZombieShotPool.js'
 import { resetProjectileZombieBehaviorState } from './projectileZombieBehavior.js'
@@ -44,6 +45,8 @@ export const playerArmActionState = createPlayerArmActionState()
 export const enemyBodies = new Map()
 // 일반 적은 React/Rapier body 대신 이 단일 런타임 정본을 사용한다.
 export const enemyPool = createEnemyEntityPool()
+// Stage 8 B12 셔터 벽이 내려올 때 벽 띠에 걸친 풀 좀비를 꺼낼 풀(lib/marketShutter.js ejectZombiesFromMarketShutter).
+bindMarketShutterZombiePool(enemyPool, enemyCollisionRadius, ignoresObstacles)
 export const enemySimulationRuntime = createEnemySimulationRuntime()
 export const enemyProjectilePool = createEnemyProjectilePool()
 // 투사체 좀비 15종(E46~E60)의 탄·바닥 표식. E04 풀과 분리한다(lib/projectileZombieShotPool.js 머리 주석).

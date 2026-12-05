@@ -123,12 +123,12 @@ describe('stage8 시장 좀비 번호·HP (A1 바탕)', () => {
 })
 
 describe('stage8 웨이브 — 밥줄 E113 70%, HP 사다리 한 칸 (A1~A3)', () => {
-  it('A1: 일반 적 303마리(밥줄 218)·HP 16,702(2026-12-06 초반 몸 수 조정 — 전 315·228·17,138), 보스 B12 150초 1행, 치프 E119 72초 1행, 보너스 E08 90·180초', () => {
+  it('A1: 일반 적 294마리(밥줄 212)·HP 16,948(2026-12-06 보스전 원거리 조정 — 전 303·218·16,702, 그 전 초반 몸 수 조정 315·228·17,138), 보스 B12 150초 1행, 치프 E119 72초 1행, 보너스 E08 90·180초', () => {
     const normal = normalEvents()
-    expect(sum(normal, (e) => e.count)).toBe(303)
-    expect(sum(normal.filter((e) => e.type === 'E113'), (e) => e.count)).toBe(218)
+    expect(sum(normal, (e) => e.count)).toBe(294)
+    expect(sum(normal.filter((e) => e.type === 'E113'), (e) => e.count)).toBe(212)
     for (const e of normal) expect(S8_HP[e.type], e.type).toBeGreaterThan(0)
-    expect(sum(normal, (e) => e.count * S8_HP[e.type])).toBe(16702)
+    expect(sum(normal, (e) => e.count * S8_HP[e.type])).toBe(16948)
     expect(S8.events.filter((e) => isBossRow(e.type))).toEqual([{ sec: 150, type: 'B12', count: 1 }])
     expect(S8.events.filter((e) => e.type === 'E119')).toEqual([{ sec: 72, type: 'E119', count: 1 }])
     expect(S8.bonusEvents.map((e) => [e.sec, e.type])).toEqual([[90, 'E08'], [180, 'E08']])
@@ -159,7 +159,7 @@ describe('stage8 웨이브 — 밥줄 E113 70%, HP 사다리 한 칸 (A1~A3)', (
       expect(specials.length, `W${w + 1}`).toBeGreaterThanOrEqual(2)
     }
     const hp = windows.map((evts) => sum(evts, (e) => e.count * S8_HP[e.type]))
-    expect(hp).toEqual([937, 1410, 1952, 2393, 2935, 1913, 3445, 1717])
+    expect(hp).toEqual([937, 1410, 1923, 2560, 2767, 2106, 3528, 1717])
     expect(hp[2] < hp[3] && hp[3] < hp[4]).toBe(true)
     expect(hp[5]).toBeGreaterThan(hp[0])
   })
@@ -211,12 +211,16 @@ describe('stage8 웨이브 — 밥줄 E113 70%, HP 사다리 한 칸 (A1~A3)', (
     const sale = S8.events.filter((e) => e.formation === 'sale_crowd')
     expect(sale.map((e) => [e.sec, e.saleTarget, e.count])).toEqual([
       [25, 'redPocha', 6], [55, 'honeyHotteok', 6], [85, 'pharmacy', 6], [115, 'kingBungeoppang', 6],
-      [145, 'warmHands', 6], [175, 'stationery', 6], [205, 'nearest', 6], [235, 'nearest', 6],
+      [175, 'stationery', 6], [205, 'nearest', 6], [235, 'nearest', 6],
     ])
     expect(sale.every((e) => e.type === 'E113')).toBe(true)
-    // 세일 순서표와 세일 손님 줄이 같은 가게를 가리킨다.
-    expect(sale.slice(0, 6).map((e) => e.saleTarget)).toEqual(S8.flashSale.order)
-    expect(sale.slice(0, 6).map((e) => e.sec)).toEqual(S8.flashSale.times)
+    // 세일 순서표와 세일 손님 줄이 같은 가게를 가리킨다. 2026-12-06 145초 세일(warmHands) 삭제 → 세일 5번, order 6번째 warmHands는 건너뛸 때만 쓰는 자리.
+    expect(S8.flashSale.times).toEqual([25, 55, 85, 115, 175])
+    expect(S8.flashSale.order).toEqual(['redPocha', 'honeyHotteok', 'pharmacy', 'kingBungeoppang', 'stationery', 'warmHands'])
+    expect(sale.slice(0, 5).map((e) => e.saleTarget)).toEqual(S8.flashSale.order.slice(0, 5))
+    expect(sale.slice(0, 5).map((e) => e.sec)).toEqual(S8.flashSale.times)
+    // 보스(150초) 앞뒤 20초 안에 세일 손님 줄이 없다 — 보스전 첫 10초 노점 격노의 원인이었다(balanceqa B12 측정).
+    expect(sale.filter((e) => e.sec >= 130 && e.sec < 170)).toEqual([])
     expect(S8.events.filter((e) => e.formation === 'shop_doors').every((e) => e.type === 'E116')).toBe(true)
   })
 })

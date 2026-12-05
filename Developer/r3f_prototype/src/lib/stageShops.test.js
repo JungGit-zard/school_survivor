@@ -63,15 +63,16 @@ describe('stageShops — 판매처·품목 데이터', () => {
 })
 
 describe('stageShops — 반짝 세일·205초 셔터', () => {
-  it('25·55·85·115·145·175초, 순서표대로, 창 15초, 예고 2초', () => {
-    const order = ['redPocha', 'honeyHotteok', 'pharmacy', 'kingBungeoppang', 'warmHands', 'stationery']
-    ;[25, 55, 85, 115, 145, 175].forEach((t, i) => {
+  it('25·55·85·115·175초(2026-12-06 145초 세일 삭제), 순서표대로, 창 15초, 예고 2초', () => {
+    const order = ['redPocha', 'honeyHotteok', 'pharmacy', 'kingBungeoppang', 'stationery']
+    ;[25, 55, 85, 115, 175].forEach((t, i) => {
       expect(getFlashSaleAt(STAGE, t)).toMatchObject({ shopId: order[i], phase: 'active', startSec: t, endSec: t + 15, secondsLeft: 15 })
       expect(getFlashSaleAt(STAGE, t - 1)).toMatchObject({ shopId: order[i], phase: 'warning', secondsLeft: 1 })
       expect(getFlashSaleAt(STAGE, t + 14.9)?.phase).toBe('active')
       expect(getFlashSaleAt(STAGE, t + 15)).toBeNull()
     })
     expect(getFlashSaleAt(STAGE, 10)).toBeNull()
+    expect(getFlashSaleAt(STAGE, 145)).toBeNull()
     expect(getFlashSaleAt('stage7', 25)).toBeNull()
   })
 

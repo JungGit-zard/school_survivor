@@ -49,9 +49,10 @@ describe('sale_crowd — 판매처 목록·목표점', () => {
 describe('sale_crowd — 어느 판매처로 가나', () => {
   it('이름이 있으면 그 판매처, 못 쓰면 세일 순서표의 다음 판매처(부서진 판매처 건너뛰기), 전부 못 쓰면 null', () => {
     expect(resolveSaleCrowdShopId('stage8', 'redPocha', { x: 0, z: 0 })).toBe('redPocha')
-    // 순서표: redPocha → honeyHotteok → pharmacy → kingBungeoppang → warmHands → stationery
+    // 순서표: redPocha → honeyHotteok → pharmacy → kingBungeoppang → stationery → warmHands(2026-12-06 145초 세일 삭제 뒤 순서)
     expect(resolveSaleCrowdShopId('stage8', 'redPocha', { x: 0, z: 0 }, (id) => id !== 'redPocha')).toBe('honeyHotteok')
-    expect(resolveSaleCrowdShopId('stage8', 'stationery', { x: 0, z: 0 }, (id) => id !== 'stationery')).toBe('redPocha')
+    expect(resolveSaleCrowdShopId('stage8', 'stationery', { x: 0, z: 0 }, (id) => id !== 'stationery')).toBe('warmHands')
+    expect(resolveSaleCrowdShopId('stage8', 'warmHands', { x: 0, z: 0 }, (id) => id !== 'warmHands')).toBe('redPocha')
     expect(resolveSaleCrowdShopId('stage8', 'redPocha', { x: 0, z: 0 }, () => false)).toBeNull()
   })
 

@@ -899,9 +899,14 @@ const DATA = {
           "label": "상점가 탈출 보너스"
         }
       ],
-      // 30초 웨이브 W1~W8(기획 §9-3 초 단위 표). 일반 적 303마리(밥줄 E113 218 = 71.9%)·HP 16,702(보스 B12·치프 E119 제외).
-      // 창별 밥줄 몫 W1~W8 = 70.8 · 68.0 · 71.1 · 74.5 · 73.3 · 71.1 · 72.3 · 71.8%. 창 HP [937, 1410, 1952, 2393, 2935, 1913, 3445, 1717].
-      // 사다리 목표 3,710 × 1.3^7 = 23,280: 일반 16,702 + 보스 B12 5,832 + 소환 E113 6 × 28 × 3~4회 → 23,038(−1.04%) · 23,206(−0.32%).
+      // 30초 웨이브 W1~W8(기획 §9-3 초 단위 표). 일반 적 294마리(밥줄 E113 212 = 72.1%)·HP 16,948(보스 B12·치프 E119 제외).
+      // 창별 밥줄 몫 W1~W8 = 70.8 · 68.0 · 73.0 · 74.5 · 69.2 · 73.0 · 73.9 · 71.8%. 창 HP [937, 1410, 1923, 2560, 2767, 2106, 3528, 1717].
+      // 사다리 목표 3,710 × 1.3^7 = 23,280: 일반 16,948 + 보스 B12 5,832 + 소환 E113 6 × 28 × 3~4회 → 23,284(+0.02%) · 23,452(+0.74%).
+      // 2026-12-06 보스전 원거리 압박 조정(balanceqa B12 측정: 강한 봇 보스전 사망 80.8%, 원인 58%가 원거리 E79·E81·E115·E04 —
+      //   0~150초에 나온 원거리 좀비가 거리를 두고 보스전까지 살아남아 겹친다): 원거리 몸 60~210초 18 → 12.
+      //   82초 E81 2 → 1, 112초 E115 2 → 1, 158·172초 E79 2 → 1, 198초 E115 3 → 2, 208초 E115 2 → 1.
+      //   빠진 HP는 원거리가 아닌 특수로 채운다: 118초 E05 1 → 2, 168초 E56 2 → 3, 206초 E05 1 → 2. 145초 반짝 세일 줄(E113 6) 삭제(아래 flashSale).
+      //   전: 303마리·밥줄 218(71.9%)·HP 16,702·창 HP [937, 1410, 1952, 2393, 2935, 1913, 3445, 1717].
       // 2026-12-06 초반 몸 수 조정(기획 §14-6, balanceqa 2차 필수 수정 ②): 5초 개장 행렬 10 → 6, 22초 E113 3 → 2, 26초 E114 2 → 1,
       //   32초 E113 6 → 4, 42초 5 → 4, 48초 E115 2 → 1, 50초 E113 5 → 3. 회피 봇 약한 봇 생존 중앙 56.7 → 66.9초(104판).
       // 'sale_crowd' = 반짝 세일 「떨이 손님」(layout.marketStalls/marketShops의 saleCrowdDoorsUnits에서 나와 saleTarget 가게로 감, 단계 B).
@@ -937,7 +942,7 @@ const DATA = {
         { "sec": 76, "type": "E117", "count": 2 },
         { "sec": 78, "type": "E113", "count": 5 },
         { "sec": 80, "type": "E114", "count": 2 },
-        { "sec": 82, "type": "E81", "count": 2 },
+        { "sec": 82, "type": "E81", "count": 1 },
         { "sec": 85, "type": "E113", "count": 6, "formation": "sale_crowd", "saleTarget": "pharmacy" },
         { "sec": 86, "type": "E117", "count": 1 },
         { "sec": 88, "type": "E113", "count": 2 },
@@ -948,9 +953,9 @@ const DATA = {
         { "sec": 104, "type": "E05", "count": 2 },
         { "sec": 108, "type": "E116", "count": 2 },
         { "sec": 110, "type": "E113", "count": 8 },
-        { "sec": 112, "type": "E115", "count": 2 },
+        { "sec": 112, "type": "E115", "count": 1 },
         { "sec": 115, "type": "E113", "count": 6, "formation": "sale_crowd", "saleTarget": "kingBungeoppang" },
-        { "sec": 118, "type": "E05", "count": 1 },
+        { "sec": 118, "type": "E05", "count": 2 },
         { "sec": 118, "type": "E113", "count": 5 },
         { "sec": 122, "type": "E113", "count": 8 },
         { "sec": 124, "type": "E118", "count": 2 },
@@ -960,17 +965,16 @@ const DATA = {
         { "sec": 138, "type": "E113", "count": 6 },
         { "sec": 140, "type": "E118", "count": 1 },
         { "sec": 144, "type": "E06", "count": 1 },
-        { "sec": 145, "type": "E113", "count": 6, "formation": "sale_crowd", "saleTarget": "warmHands" },
         { "sec": 146, "type": "E114", "count": 2 },
         { "sec": 148, "type": "E113", "count": 5 },
         { "sec": 150, "type": "B12", "count": 1 },
         { "sec": 150, "type": "E113", "count": 6 },
         { "sec": 154, "type": "E56", "count": 1 },
-        { "sec": 158, "type": "E79", "count": 2 },
+        { "sec": 158, "type": "E79", "count": 1 },
         { "sec": 162, "type": "E113", "count": 7 },
         { "sec": 166, "type": "E114", "count": 2 },
-        { "sec": 168, "type": "E56", "count": 2 },
-        { "sec": 172, "type": "E79", "count": 2 },
+        { "sec": 168, "type": "E56", "count": 3 },
+        { "sec": 172, "type": "E79", "count": 1 },
         { "sec": 175, "type": "E113", "count": 6, "formation": "sale_crowd", "saleTarget": "stationery" },
         { "sec": 176, "type": "E114", "count": 2 },
         { "sec": 178, "type": "E113", "count": 8 },
@@ -980,12 +984,12 @@ const DATA = {
         { "sec": 188, "type": "E113", "count": 6 },
         { "sec": 192, "type": "E113", "count": 10, "formation": "assembly_row", "side": "gate" },
         { "sec": 196, "type": "E05", "count": 2 },
-        { "sec": 198, "type": "E115", "count": 3 },
+        { "sec": 198, "type": "E115", "count": 2 },
         { "sec": 202, "type": "E113", "count": 4 },
         { "sec": 204, "type": "E117", "count": 1 },
         { "sec": 205, "type": "E113", "count": 6, "formation": "sale_crowd", "saleTarget": "nearest" },
-        { "sec": 206, "type": "E05", "count": 1 },
-        { "sec": 208, "type": "E115", "count": 2 },
+        { "sec": 206, "type": "E05", "count": 2 },
+        { "sec": 208, "type": "E115", "count": 1 },
         { "sec": 212, "type": "E116", "count": 3, "formation": "shop_doors" },
         { "sec": 216, "type": "E113", "count": 12, "formation": "assembly_row", "side": "auto" },
         { "sec": 220, "type": "E04", "count": 2 },
@@ -1039,11 +1043,13 @@ const DATA = {
         "offscreenMarginBlocks": 0.25
       },
       // 반짝 세일(규칙 R08, 기획 §6-1) — 단계 B가 읽는 데이터. 205초 셔터(마틸다 예고와 같은 순간) 뒤로는 상점이 닫히고 주인 있는 노점이 부서지지 않는다.
+      // 2026-12-06 145초 세일(따순손 warmHands) 삭제 — 145초 손님이 보스 등장(150초) 직후 노점을 부숴 보스전 첫 10초에 격노가 몰렸다(balanceqa B12 측정).
+      //   세일 5번(25·55·85·115·175초). order의 앞 5개가 times와 짝, 6번째 warmHands는 앞 판매처가 부서졌을 때 넘어갈 자리로만 남는다.
       "flashSale": {
         "id": "R08",
         "nameKo": "반짝 세일",
-        "times": [25, 55, 85, 115, 145, 175],
-        "order": ["redPocha", "honeyHotteok", "pharmacy", "kingBungeoppang", "warmHands", "stationery"],
+        "times": [25, 55, 85, 115, 175],
+        "order": ["redPocha", "honeyHotteok", "pharmacy", "kingBungeoppang", "stationery", "warmHands"],
         "warningMs": 2000,
         "windowMs": 15000,
         "priceMultiplier": 0.5,

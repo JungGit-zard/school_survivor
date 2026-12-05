@@ -145,13 +145,57 @@ let hazardCache = null
 
 export function isMarketShutterUp() { return marketShutterLive.up }
 
+// ── 벽이 좀비 위에 내려올 때(2026-12-06 balanceqa B12 측정 「셔터 벽 끼임」 불합격 수정) ──────────────────────────────
+// 내려친 순간 몸(충돌 반지름)이 벽 조각 띠에 걸친 풀 좀비를 그 자리에서 벽 밖으로 꺼낸다 — 벽 안에 박힌 좀비 0.
+// 구멍을 뚫지 않는다: 좀비 자리마다 ±0.6u 구멍을 내면 1.2u 틈(로사리 몸 지름 0.384u보다 넓다)이 생겨 로사리 지름길이 된다.
+// 꺼내는 쪽 = 로사리 쪽(벽 뒤에 갇혀 6초 동안 벽을 미는 좀비가 생기지 않게). 로사리가 줄 위에 서 있으면(구멍 경우) 가까운 쪽.
+// 꺼낸 거리는 벽 두께 + 몸 지름 이하(0.4 + 2 × 0.37 ≈ 1.1u, 0.28블록). 노점과 겹치면 다음 프레임 enemySimulation 위치 정리가 민다.
+export const MARKET_SHUTTER_EJECT_MARGIN = 0.02   // 벽 면에서 이만큼 더 띄운다(0.005블록)
+let ejectPool = null
+let ejectRadiusOf = null
+let ejectSkipType = null
+/** refs.js가 풀 하나를 묶는다(radiusOf(typeCode) = enemyCollisionRadius, skipType(typeCode) = 장애물을 무시하는 종). */
+export function bindMarketShutterZombiePool(pool, radiusOf, skipType) {
+  ejectPool = pool ?? null
+  ejectRadiusOf = typeof radiusOf === 'function' ? radiusOf : null
+  ejectSkipType = typeof skipType === 'function' ? skipType : null
+}
+/**
+ * 벽 조각(z, thickness, pieces)에 몸이 걸친 풀 좀비를 벽 밖으로 꺼낸다. side = +1/−1(꺼낼 쪽), 0 = 좀비마다 가까운 쪽.
+ * 돌려주는 값: 꺼낸 좀비 수.
+ */
+export function ejectZombiesFromMarketShutter(pool, { z, thickness, pieces }, side = 0, radiusOf = ejectRadiusOf, skipType = ejectSkipType) {
+  if (!pool?.active || !pieces?.length || !Number.isFinite(z)) return 0
+  const half = thickness / 2
+  let moved = 0
+  for (let i = 0; i <= pool.highestActive; i += 1) {
+    if (pool.active[i] !== 1) continue
+    const type = pool.type[i]
+    if (skipType?.(type)) continue
+    const r = radiusOf ? (radiusOf(type) || 0) : 0
+    const x = pool.posX[i]
+    const dz = pool.posZ[i] - z
+    if (Math.abs(dz) > half + r) continue
+    if (!pieces.some(([a, b]) => x >= a - r && x <= b + r)) continue
+    const s = side || (dz >= 0 ? 1 : -1)
+    const nz = z + s * (half + r + MARKET_SHUTTER_EJECT_MARGIN)
+    pool.posZ[i] = nz
+    if (pool.lastSafeZ) { pool.lastSafeX[i] = x; pool.lastSafeZ[i] = nz }
+    if (pool.stuckMs) pool.stuckMs[i] = 0
+    moved += 1
+  }
+  if (moved > 0) pool.markSpatialChanged?.()
+  return moved
+}
+
 /** 내려친 순간 벽을 세운다. 로사리가 그 줄 위에 서 있으면(예고 중 걸어 들어옴) 그 자리 ±0.6u만 비운다(갇히거나 끼지 않게). */
 export function raiseMarketShutter(plan, { gameKey = 0, ownerKey = null, playerX = NaN, playerZ = NaN } = {}) {
   if (!plan?.pieces?.length) return false
   const L = marketShutterLive
   const half = plan.thicknessUnits / 2
   let pieces = plan.pieces
-  if (Number.isFinite(playerX + playerZ) && Math.abs(playerZ - plan.z) < half + MARKET_SHUTTER_BODY_RADIUS + 0.05) {
+  const playerOnLine = Number.isFinite(playerX + playerZ) && Math.abs(playerZ - plan.z) < half + MARKET_SHUTTER_BODY_RADIUS + 0.05
+  if (playerOnLine) {
     const cut = [[playerX - MARKET_SHUTTER_PLAYER_HOLE_HALF, playerX + MARKET_SHUTTER_PLAYER_HOLE_HALF]]
     pieces = pieces.flatMap(([a, b]) => subtractIntervals(a, b, cut)).filter(([a, b]) => b - a >= MARKET_SHUTTER_MIN_PIECE)
   }
@@ -166,6 +210,10 @@ export function raiseMarketShutter(plan, { gameKey = 0, ownerKey = null, playerX
   L.durationMs = plan.durationMs
   L.remainingMs = plan.durationMs
   L.version += 1
+  if (ejectPool) {
+    const side = playerOnLine || !Number.isFinite(playerZ) || playerZ === plan.z ? 0 : Math.sign(playerZ - plan.z)
+    ejectZombiesFromMarketShutter(ejectPool, { z: L.z, thickness: L.thickness, pieces: L.pieces }, side)
+  }
   return true
 }
 export function stepMarketShutter(deltaMs) {
