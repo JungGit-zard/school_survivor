@@ -13,6 +13,7 @@ import Enemies from './Enemies.jsx'
 import SlteraEvent from './SlteraEvent.jsx'
 import VillageBus from './VillageBus.jsx'
 import VillageBungeoppangStall, { hasBungeoppangStall } from './VillageBungeoppangStall.jsx'
+import MarketBreakableStalls, { hasMarketBreakableStalls } from './MarketBreakableStalls.jsx'
 import { isVillageBusStage } from '../lib/villageBus.js'
 import { isSlteraStage } from '../lib/slteraEvent.js'
 import LunchItems from './LunchItems.jsx'
@@ -115,6 +116,8 @@ export default function Game() {
         checkSurvivalMilestone(elapsedMs)
         // getState()로 최신 값 읽기 — React 클로저 stale 방지
         const gs = useGameStore.getState()
+        // 스8 상점 재생 버프(어묵 국물·보라 물약). 버프가 없으면 바로 돌아간다.
+        gs.tickPlayerBuffs?.(fixedDelta * 1000)
         const feedbackId = getStage4CauldronFeedback(previousElapsedMs, elapsedMs, gs.currentStageId, gs.phase)
         if (feedbackId) {
           const audio = cauldronAudioRef.current
@@ -361,6 +364,8 @@ export default function Game() {
 
       {/* ── Stage 7 붕어빵 노점 + 주인아저씨(부서지는 장애물, 부서지면 아저씨 「붕어빵 백열난타」 — lib/bungeoppangStall.js) ── */}
       {hasBungeoppangStall(currentStageId) && <VillageBungeoppangStall key={`${gameKey}:${currentStageId}:bungeoppang`} stageId={currentStageId} gameKey={gameKey} />}
+      {/* ── Stage 8 주인 있는 노점 4개(부서지면 주인마다 격노·난타, 205초 셔터 — 같은 규칙 길, MarketBreakableStalls.jsx) ── */}
+      {hasMarketBreakableStalls(currentStageId) && <MarketBreakableStalls key={`${gameKey}:${currentStageId}:market-stalls`} stageId={currentStageId} gameKey={gameKey} />}
 
       {/* ── Escape Portal (스테이지 설정 시간 이후 등장) ── */}
       <EscapePortalSceneLight />

@@ -9,6 +9,8 @@ import {
 } from './marketProps.js'
 import { MARKET_STALL_BONES, MARKET_VENDOR_HOMES, MARKET_VENDOR_LOOKS, MARKET_STALL_SPECS } from './marketStallModel.js'
 import { MARKET_GROUND_PIECES } from './marketGround.js'
+import { createMarketStallEffects, marketStallEffectsWorstCase } from './marketStallEffects.js'
+import { getMarketBreakableStallDefs } from '../MarketBreakableStalls.jsx'
 import { getMarketDressingLayout, MARKET_DRESSING_CHUNKS, MARKET_RACK_KINDS, MARKET_RACK_MAX_HEIGHT, MARKET_DRESSING_NODES, marketDressingFootprint } from './marketDressing.js'
 import { EXPANSION_STAGES } from '../../lib/expansionContent.js'
 import { EXPANSION_STAGE_VISUALS } from '../../lib/expansionVisuals.js'
@@ -219,8 +221,9 @@ describe('Stage 8 「새싹 상점가」 board (plan acceptance A 6–8)', () =>
     tris += marketPropTriangles(root)
     // pack dressing: at most its chunk count × 2 (solid + outline) once the GLB is attached; its own test caps its triangles
     const dressingDraws = MARKET_DRESSING_CHUNKS.length * 2, dressingTris = 14000 // MarketDressing.test caps placed triangles at 14,000
-    // phase B (plan §11-2): telegraph circles 1 + barrage/debris 2 draw calls, 256 + 2,400 triangles
-    const phaseB = { draws: 3, tris: 2656 }
+    // phase B effects (marketStallEffects.js, every mesh full at once — four vendors raging + shutters): 9 draw calls
+    const fxWorst = marketStallEffectsWorstCase(createMarketStallEffects(getMarketBreakableStallDefs('stage8')))
+    const phaseB = { draws: fxWorst.drawCalls, tris: fxWorst.triangles }
     const total = { draws: draws + dressingDraws + phaseB.draws, tris: tris + dressingTris + phaseB.tris }
     console.info('[stage8 board budget]', { handBuilt: { draws, tris }, total })
     expect(total.draws).toBeLessThanOrEqual(70)

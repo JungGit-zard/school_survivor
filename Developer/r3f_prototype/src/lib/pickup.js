@@ -1,5 +1,6 @@
 import { playerPos } from './refs.js'
 import { setTextbookTheftMagnetRadius } from './textbookTheftBridge.js'
+import { BUFF_STATS, getPlayerBuffValue } from './playerBuffs.js'
 
 // 수집 시작/흡입 반경 0.22 → 0.38 → 1.2 (2026-08-01).
 // 0.38은 E01 접촉 판정 0.373(CONTACT_DIST 0.28 × ENEMY_SIZE_MULTIPLIER 4/3)과 거의 같아서,
@@ -35,7 +36,11 @@ export function stepMagnetPull(pRef, delta) {
   const dz = playerPos.z - p.z
   const distSq = dx * dx + dz * dz
   const finalCollectRadiusSq = FINAL_COLLECT_RADIUS * FINAL_COLLECT_RADIUS
-  const attractRadiusSq = Math.max(COLLECT_RADIUS_SQ, _pullRadiusSq)
+  // 스8 상점 「노란 물약(자석)」 줍기 반경 버프. 버프가 없으면 배율 1이라 지금 반경 그대로다.
+  const pickupMul = getPlayerBuffValue(BUFF_STATS.PICKUP_RANGE)
+  const attractRadiusSq = pickupMul === 1
+    ? Math.max(COLLECT_RADIUS_SQ, _pullRadiusSq)
+    : Math.max(COLLECT_RADIUS_SQ, _pullRadiusSq) * pickupMul * pickupMul
 
   if (distSq < finalCollectRadiusSq) return 'collected'
   if (distSq >= attractRadiusSq) return 'idle'

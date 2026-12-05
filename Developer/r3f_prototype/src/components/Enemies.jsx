@@ -5,7 +5,7 @@ import { usePlayingFrame } from '../lib/usePlayingFrame.js'
 import { playerPos, playerFacing, screenBounds, enemyBodies, enemyPool, enemySimulationRuntime, enemyProjectilePool, enemySightBlocked, enemyHandleScratch, projectileZombieShotPool, playerSlow, playerImpulse } from '../lib/refs.js'
 import Enemy, { ENEMY_SIZE_MULTIPLIER, ENEMY_STATS } from './Enemy.jsx'
 import { EXPANSION_STAGES, EXPANSION_ENEMIES, EXPANSION_BOSSES, isExpansionStage, isExpansionEnemy, isExpansionBoss, getStageContactDamageMultiplier } from '../lib/expansionContent.js'
-import { expansionSpawnPosition, expansionRowPositions, expansionShopDoorPositions, expansionTrackLanePositions, refreshQueuedExpansionSpawn, shouldStaggerExpansionBurst, scheduleStaggeredBurst, takeDueStaggered } from '../lib/expansionSpawns.js'
+import { SALE_CROWD_FORMATION, buildSaleCrowdSpawns, expansionSpawnPosition, expansionRowPositions, expansionShopDoorPositions, expansionTrackLanePositions, refreshQueuedExpansionSpawn, shouldStaggerExpansionBurst, scheduleStaggeredBurst, takeDueStaggered } from '../lib/expansionSpawns.js'
 import EnemyDeathCollapse from './EnemyDeathCollapse.jsx'
 import { ZOMBIE_PALETTE } from './ZombieMesh.jsx'
 import { purifiedStudentPool, spawnPurifiedStudent } from '../lib/purifiedStudentPool.js'
@@ -25,6 +25,7 @@ import { drainBossSummonInto, resetBossSummonQueue } from '../lib/bossSummonQueu
 import { b10SummonRingPositions } from '../lib/stage5ViceBoss.js'
 import { STAGE6_SFX } from '../lib/stage6AssemblySpeech.js'
 import { isRangedPropBlockStage } from '../lib/stageRangedBlockers.js'
+import { subscribeShopTextbookDrops } from '../lib/stageShops.js'
 import { GAME_CAMERA_EDGE_INSET_FRACTION, getGameplayGroundReach } from '../lib/gameCameraFraming.js'
 import { dogeEscapeDirection } from '../lib/dogeEscape.js'
 import { getDefaultWavePhases } from '../lib/waveTimelines.js'
@@ -1579,6 +1580,16 @@ export function buildExpansionBurstBatch(cache,evt,counts,random=Math.random) {
     }
     return batch
   }
+  // 'sale_crowd'(Stage 8 반짝 세일 「떨이 손님」, lib/expansionSpawns.js): 세일 판매처의 가게 문 2곳에 3마리씩, 세일 창 동안 판매처로 걷는다.
+  // 종은 작성 그대로(밥줄 E113 — 웨이브 구성은 실제 스폰 확정 때 센다). 판매처가 하나도 없으면 아래 일반 링 규칙으로 낸다.
+  if(evt.formation===SALE_CROWD_FORMATION){
+    const nowSec=cache?.rosterRotationClock?cache.rosterRotationClock():rosterRotationNowSec()
+    const crowd=buildSaleCrowdSpawns(cache.id,evt,playerPos,cache.bounds,count,cache.obstacles??[],{nowSec,scale:ENEMY_STATS[evt.type]?.scale??1})
+    if(crowd.length>0){
+      for(const c of crowd) batch.push({id:++_uid,type:c.type,pos:c.pos,statOverride:stageHpOverride(c.type,cache.id),shopDoor:true,saleCrowd:c.saleCrowd??undefined})
+      return batch
+    }
+  }
   const fixed=evt.formation==='assembly_row'
     ? expansionRowPositions(evt.type,cache.id,playerPos,cache.bounds,screenBounds,count,evt.side??'top',cache.obstacles)
     : evt.formation==='track_lanes'
@@ -1834,6 +1845,11 @@ export default function Enemies() {
   }, [])
 
   // 정지 중의 RAF는 스폰을 소비하지 않는다. 재개 프레임부터 남은 항목을 다시 3마리씩 처리한다.
+  // 스8 상점 「문제집 묶음」: 산 순간 로사리 발밑에 교과서를 떨군다(lib/stageShops.js emitShopTextbookDrops).
+  useEffect(() => subscribeShopTextbookDrops((drops) => {
+    setTextbooks((prev) => [...prev, ...drops.map((drop) => ({ id: ++_textbookId, pos: [drop.x, 0, drop.z], value: drop.value }))])
+  }), [])
+
   useEffect(() => {
     const queue = runtimeQueueRef.current
     if (gamePhase === 'playing' && (queue.scheduleCount > 0 || queue.spawnDrain.count > 0)) scheduleRuntimeFlush()
@@ -1967,6 +1983,8 @@ export default function Enemies() {
       visualScale: stats.scale * ENEMY_SIZE_MULTIPLIER, runDirX: entry.runCrewDir?.x ?? 1, runDirZ: entry.runCrewDir?.z ?? 0,
       // 웨이브 특수 역할(발밑 고리 색, lib/waveRoleMarker.js). 그림 전용 — 밥줄·스테이지 7~10은 없다.
       waveRole: entry.waveRole,
+      // Stage 8 반짝 세일 「떨이 손님」 표식(lib/expansionSpawns.js saleCrowdTagFor) — 세일 창 동안 판매처로 걷는다(enemySimulation).
+      saleCrowd: entry.saleCrowd,
     })
     if (spawned) {
       recordZombieEncounter(entry.type)

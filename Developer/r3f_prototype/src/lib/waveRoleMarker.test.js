@@ -91,9 +91,9 @@ describe('wave rule hands out roles to specials only', () => {
     expect(special.waveRole).toBe('돌진')
   })
 
-  // 2026-11-29: stage7(학교 앞 마을)은 웨이브 표준을 탄다. 8~10만 규칙 없음.
-  it('stages 8-10 have no wave rule, so nothing gets a role', () => {
-    for (const id of ['stage8', 'stage9', 'stage10']) {
+  // 2026-11-29: stage7(학교 앞 마을)은 웨이브 표준을 탄다. 2026-12-05 stage8(새싹 상점가)도. 9~10만 규칙 없음.
+  it('stages 9-10 have no wave rule, so nothing gets a role', () => {
+    for (const id of ['stage9', 'stage10']) {
       expect(createWaveComposer(id), id).toBeNull()
       const rotation = createStageRosterRotation(id)
       expect(rotation?.kind, id).not.toBe('wave')

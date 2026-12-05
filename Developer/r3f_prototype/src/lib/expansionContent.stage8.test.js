@@ -12,7 +12,8 @@ import { getPlayerMovementBounds } from './playerMovementBounds.js'
 import { getPlayerStartPosition } from './playerStartPosition.js'
 import { getStageVendingPlacement, isWithinStageVendingRange } from './stageVending.js'
 import { getE04IntroSec } from './stage2ProjectileRules.js'
-import { WAVE_SPECIAL_ROLE } from './waveStandard.js'
+import { WAVE_SPECIAL_ROLE, WAVE_STANDARD } from './waveStandard.js'
+import { hasWaveStandard } from './waveComposition.js'
 
 const S8 = EXPANSION_STAGES.stage8
 // 스테이지 8 실효 HP: 기존 종 = round(기본 × 1.2^7 = 3.5832), 시장 신규 종 = 절대 HP(marketZombieContent.js).
@@ -22,7 +23,7 @@ const LADDER_TARGET = Math.round(3710 * 1.3 ** 7)
 const isBossRow = (type) => /^B\d/.test(type)
 const normalEvents = () => S8.events.filter((e) => !isBossRow(e.type) && e.type !== 'E119')
 const sum = (list, f) => list.reduce((n, e) => n + f(e), 0)
-// 역할: 기존 종은 웨이브 표준 역할표, 시장 신규 종은 marketZombieContent 행(웨이브 표준 stage8 줄은 다른 세션 작업이 끝난 뒤 넣는다).
+// 역할: 기존 종은 웨이브 표준 역할표, 시장 신규 종은 marketZombieContent 행(두 표가 같은지는 웨이브 표준 stage8 테스트가 본다).
 const roleOf = (type) => MARKET_ROWS[type]?.role ?? WAVE_SPECIAL_ROLE[type]
 
 // 기획 §3-5 콜라이더 표(정본). threemini 보드 소품이 이 id로 읽는다.
@@ -173,7 +174,36 @@ describe('stage8 웨이브 — 밥줄 E113 70%, HP 사다리 한 칸 (A1~A3)', (
     expect(Math.max(...gaps)).toBeLessThanOrEqual(20)
   })
 
-  it.todo('웨이브 표준 stage8 줄(W1~W10) — lib/waveStandard.js를 다른 세션이 고치는 중이라 그 파일이 풀리면 넣는다(기획 §9-6)')
+  it('웨이브 표준 stage8 줄(W1~W10, 기획 §9-6): 240초 전 밥줄 전부 E113, 특수 2~3종·역할이 전부 다르고 작성 행의 특수가 그 칸에 있다', () => {
+    const waves = WAVE_STANDARD.stage8
+    expect(waves).toHaveLength(10)
+    expect(waves.every((w) => w.fodder === 'E113')).toBe(true)
+    expect(waves.map((w) => w.specials)).toEqual([
+      ['E79', 'E114'], ['E116', 'E115', 'E02'], ['E114', 'E81', 'E117'], ['E116', 'E115', 'E05'], ['E118', 'E114', 'E06'],
+      ['E56', 'E79', 'E114'], ['E117', 'E05', 'E115'], ['E116', 'E04', 'E118'], ['E05', 'E06', 'E93'], ['E114', 'E02', 'E115'],
+    ])
+    for (const [i, w] of waves.entries()) {
+      expect(w.specials.length, `W${i + 1}`).toBeGreaterThanOrEqual(2)
+      expect(w.specials.length, `W${i + 1}`).toBeLessThanOrEqual(3)
+      const roles = w.specials.map((id) => WAVE_SPECIAL_ROLE[id])
+      expect(roles.every(Boolean), `W${i + 1} ${w.specials}`).toBe(true)
+      expect(new Set(roles).size, `W${i + 1}`).toBe(roles.length)
+    }
+    // 시장 신규 종의 웨이브 역할 = marketZombieContent 행 역할(밥줄 E113·치프 E119는 역할 없음).
+    for (const id of ['E114', 'E115', 'E116', 'E117', 'E118']) {
+      expect(WAVE_SPECIAL_ROLE[id], id).toBe(MARKET_ROWS[id].role)
+      expect(waves.some((w) => w.specials.includes(id)), id).toBe(true)
+    }
+    expect(WAVE_SPECIAL_ROLE.E113).toBeUndefined()
+    expect(WAVE_SPECIAL_ROLE.E119).toBeUndefined()
+    expect(hasWaveStandard('stage8')).toBe(true)
+    // 작성 행의 특수는 그 웨이브 칸 표에 있다(밥줄 E113, 30초 전 E04 첫 등장 행, 보스·치프 제외).
+    for (const e of normalEvents()) {
+      if (e.type === 'E113' || (e.type === 'E04' && e.sec === S8.e04IntroSec)) continue
+      const w = Math.min(7, Math.floor(e.sec / 30))
+      expect(waves[w].specials, `${e.sec}s ${e.type}`).toContain(e.type)
+    }
+  })
 
   it('행렬·반짝 세일 손님·마네킹 기습 줄', () => {
     const rows = S8.events.filter((e) => e.formation === 'assembly_row').map((e) => [e.sec, e.side])

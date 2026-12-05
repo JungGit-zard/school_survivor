@@ -24,6 +24,7 @@ import PlayerV9Model from './PlayerV9Model.jsx'
 import PlayerRosariModel from './PlayerRosariModel.jsx'
 import PlayerMesh from './PlayerMesh.jsx'
 import MiniHealthBar from './MiniHealthBar.jsx'
+import { getBuffedMoveSpeed } from '../lib/playerBuffs.js'
 
 // 저장 가능한 외형 값과 기본값의 정본은 lib/playerAppearance.js다 — 여기서 다시 적지 않는다.
 // 이 파일이 더하는 것은 F8 비교 토글의 순환 순서와 DEV 배지 라벨뿐이다.
@@ -305,8 +306,10 @@ export default function Player() {
 
       // 투사체 좀비의 물웅덩이·물감·줄넘기 감속(lib/projectileZombieShotPool.js). 없으면 1.
       const slowMul = consumePlayerSlow(playerSlow, dt * 1000)
-      _v.x = nx * speed * slowMul
-      _v.z = nz * speed * slowMul
+      // 스8 상점 이동 속도 버프(꿀호떡·파란 물약): 이속 카드 1.8 상한이 걸린 player.speed 뒤에 곱한다(버프 없으면 1).
+      const moveSpeed = getBuffedMoveSpeed(speed)
+      _v.x = nx * moveSpeed * slowMul
+      _v.z = nz * moveSpeed * slowMul
     } else {
       consumePlayerSlow(playerSlow, dt * 1000)
     }

@@ -1,6 +1,6 @@
 // 웨이브 표준 구성표 — 2026-11-21 Terry 지시·승인 ("모두 차근차근 구현해").
 //   "좀비 웨이브마다 밥줄 좀비 한 종이 70% 정도, 나머지는 특히 강해 보이고 다른 역할을 하는 좀비 몇 종".
-// 정본 기획: F:/ezs-work/backup/wave_standard_20261121/plan.md · standard.json (levelmini). 스테이지 1~7(7은 2026-11-29 학교 앞 마을). 8~10은 기존 순환 규칙 그대로.
+// 정본 기획: F:/ezs-work/backup/wave_standard_20261121/plan.md · standard.json (levelmini). 스테이지 1~8(7은 2026-11-29 학교 앞 마을, 8은 2026-12-05 새싹 상점가). 9~10은 기존 순환 규칙 그대로.
 //
 // 웨이브 = 30초 한 칸(W1 0–30초 … W8 210–240초). 240초 이후는 W9·W10을 30초마다 번갈아 되풀이한다(복습 웨이브).
 // fodder = 밥줄(그 웨이브 몸의 약 70%), specials = 역할이 서로 다른 특수 2~3종(약 30%). 규칙은 lib/waveComposition.js.
@@ -100,6 +100,20 @@ export const WAVE_STANDARD = Object.freeze({
     Object.freeze({ fodder: 'E01', specials: Object.freeze(['E05', 'E06', 'E93']) }), // W9 240–270초 초록 좀비 | 돌진 좀비(돌진), 거대 좀비(탱크), 그림자밟기 좀비(기습)
     Object.freeze({ fodder: 'RDZ', specials: Object.freeze(['E107', 'E02', 'E108']) }), // W10 270–초 도로 좀비 | 전동킥보드 좀비(돌진), 덩치 좀비(탱크), 떡볶이 좀비(장판·포격)
   ]),
+  // 2026-12-05 Stage 8 「새싹 상점가」(Planner/stage8_market_street_plan_20261205.md §9-6). 밥줄 = E113 장보기 손님(스탯 E01, 절대 HP 28).
+  // 개발용 초안(공개 전). 시장 신규 종 E113~E118은 lib/marketZombieContent.js, 치프 E119는 웨이브 구성 밖(치프).
+  stage8: Object.freeze([
+    Object.freeze({ fodder: 'E113', specials: Object.freeze(['E79', 'E114']) }), // W1 0–30초 장보기 손님 | 학부모회장 좀비(원거리), 짐수레 짐꾼 좀비(돌진)
+    Object.freeze({ fodder: 'E113', specials: Object.freeze(['E116', 'E115', 'E02']) }), // W2 30–60초 장보기 손님 | 마네킹 좀비(기습), 군밤 장수 좀비(장판·포격), 덩치 좀비(탱크)
+    Object.freeze({ fodder: 'E113', specials: Object.freeze(['E114', 'E81', 'E117']) }), // W3 60–90초 장보기 손님 | 짐수레 짐꾼 좀비(돌진), PC방 게이머 좀비(원거리), 쌀가마 좀비(탱크)
+    Object.freeze({ fodder: 'E113', specials: Object.freeze(['E116', 'E115', 'E05']) }), // W4 90–120초 장보기 손님 | 마네킹 좀비(기습), 군밤 장수 좀비(장판·포격), 돌진 좀비(돌진)
+    Object.freeze({ fodder: 'E113', specials: Object.freeze(['E118', 'E114', 'E06']) }), // W5 120–150초 장보기 손님 | 확성기 호객꾼 좀비(지원), 짐수레 짐꾼 좀비(돌진), 거대 좀비(탱크)
+    Object.freeze({ fodder: 'E113', specials: Object.freeze(['E56', 'E79', 'E114']) }), // W6 150–180초 장보기 손님 | 보건실 좀비(지원), 학부모회장 좀비(원거리), 짐수레 짐꾼 좀비(돌진)
+    Object.freeze({ fodder: 'E113', specials: Object.freeze(['E117', 'E05', 'E115']) }), // W7 180–210초 장보기 손님 | 쌀가마 좀비(탱크), 돌진 좀비(돌진), 군밤 장수 좀비(장판·포격)
+    Object.freeze({ fodder: 'E113', specials: Object.freeze(['E116', 'E04', 'E118']) }), // W8 210–240초 장보기 손님 | 마네킹 좀비(기습), 투척 좀비(원거리), 확성기 호객꾼 좀비(지원)
+    Object.freeze({ fodder: 'E113', specials: Object.freeze(['E05', 'E06', 'E93']) }), // W9 240–270초 장보기 손님 | 돌진 좀비(돌진), 거대 좀비(탱크), 그림자밟기 좀비(기습)
+    Object.freeze({ fodder: 'E113', specials: Object.freeze(['E114', 'E02', 'E115']) }), // W10 270–초 장보기 손님 | 짐수레 짐꾼 좀비(돌진), 덩치 좀비(탱크), 군밤 장수 좀비(장판·포격)
+  ]),
 })
 
 // 특수 역할(기획 표기). 한 웨이브 안 특수는 역할이 전부 다르다(waveStandard.test.js가 검사).
@@ -119,4 +133,6 @@ export const WAVE_SPECIAL_ROLE = Object.freeze({
   E106: '편대',
   // 2026-11-29 Stage 7 마을 신규 종(lib/villageZombieContent.js).
   E107: '돌진', E108: '장판·포격', E109: '기습', E110: '탱크', E111: '지원',
+  // 2026-12-05 Stage 8 시장 신규 종(lib/marketZombieContent.js). E113은 밥줄이라 역할 없음, E119는 치프(웨이브 구성 밖).
+  E114: '돌진', E115: '장판·포격', E116: '기습', E117: '탱크', E118: '지원',
 })

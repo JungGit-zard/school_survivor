@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { computeTextbookLanding, getLandingBlockers } from './textbookLanding.js'
 import { getPlayerMovementBounds } from './playerMovementBounds.js'
+import { getStageObjectSightObstacles, restoreBreakableStageObstacle, retireBreakableStageObstacle } from '../components/StageObjects/stageObjectColliders.js'
 
 // 시드 고정 유사난수 (결정적 테스트)
 function seededRandom(seed) {
@@ -48,4 +49,61 @@ describe('computeTextbookLanding', () => {
       expect(isInsideAnyBlocker(land.x, land.z, blockers)).toBe(false)
     }
   })
+})
+
+// 2026-12-05: 서 있는 부서지는 노점(스7 붕어빵 노점 1·스8 주인 있는 노점 4)은 정적 콜라이더 목록 밖이라 원 판정이 못 본다.
+// 그 사각형 안에 떨어질 책만 가장 가까운 빈 가장자리 바로 밖(0.3u)으로 민다. 기준(예전 결과) = 노점을 모두 은퇴시킨 같은 던지기.
+describe('computeTextbookLanding — 서 있는 부서지는 노점', () => {
+  const STALLS = {
+    stage7: ['exp_s7_bungeoppang_stall'],
+    stage8: ['exp_s8_stall_wa3', 'exp_s8_stall_ea1', 'exp_s8_stall_wb1', 'exp_s8_stall_eb1'],
+  }
+  const inside = (o, x, z) => Math.abs(x - o.x) < o.halfX && Math.abs(z - o.z) < o.halfZ
+  function landingPair(stageId, ids, pos, seed) {
+    for (const id of ids) retireBreakableStageObstacle(id)
+    let before
+    try { before = computeTextbookLanding(pos, stageId, seededRandom(seed)) } finally { for (const id of ids) restoreBreakableStageObstacle(id) }
+    return { before, after: computeTextbookLanding(pos, stageId, seededRandom(seed)) }
+  }
+
+  for (const [stageId, ids] of Object.entries(STALLS)) {
+    it(`${stageId}: 노점 안에 떨어질 책만 바뀌고(노점 밖·이동 경계 안·가장자리 0.3u), 나머지 착지점은 예전과 같다`, () => {
+      const bounds = getPlayerMovementBounds(stageId)
+      const stalls = getStageObjectSightObstacles(stageId).filter((o) => ids.includes(o.id))
+      expect(stalls).toHaveLength(ids.length)
+      const random = seededRandom(7)
+      let changed = 0
+      // 노점 둘레(사망 위치 = 노점 사각형 + 1.6u 안)와 맵 전체를 섞어 400번.
+      for (let i = 0; i < 400; i += 1) {
+        const o = stalls[i % stalls.length]
+        const pos = i % 2 === 0
+          ? [o.x + (random() * 2 - 1) * (o.halfX + 1.6), 0.3, o.z + (random() * 2 - 1) * (o.halfZ + 1.6)]
+          : [bounds.minX + random() * (bounds.maxX - bounds.minX), 0.3, bounds.minZ + random() * (bounds.maxZ - bounds.minZ)]
+        const { before, after } = landingPair(stageId, ids, pos, 1000 + i)
+        const hit = stalls.find((s) => inside(s, before.x, before.z))
+        if (!hit) { expect(after, `#${i}`).toEqual(before); continue }
+        changed += 1
+        for (const s of stalls) expect(inside(s, after.x, after.z), `#${i} ${hit.id}`).toBe(false)
+        expect(after.x).toBeGreaterThanOrEqual(bounds.minX); expect(after.x).toBeLessThanOrEqual(bounds.maxX)
+        expect(after.z).toBeGreaterThanOrEqual(bounds.minZ); expect(after.z).toBeLessThanOrEqual(bounds.maxZ)
+        const gap = Math.hypot(Math.max(0, Math.abs(after.x - hit.x) - hit.halfX), Math.max(0, Math.abs(after.z - hit.z) - hit.halfZ))
+        expect(gap, `#${i}`).toBeCloseTo(0.3, 5)
+      }
+      expect(changed).toBeGreaterThan(0) // 노점 둘레 사망은 실제로 노점 안에 떨어지기도 한다
+    })
+
+    it(`${stageId}: 부서진(은퇴한) 노점 자리에는 밀지 않는다`, () => {
+      const random = seededRandom(11)
+      const o = getStageObjectSightObstacles(stageId).find((s) => s.id === ids[0])
+      const cx = o.x; const cz = o.z
+      retireBreakableStageObstacle(ids[0])
+      try {
+        for (let i = 0; i < 50; i += 1) {
+          const pos = [cx + (random() * 2 - 1) * 1.5, 0.3, cz + (random() * 2 - 1) * 1.5]
+          const { before, after } = landingPair(stageId, ids.slice(1), pos, 500 + i)
+          expect(after).toEqual(before)
+        }
+      } finally { restoreBreakableStageObstacle(ids[0]) }
+    })
+  }
 })

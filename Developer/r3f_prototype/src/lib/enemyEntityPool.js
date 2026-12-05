@@ -261,6 +261,12 @@ export class EnemyEntityPool {
     // steerSign = 고른 쪽(추격 방향 기준 왼쪽 -1 / 오른쪽 +1, 0 = 미정), steerMs = 그 쪽을 유지하는 남은 시간.
     this.steerSign = new Int8Array(MAX_ENEMIES)
     this.steerMs = new Float32Array(MAX_ENEMIES)
+    // Stage 8 반짝 세일 「떨이 손님」(lib/expansionSpawns.js 'sale_crowd'): saleShop = 세일 판매처 번호(getSaleCrowdShops 순서, -1 = 아님),
+    // saleGoalX/Z = 걸어가는 점(u), saleUntilSec = 세일 창 끝(게임 시계 초, 0 = 없음). 창 안이고 로사리가 멀면 그 점으로 간다(enemySimulation).
+    this.saleShop = new Int8Array(MAX_ENEMIES).fill(-1)
+    this.saleGoalX = new Float32Array(MAX_ENEMIES)
+    this.saleGoalZ = new Float32Array(MAX_ENEMIES)
+    this.saleUntilSec = new Float32Array(MAX_ENEMIES)
     this.lastSafeX = new Float32Array(MAX_ENEMIES)
     this.lastSafeZ = new Float32Array(MAX_ENEMIES)
     // 스폰 기준 행동권. E08 코인 몬스터처럼 자기 영역을 도는 반응형 적이 쓴다.
@@ -459,6 +465,15 @@ export class EnemyEntityPool {
     this.detourSign[index] = 0
     this.steerSign[index] = 0
     this.steerMs[index] = 0
+    {
+      const sale = source.saleCrowd
+      const ok = sale && Number.isInteger(sale.shopIndex) && sale.shopIndex >= 0 && sale.shopIndex < 127
+        && isFiniteValue(sale.goalX) && isFiniteValue(sale.goalZ) && isFiniteValue(sale.untilSec) && sale.untilSec > 0
+      this.saleShop[index] = ok ? sale.shopIndex : -1
+      this.saleGoalX[index] = ok ? sale.goalX : 0
+      this.saleGoalZ[index] = ok ? sale.goalZ : 0
+      this.saleUntilSec[index] = ok ? sale.untilSec : 0
+    }
     this.lastSafeX[index] = x
     this.lastSafeZ[index] = z
     this.homeX[index] = homeX
@@ -599,6 +614,10 @@ export class EnemyEntityPool {
     this.detourSign[index] = 0
     this.steerSign[index] = 0
     this.steerMs[index] = 0
+    this.saleShop[index] = -1
+    this.saleGoalX[index] = 0
+    this.saleGoalZ[index] = 0
+    this.saleUntilSec[index] = 0
     this.lastSafeX[index] = 0
     this.lastSafeZ[index] = 0
     this.homeX[index] = 0

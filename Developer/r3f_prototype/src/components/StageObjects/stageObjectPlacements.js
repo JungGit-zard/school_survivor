@@ -1032,12 +1032,17 @@ const EXPANSION_STAGE_STUDENTS = Object.freeze({
 // 오버라이드 항목에도 학생 방향 다양화(withMixedUnconsciousStudentFacing)는 유지한다.
 export function getStageObjectPlacements(stageId = 'stage1') {
   const expansion=EXPANSION_STAGES[stageId]
-  if(expansion) return [
-    ...expansion.layout.obstacles.map(o=>({id:o.id,type:'expansionObstacle',position:[o.xUnits,0,o.zUnits],rotation:[0,0,0],scale:1,blocking:true,props:{halfX:o.halfXUnits,halfZ:o.halfZUnits}})),
+  if(expansion) {
+  // S8 주인 있는 노점(layout.marketStalls hasVendor, 2026-12-05 단계 B): layout.obstacles 사각형 그대로지만 breakable — 부서지면 빠진다
+  // (로사리 콜라이더는 components/MarketBreakableStalls.jsx가 직접 가진다). marketStalls가 없는 스테이지(스1~7)는 배치가 예전과 같다.
+  const vendorStallIds=new Set((expansion.layout.marketStalls??[]).filter(s=>s.hasVendor).map(s=>s.obstacleId))
+  return [
+    ...expansion.layout.obstacles.map(o=>({id:o.id,type:'expansionObstacle',position:[o.xUnits,0,o.zUnits],rotation:[0,0,0],scale:1,blocking:true,...(vendorStallIds.has(o.id)?{breakable:true}:{}),props:{halfX:o.halfXUnits,halfZ:o.halfZUnits}})),
     // 부서지는 장애물(S7 붕어빵 노점): 같은 사각형 장애물이지만 breakable — 로사리 콜라이더는 노점 컴포넌트가 직접 가진다(stageObjectColliders.js).
     ...(expansion.layout.breakables ?? []).map(o=>({id:o.id,type:'expansionObstacle',position:[o.xUnits,0,o.zUnits],rotation:[0,0,0],scale:1,blocking:true,breakable:true,props:{halfX:o.halfXUnits,halfZ:o.halfZUnits}})),
     ...(EXPANSION_STAGE_STUDENTS[stageId] ?? []).map(withMixedUnconsciousStudentFacing),
   ]
+  }
   const override = getStagePropOverride(stageId)
   const placements = override
     ? (stageId === 'stage4' ? withStage4CurrentWidthOverrideCoordinates(override) : override)

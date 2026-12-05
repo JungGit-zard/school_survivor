@@ -1,0 +1,112 @@
+import { describe, expect, it } from 'vitest'
+import { EXPANSION_STAGES } from './expansionContent.js'
+import { STALL_STAGE_RULES } from './bungeoppangStall.js'
+import {
+  STAGE_SHOP_ITEMS,
+  findSellerInRange,
+  getFlashSaleAt,
+  getShopItemRemaining,
+  getShopSalePrice,
+  getStageShopSeller,
+  getStageShopSellers,
+  hasStageShops,
+  isShopShutterDown,
+} from './stageShops.js'
+
+const STAGE = 'stage8'
+
+describe('stageShops — 판매처·품목 데이터', () => {
+  it('판매처 6곳(노점 4 + 약국·문방구), 자리·반경은 stage8 layout 그대로', () => {
+    const sellers = getStageShopSellers(STAGE)
+    expect(sellers.map((s) => s.shopId).sort()).toEqual(['honeyHotteok', 'kingBungeoppang', 'pharmacy', 'redPocha', 'stationery', 'warmHands'])
+    const layout = EXPANSION_STAGES.stage8.layout
+    for (const entry of [...layout.marketStalls, ...layout.marketShops]) {
+      const seller = getStageShopSeller(STAGE, entry.shopId)
+      expect(seller.position).toMatchObject({ x: entry.counterUnits[0], z: entry.counterUnits[1] })
+      expect(seller.interactionRadiusUnits).toBe(entry.counterRadiusUnits)
+      expect(seller.interactionRadiusBlocks).toBe(entry.counterRadiusUnits / 4)
+    }
+    expect(getStageShopSeller(STAGE, 'kingBungeoppang')).toMatchObject({ kind: 'stall', stallId: 'exp_s8_stall_wa3', interactionRadiusUnits: 1.0 })
+    expect(getStageShopSeller(STAGE, 'pharmacy')).toMatchObject({ kind: 'building', stallId: null, interactionRadiusUnits: 1.6 })
+    expect(hasStageShops('stage1')).toBe(false)
+    expect(hasStageShops('stage7')).toBe(false)
+  })
+
+  it('품목 14종, layout의 itemIds와 정확히 같고 값·한도가 기획 §5-3 표와 같다', () => {
+    const fromLayout = getStageShopSellers(STAGE).flatMap((s) => s.itemIds).sort()
+    expect(fromLayout).toEqual(Object.keys(STAGE_SHOP_ITEMS).sort())
+    expect(fromLayout).toHaveLength(14)
+    const table = {
+      bungeoppang: [3, 3], fishcakeBroth: [4, 2], spicyTteokbokki: [6, 2], honeyHotteok: [5, 2], eggBread: [8, 1],
+      roastedSweetPotato: [5, 2], redPotion: [10, 1], orangePotion: [12, 1], bluePotion: [12, 1], greenPotion: [12, 1],
+      purplePotion: [12, 1], yellowPotion: [8, 1], workbookBundle: [6, 1], cheerSticker: [6, 1],
+    }
+    for (const [id, [price, limit]] of Object.entries(table)) {
+      expect(STAGE_SHOP_ITEMS[id]).toMatchObject({ priceGold: price, limitPerRun: limit })
+    }
+    // 세일 없이 전부 사면 135골드(+ 자판기 5 = 기획 §5-3의 140).
+    const total = Object.values(STAGE_SHOP_ITEMS).reduce((sum, i) => sum + i.priceGold * i.limitPerRun, 0)
+    expect(total).toBe(135)
+  })
+
+  it('세일 값 = 정가 × 0.5 올림(최소 1) — 표의 세일 열과 같다', () => {
+    expect([3, 4, 5, 6, 8, 10, 12, 1].map((p) => getShopSalePrice(p))).toEqual([2, 2, 3, 3, 4, 5, 6, 1])
+  })
+
+  it('노점 카운터 반경 1.0u: 중앙통로 한가운데(x 0)에서는 노점이 반경 안에 들지 않는다', () => {
+    expect(findSellerInRange(STAGE, { x: 0, z: -5.2 })).toBeNull()
+    expect(findSellerInRange(STAGE, { x: -1.2, z: -5.2 })?.shopId).toBe('kingBungeoppang')
+    expect(findSellerInRange(STAGE, { x: -6.5, z: 0.5 })?.shopId).toBe('pharmacy')
+  })
+})
+
+describe('stageShops — 반짝 세일·205초 셔터', () => {
+  it('25·55·85·115·145·175초, 순서표대로, 창 15초, 예고 2초', () => {
+    const order = ['redPocha', 'honeyHotteok', 'pharmacy', 'kingBungeoppang', 'warmHands', 'stationery']
+    ;[25, 55, 85, 115, 145, 175].forEach((t, i) => {
+      expect(getFlashSaleAt(STAGE, t)).toMatchObject({ shopId: order[i], phase: 'active', startSec: t, endSec: t + 15, secondsLeft: 15 })
+      expect(getFlashSaleAt(STAGE, t - 1)).toMatchObject({ shopId: order[i], phase: 'warning', secondsLeft: 1 })
+      expect(getFlashSaleAt(STAGE, t + 14.9)?.phase).toBe('active')
+      expect(getFlashSaleAt(STAGE, t + 15)).toBeNull()
+    })
+    expect(getFlashSaleAt(STAGE, 10)).toBeNull()
+    expect(getFlashSaleAt('stage7', 25)).toBeNull()
+  })
+
+  it('예고 전에 부서진 노점은 건너뛰고 순서표의 다음 판매처로, 창 도중 부서지면 세일이 닫힌다', () => {
+    const before = { brokenStallIds: ['exp_s8_stall_ea1'], brokenStallAtMs: { exp_s8_stall_ea1: 10_000 } }
+    expect(getFlashSaleAt(STAGE, 30, before)?.shopId).toBe('honeyHotteok')
+    const during = { brokenStallIds: ['exp_s8_stall_ea1'], brokenStallAtMs: { exp_s8_stall_ea1: 30_000 } }
+    expect(getFlashSaleAt(STAGE, 31, during)).toBeNull()
+  })
+
+  it('205초부터 셔터: 세일 없음, 셔터 초는 노점 규칙(bungeoppangStall)과 같은 데이터 값', () => {
+    expect(EXPANSION_STAGES.stage8.flashSale.shutterSec).toBe(205)
+    expect(STALL_STAGE_RULES.stage8.shutterSec).toBe(EXPANSION_STAGES.stage8.flashSale.shutterSec)
+    expect(isShopShutterDown(STAGE, 204.99)).toBe(false)
+    expect(isShopShutterDown(STAGE, 205)).toBe(true)
+    expect(isShopShutterDown('stage1', 999)).toBe(false)
+  })
+})
+
+describe('stageShops — 판당 한도와 세일 +1 (B2)', () => {
+  const tteok = STAGE_SHOP_ITEMS.spicyTteokbokki // 한도 2
+  const sale = { saleKey: 'stage8:25', extraPurchasesPerItem: 1 }
+  const bought = (saleKey = null) => ({ itemId: 'spicyTteokbokki', shopId: 'redPocha', saleKey, saleExtra: saleKey ? 1 : 0 })
+
+  it('세일 없으면 한도 2, 다 사면 0', () => {
+    expect(getShopItemRemaining(tteok, [])).toBe(2)
+    expect(getShopItemRemaining(tteok, [bought(), bought()])).toBe(0)
+  })
+
+  it('세일 창 안에서는 +1(다 산 뒤에도 하나 더), 창이 끝나면 쓰지 않은 +1은 사라진다', () => {
+    expect(getShopItemRemaining(tteok, [bought(), bought()], sale)).toBe(1)
+    expect(getShopItemRemaining(tteok, [], sale)).toBe(3)
+    // 창 안에서 하나 사면 +1을 먼저 쓴다 → 창이 끝나도 기본 2개가 남는다.
+    expect(getShopItemRemaining(tteok, [bought('stage8:25')], null)).toBe(2)
+    // 창 안에서 셋을 사면 끝.
+    const three = [bought('stage8:25'), bought('stage8:25'), bought('stage8:25')]
+    expect(getShopItemRemaining(tteok, three, sale)).toBe(0)
+    expect(getShopItemRemaining(tteok, three, null)).toBe(0)
+  })
+})

@@ -1,3 +1,5 @@
+import { BUFF_STATS, getPlayerBuffValue } from './playerBuffs.js'
+
 // Pool-backed enemies reuse a stable proxy object.  A weapon must therefore
 // keep the generation that it observed, not just the proxy reference.
 export function captureEnemyGeneration(rb) {
@@ -20,8 +22,15 @@ export function isEnemyHitLive(rb, generation = captureEnemyGeneration(rb)) {
 
 // Pooled proxies reject two-argument hits. Legacy special enemies keep their
 // existing two-argument contract.
+// 스8 상점 공격력 버프(매운 떡볶이·주황 물약): 로사리 무기는 전부 이 함수로 맞히므로 여기 한 곳에서 같은 배율을 곱한다
+// (치명타·무기별 값보다 먼저, 무기 데이터는 건드리지 않음). 버프가 없으면 배율 1이라 곱하지 않는다.
+// 무기가 아닌 피해(위험 요소 등)는 impact.playerAttackBuff === false로 빠진다.
 export function applyEnemyHit(rb, generation, damage, impact) {
   if (!isEnemyHitLive(rb, generation)) return false
+  if (impact?.playerAttackBuff !== false) {
+    const attackMul = getPlayerBuffValue(BUFF_STATS.ATTACK)
+    if (attackMul !== 1) damage *= attackMul
+  }
   return generation === null
     ? rb._enemyHit(damage, impact) !== false
     : rb._enemyHit(damage, impact, generation) !== false

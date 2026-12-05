@@ -13,6 +13,10 @@
 //    (HP 0.01 = 1센트에서는 반올림으로 0 — 바닥값을 두지 않는다).
 // ③ 난타 2번 또는 분노 12초가 지나면 크게 한숨 쉬고 부서진 노점 옆으로 돌아가 주저앉는다(맵 밖으로 나가지 않는다).
 // 사람이다: 무기 표적이 아니고 죽지 않는다. 좀비는 그를 무시하고 그도 좀비를 무시한다. 보상 없음.
+//
+// 노점 여러 개(2026-12-05 Stage 8 「새싹 상점가」 단계 B, threemini): 노점·주인 상태는 노점 id마다 하나(createStallSet),
+// 값은 스테이지마다(STALL_STAGE_RULES). 스7은 노점 하나짜리 경우다 — 스7 값·상태 순서는 이 일반화 전과 같다
+// (bungeoppangStall.test.js 「스7 그대로」가 일반화 전 코드로 잰 기록과 비교한다).
 
 export const BUNGEOPPANG_STALL_ID = 'exp_s7_bungeoppang_stall'
 
@@ -49,6 +53,24 @@ export const BUNGEOPPANG_VENDOR_RAGE = Object.freeze({
   returnSpeedUnits: 1.2,
 })
 
+// Stage 8 「새싹 상점가」 주인 있는 노점 4개(기획 Planner/stage8_market_street_plan_20261205.md §5-7, Terry 12-05 "노점 주인은 모두 격노한다").
+// HP만 45(스7 30 × 1.5 — 노점 줄이 통로 벽이라 스치는 몸이 훨씬 많다), 나머지 닿음 값은 스7과 같다.
+// 좀비 닿음은 몸 반경으로 잰다(스8만): 스8 몸은 스7보다 크다(밥줄 E113 반경 0.373u > 고정 여유 0.36u) — 고정 여유로는 노점 면에 붙어 민
+// 떨이 손님(중심 = 면 + 0.374u)이 한 번도 닿지 않았다. 풀 좀비는 '몸 가장자리가 사각형에서 zombieContactBodySlackUnits 안'이면 닿음
+// (로사리와 같은 0.08u 여유), 훑는 상자는 가장 큰 스8 몸(E119 반경 0.579u) + 여유를 덮는 zombieContactScanPadUnits. 특수 적은 그 상자.
+// 스7(BUNGEOPPANG_STALL_RULES)은 slack이 없어 예전 고정 0.36u 그대로다.
+export const MARKET_STALL_RULES = Object.freeze({ ...BUNGEOPPANG_STALL_RULES, maxHp: 45, zombieContactBodySlackUnits: 0.08, zombieContactScanPadUnits: 0.7 })
+
+// 스테이지별 값. rage(추격 속도·예고·원·틱)는 스7과 같은 객체를 쓴다(Terry: 스8도 같은 값).
+//   shutterSec: 이 시각(게임 시계, 정지 제외)에 주인 있는 노점마다 셔터가 내려가고, 셔터 내린 노점은 닿아도 깎이지 않는다
+//     (이미 화난 주인은 끝까지 간다). 스8 = 205초 = 마틸다 예고(expansionContent stage8.flashSale.shutterSec와 같은 값).
+//   regularMaxBarrages: 이번 판에 그 노점에서 산 적이 있으면(단골) 그 주인의 난타 횟수 상한. null = 단골 규칙 없음.
+export const STALL_STAGE_RULES = Object.freeze({
+  stage7: Object.freeze({ stall: BUNGEOPPANG_STALL_RULES, rage: BUNGEOPPANG_VENDOR_RAGE, shutterSec: null, regularMaxBarrages: null }),
+  stage8: Object.freeze({ stall: MARKET_STALL_RULES, rage: BUNGEOPPANG_VENDOR_RAGE, shutterSec: 205, regularMaxBarrages: 1 }),
+})
+export function getStallStageRules(stageId) { return STALL_STAGE_RULES[stageId] ?? null }
+
 // 탈출구 빨려 들어가기 시작 반경(components/EscapePortal.jsx PORTAL_TRIGGER_RADIUS와 같은 값 — stageRuntimeProbe도 같은 방식으로 따라 쓴다).
 export const PORTAL_SUCTION_TRIGGER_UNITS = 0.6
 export function isPortalSuctionStarted(portal, x, z) {
@@ -62,15 +84,15 @@ export const VENDOR_PHASE = Object.freeze({
 
 // ── 노점 HP ─────────────────────────────────────────────────────────────────────
 export function createStallState(rules = BUNGEOPPANG_STALL_RULES) {
-  return { hp: rules.maxHp, maxHp: rules.maxHp, broken: false, brokenAtMs: -1, lastHitMs: -Infinity, hits: 0, cooldowns: new Map() }
+  return { hp: rules.maxHp, maxHp: rules.maxHp, broken: false, brokenAtMs: -1, lastHitMs: -Infinity, hits: 0, cooldowns: new Map(), shuttered: false }
 }
 
 /**
  * 몸 하나(key: 풀 좀비 index*65536+generation, 특수 적 id, 로사리 'player')가 닿았다. 쿨다운이 지났으면 피해를 넣는다.
- * 반환: 'hit' | 'broken'(이번 타격으로 부서짐) | null(쿨다운 중·이미 부서짐).
+ * 반환: 'hit' | 'broken'(이번 타격으로 부서짐) | null(쿨다운 중·이미 부서짐·셔터 내림).
  */
 export function claimStallContact(stall, key, nowMs, rules = BUNGEOPPANG_STALL_RULES) {
-  if (stall.broken) return null
+  if (stall.broken || stall.shuttered) return null
   const last = stall.cooldowns.get(key)
   if (last !== undefined && nowMs - last < rules.contactCooldownMs) return null
   stall.cooldowns.set(key, nowMs)
@@ -133,6 +155,7 @@ export function createVendorState(home = { x: 0, z: 0, yaw: 0 }) {
     seatX: home.x, seatZ: home.z, moving: false, speed: 0,
     dirX: 0, dirZ: 1, areaX: 0, areaZ: 0, barrages: 0,
     nextTick: 0, connected: false, planCents: 0, planTicks: 0, planIndex: 0, deliveredCents: 0,
+    maxBarrages: null, // null = cfg.maxBarrages(스7). 단골이면 startVendorRage가 1로 둔다.
   }
 }
 
@@ -146,11 +169,12 @@ function clearEvents(ev) {
 
 function enter(v, phase, nowMs) { v.phase = phase; v.phaseStartMs = nowMs }
 
-// 노점이 부서진 순간. seat = 한숨 뒤 주저앉을 자리(부서진 노점 옆).
-export function startVendorRage(v, nowMs, seat = null) {
+// 노점이 부서진 순간. seat = 한숨 뒤 주저앉을 자리(부서진 노점 옆). maxBarrages = 이 분노의 난타 상한(단골 1, 없으면 cfg 값).
+export function startVendorRage(v, nowMs, seat = null, { maxBarrages = null } = {}) {
   if (v.phase !== VENDOR_PHASE.IDLE) return false
   enter(v, VENDOR_PHASE.ENRAGED, nowMs)
   v.rageStartMs = nowMs
+  v.maxBarrages = maxBarrages
   if (seat) { v.seatX = seat.x; v.seatZ = seat.z }
   return true
 }
@@ -278,7 +302,7 @@ function stepBarrage(v, ctx, ev, cfg, t) {
     v.barrages += 1
     ev.barrageEnded = true
     const rageSec = (ctx.nowMs - v.rageStartMs) / 1000
-    if (v.barrages >= cfg.maxBarrages || rageSec >= cfg.rageMaxSec) { enter(v, VENDOR_PHASE.CALM, ctx.nowMs); ev.calmed = true }
+    if (v.barrages >= (v.maxBarrages ?? cfg.maxBarrages) || rageSec >= cfg.rageMaxSec) { enter(v, VENDOR_PHASE.CALM, ctx.nowMs); ev.calmed = true }
     else enter(v, VENDOR_PHASE.RECOVER, ctx.nowMs)
   }
   return ev
@@ -296,4 +320,82 @@ function moveBy(v, mx, mz, ctx) {
   if (!ctx.collides || !ctx.collides(nx, v.z)) v.x = nx
   const nz = Math.max(-hz, Math.min(hz, v.z + mz))
   if (!ctx.collides || !ctx.collides(v.x, nz)) v.z = nz
+}
+
+// ── 노점 여러 개(노점 id마다 노점·주인 상태) ───────────────────────────────────────
+// defs: [{ id, home: { x, z, yaw }, seat: { x, z } | null }]. 스7 = 노점 하나. 프레임 경로에서 객체를 만들지 않는다(scratch ctx 하나).
+export function createStallSet(stageId, defs) {
+  const rules = getStallStageRules(stageId) ?? STALL_STAGE_RULES.stage7
+  const entries = defs.map((d, index) => ({
+    id: d.id, index, stall: createStallState(rules.stall), vendor: createVendorState(d.home), ev: createVendorEvents(),
+    seat: d.seat ?? null, regular: false, applyHp: 0, contact: null,
+  }))
+  return {
+    stageId, rules, entries, byId: new Map(entries.map((e) => [e.id, e])), shuttered: false,
+    ctx: { nowMs: 0, dtSec: 0, playerX: 0, playerZ: 0, playerSpeed: 3, playerHp: 0, bounds: null, collides: null },
+  }
+}
+
+// 노점이 부서진 순간 주인을 화나게 한다(주인 있는 노점은 빠짐없이 — 상한 없음). regular = 이번 판에 이 노점에서 산 적 있음.
+export function breakStallVendor(set, entry, nowMs, { regular = false } = {}) {
+  entry.regular = regular === true
+  const max = entry.regular && set.rules.regularMaxBarrages != null ? set.rules.regularMaxBarrages : null
+  return startVendorRage(entry.vendor, nowMs, entry.seat, { maxBarrages: max })
+}
+
+export function isStallShutterTime(set, elapsedMs) {
+  return set.rules.shutterSec != null && elapsedMs >= set.rules.shutterSec * 1000
+}
+// 셔터: 아직 서 있는 노점마다 셔터를 내린다(한 번). 부서진 노점은 내릴 것이 없다. 반환: 이번에 셔터를 내린 노점 수.
+export function shutterStallSet(set) {
+  if (set.shuttered || set.rules.shutterSec == null) return 0
+  set.shuttered = true
+  let n = 0
+  for (const e of set.entries) if (!e.stall.broken) { e.stall.shuttered = true; n += 1 }
+  return n
+}
+
+// 확정됐지만 아직 들어가지 않은 난타 피해(0.01 HP). 다른 주인의 새 난타는 이것을 뺀 HP의 1/3로 정한다 —
+// 두 난타가 겹치면 1/3 → 남은 것의 1/3(합 5/9), 시차와 상관없이 그보다 많아지지 않는다.
+export function pendingBarrageCents(set) {
+  let c = 0
+  for (const e of set.entries) { const v = e.vendor; if (v.connected) c += v.planCents - v.deliveredCents }
+  return c
+}
+
+/**
+ * 주인 전원 한 고정 스텝. ctx = stepVendor와 같은 모양(playerHp = 지금 로사리 HP). 주인마다 entry.ev(사건)와
+ * entry.applyHp(이번 스텝에 넣을 HP — 앞 주인의 몫을 뺀 HP로 잘라 혼자서는 죽이지 못함)를 채운다. 부르는 쪽은 entries 순서대로
+ * applyHp를 applyUnmitigatedPlayerDamage로 넣는다. 노점 하나(스7)면 예전 한 주인 경로와 같은 값이다.
+ */
+export function stepStallSetVendors(set, ctx) {
+  const sc = set.ctx
+  sc.nowMs = ctx.nowMs; sc.dtSec = ctx.dtSec; sc.playerX = ctx.playerX; sc.playerZ = ctx.playerZ; sc.playerSpeed = ctx.playerSpeed
+  sc.bounds = ctx.bounds; sc.collides = ctx.collides ?? null
+  let hp = ctx.playerHp
+  for (const e of set.entries) {
+    const pending = pendingBarrageCents(set)
+    sc.playerHp = pending > 0 ? hp - pending / 100 : hp
+    stepVendor(e.vendor, sc, e.ev, set.rules.rage)
+    e.applyHp = e.ev.damageCents > 0 ? clampBarrageTickHp(e.ev.damageCents / 100, hp) : 0
+    hp -= e.applyHp
+  }
+}
+
+// 판 끝(게임오버·클리어)·스테이지 전환·탈출구: 모든 주인의 예고·난타·남은 틱을 버린다.
+export function cancelStallSetAttacks(set, nowMs) { for (const e of set.entries) cancelVendorAttack(e.vendor, nowMs) }
+// 정지·레벨업에서 돌아온 순간: 예고 중인 주인마다 예고를 처음부터 다시(영역 = 지금 로사리 자리).
+export function restartStallSetTelegraphs(set, nowMs, playerX, playerZ) {
+  let n = 0
+  for (const e of set.entries) if (restartVendorTelegraph(e.vendor, nowMs, playerX, playerZ)) n += 1
+  return n
+}
+export function isAnyStallVendorAttacking(set) { for (const e of set.entries) if (isVendorAttacking(e.vendor)) return true; return false }
+// 화가 난 주인(분노 ~ 난타 사이클)이 있는가 — 상점 버튼을 감출 때 쓸 수 있다(기획 §14 단계 B 받아들임 4).
+export function isAnyStallVendorRaging(set) {
+  for (const e of set.entries) {
+    const p = e.vendor.phase
+    if (p === VENDOR_PHASE.ENRAGED || p === VENDOR_PHASE.CHASE || p === VENDOR_PHASE.TELEGRAPH || p === VENDOR_PHASE.BARRAGE || p === VENDOR_PHASE.RECOVER) return true
+  }
+  return false
 }

@@ -95,13 +95,13 @@ describe('no toast for fodder, bosses or stages 7-10', () => {
     expect(q.queue).toEqual([])
   })
 
-  // 2026-11-29: stage7(학교 앞 마을)은 웨이브 표준을 타므로 첫 등장 안내도 나온다. 8~10은 그대로 없음.
-  it('stages 8-10 (and unknown stages) never queue', () => {
+  // 2026-11-29: stage7(학교 앞 마을)은 웨이브 표준을 타므로 첫 등장 안내도 나온다. 2026-12-05 stage8(새싹 상점가)도. 9~10은 그대로 없음.
+  it('stages 9-10 (and unknown stages) never queue', () => {
     const q = createWaveDebutQueue()
-    for (const stageId of ['stage8', 'stage9', 'stage10', null, 'title']) {
+    for (const stageId of ['stage9', 'stage10', null, 'title']) {
       expect(noteWaveDebut(q, special('E02', stageId))).toBe(false)
     }
-    for (let n = 1; n <= 7; n += 1) {
+    for (let n = 1; n <= 8; n += 1) {
       expect(noteWaveDebut(createWaveDebutQueue(), special('E02', `stage${n}`))).toBe(true)
     }
   })

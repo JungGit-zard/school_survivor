@@ -24,6 +24,7 @@ import { ENEMY_STATS } from '../components/Enemy.jsx'
 import { getRuntimeSpawnEventsForStage } from './burstEvents.js'
 import { playerPos } from './refs.js'
 import { getStageBounds } from './stageConfig.js'
+import { getMarketBreakableStallDefs } from '../components/MarketBreakableStalls.jsx'
 const randomSeed=()=>{let x=777;return()=>((x=Math.imul(x,1664525)+1013904223)>>>0)/4294967296}
 afterEach(clearExpansionAttacks)
 const args=(deltaMs=2500)=>({deltaMs,playing:true,alive:true,gameKey:1,x:0,z:0,playerX:0,playerZ:.5,hpRatio:1})
@@ -32,6 +33,7 @@ describe('expansion real integrations',()=>{
  // 일반 적 190마리를 쓴다. 링 거리(8.5u) 규칙은 포메이션 없는 행에만 적용한다. stage7(2026-11-29 학교 앞 마을)은 18.72×32u·가게 문 앞 기습(shop_doors, 3u). 8~10은 기존 그대로.
  it.each(Object.values(EXPANSION_STAGES))('$id safe scheduled events reach actual pool and special boss route without fallback',stage=>{
   const cache={id:stage.id,bounds:stage.id==='stage6'||stage.id==='stage7'?getStageBounds(stage.id):{halfX:7.5,halfZ:19.2},obstacles:getStageObjectSightObstacles(stage.id)}
+  // 2026-12-05 stage8 반짝 세일 「떨이 손님」(sale_crowd)은 가게 문(x ±7.8)에서 나온다 — 문 앞 최소 거리 2u(lib/expansionSpawns.js SALE_CROWD_MIN_PLAYER_DISTANCE).
   const expectedNormal=stage.events.filter(e=>!e.type.startsWith('B')).reduce((n,e)=>n+e.count,0)
   let pool=createEnemyEntityPool();const random=randomSeed();let bossCount=0,normal=0,coin=0
   const saved=playerPos.clone();playerPos.set(0,0,0)
@@ -40,7 +42,7 @@ describe('expansion real integrations',()=>{
    if(pool.activeCount>130){expect(pool.validateInvariants()).toBe(true);pool=createEnemyEntityPool()}
    const batch=buildExpansionBurstBatch(cache,evt,{pooledActive:0,specialActive:0,pooledQueued:0},random)
    expect(batch.length).toBeGreaterThan(0)
-   const minDistance=row=>row.type.startsWith('B')?5.999:evt.formation==='assembly_row'?3:evt.formation==='track_lanes'?4:evt.formation==='shop_doors'?3:8.499
+   const minDistance=row=>row.type.startsWith('B')?5.999:evt.formation==='assembly_row'?3:evt.formation==='track_lanes'?4:evt.formation==='shop_doors'?3:evt.formation==='sale_crowd'?1.999:8.499
    for(const row of batch){expect(row.pos.every(Number.isFinite)).toBe(true);expect(Math.hypot(row.pos[0],row.pos[2])).toBeGreaterThanOrEqual(minDistance(row))
     if(row.type.startsWith('B')){bossCount++;continue}
     expect(pool.spawn({type:row.type,hp:row.statOverride?.hp??ENEMY_STATS[row.type].hp,maxHp:row.statOverride?.hp??ENEMY_STATS[row.type].hp,x:row.pos[0],z:row.pos[2],spawnTimer:300})).toBeTruthy()
@@ -57,20 +59,33 @@ describe('expansion real integrations',()=>{
   for(const stage of Object.values(EXPANSION_STAGES)){
    // 2026-11-29 stage7 학교 앞 마을: 작은 덩어리 7개(가로수 화단 2·뽑기 기계 2·벤치·미끄럼틀·파라솔 테이블), 가운데 2u 이상 비움.
    // 2026-12-05 stage8 새싹 상점가: 노점·시계탑·뻥튀기 기계 13개(기획 §3-5). 가운데 시계탑만 중앙에 선다(광장 랜드마크).
-   const count=stage.id==='stage6'?2:stage.id==='stage7'?7:stage.id==='stage8'?21:4
+   // stage8 = 고정 17개 + 주인 있는 노점 4개(부서짐). 노점 넷은 아래 breakables로 센다.
+   const count=stage.id==='stage6'?2:stage.id==='stage7'?7:stage.id==='stage8'?17:4
    // stage6은 퀘스트 의뢰 학생 2명(비 solid)이 배치에 더해진다(2026-11-13). solid·시야 장애물 수는 골대 2개 그대로.
    // 2026-12-05 stage7 붕어빵 노점(layout.breakables 1개): 장애물·시야 목록에는 들어가고, 로사리 콜라이더는 노점 컴포넌트가 직접 가진다(정적 콜라이더 목록 밖).
-   const breakables=stage.layout?.breakables?.length??0
+   // 2026-12-05 stage8 단계 B: 주인 있는 노점 4개(layout.marketStalls hasVendor — layout.obstacles 안의 사각형)도 같은 길로 breakable이 됐다.
+   // 그래서 정적 로사리 콜라이더(getStageObjectColliders)는 21 → 17이지만 노점이 서 있는 동안은 여전히 단단하다:
+   // 좀비 이동·스폰 회피·무기 사선·탄 막힘(RANGED_PROP_BLOCK_STAGE_IDS)은 시야 장애물(21개 그대로)을 보고, 로사리는
+   // MarketBreakableStalls.jsx의 BreakableStallColliders가 노점마다 콜라이더를 가진다(부서지면 그 노점 것만 빠진다).
+   const vendorStallIds=(stage.layout?.marketStalls??[]).filter(s=>s.hasVendor).map(s=>s.obstacleId)
+   const breakables=(stage.layout?.breakables?.length??0)+vendorStallIds.length
    const placements=getStageObjectPlacements(stage.id).filter(p=>p.type==='expansionObstacle'&&!p.breakable);expect(placements).toHaveLength(count)
    expect(getStageObjectPlacements(stage.id).filter(p=>p.breakable)).toHaveLength(breakables)
    expect(getStageObjectColliders(stage.id)).toHaveLength(count);expect(getStageObjectSightObstacles(stage.id)).toHaveLength(count+breakables)
+   if(vendorStallIds.length){
+    expect(vendorStallIds).toHaveLength(4)
+    const sightIds=new Set(getStageObjectSightObstacles(stage.id).map(o=>o.id))
+    for(const id of vendorStallIds)expect(sightIds.has(id)).toBe(true)
+    // 로사리 콜라이더: 노점 컴포넌트가 콜라이더를 마운트하는 노점 = breakable 노점 넷 그대로(하나라도 빠지면 로사리가 통과한다).
+    expect(getMarketBreakableStallDefs(stage.id).map(d=>d.id).sort()).toEqual([...vendorStallIds].sort())
+   }
    if(stage.id==='stage6'){expect(placements.map(p=>[p.position[0],p.position[2]])).toEqual([[0,-7.7],[0,7.7]]);expect(getStageObjectPlacements(stage.id).filter(p=>p.type==='unconsciousStudent').map(p=>p.id)).toEqual(['stage6-student-relay-east','stage6-student-roll-west']);continue}
    // stage7은 퀘스트 의뢰 학생 2명(비 solid, 2026-12-01)이 더해진다. solid·시야 장애물은 7개 그대로.
    const students=stage.id==='stage7'?['stage7-student-stationery-west','stage7-student-academy-east']:[]
    expect(getStageObjectPlacements(stage.id).filter(p=>p.type==='unconsciousStudent').map(p=>p.id)).toEqual(students)
    expect(getStageObjectPlacements(stage.id)).toHaveLength(count+breakables+students.length)
    // stage8 중앙통로는 반폭 1.8u(2026-12-05, 천막 eb2 앞은 1.45u) — 그 스테이지는 1.4u 기준, 시계탑은 광장 한가운데라 뺀다.
-   for(const p of placements)if(p.id!=='exp_s8_clock_tower')expect(Math.abs(p.position[0])-p.props.halfX).toBeGreaterThanOrEqual(stage.id==='stage8'?1.4:2)
+   for(const p of [...placements,...getStageObjectPlacements(stage.id).filter(p=>vendorStallIds.includes(p.id))])if(p.id!=='exp_s8_clock_tower')expect(Math.abs(p.position[0])-p.props.halfX).toBeGreaterThanOrEqual(stage.id==='stage8'?1.4:2)
   }
  })
  it('keeps absolute new stats, normal 30-percent drops and exact boss gold/XP',()=>{

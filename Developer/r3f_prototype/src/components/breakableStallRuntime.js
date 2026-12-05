@@ -1,0 +1,152 @@
+// 부서지는 노점(주인 있는 노점) 공용 런타임 — 스7 붕어빵 노점(VillageBungeoppangStall.jsx, 노점 1개)과
+// 스8 「새싹 상점가」 노점 4개(MarketBreakableStalls.jsx)가 같은 길을 탄다(2026-12-05 단계 B, threemini).
+// 규칙·값은 lib/bungeoppangStall.js(스테이지별), 여기는 런타임 연결만: 닿음 검사(좀비·로사리), 부서짐 기록(장애물 은퇴 + 스토어),
+// 주인 전원 한 스텝 + 피해 넣기(큰 숫자 하나 + 감산 없는 피해), 탈출구 빨려 들어가기 취소. 그림은 각 컴포넌트가 한다.
+// 매 프레임 할당 없음: 런타임 객체·스크래치·ctx는 만들 때 한 번.
+import { selectPlayerMoveSpeed, useGameStore } from '../store/useGameStore.js'
+import { findShopSellerByStallId, hasStageShops } from '../lib/stageShops.js'
+import { retargetSaleCrowd } from '../lib/expansionSpawns.js'
+import { enemyPool, playerPos, portalTarget } from '../lib/refs.js'
+import { DAMAGE_NUMBER_COLORS, emitDamageNumber } from '../lib/damageNumbers.js'
+import { getStageBounds } from '../lib/stageConfig.js'
+import { createWeaponTargetScratch, scanOrientedBoxEnemiesInto } from '../lib/weaponTargeting.js'
+import { collidesEnemyObstacle } from '../lib/enemySimulation.js'
+import { getStageObjectSightObstacles, retireBreakableStageObstacle } from './StageObjects/stageObjectColliders.js'
+import {
+  VENDOR_PHASE, breakStallVendor, cancelStallSetAttacks, claimStallContact, createStallSet, isAnyStallVendorAttacking, isNearRect,
+  isPortalSuctionStarted, pruneStallCooldowns, stepStallSetVendors,
+} from '../lib/bungeoppangStall.js'
+
+export const BUNGEOPPANG_VENDOR_DAMAGE_SOURCE = 'bungeoppangVendor'
+export const STALL_SCAN_MS = 100
+const PRUNE_MS = 3000
+
+/** defs: [{ id, rect: { x, z, halfX, halfZ }, home: { x, z, yaw }, seat: { x, z } }] — 순서 = 주인 스텝 순서. */
+export function createBreakableStallRuntime(stageId, defs) {
+  const set = createStallSet(stageId, defs)
+  const obstacles = getStageObjectSightObstacles(stageId)
+  return {
+    set, rects: defs.map((d) => d.rect), scratch: createWeaponTargetScratch(), lastScanMs: -Infinity, lastPruneMs: 0,
+    bounds: getStageBounds(stageId), obstacles,
+    // 상점이 있는 스테이지(스8)만: 화난 주인 목록을 스토어(ragingVendorStallIds)에 비추고, 부서지면 그 가게 세일 손님을 놓아준다.
+    // 스7은 상점이 없어 둘 다 하지 않는다(스토어·풀을 건드리지 않음).
+    // ragingMask = 지금 비춘 주인 비트(노점 순서) — 바뀔 때만 배열을 만들어 넣는다(프레임 경로 할당 없음).
+    hasShops: hasStageShops(stageId), ragingMask: 0,
+    collides: (x, z) => collidesEnemyObstacle(x, z, 0.28, obstacles, obstacles.length),
+    ctx: { nowMs: 0, dtSec: 0, playerX: 0, playerZ: 0, playerSpeed: 3, playerHp: 0, bounds: null, collides: null },
+  }
+}
+
+/**
+ * 닿음 검사(SCAN_MS마다): 서 있고 셔터가 없는 노점마다 둘레의 좀비(몸마다 1초 쿨다운)와 로사리. 결과는 entry.contact
+ * ('hit' | 'broken' | null). 이번 프레임에 검사했으면 true.
+ */
+export function scanBreakableStallContacts(rt, nowMs) {
+  if (nowMs - rt.lastScanMs < STALL_SCAN_MS) return false
+  rt.lastScanMs = nowMs
+  const { entries, rules } = rt.set
+  // 스8: 몸 반경 + slack로 잰다(MARKET_STALL_RULES 주석). 스7: slack 없음 → 고정 여유 그대로.
+  const slack = rules.stall.zombieContactBodySlackUnits ?? null
+  const pad = slack === null ? rules.stall.zombieContactPadUnits : rules.stall.zombieContactScanPadUnits
+  let anyStanding = false
+  for (let s = 0; s < entries.length; s += 1) {
+    const e = entries[s]
+    e.contact = null
+    if (e.stall.broken || e.stall.shuttered) continue
+    anyStanding = true
+    const rect = rt.rects[s]
+    const count = scanOrientedBoxEnemiesInto(rt.scratch, rect.x, rect.z, 0, rect.halfX + pad, rect.halfZ + pad)
+    for (let i = 0; i < count && !e.stall.broken; i += 1) {
+      const special = rt.scratch.special[i]
+      const index = rt.scratch.indices[i]
+      if (slack !== null && special == null && index >= 0
+        && !isNearRect(rect, enemyPool.posX[index], enemyPool.posZ[index], 0.28 * (enemyPool.visualScale[index] || 4 / 3) + slack)) continue
+      const key = special ?? (index * 65536 + rt.scratch.generations[i])
+      const r = claimStallContact(e.stall, key, nowMs, rules.stall)
+      if (r) e.contact = r
+    }
+    if (!e.stall.broken && isNearRect(rect, playerPos.x, playerPos.z, rules.stall.playerContactPadUnits)) {
+      const r = claimStallContact(e.stall, 'player', nowMs, rules.stall)
+      if (r) e.contact = r
+    }
+  }
+  if (anyStanding && nowMs - rt.lastPruneMs > PRUNE_MS) {
+    rt.lastPruneMs = nowMs
+    for (const e of entries) if (!e.stall.broken) pruneStallCooldowns(e.stall, nowMs, rules.stall)
+  }
+  return true
+}
+
+/**
+ * 노점이 부서진 순간: 장애물 은퇴(좀비 이동·스폰·무기 사선·탄 막힘이 한 번에 풀림), 스토어 brokenStallIds 기록(가게 닫힘),
+ * 주인 격노(단골이면 난타 1번 — 스토어 stallIdsBoughtFrom). 로사리 콜라이더는 컴포넌트가 brokenIds 상태로 뺀다.
+ */
+export function breakStallEntry(rt, entry, nowMs) {
+  retireBreakableStageObstacle(entry.id)
+  const live = useGameStore.getState()
+  const bought = live.stallIdsBoughtFrom
+  const regular = Array.isArray(bought) ? bought.includes(entry.id) : bought instanceof Set ? bought.has(entry.id) : false
+  recordBrokenStall(entry.id, nowMs)
+  // 스8 반짝 세일 「떨이 손님」: 이 노점을 밀던 손님은 빈 자리를 밀지 않고 바로 보통 좀비(추격)가 된다. 스7은 상점이 없어 건너뛴다.
+  if (rt.hasShops) {
+    const shopId = findShopSellerByStallId(entry.id)?.shopId
+    if (shopId) retargetSaleCrowd(enemyPool, rt.set.stageId, null, { fromShopId: shopId })
+  }
+  return breakStallVendor(rt.set, entry, nowMs, { regular })
+}
+
+// brokenStallIds(배열) = 상점 담당 isStallShopClosed가 읽는다. brokenStallAtMs(id → 게임 시계 ms) = 세일 순서표가 '예고 전에 부서졌나'를 볼 때 쓴다.
+export function recordBrokenStall(id, nowMs = 0) {
+  const ids = useGameStore.getState().brokenStallIds
+  if (Array.isArray(ids) && ids.includes(id)) return
+  useGameStore.setState((s) => ({
+    brokenStallIds: [...(Array.isArray(s.brokenStallIds) ? s.brokenStallIds : []), id],
+    brokenStallAtMs: { ...(s.brokenStallAtMs && typeof s.brokenStallAtMs === 'object' ? s.brokenStallAtMs : {}), [id]: nowMs },
+  }))
+}
+
+/**
+ * 주인 전원 한 스텝 + 피해. 첫 접촉마다 큰 숫자 하나(1/3 전체)와 빨간 번쩍임(넉백·무적 없음), 틱 피해는 감산 없는 경로.
+ * 로사리가 탈출구에 빨려 들어가기 시작하면 예고·난타를 모두 버리고 true를 돌려준다(그림 정리는 부르는 쪽).
+ */
+export function stepBreakableStallVendors(rt, nowMs, dt, live) {
+  const c = rt.ctx
+  c.nowMs = nowMs; c.dtSec = dt; c.playerX = playerPos.x; c.playerZ = playerPos.z
+  // 추격 속도 = 로사리 지금 이동 속도(상점 이동 속도 버프 포함) × 1.6. 버프가 없으면 player.speed 그대로(스7 값 같음).
+  c.playerSpeed = selectPlayerMoveSpeed(live); c.playerHp = live.player?.hp ?? 0
+  c.bounds = rt.bounds; c.collides = rt.collides
+  stepStallSetVendors(rt.set, c)
+  for (const e of rt.set.entries) {
+    if (e.ev.connectedCents > 0) emitDamageNumber({ x: playerPos.x, y: 1.6, z: playerPos.z, amount: e.ev.connectedCents / 100, colorHex: DAMAGE_NUMBER_COLORS.player, isCritical: true })
+    if (e.applyHp > 0) live.applyUnmitigatedPlayerDamage(e.applyHp, { source: BUNGEOPPANG_VENDOR_DAMAGE_SOURCE, flash: e.ev.connected, showNumber: false })
+  }
+  if (isAnyStallVendorAttacking(rt.set) && isPortalSuctionStarted(portalTarget, playerPos.x, playerPos.z)) {
+    cancelStallSetAttacks(rt.set, nowMs)
+    publishRagingVendors(rt)
+    return true
+  }
+  publishRagingVendors(rt)
+  return false
+}
+
+// 화난 주인(분노·추격·예고·난타, 난타 사이 숨 고르기 포함 — 한숨(CALM)부터는 아님)이 있는 노점 id를 스토어 ragingVendorStallIds에
+// 비춘다. 그동안 상점 카드가 열리지 않는다(stageShops.evaluateShopOpen 'vendor-raging'). 바뀐 순간에만 쓴다.
+const RAGING_PHASES = new Set([VENDOR_PHASE.ENRAGED, VENDOR_PHASE.CHASE, VENDOR_PHASE.TELEGRAPH, VENDOR_PHASE.BARRAGE, VENDOR_PHASE.RECOVER])
+export function publishRagingVendors(rt) {
+  if (!rt.hasShops) return
+  const { entries } = rt.set
+  let mask = 0
+  for (let i = 0; i < entries.length; i += 1) if (RAGING_PHASES.has(entries[i].vendor.phase)) mask |= 1 << i
+  if (mask === rt.ragingMask) return
+  rt.ragingMask = mask
+  const ids = []
+  for (let i = 0; i < entries.length; i += 1) if (mask & (1 << i)) ids.push(entries[i].id)
+  useGameStore.getState().setRagingVendorStallIds(ids)
+}
+
+// 판 끝(게임오버·클리어)·스테이지 전환(언마운트): 비춘 목록을 비운다. 스7(hasShops false)은 아무것도 하지 않는다.
+export function clearRagingVendors(rt) {
+  if (!rt?.hasShops || rt.ragingMask === 0) return
+  rt.ragingMask = 0
+  useGameStore.getState().setRagingVendorStallIds([])
+}

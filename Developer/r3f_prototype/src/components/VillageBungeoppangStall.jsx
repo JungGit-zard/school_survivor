@@ -7,37 +7,34 @@
 //   → 2번 또는 12초 뒤 한숨 → 부서진 노점 옆에 주저앉는다. 사람이라 무기 표적이 아니고 좀비와 서로 무시한다.
 // - 정지·레벨업 중에는 멈춘다(usePlayingFrame). 게임오버·클리어·스테이지 전환이면 예고·탄·남은 틱을 버린다(언마운트 또는 phase 구독).
 // 매 프레임 할당 없음: 상태·스크래치·행렬은 ref에 한 번 만든다.
+// 2026-12-05 단계 B(스8 노점 4개): 규칙·닿음·부서짐·주인 스텝·피해·로사리 콜라이더는 스8과 같은 공용 길
+// (breakableStallRuntime.js · BreakableStallColliders.jsx · lib/bungeoppangStall.js createStallSet)의 노점 1개짜리 경우다. 그림은 그대로.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { useFrame, useThree } from '@react-three/fiber'
-import { CuboidCollider, RigidBody } from '@react-three/rapier'
 import { usePlayingFrame } from '../lib/usePlayingFrame.js'
 import { useGameStore } from '../store/useGameStore.js'
-import { playerPos, portalTarget } from '../lib/refs.js'
-import { DAMAGE_NUMBER_COLORS, emitDamageNumber } from '../lib/damageNumbers.js'
+import { playerPos } from '../lib/refs.js'
 import { getRuntimeElapsedMs } from '../lib/gameRuntimeTime.js'
 import { emitSfx } from '../lib/sfxEvents.js'
-import { getStageBounds } from '../lib/stageConfig.js'
 import { EXPANSION_STAGES } from '../lib/expansionContent.js'
-import { createWeaponTargetScratch, scanOrientedBoxEnemiesInto } from '../lib/weaponTargeting.js'
-import { collidesEnemyObstacle } from '../lib/enemySimulation.js'
 import { TELEGRAPH_PALETTE, telegraphOpacity, buildTelegraphFeatherGeometry, circleLoop, addOpaqueVertexAlpha } from '../lib/telegraphStyle.js'
-import { getStageObjectSightObstacles, restoreBreakableStageObstacle, retireBreakableStageObstacle } from './StageObjects/stageObjectColliders.js'
+import { restoreBreakableStageObstacle } from './StageObjects/stageObjectColliders.js'
 import {
-  BUNGEOPPANG_STALL_RULES, BUNGEOPPANG_VENDOR_RAGE, VENDOR_PHASE, cancelVendorAttack, claimStallContact, clampBarrageTickHp,
-  createStallState, createVendorEvents, createVendorState, isNearRect, isPortalSuctionStarted, isVendorAttacking, pruneStallCooldowns,
-  restartVendorTelegraph, startVendorRage, stallWearLevel, stepVendor,
+  BUNGEOPPANG_VENDOR_RAGE, VENDOR_PHASE, cancelStallSetAttacks, claimStallContact, restartStallSetTelegraphs, stallWearLevel,
 } from '../lib/bungeoppangStall.js'
 import {
   MASCOT_STALL_BONES, animateSteam, createBungeoppangStallScene, disposeStallObject, localToWorld, setVendorFaceRage,
 } from './expansion/bungeoppangStallModel.js'
+import { breakStallEntry, createBreakableStallRuntime, scanBreakableStallContacts, stepBreakableStallVendors } from './breakableStallRuntime.js'
+import BreakableStallColliders from './BreakableStallColliders.jsx'
+import { poseVendorRig } from './breakableStallVendorPose.js'
 
-export const BUNGEOPPANG_VENDOR_DAMAGE_SOURCE = 'bungeoppangVendor'
+export { BUNGEOPPANG_VENDOR_DAMAGE_SOURCE } from './breakableStallRuntime.js'
 const DEBRIS_COUNT = 26
 const SHOT_COUNT = 16
 const SHOT_FLIGHT_SEC = 0.22
 const SHOT_GAP_SEC = 0.075
-const SCAN_MS = 100
 
 export function getBungeoppangStallData(stageId) {
   return EXPANSION_STAGES[stageId]?.layout?.breakables?.find((b) => b.kind === 'bungeoppangStall') ?? null
@@ -58,7 +55,7 @@ function buildTelegraph(radius) {
 
 export default function VillageBungeoppangStall({ stageId, gameKey }) {
   const data = getBungeoppangStallData(stageId)
-  const [broken, setBroken] = useState(false)
+  const [brokenIds, setBrokenIds] = useState(() => new Set())
   const built = useMemo(() => {
     if (!data) return null
     const scene = createBungeoppangStallScene(data, { debrisCount: DEBRIS_COUNT, shotCount: SHOT_COUNT })
@@ -69,16 +66,16 @@ export default function VillageBungeoppangStall({ stageId, gameKey }) {
 
   const s = useRef(null)
   if (s.current === null && built) {
+    // 노점 1개짜리 노점 묶음(스8과 같은 런타임). stall·vendor는 그 한 항목의 별칭이다.
+    const rt = createBreakableStallRuntime(stageId, [{ id: built.id, rect: built.rect, home: { x: built.home.x, z: built.home.z, yaw: built.yaw }, seat: built.seat }])
+    const entry = rt.set.entries[0]
     s.current = {
-      stall: createStallState(), vendor: createVendorState({ x: built.home.x, z: built.home.z, yaw: built.yaw }), ev: createVendorEvents(),
-      scratch: createWeaponTargetScratch(), lastScanMs: -Infinity, lastPruneMs: 0, t: 0, shakeUntil: 0, breakT: -1,
+      rt, entry, stall: entry.stall, vendor: entry.vendor, t: 0, shakeUntil: 0, breakT: -1,
       wear: { sign: 0, signX: 0, awning: 0, lean: 0 }, debris: null, shots: null, nextShotT: 0, shotHand: 0,
       lastPhase: VENDOR_PHASE.IDLE, faceRage: 0, mat: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(),
-      p: new THREE.Vector3(), sc: new THREE.Vector3(), bounds: getStageBounds(stageId), obstacles: getStageObjectSightObstacles(stageId),
-      collides: null,
+      p: new THREE.Vector3(), sc: new THREE.Vector3(), bounds: rt.bounds,
     }
     const st = s.current
-    st.collides = (x, z) => collidesEnemyObstacle(x, z, 0.28, st.obstacles, st.obstacles.length)
     st.debris = { pos: new Float32Array(DEBRIS_COUNT * 3), vel: new Float32Array(DEBRIS_COUNT * 3), rot: new Float32Array(DEBRIS_COUNT * 3), spin: new Float32Array(DEBRIS_COUNT * 3), size: new Float32Array(DEBRIS_COUNT * 3), resting: 0, active: false }
     st.shots = { t0: new Float32Array(SHOT_COUNT).fill(-1), fx: new Float32Array(SHOT_COUNT), fz: new Float32Array(SHOT_COUNT), tx: new Float32Array(SHOT_COUNT), tz: new Float32Array(SHOT_COUNT), next: 0 }
   }
@@ -97,7 +94,7 @@ export default function VillageBungeoppangStall({ stageId, gameKey }) {
       if (state.phase === prev.phase) return
       const st = s.current
       if (!st) return
-      if (state.phase === 'playing') { restartVendorTelegraph(st.vendor, getRuntimeElapsedMs(), playerPos.x, playerPos.z); return }
+      if (state.phase === 'playing') { restartStallSetTelegraphs(st.rt.set, getRuntimeElapsedMs(), playerPos.x, playerPos.z); return }
       if (state.phase !== 'gameover' && state.phase !== 'cleared') return
       cancelAttack(built, st)
     })
@@ -123,49 +120,22 @@ export default function VillageBungeoppangStall({ stageId, gameKey }) {
     st.t += dt
     const nowMs = getRuntimeElapsedMs()
     const live = useGameStore.getState()
-    const { rect } = built
 
     // ── 닿음 피해(서 있는 동안) ──
-    if (!st.stall.broken) {
-      let result = null
-      if (nowMs - st.lastScanMs >= SCAN_MS) {
-        st.lastScanMs = nowMs
-        const pad = BUNGEOPPANG_STALL_RULES.zombieContactPadUnits
-        const count = scanOrientedBoxEnemiesInto(st.scratch, rect.x, rect.z, 0, rect.halfX + pad, rect.halfZ + pad)
-        for (let i = 0; i < count && !st.stall.broken; i += 1) {
-          const special = st.scratch.special[i]
-          const key = special ?? (st.scratch.indices[i] * 65536 + st.scratch.generations[i])
-          const r = claimStallContact(st.stall, key, nowMs)
-          if (r) result = r
-        }
-        if (!st.stall.broken && isNearRect(rect, playerPos.x, playerPos.z, BUNGEOPPANG_STALL_RULES.playerContactPadUnits)) {
-          const r = claimStallContact(st.stall, 'player', nowMs)
-          if (r) result = r
-        }
-        if (nowMs - st.lastPruneMs > 3000) { st.lastPruneMs = nowMs; pruneStallCooldowns(st.stall, nowMs) }
-      }
+    if (!st.stall.broken && scanBreakableStallContacts(st.rt, nowMs)) {
+      const result = st.entry.contact
       if (result === 'hit') st.shakeUntil = st.t + 0.18
       if (result === 'broken') st.pendingBreak = true
     }
-    if (st.pendingBreak) { st.pendingBreak = false; breakStall(built, st, nowMs, setBroken) }
+    if (st.pendingBreak) { st.pendingBreak = false; breakStall(built, st, nowMs, setBrokenIds) }
 
     poseStall(built, st, dt)
     if (st.debris.active) stepDebris(built, st, dt)
 
-    // ── 주인아저씨 ──
+    // ── 주인아저씨 ── (첫 접촉: 1/3 전체를 큰 숫자 하나로 + 빨간 번쩍임 — breakableStallRuntime.js)
     const v = st.vendor
-    const ev = stepVendor(v, {
-      nowMs, dtSec: dt, playerX: playerPos.x, playerZ: playerPos.z, playerSpeed: live.player?.speed ?? 3, playerHp: live.player?.hp ?? 0,
-      bounds: st.bounds, collides: st.collides,
-    }, st.ev)
-    // 첫 접촉: 1/3 전체를 큰 숫자 하나로(틱마다 숫자 없음) + 빨간 번쩍임(넉백·무적 없음)
-    if (ev.connectedCents > 0) emitDamageNumber({ x: playerPos.x, y: 1.6, z: playerPos.z, amount: ev.connectedCents / 100, colorHex: DAMAGE_NUMBER_COLORS.player, isCritical: true })
-    if (ev.damageCents > 0) {
-      const amount = clampBarrageTickHp(ev.damageCents / 100, live.player?.hp ?? 0)
-      if (amount > 0) live.applyUnmitigatedPlayerDamage(amount, { source: BUNGEOPPANG_VENDOR_DAMAGE_SOURCE, flash: ev.connected, showNumber: false })
-    }
     // 탈출구에 빨려 들어가기 시작하면 예고·난타를 버린다.
-    if (isVendorAttacking(v) && isPortalSuctionStarted(portalTarget, playerPos.x, playerPos.z)) cancelAttack(built, st)
+    if (stepBreakableStallVendors(st.rt, nowMs, dt, live)) cancelAttack(built, st)
     if (v.phase !== st.lastPhase) onVendorPhase(built, st, v.phase)
     poseVendor(built, st, v)
     updateTelegraph(built, st, v)
@@ -177,17 +147,13 @@ export default function VillageBungeoppangStall({ stageId, gameKey }) {
     <>
       <primitive object={built.root} dispose={null} />
       {import.meta.env?.DEV && heroCam && <QaHeroCamera pos={heroCam.pos} look={heroCam.look} />}
-      {!broken && (
-        <RigidBody key={`${gameKey}:stall-collider`} type="fixed" position={[built.rect.x, 0, built.rect.z]} colliders={false} restitution={0} friction={1}>
-          <CuboidCollider args={[built.rect.halfX, 0.6, built.rect.halfZ]} position={[0, 0.6, 0]} />
-        </RigidBody>
-      )}
+      <BreakableStallColliders rects={[{ id: built.id, ...built.rect }]} brokenIds={brokenIds} gameKey={gameKey} />
     </>
   )
 }
 
 function cancelAttack(built, st) {
-  cancelVendorAttack(st.vendor, getRuntimeElapsedMs())
+  cancelStallSetAttacks(st.rt.set, getRuntimeElapsedMs())
   built.telegraph.visible = false
   built.shots.visible = false
   st.shots.t0.fill(-1)
@@ -195,9 +161,8 @@ function cancelAttack(built, st) {
 }
 
 // ── 부서짐 ──
-function breakStall(built, st, nowMs, setBroken) {
-  retireBreakableStageObstacle(built.id)
-  setBroken(true)
+function breakStall(built, st, nowMs, setBrokenIds) {
+  setBrokenIds((prev) => new Set(prev).add(built.id))
   st.breakT = st.t
   const { stall } = built
   // 잔해: 몸·차양은 접고 큰 붕어빵 간판만 떨어진다. 유리·가격판·빛은 사라지고, 김 메시는 먼지 한 번(회색)으로 쓴다.
@@ -224,7 +189,8 @@ function breakStall(built, st, nowMs, setBroken) {
   }
   d.active = true
   built.debris.visible = true
-  if (st.vendor.phase === VENDOR_PHASE.IDLE) startVendorRage(st.vendor, nowMs, built.seat)
+  // 장애물 은퇴 + 스토어 brokenStallIds + 주인 격노(breakableStallRuntime.js)
+  breakStallEntry(st.rt, st.entry, nowMs)
   try { emitSfx({ id: 'slteraCrash', volume: 0.7, rate: 1.15 }) } catch { /* 오디오는 선택 사항 */ }
 }
 function hash(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x) }
@@ -321,81 +287,7 @@ function poseVendor(built, st, v) {
   const { vendor, headSteam } = built
   const b = vendor.userData.bones
   const t = st.t; const pt = (getRuntimeElapsedMs() - v.phaseStartMs) / 1000
-  vendor.position.set(v.x, 0, v.z); vendor.rotation.y = v.yaw
-  b.root.position.y = 0; b.body.position.y = 0.6; b.body.rotation.set(0, 0, 0); b.head.rotation.set(0, 0, 0)
-  b.armL.rotation.set(0, 0, 0.12); b.armR.rotation.set(0, 0, -0.12); b.legL.rotation.set(0, 0, 0); b.legR.rotation.set(0, 0, 0)
-  switch (v.phase) {
-    case VENDOR_PHASE.IDLE: {
-      // 손님 기다리며 틀 뒤집기(2.4초마다 오른손 집게로 휙) + 숨쉬기
-      b.body.position.y = 0.6 + Math.sin(t * 2) * 0.008
-      const p = (t % 2.4) / 2.4
-      b.armR.rotation.x = -0.95 - (p < 0.22 ? Math.sin(p / 0.22 * Math.PI) * 0.55 : 0)
-      b.armR.rotation.z = -0.05
-      b.armL.rotation.x = -0.55
-      b.head.rotation.y = Math.sin(t * 0.5) * 0.22
-      b.head.rotation.x = 0.12 + (p < 0.22 ? 0.12 : 0)
-      break
-    }
-    case VENDOR_PHASE.ENRAGED: {
-      // 두 주먹을 머리 위로 들고 부르르 + 제자리 콩콩
-      b.root.position.y = Math.abs(Math.sin(pt * 14)) * 0.07
-      b.body.rotation.z = Math.sin(pt * 42) * 0.06
-      b.armL.rotation.set(-2.7 + Math.sin(pt * 34) * 0.25, 0, 0.35)
-      b.armR.rotation.set(-2.7 - Math.sin(pt * 34) * 0.25, 0, -0.35)
-      b.head.rotation.x = -0.12
-      break
-    }
-    case VENDOR_PHASE.CHASE:
-    case VENDOR_PHASE.RETURN: {
-      const run = v.phase === VENDOR_PHASE.CHASE
-      const w = run ? 15 : 7; const amp = run ? 0.95 : 0.45
-      const sw = Math.sin(t * w)
-      b.legL.rotation.x = sw * amp; b.legR.rotation.x = -sw * amp
-      b.armL.rotation.x = -sw * amp * 0.9 - (run ? 0.35 : 0); b.armR.rotation.x = sw * amp * 0.9 - (run ? 0.35 : 0)
-      b.body.rotation.x = run ? 0.3 : 0.08
-      b.root.position.y = Math.abs(Math.cos(t * w)) * (run ? 0.07 : 0.025)
-      if (!run) b.head.rotation.x = 0.35
-      break
-    }
-    case VENDOR_PHASE.RECOVER:
-      b.body.position.y = 0.6 + Math.sin(pt * 18) * 0.012
-      b.body.rotation.x = 0.2; b.armL.rotation.x = -0.4; b.armR.rotation.x = -0.4
-      break
-    case VENDOR_PHASE.TELEGRAPH:
-      // 웅크려 두 팔을 뒤로(장전)
-      b.root.position.y = -0.05; b.body.rotation.x = -0.18
-      b.armL.rotation.x = 0.75; b.armR.rotation.x = 0.75
-      b.legL.rotation.x = -0.3; b.legR.rotation.x = 0.25
-      break
-    case VENDOR_PHASE.BARRAGE: {
-      // 「붕어빵 백열난타」: 몸을 비틀며 좌우 주먹을 번갈아 뻗는다(빠름)
-      const j = Math.sin(pt * 30)
-      b.body.rotation.set(0.16, j * 0.28, 0)
-      b.armL.rotation.set(-1.55 - Math.max(0, j) * 0.35, 0, 0.05 + Math.max(0, j) * 0.2)
-      b.armR.rotation.set(-1.55 - Math.max(0, -j) * 0.35, 0, -0.05 - Math.max(0, -j) * 0.2)
-      b.legL.rotation.x = -0.35; b.legR.rotation.x = 0.3
-      b.root.position.y = Math.abs(j) * 0.02
-      break
-    }
-    case VENDOR_PHASE.CALM: {
-      // 크게 한숨: 어깨가 올라갔다(0~0.7초) 푹 처진다
-      const up = pt < 0.7 ? Math.sin(pt / 0.7 * Math.PI) : 0
-      b.body.position.y = 0.6 + up * 0.05
-      b.armL.rotation.x = -0.2 * up; b.armR.rotation.x = -0.2 * up
-      b.head.rotation.x = pt < 0.6 ? -0.25 * up : Math.min(0.5, (pt - 0.6) * 1.2)
-      break
-    }
-    case VENDOR_PHASE.SEATED:
-      // 부서진 노점 옆 바닥에 털썩, 고개 숙이고 가끔 한숨
-      b.root.position.y = -0.44
-      b.legL.rotation.set(-1.45, 0, -0.12); b.legR.rotation.set(-1.45, 0, 0.12)
-      b.body.rotation.x = 0.28 + Math.sin(t * 0.8) * 0.03
-      b.head.rotation.x = 0.42 + Math.sin(t * 0.8) * 0.05
-      b.armL.rotation.set(-0.85, 0, 0.25); b.armR.rotation.set(-0.85, 0, -0.25)
-      break
-    default:
-      break
-  }
+  poseVendorRig(vendor, v, t, pt)
   // 머리 김(분노) / 한숨 김(입 앞)
   if (headSteam.visible) {
     const src = headSteam.userData.sources[0]

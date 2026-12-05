@@ -674,6 +674,7 @@ export function runStageRuntimeProbe({
       runDirX: entry.runCrewDir?.x ?? 1,
       runDirZ: entry.runCrewDir?.z ?? 0,
       waveRole: entry.waveRole,
+      saleCrowd: entry.saleCrowd, // Stage 8 세일 손님 표식(게임 spawnPooledEnemy와 같다)
     })
     if (ok) logSpawn(entry.type, entry.pos[0], entry.pos[2], source, stats.hp)
     else droppedSpawns += 1

@@ -714,6 +714,25 @@ export function isObstacleSteerStage(stageId) {
   return getExpansionStage(stageId)?.layout?.obstacleSteer === true
 }
 
+// Stage 8 반짝 세일 「떨이 손님」(lib/expansionSpawns.js 'sale_crowd', 기획 §6-1): 풀 슬롯 saleUntilSec이 남아 있는 몸은 세일 창 동안
+// 판매처 점(saleGoalX/Z)으로 ×speedMultiplier로 걷는다(노점이면 그 콜라이더 면에 붙어 민다 — 장애물 가장자리 돌기도 끈다).
+// 로사리가 chaseWithinUnits 안에 오거나 창이 끝나면 표식을 지우고 그때부터 보통 추격이다(다시 세일로 돌아가지 않는다).
+// 값은 스테이지 flashSale 데이터(crowdSpeedMultiplier · crowdChasePlayerWithinUnits). 표식이 없는 슬롯·스테이지는 이 경로를 타지 않는다.
+const SALE_CROWD_DEFAULTS = Object.freeze({ speedMultiplier: 1, chaseWithinUnits: 0 })
+let saleCrowdParamCacheId = null
+let saleCrowdParamCache = SALE_CROWD_DEFAULTS
+export function getSaleCrowdWalkParams(stageId) {
+  if (stageId !== saleCrowdParamCacheId) {
+    const sale = getExpansionStage(stageId)?.flashSale
+    saleCrowdParamCacheId = stageId
+    saleCrowdParamCache = sale ? Object.freeze({
+      speedMultiplier: Number.isFinite(sale.crowdSpeedMultiplier) ? sale.crowdSpeedMultiplier : 1,
+      chaseWithinUnits: Number.isFinite(sale.crowdChasePlayerWithinUnits) ? sale.crowdChasePlayerWithinUnits : 0,
+    }) : SALE_CROWD_DEFAULTS
+  }
+  return saleCrowdParamCache
+}
+
 // (x, z) 반지름 radius 원이 겹치는 첫 장애물의 번호, 없으면 -1(collidesEnemyObstacle과 같은 판정).
 function findEnemyObstacleIndex(x, z, radius, obstacles, obstacleCount) {
   for (let obstacleIndex = 0; obstacleIndex < obstacleCount; obstacleIndex += 1) {
@@ -1021,6 +1040,8 @@ export class EnemySimulationRuntime {
       let preserveFacing = false
       // 예고된 공격 이동(돌진·런지 등) 중 preserveFacing으로 표시되지 않는 경로. 지금은 E05 돌진뿐이다.
       let scriptedMove = false
+      // Stage 8 세일 손님이 판매처로 걷는 중(장애물 가장자리 돌기를 끈다 — 노점 면에 붙어 미는 것이 목적).
+      let saleCrowdWalk = false
       let expansionAttack = null
       novel2NoContact = false
       if (groanDue && distance < groanBestDistance && !isCoinFleeType(type) && !isScreenRunner(type)) {
@@ -1219,7 +1240,27 @@ export class EnemySimulationRuntime {
           scriptedMove = true
         }
       } else {
-        if (distance < contactDistance(type) && isMelee(type)) {
+        if (pool.saleUntilSec[index] > 0) {
+          const saleParams = getSaleCrowdWalkParams(context.stageId)
+          if (elapsedSec >= pool.saleUntilSec[index] || distance <= saleParams.chaseWithinUnits) {
+            pool.saleShop[index] = -1
+            pool.saleUntilSec[index] = 0
+          } else {
+            const gx = pool.saleGoalX[index] - posX
+            const gz = pool.saleGoalZ[index] - posZ
+            const goalDistance = Math.hypot(gx, gz)
+            if (goalDistance > 1e-6) {
+              const walk = ENEMY_RUNTIME_SPEED[type] * saleParams.speedMultiplier / goalDistance
+              velocityX = gx * walk
+              velocityZ = gz * walk
+              moving = true
+            }
+            saleCrowdWalk = true
+          }
+        }
+        if (saleCrowdWalk) {
+          // 위에서 정했다(세일 판매처로 걷기).
+        } else if (distance < contactDistance(type) && isMelee(type)) {
           velocityX = 0
           velocityZ = 0
         } else {
@@ -1330,7 +1371,7 @@ export class EnemySimulationRuntime {
             if (pool.steerMs[index] === 0) pool.steerSign[index] = 0
           }
           const speedSq = velocityX * velocityX + velocityZ * velocityZ
-          if (this._positionScratch.blocked === 1 && moving && !preserveFacing && !scriptedMove && !trainCharge && speedSq > 1e-8) {
+          if (this._positionScratch.blocked === 1 && moving && !preserveFacing && !scriptedMove && !trainCharge && !saleCrowdWalk && speedSq > 1e-8) {
             // 곧은 이동(미끄러짐 포함)이 추격 방향으로 얼마나 나아갔나(1 = 막힘 없음).
             const progress = ((nextX - posX) * velocityX + (nextZ - posZ) * velocityZ) / (speedSq * delta)
             const committed = pool.steerSign[index] !== 0

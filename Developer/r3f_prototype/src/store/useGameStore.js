@@ -75,6 +75,25 @@ import { useAuthStore } from './useAuthStore.js'
 import { trackEvent } from '../lib/analytics.js'
 import { DEFAULT_PLAYER_OUTFIT, isPlayerOutfitId } from '../lib/playerOutfitIds.js'
 import { getStageVendingItem, getStageVendingPlacement, getStageVendingRemainingPurchases, isWithinStageVendingRange } from '../lib/stageVending.js'
+import {
+  SHOP_CARD_INPUT_GUARD_MS,
+  SHOP_EFFECT_KINDS,
+  SHOP_PURCHASE_DOUBLE_TAP_MS,
+  emitShopTextbookDrops,
+  evaluateShopOpen,
+  evaluateShopPurchase,
+  findSellerInRange,
+  findShopSellerByStallId,
+  getFlashSaleAt,
+  getStageShopItem,
+  getStageShopSeller,
+  hasShopTextbookDropListener,
+  hasStageShops,
+  isSellerClosed,
+  isShopShutterDown,
+} from '../lib/stageShops.js'
+import { setSaleCrowdShopResolver } from '../lib/expansionSpawns.js'
+import { BUFF_STATS, EMPTY_BUFFS, applyBuffPurchase, getActiveBuffSummary, getBuffValue, setRuntimePlayerBuffs } from '../lib/playerBuffs.js'
 import { getBossKillBonusFromStageScore, getEscapeBonus, getRankingBaseScore, getRankingScorePolicy } from '../lib/rankingScorePolicy.js'
 import { getSlteraRacerBonus, isRacerLegStage } from '../lib/slteraRacerBonus.js'
 import { logDamageTaken } from '../lib/playtestLogger.js'
@@ -143,6 +162,55 @@ function trackRunEnd(state, runs, endPhase) {
 function isLiveStageSlotFor(state) {
   const slot = getLiveStageSlot()
   return !!slot && slot.runKey === toStageRunKey(state.progressRunId) && slot.uid === useAuthStore.getState().user?.uid
+}
+
+// ── 스8 상점(lib/stageShops.js) 판 메모리 ─────────────────────────────────────────────────────────────
+// 저장 규칙(Terry "저장 바꾸기 전에 묻기"): 상점은 새 저장 키도 새 저장 시점도 만들지 않는다. 사는 순간은 자판기와 똑같이
+// goldTotal(메모리)에서 빼고 addStageSlotGoldSpent(값)만 부른다 — 판 끝 결과 쓰기 한 번에 netGold = gold − goldSpent로 접힌다.
+// 구매 기록·버프·부서진 노점 목록은 판 메모리에만 있고, 판 끝·새 판·스테이지 이동에서 비운다.
+const EMPTY_SHOP_LIST = Object.freeze([])
+const EMPTY_SHOP_MAP = Object.freeze({})
+const SHOP_RUN_STATE_CLEARED = Object.freeze({
+  openShopId: null,
+  shopPurchases: EMPTY_SHOP_LIST,
+  stallIdsBoughtFrom: EMPTY_SHOP_LIST,
+  brokenStallIds: EMPTY_SHOP_LIST,
+  brokenStallAtMs: EMPTY_SHOP_MAP,
+  ragingVendorStallIds: EMPTY_SHOP_LIST,
+})
+// 실시간(ms) — 게임이 멈춘 상점 카드 안의 누름 판정용(게임 시계는 카드 동안 멈춰 있다).
+let shopOpenedAtRealMs = -Infinity
+let lastShopPurchaseRealMs = -Infinity
+// 재생 버프의 소수 HP 이월(0.5 HP 단위로 회복한다).
+let buffRegenCarryHp = 0
+const BUFF_REGEN_APPLY_STEP_HP = 0.5
+
+function realNowMs() {
+  return typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now()
+}
+
+function resetShopRuntimeTimers() {
+  shopOpenedAtRealMs = -Infinity
+  lastShopPurchaseRealMs = -Infinity
+  buffRegenCarryHp = 0
+}
+
+// 자판기(purchaseStageVendingItem)와 같은 로그인 판정: 진행도 수화 + 같은 계정 + 이번 판의 기기 칸.
+// QA 샌드박스 판은 자판기처럼 로그인·지출 기록 없이 화면 속에서만 산다.
+function canSpendAccountGoldInRun(state) {
+  if (state.qaSandboxRun === true) return true
+  if (!isFirebaseProgressHydrated()) return false
+  const progressUid = getFirebaseProgressRuntimeSnapshot().uid
+  const authUid = useAuthStore.getState().user?.uid
+  return !!authUid && authUid === progressUid && isLiveStageSlotFor(state)
+}
+
+function shopContextFor(state) {
+  return {
+    elapsedSec: getRuntimeElapsedMs(state.elapsedMs) / 1000,
+    playerPosition: playerPos,
+    signedIn: canSpendAccountGoldInRun(state),
+  }
 }
 
 function computeStageTotals(state, stageId, phaseName) {
@@ -493,7 +561,7 @@ export const useGameStore = create(
     growthMultiplier: buildGrowthMultiplier(EMPTY_PASSIVE_LEVELS),
     passiveVersion: 0,
     phase:       'playing',   // 'playing' | 'paused' | 'levelup' | 'gameover' | 'cleared'
-    pauseSource: null,        // 'manual' | 'auto' | 'dialogue' | null
+    pauseSource: null,        // 'manual' | 'auto' | 'dialogue' | 'vending' | 'shop'(스8 상점 카드) | null
     studentDialogue: null,    // null | { dialogueId, reward?, subjectType, subjectName } — 조사 결과
     introDialogue: null,      // null | { index } — 스테이지1 스토리 인트로 대화창 상태
     introStageId: 'stage1',   // 진행 중인 인트로가 어느 스테이지 대사인지(STAGE_INTRO_IDS 키)
@@ -516,6 +584,18 @@ export const useGameStore = create(
     godMode: false,
     gameKey:     0,
     stageVendingPurchasedItemIds: [],
+    // ── 스8 상점(lib/stageShops.js) — 전부 판 메모리, 저장하지 않는다. 판 끝·새 판·스테이지 이동에서 비운다.
+    // openShopId: 열려 있는 상점 카드의 판매처(pauseSource 'shop'과 함께), 없으면 null.
+    openShopId: null,
+    // shopPurchases: 이번 판 구매 기록 [{ itemId, shopId, saleKey, saleExtra }] — 판당 한도·세일 +1 계산.
+    shopPurchases: EMPTY_SHOP_LIST,
+    // stallIdsBoughtFrom: 이번 판에 한 번이라도 산 노점의 stallId(장애물 id). 노점 담당이 읽는다(단골 → 난타 1번).
+    stallIdsBoughtFrom: EMPTY_SHOP_LIST,
+    // brokenStallIds / brokenStallAtMs: 노점 담당(breakableStallRuntime.recordBrokenStall)이 쓴다. 부서진 노점의 가게는 그 판 동안 닫힌다.
+    brokenStallIds: EMPTY_SHOP_LIST,
+    brokenStallAtMs: EMPTY_SHOP_MAP,
+    // ragingVendorStallIds: 추격·예고·난타 중인 주인의 stallId(제안 — 노점 담당이 채우면 그동안 상점 카드를 열 수 없다).
+    ragingVendorStallIds: EMPTY_SHOP_LIST,
     goldSession: 0,
     goldTotal:   0,
     // 이번 스테이지에서 주운 단추(의상 화폐). 판 끝 결과 쓰기에만 저장된다.
@@ -610,6 +690,13 @@ export const useGameStore = create(
       else if (source === ZOMBIE_CONTACT_DAMAGE_SOURCE) amount *= ZOMBIE_CONTACT_DAMAGE_MULTIPLIER
       amount = applyOutfitDamageTaken(amount, get().runOutfitId, source)
       amount = applyArmorReduction(amount, player.armor ?? 0)
+      // 스8 상점 「받는 피해」 버프(군고구마·초록 물약): 방어력 뒤에 곱한다. 버프가 없으면 배율 1이라 곱하지 않는다.
+      // 마틸다는 killPlayer 경로라 원래 여기를 지나지 않고, 혹시 오더라도 source로 한 번 더 막는다.
+      // 노점 주인 백열난타(applyUnmitigatedPlayerDamage)도 이 함수를 지나지 않는다.
+      if (source !== PAJAMA_GUARD_KILL_SOURCE) {
+        const damageTakenMul = getBuffValue(player.buffs, BUFF_STATS.DAMAGE_TAKEN, getRuntimeElapsedMs(get().elapsedMs))
+        if (damageTakenMul !== 1) amount *= damageTakenMul
+      }
       // Terry 2026-10-31: 이누콘이 깨어 있으면 자기 체력만큼 대신 맞고 크게 짖는다.
       // 남은 피해만 주인공에게 간다. 흡수만 했어도 주인공 피격 무적(INV_DURATION)은 켠다(피격 상한 유지).
       const inucon = resolveInucon(get(), getRuntimeElapsedMs(get().elapsedMs))
@@ -807,7 +894,10 @@ export const useGameStore = create(
       let { xp, xpToNext, level } = player
       // 의상 경험치 배율은 growthMultiplier에 곱하지 않는다(내림 때문에 +8%가 0, −5%가 −20%가 된다).
       // 내림한 기본값 위에 carry로 판 전체에 걸쳐 정확한 비율을 준다. default는 지금과 1도 다르지 않다.
-      const outfitXp = applyOutfitXpCarry(Math.floor(amount * growthMultiplier), xpCarry ?? 0, runOutfitId)
+      // 스8 상점 「응원 스티커」 경험치 버프. 버프가 없으면 배율 1이라 지금 식 그대로다.
+      const xpBuffMul = getBuffValue(player.buffs, BUFF_STATS.XP_GAIN, getRuntimeElapsedMs(get().elapsedMs))
+      const scaledXp = xpBuffMul === 1 ? Math.floor(amount * growthMultiplier) : Math.floor(amount * growthMultiplier * xpBuffMul)
+      const outfitXp = applyOutfitXpCarry(scaledXp, xpCarry ?? 0, runOutfitId)
       xp += outfitXp.gained
       if (outfitXp.carry !== xpCarry) set({ xpCarry: outfitXp.carry })
       let gainedLevelUps = 0
@@ -960,6 +1050,22 @@ export const useGameStore = create(
       const runEndElapsedMs = getRuntimeElapsedMs(get().elapsedMs)
       markRuntimeTimePublished(runEndElapsedMs)
       set({ elapsedMs: runEndElapsedMs, stageVendingPurchasedItemIds: [] })
+      // 스8 상점: 구매 기록·버프는 판이 끝나면 사라진다(저장하지 않음). 부서진 노점 목록은 결과 화면 동안 보드가
+      // 그대로 보이도록 두고, 새 판·스테이지 이동(resetGame)에서 비운다.
+      {
+        const ended = get()
+        const clearBuffs = Array.isArray(ended.player?.buffs) && ended.player.buffs.length > 0
+        if (clearBuffs || (ended.openShopId ?? null) !== null || ended.shopPurchases?.length > 0 || ended.stallIdsBoughtFrom?.length > 0 || ended.ragingVendorStallIds?.length > 0) {
+          set({
+            openShopId: null,
+            shopPurchases: EMPTY_SHOP_LIST,
+            stallIdsBoughtFrom: EMPTY_SHOP_LIST,
+            ragingVendorStallIds: EMPTY_SHOP_LIST,
+            ...(clearBuffs ? { player: { ...ended.player, buffs: EMPTY_BUFFS } } : {}),
+          })
+        }
+        buffRegenCarryHp = 0
+      }
       const s = get()
       // QA 샌드박스: 결과 화면만 띄운다. 미션·해금·기록·진행도 저장·랭킹·GA4 어느 것도 하지 않는다.
       if (s.qaSandboxRun) {
@@ -1498,6 +1604,103 @@ export const useGameStore = create(
       s.phase === 'paused' && s.pauseSource === 'vending' ? { phase: 'playing', pauseSource: null } : {}
     )),
 
+    // ── 스8 상점 카드(lib/stageShops.js) ─────────────────────────────────────────────────────────────
+    // 「가게 열기」 버튼 → 게임 멈춤(pauseSource 'shop'), 자판기·NPC 대화와 같은 방식. BGM은 계속.
+    // 반환 { ok, reason } — reason은 evaluateShopOpen 참고(셔터·부서짐·화난 주인·반경 밖이면 열리지 않음).
+    openShop: (shopId) => {
+      const s = get()
+      const check = evaluateShopOpen(s, shopId, shopContextFor(s))
+      if (!check.ok) return check
+      shopOpenedAtRealMs = realNowMs()
+      set({ phase: 'paused', pauseSource: 'shop', openShopId: shopId })
+      return { ok: true, reason: null }
+    },
+
+    closeShop: () => set((s) => {
+      if (s.phase === 'paused' && s.pauseSource === 'shop') return { phase: 'playing', pauseSource: null, openShopId: null }
+      return s.openShopId !== null ? { openShopId: null } : {}
+    }),
+
+    // 상점에서 하나 산다. 자판기 구매(purchaseStageVendingItem)와 같은 길: 사는 순간 거리 다시 확인, 로그인 판정 같음,
+    // goldTotal(메모리)에서 빼고(음수 불가) addStageSlotGoldSpent(값) 한 번 — 새 저장 키·새 저장 시점 없음, 판 끝 결과 쓰기에 접힌다.
+    // 카드가 열린 상태(pauseSource 'shop', openShopId === shopId)에서만 산다. 카드가 열리고 300ms 안의 누름과,
+    // 직전 구매 뒤 300ms 안의 누름(두 번 누름)은 무시한다(실시간 — 카드 동안 게임 시계는 멈춰 있다).
+    // 반환 { ok, reason, itemId, shopId, goldSpent?, nextGold?, onSale?, effect? }.
+    purchaseShopItem: (shopId, itemId, { stageId = null, gameKey = null } = {}) => {
+      const shopItem = getStageShopItem(itemId)
+      if (!shopItem) return { ok: false, reason: 'unknown-item', itemId, shopId }
+      const nowReal = realNowMs()
+      if (nowReal - shopOpenedAtRealMs < SHOP_CARD_INPUT_GUARD_MS) return { ok: false, reason: 'card-just-opened', itemId, shopId }
+      if (nowReal - lastShopPurchaseRealMs < SHOP_PURCHASE_DOUBLE_TAP_MS) return { ok: false, reason: 'double-tap', itemId, shopId }
+      if (shopItem.effect.kind === SHOP_EFFECT_KINDS.TEXTBOOKS && !hasShopTextbookDropListener()) return { ok: false, reason: 'unavailable', itemId, shopId }
+      const qaSandbox = get().qaSandboxRun === true
+      let result = { ok: false, reason: 'not-applied', itemId, shopId }
+      let textbookDrops = null
+      set((s) => {
+        const reject = (reason) => { result = { ok: false, reason, itemId, shopId }; return s }
+        if (stageId !== null && stageId !== s.currentStageId) return reject('stale-stage')
+        if (gameKey !== null && gameKey !== s.gameKey) return reject('stale-run')
+        const nowMs = getRuntimeElapsedMs(s.elapsedMs)
+        const check = evaluateShopPurchase(s, shopId, itemId, { elapsedSec: nowMs / 1000, playerPosition: playerPos, signedIn: canSpendAccountGoldInRun(s) })
+        if (!check.ok) return reject(check.reason)
+        const price = check.price
+        const nextGold = s.goldTotal - price
+        if (!(nextGold >= 0)) return reject('insufficient-gold')
+        // 자판기와 같은 자리: 동기 구독자가 다시 들어와도 지출이 두 번 쓰이지 않게 set 안에서 한 번 기록한다.
+        if (!qaSandbox) addStageSlotGoldSpent(price)
+        lastShopPurchaseRealMs = nowReal
+        const seller = getStageShopSeller(s.currentStageId, shopId)
+        const effect = shopItem.effect
+        let player = s.player
+        if (effect.kind === SHOP_EFFECT_KINDS.HEAL) {
+          player = { ...player, hp: Math.min(player.maxHp, player.hp + effect.hp), healFlashToken: (player.healFlashToken ?? 0) + 1 }
+        } else if (effect.kind === SHOP_EFFECT_KINDS.MAX_HP) {
+          player = { ...player, maxHp: player.maxHp + effect.hp, hp: player.hp + effect.hp, healFlashToken: (player.healFlashToken ?? 0) + 1 }
+        } else if (effect.kind === SHOP_EFFECT_KINDS.BUFF) {
+          player = { ...player, buffs: applyBuffPurchase(player.buffs, { itemId, stat: effect.stat, value: effect.value, durationMs: effect.durationMs }, nowMs) }
+        } else if (effect.kind === SHOP_EFFECT_KINDS.TEXTBOOKS) {
+          textbookDrops = Array.from({ length: effect.count }, (_, i) => {
+            const angle = (i / effect.count) * Math.PI * 2
+            return { x: playerPos.x + Math.cos(angle) * 0.35, z: playerPos.z + Math.sin(angle) * 0.35, value: effect.xpEach }
+          })
+        }
+        const purchase = Object.freeze({ itemId, shopId, saleKey: check.sale?.saleKey ?? null, saleExtra: check.sale ? check.sale.extraPurchasesPerItem : 0 })
+        const stallId = seller?.stallId ?? null
+        result = { ok: true, reason: null, itemId, shopId, goldSpent: price, nextGold, onSale: check.onSale, effect: effect.kind }
+        return {
+          player,
+          goldTotal: nextGold,
+          shopPurchases: Object.freeze([...s.shopPurchases, purchase]),
+          ...(stallId && !s.stallIdsBoughtFrom.includes(stallId) ? { stallIdsBoughtFrom: Object.freeze([...s.stallIdsBoughtFrom, stallId]) } : {}),
+        }
+      })
+      if (textbookDrops) emitShopTextbookDrops(textbookDrops)
+      return result
+    },
+
+    // 제안: 노점 담당이 추격·예고·난타 중인 주인의 stallId 목록을 넣으면 그동안 상점 카드가 열리지 않는다(기획 §5-5 7).
+    setRagingVendorStallIds: (ids) => set((s) => {
+      const next = Array.isArray(ids) ? ids.filter((id) => typeof id === 'string' && id) : []
+      const same = next.length === s.ragingVendorStallIds.length && next.every((id, i) => id === s.ragingVendorStallIds[i])
+      return same ? {} : { ragingVendorStallIds: next.length ? Object.freeze(next) : EMPTY_SHOP_LIST }
+    }),
+
+    // 버프 재생(어묵 국물·보라 물약). Game.jsx 고정 스텝이 게임 시계를 밀 때마다 부른다 — 버프가 없으면 바로 돌아간다.
+    // 게임 시계 기준이라 일시정지·카드 동안 흐르지 않는다. 0.5 HP씩 조용히 회복한다(회복 이펙트·소리 없음).
+    tickPlayerBuffs: (deltaMs) => {
+      const s = get()
+      const buffs = s.player.buffs
+      if (!Array.isArray(buffs) || buffs.length === 0) return
+      if (s.phase !== 'playing' || !(deltaMs > 0)) return
+      const regenPerSec = getBuffValue(buffs, BUFF_STATS.REGEN, getRuntimeElapsedMs(s.elapsedMs))
+      if (!(regenPerSec > 0)) { buffRegenCarryHp = 0; return }
+      buffRegenCarryHp += regenPerSec * deltaMs / 1000
+      if (buffRegenCarryHp + 1e-9 < BUFF_REGEN_APPLY_STEP_HP) return
+      const amount = buffRegenCarryHp
+      buffRegenCarryHp = 0
+      if (s.player.hp > 0 && s.player.hp < s.player.maxHp) get().healPlayer(amount, { silent: true, flash: false })
+    },
+
     // 쓰러진 학생 대화: playing일 때만 대화용으로 일시정지(pauseSource='dialogue')한다.
     // 일반 일시정지 메뉴와 구분하기 위해 pauseSource로 분기 — HUD가 이 값으로 오버레이를 나눈다.
     openStudentDialogue: (dialogueId, reward = null, subject = {}) => set((s) => {
@@ -1893,6 +2096,7 @@ export const useGameStore = create(
       // 판 시작 옷 고정: 저장된 옷이 보유 목록에 있으면 그 옷, 아니면 default (저장값은 그대로 둔다).
       // "다음 스테이지 계속"은 같은 판이라 이전 스테이지의 옷을 그대로 입는다.
       const runOutfitId = preserveContinuousScore ? get().runOutfitId : resolveRunOutfitId()
+      resetShopRuntimeTimers()
       set((s) => ({
         runOutfitId,
         xpCarry:     0,
@@ -1930,6 +2134,8 @@ export const useGameStore = create(
         godMode: false,
         gameKey:     s.gameKey + 1,
         stageVendingPurchasedItemIds: [],
+        // 스8 상점·부서진 노점: 새 판·다음 스테이지는 빈 상태로 시작한다(버프는 위 buildInitialPlayer가 비운다).
+        ...SHOP_RUN_STATE_CLEARED,
         goldSession: 0,
         runButtons:  0,
         runKills:    0,
@@ -1998,6 +2204,99 @@ useGameStore.subscribe(
     setStageSlotTotals(computeStageTotals(state, getLiveStageSlot().stageId, state.phase))
   },
 )
+
+// 스8 상점 버프 거울: 프레임 경로(무기 명중·이동·줍기)가 스토어를 읽지 않고 버프 배율을 얻는다(lib/playerBuffs.js).
+useGameStore.subscribe(
+  state => state.player.buffs,
+  setRuntimePlayerBuffs,
+  { fireImmediately: true },
+)
+
+// ── 스8 상점 UI·노점 담당용 API (화면은 uimini) ──────────────────────────────────────────────────────
+// 선택자는 스토어 상태 + 게임 시계(gameRuntimeTime) + 로사리 위치(refs.playerPos)를 읽고 매번 새 객체를 돌려준다.
+// React에서는 자판기 프롬프트처럼 짧은 주기(100ms)로 getState()에 불러 쓰거나 useShallow로 감싼다.
+
+// 반짝 세일 「떨이 손님」(lib/expansionSpawns.js 'sale_crowd')이 이 세일 일정과 같은 판매처로 가게 한다:
+// 지금 창의 판매처(부서진 노점 건너뛰기 포함)를 돌려주고, 세일이 없으면(셔터 뒤 'nearest' 줄, 스8 밖) null → 그쪽 기본 규칙.
+setSaleCrowdShopResolver(({ stageId, sec }) => {
+  if (!hasStageShops(stageId)) return null
+  return getFlashSaleAt(stageId, sec, useGameStore.getState())?.shopId ?? null
+})
+
+// 노점이 부서져 가게가 닫혔는가. stallId = 노점 장애물 id(예 'exp_s8_stall_wa3'); shopId('kingBungeoppang')도 받는다.
+export function isStallShopClosed(stallId, state = useGameStore.getState()) {
+  const broken = state.brokenStallIds
+  if (!Array.isArray(broken) || broken.length === 0 || typeof stallId !== 'string') return false
+  if (broken.includes(stallId)) return true
+  const seller = findShopSellerByStallId(stallId)
+  return !!seller?.stallId && broken.includes(seller.stallId)
+}
+
+// 반경 안에서 가장 가까운 판매처. { shopId, nameKo, kind, stallId, canOpen, reason } | null.
+// canOpen=false면 버튼을 띄우지 않는다(reason: 'shutter' | 'shop-closed' | 'vendor-raging' | 'not-playing').
+export function selectShopInRange(state) {
+  const ctx = shopContextFor(state)
+  const seller = findSellerInRange(state.currentStageId, ctx.playerPosition)
+  if (!seller) return null
+  const check = evaluateShopOpen(state, seller.shopId, ctx)
+  return { shopId: seller.shopId, nameKo: seller.nameKo, kind: seller.kind, stallId: seller.stallId, canOpen: check.ok, reason: check.reason }
+}
+
+// 이 판매처를 지금 열 수 있는가. { ok, reason }.
+export function selectCanOpenShop(state, shopId) {
+  return evaluateShopOpen(state, shopId, shopContextFor(state))
+}
+
+// 이 품목을 지금 살 수 있는가(카드가 열린 상태 기준). { ok, reason, price, listPrice, onSale, remaining, limit }.
+export function selectCanBuyShopItem(state, shopId, itemId) {
+  const out = { ...evaluateShopPurchase(state, shopId, itemId, shopContextFor(state)) }
+  delete out.sale
+  return out
+}
+
+// 판매처의 품목 줄(세일 값 적용). [{ itemId, nameKo, effect, listPrice, price, onSale, remaining, limit, canBuy, reason }].
+export function selectShopItems(state, shopId) {
+  const seller = getStageShopSeller(state.currentStageId, shopId)
+  if (!seller) return []
+  const ctx = shopContextFor(state)
+  return seller.itemIds.map((itemId) => {
+    const shopItem = getStageShopItem(itemId)
+    const check = evaluateShopPurchase(state, shopId, itemId, ctx)
+    return {
+      itemId, nameKo: shopItem?.nameKo ?? itemId, effect: shopItem?.effect ?? null,
+      listPrice: check.listPrice, price: check.price, onSale: check.onSale, remaining: check.remaining, limit: check.limit,
+      canBuy: check.ok, reason: check.reason,
+    }
+  })
+}
+
+// 적용 중인 버프(능력치마다 가장 센 것 하나) [{ stat, itemId, value, durationMs, remainingMs, remainingSec }].
+export function selectActivePlayerBuffs(state) {
+  return getActiveBuffSummary(state.player?.buffs, getRuntimeElapsedMs(state.elapsedMs))
+}
+
+// 지금 반짝 세일. { saleKey, index, shopId, phase: 'warning' | 'active', startSec, endSec, secondsLeft, priceMultiplier, extraPurchasesPerItem } | null.
+export function selectFlashSale(state) {
+  return getFlashSaleAt(state.currentStageId, getRuntimeElapsedMs(state.elapsedMs) / 1000, state)
+}
+
+// 205초 셔터가 내려갔는가.
+export function selectShopShutterDown(state) {
+  return isShopShutterDown(state.currentStageId, getRuntimeElapsedMs(state.elapsedMs) / 1000)
+}
+
+// 판매처가 닫혔는가(부서진 노점).
+export function selectShopClosed(state, shopId) {
+  return isSellerClosed(getStageShopSeller(state.currentStageId, shopId), state.brokenStallIds)
+}
+
+// 로사리의 지금 이동 속도(이동 속도 버프 포함, 기존 1.8 상한 뒤에 곱함). 노점 주인 추격(현재 속도 × 1.6)이 읽을 값.
+// 마틸다 돌진 속도는 이 값을 쓰지 않는다(player.speed 그대로).
+export function selectPlayerMoveSpeed(state) {
+  const speed = state.player?.speed ?? 0
+  const mul = getBuffValue(state.player?.buffs, BUFF_STATS.MOVE_SPEED, getRuntimeElapsedMs(state.elapsedMs))
+  return mul === 1 ? speed : speed * mul
+}
 
 // 하나코 치명타 피해 보너스(Terry 2026-10-31) — 전 무기 공용 치명타 헬퍼에 반영한다.
 useGameStore.subscribe(

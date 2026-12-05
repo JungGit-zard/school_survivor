@@ -446,7 +446,7 @@ export function getStageObjectFootprint(placement = {}) {
 
 export function getStageObjectColliders(stageId = 'stage1') {
   return getStageObjectPlacements(stageId)
-    // breakable(S7 붕어빵 노점)의 로사리 콜라이더는 노점 컴포넌트가 직접 마운트·해제한다(부서지면 빠진다).
+    // breakable(S7 붕어빵 노점·S8 주인 있는 노점 4개)의 로사리 콜라이더는 노점 컴포넌트가 직접 마운트·해제한다(부서지면 빠진다 — BreakableStallColliders.jsx).
     .filter(({ type, blocking, breakable }) => BLOCKING_STAGE_OBJECT_TYPES.has(type) && !breakable && (stageId === 'stage3' || blocking !== false))
     .map((placement) => ({
       id: `${placement.id}-collider`,

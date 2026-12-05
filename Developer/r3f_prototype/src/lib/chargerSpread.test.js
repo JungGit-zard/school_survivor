@@ -17,7 +17,8 @@ const WINDOWS = Object.freeze([
 ])
 
 describe('돌진 좀비 분산 — 표(웨이브 표준)', () => {
-  for (const stageId of ['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6', 'stage7']) {
+  // 2026-12-05 stage8(새싹 상점가, 개발용 초안): E114 짐수레가 W1·W3(초반)·W5(중반)·W6(후반)에 있다.
+  for (const stageId of ['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6', 'stage7', 'stage8']) {
     it(`${stageId}: 초반·중반·후반 칸마다 신규 돌진 특수가 있다`, () => {
       const waves = WAVE_STANDARD[stageId]
       for (const window of WINDOWS) {

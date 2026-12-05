@@ -1,0 +1,259 @@
+// Stage 8 반짝 세일 「떨이 손님」 'sale_crowd' 대형(기획 Planner/stage8_market_street_plan_20261205.md §6-1).
+// 자리(가게 문 2곳 × 3마리) · 판매처 고르기(이름 · 건너뛰기 · 'nearest' · 갈고리) · 표식(세일 창 15초, 셔터 뒤 없음) ·
+// 풀 슬롯 · 시뮬레이션 걷기(×1.5 → 노점 면에 붙어 밀기, 로사리 2.5u 안이면 추격, 창 끝나면 보통 좀비).
+import { afterEach, describe, expect, it } from 'vitest'
+import { EXPANSION_STAGES } from './expansionContent.js'
+import { getStageBounds } from './stageConfig.js'
+import { EnemyEntityPool } from './enemyEntityPool.js'
+import { enemyPool, playerPos } from './refs.js'
+import { runStageRuntimeProbe } from './stageRuntimeProbe.js'
+import { getSaleCrowdWalkParams } from './enemySimulation.js'
+import {
+  SALE_CROWD_FORMATION, SALE_CROWD_MIN_PLAYER_DISTANCE, SALE_CROWD_SLOT_SPACING,
+  buildSaleCrowdSpawns, countSaleCrowdPushingShop, expansionSaleCrowdPositions, getSaleCrowdGoal, getSaleCrowdShopIndex,
+  getSaleCrowdShops, resolveSaleCrowdShopId, retargetSaleCrowd, saleCrowdTagFor, setSaleCrowdShopResolver,
+} from './expansionSpawns.js'
+import { buildExpansionBurstBatch } from '../components/Enemies.jsx'
+import { ENEMY_STATS } from '../components/Enemy.jsx'
+import { getMarketBreakableStallDefs } from '../components/MarketBreakableStalls.jsx'
+import { breakStallEntry, createBreakableStallRuntime, scanBreakableStallContacts } from '../components/breakableStallRuntime.js'
+import { restoreBreakableStageObstacle } from '../components/StageObjects/stageObjectColliders.js'
+import { useGameStore } from '../store/useGameStore.js'
+
+const S8 = EXPANSION_STAGES.stage8
+const BOUNDS = getStageBounds('stage8')
+const OBSTACLES = S8.layout.obstacles.map((o) => ({ x: o.xUnits, z: o.zUnits, halfX: o.halfXUnits, halfZ: o.halfZUnits }))
+const E113_RADIUS = 0.28 * 4 / 3
+const insideRect = (x, z, o, pad = 0) => Math.abs(x - o.x) < o.halfX + pad && Math.abs(z - o.z) < o.halfZ + pad
+
+afterEach(() => setSaleCrowdShopResolver(null))
+
+describe('sale_crowd — 판매처 목록·목표점', () => {
+  it('스8 판매처 6곳(주인 있는 노점 4 → 건물 2), 문은 판매처마다 2개, 다른 스테이지는 없다', () => {
+    expect(getSaleCrowdShops('stage8').map((s) => s.shopId)).toEqual(['kingBungeoppang', 'redPocha', 'warmHands', 'honeyHotteok', 'pharmacy', 'stationery'])
+    for (const s of getSaleCrowdShops('stage8')) expect(s.saleCrowdDoorsUnits, s.shopId).toHaveLength(2)
+    expect(getSaleCrowdShops('stage7')).toEqual([])
+    expect(getSaleCrowdShops('stage1')).toEqual([])
+    expect(getSaleCrowdShopIndex('stage8', 'pharmacy')).toBe(4)
+    expect(getSaleCrowdShopIndex('stage8', 'nope')).toBe(-1)
+  })
+
+  it('목표점: 노점은 그 콜라이더 중심(민다), 건물은 매대(막기만)', () => {
+    expect(getSaleCrowdGoal('stage8', 'redPocha')).toEqual({ x: 2.6, z: -12.95, obstacleId: 'exp_s8_stall_ea1', pushes: true })
+    expect(getSaleCrowdGoal('stage8', 'kingBungeoppang')).toMatchObject({ x: -2.6, z: -5.2, pushes: true })
+    expect(getSaleCrowdGoal('stage8', 'pharmacy')).toEqual({ x: -7.36, z: 0, obstacleId: null, pushes: false })
+    expect(getSaleCrowdGoal('stage8', 'nope')).toBeNull()
+  })
+})
+
+describe('sale_crowd — 어느 판매처로 가나', () => {
+  it('이름이 있으면 그 판매처, 못 쓰면 세일 순서표의 다음 판매처(부서진 판매처 건너뛰기), 전부 못 쓰면 null', () => {
+    expect(resolveSaleCrowdShopId('stage8', 'redPocha', { x: 0, z: 0 })).toBe('redPocha')
+    // 순서표: redPocha → honeyHotteok → pharmacy → kingBungeoppang → warmHands → stationery
+    expect(resolveSaleCrowdShopId('stage8', 'redPocha', { x: 0, z: 0 }, (id) => id !== 'redPocha')).toBe('honeyHotteok')
+    expect(resolveSaleCrowdShopId('stage8', 'stationery', { x: 0, z: 0 }, (id) => id !== 'stationery')).toBe('redPocha')
+    expect(resolveSaleCrowdShopId('stage8', 'redPocha', { x: 0, z: 0 }, () => false)).toBeNull()
+  })
+
+  it("'nearest'는 로사리에게 가장 가까운 문을 가진 판매처", () => {
+    expect(resolveSaleCrowdShopId('stage8', 'nearest', { x: 7, z: -15 })).toBe('redPocha')
+    expect(resolveSaleCrowdShopId('stage8', 'nearest', { x: -7, z: 0 })).toBe('pharmacy')
+    expect(resolveSaleCrowdShopId('stage8', 'nearest', { x: 7, z: 5 })).toBe('honeyHotteok')
+    expect(resolveSaleCrowdShopId('stage8', 'nearest', { x: 7, z: 5 }, (id) => id !== 'honeyHotteok')).toBe('stationery')
+    expect(resolveSaleCrowdShopId('stage7', 'nearest', { x: 0, z: 0 })).toBeNull()
+  })
+
+  it('세일 일정 담당 갈고리(setSaleCrowdShopResolver)가 판매처를 정하면 그것을 쓰고, null이면 기본 규칙', () => {
+    const calls = []
+    setSaleCrowdShopResolver((args) => { calls.push(args); return 'warmHands' })
+    const crowd = buildSaleCrowdSpawns('stage8', { sec: 25, type: 'E113', count: 6, formation: SALE_CROWD_FORMATION, saleTarget: 'redPocha' }, { x: 0, z: -11 }, BOUNDS, 6, OBSTACLES, { nowSec: 25 })
+    expect(calls).toEqual([{ stageId: 'stage8', saleTarget: 'redPocha', sec: 25, player: { x: 0, z: -11 } }])
+    expect(crowd.every((c) => c.saleCrowd.shopId === 'warmHands')).toBe(true)
+    setSaleCrowdShopResolver(() => null)
+    const fallback = buildSaleCrowdSpawns('stage8', { sec: 25, type: 'E113', count: 6, formation: SALE_CROWD_FORMATION, saleTarget: 'redPocha' }, { x: 0, z: -11 }, BOUNDS, 6, OBSTACLES, { nowSec: 25 })
+    expect(fallback[0].saleCrowd.shopId).toBe('redPocha')
+  })
+})
+
+describe('sale_crowd — 문 자리', () => {
+  it('6마리 = 문마다 3마리, 문 자리에서 z로 0 · +0.9 · −0.9, 경기장 안 · 장애물·서로 안 겹침', () => {
+    for (const shop of getSaleCrowdShops('stage8')) {
+      const pos = expansionSaleCrowdPositions('E113', 'stage8', shop.shopId, { x: 0, z: -11 }, BOUNDS, 6, OBSTACLES)
+      expect(pos, shop.shopId).toHaveLength(6)
+      shop.saleCrowdDoorsUnits.forEach(([dx, dz], door) => {
+        const mine = pos.filter((_, i) => i % 2 === door)
+        expect(mine.map((p) => p[0]), shop.shopId).toEqual([dx, dx, dx])
+        expect(mine.map((p) => Math.round((p[2] - dz) * 100) / 100), shop.shopId).toEqual([0, SALE_CROWD_SLOT_SPACING, -SALE_CROWD_SLOT_SPACING])
+      })
+      for (const [i, p] of pos.entries()) {
+        expect(Math.abs(p[0]) <= BOUNDS.halfX - E113_RADIUS && Math.abs(p[2]) <= BOUNDS.halfZ - E113_RADIUS, `${shop.shopId} ${i}`).toBe(true)
+        expect(OBSTACLES.some((o) => insideRect(p[0], p[2], o, E113_RADIUS)), `${shop.shopId} ${i}`).toBe(false)
+        for (const q of pos.slice(i + 1)) expect(Math.hypot(p[0] - q[0], p[2] - q[2])).toBeGreaterThanOrEqual(E113_RADIUS * 2)
+      }
+    }
+  })
+
+  it('로사리가 문 앞(2u 안)에 서 있으면 그 자리 몸은 가장 가까운 빈 자리로 옮긴다 — 마릿수는 그대로', () => {
+    const player = { x: 7.36, z: -15.45 } // 빨간포차 첫 문(7.8, −15.45) 바로 앞
+    const pos = expansionSaleCrowdPositions('E113', 'stage8', 'redPocha', player, BOUNDS, 6, OBSTACLES)
+    expect(pos).toHaveLength(6)
+    for (const p of pos) expect(Math.hypot(p[0] - player.x, p[2] - player.z)).toBeGreaterThanOrEqual(SALE_CROWD_MIN_PLAYER_DISTANCE - 1e-9)
+  })
+
+  it('판매처가 없으면 빈 배열(부르는 쪽이 일반 링으로 낸다)', () => {
+    expect(expansionSaleCrowdPositions('E113', 'stage8', 'nope', { x: 0, z: 0 }, BOUNDS, 6, OBSTACLES)).toEqual([])
+    expect(buildSaleCrowdSpawns('stage7', { sec: 25, type: 'E113', saleTarget: 'redPocha' }, { x: 0, z: 0 }, getStageBounds('stage7'), 6)).toEqual([])
+  })
+})
+
+describe('sale_crowd — 표식(세일 창)', () => {
+  it('세일 줄: 판매처 번호·목표점·창 끝 = 지금 + 15초, 속도 ×1.5, 로사리 2.5u 안이면 추격', () => {
+    expect(saleCrowdTagFor('stage8', 'redPocha', 'redPocha', 25.3)).toEqual({
+      shopId: 'redPocha', shopIndex: 1, goalX: 2.6, goalZ: -12.95, untilSec: 40.3, speedMultiplier: 1.5, chaseWithinUnits: 2.5,
+    })
+    expect(getSaleCrowdWalkParams('stage8')).toEqual({ speedMultiplier: S8.flashSale.crowdSpeedMultiplier, chaseWithinUnits: S8.flashSale.crowdChasePlayerWithinUnits })
+    expect(getSaleCrowdWalkParams('stage7')).toEqual({ speedMultiplier: 1, chaseWithinUnits: 0 })
+  })
+
+  it("셔터 뒤(205초~)와 'nearest' 줄은 세일이 없다 — 문에서 나오기만 하고 처음부터 보통 좀비", () => {
+    expect(saleCrowdTagFor('stage8', 'stationery', 'stationery', 204.9)).not.toBeNull()
+    expect(saleCrowdTagFor('stage8', 'stationery', 'stationery', 205)).toBeNull()
+    expect(saleCrowdTagFor('stage8', 'redPocha', 'nearest', 100)).toBeNull()
+    const shutter = buildSaleCrowdSpawns('stage8', { sec: 205, type: 'E113', count: 6, saleTarget: 'nearest' }, { x: 7, z: 5 }, BOUNDS, 6, OBSTACLES, { nowSec: 205 })
+    expect(shutter).toHaveLength(6)
+    expect(shutter.every((c) => c.saleCrowd === null)).toBe(true)
+  })
+
+  it('Enemies.jsx buildExpansionBurstBatch: 세일 줄 6마리가 문 자리·표식·작성 종(E113)·스8 절대 HP로 나온다', () => {
+    playerPos.set(0, 0, -11)
+    const cache = { id: 'stage8', bounds: BOUNDS, obstacles: OBSTACLES, rosterRotationClock: () => 55 }
+    const evt = S8.events.find((e) => e.formation === SALE_CROWD_FORMATION && e.sec === 55)
+    const batch = buildExpansionBurstBatch(cache, evt, { pooledActive: 0, specialActive: 0, pooledQueued: 0 })
+    expect(batch).toHaveLength(6)
+    // 스8 절대 HP 28: E113 스탯 행이 이미 28이라 stageHpOverride가 덮지 않는다(덮으면 그 값도 28).
+    expect(batch.every((e) => e.type === 'E113' && (e.statOverride?.hp ?? ENEMY_STATS.E113.hp) === 28 && e.shopDoor === true)).toBe(true)
+    expect(batch.every((e) => e.saleCrowd?.shopId === 'honeyHotteok' && e.saleCrowd.untilSec === 70)).toBe(true)
+    expect(new Set(batch.map((e) => e.pos[0]))).toEqual(new Set([7.8]))
+  })
+})
+
+describe('sale_crowd — 풀 슬롯과 노점 담당용 읽기', () => {
+  function spawnCrowd(pool, x, z, tag) {
+    const handle = { index: -1, generation: 0 }
+    pool.spawnInto(handle, { type: 'E113', x, y: 0.37, z, hp: 28, maxHp: 28, visualScale: 4 / 3, saleCrowd: tag })
+    return handle.index
+  }
+
+  it('spawnInto가 표식을 슬롯에 넣고, 표식 없는 몸·해제된 슬롯은 -1/0', () => {
+    const pool = new EnemyEntityPool()
+    const tag = saleCrowdTagFor('stage8', 'redPocha', 'redPocha', 25)
+    const a = spawnCrowd(pool, 7.8, -15.45, tag)
+    const b = spawnCrowd(pool, 0, 0, undefined)
+    expect([pool.saleShop[a], pool.saleGoalX[a], pool.saleUntilSec[a]]).toEqual([1, Math.fround(2.6), 40])
+    expect(pool.saleGoalZ[a]).toBeCloseTo(-12.95, 5)
+    expect([pool.saleShop[b], pool.saleUntilSec[b]]).toEqual([-1, 0])
+    pool.despawnIndex(a, pool.generation[a])
+    expect([pool.saleShop[a], pool.saleUntilSec[a]]).toEqual([-1, 0])
+  })
+
+  it('countSaleCrowdPushingShop: 노점 면에 붙은 창 안 손님만 센다(멀리 있음·창 끝·건물 판매처는 0)', () => {
+    const pool = new EnemyEntityPool()
+    const tag = saleCrowdTagFor('stage8', 'redPocha', 'redPocha', 25)
+    // ea1: x 2.6 ± 0.75, z −12.95 ± 1.2. 보도 쪽 면 x 3.35에 몸 반경 0.373만큼 떨어져 붙은 몸 2, 멀리 1.
+    spawnCrowd(pool, 3.35 + E113_RADIUS, -12.5, tag)
+    spawnCrowd(pool, 3.35 + E113_RADIUS + 0.1, -13.4, tag)
+    spawnCrowd(pool, 6, -12.95, tag)
+    expect(countSaleCrowdPushingShop(pool, 'stage8', 'redPocha', 30)).toBe(2)
+    expect(countSaleCrowdPushingShop(pool, 'stage8', 'redPocha', 40)).toBe(0) // 창 끝
+    expect(countSaleCrowdPushingShop(pool, 'stage8', 'honeyHotteok', 30)).toBe(0)
+    expect(countSaleCrowdPushingShop(pool, 'stage8', 'pharmacy', 30)).toBe(0)
+  })
+
+  it('retargetSaleCrowd: 다른 판매처로 돌리거나(null이면) 놓아준다', () => {
+    const pool = new EnemyEntityPool()
+    const red = saleCrowdTagFor('stage8', 'redPocha', 'redPocha', 25)
+    const a = spawnCrowd(pool, 7.8, -15.45, red)
+    const b = spawnCrowd(pool, 7.8, -10.45, red)
+    expect(retargetSaleCrowd(pool, 'stage8', 'honeyHotteok', { fromShopId: 'redPocha', untilSec: 50 })).toBe(2)
+    expect([pool.saleShop[a], pool.saleGoalX[a], pool.saleUntilSec[a]]).toEqual([3, Math.fround(2.6), 50])
+    expect(pool.saleGoalZ[b]).toBeCloseTo(5.35, 5)
+    expect(retargetSaleCrowd(pool, 'stage8', null, { fromShopId: 'redPocha' })).toBe(0)
+    expect(retargetSaleCrowd(pool, 'stage8', null)).toBe(2)
+    expect([pool.saleShop[a], pool.saleUntilSec[a], pool.saleShop[b]]).toEqual([-1, 0, -1])
+  })
+})
+
+describe('sale_crowd — 실제 판(런타임 프로브, 불사 봇)', () => {
+  it('세일 손님이 판매처로 ×1.5로 걸어가 노점 면에 붙고, 창이 끝나면 표식이 지워진다', () => {
+    const seen = new Map() // sec → { tagged, pushing }
+    runStageRuntimeProbe({
+      stageId: 'stage8', seed: 30001, bot: { kind: 'KITE', radius: 4, direction: 1 }, playerCollidesProps: true, immortal: true, maxSec: 75,
+      onFrame: ({ frame, sec }) => {
+        if (frame === 0) playerPos.set(0, 0, -11)
+        if (frame % 30 !== 0) return
+        let tagged = 0
+        for (let i = 0; i <= enemyPool.highestActive; i += 1) if (enemyPool.active[i] && enemyPool.saleShop[i] >= 0) tagged += 1
+        seen.set(Math.round(sec * 2) / 2, { tagged, pushing: countSaleCrowdPushingShop(enemyPool, 'stage8', 'honeyHotteok', sec) })
+      },
+    })
+    // 25초 세일 줄: 표식 몸이 나온다. 55초 세일(꿀단지 호떡, 로사리는 먹자골목에서 멀다): 6마리가 창 안에 노점에 붙는다.
+    expect(Math.max(...[...seen].filter(([s]) => s >= 25 && s < 40).map(([, v]) => v.tagged))).toBeGreaterThan(0)
+    const pushMax = Math.max(...[...seen].filter(([s]) => s >= 55 && s < 70).map(([, v]) => v.pushing))
+    expect(pushMax).toBe(6)
+    // 창(55 + 15 = 70초)이 끝나면 표식이 하나도 없다.
+    expect(seen.get(71).tagged).toBe(0)
+    expect(seen.get(71).pushing).toBe(0)
+  }, 60000)
+
+  // 기획 §6-1·§5-7 표: 떨이 손님 접촉 1/초(몸마다, 노점 공용 닿음 규칙 claimStallContact), 6마리를 그냥 두면 HP 45 노점이 창 약 13.4초에 부서진다.
+  // 부서진 뒤 손님은 빈 노점 자리를 밀지 않고 바로 보통 좀비(추격)가 된다(breakableStallRuntime.breakStallEntry → retargetSaleCrowd).
+  it('세일 손님 6마리가 노점을 보통 닿음 규칙으로 깎아 창 약 13초에 부수고, 부서지면 바로 놓여나 추격한다', () => {
+    const defs = getMarketBreakableStallDefs('stage8')
+    for (const d of defs) restoreBreakableStageObstacle(d.id)
+    const rt = createBreakableStallRuntime('stage8', defs)
+    const eb1 = rt.set.byId.get('exp_s8_stall_eb1') // 꿀단지 호떡(55초 세일)
+    const hoteok = getSaleCrowdShopIndex('stage8', 'honeyHotteok')
+    let brokeAtSec = null
+    let maxCrowdTouching = 0
+    let taggedAfterBreak = -1
+    try {
+      runStageRuntimeProbe({
+        stageId: 'stage8', seed: 30001, bot: { kind: 'KITE', radius: 4, direction: 1 }, playerCollidesProps: true, immortal: true, maxSec: 70,
+        onFrame: ({ frame, sec }) => {
+          if (frame === 0) playerPos.set(0, 0, -11)
+          const nowMs = Math.round(sec * 1000)
+          // 세일(55초) 전에는 닿음을 재지 않는다 — 보통 좀비가 미리 깎은 HP 없이 손님 무리만의 시간을 본다.
+          if (sec >= 55 && scanBreakableStallContacts(rt, nowMs)) {
+            for (const e of rt.set.entries) if (e.contact === 'broken') {
+              if (e === eb1 && brokeAtSec === null) brokeAtSec = sec
+              breakStallEntry(rt, e, nowMs)
+            }
+          }
+          // 손님 몸 중 지난 1초 안에 노점 닿음(claimStallContact 쿨다운 기록)이 있는 수 — 6이면 6마리 모두 1/초로 깎는 중.
+          if (!eb1.stall.broken) {
+            let touching = 0
+            for (let i = 0; i <= enemyPool.highestActive; i += 1) {
+              if (!enemyPool.active[i] || enemyPool.saleShop[i] !== hoteok) continue
+              const last = eb1.stall.cooldowns.get(i * 65536 + enemyPool.generation[i])
+              if (last !== undefined && nowMs - last < 1000) touching += 1
+            }
+            maxCrowdTouching = Math.max(maxCrowdTouching, touching)
+          }
+          if (brokeAtSec !== null && taggedAfterBreak < 0 && sec >= brokeAtSec + 0.05) {
+            taggedAfterBreak = 0
+            for (let i = 0; i <= enemyPool.highestActive; i += 1) if (enemyPool.active[i] && enemyPool.saleShop[i] === hoteok) taggedAfterBreak += 1
+          }
+        },
+      })
+    } finally {
+      for (const d of defs) restoreBreakableStageObstacle(d.id)
+      useGameStore.setState({ brokenStallIds: [], brokenStallAtMs: {}, ragingVendorStallIds: [] })
+    }
+    expect(maxCrowdTouching).toBe(6) // 면에 붙은 손님 6마리가 모두 보통 닿음 규칙으로 깎는다(몸 반경 0.373u — 예전 고정 0.36u로는 0)
+    expect(brokeAtSec).not.toBeNull()
+    // 창(15초) 안에 부서진다. 이 시드는 보통 좀비 몇이 먼저 노점에 붙어 있어 약 10초; 손님 무리만이면 약 14.6초(도착 5.5~8.5초 + 45/6).
+    expect(brokeAtSec - 55).toBeGreaterThan(5)
+    expect(brokeAtSec - 55).toBeLessThan(15)
+    expect(taggedAfterBreak).toBe(0) // 부서진 순간 놓여난다(창 끝 70초까지 빈 자리를 밀지 않는다)
+  }, 60000)
+})

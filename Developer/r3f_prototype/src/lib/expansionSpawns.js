@@ -152,6 +152,145 @@ export function expansionShopDoorPositions(type,stageId,player,bounds,count,obst
  return out
 }
 
+// ── Stage 8 'sale_crowd'(2026-12-05) — 반짝 세일 「떨이 손님」(기획 Planner/stage8_market_street_plan_20261205.md §6-1) ──
+// 세일 판매처(layout.marketStalls 주인 있는 노점 4 + marketShops 건물 2)마다 가게 문 2개(saleCrowdDoorsUnits, x ±7.8 — 경기장 안·플레이어
+// 이동 한계 ±7.36 밖의 가장자리 띠)가 있다. 6마리를 문마다 3마리씩, 문 자리에서 z로 SALE_CROWD_SLOT_SPACING씩 벌려 세운다.
+// 세일 창(flashSale.windowMs) 동안 손님은 그 판매처를 향해 ×crowdSpeedMultiplier로 걷고(목표 = 노점 몸 중심 → 노점 뒤 보도 쪽 면에 붙어 민다,
+// 건물 판매처는 매대 앞 = 막기만 함), 로사리가 crowdChasePlayerWithinUnits 안에 오면 그때부터 보통 좀비(추격)가 된다. 창이 끝나도 보통 좀비.
+// 205·235초 줄(saleTarget 'nearest' — 셔터 뒤, 세일 없음)은 가장 가까운 가게 문에 나와 처음부터 보통 좀비다.
+// 이동은 lib/enemySimulation.js(saleUntilSec 슬롯), 노점 피해·세일 일정·값은 다른 담당(bungeoppangStall·stageShops)이 아래 함수로 읽는다.
+export const SALE_CROWD_FORMATION = 'sale_crowd'
+export const SALE_CROWD_NEAREST = 'nearest'
+export const SALE_CROWD_SLOT_SPACING = 0.9      // 0.225블록 — E113 몸 지름 0.747u + 여유(겹침 판정 2r + 0.1 = 0.847u)
+export const SALE_CROWD_MIN_PLAYER_DISTANCE = 2.0 // 0.5블록 — 문 바로 앞에 선 로사리 위에 손님이 나오지 않게(넘으면 가장 가까운 빈 자리로)
+// 노점을 "미는 중" 판정: 몸 가장자리가 노점 사각형에서 이 거리 안(밀려 붙은 몸은 0 근처, 무리 밀어내기로 조금 떠도 들어오게).
+export const SALE_CROWD_PUSH_REACH = 0.25        // 0.0625블록
+
+// 세일 판매처 목록(고정 순서: 주인 있는 노점 → 건물). 없는 스테이지는 빈 배열. 순서 = 손님 몸의 saleShop 번호(Int8).
+export function getSaleCrowdShops(stageId) {
+ const layout=EXPANSION_STAGES[stageId]?.layout
+ if(!layout)return []
+ return [...(layout.marketStalls??[]),...(layout.marketShops??[])].filter(s=>Array.isArray(s.saleCrowdDoorsUnits)&&s.saleCrowdDoorsUnits.length>0)
+}
+export function getSaleCrowdShopIndex(stageId, shopId) {
+ return getSaleCrowdShops(stageId).findIndex(s=>s.shopId===shopId)
+}
+// 손님이 가는 점(u). 노점 = 그 노점 콜라이더 중심(몸이 콜라이더 면에 막혀 붙는다 = 민다), 건물 = 매대(counterUnits, 막기만 함).
+export function getSaleCrowdGoal(stageId, shopId) {
+ const shop=getSaleCrowdShops(stageId).find(s=>s.shopId===shopId)
+ if(!shop)return null
+ const obstacle=shop.obstacleId?EXPANSION_STAGES[stageId].layout.obstacles?.find(o=>o.id===shop.obstacleId):null
+ if(obstacle)return { x: obstacle.xUnits, z: obstacle.zUnits, obstacleId: obstacle.id, pushes: true }
+ return { x: shop.counterUnits[0], z: shop.counterUnits[1], obstacleId: null, pushes: false }
+}
+// 세일 줄(evt.saleTarget)이 갈 판매처 id. 이름이 있으면 그 판매처(available이 false면 flashSale.order에서 그다음 쓸 수 있는 판매처 —
+// 기획 §6-1 "부서진 판매처는 건너뛰고 다음으로"), 'nearest'면 로사리에게 가장 가까운 문을 가진 쓸 수 있는 판매처. 없으면 null.
+// available(shopId) = 그 판매처를 쓸 수 있나(기본: 전부). 노점 담당이 부서진 노점을 false로 돌려준다.
+export function resolveSaleCrowdShopId(stageId, saleTarget, player, available = () => true) {
+ const shops=getSaleCrowdShops(stageId)
+ if(shops.length===0)return null
+ if(saleTarget && saleTarget!==SALE_CROWD_NEAREST){
+  const order=EXPANSION_STAGES[stageId]?.flashSale?.order??shops.map(s=>s.shopId)
+  const start=order.indexOf(saleTarget)
+  if(start<0)return shops.some(s=>s.shopId===saleTarget)&&available(saleTarget)?saleTarget:null
+  for(let k=0;k<order.length;k++){const id=order[(start+k)%order.length];if(shops.some(s=>s.shopId===id)&&available(id))return id}
+  return null
+ }
+ let best=null,bestD=Infinity
+ for(const s of shops){
+  if(!available(s.shopId))continue
+  for(const [x,z] of s.saleCrowdDoorsUnits){const d=Math.hypot(x-(player?.x??0),z-(player?.z??0));if(d<bestD){bestD=d;best=s.shopId}}
+ }
+ return best
+}
+// 세일 줄 자리 결정을 바꾸는 갈고리(세일 일정 담당용): fn({ stageId, saleTarget, sec, player }) → 판매처 id | null(기본 규칙).
+// 예: 지금 세일 중인 판매처가 따로 정해져 있으면 그 id를 돌려준다. null을 넣으면 해제. 판(run)이 바뀔 때 부르는 쪽이 해제한다.
+let saleCrowdShopResolver=null
+export function setSaleCrowdShopResolver(fn) { saleCrowdShopResolver=typeof fn==='function'?fn:null }
+export function getSaleCrowdShopResolver() { return saleCrowdShopResolver }
+
+// 문 자리(가까운 문부터 아님 — 문 순서대로 번갈아 채운다: 문 0, 문 1, 문 0 …). 문 자리가 막혔으면(진열대·이미 선 몸·로사리 2u 안)
+// 그 자리에서 가장 가까운 빈 자리로 옮긴다(화면 밖 규칙 없음 — 문에서 나오는 것이 규칙). 마릿수는 버리지 않는다.
+export function expansionSaleCrowdPositions(type,stageId,shopId,player,bounds,count,obstacles=[],taken=[],scale) {
+ const shop=getSaleCrowdShops(stageId).find(s=>s.shopId===shopId)
+ if(!shop || !(count>0))return []
+ const {scale:usedScale,radius}=bodyRadius(type,scale)
+ const y=.25*usedScale*4/3
+ const doors=shop.saleCrowdDoorsUnits
+ const out=[],placed=[...taken]
+ for(let i=0;i<count;i++){
+  const [dx,dz]=doors[i%doors.length]
+  const slot=Math.floor(i/doors.length)            // 0, 1, 2 … → z 오프셋 0, +s, −s, +2s …
+  const off=slot===0?0:(slot%2===1?1:-1)*Math.ceil(slot/2)*SALE_CROWD_SLOT_SPACING
+  const x=dx,z=dz+off
+  const ok=insideMap(x,z,radius,bounds) && !overlapsObstacle(x,z,radius,obstacles) && !overlapsTaken(x,z,radius,placed)
+   && !(player && Math.hypot(x-player.x,z-player.z)<SALE_CROWD_MIN_PLAYER_DISTANCE)
+  const [px,pz]=ok?[x,z]:placeFixedOffscreen(x,z,radius,{bounds,obstacles,taken:placed,player,minPlayerDistance:SALE_CROWD_MIN_PLAYER_DISTANCE,screenRect:null,pad:0,requireOffscreen:false})
+  const pos=[px,y,pz]
+  out.push(pos);placed.push(pos)
+ }
+ return out
+}
+
+// 세일 줄 한 묶음의 손님 표식(풀 슬롯 saleShop·saleGoalX/Z·saleUntilSec으로 들어간다). 세일이 없는 줄('nearest'·셔터 뒤)은 null.
+// nowSec = 게임 시계(초, 시뮬레이션 context.elapsedSec와 같은 시계).
+export function saleCrowdTagFor(stageId, shopId, saleTarget, nowSec) {
+ const sale=EXPANSION_STAGES[stageId]?.flashSale
+ if(!sale || !shopId || saleTarget===SALE_CROWD_NEAREST || !Number.isFinite(nowSec) || nowSec>=sale.shutterSec)return null
+ const goal=getSaleCrowdGoal(stageId,shopId)
+ const shopIndex=getSaleCrowdShopIndex(stageId,shopId)
+ if(!goal || shopIndex<0)return null
+ return { shopId, shopIndex, goalX: goal.x, goalZ: goal.z, untilSec: nowSec+(sale.windowMs??15000)/1000,
+  speedMultiplier: sale.crowdSpeedMultiplier??1, chaseWithinUnits: sale.crowdChasePlayerWithinUnits??0 }
+}
+
+// 'sale_crowd' 묶음 전체(Enemies.jsx buildExpansionBurstBatch가 부른다). 판매처를 정하고(갈고리 → 기본 규칙) 문 자리와 표식을 붙인 항목을 돌려준다.
+// 항목 = { type, pos, saleCrowd: 표식|null }. id·HP는 부르는 쪽이 붙인다. 판매처가 하나도 없으면 빈 배열(부르는 쪽이 일반 링으로 낸다).
+export function buildSaleCrowdSpawns(stageId,evt,player,bounds,count,obstacles=[],{ nowSec=evt?.sec, available, scale }={}) {
+ const hooked=saleCrowdShopResolver?saleCrowdShopResolver({ stageId, saleTarget: evt?.saleTarget, sec: nowSec, player }):null
+ const shopId=hooked??resolveSaleCrowdShopId(stageId,evt?.saleTarget,player,available)
+ if(!shopId)return []
+ const tag=saleCrowdTagFor(stageId,shopId,evt?.saleTarget,nowSec)
+ return expansionSaleCrowdPositions(evt.type,stageId,shopId,player,bounds,count,obstacles,[],scale).map(pos=>({ type: evt.type, pos, saleCrowd: tag }))
+}
+
+// 노점 담당용: 지금 그 판매처를 밀고 있는 세일 손님 수(살아 있고 세일 창 안, 몸 가장자리가 노점 사각형에서 SALE_CROWD_PUSH_REACH 안).
+// 건물 판매처(노점 아님)는 0. pool = enemyEntityPool, nowSec = 시뮬레이션 시계.
+export function countSaleCrowdPushingShop(pool,stageId,shopId,nowSec,reach=SALE_CROWD_PUSH_REACH) {
+ const goal=getSaleCrowdGoal(stageId,shopId)
+ const index=getSaleCrowdShopIndex(stageId,shopId)
+ if(!pool?.saleShop || !goal?.pushes || index<0)return 0
+ const o=EXPANSION_STAGES[stageId].layout.obstacles.find(ob=>ob.id===goal.obstacleId)
+ let n=0
+ for(let i=0;i<=pool.highestActive;i++){
+  if(pool.active[i]!==1 || pool.saleShop[i]!==index || !(pool.saleUntilSec[i]>nowSec))continue
+  const r=enemyBodyRadiusOfScale(pool.visualScale[i])
+  const gx=Math.max(0,Math.abs(pool.posX[i]-o.xUnits)-o.halfXUnits),gz=Math.max(0,Math.abs(pool.posZ[i]-o.zUnits)-o.halfZUnits)
+  if(Math.hypot(gx,gz)<=r+reach)n++
+ }
+ return n
+}
+// 세일 일정 담당용: 살아 있는 세일 손님을 다른 판매처로 돌리거나(shopId) 놓아준다(shopId null → 보통 좀비). 돌린 수를 돌려준다.
+// fromShopId를 주면 그 판매처 손님만. untilSec를 주면 창 끝도 바꾼다.
+export function retargetSaleCrowd(pool,stageId,shopId,{ fromShopId=null, untilSec=null }={}) {
+ if(!pool?.saleShop)return 0
+ const from=fromShopId==null?-2:getSaleCrowdShopIndex(stageId,fromShopId)
+ const goal=shopId?getSaleCrowdGoal(stageId,shopId):null
+ const to=shopId?getSaleCrowdShopIndex(stageId,shopId):-1
+ let n=0
+ for(let i=0;i<=pool.highestActive;i++){
+  if(pool.active[i]!==1 || pool.saleShop[i]<0 || (from!==-2 && pool.saleShop[i]!==from))continue
+  if(!goal || to<0){pool.saleShop[i]=-1;pool.saleUntilSec[i]=0}
+  else {pool.saleShop[i]=to;pool.saleGoalX[i]=goal.x;pool.saleGoalZ[i]=goal.z;if(Number.isFinite(untilSec))pool.saleUntilSec[i]=untilSec}
+  n++
+ }
+ return n
+}
+// 풀 visualScale(= 스탯 scale × ENEMY_SIZE_MULTIPLIER 4/3) → 몸 반경(0.28 × scale × 4/3, bodyRadius와 같은 식).
+function enemyBodyRadiusOfScale(visualScale) {
+ return .28*(Number.isFinite(visualScale)&&visualScale>0?visualScale:4/3)
+}
+
 // 'assembly_row' — X축 평행 가로줄(조회 줄). side: top(화면 위 밖) / bottom·gate(화면 아래 밖, 정문 = +Z) / auto(경계까지 여유 큰 쪽).
 // 실패한 슬롯만 건너뛴다(대체 위치 없음 = skip_individual).
 export function expansionRowPositions(type,stageId,player,bounds,screenRect,count,side='top',obstacles=[],taken=[]) {
