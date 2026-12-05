@@ -15,7 +15,7 @@ describe('쓰러진 학생 대화 상태 (useGameStore)', () => {
       dialogueId: '테스트 대사',
       reward: null,
       subjectType: 'student',
-      subjectName: '지친학생',
+      subjectName: '지친 학생',
     })
   })
 
