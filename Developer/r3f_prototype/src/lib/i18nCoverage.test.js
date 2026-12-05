@@ -25,6 +25,7 @@ import { STAGE_PROP_PALETTE } from './stagePropEditorGeometry.js'
 import { WEAPON_PERMANENT_UPGRADE_PLANS } from './weaponPermanentUpgrades.js'
 import { permanentSummary, setLocale } from './i18n.js'
 import { DIALOGUE_POOL_TARGETS, getDialogueText, getPoolIds } from '../dialogues/dialogueStore.js'
+import { STAGE_SHOP_ITEMS, getStageShopSellers } from './stageShops.js'
 
 const DICTS = { en, ja }
 const HANGUL = /[가-힣]/
@@ -76,6 +77,17 @@ describe('로케일 사전이 게임 데이터를 전부 덮는가', () => {
     const uiKeys = Object.keys(ko).filter((key) => key.startsWith('missions.'))
     const dataKeys = MISSION_CATALOG.flatMap((mission) => [`mission.${mission.id}.title`, `mission.${mission.id}.objective`])
     expect(uiKeys.length).toBeGreaterThan(0)
+    expect(missingKeys([...uiKeys, ...dataKeys])).toEqual([])
+  })
+
+  it('스8 상점 화면 문구와 판매처·품목 이름이 en·ja에 있다', () => {
+    const uiKeys = Object.keys(ko).filter((key) => key.startsWith('shop.') || key === 'hud.shopGoldSpent')
+    const dataKeys = [
+      ...Object.keys(STAGE_SHOP_ITEMS).map((id) => `shop.item.${id}`),
+      ...getStageShopSellers('stage8').map((seller) => `shop.seller.${seller.shopId}`),
+    ]
+    expect(uiKeys.length).toBeGreaterThan(0)
+    expect(dataKeys.length).toBeGreaterThan(14)
     expect(missingKeys([...uiKeys, ...dataKeys])).toEqual([])
   })
 

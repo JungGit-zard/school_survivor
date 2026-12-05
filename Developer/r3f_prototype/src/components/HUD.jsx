@@ -73,6 +73,9 @@ import MissionCompleteToast from './MissionCompleteToast.jsx'
 import OutfitUnlockCard from './OutfitUnlockCard.jsx'
 import { outfitEffectSummary, outfitName } from '../lib/outfitDisplay.js'
 import StageVendingPrompt from './StageVendingPrompt.jsx'
+import StageShopHud from './StageShopHud.jsx'
+import { hasStageShops } from '../lib/stageShops.js'
+import { getShopRunSpend } from '../lib/stageShopUi.js'
 import Stage4HazardGuide from './Stage4HazardGuide.jsx'
 import Stage5CallGuide from './Stage5CallGuide.jsx'
 import B10StampImpactOverlay from './B10StampImpactOverlay.jsx'
@@ -1159,6 +1162,8 @@ export default function HUD({
   }
   const lowHp   = player.hp / player.maxHp < 0.3
   const isGameover = phase === 'gameover'
+  // 스8 상점에서 이번 판에 쓴 골드(결과창 한 줄, 화면 전용 — 저장과 무관). 상점이 없는 스테이지는 늘 0이라 줄이 없다.
+  const shopGoldSpent = (phase === 'gameover' || phase === 'cleared') ? getShopRunSpend(gameKey) : 0
   const isMatildaGameover = isGameover && deathCause === 'matilda'
   const [gameoverModalReady, setGameoverModalReady] = useState(
     () => showGameoverResultImmediately && isGameover,
@@ -1541,6 +1546,12 @@ export default function HUD({
 
   useEffect(() => {
     const onKeyDown = (event) => {
+      // 스8 상점 카드가 열려 있으면 ESC/P는 카드를 닫는다(일시정지 메뉴를 열지 않는다).
+      const live = useGameStore.getState()
+      if (live.phase === 'paused' && live.pauseSource === 'shop') {
+        if ((event.code === 'KeyP' || event.key === 'Escape') && !event.repeat) live.closeShop()
+        return
+      }
       if (event.key === 'Escape' && questInventoryOpen) {
         closeQuestInventory()
         return
@@ -1687,7 +1698,7 @@ export default function HUD({
         )}
       </div>
 
-      {(phase === 'playing' || (phase === 'paused' && pauseSource !== 'dialogue' && pauseSource !== 'intro' && pauseSource !== 'vending')) && (
+      {(phase === 'playing' || (phase === 'paused' && pauseSource !== 'dialogue' && pauseSource !== 'intro' && pauseSource !== 'vending' && pauseSource !== 'shop')) && (
         <>
           <div data-testid="top-left-controls" style={styles.topLeftControls}>
             {phase === 'playing' && showMasterRoleBadge && <span style={styles.masterRoleBadge}>{t('account.master')}</span>}
@@ -1788,6 +1799,18 @@ export default function HUD({
           || isTitleReturnConfirmOpen || (devToolsVisible && weaponCheatOpen)}
       />
       <StageVendingPrompt />
+      {/* 스8 「새싹 상점가」 상점 화면 — 상점이 있는 스테이지에서만 마운트한다(스1~7은 아무것도 붙지 않는다). */}
+      {hasStageShops(currentStageId) && (
+        <StageShopHud
+          stageId={currentStageId}
+          phase={phase}
+          gameKey={gameKey}
+          deferBanner={!!recentMilestone}
+          hidden={!Number.isFinite(player.hp) || player.hp <= 0
+            || !!studentDialogue || !!introDialogue || questInventoryOpen
+            || isTitleReturnConfirmOpen || (devToolsVisible && weaponCheatOpen)}
+        />
+      )}
       <MissionCompleteToast
         hidden={phase !== 'playing' || bossWarning != null || e04IntroWarning != null || matildaWarning != null || formationWarning != null || questInventoryOpen}
       />
@@ -1915,6 +1938,7 @@ export default function HUD({
                 liveScore가 곧 최종 점수다 — 여기서 점수식을 다시 만들지 않는다. */}
             <p data-testid="gameover-final-score" style={styles.gameoverFinalScore}>{t('hud.finalScore', { score: gameNumber(liveScore) })}</p>
             <p style={{ color: '#ffd040', marginBottom: (newlyUnlockedWeaponIds?.length > 0) ? 12 : 20 }}>{t('hud.goldEarned', { session: goldSession, total: goldTotal })}</p>
+            {shopGoldSpent > 0 && <p data-testid="result-shop-spent" style={styles.resultShopSpent}>{t('hud.shopGoldSpent', { gold: shopGoldSpent })}</p>}
             {runButtons > 0 && <p data-testid="result-buttons" style={styles.resultButtonsEarned}><ButtonCurrencyIcon size={RESULT_BUTTON_ICON_SIZE} style={{ verticalAlign: 'middle' }} /><span>{t('hud.buttonsEarned', { n: runButtons })}</span></p>}
             <MissionResultSummary summary={missionSummary} onOpenMissionCenter={onOpenMissionCenter} />
             {newlyUnlockedWeaponIds?.length > 0 && (
@@ -2064,7 +2088,7 @@ export default function HUD({
       )}
 
       {/* 'hitstop' = 잠옷이 마틸다 즉사를 막은 순간의 0.2초 정지(useGameStore.killPlayer) — 일시정지 메뉴를 띄우지 않는다. */}
-      {phase === 'paused' && pauseSource !== 'dialogue' && pauseSource !== 'intro' && pauseSource !== 'quest' && pauseSource !== 'vending' && pauseSource !== 'hitstop' && (
+      {phase === 'paused' && pauseSource !== 'dialogue' && pauseSource !== 'intro' && pauseSource !== 'quest' && pauseSource !== 'vending' && pauseSource !== 'shop' && pauseSource !== 'hitstop' && (
         <div style={styles.overlay}>
           {isPauseSettingsOpen ? (
             <LobbySettingsModal inGame onClose={() => setIsPauseSettingsOpen(false)} />
@@ -2165,6 +2189,7 @@ export default function HUD({
               </p>
             )}
             <p style={{ color: '#ffd040', marginBottom: nextUnlock || (newlyUnlockedWeaponIds?.length > 0) ? 12 : 20 }}>{t('hud.goldEarned', { session: goldSession, total: goldTotal })}</p>
+            {shopGoldSpent > 0 && <p data-testid="result-shop-spent" style={styles.resultShopSpent}>{t('hud.shopGoldSpent', { gold: shopGoldSpent })}</p>}
             {runButtons > 0 && <p data-testid="result-buttons" style={styles.resultButtonsEarned}><ButtonCurrencyIcon size={RESULT_BUTTON_ICON_SIZE} style={{ verticalAlign: 'middle' }} /><span>{t('hud.buttonsEarned', { n: runButtons })}</span></p>}
             <MissionResultSummary summary={missionSummary} onOpenMissionCenter={onOpenMissionCenter} />
             {newlyUnlockedWeaponIds?.length > 0 && (
@@ -2765,6 +2790,7 @@ const styles = {
   },
   // 결과창 단추 한 줄(Terry 12-02 "단추크기 3배": 아이콘 14→42px). 액션 버튼 열의 resultButtons와
   // 키가 겹쳐 세로로 쌓이던 문제가 있어 이름을 분리했다. 숫자는 아이콘 높이에 맞춰 키우고 가운데 정렬.
+  resultShopSpent: { margin: '-14px 0 14px', color: '#ffb38a', fontSize: 14, fontWeight: 800 },
   resultButtonsEarned: {
     display: 'flex', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 8,
     margin: '-6px 0 12px', maxWidth: '100%', color: '#ffc2d1', fontSize: 22, fontWeight: 800, lineHeight: 1.1,
