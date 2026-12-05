@@ -14,7 +14,7 @@ import { createOutlineGeometry } from '../lib/projectileZombieShotGeometry.js'
 import { getMiniBossAssets } from '../lib/miniBossGeometry.js'
 import { B05_CHANT_STRIKE, b05ChantStrikePose, createB05ChantStrikePose, getMiniBossVisual, MINI_BOSS_POSES } from '../lib/miniBossRoster.js'
 import { B10_FACE_FRAGMENT_SHADER } from './B10ViceBossMesh.jsx'
-import { composeStudioPartPosition, composeStudioPartRotation } from './StudioTunedGroup.jsx'
+import { composeStudioPartOffset, composeStudioPartRotation } from './StudioTunedGroup.jsx'
 
 export const MINI_BOSS_GLB_URL = miniZombiesUrl
 const OUTLINE_STENCIL = 1
@@ -245,7 +245,10 @@ export function MiniBossModel({ type, scene, animPhase = 'normal', hitFlash = fa
       root.scale.set(visual.fit * sxz, visual.fit * sy, visual.fit * sxz)
       root.position.y = visual.legacyFootY - visual.fit * sy * assets.built.footY
     }
-    pt.torso.position.y = composeStudioPartPosition(pt.torso, 'y', pt.torso.userData.miniBossPivotY ?? 0, walking ? Math.abs(Math.sin(t * 6.2)) * 0.006 * walkAmount : 0)
+    // 몸통 높이 = 설계 피벗(빌드 값) + Studio 오프셋 + 걷기 들썩임. Studio가 잡아 둔 base를 읽지 않는다 — base는 다시 잡힐 때
+    // 들썩임이 얹힌 높이로 굳을 수 있고, 그러면 맞을 때마다 몸통이 조금씩 올라가 다리에서 떨어졌다(2026-12-05 Terry, S6+ 보스).
+    const torsoPivotY = assets ? (assets.built.parts.find((p) => p.key === 'torso')?.pivot[1] ?? 0) : 0
+    pt.torso.position.y = composeStudioPartOffset(torsoPivotY, pt.torso.userData.studioPartPositionOffset?.y ?? 0, walking ? Math.abs(Math.sin(t * 6.2)) * 0.006 * walkAmount : 0)
     if (pt.head) composeRotation(pt.head, 'z', walking ? Math.sin(t * 1.5) * 0.05 * walkAmount : 0)
   })
 
@@ -258,11 +261,12 @@ export function MiniBossModel({ type, scene, animPhase = 'normal', hitFlash = fa
       <PartMesh name={`miniBoss${type}_${p.name}`} geometry={p.geometry} outlineGeometry={p.outlineGeometry} materials={materials} hitFlash={hitFlash} />
     </group>
   ))
+  // 파트 그룹에 userData prop을 주지 않는다: 다시 그릴 때마다 R3F가 userData를 새 객체로 바꿔 Studio base 기록을 지운다.
   const part = (key, children = null) => {
     const p = byKey[key]
     if (!p) return null
     return (
-      <group key={key} name={`miniBoss${type}_${key}Rig`} ref={reg(key)} position={p.pivot} rotation={restRotation(key)} userData={{ miniBossPivotY: p.pivot[1] }}>
+      <group key={key} name={`miniBoss${type}_${key}Rig`} ref={reg(key)} position={p.pivot} rotation={restRotation(key)}>
         <PartMesh name={`miniBoss${type}_${key}`} geometry={p.geometry} outlineGeometry={p.outlineGeometry} materials={materials} hitFlash={hitFlash} />
         {stunFor(key)}
         {children}
