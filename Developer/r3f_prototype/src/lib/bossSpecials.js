@@ -225,7 +225,8 @@ function applyAbacusVolley(s, p, a, ctx) {
   for (let v = 0; v < volleys; v += 1) {
     for (let k = 0; k < n; k += 1) {
       const order = reverse ? n - 1 - k : k
-      s.hits.push({ index: k, volley: v, telegraphAtMs: v * p.volleyIntervalMs, strikeAtMs: p.windupMs + v * p.volleyIntervalMs + order * p.beadStaggerMs, activeMs: flight, ratio: p.damageRatio, sfx: null })
+      // 소리: 줄마다 처음 나가는 알(order 0)에만 strikeSfx 「따다다닥」(음원 안에 7발 50ms 박이 들어 있다) — 7발이어도 한 번, 격노 두 줄이면 두 번.
+      s.hits.push({ index: k, volley: v, telegraphAtMs: v * p.volleyIntervalMs, strikeAtMs: p.windupMs + v * p.volleyIntervalMs + order * p.beadStaggerMs, activeMs: flight, ratio: p.damageRatio, sfx: order === 0 ? p.strikeSfx ?? null : null })
     }
   }
   s.activeMs = (volleys - 1) * p.volleyIntervalMs + (n - 1) * p.beadStaggerMs + flight

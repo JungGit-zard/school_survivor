@@ -3748,6 +3748,46 @@
       "source": "scripts/generate_sfx.mjs (procedural WAV synthesis, recipe 'enemies/e119MalletSlam'; OGG libvorbis q2 / MP3 64k 44.1kHz mono via --encode with @ffmpeg-installer/ffmpeg)",
       "notes": "2026-12-06 soundmini. Stage 8 chief E119 mallet slam impact, played once when the red circle resolves, 0.42s: wooden rice-cake board thud (236Hz inharmonic 2.71/4.13), body 88->44Hz with 2nd/3rd partials, muffled impact noise below 1.6kHz, a short sticky mid-noise smack and a short low tail 52->40Hz. Kept darker and about half as long as the pop-cannon blast (no bright burst, steam or popcorn). Measured -19.0 LUFS (1s pad) / peak -1.4dBFS. Project procedural SFX; no external samples.",
       "licenseEvidence": "project-generated-procedural"
+    },
+    {
+      "logicalId": "b12AbacusWindup",
+      "category": "enemies",
+      "paths": [
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b12AbacusWindup.ogg",
+          "bytes": 8599,
+          "sha256": "fd7c860f55a28fd0db64f54ce496856502bd06d2d6b61ef6f2db1283ef13e6fa"
+        },
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b12AbacusWindup.mp3",
+          "bytes": 4223,
+          "sha256": "95a3bff15d7d18ae159e1c7a74795cd894a57697410e578d3656836982302ff6"
+        }
+      ],
+      "provenanceType": "generated",
+      "source": "scripts/generate_sfx.mjs (procedural WAV synthesis, recipe 'enemies/b12AbacusWindup'; OGG libvorbis q2 / MP3 64k 44.1kHz mono via --encode with @ffmpeg-installer/ffmpeg)",
+      "notes": "2026-12-06 soundmini. Stage 8 boss B12 (merchant-association chairman) 'abacus bead flick' telegraph, played once when the move actually starts its 1.0s windup (not when deferred), 0.46s: 17 small hard-wood bead clicks (inharmonic 1/2.32/4.1 exponential partials around 1.75-2.55kHz, 4-6ms decay, 3ms high noise tick) sliding together faster and faster (gap 34->12ms), ending in a two-bead stacking clack, over a faint 1.8-4.5kHz rod-friction noise. Nothing below 600Hz so it cannot be mistaken for the E119 mallet thud, the pop-cannon blast or the megaphone call. Measured -19.7 LUFS (1s pad) / peak -2.8dBFS (OGG). Project procedural SFX; no external samples.",
+      "licenseEvidence": "project-generated-procedural"
+    },
+    {
+      "logicalId": "b12AbacusFlick",
+      "category": "enemies",
+      "paths": [
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b12AbacusFlick.ogg",
+          "bytes": 6789,
+          "sha256": "83d75018ffc8dbc57b7f69c00b3637af4ab06de61a57f27aa0cf9a870d0dfc54"
+        },
+        {
+          "path": "Developer/r3f_prototype/public/sfx/enemies/b12AbacusFlick.mp3",
+          "bytes": 3387,
+          "sha256": "03031cb43943663e22f675154b218ab2ec90823822ce2b10d635c69ef42c6846"
+        }
+      ],
+      "provenanceType": "generated",
+      "source": "scripts/generate_sfx.mjs (procedural WAV synthesis, recipe 'enemies/b12AbacusFlick'; OGG libvorbis q2 / MP3 64k 44.1kHz mono via --encode with @ffmpeg-installer/ffmpeg)",
+      "notes": "2026-12-06 soundmini. Stage 8 boss B12 abacus bead volley fire, played once per volley when the first bead leaves (7 beads at 50ms in-game; twice when enraged, 0.5s apart), 0.35s: seven evenly spaced hard-wood flicks 50ms apart (1.32kHz inharmonic partials stepping slightly down per bead) with short 3-7kHz air flicks and a 640Hz frame knock on the first bead, soft-limited. Regular rhythm and lower pitch keep it distinct from the windup rattle. Measured -18.2 LUFS (1s pad) / peak -0.9dBFS (OGG). Project procedural SFX; no external samples.",
+      "licenseEvidence": "project-generated-procedural"
     }
   ]
 }

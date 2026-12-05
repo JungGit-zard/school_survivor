@@ -1609,6 +1609,48 @@ const sounds = {
     at(peakTo(bandpass(sweptNoise({ dur: 0.035, from: 900, to: 400, vol: 1, attack: 0.001, release: 0.025 }), 250, 1200), 0.22), 0.012),
     at(strike({ freq: 52, freqEnd: 40, dur: 0.38, vol: 0.4, tau: 0.13 }), 0.03),
   ), 0.42), 1), 1.6, 0.92), 0.85),
+
+  // ── 스8 보스 B12 상인회장 「주판알 튕기기」 (2026-12-06 soundmini) ──
+  // 배정 정본: src/lib/expansionContent.js B12 b12_p1·b12_p2 windupSfx/strikeSfx — 런타임(expansionAttackRuntime.js)이
+  // 기술을 실제로 시작한 프레임에 windup 한 번, 볼리마다 첫 알이 나가는 순간 strike 한 번(bossSpecials.applyAbacusVolley).
+  // 재료는 '밝고 딱딱한 작은 나무알': 짧은 지수 감쇠 비조화 부분음(1.0·2.32·4.1배, 4~7ms) + 3ms 고역 노이즈 '틱'.
+  // 떡메 '쿵'(88→44Hz 저역)·뻥튀기 「뻥!」(저역 파열 + 김)·확성기(사각파 음절)와 겹치지 않게 저역을 전혀 쓰지 않는다(전부 600Hz 위).
+  // 주판 쓸어 모으기 '차르륵' 0.5s — 1.0초 예고 시작에 한 번. 알 17개가 점점 빠르게(간격 34→12ms) 미끄러져 부딪히고
+  // 마지막에 한 줄로 모이는 '탁'(두 알 겹침). 밑에 나무 막대 위를 미끄러지는 마찰 노이즈(1.8~4.5kHz)를 아주 작게 깐다.
+  'enemies/b12AbacusWindup': () => (() => {
+    const rng = makeRng(0xb12a)
+    const bead = (freq, vol, t0, tau = 0.006) => at(mix(
+      strike({ freq, dur: 0.035, vol, tau, attack: 0.0004, partials: [[1, 1], [2.32, 0.5, 0.6], [4.1, 0.28, 0.4]] }),
+      peakTo(bandpass(sweptNoise({ dur: 0.004, from: 7000, to: 4000, vol: 1, attack: 0.0003, release: 0.003 }), 2500, 9000), vol * 0.35),
+    ), t0)
+    const layers = []
+    let t = 0.01
+    for (let k = 0; k < 17; k++) {
+      const p = k / 16
+      layers.push(bead(1750 + 550 * rng() + 250 * p, 0.32 + 0.4 * p * (0.8 + 0.4 * rng()), t))
+      t += 0.034 - 0.022 * p + 0.004 * (rng() - 0.5)
+    }
+    // 마지막 '탁': 한 줄로 모인 알 두 개가 거의 동시에(4ms) — 조금 낮고 길다.
+    layers.push(bead(1580, 0.95, t + 0.012, 0.009), bead(2050, 0.7, t + 0.016, 0.008))
+    const slide = sweptNoise({ dur: 0.42, from: 1800, to: 4500, vol: 0.09, attack: 0.12, release: 0.1 })
+    return peakTo(trimTo(mix(...layers, at(highpass(slide, 1500), 0.02)), 0.5), 0.76)
+  })(),
+  // 알 7발 튕겨 나감 '따다다닥' 0.38s — 볼리마다 첫 알이 나가는 순간 한 번(7발 50ms 간격 = 게임 판정 간격 그대로).
+  // 손가락이 알을 하나씩 튕기는 단단한 '딱'(1.32kHz에서 알마다 조금씩 내려감 — 멀어지는 느낌) + 알마다 짧은 '핏' 바람(3~7kHz).
+  // 예고 '차르륵'(불규칙·점점 빠름·높은 알)과 달리 박이 고르고 한 단 낮고 세다. 첫 알에 주판 틀 '톡'(640Hz)으로 시작을 찍는다.
+  'enemies/b12AbacusFlick': () => (() => {
+    const rng = makeRng(0xb12f)
+    const layers = []
+    for (let k = 0; k < 7; k++) {
+      const t0 = k * 0.05
+      const vol = (k === 0 ? 1 : 0.78 + 0.12 * rng()) * (1 - 0.04 * k)
+      const freq = 1320 * (1 - 0.018 * k) * (0.98 + 0.04 * rng())
+      layers.push(at(strike({ freq, dur: 0.05, vol, tau: 0.0075, attack: 0.0003, partials: [[1, 1], [2.32, 0.55, 0.55], [4.1, 0.3, 0.35]] }), t0))
+      layers.push(at(peakTo(bandpass(sweptNoise({ dur: 0.012, from: 7000, to: 3000, vol: 1, attack: 0.0005, release: 0.009 }), 2800, 9000), vol * 0.3), t0 + 0.002))
+    }
+    layers.push(strike({ freq: 640, dur: 0.06, vol: 0.45, tau: 0.012, attack: 0.0004, partials: [[1, 1], [2.71, 0.4, 0.5]] }))
+    return peakTo(louden(peakTo(trimTo(mix(...layers), 0.38), 1), 2, 0.92), 0.84)
+  })(),
 }
 
 // 고정 시드 난수(타이밍·음높이 재현용). 노이즈 자체는 다른 음원처럼 Math.random(osc.noise)이다.

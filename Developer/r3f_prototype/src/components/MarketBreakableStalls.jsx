@@ -18,9 +18,9 @@ import { getRuntimeElapsedMs, setRuntimeElapsedMs } from '../lib/gameRuntimeTime
 import { preloadSfx } from '../lib/sfxRegistry.js'
 import { stallPreloadSfxIds, vendorVoiceKind } from '../lib/stallSfx.js'
 import { createFlashSaleSfxTracker, cueShutterDown, stage8ShopPreloadSfxIds, stepFlashSaleSfx } from '../lib/stageShopSfx.js'
-import { marketChiefPreloadSfxIds } from '../lib/enemyAbilitySfx.js'
+import { expansionBossPreloadSfxIds, marketChiefPreloadSfxIds } from '../lib/enemyAbilitySfx.js'
 import { getFlashSaleAt } from '../lib/stageShops.js'
-import { EXPANSION_STAGES } from '../lib/expansionContent.js'
+import { EXPANSION_BOSSES, EXPANSION_STAGES } from '../lib/expansionContent.js'
 import { TELEGRAPH_PALETTE, telegraphOpacity } from '../lib/telegraphStyle.js'
 import { restoreBreakableStageObstacle } from './StageObjects/stageObjectColliders.js'
 import {
@@ -105,11 +105,13 @@ export default function MarketBreakableStalls({ stageId, gameKey }) {
     for (const d of defs) restoreBreakableStageObstacle(d.id)
     return () => { for (const d of defs) restoreBreakableStageObstacle(d.id) }
   }, [defs])
-  // 노점·주인(남녀)·상점·세일·셔터·치프 E119 떡메 소리를 판 시작에 미리 받아 디코드한다(싸움 한가운데 첫 재생에서 디코드하지 않게).
+  // 노점·주인(남녀)·상점·세일·셔터·치프 E119 떡메·이 스테이지 보스(스8 B12 주판알·확성기) 소리를 판 시작에 미리 받아 디코드한다
+  // (싸움 한가운데 첫 재생에서 디코드하지 않게).
   useEffect(() => {
     if (!fx || import.meta.env?.MODE === 'test') return
-    preloadSfx([...stallPreloadSfxIds(defs.map(vendorVoiceKind)), ...stage8ShopPreloadSfxIds(), ...marketChiefPreloadSfxIds()])
-  }, [fx, defs])
+    const bossIds = Object.values(EXPANSION_BOSSES).filter((boss) => boss.stageId === stageId).flatMap(expansionBossPreloadSfxIds)
+    preloadSfx([...stallPreloadSfxIds(defs.map(vendorVoiceKind)), ...stage8ShopPreloadSfxIds(), ...marketChiefPreloadSfxIds(), ...bossIds])
+  }, [fx, defs, stageId])
   useEffect(() => () => {
     const st = s.current
     clearRagingVendors(st?.rt) // 스테이지 전환·판 리마운트: 화난 주인 목록(상점 막힘)을 남기지 않는다

@@ -2611,6 +2611,8 @@ const DATA = {
         // 「주판알 튕기기」: 1.0초 예고(주판 튕기기 예비동작 + 빨간 직선 7줄) → 50° 부채꼴에 알 7발(50ms 간격, 12u/s, 6u = 1.5블록).
         // 알 반지름 0.15u(0.0375블록) — 4.7u~6u 띠에서는 알 사이 틈에 설 수 있다. 격노: 0.5초 뒤 같은 줄로 한 번 더.
         // activeMs는 한 줄(6발 간격 300ms + 비행 500ms) — 런타임이 격노 두 줄이면 다시 잰다(bossSpecials applyAbacusVolley).
+        // 소리(2026-12-06 soundmini): 기술을 실제로 시작한 프레임에 windupSfx 「차르륵」 한 번(미뤄진 회차는 무음),
+        // 줄마다 첫 알이 나가는 순간 strikeSfx 「따다다닥」 한 번(7발이라도 한 번, 격노 두 줄이면 두 번).
         {
           "id": "b12_p1",
           "nameKo": "주판알 튕기기",
@@ -2637,6 +2639,8 @@ const DATA = {
           "damageRatio": 0.08,
           "damage": 8,
           "maxHitsPerTarget": 1,
+          "windupSfx": "b12AbacusWindup",
+          "strikeSfx": "b12AbacusFlick",
           "shape": "rays",
           "origin": "boss_snapshot",
           "targetLockedAtWindupStart": true
@@ -2667,6 +2671,8 @@ const DATA = {
           "damageRatio": 0.08,
           "damage": 8,
           "maxHitsPerTarget": 1,
+          "windupSfx": "b12AbacusWindup",
+          "strikeSfx": "b12AbacusFlick",
           "shape": "rays",
           "origin": "boss_snapshot",
           "targetLockedAtWindupStart": true

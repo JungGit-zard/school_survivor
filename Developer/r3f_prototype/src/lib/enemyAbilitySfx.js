@@ -193,6 +193,17 @@ export function marketChiefPreloadSfxIds() {
   return ids
 }
 
+/**
+ * 확장 보스 한 마리의 패턴·호출 소리 id — 보스 데이터(patterns[].windupSfx·strikeSfx, summon.warnSfx)에서 읽는다(따로 표를 두지 않는다).
+ * 재생은 expansionAttackRuntime.js(패턴)·Enemy.jsx(호출)가 한다. 스8 판 시작 미리 받기(MarketBreakableStalls.jsx)가 B12에 쓴다(2026-12-06 soundmini).
+ */
+export function expansionBossPreloadSfxIds(boss) {
+  const ids = new Set()
+  for (const p of boss?.patterns ?? []) for (const id of [p.windupSfx, p.strikeSfx]) if (id) ids.add(id)
+  if (boss?.summon?.warnSfx) ids.add(boss.summon.warnSfx)
+  return [...ids]
+}
+
 /** 스8 치프의 한 순간(lib/novelZombie2Sfx.js가 엣지에서만 부른다). throw하지 않는다. */
 export function cueMarketChiefAbilitySfx(typeId, moment, x, z, playerX, playerZ) {
   return play(MARKET_CHIEF_ABILITY_SFX[typeId]?.[moment], 'ability', x, z, playerX, playerZ)

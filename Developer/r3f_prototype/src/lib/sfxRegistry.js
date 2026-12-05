@@ -247,6 +247,10 @@ export const SOUND_MAP = {
   // ── 스8 치프 E119 떡메 장사 내려찍기 (2026-12-06 soundmini). 배정 정본 lib/enemyAbilitySfx.js MARKET_CHIEF_ABILITY_SFX, 자체 합성 ──
   e119MalletWindup:      '/sfx/enemies/e119MalletWindup.ogg',     // 1.0초 빨간 원 예고 시작 — 떡메 들어 올림 '후웅' 0.52s
   e119MalletSlam:        '/sfx/enemies/e119MalletSlam.ogg',       // 원이 터지는 순간 — 나무 떡판 '쿵' + 짧은 저음 꼬리 0.42s
+
+  // ── 스8 보스 B12 상인회장 「주판알 튕기기」 (2026-12-06 soundmini). 배정 정본 lib/expansionContent.js b12_p1·b12_p2 windupSfx/strikeSfx, 자체 합성 ──
+  b12AbacusWindup:       '/sfx/enemies/b12AbacusWindup.ogg',      // 1.0초 예고 시작 — 주판알 쓸어 모으는 나무알 '차르륵' 0.46s
+  b12AbacusFlick:        '/sfx/enemies/b12AbacusFlick.ogg',       // 볼리마다 첫 알이 나갈 때 — 나무알 7발 '따다다닥'(50ms 간격) 0.35s
 }
 
 export const DEFAULT_SFX_TUNING = {
@@ -302,6 +306,9 @@ export const PROTECTED_DANGER_SFX = Object.freeze([
   // 스8 치프 E119 떡메 내려찍기(2026-12-06) — 예고·타격 모두 회피 정보.
   'e119MalletWindup',
   'e119MalletSlam',
+  // 스8 보스 B12 주판알 튕기기(2026-12-06) — 예고·발사 모두 회피 정보.
+  'b12AbacusWindup',
+  'b12AbacusFlick',
 ])
 const _protectedDangerSfx = new Set(PROTECTED_DANGER_SFX)
 export const SFX_VOICE_CLASS = Object.freeze(Object.fromEntries(
@@ -571,6 +578,9 @@ export const POLYPHONY_COOLDOWN = Object.freeze({
   // 스8 E119 떡메. 한 마리는 8초에 한 번이라 음원 길이만큼이면 같은 프레임·같은 순간 여러 마리를 한 번으로 접는다.
   e119MalletWindup:     500,
   e119MalletSlam:       400,
+  // 스8 B12 주판알. 기술 하나에 예고 한 번·볼리 한두 번(격노 0.5초 간격)이라 음원 길이보다 짧게 — 격노 두 번째 볼리(500ms 뒤)는 막지 않는다.
+  b12AbacusWindup:      450,
+  b12AbacusFlick:       300,
 })
 
 const AUTH_OVERLAY_ALLOWED_SFX = new Set([

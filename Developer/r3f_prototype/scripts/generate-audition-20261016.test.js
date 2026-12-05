@@ -9,7 +9,8 @@ describe('audition generator', () => {
     // 2026-12-05: 138 → 162 (노점·주인 12종 + 스8 상점·세일·셔터·뻥튀기 12종 — lib/stallSfx.js, lib/stageShopSfx.js).
     // 2026-12-05: 162 → 178 (보스 필살기 업그레이드 16종, soundmini).
     // 2026-12-06: 178 → 180 (스8 치프 E119 떡메 e119MalletWindup/e119MalletSlam, soundmini).
-    expect(entries).toHaveLength(180)
+    // 2026-12-06: 180 → 182 (스8 보스 B12 주판알 튕기기 b12AbacusWindup/b12AbacusFlick, soundmini).
+    expect(entries).toHaveLength(182)
     for (const entry of entries) {
       const source = makeSource(entry)
       expect(source.samples.length, entry.id).toBeGreaterThan(100)
