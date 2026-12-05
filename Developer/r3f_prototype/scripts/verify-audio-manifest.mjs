@@ -15,6 +15,8 @@ const bgmPathsByLogicalId = new Map([
   ['titleBgm', ['Developer/r3f_prototype/src/assets/audio/title_bgm.m4a']],
   // Stage 7 전용 곡(2026-12-01): 다른 스테이지 곡과 달리 R2가 아니라 저장소 public/music/에 있어 출처를 여기서 묶는다.
   ['stage7Bgm', ['Developer/r3f_prototype/public/music/stage7_village.mp3']],
+  // Stage 8 전용 곡(2026-12-05): 스7과 같이 저장소 public/music/에 있다.
+  ['stage8Bgm', ['Developer/r3f_prototype/public/music/stage8_market.mp3']],
 ])
 const canonicalTitleBgm = {
   path: 'Developer/r3f_prototype/src/assets/audio/title_bgm.m4a',

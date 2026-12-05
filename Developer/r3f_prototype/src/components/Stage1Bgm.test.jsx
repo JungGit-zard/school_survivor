@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import Stage1Bgm, { getStageBgmUrl, STAGE1_BGM_URL, STAGE2_BGM_URL, STAGE5_BGM_URL, STAGE6_BGM_URL, STAGE7_BGM_URL } from './Stage1Bgm.jsx'
+import Stage1Bgm, { getStageBgmUrl, STAGE1_BGM_URL, STAGE2_BGM_URL, STAGE5_BGM_URL, STAGE6_BGM_URL, STAGE7_BGM_URL, STAGE8_BGM_URL } from './Stage1Bgm.jsx'
 import { STAGE_CONFIGS } from '../lib/stageConfig.js'
 import { installFakeAudio, setVisibility } from '../lib/fakeStreamingAudio.testUtil.js'
 
@@ -61,7 +61,7 @@ describe('stage gameplay CDN BGM', () => {
 
   it('never leaves a stage silent: unassigned stages fall back to zombie_3rd (odd) / zombie_2nd (even)', () => {
     for (let n = 1; n <= 10; n += 1) {
-      if (n === 5 || n === 6 || n === 7) continue
+      if (n === 5 || n === 6 || n === 7 || n === 8) continue
       expect(getStageBgmUrl(`stage${n}`)).toBe(n % 2 ? STAGE1_BGM_URL : STAGE2_BGM_URL)
     }
     expect(getStageBgmUrl('unknown')).toBeUndefined()
@@ -92,6 +92,44 @@ describe('stage gameplay CDN BGM', () => {
     expect(stage6).toMatchObject({ src: STAGE6_BGM_URL, loop: true, paused: false })
     const stage7 = render({ stageId: 'stage7', gameKey: 2 })
     expect(stage7).toMatchObject({ src: STAGE7_BGM_URL, loop: true, paused: false })
+  })
+
+  // 2026-12-05 soundmini: Stage 8 「새싹 상점가」 전용 곡(기획 §10). 그전에는 짝수 공용곡 zombie_2nd였다.
+  it('maps Stage 8 to its own market track, shared with no other stage', () => {
+    expect(getStageBgmUrl('stage8')).toBe('/music/stage8_market.mp3')
+    expect(STAGE8_BGM_URL).not.toBe(STAGE2_BGM_URL)
+    for (const stageId of Object.keys(STAGE_CONFIGS)) {
+      if (stageId !== 'stage8') expect(getStageBgmUrl(stageId), stageId).not.toBe(STAGE8_BGM_URL)
+    }
+    const size = statSync(resolve(process.cwd(), 'public/music/stage8_market.mp3')).size
+    expect(size).toBeGreaterThan(500 * 1024)
+    expect(size).toBeLessThanOrEqual(1.5 * 1024 * 1024)
+  })
+
+  it('hands over from Stage 7 to Stage 8 without a silent gap', () => {
+    const stage7 = render({ stageId: 'stage7' })
+    expect(stage7).toMatchObject({ src: STAGE7_BGM_URL, loop: true, paused: false })
+    // 스8 곡이 아직 버퍼링 중(‘playing’ 전)인 동안 스7 곡은 다리로 계속 돈다(streamingBgm 브리지) — 무음 틈 없음.
+    fake.setDeferPlaying(true)
+    const stage8 = render({ stageId: 'stage8', gameKey: 2 })
+    vi.advanceTimersByTime(50)
+    expect(stage8).toMatchObject({ src: STAGE8_BGM_URL, loop: true, paused: false })
+    expect(stage7.paused).toBe(false)
+    act(() => { stage8.dispatchEvent(new Event('playing')) })
+    vi.advanceTimersByTime(50)
+    expect(stage7.paused).toBe(true)
+    expect(stage8.paused).toBe(false)
+  })
+
+  it('keeps one Stage 8 stream through the shop card, flash sale, shutter, boss and clear', () => {
+    const audio = render({ stageId: 'stage8' })
+    audio.currentTime = 30
+    // 상점 카드(pauseSource 'shop') → 다시 플레이(세일·205초 셔터·보스는 스테이지 사건이라 phase가 'playing' 그대로) → 클리어
+    for (const phase of ['paused', 'playing', 'levelup', 'playing', 'paused', 'playing', 'cleared']) render({ phase })
+    vi.runOnlyPendingTimers()
+    expect(audio.pause).not.toHaveBeenCalled()
+    expect(audio.currentTime).toBe(30)
+    expect(fake.instances).toHaveLength(1)
   })
 
   it('keeps playing through level-up card picks', () => {

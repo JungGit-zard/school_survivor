@@ -58,14 +58,23 @@ describe('ROOM_RADIO_TRACKS (곡 목록)', () => {
     expect(inSource.filter((url) => !urls.includes(url))).toEqual([])
   }, 30_000)
 
-  it('타이틀·로비·모든 스테이지(잠김·초안 포함) 곡을 싣는다 — Stage 5·6 전용곡 포함', () => {
+  it('타이틀·로비·모든 공개 스테이지(잠김 포함) 곡을 싣는다 — Stage 5·6 전용곡 포함', () => {
     expect(urls).toContain(TITLE_BGM_URL)
     expect(urls).toContain(LOBBY_BGM_URL)
-    for (const stageId of Object.keys(STAGE_CONFIGS)) expect(urls).toContain(getStageBgmUrl(stageId))
+    for (const stageId of VISIBLE_STAGE_IDS) expect(urls).toContain(getStageBgmUrl(stageId))
     expect(urls).toContain(STAGE5_BGM_URL)
     expect(urls).toContain(STAGE6_BGM_URL)
     expect(urls).toEqual(listGameBgmUrls())
     expect(ROOM_RADIO_TRACKS.find((track) => track.id === ROOM_MUSIC_TRACK_ID)?.url).toBe(LOBBY_BGM_URL)
+  })
+
+  // 2026-12-05 soundmini: 숨긴 초안(스8)의 전용 곡은 공개 전까지 라디오에 없다. 공용곡을 쓰는 초안은 이미 그 곡이 있다.
+  it('초안 스테이지 전용 곡은 그 스테이지가 공개될 때까지 싣지 않는다', () => {
+    const releasedUrls = new Set(VISIBLE_STAGE_IDS.map((stageId) => getStageBgmUrl(stageId)))
+    for (const stageId of Object.keys(STAGE_CONFIGS)) {
+      const stageUrl = getStageBgmUrl(stageId)
+      expect(urls.includes(stageUrl), stageId).toBe(VISIBLE_STAGE_IDS.includes(stageId) || releasedUrls.has(stageUrl))
+    }
   })
 
   it('쓰이는 곳에는 공개 스테이지 번호만 적는다', () => {

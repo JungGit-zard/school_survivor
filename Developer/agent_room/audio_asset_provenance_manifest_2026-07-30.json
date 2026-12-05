@@ -3693,6 +3693,21 @@
       "source": "scripts/generate_voice_sfx.mjs (project procedural 3-formant source-filter voice synthesis via generate_zombie_death_voices.mjs synthVoice, spec 'stage8PopCall'; OGG q2 / MP3 64k 22.05kHz mono via @ffmpeg-installer/ffmpeg)",
       "notes": "2026-12-05 soundmini. Stage 8 puffed-rice grandpa call \"뻥이요~\" pseudo-voice (sing-song long final vowel), 1.17s. Event code is phase C (not wired yet). Pseudo-voice only (syllable rhythm/intonation on synthetic formants); no recording, imitation or cloning of any real person; no third-party audio.",
       "licenseEvidence": "project-generated-procedural"
+    },
+    {
+      "logicalId": "stage8Bgm",
+      "category": "bgm",
+      "paths": [
+        {
+          "path": "Developer/r3f_prototype/public/music/stage8_market.mp3",
+          "bytes": 1067487,
+          "sha256": "bc50b4dbed082421b5e8efdb519d77cae18d11ba0f6c8f2a97acfdac7879dece"
+        }
+      ],
+      "provenanceType": "generated",
+      "source": "scripts/generate_stage8_bgm.mjs (procedural stereo synthesis of an original score written in the script: chords, bass, melodies, drums; same engine as generate_stage7_bgm.mjs; seeded noise, byte-reproducible; MP3 libmp3lame 96kbps stereo 44.1kHz via @ffmpeg-installer/ffmpeg)",
+      "notes": "2026-12-05 soundmini. Stage 8 \"Sprout Market Street\" stage BGM (plan Planner/stage8_market_street_plan_20261205.md §10), served same-origin from public/music/ (no R2 upload). Original composition: 108 BPM, F major with D-minor B section, 40 bars = 88.89s seamless loop (tail folded into the head). Market-day colour: oom-pah bass, off-beat reed stabs, accordion-style detuned pulse lead with bellows tremolo, flute-style lead, wooden marimba arps, woodblock, claps. -16.4 LUFS / peak -4.3dBFS like the Stage 7 song. Avoids metal hand-bell timbres (flash-sale bell), long noise rolls (shutter) and long rising whistles (pop-cannon warning) so game cues stay readable. No samples, no existing song quoted. The Stage 8 market ambience (sizzle + crowd murmur) is runtime WebAudio synthesis in src/lib/marketAmbience.js and ships no file.",
+      "licenseEvidence": "project-generated-procedural"
     }
   ]
 }

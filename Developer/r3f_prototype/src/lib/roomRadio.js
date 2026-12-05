@@ -60,11 +60,16 @@ export function listAllStageIds() {
 }
 
 // 게임이 재생하는 BGM URL 전부: 타이틀, 로비, 각 스테이지 곡(게임 순서, 중복 없음).
+// 2026-12-05 soundmini: 숨긴 초안 스테이지의 전용 곡(스8 /music/stage8_market.mp3)은 그 스테이지가 공개될 때 싣는다(라디오는
+// 곡 이름을 보여 주므로 미공개 스테이지 이름이 새지 않게). 초안 스테이지가 공용곡을 쓰면 그 곡은 이미 공개 스테이지 곡이라 목록이 같다.
 export function listGameBgmUrls(stageIds = listAllStageIds()) {
   const urls = [TITLE_BGM_URL, LOBBY_BGM_URL]
+  const releasedUrls = new Set(VISIBLE_STAGE_IDS.map((stageId) => getStageBgmUrl(stageId)))
   for (const stageId of stageIds) {
     const url = getStageBgmUrl(stageId)
-    if (url && !urls.includes(url)) urls.push(url)
+    if (!url || urls.includes(url)) continue
+    if (!VISIBLE_STAGE_IDS.includes(stageId) && !releasedUrls.has(url)) continue
+    urls.push(url)
   }
   return urls
 }

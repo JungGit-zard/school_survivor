@@ -15,15 +15,20 @@ export const STAGE6_BGM_URL = 'https://music.escapezombie.com/candy_girl.mp3'
 // 104 BPM·C장조·40마디 92.3초 이음매 없는 루프, MP3 96kbps 스테레오 1.1MB, 약 -16.5 LUFS(1·2·5·6 곡 약 -16 LUFS).
 // R2 버킷 업로드는 배포라 하지 않았다 — 게임 사이트(public/music/)에서 같은 출처로 스트리밍한다.
 export const STAGE7_BGM_URL = '/music/stage7_village.mp3'
+// 2026-12-05 soundmini: Stage 8 「새싹 상점가」 전용 곡(기획 Planner/stage8_market_street_plan_20261205.md §10). 스7과 같은
+// 방식의 자체 절차 합성(scripts/generate_stage8_bgm.mjs), 108 BPM·F장조·40마디 88.9초 이음매 없는 루프, MP3 96kbps 1.07MB,
+// -16.4 LUFS. 그전에는 짝수 공용곡 zombie_2nd가 나왔다. 상점 카드(pauseSource 'shop')·세일·셔터·보스 동안에도 이 곡 하나가 계속 돈다.
+export const STAGE8_BGM_URL = '/music/stage8_market.mp3'
 const STAGE_BGM_URLS = Object.freeze({
   stage1: STAGE1_BGM_URL,
   stage2: STAGE2_BGM_URL,
   stage5: STAGE5_BGM_URL,
   stage6: STAGE6_BGM_URL,
   stage7: STAGE7_BGM_URL,
+  stage8: STAGE8_BGM_URL,
 })
 
-// Stages without an assigned track (3, 4, 8+) are never silent: odd stages reuse
+// Stages without an assigned track (3, 4, 9+) are never silent: odd stages reuse
 // zombie_3rd, even stages zombie_2nd.
 export function getStageBgmUrl(stageId) {
   if (Object.hasOwn(STAGE_BGM_URLS, stageId)) return STAGE_BGM_URLS[stageId]

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { getTrackStageNumbers, MUSIC_ROOM_TRACKS } from './musicRoom.js'
 import { TITLE_BGM_URL } from './titleBgm.js'
-import { STAGE_CONFIGS } from './stageConfig.js'
+import { STAGE_CONFIGS, VISIBLE_STAGE_IDS } from './stageConfig.js'
 import { LOBBY_BGM_URL } from '../components/LobbyBgm.jsx'
 import { getStageBgmUrl, STAGE1_BGM_URL, STAGE2_BGM_URL, STAGE5_BGM_URL, STAGE6_BGM_URL, STAGE7_BGM_URL } from '../components/Stage1Bgm.jsx'
 
@@ -24,9 +24,20 @@ describe('MUSIC_ROOM_TRACKS', () => {
     for (const track of MUSIC_ROOM_TRACKS) expect(Object.isFrozen(track)).toBe(true)
   })
 
-  it('holds the song of every configured stage', () => {
+  // 2026-12-05 soundmini: Stage 8은 숨긴 초안인데 전용 곡(/music/stage8_market.mp3)이 생겼다. 음악실은 이름을 보여 주므로
+  // 공개 스테이지의 곡만 싣고, 초안 전용 곡은 그 스테이지가 공개될 때 목록·이름과 함께 넣는다(곡 이름이 스포일러가 되지 않게).
+  it('holds the song of every released stage', () => {
     const urls = new Set(MUSIC_ROOM_TRACKS.map((track) => track.url))
-    for (const stageId of Object.keys(STAGE_CONFIGS)) expect(urls.has(getStageBgmUrl(stageId))).toBe(true)
+    for (const stageId of VISIBLE_STAGE_IDS) expect(urls.has(getStageBgmUrl(stageId))).toBe(true)
+  })
+
+  it('holds back the own song of a draft stage until that stage is released', () => {
+    const urls = new Set(MUSIC_ROOM_TRACKS.map((track) => track.url))
+    const visibleUrls = new Set(VISIBLE_STAGE_IDS.map((stageId) => getStageBgmUrl(stageId)))
+    for (const stageId of Object.keys(STAGE_CONFIGS)) {
+      const url = getStageBgmUrl(stageId)
+      if (!VISIBLE_STAGE_IDS.includes(stageId) && !visibleUrls.has(url)) expect(urls.has(url), stageId).toBe(false)
+    }
   })
 })
 
@@ -57,8 +68,8 @@ describe('getTrackStageNumbers', () => {
     expect(getTrackStageNumbers('stageOdd', [])).toEqual([])
   })
 
-  it('puts every configured stage under exactly one stage song', () => {
-    const ids = Object.keys(STAGE_CONFIGS)
+  it('puts every released stage under exactly one stage song', () => {
+    const ids = [...VISIBLE_STAGE_IDS]
     const all = MUSIC_ROOM_TRACKS.flatMap((track) => getTrackStageNumbers(track.id, ids))
     expect(all).toHaveLength(ids.length)
     expect(new Set(all).size).toBe(ids.length)

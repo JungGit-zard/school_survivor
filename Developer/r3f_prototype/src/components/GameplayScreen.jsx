@@ -5,6 +5,7 @@ import { useGameStore } from '../store/useGameStore.js'
 import { t } from '../lib/i18n.js'
 import { subscribeWholeScreenCriticalShake } from '../lib/criticalScreenShake.js'
 import Stage1Bgm from './Stage1Bgm.jsx'
+import Stage8MarketAmbience from './Stage8MarketAmbience.jsx'
 import SlteraInstantSpawnButton from './SlteraInstantSpawn.jsx'
 
 const GameCanvas = lazy(loadGameCanvas)
@@ -81,6 +82,8 @@ export default function GameplayScreen({
   return (
     <>
       {isActive && <Stage1Bgm stageId={currentStageId} phase={phase} gameKey={gameKey} />}
+      {/* 2026-12-05 soundmini: 스8 시장 환경음(스테이지 8에서만 소리를 만든다, BGM과 독립) */}
+      {isActive && <Stage8MarketAmbience stageId={currentStageId} phase={phase} />}
       <Suspense fallback={<div style={styles.loading}>{t('loading.game')}</div>}>
         <GameCanvas gameKey={gameKey} phase={isActive ? phase : 'paused'} />
         {isActive && <HUD
