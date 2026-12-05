@@ -5,7 +5,7 @@ import { usePlayingFrame } from '../lib/usePlayingFrame.js'
 import { playerPos, playerFacing, screenBounds, enemyBodies, enemyPool, enemySimulationRuntime, enemyProjectilePool, enemySightBlocked, enemyHandleScratch, projectileZombieShotPool, playerSlow, playerImpulse } from '../lib/refs.js'
 import Enemy, { ENEMY_SIZE_MULTIPLIER, ENEMY_STATS } from './Enemy.jsx'
 import { EXPANSION_STAGES, EXPANSION_ENEMIES, EXPANSION_BOSSES, isExpansionStage, isExpansionEnemy, isExpansionBoss, getStageContactDamageMultiplier } from '../lib/expansionContent.js'
-import { SALE_CROWD_DOOR_MARKER_RADIUS, SALE_CROWD_DOOR_WARNING_MS, SALE_CROWD_FORMATION, buildSaleCrowdSpawns, scheduleSaleCrowdDoorWarning, expansionSpawnPosition, expansionRowPositions, expansionShopDoorPositions, expansionTrackLanePositions, refreshQueuedExpansionSpawn, shouldStaggerExpansionBurst, scheduleStaggeredBurst, takeDueStaggered } from '../lib/expansionSpawns.js'
+import { SALE_CROWD_DOOR_MARKER_RADIUS, SALE_CROWD_DOOR_WARNING_MS, SALE_CROWD_FORMATION, bossSummonSaleTag, buildSaleCrowdSpawns, scheduleSaleCrowdDoorWarning, expansionSpawnPosition, expansionRowPositions, expansionShopDoorPositions, expansionTrackLanePositions, refreshQueuedExpansionSpawn, shouldStaggerExpansionBurst, scheduleStaggeredBurst, takeDueStaggered } from '../lib/expansionSpawns.js'
 import EnemyDeathCollapse from './EnemyDeathCollapse.jsx'
 import { ZOMBIE_PALETTE } from './ZombieMesh.jsx'
 import { purifiedStudentPool, spawnPurifiedStudent } from '../lib/purifiedStudentPool.js'
@@ -24,6 +24,7 @@ import { getStage5CallLaneState, publishStage5CallLaneState, resetStage5CallLane
 import { drainBossSummonInto, resetBossSummonQueue } from '../lib/bossSummonQueue.js'
 import { b10SummonRingPositions } from '../lib/stage5ViceBoss.js'
 import { setExpansionPlayerHpReader } from '../lib/bossSpecials.js'
+import { marketShutterObstacles } from '../lib/marketShutter.js'
 import { STAGE6_SFX } from '../lib/stage6AssemblySpeech.js'
 import { isRangedPropBlockStage } from '../lib/stageRangedBlockers.js'
 import { subscribeShopTextbookDrops } from '../lib/stageShops.js'
@@ -2220,6 +2221,11 @@ export default function Enemies() {
       // 플레이어 근처 지점에 걸려 몫이 빠진다. 천장(150)은 build 안의 clamp와 이 slice가 함께 지킨다.
       const batch = buildExpansionBurstBatch(cache, { type: summon.type, count: summon.count, formation: summon.formation }, counts)
         .slice(0, clampZombieSpawnRequest(requested, counts))
+      // Stage 8 B12 '떨이 손님 호출'(summon.saleTag): 떨이 표시 + 호출 순간 로사리 자리로 몰려가기(lib/expansionSpawns.js bossSummonSaleTag).
+      if (summon.saleTag) {
+        const tag = bossSummonSaleTag(cache.id, playerPos.x, playerPos.z, cache?.rosterRotationClock ? cache.rosterRotationClock() : rosterRotationNowSec())
+        if (tag) for (const entry of batch) entry.saleCrowd = tag
+      }
       // 이번에 못 낸 몫(천장 또는 좌표 실패)은 미룬다. 합계 도착 수 = 요청 수.
       const shortfall = requested - batch.length
       if (shortfall > 0) {
@@ -2577,8 +2583,9 @@ export default function Enemies() {
     if (!isExpansionStage(stageRuntime.id) && dominance.shouldSpawn && enqueueScheduled(SCHEDULE_DOMINANCE_SWARM, dominance.spawnCount, dominance.dominanceScore)) {
       recordDominanceSwarmSpawn(dominanceSwarmRef.current, sec * 1000)
     }
-    context.obstacles = obstacles
-    context.obstacleCount = obstacles.length
+    // Stage 8 B12 셔터 벽(lib/marketShutter.js)이 서 있는 6초 동안만 벽 조각을 장애물 끝에 붙인다. 없으면 같은 배열 그대로.
+    context.obstacles = marketShutterObstacles(obstacles, stageRuntime.gameKey)
+    context.obstacleCount = context.obstacles.length
     // E100 찹쌀떡이 매달리는 등 뒤 자리(왼등·오른등)는 로사리 몸 방향 기준이다(lib/novelZombie2Behavior.js _clingTargetYaw).
     context.playerFacingX = playerFacing.x
     context.playerFacingZ = playerFacing.z

@@ -1292,6 +1292,8 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
   const b10StampImpactRef = useRef(null)
   // 확장 보스 소환 타이머(B05 '운동장 10바퀴')·패턴 windup SFX 1회 판정 키·등장 SFX 1회.
   const expansionSummonRef = useRef(null)
+  // Stage 8 B12 '떨이 손님 호출'(summon.warnStand): 예고 동안 남은 서 있기 시간(ms). 그동안 확성기 자세(b12_summon)로 선다.
+  const expansionSummonStandMsRef = useRef(0)
   const expansionWindupSfxKeyRef = useRef('')
   const expansionSpawnSfxRef = useRef(false)
   useEffect(() => () => cancelExpansionAttack(expansionAttackRef.current), [])
@@ -1683,12 +1685,20 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
           const summon=stepBossSummon(summonState, expansionBoss.summon, { deltaMs: a.deltaMs, playing: a.playing, enraged: state.enraged, enrageDone: !(state.enrageRemainingMs>0) })
           if (summon.warn) {
             publishBossSummonWarning(store.gameKey, type)
-            try { emitSfx({ id: STAGE6_SFX.relayWhistle, volume: 0.7 }) } catch { /* 오디오는 선택 사항 */ }
+            // 예고음: 보스 데이터 warnSfx(B12 확성기 「떨이요!」), 없으면 예전 호루라기(B05·B11).
+            try { emitSfx({ id: expansionBoss.summon.warnSfx ?? STAGE6_SFX.relayWhistle, volume: 0.7 }) } catch { /* 오디오는 선택 사항 */ }
+            if (expansionBoss.summon.warnStand) expansionSummonStandMsRef.current=expansionBoss.summon.warningMs ?? 0
           }
-          if (summon.fire) pushBossSummon(store.gameKey,t.x,t.z,expansionBoss.typeCode)
+          if (summon.fire) { pushBossSummon(store.gameKey,t.x,t.z,expansionBoss.typeCode); expansionSummonStandMsRef.current=0 }
         }
       }
       let summonStop=false
+      // B12 호출 예고: 서 있고(summonStop → animPhase 'warn') 공격 예고가 없을 때만 확성기 자세 id를 건넨다(MiniBossMesh posePatternId).
+      if (expansionSummonStandMsRef.current>0 && a.playing) {
+        expansionSummonStandMsRef.current-=frameDeltaMs
+        summonStop=true
+      }
+      state.posePatternId=summonStop && state.snapshot?.phase!=='windup' ? expansionBoss?.summon?.id ?? null : null
       if (authoredAttackBoss) {
         // 패턴 SFX: active 진입 프레임에 1회(도장 내려찍기 / 출석부 휘두르기). id는 soundmini 추가 전까지 무음.
         const snap=state.snapshot

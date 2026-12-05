@@ -87,6 +87,11 @@ export function expansionAuthoredPolygons(s){
  case 'crosses':s.crossAnglesDeg.forEach((deg,k)=>{const from=out.length,a=deg*Math.PI/180;line(a,0,0,true);line(a+Math.PI/2,0,0,true);for(let i=from;i<out.length;i++)out[i].sourceIndex=k});break
  case 'cells':{const h=(s.gridCellUnits??1.6)/2;s.cellOffsetsUnits.forEach(([ox,oz],k)=>{const p=ccw([[x+ox-h,z+oz-h],[x+ox+h,z+oz-h],[x+ox+h,z+oz+h],[x+ox-h,z+oz+h]]);p.sourceIndex=k;out.push(p)});break}
  case 'lane':line(s.yaw??0,0,0,true);break
+ // 2026-12-06 Stage 8 B12(lib/bossSpecials.js): 주판알 직선 k(폭 2 × 알 반지름, 원점 → rangeUnits) = sourceIndex k.
+ // 직선 길이 = rayLengthsUnits[k](노점 등에 막힌 길이, 없으면 rangeUnits). 길이 0에 가까운 직선은 조각이 없다(clip이 버린다).
+ case 'rays':s.rayAnglesRad.forEach((angle,k)=>{const len=s.rayLengthsUnits?.[k]??r,c=Math.cos(angle),sn=Math.sin(angle),p=ccw([[-w/2,0],[w/2,0],[w/2,len],[-w/2,len]].map(([side,along])=>[x+c*side+sn*along,z-sn*side+c*along]));p.sourceIndex=k;out.push(p)});break
+ // 셔터 벽 조각 k(x0~x1, z ± 두께/2) = sourceIndex k. 피해 0 — 다른 공격의 탈출 인증·그림이 같은 사각형을 쓴다.
+ case 'shutter':{const h=(s.shutterThicknessUnits??0)/2,sz=s.shutterZ;(s.shutterPiecesUnits??[]).forEach(([x0,x1],k)=>{const p=ccw([[x0,sz-h],[x1,sz-h],[x1,sz+h],[x0,sz+h]]);p.sourceIndex=k;out.push(p)});break}
  // 움직이는 고리의 안전 발자국 = 최대 반지름 원판(다른 공격의 탈출 인증이 이 안으로 길을 내지 않게). 실제 판정은 bossSpecials.waveRingContains.
  case 'wave_rings':circle();break
  }

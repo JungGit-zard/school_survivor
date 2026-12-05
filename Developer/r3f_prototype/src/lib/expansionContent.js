@@ -2578,8 +2578,10 @@ const DATA = {
     },
     // ── Stage 8 보스 B12 「상인회장 좀비」(2026-12-05, 기획 정본 Planner/stage8_market_street_plan_20261205.md §8) ──
     // typeCode 129 = ENEMY_TYPE_NAMES 끝(122~128 시장 좀비 E113~E119 다음). 17~36 자리에는 들어가지 않는다(enemyEntityPool이 거른다).
-    // 단계 A 자리표시: 몸은 B11 모델 열쇠를 빌리고, 패턴은 '주판알 튕기기'를 확장 보스 런타임의 부채꼴(sector) 행 둘(p1·p2)로 둔다.
-    //   기획의 알 7개 탄 부채꼴·광폭화 0.5초 간격 두 번·'셔터 내리기'(가로 셔터 벽)는 새 패턴이라 단계 C에서 만든다.
+    // 단계 A 자리표시: 몸은 B11 모델 열쇠를 빌린다(그림은 MiniBossMesh B12 — 패턴 id로 자세를 고른다, lib/miniBossRoster.js B12_PATTERN_POSES).
+    // 2026-12-06 단계 C 공격(규칙 정본 lib/bossSpecials.js·lib/marketShutter.js): 순서 b12_p1 → b12_p2 → b12_shutter, 쿨다운 6 + 6 + 6초 = 셔터 18초마다
+    //   (격노 4.5 + 4.5 + 5 = 14초). 주판알 7발 = 알마다 지금 HP 8%(기획 '알마다 10' 대신 — 옆 세션 합의), 기술 하나 합 ≤ 시작 HP 35%.
+    //   떨이 손님 호출 = summon(12초 첫 호출, 30초 간격, 격노 즉시 1번, 판당 최대 4번 — 사다리 '6마리 × 3~4회'), 예고 1.0초 동안 확성기 자세로 선다.
     // 보상은 B11과 같은 값(교과서 4 × 50XP + 골드 11).
     {
       "id": "B12",
@@ -2603,46 +2605,116 @@ const DATA = {
       "textbooks": 4,
       "textbookXp": 50,
       "gold": 11,
+      // 뻥튀기 「뻥이요!」 앞뒤 ±1.5초 + 로사리가 기계 8u 안이면 기술을 미룬다(expansionAttackRuntime marketBossGate).
+      "hazardGate": "popCannon",
       "patterns": [
+        // 「주판알 튕기기」: 1.0초 예고(주판 튕기기 예비동작 + 빨간 직선 7줄) → 50° 부채꼴에 알 7발(50ms 간격, 12u/s, 6u = 1.5블록).
+        // 알 반지름 0.15u(0.0375블록) — 4.7u~6u 띠에서는 알 사이 틈에 설 수 있다. 격노: 0.5초 뒤 같은 줄로 한 번 더.
+        // activeMs는 한 줄(6발 간격 300ms + 비행 500ms) — 런타임이 격노 두 줄이면 다시 잰다(bossSpecials applyAbacusVolley).
         {
           "id": "b12_p1",
           "nameKo": "주판알 튕기기",
+          "special": "abacus_volley",
           "windupMs": 1000,
-          "activeMs": 350,
-          "recoveryMs": 1000,
+          "activeMs": 800,
+          "recoveryMs": 800,
+          "standAfterMs": 1000,
           "cooldownMs": 6000,
-          "phase2CooldownMs": 5000,
+          "phase2CooldownMs": 4500,
           "rangeUnits": 6,
           "rangeBlocks": 1.5,
-          "widthUnits": 0,
-          "widthBlocks": 0.0,
-          "damage": 10,
-          "maxHitsPerTarget": 1,
-          "shape": "sector",
-          "origin": "boss_snapshot",
+          "widthUnits": 0.3,
+          "widthBlocks": 0.075,
           "angleDeg": 50,
+          "beadCount": 7,
+          "beadRadiusUnits": 0.15,
+          "beadRadiusBlocks": 0.0375,
+          "beadSpeedUnitsPerSec": 12,
+          "beadSpeedBlocksPerSec": 3,
+          "beadStaggerMs": 50,
+          "enragedVolleys": 2,
+          "volleyIntervalMs": 500,
+          "damageRatio": 0.08,
+          "damage": 8,
+          "maxHitsPerTarget": 1,
+          "shape": "rays",
+          "origin": "boss_snapshot",
           "targetLockedAtWindupStart": true
         },
         {
           "id": "b12_p2",
           "nameKo": "주판알 튕기기",
+          "special": "abacus_volley",
           "windupMs": 1000,
-          "activeMs": 350,
-          "recoveryMs": 1000,
+          "activeMs": 800,
+          "recoveryMs": 800,
+          "standAfterMs": 1000,
           "cooldownMs": 6000,
-          "phase2CooldownMs": 5000,
+          "phase2CooldownMs": 4500,
           "rangeUnits": 6,
           "rangeBlocks": 1.5,
+          "widthUnits": 0.3,
+          "widthBlocks": 0.075,
+          "angleDeg": 50,
+          "beadCount": 7,
+          "beadRadiusUnits": 0.15,
+          "beadRadiusBlocks": 0.0375,
+          "beadSpeedUnitsPerSec": 12,
+          "beadSpeedBlocksPerSec": 3,
+          "beadStaggerMs": 50,
+          "enragedVolleys": 2,
+          "volleyIntervalMs": 500,
+          "damageRatio": 0.08,
+          "damage": 8,
+          "maxHitsPerTarget": 1,
+          "shape": "rays",
+          "origin": "boss_snapshot",
+          "targetLockedAtWindupStart": true
+        },
+        // 「셔터 내리기」: 셔터 소리(stage8Shutter '드르르륵 쾅' 1.15초) + 1.2초 노랑/검정 빗금 줄 → 가로 셔터 벽 6초(로사리·좀비 모두 막음, 피해 0).
+        // 자리(lib/marketShutter.js): 로사리와 탈출구 사이 구역 ②·④(광장 제외), 로사리 앞 3u(0.75블록)에 가장 가까운 줄, 로사리 몸에서 1.2u 밖,
+        // 탈출구에서 1u 밖. 한쪽 보도 2.4u(x ±4.96~±7.36, 0.6블록)는 열어 둠(번갈아). 닫힌 쪽은 맵 끝 ±9.36까지. 노점·시계탑·진열대 앞에서 끊김.
+        {
+          "id": "b12_shutter",
+          "nameKo": "셔터 내리기",
+          "special": "shutter_wall",
+          "windupMs": 1200,
+          "activeMs": 300,
+          "recoveryMs": 600,
+          "standAfterMs": 1000,
+          "cooldownMs": 6000,
+          "phase2CooldownMs": 5000,
+          "rangeUnits": 0,
+          "rangeBlocks": 0.0,
           "widthUnits": 0,
           "widthBlocks": 0.0,
-          "damage": 10,
-          "maxHitsPerTarget": 1,
-          "shape": "sector",
-          "origin": "boss_snapshot",
-          "angleDeg": 50,
+          "thicknessUnits": 0.4,
+          "thicknessBlocks": 0.1,
+          "wallDurationMs": 6000,
+          "gapUnits": 2.4,
+          "gapBlocks": 0.6,
+          "playerHalfXUnits": 7.36,
+          "playerHalfXBlocks": 1.84,
+          "minPlayerGapUnits": 1.2,
+          "minPlayerGapBlocks": 0.3,
+          "preferAheadUnits": 3,
+          "preferAheadBlocks": 0.75,
+          "exitClearUnits": 1,
+          "exitClearBlocks": 0.25,
+          "bossClearUnits": 1,
+          "bossClearBlocks": 0.25,
+          "zones": ["foodAlley", "goodsAlley"],
+          "windupSfx": "stage8Shutter",
+          "damage": 0,
+          "maxHitsPerTarget": 0,
+          "shape": "shutter",
+          "origin": "player_snapshot",
           "targetLockedAtWindupStart": true
         }
       ],
+      // 「떨이 손님 호출」: 확성기 「떨이요!」(b12MegaphoneCall) 1.0초 예고 동안 보스가 확성기 자세(b12_summon)로 서 있다가 E113 6마리.
+      // maxCount 4 = 판당 상한(사다리 'E113 6 × 28 × 3~4회'). saleTag = 떨이 표시(빨간 머리띠·전단) — 호출 순간 로사리 자리로 ×1.5 몰려가다
+      // 로사리 2.5u 안이거나 15초가 지나면 보통 추격(세일 손님과 같은 규칙, 노점은 깎지 않는다 — Enemies.jsx bossSummonSaleTag).
       "summon": {
         "id": "b12_summon",
         "nameKo": "떨이 손님 호출",
@@ -2653,7 +2725,11 @@ const DATA = {
         "firstDelayMs": 12000,
         "intervalMs": 30000,
         "phase2IntervalMs": 25000,
-        "summonOnEnrage": true
+        "summonOnEnrage": true,
+        "maxCount": 4,
+        "warnSfx": "b12MegaphoneCall",
+        "warnStand": true,
+        "saleTag": true
       }
     }
   ],

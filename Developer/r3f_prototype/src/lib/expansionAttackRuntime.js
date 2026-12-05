@@ -6,16 +6,21 @@ import { cueExpansionBehaviorSfx } from './enemyAbilitySfx.js'
 import { emitSfx } from './sfxEvents.js'
 import { applyBossSpecial, armMoveHpBudget, bossSpecialHitContains, certifyWaveRingsEscape, eligibleBossPatterns, readExpansionPlayerHp, resolveBossHitDamage } from './bossSpecials.js'
 import { canCallBossVan, isVillageBusQuietFor, villageBusLive } from './villageBus.js'
+import { lowerMarketShutter, marketShutterHazard, marketShutterLive, planMarketShutter, raiseMarketShutter, stepMarketShutter } from './marketShutter.js'
+import { getRuntimeElapsedMs } from './gameRuntimeTime.js'
 import { expansionAuthoredPolygons, expansionPolygonContains, expansionSafetyContext, buildExpansionSafetyGeometry, certifyExpansionEscape, EXPANSION_PLAYER_RADIUS, EXPANSION_SAFETY_LIMITS, EXPANSION_SAFE_WIDTH } from './expansionAttackSafety.js'
 // Gameplay-owned snapshots; visuals consume the identical locked geometry used by damage.
 export const expansionAttackSnapshots = new Map()
 const poolStates = new WeakMap()
-export function clearExpansionAttacks() { expansionAttackSnapshots.clear() }
+// Stage 8 B12 셔터 벽(lib/marketShutter.js)도 판이 끝나거나 바뀌면 걷는다(Game.jsx가 gameKey·스테이지·게임오버마다 부른다).
+export function clearExpansionAttacks() { expansionAttackSnapshots.clear(); lowerMarketShutter() }
 // 2차 신규 좀비(E94 대걸레 rootline · E97 뜀틀 hop)는 확장 DATA.enemies 밖(typeCode 94~111)이지만 같은 행동 표를 탄다.
 // 확장 표에 행을 넣으면 typeCode 37~75가 밀리므로 합성 조회로만 붙인다(B10 보스 배선과 같은 방식).
 export function expansionNormalEnemy(type) { return EXPANSION_ENEMIES[type]??NOVEL2_EXPANSION_ENEMIES[type] }
 export function cancelExpansionAttack(state) {
  if(!state)return
+ // B12가 죽거나 사라지면 그가 세운 셔터 벽도 바로 걷힌다(다른 보스 상태는 벽 주인이 아니라 아무 일도 없다).
+ if(marketShutterLive.ownerKey===state.key)lowerMarketShutter(state.key)
  expansionAttackSnapshots.delete(state.key); state.snapshot=null; state.cancelled=true
  if(state.mirror){expansionAttackSnapshots.delete(state.mirror.key);state.mirror=null}
 }
@@ -117,6 +122,8 @@ export function stepExpansionAttack(state,a) {
  const boss=EXPANSION_BOSSES[state.type]??AUTHORED_ATTACK_BOSSES[state.type],enemy=expansionNormalEnemy(state.type)
  if(!boss && (!enemy || enemy.behaviorId==='chase'))return out
  state.ageMs+=a.deltaMs
+ // B12 셔터 벽 시계(6초)는 벽을 세운 보스의 게임 시간으로 흐른다(일시정지·레벨업 중 멈춤, 보스가 죽으면 위 cancel이 걷는다).
+ if(marketShutterLive.up && marketShutterLive.ownerKey===state.key)stepMarketShutter(a.deltaMs)
  if(boss && a.hpRatio<=boss.enrageHpRatio && !state.enraged && !state.snapshot){
   state.enraged=true;state.enrageRemainingMs=boss.enrageTransitionMs
   expansionAttackSnapshots.delete(state.key);state.snapshot=null
@@ -143,8 +150,9 @@ export function stepExpansionAttack(state,a) {
   const p=boss?patterns[state.patternIndex%patterns.length]:normalPattern(enemy)
   const context=expansionSafetyContext(state.type,a)
   // 2026-12-05 S5~S7 보스(B05·B10·B11): 스테이지 해저드(H06 훈화 말씀 스냅샷·S7 노란 버스 H07)와 겹치면 기술을 미룬다.
-  if(boss && S57_BOSSES.has(state.type)){
-   const gate=bossPatternGate(state,p,a,context)
+  // 2026-12-06 S8 B12(hazardGate 'popCannon'): 뻥튀기 「뻥이요!」 앞뒤·셔터가 이미 서 있거나 자리가 없으면(→ 건너뜀) 미룬다.
+  if(boss && (S57_BOSSES.has(state.type) || boss.hazardGate==='popCannon')){
+   const gate=boss.hazardGate==='popCannon'?marketBossGate(state,p,a,context):bossPatternGate(state,p,a,context)
    if(gate!=='open'){
     // 승합차를 부를 수 없으면(버스가 없거나 ±3초 안) 이번 호출은 건너뛰고 다음 패턴으로 넘어간다.
     if(gate==='skip')state.patternIndex++
@@ -160,9 +168,9 @@ export function stepExpansionAttack(state,a) {
    s=buildSnapshot(state,p,a)
    // R2: 격노(2페이즈) 보스 고리는 같은 스냅샷에 바깥 고리를 더한다(B05 훈화 고리 +2.4u).
    if(boss && state.enraged && p.phase2ExtraRingOffsetsUnits) s.extraRingOffsetsUnits=p.phase2ExtraRingOffsetsUnits
-   if(p.special)applyBossSpecial(s,p,a,{enraged:state.enraged,castIndex:state.specialCasts?.[p.id]??0,attempt,halfX:context.halfX,halfZ:context.halfZ})
+   if(p.special)applyBossSpecial(s,p,a,{enraged:state.enraged,castIndex:state.specialCasts?.[p.id]??0,attempt,halfX:context.halfX,halfZ:context.halfZ,stageId:context.stageId,obstacles:context.obstacles})
    else if(p.damageRatio>0){s.damageRatio=p.damageRatio;s.standAfterMs=p.standAfterMs??0}
-   buildSnapshotSafety(s,p,context,a,expansionAttackSnapshots.values())
+   buildSnapshotSafety(s,p,context,a,certificationOthers())
    if(s.safetyPolygons.length && s.escapeChannel)break
   }
   // Defer without consuming the authored pattern/cooldown; caller keeps chasing.
@@ -184,6 +192,8 @@ export function stepExpansionAttack(state,a) {
  const total=snapshotTotalMs(s)
  const prevPhase=s.phase
  let damage=advanceSnapshotPhase(s,a)
+ // B12 셔터: 내려친 순간(active 시작) 벽을 세운다. 그 순간 로사리가 줄 위에 서 있으면 그 자리만 비운다(marketShutter.raiseMarketShutter).
+ if(s.special==='shutter_wall' && !s.shutterRaised && s.elapsedMs>=s.windupMs){s.shutterRaised=true;raiseMarketShutter(s.shutterPlan,{gameKey:state.gameKey,ownerKey:state.key,playerX:a.playerX,playerZ:a.playerZ})}
  if(state.mirror){const md=advanceSnapshotPhase(state.mirror,a);if(md>damage)damage=md}
  if(enemy && !boss && prevPhase==='windup' && s.phase!=='windup') cueExpansionBehaviorSfx(enemy.behaviorId,'active',a.x,a.z,a.playerX,a.playerZ)
  if(damage>0){out.damage=damage;state.hit=true}
@@ -204,6 +214,36 @@ export function stepExpansionAttack(state,a) {
   if(state.mirror){expansionAttackSnapshots.delete(state.mirror.key);state.mirror=null}
  }
  return out
+}
+// 탈출 인증이 보는 다른 위험: 떠 있는 스냅샷들 + (Stage 8) 서 있는 셔터 벽. 벽이 없으면 예전과 같은 iterator 그대로.
+function certificationOthers(){
+ const wall=marketShutterLive.up?marketShutterHazard():null
+ return wall?[...expansionAttackSnapshots.values(),wall]:expansionAttackSnapshots.values()
+}
+// ── S8 B12 상인회장 게이트(2026-12-06) ─────────────────────────────────────────────────────────────
+// 뻥튀기 기계 「뻥이요!」(stage8.popCannon, 40·100·160·220초 — 로사리 피해 0, 1.0u 밀침)가 B12 기술의 예고·타격 창 ±1.5초 안에 터지고
+// 로사리가 기계에서 B12_POP_GATE_RADIUS_UNITS 안이면 기술을 미룬다(밀침이 회피를 망치지 않게). 셔터 벽은 동시에 1개 — 서 있거나
+// 자리가 없으면 그 회차를 건너뛴다. 게임 시계 = gameRuntimeTime(뻥튀기와 같은 시계), 테스트는 a.nowMs로 넣는다.
+export const B12_POP_GATE_RADIUS_UNITS=8 // 2블록 = 반경 2.5 + 몸 여유 0.3 + 3u/s × 약 1.8초
+function marketBossGate(state,p,a,context){
+ if(p.special==='shutter_wall'){
+  if(marketShutterLive.up)return 'skip'
+  if(!planMarketShutter(p,{stageId:context.stageId,playerX:a.playerX,playerZ:a.playerZ,bossX:a.x,bossZ:a.z,castIndex:state.specialCasts?.[p.id]??0,obstacles:context.obstacles}))return 'skip'
+ }
+ const pop=EXPANSION_STAGES[context.stageId]?.popCannon
+ if(!pop)return 'open'
+ const [ox,oz]=pop.originUnits
+ if(Math.hypot(a.playerX-ox,a.playerZ-oz)>B12_POP_GATE_RADIUS_UNITS)return 'open'
+ const now=Number.isFinite(a.nowMs)?a.nowMs:getRuntimeElapsedMs()
+ const extra=state.enraged&&p.enragedVolleys>1?(p.enragedVolleys-1)*(p.volleyIntervalMs??0):0
+ const need=p.windupMs+(p.activeMs??0)+extra
+ for(const sec of pop.times){const at=sec*1000;if(at>=now-BOSS_HAZARD_MARGIN_MS && at<=now+need+BOSS_HAZARD_MARGIN_MS)return 'wait'}
+ return 'open'
+}
+// Stage 8 B12 셔터 예고(1.2초) 중인가 — 노점 구매 버튼을 숨기는 쪽(기획 §5 "열 수 없는 때")이 읽는다.
+export function isBossShutterWarning(){
+ for(const s of expansionAttackSnapshots.values())if(s.special==='shutter_wall'&&s.phase==='windup')return true
+ return false
 }
 // ── S5~S7 보스 기술과 스테이지 해저드 겹침 방지(2026-12-05) ───────────────────────────────────────────
 const S57_BOSSES=new Set(['B05','B10','B11'])

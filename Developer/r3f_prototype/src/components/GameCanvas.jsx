@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { Canvas, useStore, useThree } from '@react-three/fiber'
 import { Physics } from '@react-three/rapier'
 import Game from './Game.jsx'
+import MarketShutterWall, { isMarketShutterStage } from './MarketShutterWall.jsx'
 import DamageNumbersLayer from './DamageNumbersLayer.jsx'
 import ZombieInstanceLayer from './ZombieInstanceLayer.jsx'
 import WaveRoleRingLayer from './WaveRoleRingLayer.jsx'
@@ -100,6 +101,8 @@ export default function GameCanvas({ gameKey, phase }) {
       <RedrawFrozenOnResize active={isMatildaContactDeath} />
       <Physics key={gameKey} gravity={[0, 0, 0]} timeStep={1 / 60} paused={phase !== 'playing'}>
         <Game />
+        {/* Stage 8 보스 B12 '셔터 내리기' 벽(로사리 콜라이더 + 그림, 벽이 서 있는 6초만). 다른 스테이지는 올리지 않는다. */}
+        {isMarketShutterStage(currentStageId) && <MarketShutterWall gameKey={gameKey} />}
       </Physics>
       {/* These visual pools have no Rapier hooks.  Keeping them outside the keyed
           Physics subtree preserves GPU buffers across run resets; resetKey clears

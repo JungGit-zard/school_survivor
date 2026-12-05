@@ -24,6 +24,8 @@ export function stepBossSummon(state, summon, { deltaMs = 0, playing = true, enr
   out.fire = false
   if (!summon || !playing || !Number.isFinite(deltaMs) || deltaMs < 0) return out
   state.ageMs += deltaMs
+  // maxCount(판당 상한, 2026-12-06 Stage 8 B12 = 4): 다 부르면 경고·소환 모두 멈춘다. 필드가 없는 보스(B05·B11)는 예전과 같다.
+  if (Number.isFinite(summon.maxCount) && state.fired >= summon.maxCount) return out
   if (enraged && summon.summonOnEnrage && !state.enrageHandled) {
     if (!enrageDone) {
       // 전환 정지 동안은 일반 타이머도 멈춘 셈으로 둔다(정지가 끝나면 격노 소환이 바로 나간다).

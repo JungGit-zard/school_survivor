@@ -6,6 +6,8 @@
 //   B05 교장  「교가 제창 3절」  cross_seq   — 십자 3번(0.9초 간격, 기본 → 45° → 기본), 플레이어 자리에 잠금.
 //   B11 원장  「레벨테스트 시험지」 test_grid — 플레이어 발밑 3×3 시험지(칸 1.6u), X 칸 4개(격노 5개)가 빨간 펜으로 터진다.
 //   B11 원장  「학원 차량 호출」  van_lane    — 플레이어 Z를 지나는 가로 길(폭 2u) 노랑/검정 빗금 1.4초. 피해는 승합차(VillageBus.jsx)가 준다.
+//   B12 상인회장「주판알 튕기기」 abacus_volley — 50° 부채꼴에 주판알 7발(알마다 지금 HP 8%), 1.0초 예고, 격노 0.5초 간격 2번(2026-12-06, Stage 8).
+//   B12 상인회장「셔터 내리기」  shutter_wall  — 로사리와 탈출구 사이 가로 셔터 벽(한쪽 보도 2.4u 열림) 1.2초 노랑/검정 예고 → 6초 막음, 피해 0.
 //
 // 공통 규칙(계획 정본):
 //   - 피해 = 지금 HP의 % (damageRatio). 기술 하나가 주는 피해 합은 시작 시 HP의 35%(BOSS_MOVE_MAX_HP_RATIO)를 넘지 않는다 → 혼자서는 절대 죽이지 않는다.
@@ -13,12 +15,13 @@
 //   - 안전한 답이 늘 있다: 정적 기하는 expansionAttackSafety 탈출 인증, 움직이는 고리는 아래 certifyWaveRingsEscape(시뮬레이션 인증).
 // 단위: 거리 = 월드 유닛(u), 1블록 = 4u. 시간 = ms. 각도 규약 = 확장 런타임과 같다(방향 (sin θ, cos θ), θ = atan2(x, z)).
 import { isStageObjectSightBlocked } from '../components/StageObjects/stageObjectColliders.js'
+import { planMarketShutter } from './marketShutter.js'
 
 export const BOSS_MOVE_MAX_HP_RATIO = 0.35
 export const BOSS_SPECIAL_PLAYER_RADIUS = 0.192
 // 인증 시뮬레이션의 플레이어 속도: 실제 3u/s의 90%(여유).
 export const BOSS_SPECIAL_CERT_SPEED = 2.7
-export const BOSS_SPECIAL_KINDS = Object.freeze(['stamp_line', 'wave_rings', 'cross_seq', 'test_grid', 'van_lane'])
+export const BOSS_SPECIAL_KINDS = Object.freeze(['stamp_line', 'wave_rings', 'cross_seq', 'test_grid', 'van_lane', 'abacus_volley', 'shutter_wall'])
 
 // ── 지금 HP 읽기 ───────────────────────────────────────────────────────────────────────────────
 // 런타임 인자 a.playerHp가 있으면 그것, 없으면 등록된 읽기 함수(Enemies.jsx가 useGameStore로 등록한다).
@@ -172,7 +175,95 @@ function applyWaveRings(s, p, a, ctx) {
   s.activeMs = (p.ringCount - 1) * p.ringIntervalMs + travel
 }
 
-// 스냅샷에 특수기 기하·하위 타격을 붙인다. ctx = { enraged, castIndex, attempt, halfX, halfZ }.
+// ── B12 주판알 튕기기(Stage 8) ───────────────────────────────────────────────────────────────────
+// 보스 → 로사리 방향(예고 시작에 잠금)을 가운데로 50° 부채꼴, 알 beadCount(7)개가 같은 간격(50/6 = 8.33°)의 직선으로 날아간다.
+// 바닥 예고 = 직선마다 폭 2 × 알 반지름(0.3u)의 빨간 띠(sourceIndex = 직선 번호), 맞음 = 그 띠 안 + 지금 알이 지나는 자리(아래 abacusBeadAlongHit).
+// 알은 1.0초 예고 뒤 한쪽 끝부터 50ms 간격으로 튕겨져 12u/s로 6u를 간다(0.5초). 회차마다 튕기는 순서가 반대로 바뀐다.
+// 직선 사이 틈: 거리 d에서 이웃 직선 간격 = d × sin 8.33° ≈ 0.145d. 몸(0.192)이 두 알(0.15) 사이에 들어가려면 0.145d > 2 × 0.342 → d > 4.72u.
+// 즉 4.7u~6u 띠에서는 알 사이에 서서 피할 수 있고, 그보다 가까우면 부채꼴 밖(옆 또는 6u 밖)으로 나가야 한다(1.0초 × 3u/s = 3u로 늘 닿는다).
+// 격노(HP 30% 이하): 같은 직선으로 0.5초 뒤 한 번 더(두 번째 줄도 같은 순서). 기술 하나 합은 시작 HP의 35% 상한(resolveBossHitDamage).
+export const ABACUS_HIT_LOOKBACK_MS = 50
+export function abacusRayAnglesRad(p, yaw) {
+  const n = p.beadCount
+  const spread = p.angleDeg * DEG
+  const step = n > 1 ? spread / (n - 1) : 0
+  return Array.from({ length: n }, (_, k) => yaw - spread / 2 + k * step)
+}
+export function abacusBeadFlightMs(p) { return (p.rangeUnits / p.beadSpeedUnitsPerSec) * 1000 }
+// 알이 노점·시계탑·진열대에 막히기 전까지 갈 수 있는 길이(알 반지름만큼 부풀린 사선 검사, 이분 탐색 20번 ≈ 6u / 10⁶).
+// 직선이 가늘어(0.3u) 가시 영역 삼각형으로 자르면 조각이 1,000개를 넘어 탈출 인증 예산(다각형 20만 번)을 다 쓴다 — 그래서 직선마다 길이만 줄인다.
+export function abacusRayClearLength(ox, oz, angle, range, obstacles, pad) {
+  if (!obstacles?.length) return range
+  const sx = Math.sin(angle)
+  const cz = Math.cos(angle)
+  const from = { x: ox, z: oz }
+  const blocked = (d) => isStageObjectSightBlocked(from, { x: ox + sx * d, z: oz + cz * d }, obstacles, pad)
+  if (!blocked(range)) return range
+  let lo = 0
+  let hi = range
+  for (let i = 0; i < 20; i += 1) { const mid = (lo + hi) / 2; if (blocked(mid)) hi = mid; else lo = mid }
+  return lo
+}
+function applyAbacusVolley(s, p, a, ctx) {
+  s.originXZ = [a.x, a.z]
+  s.shape = 'rays'
+  s.rangeUnits = p.rangeUnits
+  s.beadRadiusUnits = p.beadRadiusUnits
+  s.widthUnits = p.beadRadiusUnits * 2
+  s.beadSpeedUnitsPerSec = p.beadSpeedUnitsPerSec
+  s.rayAnglesRad = abacusRayAnglesRad(p, Math.atan2(s.directionXZ[0], s.directionXZ[1]))
+  // 막힘은 직선 길이로 이미 반영했다 — 안전 기하는 가시 영역으로 다시 자르지 않는다(맵 경계로만 자른다).
+  s.rayLengthsUnits = s.rayAnglesRad.map((angle) => abacusRayClearLength(a.x, a.z, angle, p.rangeUnits, ctx.obstacles, p.beadRadiusUnits))
+  s.ignoresSightBlockers = true
+  const flight = abacusBeadFlightMs(p)
+  const n = p.beadCount
+  const volleys = ctx.enraged ? Math.max(1, p.enragedVolleys ?? 1) : 1
+  const reverse = (ctx.castIndex ?? 0) % 2 === 1
+  s.beadFlightMs = flight
+  s.volleys = volleys
+  s.hits = []
+  for (let v = 0; v < volleys; v += 1) {
+    for (let k = 0; k < n; k += 1) {
+      const order = reverse ? n - 1 - k : k
+      s.hits.push({ index: k, volley: v, telegraphAtMs: v * p.volleyIntervalMs, strikeAtMs: p.windupMs + v * p.volleyIntervalMs + order * p.beadStaggerMs, activeMs: flight, ratio: p.damageRatio, sfx: null })
+    }
+  }
+  s.activeMs = (volleys - 1) * p.volleyIntervalMs + (n - 1) * p.beadStaggerMs + flight
+}
+// 알 h가 시각 t에 원점에서 떨어진 거리(직선 위). 튕기기 전 0, 끝까지 가면 rangeUnits.
+export function abacusBeadAlong(s, h, t) {
+  const d = ((t - h.strikeAtMs) / 1000) * s.beadSpeedUnitsPerSec
+  const end = s.rayLengthsUnits?.[h.index] ?? s.rangeUnits
+  return d < 0 ? 0 : d > end ? end : d
+}
+// 직선 방향 성분만 본다: 몸이 지금 알이 지난 구간(지난 50ms ~ 지금) ± (알 반지름 + 몸) 안에 있는가. 옆 방향은 띠 다각형이 본다.
+export function abacusBeadAlongHit(s, h, t, x, z, pad = BOSS_SPECIAL_PLAYER_RADIUS) {
+  const angle = s.rayAnglesRad[h.index]
+  const along = (x - s.originXZ[0]) * Math.sin(angle) + (z - s.originXZ[1]) * Math.cos(angle)
+  const head = abacusBeadAlong(s, h, t)
+  const tail = abacusBeadAlong(s, h, t - ABACUS_HIT_LOOKBACK_MS)
+  const r = s.beadRadiusUnits + pad
+  return along >= tail - r && along <= head + r
+}
+
+// ── B12 셔터 내리기(Stage 8) ─────────────────────────────────────────────────────────────────────
+// 자리 = lib/marketShutter.js planMarketShutter(예고 시작에 잠금). 피해 0 — 벽은 내려친 순간(active 시작) 런타임이 세운다.
+// 자리를 못 찾으면 shape 없이 돌아가 안전 기하가 비고, 런타임 게이트(marketBossGate)가 미리 그 회차를 건너뛴다.
+function applyShutterWall(s, p, a, ctx) {
+  const plan = planMarketShutter(p, { stageId: ctx.stageId, playerX: a.playerX, playerZ: a.playerZ, bossX: a.x, bossZ: a.z, castIndex: ctx.castIndex, obstacles: ctx.obstacles })
+  s.damage = 0
+  s.hits = []
+  if (!plan) { s.shape = 'none'; return }
+  s.originXZ = [0, plan.z]
+  s.shape = 'shutter'
+  s.shutterPlan = plan
+  s.shutterZ = plan.z
+  s.shutterThicknessUnits = plan.thicknessUnits
+  s.shutterPiecesUnits = plan.pieces
+  s.ignoresSightBlockers = true
+}
+
+// 스냅샷에 특수기 기하·하위 타격을 붙인다. ctx = { enraged, castIndex, attempt, halfX, halfZ, stageId, obstacles }.
 export function applyBossSpecial(s, p, a, ctx) {
   s.special = p.special
   s.damageRatio = p.damageRatio
@@ -183,6 +274,8 @@ export function applyBossSpecial(s, p, a, ctx) {
     case 'test_grid': applyTestGrid(s, p, a, ctx); break
     case 'van_lane': applyVanLane(s, p, a, ctx); break
     case 'wave_rings': applyWaveRings(s, p, a, ctx); break
+    case 'abacus_volley': applyAbacusVolley(s, p, a, ctx); break
+    case 'shutter_wall': applyShutterWall(s, p, a, ctx); break
     default: return null
   }
   return s
@@ -191,6 +284,7 @@ export function applyBossSpecial(s, p, a, ctx) {
 // 하위 타격 h가 (x, z)의 몸을 맞히는가. t = 스냅샷 경과 ms. 정적 기하는 안전 다각형의 sourceIndex 조각을 쓴다.
 export function bossSpecialHitContains(s, h, t, x, z, polygonContains) {
   if (s.special === 'wave_rings') return waveRingContains(s, h.ring, t, x, z)
+  if (s.special === 'abacus_volley' && !abacusBeadAlongHit(s, h, t, x, z)) return false
   const polys = s.safetyPolygons
   if (!polys) return false
   const all = s.special === 'test_grid'

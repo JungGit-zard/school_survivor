@@ -3,7 +3,7 @@ import { createBossSpecialVisual, disposeBossSpecialVisual, isBossSpecialTelegra
 import { TELEGRAPH_FEATHER, TELEGRAPH_PALETTE, addOpaqueVertexAlpha, buildTelegraphFeatherGeometry, circleLoop, rectLoop, telegraphBoundaryEdges, telegraphOpacity } from '../../lib/telegraphStyle.js'
 const tau=Math.PI*2
 // 2026-12-05 S5~S7 보스 특수기: b05_p1 퍼지는 고리 · b05_p2 십자 3절 · b10_p1 도장 4개 · b11_p2 시험지 칸 · b11_van 가로 길(그림은 VillageBus).
-export const EXPANSION_PATTERN_SHAPES=Object.freeze({b05_p1:'wave_rings',b05_p2:'cross',b06_p1:'disk',b06_p2:'three_disks',b07_p1:'three_lines',b07_p2:'annulus',b08_p1:'cross',b08_p2:'sector',b09_p1:'grid',b09_p2:'annulus',b10_p1:'disks',b10_p2:'sector',b11_p1:'sector',b11_p2:'cells',b11_van:'lane',b12_p1:'sector',b12_p2:'sector'})
+export const EXPANSION_PATTERN_SHAPES=Object.freeze({b05_p1:'wave_rings',b05_p2:'cross',b06_p1:'disk',b06_p2:'three_disks',b07_p1:'three_lines',b07_p2:'annulus',b08_p1:'cross',b08_p2:'sector',b09_p1:'grid',b09_p2:'annulus',b10_p1:'disks',b10_p2:'sector',b11_p1:'sector',b11_p2:'cells',b11_van:'lane',b12_p1:'rays',b12_p2:'rays',b12_shutter:'shutter'})
 export const EXPANSION_TELEGRAPH_CAPACITY=32
 // B10 결재 도장(b10_p1) disk 중심 "決" 도장 무늬 데칼(스펙 Part B §12-3).
 // 2026-11-14 Terry: 경고는 원형 색상만 — windup(경고) 중에는 도장 무늬를 띄우지 않는다(windupMaxOpacity 0).

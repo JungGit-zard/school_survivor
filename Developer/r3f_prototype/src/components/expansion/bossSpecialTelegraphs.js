@@ -5,7 +5,7 @@
 // 잉크 자국·글자(결재·X·O·♪)는 캔버스 텍스처를 모듈 수명 동안 한 장씩만 만든다(캔버스가 없으면 글자 없이 그린다).
 import * as THREE from 'three'
 import { TELEGRAPH_FEATHER, TELEGRAPH_PALETTE, addOpaqueVertexAlpha, buildTelegraphFeatherGeometry, telegraphBoundaryEdges, telegraphOpacity } from '../../lib/telegraphStyle.js'
-import { waveRingEmitMs, waveRingGapCenter, waveRingTravelMs } from '../../lib/bossSpecials.js'
+import { abacusBeadAlong, waveRingEmitMs, waveRingGapCenter, waveRingTravelMs } from '../../lib/bossSpecials.js'
 
 export const BOSS_SPECIAL_VISUAL = Object.freeze({
   windupOpacity: telegraphOpacity(0.36),
@@ -320,9 +320,104 @@ function updateWaveRings(root, d) {
   material.uniforms.uOpacity.value = BOSS_SPECIAL_VISUAL.ringOpacity * (t < end ? 1 : 1 - smooth01((t - end) / 300))
 }
 
+// ── B12 주판알 튕기기(Stage 8, 2026-12-06) ───────────────────────────────────────────────────────
+// 바닥: 직선마다 빨간 띠(판정 조각 sourceIndex = 직선 번호 그대로). 예고 동안 진해지고, 그 직선의 마지막 알이 지나가면 사라진다.
+// 알: 짙은 밤색 납작 원기둥(주판알, 반지름 = 판정 반지름) — 날아가는 자리 = 판정 수식(bossSpecials.abacusBeadAlong) 그대로. 외곽선 없음.
+const BEAD_COLOR = '#5a2f17'
+function buildAbacusVolley(root, d, [ox, oz]) {
+  const rays = d.rayAnglesRad.map((_, k) => {
+    const fill = fillMaterial(TELEGRAPH_PALETTE.danger, BOSS_SPECIAL_VISUAL.windupOpacity)
+    const area = polygonsMesh(piecesFor(d, k), ox, oz, fill)
+    area.name = `b12-abacus-ray-${k}`
+    root.add(area)
+    // 이 직선의 마지막 알이 끝나는 시각(격노 두 줄이면 두 번째 줄).
+    let endMs = 0
+    for (const h of d.hits) if (h.index === k) endMs = Math.max(endMs, h.strikeAtMs + h.activeMs)
+    return { area, fill, endMs }
+  })
+  const beadGeo = new THREE.CylinderGeometry(d.beadRadiusUnits, d.beadRadiusUnits, d.beadRadiusUnits * 0.9, 12)
+  const beadMat = new THREE.MeshBasicMaterial({ color: BEAD_COLOR, toneMapped: false })
+  const beads = d.hits.map((h, i) => {
+    const mesh = new THREE.Mesh(beadGeo, beadMat)
+    mesh.rotation.z = Math.PI / 2
+    mesh.rotation.y = d.rayAnglesRad[h.index]
+    mesh.visible = false
+    mesh.renderOrder = 6
+    mesh.name = `b12-abacus-bead-${i}`
+    root.add(mesh)
+    return mesh
+  })
+  root.userData.parts = { rays, beads }
+}
+function updateAbacusVolley(root, d) {
+  const t = d.elapsedMs
+  const V = BOSS_SPECIAL_VISUAL
+  const { rays, beads } = root.userData.parts
+  const progress = clamp01(t / d.windupMs)
+  rays.forEach((ray) => {
+    const struck = t >= d.windupMs
+    ray.area.visible = t < ray.endMs + V.fadeOutMs
+    ray.fill.color.set(struck ? TELEGRAPH_PALETTE.dangerStrike : TELEGRAPH_PALETTE.danger)
+    ray.fill.opacity = !struck ? V.windupOpacity + V.windupGain * progress
+      : t < ray.endMs ? V.strikeOpacity * 0.75 : V.strikeOpacity * 0.75 * (1 - smooth01((t - ray.endMs) / V.fadeOutMs))
+  })
+  d.hits.forEach((h, i) => {
+    const mesh = beads[i]
+    const along = abacusBeadAlong(d, h, t)
+    // 노점 등에 막힌 직선(rayLengthsUnits)은 알이 그 면에 닿는 순간 사라진다.
+    const end = d.rayLengthsUnits?.[h.index] ?? d.rangeUnits
+    const live = t >= h.strikeAtMs && t < h.strikeAtMs + h.activeMs && along < end - 1e-3
+    mesh.visible = live
+    if (!live) return
+    const angle = d.rayAnglesRad[h.index]
+    // root 원점 = 보스 원점(originXZ). 알 높이 0.35u(허리춤에서 튕겨 나간다).
+    mesh.position.set(Math.sin(angle) * along, 0.35, Math.cos(angle) * along)
+  })
+}
+
+// ── B12 셔터 내리기(Stage 8, 2026-12-06) — 예고만 ─────────────────────────────────────────────────
+// 노랑/검정 빗금 줄(공통 규칙: 노랑/검정 = 길 막힘, 피해 없음). 조각 = 실제로 내려올 벽 조각 그대로. 내려친 뒤의 셔터 벽(3D)·콜라이더는
+// components/MarketShutterWall.jsx가 그린다 — 여기서는 내려치는 순간까지만 보이고 짧게 사라진다.
+function getShutterHatchTexture() {
+  return glyphTexture('shutter-hatch', (g) => {
+    g.fillStyle = '#FFC61A'; g.fillRect(0, 0, 128, 128)
+    g.strokeStyle = '#14120F'; g.lineWidth = 22
+    for (let i = -128; i < 256; i += 64) { g.beginPath(); g.moveTo(i, 128); g.lineTo(i + 128, 0); g.stroke() }
+  })
+}
+function buildShutterWall(root, d) {
+  const tex = getShutterHatchTexture()
+  const pieces = []
+  const z = d.shutterZ - d.originXZ[1]
+  const depth = d.shutterThicknessUnits
+  for (const [x0, x1] of d.shutterPiecesUnits) {
+    const length = x1 - x0
+    let map = null
+    if (tex) { map = tex.clone(); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(Math.max(1, length / 0.8), 1); map.needsUpdate = true }
+    const mat = new THREE.MeshBasicMaterial({ map, color: map ? 0xffffff : TELEGRAPH_PALETTE.caution, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide })
+    // 예고 띠는 벽 두께보다 넓게(0.8u) — 멀리서도 읽히게. 판정(피해 0)과 무관한 안내 그림이다.
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(length, Math.max(depth, 0.8)), mat)
+    mesh.rotation.x = -Math.PI / 2
+    mesh.position.set((x0 + x1) / 2 - d.originXZ[0], 0.006, z)
+    mesh.renderOrder = 4
+    mesh.name = 'b12-shutter-warning'
+    root.add(mesh)
+    pieces.push({ mesh, mat, map })
+  }
+  root.userData.parts = { pieces }
+}
+function updateShutterWall(root, d) {
+  const t = d.elapsedMs
+  const appear = smooth01(t / 200)
+  const fade = t < d.windupMs ? 1 : 1 - smooth01((t - d.windupMs) / 250)
+  // 남은 시간이 줄수록 깜박임이 빨라진다(0.8 ↔ 0.5).
+  const blink = t < d.windupMs ? 0.65 + 0.15 * Math.sin((t / 1000) * Math.PI * (4 + 8 * clamp01(t / d.windupMs))) : 0.8
+  for (const p of root.userData.parts.pieces) p.mat.opacity = appear * fade * blink
+}
+
 // ── 진입점(expansionTelegraphs가 부른다) ─────────────────────────────────────────────────────────
-const BUILDERS = { stamp_line: buildStampLine, cross_seq: buildCrossSequence, test_grid: buildTestGrid, wave_rings: buildWaveRings }
-const UPDATERS = { stamp_line: updateStampLine, cross_seq: updateCrossSequence, test_grid: updateTestGrid, wave_rings: updateWaveRings }
+const BUILDERS = { stamp_line: buildStampLine, cross_seq: buildCrossSequence, test_grid: buildTestGrid, wave_rings: buildWaveRings, abacus_volley: buildAbacusVolley, shutter_wall: buildShutterWall }
+const UPDATERS = { stamp_line: updateStampLine, cross_seq: updateCrossSequence, test_grid: updateTestGrid, wave_rings: updateWaveRings, abacus_volley: updateAbacusVolley, shutter_wall: updateShutterWall }
 export function isBossSpecialTelegraph(d) { return Boolean(d?.special) }
 // van_lane은 null(노랑/검정 빗금 길은 VillageBus.jsx가 그린다 — 두 번 그리지 않는다).
 export function createBossSpecialVisual(d) {
@@ -351,4 +446,6 @@ export function disposeBossSpecialVisual(root) {
   })
   for (const m of mats) m?.dispose?.()
   root.userData.noteMat?.dispose()
+  // B12 셔터 예고 빗금은 조각마다 반복 수를 다르게 하려고 공유 텍스처를 복제한다 — 복제본만 버린다(원본 캔버스는 모듈 공유).
+  for (const p of root.userData.parts?.pieces ?? []) p.map?.dispose?.()
 }

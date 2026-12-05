@@ -194,7 +194,8 @@ export function MiniBossModel({ type, scene, animPhase = 'normal', hitFlash = fa
   const rootRef = useRef(null)
   const chant = useRef(null)
   // B12는 공격 패턴 id로 예고 자세를 고른다(lib/miniBossRoster.js B12_PATTERN_POSES — 다른 보스는 두 번째 인자를 쓰지 않는다).
-  const pose = visual.poseFor(animPhase, attackStateRef?.current?.snapshot?.patternId)
+  // posePatternId(2026-12-06): 스냅샷이 없는 자세(B12 '떨이 손님 호출' 예고 = b12_summon)를 Enemy.jsx가 공격 상태에 적어 둔다.
+  const pose = visual.poseFor(animPhase, attackStateRef?.current?.posePatternId ?? attackStateRef?.current?.snapshot?.patternId)
   const stunned = animPhase === 'stun'
 
   useEffect(() => { for (const p of assets?.built.stunProps ?? []) { const n = nodes.current[`stun:${p.name}`]; if (n) n.visible = stunned } }, [assets, stunned])
