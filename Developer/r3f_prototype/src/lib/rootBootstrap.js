@@ -49,6 +49,8 @@ export async function bootstrapApplication({
   loadStudioGuard = () => import('./studioLocalStorageGuard.js'),
   loadApp = () => import('../App.jsx'),
   loadFirebaseAuth = () => import('./firebaseAuth.js'),
+  // Optional perf guard; a failed load must never block the game from starting.
+  loadThreeGuard = () => import('./threeElementsKindGuard.js'),
 } = {}) {
   try {
     const [
@@ -58,10 +60,13 @@ export async function bootstrapApplication({
       { default: ErrorBoundary },
       { default: App },
       { getLocalFirebaseAuthRedirect },
+      threeGuard,
     ] = await Promise.all([
       loadStudioGuard(), loadReact(), loadReactDom(), loadErrorBoundary(), loadApp(), loadFirebaseAuth(),
+      Promise.resolve().then(loadThreeGuard).catch(() => null),
     ])
     installStudioLocalStorageGuard()
+    threeGuard?.installThreeElementsKindGuard?.()
     const authSafeHref = getLocalFirebaseAuthRedirect()
     if (authSafeHref) {
       replaceLocation(authSafeHref)

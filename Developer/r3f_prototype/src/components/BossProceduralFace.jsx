@@ -66,7 +66,9 @@ export function getBossFaceLayout(bossType) {
     size: getBossFaceFlatFrontSize(spec.headSize),
     // 머리 블록(ZBlock) 로컬 좌표: 블록 중심 원점, 앞면 z = depth/2.
     position: [0, 0, spec.headSize[2] / 2 + BOSS_FACE_SURFACE_LIFT],
-    recipeSize: spec.recipeSize,
+    // Fresh mutable copy: this array becomes a shader uniform value, and a frozen array there makes
+    // V8 switch every three.js matrix to slow boxed storage (see lib/threeElementsKindGuard.js).
+    recipeSize: [spec.recipeSize[0], spec.recipeSize[1]],
   }
 }
 
