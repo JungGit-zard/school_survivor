@@ -5,7 +5,8 @@
 // 내려찍기 횟수.
 export const ATTENDANCE_SLAM_COUNT = 3
 // 돌진이 멈춘 뒤 첫 번째 내려찍기까지(머리 위로 드는 시간 포함). 바닥 경고 원이 이 동안 0 → 가득 자란다.
-export const ATTENDANCE_SLAM_FIRST_LEAD_MS = 560
+// 720: 돌진에 맞은 직후에도 넉백 160 + 반응 250 + 원 탈출 이동 ~317ms로 첫 타를 피할 수 있게 (balanceqa 12-05, 560이면 회피 불가).
+export const ATTENDANCE_SLAM_FIRST_LEAD_MS = 720
 // 두 번째·세 번째 내려찍기 간격(다시 들어 올림 + 내려찍기).
 export const ATTENDANCE_SLAM_INTERVAL_MS = 440
 // 각 사이클 마지막 이 시간 동안 출석부가 머리 위에서 바닥으로 떨어진다(나머지는 들어 올리기·버티기).
