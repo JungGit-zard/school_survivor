@@ -30,7 +30,9 @@ function runFixture(name, mutate) {
   })
 }
 
-describe('audio manifest verifier', () => {
+// 매 테스트가 node를 새로 띄워 음원 ~330개의 SHA-256을 다시 잰다. 다른 테스트와 병렬로 돌면 기본 5초를 넘겨
+// 시간 초과로만 실패했다(2026-12-05 실측 6~9초) — 판정은 그대로 두고 제한만 늘린다.
+describe('audio manifest verifier', { timeout: 30_000 }, () => {
   it('accepts a complete exact-path fixture with canonical title BGM provenance', () => {
     const result = runFixture('valid', () => {})
 

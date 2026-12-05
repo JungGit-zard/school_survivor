@@ -1289,6 +1289,175 @@ const sounds = {
     }
     return peakTo(trimTo(mix(ring(0, 0.8), ring(0.09, 0.7), ring(0.18, 0.6), toot(0.42), toot(0.62)), 0.85), 0.85)
   })(),
+
+  // ── 부서지는 노점·화난 주인(스7 붕어빵 노점, 스8 상점가 노점 4개) + 스8 상점·반짝 세일·셔터·뻥튀기 (2026-12-05 soundmini) ──
+  // 전부 자체 합성(실제 녹음·기존 게임 음원 없음). 배정·간격·거리 감쇠 정본: src/lib/stallSfx.js, src/lib/stageShopSfx.js.
+  // 주인 목소리(고함·한숨·「그만 좀 밀어!」)와 할아버지 「뻥이요~」는 scripts/generate_voice_sfx.mjs.
+  // 노점 닿음 '똑' 0.11s — 나무 수레를 몸으로 툭 친 소리. 나무 몸통(196Hz, 비조화 2.71·4.13 = 나무 판) + 짧은 마찰 딸깍 +
+  // 아주 작은 양철 떨림(진열 판). 자주 울리므로 작고 짧게 — 피치는 런타임이 마모·난수로 흔든다.
+  'events/stallBump': () => peakTo(trimTo(mix(
+    strike({ freq: 196, dur: 0.11, vol: 0.8, tau: 0.022, partials: [[1, 1], [2.71, 0.55, 0.55], [4.13, 0.3, 0.4]] }),
+    peakTo(bandpass(sweptNoise({ dur: 0.018, from: 4200, to: 1800, vol: 1, attack: 0.0005, release: 0.012 }), 900, 4500), 0.3),
+    at(strike({ freq: 2380, dur: 0.06, vol: 0.12, tau: 0.014, partials: [[1, 1], [1.53, 0.6]] }), 0.012),
+  ), 0.11), 0.5),
+  // 노점 부서짐 0.95s — '우지끈'(나무 판 파열) + '쿵'(몸통) → 무너지는 '쿵' → 나무 조각 '딱딱' → 냄비·붕어빵 틀 '쨍그랑 탱 탱'
+  // (금속 비조화 1·2.76·5.4·8.93) → 굴러가는 뚜껑 '달달달'. 차 충돌음(slteraCrash) 자리를 대신한다. 타이밍·음높이 고정 시드.
+  'events/stallSmash': () => (() => {
+    const rnd = makeRng(0x5ba11)
+    const layers = [
+      peakTo(bandpass(sweptNoise({ dur: 0.09, from: 6000, to: 1400, vol: 1, attack: 0.001, release: 0.06 }), 500, 6000), 0.75),
+      strike({ freq: 110, freqEnd: 58, dur: 0.3, vol: 0.85, tau: 0.08, partials: [[1, 1], [1.9, 0.35, 0.5]] }),
+      at(strike({ freq: 82, freqEnd: 50, dur: 0.35, vol: 0.7, tau: 0.1, partials: [[1, 1], [2.3, 0.3, 0.4]] }), 0.2),
+      at(peakTo(lowpass(sweptNoise({ dur: 0.25, from: 2400, to: 500, vol: 1, attack: 0.002, release: 0.18 }), 2000), 0.35), 0.2),
+    ]
+    for (let k = 0; k < 7; k += 1) {
+      const t0 = 0.03 + rnd() * 0.4
+      layers.push(at(strike({ freq: 320 + rnd() * 520, dur: 0.07, vol: 0.25 + rnd() * 0.25, tau: 0.012 + rnd() * 0.01,
+        partials: [[1, 1], [2.63, 0.5, 0.5], [4.4, 0.25, 0.35]] }), t0))
+    }
+    const pans = [[0.26, 640, 0.75], [0.34, 1180, 0.55], [0.43, 880, 0.6], [0.52, 1460, 0.4], [0.63, 720, 0.38], [0.72, 1090, 0.28], [0.8, 900, 0.2]]
+    for (const [t0, f, a] of pans) {
+      layers.push(at(strike({ freq: f * (0.97 + rnd() * 0.06), dur: 0.22, vol: a, tau: 0.06 + rnd() * 0.04,
+        partials: [[1, 1], [2.76, 0.55, 0.7], [5.4, 0.3, 0.5], [8.93, 0.15, 0.35]] }), t0))
+    }
+    layers.push(at(peakTo(bandpass(sweptNoise({ dur: 0.3, from: 3000, to: 1800, vol: 1, attack: 0.01, release: 0.2, am: 22, amDepth: 0.8 }), 1200, 4000), 0.12), 0.62))
+    return peakTo(louden(peakTo(trimTo(mix(...layers), 0.95), 1), 1.6, 0.92), 0.8)
+  })(),
+  // 주인 돌진 0.45s — 급한 발소리 네 번(낮은 '탁' + 신발 마찰) 위로 올라가는 바람 '휘익'. 첫 돌진에만 고함과 함께.
+  'events/vendorRush': () => (() => {
+    const step = (t0, f) => at(mix(
+      strike({ freq: f, freqEnd: f * 0.7, dur: 0.06, vol: 0.7, tau: 0.016, partials: [[1, 1], [2.2, 0.3, 0.5]] }),
+      peakTo(bandpass(sweptNoise({ dur: 0.04, from: 2600, to: 900, vol: 1, attack: 0.001, release: 0.03 }), 500, 3000), 0.3),
+    ), t0)
+    const whoosh = sweptNoise({ dur: 0.42, from: 500, to: 2600, vol: 0.45, attack: 0.18, release: 0.2 })
+    return peakTo(trimTo(mix(step(0, 150), step(0.085, 165), step(0.17, 150), step(0.255, 170), whoosh), 0.45), 0.55)
+  })(),
+  // 난타 예고 0.12s — 빨간 원 0.2초 안에 끝나는 높은 두 음 '삐삑'(1320→1980Hz 사각파, 고역만 깎음). 다른 경고음과 겹치지 않는 음역.
+  'events/vendorTelegraph': () => peakTo(trimTo(mix(
+    peakTo(lowpass(synth({ wave: 'square', freq: 1320, freqEnd: 1980, dur: 0.05, vol: 1, attack: 0.002, decay: 0.02, sustain: 0.8, release: 0.01 }), 6000), 0.6),
+    at(peakTo(lowpass(synth({ wave: 'square', freq: 1980, dur: 0.065, vol: 1, attack: 0.002, decay: 0.03, sustain: 0.6, release: 0.03 }), 6000), 0.55), 0.055),
+  ), 0.12), 0.5),
+  // 난타 한 대 0.075s — 붕어빵으로 '퍽'. 말랑한 반죽(230→150Hz 둥근 몸통) + 막힌 노이즈 + 아주 작은 바삭함. 10틱(0.15s 간격)이
+  // 귀에 거슬리지 않게 작고 둥글게 — 런타임이 틱마다 피치를 흔든다.
+  'events/vendorBarrageTick': () => peakTo(trimTo(mix(
+    strike({ freq: 230, freqEnd: 150, dur: 0.07, vol: 0.8, tau: 0.016, partials: [[1, 1], [1.7, 0.4, 0.6]] }),
+    peakTo(lowpass(sweptNoise({ dur: 0.04, from: 1800, to: 600, vol: 1, attack: 0.001, release: 0.03 }), 1500), 0.45),
+    at(peakTo(bandpass(sweptNoise({ dur: 0.02, from: 3400, to: 2000, vol: 1, attack: 0.001, release: 0.015 }), 1500, 4000), 0.12), 0.008),
+  ), 0.075), 0.5),
+  // 난타 첫 접촉 0.42s — 체력 1/3이 한 번에 빠지는 무거운 '퍽-쿵' + 만화식 하강 '뿌우웅'(사각파 360→110Hz, 떨림).
+  // playerHit(로사리 '아') 자리를 대신한다 — 이 소리가 '크게 맞았다'를 혼자 알린다.
+  'events/vendorBarrageConnect': () => peakTo(louden(peakTo(trimTo(mix(
+    strike({ freq: 130, freqEnd: 52, dur: 0.3, vol: 1, tau: 0.07, partials: [[1, 1], [2.1, 0.4, 0.5]] }),
+    peakTo(lowpass(sweptNoise({ dur: 0.07, from: 3200, to: 700, vol: 1, attack: 0.001, release: 0.05 }), 2600), 0.6),
+    at(strike({ freq: 240, freqEnd: 170, dur: 0.08, vol: 0.45, tau: 0.02, partials: [[1, 1], [1.7, 0.4, 0.6]] }), 0.05),
+    at(peakTo(lowpass(lowpass(synth({ wave: 'square', freq: 360, freqEnd: 110, dur: 0.3, vol: 1, attack: 0.005, decay: 0.08, sustain: 0.6, release: 0.12, vibRate: 18, vibDepth: 12 }), 1600), 2400), 0.4), 0.07),
+  ), 0.42), 1), 1.5, 0.92), 0.85),
+
+  // ── 스8 상점(UI) — /ui/ 경로 = protected 클래스. 버튼 탭음(UI 위임 리스너)과 겹치지 않게 결과음은 스토어가 낸다 ──
+  // 「가게 열기」 버튼 등장 0.2s — 둥근 '뽀롱'(784→1046Hz 미끄러짐 + 1568Hz 반짝).
+  'ui/shopAppear': () => peakTo(trimTo(mix(
+    strike({ freq: 784, freqEnd: 1046, dur: 0.1, vol: 0.7, tau: 0.04, partials: [[1, 1], [2, 0.2]] }),
+    at(strike({ freq: 1568, dur: 0.12, vol: 0.45, tau: 0.04, partials: [[1, 1], [2, 0.15]] }), 0.07),
+  ), 0.2), 0.42),
+  // 상점 카드 열기 0.36s — 가게 미닫이 '드르륵'(롤러 26Hz 덜컹임 노이즈) + 끝에 문틀 '탁'.
+  'ui/shopCardOpen': () => peakTo(trimTo(mix(
+    peakTo(bandpass(sweptNoise({ dur: 0.3, from: 1600, to: 2400, vol: 1, attack: 0.02, release: 0.06, am: 26, amDepth: 0.75 }), 350, 3200), 0.55),
+    at(strike({ freq: 300, dur: 0.07, vol: 0.4, tau: 0.018, partials: [[1, 1], [2.6, 0.4, 0.5]] }), 0.29),
+  ), 0.36), 0.5),
+  // 사기 성공 0.6s — 동전 '찰랑'(2093·2794Hz 금속) + 작은 기쁨 4음(도-미-솔-도, 부드러운 사각파). 실존 선율 아님.
+  'ui/shopBuy': () => (() => {
+    const coin = mix(
+      strike({ freq: 2093, dur: 0.3, vol: 0.6, tau: 0.07, partials: [[1, 1], [1.5, 0.4, 0.7], [2.76, 0.2, 0.4]] }),
+      at(strike({ freq: 2794, dur: 0.3, vol: 0.5, tau: 0.08, partials: [[1, 1], [1.5, 0.3, 0.6]] }), 0.05),
+    )
+    const note = (f, t0, d) => at(peakTo(lowpass(synth({ wave: 'square', freq: f, dur: d, vol: 1, attack: 0.004, decay: 0.03, sustain: 0.55, release: 0.04 }), 4200), 0.32), t0)
+    return peakTo(trimTo(mix(coin, note(1046, 0.12, 0.07), note(1319, 0.19, 0.07), note(1568, 0.26, 0.07), note(2093, 0.33, 0.2)), 0.6), 0.55)
+  })(),
+  // 못 삼(골드 부족·품절·로그인 필요) 0.3s — 부드러운 '뿌-응' 두 음 하강(311→233Hz 삼각파). 슬픈 트롬본보다 짧고 순하다.
+  'ui/shopRefuse': () => (() => {
+    const tone = (f, t0, d) => at(peakTo(lowpass(synth({ wave: 'triangle', freq: f, freqEnd: f * 0.94, dur: d, vol: 1, attack: 0.006, decay: 0.04, sustain: 0.6, release: 0.05 }), 2000), 0.5), t0)
+    return peakTo(trimTo(mix(tone(311, 0, 0.1), tone(233, 0.12, 0.16)), 0.3), 0.42)
+  })(),
+  // 물약·버프 시작 0.55s — '꿀꺽' 두 번(올라가는 둥근 음) 뒤 힘이 차오르는 상승 '위이잉'(삼각파 520→1560Hz, 떨림).
+  'events/buffStart': () => (() => {
+    const gulp = mix(
+      strike({ freq: 190, freqEnd: 340, dur: 0.09, vol: 0.6, tau: 0.03 }),
+      at(strike({ freq: 210, freqEnd: 380, dur: 0.09, vol: 0.5, tau: 0.03 }), 0.1),
+    )
+    const rise = at(peakTo(lowpass(synth({ wave: 'triangle', freq: 520, freqEnd: 1560, dur: 0.3, vol: 1, attack: 0.02, decay: 0.05, sustain: 0.8, release: 0.12, vibRate: 14, vibDepth: 25 }), 5000), 0.45), 0.21)
+    return peakTo(trimTo(mix(gulp, rise), 0.55), 0.5)
+  })(),
+  // 버프 끝나감(남은 3초) 0.3s — 작은 하강 '띡-띡'(1760→1319Hz). 경고지만 거슬리지 않게 작게.
+  'events/buffEnding': () => peakTo(trimTo(mix(
+    strike({ freq: 1760, dur: 0.1, vol: 0.6, tau: 0.03, partials: [[1, 1], [3, 0.15]] }),
+    at(strike({ freq: 1319, dur: 0.16, vol: 0.6, tau: 0.04, partials: [[1, 1], [3, 0.15]] }), 0.13),
+  ), 0.3), 0.4),
+
+  // ── 스8 반짝 세일·셔터·뻥튀기 ──
+  // 세일 종 「딸랑딸랑」 1.2s — 장터 손종 하나(놋쇠 880Hz, 비조화 2.08·2.95·4.2·5.4)를 좌우로 7번 흔든다(0.1s 간격, 양쪽 추가
+  // 조금 다른 음높이) + 추 부딪힘 '딸'. 썰매 방울(작은 방울 여럿, 2~3.6kHz)·원장 손종(1320Hz 세 번)과 다른 낮고 큰 종.
+  'events/stage8SaleBell': () => (() => {
+    const rnd = makeRng(0x5a1e)
+    const layers = []
+    for (let k = 0; k < 7; k += 1) {
+      const last = k === 6
+      const side = k % 2 === 0 ? 1 : 0.985
+      layers.push(at(strike({ freq: 880 * side * (0.997 + rnd() * 0.006), dur: last ? 0.55 : 0.3, vol: (k % 2 ? 0.75 : 1) * (1 - k * 0.05), tau: last ? 0.16 : 0.09,
+        partials: [[1, 1], [2.08, 0.5, 0.6], [2.95, 0.32, 0.45], [4.2, 0.16, 0.3], [5.4, 0.08, 0.2]] }), k * 0.1 + rnd() * 0.012))
+      layers.push(at(peakTo(bandpass(sweptNoise({ dur: 0.015, from: 7000, to: 4000, vol: 1, attack: 0.0005, release: 0.01 }), 3000, 8000), 0.12), k * 0.1))
+    }
+    return peakTo(louden(peakTo(trimTo(mix(...layers), 1.2), 1), 2, 0.8), 0.62)
+  })(),
+  // 세일 끝 0.7s — 같은 종의 낮은 '딩-동' 하강(784→587Hz).
+  'events/stage8SaleEnd': () => peakTo(trimTo(mix(
+    strike({ freq: 784, dur: 0.35, vol: 0.8, tau: 0.12, partials: [[1, 1], [2.08, 0.4, 0.6], [2.95, 0.25, 0.45]] }),
+    at(strike({ freq: 587, dur: 0.5, vol: 0.8, tau: 0.16, partials: [[1, 1], [2.08, 0.4, 0.6], [2.95, 0.25, 0.45]] }), 0.2),
+  ), 0.7), 0.5),
+  // 셔터 「드르르륵 쾅」 1.15s — 철 셔터 롤러(30Hz 덜컹임 대역 노이즈) + 철판 마디 '착착'(초당 18개 금속 틱) 0.86s 뒤
+  // 바닥에 닿는 '쾅'(저역 몸통 + 철판 비조화 울림). 정문 개방(stage6GateOpen '드르륵…쿵')보다 높고 촘촘하다.
+  'events/stage8Shutter': () => (() => {
+    const rnd = makeRng(0x5407)
+    const rollDur = 0.86
+    const roll = peakTo(bandpass(sweptNoise({ dur: rollDur, from: 2400, to: 1500, vol: 1, attack: 0.03, release: 0.05, am: 30, amDepth: 0.85 }), 500, 4200), 0.55)
+    const slats = []
+    for (let t = 0.01; t < rollDur - 0.02; t += 1 / 18) {
+      slats.push(at(strike({ freq: 1250 + rnd() * 500, dur: 0.04, vol: 0.18 + rnd() * 0.1, tau: 0.01, partials: [[1, 1], [2.76, 0.5, 0.6], [5.4, 0.25, 0.4]] }), t))
+    }
+    const bang = at(mix(
+      strike({ freq: 96, freqEnd: 60, dur: 0.3, vol: 0.9, tau: 0.08, partials: [[1, 1], [2.2, 0.3, 0.5]] }),
+      strike({ freq: 430, dur: 0.28, vol: 0.55, tau: 0.08, partials: [[1, 1], [2.76, 0.6, 0.7], [5.4, 0.35, 0.5], [8.93, 0.2, 0.35]] }),
+      peakTo(lowpass(sweptNoise({ dur: 0.08, from: 4000, to: 900, vol: 1, attack: 0.001, release: 0.06 }), 3500), 0.5),
+    ), rollDur)
+    return peakTo(louden(peakTo(trimTo(mix(roll, ...slats, bang), 1.15), 1), 1.5, 0.92), 0.72)
+  })(),
+  // 뻥튀기 예고 휘슬 1.4s — 압력이 차오르는 '삐이이이'(900→2600Hz, 갈수록 빨리 오름) + 새는 김 '쉬이'. 예고 1.5초 안에 끝나고
+  // 바로 '뻥!'이 이어진다(단계 C 이벤트 코드가 아직 없다 — 음원만).
+  'events/stage8PopWhistle': () => (() => {
+    const dur = 1.4
+    const whistle = slideWhistle({ dur, freqAt: (t) => 900 * Math.pow(2600 / 900, Math.pow(t / dur, 1.4)),
+      ampAt: (t) => Math.min(1, t / 0.15) * (0.45 + 0.55 * t / dur) * Math.min(1, (dur - t) / 0.03), vibRate: 9, vibDepth: 0.01, breath: 0.25, vol: 1 })
+    const hiss = sweptNoise({ dur, from: 2500, to: 7000, vol: 1, attack: 0.5, release: 0.03 })
+    return peakTo(trimTo(mix(peakTo(whistle, 0.7), peakTo(hiss, 0.22)), dur), 0.45)
+  })(),
+  // 뻥튀기 「뻥!」 0.85s — 큰 저역 '뻥'(70→34Hz) + 터지는 노이즈 + 김 '쉬이익' + 흩어지는 튀밥 '타닥'(고정 시드 14알).
+  'events/stage8PopBlast': () => (() => {
+    const rnd = makeRng(0xb00b)
+    const layers = [
+      strike({ freq: 70, freqEnd: 34, dur: 0.5, vol: 1, tau: 0.13, partials: [[1, 1], [1.8, 0.4, 0.5]] }),
+      peakTo(lowpass(sweptNoise({ dur: 0.18, from: 6000, to: 800, vol: 1, attack: 0.0008, release: 0.12 }), 4000), 0.85),
+      at(peakTo(sweptNoise({ dur: 0.65, from: 5000, to: 1200, vol: 1, attack: 0.02, release: 0.4 }), 0.35), 0.05),
+    ]
+    for (let k = 0; k < 14; k += 1) {
+      layers.push(at(strike({ freq: 1800 + rnd() * 2200, dur: 0.03, vol: 0.08 + rnd() * 0.1, tau: 0.006, partials: [[1, 1], [2.3, 0.4]] }), 0.12 + rnd() * 0.55))
+    }
+    return peakTo(louden(peakTo(trimTo(mix(...layers), 0.85), 1), 2.2, 0.95), 0.9)
+  })(),
+}
+
+// 고정 시드 난수(타이밍·음높이 재현용). 노이즈 자체는 다른 음원처럼 Math.random(osc.noise)이다.
+function makeRng(seed) {
+  let s = seed >>> 0
+  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296)
 }
 
 function encodeDeployPair(wavPath) {

@@ -197,6 +197,35 @@ export const SOUND_MAP = {
   // ── Stage 7 노란 학원 버스(H07) (2026-12-01 soundmini). 배정 정본 lib/stage7BusSfx.js, 자체 합성 ──
   stage7BusHorn:         '/sfx/events/stage7BusHorn.ogg',         // 예고 경적 '빠앙- 빠아아앙' 1.1s
   stage7BusPass:         '/sfx/events/stage7BusPass.ogg',         // 엔진 통과 '부르르릉-쉭-' 도플러 3.2s
+
+  // ── 부서지는 노점·화난 주인(스7 붕어빵, 스8 상점가) (2026-12-05 soundmini). 배정 정본 lib/stallSfx.js, 자체 합성 ──
+  // /events/ 경로 = protected(전투 보이스 상한에 안 걸림) — 대신 아래 쿨다운과 stallSfx.js 앞단 간격이 연타를 묶는다.
+  stallBump:             '/sfx/events/stallBump.ogg',             // 노점 닿음 나무 '똑' 0.13s
+  stallSmash:            '/sfx/events/stallSmash.ogg',            // 노점 부서짐 '우지끈-쿵-쨍그랑' 0.97s
+  vendorRageMale:        '/sfx/events/vendorRageMale.ogg',        // 주인 격노 「야아아!」(남) 0.52s
+  vendorRageFemale:      '/sfx/events/vendorRageFemale.ogg',      // 주인 격노 「야아아!」(여) 0.52s
+  vendorRush:            '/sfx/events/vendorRush.ogg',            // 돌진 발소리 + '휘익' 0.43s
+  vendorTelegraph:       '/sfx/events/vendorTelegraph.ogg',       // 난타 예고 '삐삑' 0.13s
+  vendorBarrageTick:     '/sfx/events/vendorBarrageTick.ogg',     // 난타 한 대 붕어빵 '퍽' 0.07s
+  vendorBarrageConnect:  '/sfx/events/vendorBarrageConnect.ogg',  // 난타 첫 접촉(HP 1/3) '퍽-쿵-뿌우웅' 0.39s
+  vendorSighMale:        '/sfx/events/vendorSighMale.ogg',        // 진정 한숨 「하아아…」(남) 0.96s
+  vendorSighFemale:      '/sfx/events/vendorSighFemale.ogg',      // 진정 한숨(여) 0.97s
+  vendorShoutMale:       '/sfx/events/vendorShoutMale.ogg',       // 노점 HP 33% 「그만 좀 밀어!」(남, 의사 음성) 0.96s
+  vendorShoutFemale:     '/sfx/events/vendorShoutFemale.ogg',     // 같은 외침(여) 0.95s
+
+  // ── 스8 상점·반짝 세일·셔터·뻥튀기 (2026-12-05 soundmini). 배정 정본 lib/stageShopSfx.js, 자체 합성 ──
+  shopAppear:            '/sfx/ui/shopAppear.ogg',                // 「가게 열기」 버튼 등장 '뽀롱' 0.2s
+  shopCardOpen:          '/sfx/ui/shopCardOpen.ogg',              // 상점 카드 열기 미닫이 '드르륵' 0.37s
+  shopBuy:               '/sfx/ui/shopBuy.ogg',                   // 사기 성공 동전 + 기쁨 4음 0.53s
+  shopRefuse:            '/sfx/ui/shopRefuse.ogg',                // 못 삼 '뿌-응' 0.3s
+  buffStart:             '/sfx/events/buffStart.ogg',             // 물약·버프 시작 '꿀꺽-위이잉' 0.53s
+  buffEnding:            '/sfx/events/buffEnding.ogg',            // 버프 남은 3초 '띡-띡' 0.31s
+  stage8SaleBell:        '/sfx/events/stage8SaleBell.ogg',        // 반짝 세일 예고 손종 「딸랑딸랑」 1.17s
+  stage8SaleEnd:         '/sfx/events/stage8SaleEnd.ogg',         // 세일 끝 '딩-동' 하강 0.71s
+  stage8Shutter:         '/sfx/events/stage8Shutter.ogg',         // 205초 셔터 「드르르륵 쾅」 1.15s
+  stage8PopWhistle:      '/sfx/events/stage8PopWhistle.ogg',      // 뻥튀기 예고 압력 휘슬 1.41s (단계 C, 아직 미배선)
+  stage8PopBlast:        '/sfx/events/stage8PopBlast.ogg',        // 뻥튀기 「뻥!」 0.72s (단계 C, 아직 미배선)
+  stage8PopCall:         '/sfx/events/stage8PopCall.ogg',         // 할아버지 「뻥이요~」(의사 음성) 1.17s (단계 C, 아직 미배선)
 }
 
 export const DEFAULT_SFX_TUNING = {
@@ -454,6 +483,33 @@ export const POLYPHONY_COOLDOWN = Object.freeze({
   // 버스 예고·통과는 길게 잡아도 최소 1.5초 간격(보스 세로 예고)이다 — 같은 버스의 중복 emit만 접는다.
   stage7BusHorn:    1000,
   stage7BusPass:    1200,
+  // 노점·주인(2026-12-05). 닿음은 100ms 검사마다 올 수 있다(좀비 무리) — 140ms면 초당 7번이 상한이고, stallSfx.js가 앞단에서
+  // 한 번 더(220ms) 거른다. 난타 틱은 0.15s 간격 10번 — 100ms는 한 주인의 틱은 다 통과시키고 두 주인이 겹치면 한 줄로 접는다.
+  stallBump:            140,
+  stallSmash:           600,
+  vendorRageMale:       500,
+  vendorRageFemale:     500,
+  vendorRush:           300,
+  vendorTelegraph:      120,
+  vendorBarrageTick:    100,
+  vendorBarrageConnect: 250,
+  vendorSighMale:       900,
+  vendorSighFemale:     900,
+  vendorShoutMale:     1000,
+  vendorShoutFemale:   1000,
+  // 스8 상점·세일·셔터·뻥튀기. 버튼 등장은 반경 경계에서 들락날락해도 0.4초에 한 번, 사기는 두 번 누름 막기(300ms) 안쪽.
+  shopAppear:           400,
+  shopCardOpen:         300,
+  shopBuy:              250,
+  shopRefuse:           250,
+  buffStart:            300,
+  buffEnding:           600,
+  stage8SaleBell:      1200,
+  stage8SaleEnd:        700,
+  stage8Shutter:       1200,
+  stage8PopWhistle:    1400,
+  stage8PopBlast:       700,
+  stage8PopCall:       1200,
 })
 
 const AUTH_OVERLAY_ALLOWED_SFX = new Set([
@@ -540,32 +596,7 @@ export function playSfx(id, volume = 1, options = {}) {
   // 단일 보이스라 합산 gain이 이전의 정확히 절반(-6dB)이 된다.
   const playbackVoiceCount = id === 'tumblerHit' ? 2 : 1
 
-  if (!_cache[id]) {
-    const ogg = SOUND_MAP[id]
-    const mp3 = ogg.replace('.ogg', '.mp3')
-    let howl
-    const release = (soundId) => {
-      if (_cache[id] === howl) releaseCombatVoice(id, soundId)
-    }
-    howl = new Howl({
-      src: [ogg, mp3],   // OGG 우선, 미지원 브라우저는 MP3 fallback
-      volume: tunedVolume,
-      onloaderror: () => {
-        if (_cache[id] !== howl) return
-        releaseCombatVoicesForLogicalId(id)
-        _failed.set(id, performance.now() + SFX_RETRY_DELAY_MS)
-        delete _lastPlayed[id]
-        delete _cache[id]
-        // Failed Howls otherwise remain in Howler._howls across every retry.
-        try { howl.unload?.() } catch {}
-      },
-      onend: release,
-      onstop: release,
-      onpause: release,
-      onplayerror: release,
-    })
-    _cache[id] = howl
-  }
+  if (!_cache[id]) createHowl(id, tunedVolume)
   for (let voiceIndex = 0; voiceIndex < playbackVoiceCount; voiceIndex += 1) {
     const howl = _cache[id]
     let soundId
@@ -584,6 +615,54 @@ export function playSfx(id, volume = 1, options = {}) {
       return
     }
   }
+}
+
+function createHowl(id, volume) {
+  const ogg = SOUND_MAP[id]
+  const mp3 = ogg.replace('.ogg', '.mp3')
+  let howl
+  const release = (soundId) => {
+    if (_cache[id] === howl) releaseCombatVoice(id, soundId)
+  }
+  howl = new Howl({
+    src: [ogg, mp3],   // OGG 우선, 미지원 브라우저는 MP3 fallback
+    volume,
+    onloaderror: () => {
+      if (_cache[id] !== howl) return
+      releaseCombatVoicesForLogicalId(id)
+      _failed.set(id, performance.now() + SFX_RETRY_DELAY_MS)
+      delete _lastPlayed[id]
+      delete _cache[id]
+      // Failed Howls otherwise remain in Howler._howls across every retry.
+      try { howl.unload?.() } catch {}
+    },
+    onend: release,
+    onstop: release,
+    onpause: release,
+    onplayerror: release,
+  })
+  _cache[id] = howl
+  return howl
+}
+
+/**
+ * 스테이지 전용 소리를 판 시작에 미리 받아 디코드해 둔다(2026-12-05 노점·상점). Howl은 원래 처음 울릴 때 만들어져
+ * 그 순간 내려받기 + decodeAudioData가 싸움 한가운데서 일어난다. 여기서 같은 Howl을 미리 만들어 두면 첫 재생은
+ * 이미 디코드된 버퍼를 쓴다(playSfx는 _cache에 있는 Howl을 그대로 쓴다). 재생은 하지 않는다. 절대 throw하지 않는다.
+ * 그 스테이지 컴포넌트가 마운트될 때만 부른다 — 다른 스테이지는 내려받지 않는다.
+ */
+export function preloadSfx(ids) {
+  if (!Array.isArray(ids)) return 0
+  let made = 0
+  for (const id of ids) {
+    try {
+      if (!SOUND_MAP[id] || _cache[id]) continue
+      if (_failed.has(id) && performance.now() < _failed.get(id)) continue
+      createHowl(id, 1)
+      made += 1
+    } catch { /* 미리 받기 실패는 첫 재생이 다시 시도한다 */ }
+  }
+  return made
 }
 
 function clamp(value, min, max) {

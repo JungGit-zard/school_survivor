@@ -701,3 +701,55 @@ describe('Stage 5/6 batch and B03 stomp cues', () => {
     expect(POLYPHONY_COOLDOWN.b03ShuttleStomp).toBeLessThan(B03_SHUTTLE_HOP_TARGET_MS * 2 / 3)
   })
 })
+
+describe('stall, vendor and Stage 8 shop cues (2026-12-05)', () => {
+  const STALL_SHOP_IDS = [
+    'stallBump', 'stallSmash', 'vendorRageMale', 'vendorRageFemale', 'vendorRush', 'vendorTelegraph', 'vendorBarrageTick',
+    'vendorBarrageConnect', 'vendorSighMale', 'vendorSighFemale', 'vendorShoutMale', 'vendorShoutFemale',
+    'shopAppear', 'shopCardOpen', 'shopBuy', 'shopRefuse', 'buffStart', 'buffEnding',
+    'stage8SaleBell', 'stage8SaleEnd', 'stage8Shutter', 'stage8PopWhistle', 'stage8PopBlast', 'stage8PopCall',
+  ]
+
+  beforeEach(() => {
+    howlPlay.mockClear()
+    howlConfigs.length = 0
+    studioSfxTunings = {}
+    vi.resetModules()
+  })
+
+  it('registers every id with a small protected OGG + MP3 pair and a cooldown', async () => {
+    const { SOUND_MAP, POLYPHONY_COOLDOWN, isProtectedSfx } = await import('./sfxRegistry.js')
+    for (const id of STALL_SHOP_IDS) {
+      expect(SOUND_MAP[id], id).toMatch(/^\/sfx\/(events|ui)\/\w+\.ogg$/)
+      expect(isProtectedSfx(id), id).toBe(true)
+      expect(POLYPHONY_COOLDOWN[id], `${id} cooldown`).toBeGreaterThanOrEqual(100)
+      for (const extension of ['ogg', 'mp3']) {
+        const size = statSync(new URL(`../../public${SOUND_MAP[id].replace(/\.ogg$/, `.${extension}`)}`, import.meta.url)).size
+        expect(size, `${id} ${extension}`).toBeGreaterThan(1000)
+        expect(size, `${id} ${extension}`).toBeLessThanOrEqual(16 * 1024)
+      }
+    }
+  })
+
+  it('rate-limits the stall bump and the barrage ticks', async () => {
+    const { POLYPHONY_COOLDOWN, playSfx } = await import('./sfxRegistry.js')
+    expect(POLYPHONY_COOLDOWN.stallBump).toBeGreaterThanOrEqual(120)
+    // 한 주인의 틱 간격(150ms)은 통과하고, 두 주인이 겹친 틱은 접힌다.
+    expect(POLYPHONY_COOLDOWN.vendorBarrageTick).toBeLessThan(150)
+    expect(POLYPHONY_COOLDOWN.vendorBarrageTick).toBeGreaterThanOrEqual(80)
+    playSfx('stallBump')
+    playSfx('stallBump')
+    expect(howlPlay).toHaveBeenCalledTimes(1)
+  })
+
+  it('preloads a Howl without playing it and reuses it on the first play', async () => {
+    const { preloadSfx, playSfx } = await import('./sfxRegistry.js')
+    expect(preloadSfx(['stallSmash', 'vendorRageMale', 'notARealSound'])).toBe(2)
+    expect(howlConfigs.map((c) => c.src[0])).toEqual(['/sfx/events/stallSmash.ogg', '/sfx/events/vendorRageMale.ogg'])
+    expect(howlPlay).not.toHaveBeenCalled()
+    expect(preloadSfx(['stallSmash'])).toBe(0)
+    playSfx('stallSmash', 0.8)
+    expect(howlConfigs).toHaveLength(2)
+    expect(howlPlay).toHaveBeenCalledTimes(1)
+  })
+})

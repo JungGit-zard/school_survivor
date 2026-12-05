@@ -183,6 +183,48 @@ const VOICE_SFX = {
   rzlWhistle: { dir: 'events', synth: () => synthWhistle({ seed: 0x6601, dur: 0.42, f0: [[0, 1300], [0.32, 2250], [0.6, 1850], [1, 2500]], vibRate: 8, vibDepth: 30, noise: 0.012 }) },
   stage2GuardWhistle: { dir: 'events', synth: () => synthWhistle({ seed: 0x6602, dur: 0.5, f0: [[0, 1700], [0.18, 2600], [0.5, 2600], [0.68, 1900], [1, 2350]], vibRate: 11, vibDepth: 24, noise: 0.01, chirp: true }) },
   // matildaCountdownEnd는 generate_matilda_girl_voice.mjs가 만든다(위 마틸다 주석 참고).
+
+  // 노점 주인(스7 붕어빵 아저씨, 스8 상점가 주인 넷 — 국자 든 포차 주인은 여자) 2026-12-05 soundmini.
+  // 실제 인물 음성 녹음·모사 없음 — 좀비 발성과 같은 3포먼트 합성(8비트 의사 음성). 남녀는 F0만 다르다(포먼트 표는 하나).
+  // 배정 정본: src/lib/stallSfx.js. 사람이라 좀비 F0 바닥 규칙(zombieVoice) 대상이 아니다.
+  // 격노 「야아아!」 0.5s — 노점이 부서지고 돌진을 시작할 때.
+  vendorRageMale: { dir: 'events', synth: () => vendorVoice('male', { dur: 0.5, targetLoudness: 0.2, seed: 0x6701, drive: 1.45, f0: [[0, 150], [0.2, 205], [0.6, 190], [1, 140]], vib: { rate: 7, depth: 0.03 }, jitter: 0.02, frames: [
+    { t: 0, v: 'ee', amp: 0, voice: 1, noise: 0.4 }, { t: 0.05, v: 'ee', amp: 0.85, voice: 1, noise: 0.15 }, { t: 0.2, v: 'aa', amp: 1, voice: 1, noise: 0.14 }, { t: 0.7, v: 'aa', amp: 0.85, voice: 1, noise: 0.18 }, { t: 1, v: 'uh', amp: 0, voice: 1, noise: 0.3 },
+  ] }) },
+  vendorRageFemale: { dir: 'events', synth: () => vendorVoice('female', { dur: 0.5, targetLoudness: 0.19, seed: 0x6702, drive: 1.4, f0: [[0, 150], [0.2, 205], [0.6, 190], [1, 140]], vib: { rate: 7.5, depth: 0.03 }, jitter: 0.018, frames: [
+    { t: 0, v: 'ee', amp: 0, voice: 1, noise: 0.35 }, { t: 0.05, v: 'ee', amp: 0.85, voice: 1, noise: 0.12 }, { t: 0.2, v: 'aa', amp: 1, voice: 1, noise: 0.12 }, { t: 0.7, v: 'aa', amp: 0.85, voice: 1, noise: 0.15 }, { t: 1, v: 'uh', amp: 0, voice: 1, noise: 0.25 },
+  ] }) },
+  // 한숨 「하아아…」 0.95s — 난타 2번·12초 뒤 진정. 숨(노이즈)이 대부분이고 목소리는 조금, 음이 내려간다.
+  vendorSighMale: { dir: 'events', synth: () => vendorVoice('male', { dur: 0.95, targetLoudness: 0.12, seed: 0x6703, drive: 1.1, f0: [[0, 170], [0.3, 160], [1, 110]], vib: { rate: 4, depth: 0.02 }, jitter: 0.012, frames: [
+    { t: 0, v: 'aa', amp: 0, voice: 0, noise: 1 }, { t: 0.1, v: 'aa', amp: 0.7, voice: 0.35, noise: 0.8 }, { t: 0.5, v: 'uh', amp: 0.6, voice: 0.4, noise: 0.7 }, { t: 0.85, v: 'uh', amp: 0.25, voice: 0.2, noise: 0.8 }, { t: 1, v: 'uh', amp: 0, voice: 0, noise: 0.8 },
+  ] }) },
+  vendorSighFemale: { dir: 'events', synth: () => vendorVoice('female', { dur: 0.95, targetLoudness: 0.12, seed: 0x6704, drive: 1.1, f0: [[0, 170], [0.3, 160], [1, 110]], vib: { rate: 4.4, depth: 0.02 }, jitter: 0.01, frames: [
+    { t: 0, v: 'aa', amp: 0, voice: 0, noise: 1 }, { t: 0.1, v: 'aa', amp: 0.7, voice: 0.35, noise: 0.8 }, { t: 0.5, v: 'uh', amp: 0.6, voice: 0.4, noise: 0.7 }, { t: 0.85, v: 'uh', amp: 0.25, voice: 0.2, noise: 0.8 }, { t: 1, v: 'uh', amp: 0, voice: 0, noise: 0.8 },
+  ] }) },
+  // 노점 HP 33% 경고 「그만 좀 밀어!」 0.95s — 음절 리듬과 억양만 옮긴 의사 음성(그-만 / 좀 / 밀-어!).
+  // 자음: ㄱ·ㅈ = 무성 노이즈 파열, ㅁ·ㄴ = 비음(ng), ㄹ = 짧은 'eu' 탄음. 끝 '어!'가 가장 높고 크다.
+  vendorShoutMale: { dir: 'events', synth: () => vendorVoice('male', { dur: 0.95, targetLoudness: 0.2, seed: 0x6705, drive: 1.4, f0: STOP_PUSHING_F0, vib: { rate: 6, depth: 0.025 }, jitter: 0.015, frames: STOP_PUSHING_FRAMES }) },
+  vendorShoutFemale: { dir: 'events', synth: () => vendorVoice('female', { dur: 0.95, targetLoudness: 0.19, seed: 0x6706, drive: 1.35, f0: STOP_PUSHING_F0, vib: { rate: 6.5, depth: 0.025 }, jitter: 0.012, frames: STOP_PUSHING_FRAMES }) },
+  // 스8 뻥튀기 할아버지 「뻥이요~」 1.15s — 뻥(ㅃ 파열 + 어 + ㅇ) 이(ㅣ) 요~(길게 끄는 오, 노래하듯 떨림). 단계 C 예고용(이벤트 코드는 아직 없다).
+  stage8PopCall: { dir: 'events', synth: () => voice({ dur: 1.15, targetLoudness: 0.19, seed: 0x6707, hold: 1, bits: 8, drive: 1.3, hpHz: 100, pitchScale: 1.0, f0: [[0, 150], [0.25, 140], [0.35, 170], [0.5, 210], [0.75, 200], [1, 165]], vib: { rate: 5.5, depth: 0.04 }, jitter: 0.014, frames: [
+    { t: 0, v: 'uh', amp: 0, voice: 0, noise: 1 }, { t: 0.03, v: 'uh', amp: 0.9, voice: 1, noise: 0.15 }, { t: 0.18, v: 'uh', amp: 0.85, voice: 1, noise: 0.12 }, { t: 0.24, v: 'ng', amp: 0.6, voice: 1, noise: 0.1 },
+    { t: 0.32, v: 'ee', amp: 0.9, voice: 1, noise: 0.1 }, { t: 0.42, v: 'ee', amp: 0.8, voice: 1, noise: 0.1 }, { t: 0.5, v: 'oh', amp: 1, voice: 1, noise: 0.1 }, { t: 0.9, v: 'oh', amp: 0.7, voice: 1, noise: 0.14 }, { t: 1, v: 'oh', amp: 0, voice: 1, noise: 0.2 },
+  ] }) },
+}
+
+// 「그만 좀 밀어!」 억양(남녀 공용, 여자는 vendorVoice가 F0를 올린다): 그만(높게) → 좀(내려감) → 밀(다시 오름) → 어!(가장 높게, 끝에서 떨어짐).
+const STOP_PUSHING_F0 = [[0, 165], [0.18, 185], [0.4, 150], [0.58, 175], [0.75, 215], [1, 150]]
+const STOP_PUSHING_FRAMES = [
+  { t: 0, v: 'eu', amp: 0, voice: 0, noise: 1 }, { t: 0.03, v: 'eu', amp: 0.8, voice: 1, noise: 0.15 }, { t: 0.13, v: 'ng', amp: 0.55, voice: 1, noise: 0.1 },
+  { t: 0.2, v: 'aa', amp: 1, voice: 1, noise: 0.12 }, { t: 0.3, v: 'ng', amp: 0.5, voice: 1, noise: 0.1 },
+  { t: 0.35, v: 'ee', amp: 0, voice: 0, noise: 1 }, { t: 0.38, v: 'ee', amp: 0.5, voice: 0, noise: 1 }, { t: 0.42, v: 'oh', amp: 0.9, voice: 1, noise: 0.12 }, { t: 0.5, v: 'ng', amp: 0.45, voice: 1, noise: 0.1 },
+  { t: 0.58, v: 'ee', amp: 0.95, voice: 1, noise: 0.1 }, { t: 0.67, v: 'eu', amp: 0.4, voice: 1, noise: 0.1 },
+  { t: 0.73, v: 'uh', amp: 1, voice: 1, noise: 0.14 }, { t: 0.92, v: 'uh', amp: 0.35, voice: 1, noise: 0.2 }, { t: 1, v: 'uh', amp: 0, voice: 1, noise: 0.3 },
+]
+
+// 노점 주인 목소리: 남자(중년 아저씨) F0 × 1.1, 여자 × 1.85(같은 억양 곡선). 저역 웅웅거림은 110Hz 아래 컷.
+function vendorVoice(kind, spec) {
+  return voice({ hold: 1, bits: 8, hpHz: 110, ...spec, pitchScale: kind === 'female' ? 1.85 : 1.1 })
 }
 
 if (process.argv[1] && process.argv[1].endsWith('generate_voice_sfx.mjs')) {
