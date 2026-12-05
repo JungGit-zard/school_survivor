@@ -146,11 +146,12 @@ function ButtonShopControls({ outfitId, shop, onStart, onCancel, onConfirm }) {
   )
 }
 
-export function ButtonBalance() {
+// inline: sits in the wardrobe header row (portrait sheet) instead of on its own line above the list.
+export function ButtonBalance({ inline = false }) {
   const t = useT()
   const n = getButtonBalance()
   return (
-    <div data-button-balance={n} aria-label={t('outfit.shop.balanceAria', { n })} style={styles.balance}>
+    <div data-button-balance={n} aria-label={t('outfit.shop.balanceAria', { n })} style={inline ? styles.balanceInline : styles.balance}>
       <ButtonCurrencyIcon size={16} />
       <span aria-hidden="true">{t('button.currency')}</span>
       <strong aria-hidden="true" style={styles.balanceNum}>{n}</strong>
@@ -163,8 +164,13 @@ export function ButtonBalance() {
 // previewId/onPreview may be lifted to the room so its model can preview the selection; without them the
 // panel keeps the selection itself.
 const WORN_TOAST_MS = 1200
-export default function RosariWardrobeBody({ currentOutfitId, onSelect, saveFailed, previewId: controlledPreviewId, onPreview }) {
+// dense: the portrait bottom sheet (2026-12-05 phone QA). The balance moves to the sheet header (the room
+// renders it there) and the cards get shorter, so more rows fit above the pinned 착용 bar.
+// onPurchased: told after a 단추 purchase, so a balance shown outside this body (the dense header) re-reads.
+export default function RosariWardrobeBody({ currentOutfitId, onSelect, saveFailed, previewId: controlledPreviewId, onPreview, onPurchased, dense = false }) {
   const t = useT()
+  const iconSize = dense ? 30 : 36
+  const card = dense ? DENSE_CARD : null
   const owned = getOwnedOutfitIds()
   const outfits = listOutfits()
   const [ownPreviewId, setOwnPreviewId] = useState(null)
@@ -173,7 +179,7 @@ export default function RosariWardrobeBody({ currentOutfitId, onSelect, saveFail
   const focusedId = previewId ?? currentOutfitId
   const focusedOwned = owned.has(focusedId)
   const focusedWorn = focusedId === currentOutfitId
-  const { shop, start, cancel, confirm } = useButtonShop((id) => setPreviewId(id))
+  const { shop, start, cancel, confirm } = useButtonShop((id) => { setPreviewId(id); onPurchased?.(id) })
   const [wornToast, setWornToast] = useState(null)
   useEffect(() => {
     if (!wornToast) return undefined
@@ -189,7 +195,7 @@ export default function RosariWardrobeBody({ currentOutfitId, onSelect, saveFail
 
   return (
     <>
-      <ButtonBalance />
+      {!dense && <ButtonBalance />}
       <div role="group" aria-label={t('outfit.wardrobe.listAria')} style={styles.outfitList}>
         {outfits.map((outfit) => {
           const isOwned = owned.has(outfit.id)
@@ -204,10 +210,10 @@ export default function RosariWardrobeBody({ currentOutfitId, onSelect, saveFail
                   data-outfit-locked="true"
                   aria-disabled="true"
                   aria-label={t('outfit.lockedAria', { name: outfitName(outfit.id), condition: outfitUnlockText(outfit.id) })}
-                  style={previewId === outfit.id ? styles.outfitButtonLockedFocused : styles.outfitButtonLocked}
+                  style={{ ...(previewId === outfit.id ? styles.outfitButtonLockedFocused : styles.outfitButtonLocked), ...card }}
                   onClick={() => setPreviewId(outfit.id)}
                 >
-                  <OutfitIcon outfitId={outfit.id} size={36} locked />
+                  <OutfitIcon outfitId={outfit.id} size={iconSize} locked />
                   <span style={styles.lockedName}><LockIcon />{outfitName(outfit.id)}</span>
                   <span data-outfit-price={price} data-outfit-condition style={styles.priceChip}><ButtonCurrencyIcon size={12} />{outfitUnlockText(outfit.id)}</span>
                 </button>
@@ -225,10 +231,10 @@ export default function RosariWardrobeBody({ currentOutfitId, onSelect, saveFail
                 data-ui-sfx="denied"
                 aria-disabled="true"
                 aria-label={t('outfit.lockedAria', { name: outfitName(outfit.id), condition: outfitUnlockText(outfit.id) })}
-                style={previewId === outfit.id ? styles.outfitButtonLockedFocused : styles.outfitButtonLocked}
+                style={{ ...(previewId === outfit.id ? styles.outfitButtonLockedFocused : styles.outfitButtonLocked), ...card }}
                 onClick={() => setPreviewId(outfit.id)}
               >
-                <OutfitIcon outfitId={outfit.id} size={36} locked />
+                <OutfitIcon outfitId={outfit.id} size={iconSize} locked />
                 <span style={styles.lockedName}><LockIcon />{outfitName(outfit.id)}</span>
                 <span data-outfit-condition style={styles.lockedCondition}>{outfitUnlockText(outfit.id)}</span>
               </button>
@@ -244,10 +250,10 @@ export default function RosariWardrobeBody({ currentOutfitId, onSelect, saveFail
                 data-outfit-selected={outfit.id === focusedId ? 'true' : 'false'}
                 aria-pressed={outfit.id === focusedId}
                 aria-describedby={`wardrobe-outfit-condition-${outfit.id}`}
-                style={outfit.id === focusedId ? styles.outfitButtonActive : styles.outfitButton}
+                style={{ ...(outfit.id === focusedId ? styles.outfitButtonActive : styles.outfitButton), ...(dense ? DENSE_OWNED_CARD : null) }}
                 onClick={() => setPreviewId(outfit.id === currentOutfitId ? null : outfit.id)}
               >
-                <OutfitIcon outfitId={outfit.id} size={36} />
+                <OutfitIcon outfitId={outfit.id} size={iconSize} />
                 <span>{outfitName(outfit.id)}</span>
               </button>
               {active && <span data-outfit-worn-badge style={styles.wornBadge}>{t('outfit.worn')}</span>}
@@ -321,7 +327,8 @@ export function OutfitStatSidePanel({ outfitId, worn, style, compact = false }) 
 
 // Wardrobe view mode angle bar: 앞 / 3/4 / 옆 / 뒤 presets plus the drag/arrow-key hint.
 export const WARDROBE_VIEW_ANGLE_NAMES = ['front', 'threeQuarter', 'side', 'back']
-export function WardrobeAngleControls({ active, onChoose, style }) {
+// touch: touch devices get a drag-only hint (no ←/→ key mention).
+export function WardrobeAngleControls({ active, onChoose, style, touch = false }) {
   const t = useT()
   return (
     <div data-wardrobe-angle-bar style={{ ...styles.angleBar, ...style }}>
@@ -339,7 +346,7 @@ export function WardrobeAngleControls({ active, onChoose, style }) {
           </button>
         ))}
       </div>
-      <p style={styles.angleHint}>{t('outfit.wardrobe.rotateHint')}</p>
+      <p style={styles.angleHint}>{t(touch ? 'outfit.wardrobe.rotateHintTouch' : 'outfit.wardrobe.rotateHint')}</p>
     </div>
   )
 }
@@ -411,6 +418,9 @@ export function OutfitFeatureTable({ onClose }) {
 const buttonBase = { minHeight: 44, padding: '6px 8px', borderRadius: 12, cursor: 'pointer', touchAction: 'manipulation', userSelect: 'none', boxSizing: 'border-box' }
 // Outfit list card: picture on top, name, then how to get it.
 const cardBase = { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-start', gap: 2, minHeight: 92, padding: '6px 4px', lineHeight: 1.2 }
+// Portrait sheet cards: same content, less height (92 -> 74px; owned cards keep room for the condition line).
+const DENSE_CARD = Object.freeze({ minHeight: 74, padding: '4px 4px', gap: 1 })
+const DENSE_OWNED_CARD = Object.freeze({ ...DENSE_CARD, paddingBottom: 24 })
 const badgeBase = { display: 'inline-flex', alignItems: 'center', gap: 3, marginTop: 2, padding: '1px 6px', borderRadius: 999, fontSize: 11, fontWeight: 900, lineHeight: 1.4, whiteSpace: 'nowrap' }
 
 const styles = {
@@ -454,6 +464,7 @@ const styles = {
   tableButton: { ...buttonBase, minWidth: 44, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, padding: '6px 10px', border: '3px solid #7c416e', borderRadius: 999, background: '#fff3cd', color: '#4e2449', fontSize: 14, fontWeight: 1000, whiteSpace: 'nowrap' },
   note: { margin: '8px 0 0', fontSize: 12, lineHeight: 1.4, fontWeight: 800 },
   balance: { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 4, marginBottom: 2, fontSize: 13, fontWeight: 900, color: '#5f2d58' },
+  balanceInline: { display: 'flex', alignItems: 'center', gap: 3, flexShrink: 0, fontSize: 13, fontWeight: 900, color: '#5f2d58', whiteSpace: 'nowrap' },
   balanceNum: { minWidth: 18, padding: '0 7px', borderRadius: 999, background: '#ffe1ea', border: '1.5px solid #b9506a', color: '#5a1d31', fontSize: 14, fontWeight: 1000, lineHeight: 1.4, textAlign: 'center' },
   shopCard: { display: 'flex', flexDirection: 'column', gap: 4 },
   priceChip: { display: 'inline-flex', alignItems: 'center', gap: 3, padding: '1px 6px', borderRadius: 999, background: '#fff', border: '1.5px solid #b9506a', color: '#5a1d31', fontSize: 12, fontWeight: 1000, lineHeight: 1.3, whiteSpace: 'nowrap' },

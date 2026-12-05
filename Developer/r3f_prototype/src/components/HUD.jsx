@@ -2781,11 +2781,16 @@ const styles = {
     display: 'flex', alignItems: 'center', gap: 8,
     width: 'calc(100% - 48px)', maxWidth: 320,
     boxSizing: 'border-box',
+    // 2026-12-05 폰 QA: 크리스마스 눈송이(흰색)가 지나가면 흰 HP 숫자가 묻혔다. 눈은 캔버스(HUD 아래)에 그려지므로
+    // HP 줄에 어두운 받침을 깔아 뒤에 무엇이 지나가도 글자 대비가 유지되게 한다.
+    padding: '3px 8px',
+    borderRadius: 999,
+    background: 'rgba(10, 8, 14, 0.62)',
     // 표시 전용. 'auto'면 이 줄에서 시작한 터치가 캔버스에 닿지 않아 조이스틱이 안 뜬다.
     pointerEvents: 'none',
   },
   hpLabel: { color: uiPalette.paperLight, fontSize: 13, fontWeight: uiType.weightHeavy, width: 22, textShadow: `0 1px 2px ${uiPalette.ink}` },
-  hpNum:   { color: uiPalette.paperLight, fontSize: 12, fontWeight: 800, width: 60, textAlign: 'right', textShadow: `0 1px 2px ${uiPalette.ink}` },
+  hpNum:   { color: uiPalette.paperLight, fontSize: 12, fontWeight: 800, width: 60, textAlign: 'right', textShadow: `0 1px 2px ${uiPalette.ink}, 0 0 3px ${uiPalette.ink}` },
   xpRow: {
     position: 'absolute', top: 0, left: 0,
     width: '100%', height: 9,
@@ -3172,7 +3177,8 @@ const styles = {
   questStartTitle: { color: '#fff3d6', fontSize: 18, lineHeight: 1.25 },
   questAcceptanceNotice: {
     color: '#cbd8ff',
-    fontFamily: "'Nanum Myeongjo', serif",
+    // 2026-12-05 폰 QA: 명조(세리프)가 얇게 떠 게임 글꼴과 달라 보였다 → 게임 기본 글꼴.
+    fontFamily: uiType.family,
     fontSize: 'clamp(13px, 3.6cqw, 15px)',
   },
   escapeOverlay: {

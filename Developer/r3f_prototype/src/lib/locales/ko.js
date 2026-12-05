@@ -784,7 +784,8 @@ export default {
   // ─── 로자리의 방 화면 ───
   'rosariRoom.title': "로자리의 방",
   'rosariRoom.subtitle': "방을 둘러보고, 옷장에서 옷을 골라 입어 보세요.",
-  'rosariRoom.back': "← 타이틀",
+  // 방은 로비에서 들어오고 로비로 돌아간다(2026-10-29 Terry) — 라벨도 로비(2026-12-05 폰 QA).
+  'rosariRoom.back': "← 로비",
   'rosariRoom.sceneAria': "로자리 방 3D 장면",
   'rosariRoom.loading': "로자리의 방을 불러오는 중…",
   'rosariRoom.followCamera': "캐릭터 따라보기",
@@ -795,10 +796,12 @@ export default {
   'rosariRoom.dir.down': "아래",
   'rosariRoom.dir.left': "왼쪽",
   'rosariRoom.dir.right': "오른쪽",
-  'rosariRoom.hintTitle': "방향키/WASD: 이동 · ESC: 옷장 닫기/타이틀",
+  'rosariRoom.hintTitle': "방향키/WASD: 이동 · ESC: 옷장 닫기/로비",
   'rosariRoom.hintNear': "옷장을 열어 보세요",
   'rosariRoom.hintFar': "옷장, 라디오, 침대, 인형, 화장대, 선반에 가 보세요",
-  'rosariRoom.hintKeys': "방향키/WASD · ESC: 닫기/타이틀",
+  'rosariRoom.hintKeys': "방향키/WASD · ESC: 닫기/로비",
+  // 터치 기기(폰·태블릿·앱): 키보드 안내 대신.
+  'rosariRoom.hintTouch': "화면을 끌거나 화살표로 이동",
   'rosariRoom.wardrobeOpen': "옷장 열기",
   'rosariRoom.wardrobeClose': "옷장 닫기",
   'rosariRoom.loadFailed': "방을 불러오지 못했어요. 다시 시도하거나 위의 타이틀 버튼으로 돌아가 주세요.",
@@ -908,6 +911,7 @@ export default {
   'outfit.wardrobe.angle.side': "옆",
   'outfit.wardrobe.angle.back': "뒤",
   'outfit.wardrobe.rotateHint': "드래그하거나 ←/→ 키로 돌려 보기",
+  'outfit.wardrobe.rotateHintTouch': "끌어서 돌려 보기",
   'outfit.table.open': "의상 능력표",
   'outfit.table.title': "의상 능력표",
   'outfit.table.closeAria': "능력표 닫기",

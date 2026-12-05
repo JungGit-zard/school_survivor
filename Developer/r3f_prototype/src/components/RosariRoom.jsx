@@ -29,10 +29,29 @@ import { DEFAULT_ROSARI_OUTFIT_ID, applyRosariOutfit, resolveRosariOutfit } from
 import { loadPlayerOutfit, savePlayerOutfit } from '../lib/titleSettings.js'
 import { getOwnedOutfitIds } from '../lib/outfitUnlocks.js'
 import { t as translate, useT } from '../lib/i18n.js'
-import RosariWardrobeBody, { OutfitFeatureTable, OutfitStatSidePanel, OutfitTableButton, WardrobeAngleControls } from './RosariWardrobePanel.jsx'
+import RosariWardrobeBody, { ButtonBalance, OutfitFeatureTable, OutfitStatSidePanel, OutfitTableButton, WardrobeAngleControls } from './RosariWardrobePanel.jsx'
 import { joystickDir } from '../lib/refs.js'
 import { emitUiSfx } from '../lib/uiSfx.js'
+import { isMobileJoystickEnvironment } from '../lib/mobileInput.js'
 import VirtualJoystick from './VirtualJoystick.jsx'
+
+// Touch phone/tablet: same detection as the gameplay joystick (ReadyGameApp), so the web page and the
+// Android app (same bundle, same UA rules) show the same hints. Touch players see no keyboard hints.
+export function useRosariTouchInput() {
+  const [touch, setTouch] = useState(() => isMobileJoystickEnvironment())
+  useEffect(() => {
+    const update = () => setTouch(isMobileJoystickEnvironment())
+    update()
+    const media = window.matchMedia?.('(pointer: coarse)')
+    media?.addEventListener?.('change', update)
+    window.addEventListener('resize', update)
+    return () => {
+      media?.removeEventListener?.('change', update)
+      window.removeEventListener('resize', update)
+    }
+  }, [])
+  return touch
+}
 
 const ROSARI_GLB_URL = '/assets/rosari-room/PLAYER_wholebody_refined_t_efe49b7c.glb'
 const rosariLoadErrors = new WeakSet()
@@ -71,6 +90,7 @@ export function readRosariRoomRecords() {
 
 export default function RosariRoom({ onBack }) {
   const t = useT()
+  const touchInput = useRosariTouchInput()
   const [wardrobeOpen, setWardrobeOpen] = useState(false)
   // Outfit feature table (의상 능력표), opened from inside the wardrobe.
   const [featureTableOpen, setFeatureTableOpen] = useState(false)
@@ -88,6 +108,8 @@ export default function RosariRoom({ onBack }) {
   // Card the wardrobe has selected but not worn yet (any card, owned or locked). The room model previews
   // an owned selection; closing the wardrobe drops it, so Rosari goes back to what she is wearing.
   const [wardrobePreviewId, setWardrobePreviewId] = useState(null)
+  // Bumped after a 단추 purchase so the header balance (portrait sheet) re-renders with the new count.
+  const [, setBalanceTick] = useState(0)
   const previewOutfitId = wardrobePreviewId && getOwnedOutfitIds().has(wardrobePreviewId) ? resolveRosariOutfit(wardrobePreviewId).id : currentOutfit.id
   // An owned outfit stays on even when the cloud save fails (Terry 2026-11-29: no snap-back);
   // savePlayerOutfit keeps it worn for this tab and the note only says it was not saved.
@@ -350,7 +372,8 @@ export default function RosariRoom({ onBack }) {
         <button type="button" data-ui-sfx="close" style={styles.backButton} onClick={onBack}>{t('rosariRoom.back')}</button>
         <div style={styles.titleBlock}>
           <h1 style={{ ...styles.title, ...(layout.compact ? { fontSize: 16 } : {}) }}>{t('rosariRoom.title')}</h1>
-          <p hidden={layout.compact} style={styles.subtitle}>{t('rosariRoom.subtitle')}</p>
+          {/* Portrait wardrobe: the subtitle line goes so the outfit sheet gets that height (2026-12-05 phone QA). */}
+          <p hidden={layout.compact || hudCollapsed} style={styles.subtitle}>{t('rosariRoom.subtitle')}</p>
         </div>
       </div>
       <section ref={stageRef} style={styles.stage} aria-label={t('rosariRoom.sceneAria')}>
@@ -456,6 +479,7 @@ export default function RosariRoom({ onBack }) {
           <WardrobeAngleControls
             active={viewAngle}
             onChoose={chooseViewAngle}
+            touch={touchInput}
             style={bottomSheet ? styles.angleBarTop : styles.angleBarSide}
           />
         )}
@@ -465,7 +489,7 @@ export default function RosariRoom({ onBack }) {
             aria-modal="false"
             aria-label={t('outfit.wardrobe.dialogAria')}
             data-wardrobe-sheet={layout.wardrobeSheet}
-            style={bottomSheet ? styles.wardrobeSheet : styles.wardrobePanel}
+            style={bottomSheet ? { ...styles.wardrobeSheet, ...(stageSize.height > 0 ? { maxHeight: Math.floor(getRosariWardrobeSheetHeight({ width: stageSize.width, height: stageSize.height - 6 })) } : null) } : styles.wardrobePanel}
             onKeyDown={(event) => {
               const step = rosariViewKeyStep(event)
               if (step) {
@@ -478,6 +502,8 @@ export default function RosariRoom({ onBack }) {
             <div style={styles.wardrobeHeader}>
               <h2 style={styles.wardrobeTitle}>{t('outfit.wardrobe.title')}</h2>
               <div style={styles.wardrobeHeaderActions}>
+                {/* Portrait sheet: the 단추 balance rides in the header row instead of taking its own line. */}
+                {bottomSheet && <ButtonBalance inline />}
                 <OutfitTableButton buttonRef={featureTableButtonRef} onOpen={() => setFeatureTableOpen(true)} />
                 <button autoFocus type="button" aria-label={t('outfit.wardrobe.closeAria')} style={styles.wardrobeCloseButton} onClick={() => setWardrobeOpen(false)}>×</button>
               </div>
@@ -489,6 +515,8 @@ export default function RosariRoom({ onBack }) {
                 saveFailed={outfitSaveFailed}
                 previewId={wardrobePreviewId}
                 onPreview={setWardrobePreviewId}
+                dense={bottomSheet}
+                onPurchased={() => setBalanceTick((n) => n + 1)}
               />
             </div>
           </section>
@@ -498,13 +526,14 @@ export default function RosariRoom({ onBack }) {
           and the stage (Rosari + the outfit sheet) gets that height back (2026-11-30 phone QA). */}
       <div data-room-hud={hudCollapsed ? 'collapsed' : 'full'} style={{ ...styles.bottomHud, gridTemplateColumns: layout.sideRail || hudCollapsed ? 'minmax(0, 1fr)' : styles.bottomHud.gridTemplateColumns, alignContent: layout.sideRail ? 'space-between' : 'end' }}>
         <div hidden={hudCollapsed} style={hudCollapsed ? styles.hidden : styles.controlPanel} aria-label={t('rosariRoom.moveControlsAria')}>
-          <PadButton direction="up" style={styles.padButton} handlers={makePadHandlers('up')}>▲</PadButton>
-          <PadButton direction="down" style={styles.padButton} handlers={makePadHandlers('down')}>▼</PadButton>
-          <PadButton direction="left" style={styles.padButton} handlers={makePadHandlers('left')}>◀</PadButton>
-          <PadButton direction="right" style={styles.padButton} handlers={makePadHandlers('right')}>▶</PadButton>
+          {/* Cross / D-pad: ▲ top, ◀ ▶ middle, ▼ bottom (2026-12-05 phone QA: was ▲▼ over ◀▶). */}
+          <PadButton direction="up" style={{ ...styles.padButton, gridArea: 'up' }} handlers={makePadHandlers('up')}>▲</PadButton>
+          <PadButton direction="left" style={{ ...styles.padButton, gridArea: 'left' }} handlers={makePadHandlers('left')}>◀</PadButton>
+          <PadButton direction="right" style={{ ...styles.padButton, gridArea: 'right' }} handlers={makePadHandlers('right')}>▶</PadButton>
+          <PadButton direction="down" style={{ ...styles.padButton, gridArea: 'down' }} handlers={makePadHandlers('down')}>▼</PadButton>
         </div>
         <div style={hudCollapsed ? styles.actionPanelRow : styles.actionPanel}>
-          <p hidden={hudCollapsed} style={hudCollapsed ? styles.hidden : styles.hint} title={t('rosariRoom.hintTitle')}>{t(nearRadio && !nearWardrobe ? 'roomRadio.hintNear' : nearWardrobe ? 'rosariRoom.hintNear' : nearbyProp ? `rosariRoom.react.hint.${nearbyProp}` : 'rosariRoom.hintFar')}{!layout.compact && <><br />{t('rosariRoom.hintKeys')}</>}</p>
+          <p hidden={hudCollapsed} style={hudCollapsed ? styles.hidden : styles.hint} title={t(touchInput ? 'rosariRoom.hintTouch' : 'rosariRoom.hintTitle')}>{t(nearRadio && !nearWardrobe ? 'roomRadio.hintNear' : nearWardrobe ? 'rosariRoom.hintNear' : nearbyProp ? `rosariRoom.react.hint.${nearbyProp}` : 'rosariRoom.hintFar')}{!layout.compact && <><br /><span data-room-hint-input={touchInput ? 'touch' : 'keys'}>{t(touchInput ? 'rosariRoom.hintTouch' : 'rosariRoom.hintKeys')}</span></>}</p>
           <button
             ref={wardrobeButtonRef}
             type="button"
@@ -619,13 +648,24 @@ export const ROSARI_VIEW_ANGLE_BAR_PX = 76
 // Portrait wardrobe sheet height cap (share of the stage). 40% left a ~115px list on a 384x700 phone
 // (2026-11-30 QA); the bottom HUD collapses while the sheet is open, so 52% keeps Rosari about as big as before.
 export const ROSARI_WARDROBE_SHEET_RATIO = 0.52
+// 2026-12-05 phone QA (A24, 390 wide): 0.52 still showed ~1.5 rows of outfits. The sheet now grows up to 58% of
+// the stage, but only while Rosari keeps at least ROSARI_WARDROBE_MIN_FREE_PX of free height above it; it never
+// drops below the old 52%. With dense cards, the 단추 balance in the header and the subtitle hidden that is ~2.4 rows.
+export const ROSARI_WARDROBE_SHEET_MAX_RATIO = 0.58
+export const ROSARI_WARDROBE_MIN_FREE_PX = 150
+export function getRosariWardrobeSheetHeight(size) {
+  const { height } = getRosariOutlineViewport(size)
+  const top = Math.min(ROSARI_VIEW_ANGLE_BAR_PX, height * 0.2)
+  const grown = Math.min(height * ROSARI_WARDROBE_SHEET_MAX_RATIO, height - top - 8 - ROSARI_WARDROBE_MIN_FREE_PX)
+  return Math.max(height * ROSARI_WARDROBE_SHEET_RATIO, grown)
+}
 export function getRosariWardrobeViewInsets(size, sheet) {
   const { width, height } = getRosariOutlineViewport(size)
   return {
     top: Math.min(ROSARI_VIEW_ANGLE_BAR_PX, height * 0.2),
     right: sheet === 'side' ? Math.min(292, width - 8) + 8 : 0,
     // 'mirror' (vanity mirror view) keeps only its caption strip at the bottom.
-    bottom: sheet === 'bottom' ? height * ROSARI_WARDROBE_SHEET_RATIO + 8 : sheet === 'mirror' ? Math.min(64, height * 0.2) : 0,
+    bottom: sheet === 'bottom' ? getRosariWardrobeSheetHeight(size) + 8 : sheet === 'mirror' ? Math.min(64, height * 0.2) : 0,
     left: 0,
   }
 }
@@ -1454,12 +1494,13 @@ const styles = {
   bottomHud: {
     zIndex: 3,
     display: 'grid',
-    gridTemplateColumns: '106px minmax(0, 1fr)',
+    gridTemplateColumns: '150px minmax(0, 1fr)',
     alignItems: 'end',
     gap: 6,
     minWidth: 0,
   },
-  controlPanel: { ...panel, width: 'fit-content', display: 'grid', gridTemplateColumns: 'repeat(2, 44px)', justifyItems: 'center', gap: 4, padding: 6, touchAction: 'none', userSelect: 'none', boxSizing: 'border-box' },
+  // 3x3 cross: 3 x 44px + 2 x 2px gap + 2 x 4px padding + 2 x 3px border = 150px wide (bottomHud column).
+  controlPanel: { ...panel, width: 'fit-content', display: 'grid', gridTemplateColumns: 'repeat(3, 44px)', gridTemplateRows: 'repeat(3, 44px)', gridTemplateAreas: '". up ." "left . right" ". down ."', justifyItems: 'center', gap: 2, padding: 4, touchAction: 'none', userSelect: 'none', boxSizing: 'border-box' },
   padButton: { width: 44, minWidth: 44, height: 44, minHeight: 44, border: '2px solid #894d82', borderRadius: 12, background: '#ffd4e4', color: '#67315c', fontWeight: 1000, cursor: 'pointer', touchAction: 'none', userSelect: 'none' },
   actionPanel: { ...panel, justifySelf: 'stretch', padding: 4, minWidth: 0, boxSizing: 'border-box', overflowWrap: 'anywhere' },
   hint: { margin: '0 0 4px', fontSize: 14, fontWeight: 900, lineHeight: 1.3 },
@@ -1482,6 +1523,8 @@ const styles = {
   wardrobeButtonDisabled: { width: '100%', minHeight: 44, border: '3px solid #b991ab', borderRadius: 14, background: '#eadfe7', color: '#8b7286', fontWeight: 900, cursor: 'not-allowed', touchAction: 'manipulation', userSelect: 'none' },
   wardrobePanel: { ...panel, position: 'absolute', zIndex: 4, top: 4, right: 4, width: 'min(292px, calc(100% - 8px))', maxHeight: 'calc(100% - 8px)', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', overflow: 'hidden', padding: 6, touchAction: 'pan-y' },
   // Portrait: the list is a bottom sheet capped at ROSARI_WARDROBE_SHEET_RATIO of the stage so Rosari stays visible above it.
+  // Once the stage is measured the room overrides maxHeight with getRosariWardrobeSheetHeight (52-58%, px).
+  // (stage border 3px top + bottom: the canvas, which the camera insets use, is 6px shorter than the stage box.)
   wardrobeSheet: { ...panel, position: 'absolute', zIndex: 4, left: 4, right: 4, bottom: 4, maxHeight: `${ROSARI_WARDROBE_SHEET_RATIO * 100}%`, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', overflow: 'hidden', padding: 6, touchAction: 'pan-y' },
   rotateSurface: { position: 'absolute', inset: 0, zIndex: 1, cursor: 'grab', touchAction: 'none', userSelect: 'none' },
   angleBarTop: { position: 'absolute', zIndex: 3, top: 6, left: 6, right: 6 },

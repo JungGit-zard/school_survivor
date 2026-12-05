@@ -726,20 +726,21 @@ const styles = {
     gap: 10,
   },
   // 우상단 진입점. 상태바의 compact 버튼 언어(rankingButton)를 따르고, 색만 로자리 아이덴티티
-  // (분홍→크림, 잉크빛 자주 글자)를 쓴다. 44px 터치 타깃을 지키려고 2줄 줄바꿈을 허용한다.
+  // (분홍→크림, 잉크빛 자주 글자)를 쓴다. 44px 터치 타깃. 2026-12-05 폰 QA: 고정 폭 58px에서 「로자리의 방」이
+  // 두 줄로 꺾였다 → 글자 폭만큼 넓히고 한 줄 고정. 좁아지는 쪽은 닉네임(말줄임)이 흡수한다.
   rosariRoomButton: {
     ...schoolButton('paper'),
     flex: '0 0 auto',
-    width: 58,
+    width: 'auto',
     minWidth: 58,
     minHeight: 44,
-    padding: '0 4px',
+    padding: '0 8px',
     background: 'linear-gradient(180deg, #ffd4e6 0%, #fff0c9 100%)',
     color: '#5f2d58',
-    fontSize: 11,
+    fontSize: 12,
     lineHeight: 1.1,
     letterSpacing: 0,
-    whiteSpace: 'normal',
+    whiteSpace: 'nowrap',
     wordBreak: 'keep-all',
   },
   profileBlock: {

@@ -15,6 +15,8 @@ import {
 
 const SUCCESS_FEEDBACK_MS = 1600
 const PROXIMITY_POLL_MS = 100
+// 닫힌 팝업이 다시 뜰 수 있게 되려면 상호작용 반경(2.25u)보다 이만큼 더 멀어져야 한다.
+export const STAGE_VENDING_REARM_MARGIN_UNITS = 1.5
 
 // 프롬프트 전용 ko/en/ja 문구. 공용 locale 파일과 분리해 HUD 한 곳에서 관리한다.
 const COPY = Object.freeze({
@@ -135,6 +137,9 @@ export default function StageVendingPrompt() {
   const signedIn = useAuthStore((state) => !!state.user?.uid)
   const placement = useMemo(() => getStageVendingPlacement(currentStageId), [currentStageId])
   const [inRange, setInRange] = useState(() => isWithinStageVendingRange(playerPos, placement))
+  // 닫은 뒤 다시 띄울 자격은 "확실히 떠났을 때"만 되살린다(반경 + 여유). 반경 경계에서 좀비에 밀리거나
+  // 조이스틱이 흔들려 100ms라도 범위를 벗어나면 곧바로 다시 일시정지 팝업이 뜨던 문제(2026-12-05 폰 QA, S2 한 판 4회).
+  const [rearmed, setRearmed] = useState(true)
   const [feedback, setFeedback] = useState(null)
 
   // 닫은 팝업은 자판기 범위를 벗어났다가 다시 들어올 때까지 다시 열지 않는다.
@@ -142,10 +147,14 @@ export default function StageVendingPrompt() {
   const isOpen = phase === 'paused' && pauseSource === 'vending'
   const wasOpenRef = useRef(false)
 
-  useEffect(() => { if (!inRange) setDismissed(false) }, [inRange])
+  useEffect(() => { if (rearmed) setDismissed(false) }, [rearmed])
 
   useEffect(() => {
-    const update = () => setInRange(isWithinStageVendingRange(playerPos, placement))
+    const update = () => {
+      setInRange(isWithinStageVendingRange(playerPos, placement))
+      const rearmRadius = (placement?.interactionRadiusUnits ?? 0) + STAGE_VENDING_REARM_MARGIN_UNITS
+      setRearmed(!isWithinStageVendingRange(playerPos, placement, rearmRadius))
+    }
     update()
     if (phase !== 'playing' || !placement) return undefined
     const timer = window.setInterval(update, PROXIMITY_POLL_MS)

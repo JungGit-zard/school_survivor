@@ -2,7 +2,7 @@
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
-import StageVendingPrompt from './StageVendingPrompt.jsx'
+import StageVendingPrompt, { STAGE_VENDING_REARM_MARGIN_UNITS } from './StageVendingPrompt.jsx'
 import { useGameStore } from '../store/useGameStore.js'
 import { playerPos } from '../lib/refs.js'
 import { getStageVendingPlacement } from '../lib/stageVending.js'
@@ -104,6 +104,25 @@ describe('real prompt + real store', () => {
     act(() => vi.advanceTimersByTime(500))
     expect(button()).toBeNull()
     act(() => { playerPos.set(999, 0, 999); vi.advanceTimersByTime(100) })
+    act(() => { move(); vi.advanceTimersByTime(100) })
+    expect(button()).not.toBeNull()
+    expect(live().pauseSource).toBe('vending')
+  })
+  it('a closed popup does not reopen from edge wobble — only after clearly walking away (2026-12-05 S2 x4)', () => {
+    mount()
+    act(() => backdrop().dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    expect(button()).toBeNull()
+    const { x, z } = getStageVendingPlacement('stage1').position
+    const radius = getStageVendingPlacement('stage1').interactionRadiusUnits
+    // Just outside the interaction radius (pushed by zombies / joystick wobble) and back: stays closed.
+    for (let i = 0; i < 3; i += 1) {
+      act(() => { playerPos.set(x + radius + 0.3, 0, z); vi.advanceTimersByTime(100) })
+      act(() => { move(); vi.advanceTimersByTime(100) })
+      expect(button()).toBeNull()
+      expect(live().phase).toBe('playing')
+    }
+    // Past radius + margin re-arms it; walking back in opens it again.
+    act(() => { playerPos.set(x + radius + STAGE_VENDING_REARM_MARGIN_UNITS + 0.2, 0, z); vi.advanceTimersByTime(100) })
     act(() => { move(); vi.advanceTimersByTime(100) })
     expect(button()).not.toBeNull()
     expect(live().pauseSource).toBe('vending')

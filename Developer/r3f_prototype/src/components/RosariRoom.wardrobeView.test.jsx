@@ -23,6 +23,8 @@ import RosariRoom, {
   getRosariWardrobeViewInsets,
   getRosariWardrobeViewLayout,
   ROSARI_WARDROBE_SHEET_RATIO,
+  ROSARI_WARDROBE_SHEET_MAX_RATIO,
+  getRosariWardrobeSheetHeight,
   updateRosariViewFacing,
 } from './RosariRoom.jsx'
 import { _resetGuestOutfitUnlocksForTests, grantOutfitUnlocksFromRecords } from '../lib/outfitUnlocks.js'
@@ -252,7 +254,10 @@ describe('portrait wardrobe on a phone', () => {
     [{ width: 344, height: 473 }],
     [{ width: 374, height: 677 }],
   ])('the %o sheet fits a full card row above the action bar and Rosari stays framed', (size) => {
-    const sheet = size.height * ROSARI_WARDROBE_SHEET_RATIO
+    const sheet = getRosariWardrobeSheetHeight(size)
+    // 2026-12-05: the sheet may grow past 52% (up to 58%) but never below it, and Rosari keeps her free height.
+    expect(sheet).toBeGreaterThanOrEqual(size.height * ROSARI_WARDROBE_SHEET_RATIO)
+    expect(sheet).toBeLessThanOrEqual(size.height * ROSARI_WARDROBE_SHEET_MAX_RATIO + 0.001)
     // panel padding 6*2 + border 3*2, header 44 + 6, balance ~22, grid margin 4, card 92, action bar ~54.
     expect(sheet - 18 - 50 - 22 - 4 - 92 - 54).toBeGreaterThanOrEqual(0)
     const insets = getRosariWardrobeViewInsets(size, 'bottom')

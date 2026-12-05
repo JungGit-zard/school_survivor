@@ -208,7 +208,8 @@ describe('quest inventory HUD', () => {
       expect(fontSizeProp(notice)).toBe('clamp(13px, 3.6cqw, 15px)')
       expect(fontSizeProp(action)).toBe('clamp(22px, 6.4cqw, 24px)')
       expect(notice?.style.lineHeight).toBe('1.25')
-      expect(notice?.style.fontFamily).toContain('Nanum Myeongjo')
+      // 2026-12-05: the "…퀘스트를 받았어요!" line uses the game font, not the thin serif.
+      expect(notice?.style.fontFamily).not.toContain('Nanum Myeongjo')
       expect(action?.style.fontFamily).not.toContain('Nanum Myeongjo')
       expect(action?.style.fontWeight).toBe('800')
       expect(action?.style.lineHeight).toBe('1.35')
