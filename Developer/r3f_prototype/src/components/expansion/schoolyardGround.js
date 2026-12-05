@@ -1,21 +1,23 @@
 import * as THREE from 'three'
 import { getToonGradient } from '../../lib/toon.js'
-import trackUrl from '../../assets/textures/schoolyard/track.jpg?url'
-import grassUrl from '../../assets/textures/schoolyard/grass.jpg?url'
-import sandUrl from '../../assets/textures/schoolyard/sand.jpg?url'
-import pavingUrl from '../../assets/textures/schoolyard/paving.jpg?url'
-import kerbUrl from '../../assets/textures/schoolyard/kerb.jpg?url'
+import trackUrl from '../../assets/textures/schoolyard/track.webp?url'
+import grassUrl from '../../assets/textures/schoolyard/grass.webp?url'
+import sandUrl from '../../assets/textures/schoolyard/sand.webp?url'
+import pavingUrl from '../../assets/textures/schoolyard/paving.webp?url'
+import kerbUrl from '../../assets/textures/schoolyard/kerb.webp?url'
 
-// Stage 6 「운동장」 textured ground (2026-11-17 v3; field floor 2026-11-21): CC0 ambientCG maps
-// (src/assets/textures/schoolyard/PROVENANCE.json). The whole field floor — striped pitch, the surround
-// inside the arena and the outfield beyond it — is the Grass004 photo in its real colour (Terry picked it:
-// 「이걸로 깔아라」); the 4-lane athletics track with its concrete kerb, the sand long-jump pit and worn
-// goalmouths and the paved gate walk keep their detail maps. Everything is flat (no colliders) and derived
+// Stage 6 「운동장」 textured ground (2026-11-17 v3; field floor 2026-11-21; painted maps 2026-12-05): CC0 ambientCG
+// maps (src/assets/textures/schoolyard/PROVENANCE.json). The whole field floor — striped pitch, the surround
+// inside the arena and the outfield beyond it — is Grass004 (Terry picked it: 「이걸로 깔아라」); the 4-lane
+// athletics track with its concrete kerb, the sand long-jump pit and worn goalmouths and the paved gate walk keep
+// their detail maps. Since 2026-12-05 every map is PAINTED (scripts/build_schoolyard_ground_textures.mjs: blurred,
+// hard-posterised, median-rounded, low amplitude), not the photo: the photo-real grass blades and pavers made
+// Stage 6/7 look like another game next to the painted Stage 1-5 floors (Terry 12-04 「갑자기 너무 달라」). Everything is flat (no colliders) and derived
 // from the arena size + goal data, so it follows whatever stage 6 bounds the stage data defines.
 // One draw call per mesh, same meshes as before.
 //
 // Detail maps are plain multipliers (mean 0.80, no colour space); the toon material colour sets each such
-// surface's average tone. grass.jpg is an sRGB colour map: its material colour is only a light tint.
+// surface's average tone. grass.webp is an sRGB colour map: its material colour is only a light tint.
 // Colours were checked in the browser against real telegraphs: yellow cue ≥ 20 ΔE and red ≥ 33.5 ΔE on
 // every surface a telegraph can hit.
 export const SCHOOLYARD_GROUND_COLORS = Object.freeze({
@@ -38,8 +40,9 @@ const URLS = { grass: grassUrl, track: trackUrl, kerb: kerbUrl, sand: sandUrl, p
 const COLOUR_MAPS = new Set(['grass'])
 // Grass repeat breaker: the same map sampled again, rotated and ~5× / ~14× larger, modulates brightness
 // (±20 % at most) around the map's mean linear luminance (PROVENANCE.json meanLinearLuminance). Two extra
-// texture reads in the ground shader, no extra draw call, no extra texture.
-const GRASS_MACRO = Object.freeze({ scale: 0.19, scale2: 0.071, mean: 0.1054, gain: 1.6 })
+// texture reads in the ground shader, no extra draw call, no extra texture. Gain 1.6 → 0.7 with the painted
+// map (2026-12-05): its flat patches magnified ×5/×14 turned into soft photo-like clouds at the old gain.
+const GRASS_MACRO = Object.freeze({ scale: 0.19, scale2: 0.071, mean: 0.1022, gain: 0.7 })
 
 // Heights (top faces) — all below the telegraph decals (y 0.035+).
 const Y = Object.freeze({ outfield: -0.03, paving: -0.022, dirt: -0.012, track: -0.004, kerb: -0.0035, turf: -0.004, sand: -0.0025, marks: 0.0015, digits: 0.002 })

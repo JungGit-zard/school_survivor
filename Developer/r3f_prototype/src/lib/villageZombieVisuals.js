@@ -34,10 +34,11 @@ export const VILLAGE_MINI_VISUALS = Object.freeze({
     { body: 'male-b', skin: 'zGreen', eye: 'eyeAmber', recolor: { r2c15: 'capYellow' },
       codeProps: [{ prop: 'v7FlyerStack', part: 'armR', anchor: 'hand' }] },
   ] },
-  // E112 붕어빵 리어카(치프): 몸 앞 나무 리어카 + 빨간 지붕 + 붕어빵(노랑). 밀어 낸 리어카는 RollingBallLayer가 그린다(hook ballHeld = 든 동안만).
+  // E112 붕어빵 리어카(치프): 리어카(나무 몸통·바퀴 2·줄무늬 차양·붕어빵 판)는 든 동안·밀어 낸 뒤·바닥에 놓인 뒤 모두
+  // RollingBallLayer가 한 모양으로 그린다(2026-12-05 threemini — drawnBy: 몸 레이어는 메시를 만들지 않는다, 드로콜 0).
   'v7-bungeoppang-cart': { id: 'E112', stage: 7, chief: true, style: 'roll', scale: 1.55, pick: 'single', variants: [
     { body: 'male-g', skin: 'zGreen', eye: 'eyeRed', recolor: { r3c5: 'chefWhite', r2c1: 'white' },
-      loose: [{ prop: 'v7Cart', anchor: 'root', offset: [0, 0, 0.32], hook: 'ballHeld' }] },
+      loose: [{ prop: 'v7Cart', anchor: 'root', offset: [0, 0, 0.32], hook: 'ballHeld', drawnBy: 'rollingBall' }] },
   ] },
 })
 

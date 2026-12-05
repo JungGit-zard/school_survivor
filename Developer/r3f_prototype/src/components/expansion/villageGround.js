@@ -4,13 +4,14 @@ import { createSignQuadBuilder } from './villageSigns.js'
 
 // Stage 7 「학교 앞 마을」 textured ground (2026-11-29, phase A). Every surface is a flat mesh with a real CC0
 // detail map from src/assets/textures/schoolyard/ (ambientCG, PROVENANCE.json there) tinted per surface — no
-// flat single-colour floor anywhere:
-//   paving.jpg (PavingStones128) → interlocking pavers: alley, school-wall sidewalk, village, per-shop colour patches
-//   track.jpg  (Rubber003)       → granular surfaces: red anti-slip school-zone road A, grey asphalt road B,
+// flat single-colour floor anywhere. Since 2026-12-05 the maps are painted (blurred, posterised, low contrast —
+// scripts/build_schoolyard_ground_textures.mjs) so the village floor matches the painted Stage 1-5 floors:
+//   paving.webp(PavingStones128) → interlocking pavers: alley, school-wall sidewalk, village, per-shop colour patches
+//   track.webp (Rubber003)       → granular surfaces: red anti-slip school-zone road A, grey asphalt road B,
 //                                   asphalt repair patches, light-green playground urethane
-//   kerb.jpg   (Concrete034)     → kerbs, road paint (white/yellow lines, crosswalks, zigzags)
-//   sand.jpg   (Ground054)       → playground sand patch
-//   grass.jpg  (Grass004, colour)→ school field behind the wall, verge below the village
+//   kerb.webp  (Concrete034)     → kerbs, road paint (white/yellow lines, crosswalks, zigzags)
+//   sand.webp  (Ground054)       → playground sand patch
+//   grass.webp (Grass004, colour)→ school field behind the wall, verge below the village
 // Zones come from the stage data (EXPANSION_STAGES.stage7.layout.zonesUnits); the ground runs far past the arena
 // edges so no void ever shows. Everything is below the telegraph decals (y 0.035+) and the bus warning (y 0.03).
 //

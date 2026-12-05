@@ -1,7 +1,7 @@
 {
-  "asset": "Stage 6 schoolyard ground maps (Grass004 colour field floor; track, sand, paved walk, kerb detail maps)",
+  "asset": "Stage 6 schoolyard / Stage 7 village ground maps, painted (Grass004 colour field floor; track, sand, paving, kerb detail maps)",
   "created": "2026-11-17",
-  "updated": "2026-11-21",
+  "updated": "2026-12-05",
   "source": {
     "site": "ambientCG (https://ambientcg.com)",
     "author": "Lennart Demes / ambientCG",
@@ -18,54 +18,77 @@
       "source": "ambientCG Rubber003",
       "member": "Rubber003_1K-JPG_Color.jpg",
       "memberSha256": "6db4e5be5705655cfa0d0c0c0548a490a8552e10655db3ceda4a702324f2b35c",
-      "bytes": 18300,
-      "sha256": "7df4662a311391a0895f43c46766ed9b49eea48c30923e2bde61d34e2e3a37b6",
-      "amplitude": 0.13,
-      "levels": 7
+      "bytes": 3548,
+      "sha256": "68c7531405a4226c96590ea526a13e6300269650048717848660d777cd837ee7",
+      "amplitude": 0.04,
+      "levels": 4,
+      "blurSigma": 3.2,
+      "median": 5
     },
     "sand": {
       "source": "ambientCG Ground054",
       "member": "Ground054_1K-JPG_Color.jpg",
       "memberSha256": "77c0b5ac13eead1420887c608b2c28209a1ae5ba70761bf29953aa23cf3dc31b",
-      "bytes": 11554,
-      "sha256": "846ac00b64c5c25cb145686b771a929f3fa2d505bc3b488f4f4c1ef29b158ae4",
-      "amplitude": 0.12,
-      "levels": 6
+      "bytes": 3514,
+      "sha256": "830a4ba2499448821880e994b48fe4409c6528414c62a9690c9b02b0a03af52b",
+      "amplitude": 0.045,
+      "levels": 4,
+      "blurSigma": 3,
+      "median": 5
     },
     "paving": {
       "source": "ambientCG PavingStones128",
       "member": "PavingStones128_1K-JPG_Color.jpg",
       "memberSha256": "eef877d5807627e97b0f1813b14ff4d1855836c9af4976df65e8503f2022d0a3",
-      "bytes": 8083,
-      "sha256": "c8e21b8bda44958f15b205937eaa0a5a0791553acfd72acca85edc419ac50b04",
-      "amplitude": 0.15,
-      "levels": 7
+      "bytes": 3464,
+      "sha256": "050a1c59a36500ab4af6df6925320835765efdeca5679237952c105db516930f",
+      "amplitude": 0.04,
+      "levels": 4,
+      "blurSigma": 1.6,
+      "median": 3,
+      "seams": {
+        "map": "AmbientOcclusion",
+        "wide": 8,
+        "share": 0.1,
+        "run": 41,
+        "keep": 0.75,
+        "grow": 1.5,
+        "depth": 0.24,
+        "member": "PavingStones128_1K-JPG_AmbientOcclusion.jpg",
+        "memberSha256": "b2715c26986c68cec6236067c55b4d43e5541f803a06370f251ca965296296b9"
+      }
     },
     "kerb": {
       "source": "ambientCG Concrete034",
       "member": "Concrete034_1K-JPG_Color.jpg",
       "memberSha256": "8ceb9186d990b31fce785e06fdc6974c160f1d27c43f6160266f164deba713aa",
-      "bytes": 8092,
-      "sha256": "c2a4a4ac623f31bccb9a986d0ee22b0829ac8cdcb7556b3e51011da58bc6d400",
-      "amplitude": 0.09,
-      "levels": 6
+      "bytes": 1972,
+      "sha256": "fb923c379baa192fa9b4d5add84e32a3a352df85942f92776c9f5159e8fd049f",
+      "amplitude": 0.03,
+      "levels": 4,
+      "blurSigma": 3,
+      "median": 5
     },
     "grass": {
       "source": "ambientCG Grass004",
       "member": "Grass004_1K-JPG_Color.jpg",
       "memberSha256": "9e1c60da44b34a9738b1256ba827541f097dc583521b1d281e61b5f4b4217bc5",
-      "bytes": 69016,
-      "sha256": "3854af8fcaf191db4303e319b84f7b0dfa8877a426af4309206bf386fc8f0a3c",
+      "bytes": 1292,
+      "sha256": "73fadb4409a30476be5406722c8ea388b204498e91bb02d4b52e8a3d0db0a789",
       "kind": "colour",
-      "size": 512,
-      "quality": 80,
-      "meanLinearLuminance": 0.1054
+      "size": 256,
+      "quality": 82,
+      "amplitude": 0.11,
+      "levels": 4,
+      "blurSigma": 9,
+      "grain": 0.12,
+      "meanLinearLuminance": 0.1022
     }
   },
   "modifications": [
-    "Detail maps (track, sand, paving, kerb): only the 1K Color map of each material is used; it is converted to luminance, blurred, softly posterised, normalised to mean 0.80 with the listed amplitude and downsized to 256x256 grayscale JPEG. At runtime the map multiplies a toon material colour chosen per surface (schoolyardGround.js), so these files carry no colour of their own.",
-    "grass.jpg (2026-11-21): the Grass004 1K Color map itself, real colour, Lanczos-downsized to 512x512 sRGB JPEG (quality 80). It covers the whole field floor (pitch, dirt surround, outfield) under a light tint, with a cheap in-shader macro variation from the same map to hide the repeat.",
-    "2026-11-21: the former grayscale detail maps turf.jpg (Grass001), outfield.jpg (Grass004) and dirt.jpg (Ground048) were removed; nothing references them any more."
+    "Detail maps (track, sand, paving, kerb), painted 2026-12-05: only the 1K Color map of each material is used; it is converted to luminance, blurred (blurSigma, removes the photo grain), hard-posterised to a few flat levels, median-filtered into rounded painted blobs, lightly anti-aliased, normalised to mean 0.80 with the small listed amplitude and written as a 256x256 WebP. paving also gets thin painted joint lines from its own AmbientOcclusion map (seams: darkest share of texels, depth darker). At runtime the map multiplies a toon material colour chosen per surface (schoolyardGround.js / villageGround.js), so these files carry no colour of their own.",
+    "grass.webp, painted 2026-12-05: the Grass004 photo reduced to its own mean colour plus flat, softly edged lighter/darker patches (posterised large-scale luminance, median-filtered; lighter patches lean warm, darker cool) and a faint trace (grain share) of the blade grain, 256x256 sRGB WebP. It covers the whole Stage 6 field floor and the Stage 7 grass under a light tint, with the cheap in-shader macro variation from the same map.",
+    "2026-12-05: the photographic JPEG maps (grass.jpg, track.jpg, sand.jpg, paving.jpg, kerb.jpg) were replaced by the painted WebP maps; 2026-11-21: the former turf.jpg, outfield.jpg and dirt.jpg were removed."
   ],
   "script": "scripts/build_schoolyard_ground_textures.mjs (--src F:/ezs-work/assets_cc0/textures)"
 }

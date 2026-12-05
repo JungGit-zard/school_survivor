@@ -22,6 +22,7 @@ import {
 } from './novelZombie2Behavior.js'
 import { MINI_MODEL_HEIGHT, MINI_ZOMBIE_VISUALS } from './miniZombieRoster.js'
 import { MINI_RIDER_LIFT } from './miniZombiePose.js'
+import { E112_CART } from './villageZombieContent.js'
 
 // ── E104 공 ──────────────────────────────────────────────────────────────────
 const CAPTAIN_BALL_SPEC = MINI_ZOMBIE_VISUALS['n2-ball-roll-captain'].variants[0].loose.find((item) => item.prop === 'giantBall')
@@ -32,34 +33,50 @@ export const E104_BALL_VISUAL = Object.freeze({
   aimShake: 0.05,                           // 겨눔(예고) 동안 좌우 떨림(u)
   aimShakeHz: 9,
   heldFollowRate: 18,                       // 든 공이 대장 자리로 따라붙는 속도(1/s) — 주운 순간 순간이동 대신 짧게 미끄러진다
-  outlineWidth: 0.03,                       // 외곽선(월드 u)
+  outlineWidth: 0.06,                       // 외곽선(월드 u). 2026-12-05 그래픽 전수 검토: 0.03은 거의 안 보여 2배
   capacity: 8,                              // 대장 공 4 + 바닥의 물리 공 4(LOOSE_BALL.maxBalls)
 })
 
+// ── E112 붕어빵 리어카(Stage 7 치프, 2026-12-05 threemini) ─────────────────────
+// 공 경로(behavior E104 복제)는 그대로, 모양만 공 대신 리어카 메시(RollingBallLayer의 두 번째 InstancedMesh — 공 메시를 쓰지 않는다).
+// 리어카는 공처럼 통째로 구르지 않는다: 서서 진행 방향을 보고 바퀴만 돈다(바퀴 회전각 = 이동거리 / 바퀴 반지름).
+// 든 리어카(0 듦 · 1 겨눔)도 이 레이어가 그린다(표 villageZombieVisuals loose v7Cart drawnBy: 'rollingBall').
+export const E112_CART_VISUAL = Object.freeze({
+  type: E112_CODE,
+  radius: E112_CART.ballRadius,  // 판정 반지름 0.8u 그대로 — 리어카 메시 발자국(길이 1.6u)이 이 원에 맞춰져 있다
+  heldAhead: E112_CART.ballRadius, // 든 리어카 중심: 대장 앞 0.8u = behavior가 밀어 내는 시작점(snapshot ballStartAlong) — 밀어 내는 순간 튀지 않는다
+  wheelRadius: 0.3,              // 바퀴 반지름(u) — 바퀴 회전각 = 이동거리 / 이 값
+  axleY: 0.3,                    // 바퀴 축 높이(u, 리어카 바닥 기준)
+  turnRate: 14,                  // 진행 방향으로 몸을 돌리는 속도(1/s)
+  rattle: 0.025,                 // 굴러갈 때 좌우 기우뚱(rad)
+  bounce: 0.018,                 // 굴러갈 때 위아래 덜컹(u)
+  outlineWidth: 0.035,           // 외곽선(월드 u)
+  capacity: 4,                   // 리어카 치프 1(판당 1번) + 여유 + 바닥 리어카
+})
+
 /**
- * 대장 index의 공 그리기 값. 공이 없거나(대장 아님·세대 다름) 값이 이상하면 false.
- * out: { phase, x, z, held } — x·z = 공 중심(바닥 위 높이는 radius). held = 손에 든 상태(0·1).
- * 구름(2)·바닥(3)은 behavior 공 중심 그대로 — 그려진 공 = 피해 원.
+ * 대장 index의 공(또는 E112 리어카) 그리기 값. 공이 없거나(대장 아님·세대 다름) 값이 이상하면 false.
+ * out: { phase, x, z, held, cart, radius } — x·z = 공 중심(바닥 위 높이는 radius). held = 손에 든 상태(0·1). cart = E112 리어카.
+ * 구름(2)·바닥(3)은 behavior 공 중심 그대로 — 그려진 공(리어카) = 피해 원.
  */
 export function rollingBallInto(out, pool, index, runtime, clockSec = 0) {
   const novel2 = runtime?.novel2
-  // Stage 7 E112 붕어빵 리어카(임시, 2026-11-29): 밀려 나간 리어카(구름·멈춤)만 이 공 모양으로 그린다 — 든 리어카는 몸 레이어 소품
-  // (lib/villageZombieVisuals.js, hook ballHeld). 리어카 전용 메시는 threemini 차례.
   const cart = pool.type[index] === E112_CODE
   if (!novel2 || pool.active[index] !== 1 || (pool.type[index] !== E104_CODE && !cart)) return false
   const state = novel2.ballStateInto(pool, index, out)
   if (!state) return false
-  if (cart && out.phase < 2) return false
+  out.cart = cart
   const V = E104_BALL_VISUAL
   if (out.phase >= 2) {
     out.held = false
   } else {
+    const ahead = cart ? E112_CART_VISUAL.heldAhead : V.heldAhead
     const yaw = pool.yaw[index]
     const fx = Math.sin(yaw); const fz = Math.cos(yaw)
     let side = 0
     if (out.phase === 1) side = Math.sin(clockSec * Math.PI * 2 * V.aimShakeHz) * V.aimShake
-    out.x = pool.posX[index] + fx * V.heldAhead + fz * side
-    out.z = pool.posZ[index] + fz * V.heldAhead - fx * side
+    out.x = pool.posX[index] + fx * ahead + fz * side
+    out.z = pool.posZ[index] + fz * ahead - fx * side
     out.held = true
   }
   return Number.isFinite(out.x + out.z)

@@ -21,14 +21,14 @@ const CASES = [
 ]
 
 describe('stage6 textured ground', () => {
-  it('ships small CC0 maps with provenance (Grass004 colour field floor ≤ 150 KB)', () => {
+  it('ships small painted CC0 WebP maps with provenance (no photo JPEGs left)', () => {
     const dir = resolve(process.cwd(), 'src/assets/textures/schoolyard')
     const files = readdirSync(dir)
-    for (const f of ['grass.jpg', 'track.jpg', 'sand.jpg', 'paving.jpg', 'kerb.jpg', 'PROVENANCE.json', 'License.txt']) expect(files, f).toContain(f)
-    for (const gone of ['turf.jpg', 'outfield.jpg', 'dirt.jpg']) expect(files, gone).not.toContain(gone)
-    expect(statSync(resolve(dir, 'grass.jpg')).size).toBeLessThanOrEqual(150 * 1024)
-    const bytes = files.filter((f) => f.endsWith('.jpg')).reduce((t, f) => t + statSync(resolve(dir, f)).size, 0)
-    expect(bytes).toBeLessThanOrEqual(120 * 1024)
+    for (const f of ['grass.webp', 'track.webp', 'sand.webp', 'paving.webp', 'kerb.webp', 'PROVENANCE.json', 'License.txt']) expect(files, f).toContain(f)
+    // 2026-12-05: the photographic JPEG maps were replaced by painted WebP maps (Terry 12-04 「갑자기 너무 달라」).
+    for (const gone of ['turf.jpg', 'outfield.jpg', 'dirt.jpg', 'grass.jpg', 'track.jpg', 'sand.jpg', 'paving.jpg', 'kerb.jpg']) expect(files, gone).not.toContain(gone)
+    const bytes = files.filter((f) => f.endsWith('.webp')).reduce((t, f) => t + statSync(resolve(dir, f)).size, 0)
+    expect(bytes).toBeLessThanOrEqual(40 * 1024)
   })
 
   for (const [label, opts] of CASES) it(`${label}: flat, textured everywhere, track under the relay lane, pitch on the goals`, () => {
