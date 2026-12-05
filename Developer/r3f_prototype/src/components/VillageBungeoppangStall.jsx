@@ -32,8 +32,9 @@ import BreakableStallColliders from './BreakableStallColliders.jsx'
 import { poseVendorRig } from './breakableStallVendorPose.js'
 
 export { BUNGEOPPANG_VENDOR_DAMAGE_SOURCE } from './breakableStallRuntime.js'
-const DEBRIS_COUNT = 26
-const SHOT_COUNT = 16
+// 스6 붕어빵 리어카(ClassicCartStall.jsx)가 아래 export 함수(예고 원·붕어빵 탄·아저씨 연출·정리)와 이 개수를 같이 쓴다 — 스7 동작은 그대로.
+export const DEBRIS_COUNT = 26
+export const SHOT_COUNT = 16
 const SHOT_FLIGHT_SEC = 0.22
 const SHOT_GAP_SEC = 0.075
 
@@ -44,7 +45,7 @@ export function hasBungeoppangStall(stageId) { return getBungeoppangStallData(st
 
 const smooth = (a, b, k) => a + (b - a) * k
 
-function buildTelegraph(radius) {
+export function buildTelegraph(radius) {
   const material = new THREE.MeshBasicMaterial({ color: TELEGRAPH_PALETTE.danger, vertexColors: true, transparent: true, opacity: telegraphOpacity(0.4), depthWrite: false, toneMapped: false })
   const group = new THREE.Group(); group.name = 'vendor-barrage-telegraph'; group.visible = false
   const fill = new THREE.Mesh(addOpaqueVertexAlpha(new THREE.CircleGeometry(radius, 40).rotateX(-Math.PI / 2)), material); fill.renderOrder = 2
@@ -155,7 +156,7 @@ export default function VillageBungeoppangStall({ stageId, gameKey }) {
   )
 }
 
-function cancelAttack(built, st) {
+export function cancelAttack(built, st) {
   cancelStallSetAttacks(st.rt.set, getRuntimeElapsedMs())
   built.telegraph.visible = false
   built.shots.visible = false
@@ -187,7 +188,9 @@ function breakStall(built, st, nowMs, setBrokenIds) {
     d.vel[i * 3] = ox / ol * sp - 0.5; d.vel[i * 3 + 1] = 2.2 + 1.4 * hash(i * 2.3); d.vel[i * 3 + 2] = oz / ol * sp
     for (let k = 0; k < 3; k += 1) { d.rot[i * 3 + k] = hash(i * 13 + k) * 6.28; d.spin[i * 3 + k] = (hash(i * 17 + k) - 0.5) * 18 }
     const kind = i % 5
-    const [sx, sy, sz] = kind === 0 ? [0.42, 0.06, 0.14] : kind === 1 ? [0.3, 0.3, 0.06] : kind === 2 ? [0.16, 0.16, 0.16] : kind === 3 ? [0.34, 0.05, 0.2] : [0.22, 0.1, 0.12]
+    // 판자 조각(kind 1)은 얇은 쪽을 y로 둔다 — 멈출 때 x·z 회전을 0으로 눕히므로 0.3 높이로 서 있으면 납작해진 잔해를 뚫고 막대로 보였다
+    // (2026-12-06, 리어카 ClassicCartStall.jsx와 같은 고침 — 그림만, 판정·타이밍 불변).
+    const [sx, sy, sz] = kind === 0 ? [0.42, 0.06, 0.14] : kind === 1 ? [0.3, 0.06, 0.3] : kind === 2 ? [0.16, 0.16, 0.16] : kind === 3 ? [0.34, 0.05, 0.2] : [0.22, 0.1, 0.12]
     d.size[i * 3] = sx; d.size[i * 3 + 1] = sy; d.size[i * 3 + 2] = sz
   }
   d.active = true
@@ -195,7 +198,7 @@ function breakStall(built, st, nowMs, setBrokenIds) {
   // 장애물 은퇴 + 스토어 brokenStallIds + 주인 격노 + 부서짐 소리(breakableStallRuntime.js → lib/stallSfx.js)
   breakStallEntry(st.rt, st.entry, nowMs)
 }
-function hash(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x) }
+export function hash(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x) }
 
 function stepDebris(built, st, dt) {
   const d = st.debris; const mesh = built.debris
@@ -276,7 +279,7 @@ function poseStall(built, st, dt) {
 }
 
 // ── 주인아저씨 연출 ──
-function onVendorPhase(built, st, phase) {
+export function onVendorPhase(built, st, phase) {
   st.lastPhase = phase
   const rage = phase === VENDOR_PHASE.ENRAGED || phase === VENDOR_PHASE.CHASE || phase === VENDOR_PHASE.TELEGRAPH || phase === VENDOR_PHASE.BARRAGE || phase === VENDOR_PHASE.RECOVER
   const face = rage ? 1 : phase === VENDOR_PHASE.CALM ? 0.35 : 0
@@ -285,7 +288,7 @@ function onVendorPhase(built, st, phase) {
   if (phase === VENDOR_PHASE.TELEGRAPH || phase === VENDOR_PHASE.BARRAGE) { st.nextShotT = st.t }
 }
 
-function poseVendor(built, st, v) {
+export function poseVendor(built, st, v) {
   const { vendor, headSteam } = built
   const b = vendor.userData.bones
   const t = st.t; const pt = (getRuntimeElapsedMs() - v.phaseStartMs) / 1000
@@ -305,7 +308,7 @@ function poseVendor(built, st, v) {
   }
 }
 
-function updateTelegraph(built, st, v) {
+export function updateTelegraph(built, st, v) {
   const tg = built.telegraph
   const on = v.phase === VENDOR_PHASE.TELEGRAPH || v.phase === VENDOR_PHASE.BARRAGE
   tg.visible = on
@@ -321,7 +324,7 @@ function updateTelegraph(built, st, v) {
 }
 
 // 붕어빵 탄: 난타 중 0.075초마다 양손에서 번갈아 영역 안 아무 점으로 포물선(0.22초). 끝나면 사라진다. 그림만(피해는 틱).
-function updateShots(built, st, v) {
+export function updateShots(built, st, v) {
   const sh = st.shots; const mesh = built.shots
   if (v.phase === VENDOR_PHASE.BARRAGE) {
     while (st.nextShotT <= st.t) {
@@ -356,7 +359,7 @@ function updateShots(built, st, v) {
 }
 
 // 개발 빌드 스크린샷 전용: 켜져 있는 동안만 우선순위 프레임으로 게임 카메라를 3/4 시점에 두고 직접 그린다(게임 카메라 추적 뒤에 덮어쓴다).
-function QaHeroCamera({ pos, look }) {
+export function QaHeroCamera({ pos, look }) {
   const camera = useThree((st) => st.camera)
   useFrame(({ gl, scene }) => {
     camera.position.set(pos[0], pos[1], pos[2]); camera.lookAt(look[0], look[1], look[2]); camera.updateMatrixWorld()

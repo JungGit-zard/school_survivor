@@ -280,8 +280,10 @@ function breakStall(fx, st, e, nowMs, setBrokenIds) {
     for (let k = 0; k < 3; k += 1) { d.rot[i * 3 + k] = hash(seed * 13 + k) * 6.28; d.spin[i * 3 + k] = (hash(seed * 17 + k) - 0.5) * 18 }
     const kind = i % 5
     const sx = kind === 0 ? 0.42 : kind === 1 ? 0.3 : kind === 2 ? 0.16 : kind === 3 ? 0.34 : 0.22
-    const sy = kind === 0 ? 0.06 : kind === 1 ? 0.3 : kind === 2 ? 0.16 : kind === 3 ? 0.05 : 0.1
-    const sz = kind === 0 ? 0.14 : kind === 1 ? 0.06 : kind === 2 ? 0.16 : kind === 3 ? 0.2 : 0.12
+    // 판자 조각(kind 1)은 얇은 쪽을 y로 둔다 — 멈출 때 x·z 회전을 0으로 눕히므로 0.3 높이로 서 있으면 세로 판자로 남았다
+    // (2026-12-06 실제 판 확인, 스3·스6 리어카·스7 노점과 같은 수정). 날아가는 동안은 아무 방향으로 돌므로 모양은 같다.
+    const sy = kind === 0 ? 0.06 : kind === 1 ? 0.06 : kind === 2 ? 0.16 : kind === 3 ? 0.05 : 0.1
+    const sz = kind === 0 ? 0.14 : kind === 1 ? 0.3 : kind === 2 ? 0.16 : kind === 3 ? 0.2 : 0.12
     d.size[i * 3] = sx; d.size[i * 3 + 1] = sy; d.size[i * 3 + 2] = sz
   }
   d.active = true; d.shown = true
