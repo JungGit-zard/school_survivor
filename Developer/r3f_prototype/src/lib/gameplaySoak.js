@@ -368,7 +368,11 @@ function buildSoakWeapons() {
 const UPGRADE_KEYS = Object.keys(UPGRADE_EFFECTS)
 
 // 무기 객체에서 수치가 아닌 게 정상인 필드. 나머지는 전부 유한수여야 한다.
-const NON_NUMERIC_WEAPON_FIELDS = new Set(['label', 'active', 'singleTargetProjectiles'])
+// 숫자가 아닌 무기 필드는 타입을 따로 본다(그냥 건너뛰면 'true'/'strong' 같은 오염도 빠져나간다).
+// singleProjectile(6a4c7ecc, 오니기리·꼬마 로자리 1개 발사체 플래그)·chibikoBoostApplied(upgrades.js)도 불리언이다.
+// gameplayStateVerifier.js와 같은 목록을 유지한다.
+const STRING_WEAPON_FIELDS = new Set(['label'])
+const BOOLEAN_WEAPON_FIELDS = new Set(['active', 'singleTargetProjectiles', 'singleProjectile', 'chibikoBoostApplied'])
 
 function churnUpgrade(weapons, level, random, stats) {
   const key = UPGRADE_KEYS[Math.floor(random() * UPGRADE_KEYS.length)]
@@ -387,7 +391,14 @@ function churnUpgrade(weapons, level, random, stats) {
     if (weapon.critChance > effect.chanceCap + 1e-9) return `무기 ${effect.weapon} critChance cap 초과: ${weapon.critChance}`
   }
   for (const [field, value] of Object.entries(weapon)) {
-    if (NON_NUMERIC_WEAPON_FIELDS.has(field)) continue
+    if (STRING_WEAPON_FIELDS.has(field)) {
+      if (typeof value !== 'string') return `무기 ${effect.weapon} ${field} 문자열 아님: ${JSON.stringify(value)}`
+      continue
+    }
+    if (BOOLEAN_WEAPON_FIELDS.has(field)) {
+      if (typeof value !== 'boolean') return `무기 ${effect.weapon} ${field} 불리언 아님: ${JSON.stringify(value)}`
+      continue
+    }
     // 예전엔 typeof value === 'number'로 먼저 거른 뒤 유한성만 봤다. 그래서 숫자여야 할 스탯이
     // 문자열로 들어와도(실제 사례: umbrellaGuard.knockback = 'strong') 그물을 그냥 빠져나갔다.
     if (!Number.isFinite(value)) return `무기 ${effect.weapon} ${field} 비수치값: ${JSON.stringify(value)}`
@@ -401,7 +412,8 @@ const HP_FLOOR = 40
 
 function applyStoreContactDamage(amount, stats) {
   const state = useGameStore.getState()
-  if (state.player.hp <= HP_FLOOR) {
+  // 한 방이 HP_FLOOR보다 클 수 있다 — 스6 대장 E104 공 50(4fcbdd4e, Terry 11-29 ×5). 그 한 방에 죽지 않게 맞기 전에 채운다.
+  if (state.player.hp <= HP_FLOOR || state.player.hp <= amount) {
     useGameStore.setState({ player: { ...state.player, hp: state.player.maxHp } })
   }
   const hpBefore = useGameStore.getState().player.hp

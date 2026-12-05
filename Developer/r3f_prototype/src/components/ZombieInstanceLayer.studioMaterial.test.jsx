@@ -16,7 +16,9 @@ vi.mock('@react-three/fiber', () => ({
   useLoader: () => new THREE.Texture(),
 }))
 
-globalThis.window = globalThis.window || { addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true } }
+// navigator도 함께 단다: import 그래프에 drei → detect-gpu가 들어오면 window가 있다고 보고 모듈 로드 때
+// window.navigator.userAgent를 읽는다(navigator 없는 스텁이면 TypeError로 파일 전체가 안 돈다).
+globalThis.window = globalThis.window || { addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true }, navigator: globalThis.navigator ?? { userAgent: 'node', platform: '', maxTouchPoints: 0 } }
 const {
   default: ZombieInstanceLayer, MATERIAL_STRIDE, POSED_SLOT_BASE, buildPooledStudioMaterialTable,
   installInstanceEmissive, installInstanceOutline, resolvePooledZombieVisual,
@@ -155,9 +157,13 @@ describe('ZombieInstanceLayer Studio material frame path', () => {
     for (let i = 0; i < PROCEDURAL_FACE_ZOMBIE_CAPACITY + 1; i++) spawn('E07', -8 + i * 0.5, 1)
     setTunings({})
     frame()
-    // Look variants (2026-11-19): 17 E07 split over 4 looks (5/4/4/4). Only look 0 uses the face-layer
-    // slots, so the 12 look 1-3 bodies are drawn here (each with an instanced smile face).
-    expect(bodies[3].count).toBe(12)
+    // Look variants: only look 0 uses the face-layer slots, so every look 1+ E07 body is drawn here (each
+    // with an instanced smile face). The split depends on the E07 look count (4 on 11-19, 12 since a70ae35e
+    // 11-22 → 17 E07 = 2 on look 0, 15 here), so read it from the pool instead of hard-coding it.
+    let lookedE07 = 0
+    for (let i = 0; i < enemyPool.look.length; i++) if (enemyPool.active[i] && enemyPool.look[i] > 0) lookedE07 += 1
+    expect(lookedE07).toBeGreaterThan(0)
+    expect(bodies[3].count).toBe(lookedE07)
     const plain = xScale(bodies[3], 0)
     expect(bodies[3].userData.instanceEmissive.array[0]).toBeCloseTo(DEFAULT_STUDIO_TUNING.emissiveIntensity, 6)
     setTunings({ 'zombie-procedural-face-test': { scale: 2 } })

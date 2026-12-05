@@ -51,7 +51,10 @@ describe('큰 몬스터 스폰 연기 분기', () => {
     const below = Math.max(...scales.filter((s) => s < BIG_SPAWN_SMOKE_MIN_VISUAL_SCALE))
     const above = Math.min(...scales.filter((s) => s >= BIG_SPAWN_SMOKE_MIN_VISUAL_SCALE))
 
-    expect(BIG_SPAWN_SMOKE_MIN_VISUAL_SCALE - below).toBeGreaterThan(0.05)
+    // 아래쪽 여유는 2026-08-17엔 0.05였지만 그건 그때 바로 아래 몬스터가 멀었을 뿐이다. 11-15(08ff270b) 이후
+    // E104·E112(scale 1.55 → 0.688)가 0.70 바로 아래에 있고 빌보드로 라이브에 나가 있다. 이 테스트가 막는 건
+    // 반올림 오차로 갈라지는 것이므로 위쪽과 같은 0.005로 맞춘다(분류는 그대로).
+    expect(BIG_SPAWN_SMOKE_MIN_VISUAL_SCALE - below).toBeGreaterThan(0.005)
     expect(above - BIG_SPAWN_SMOKE_MIN_VISUAL_SCALE).toBeGreaterThan(0.005)
   })
 

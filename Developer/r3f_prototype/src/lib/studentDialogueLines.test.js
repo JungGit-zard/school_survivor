@@ -4,7 +4,9 @@ import { getDialogueText } from '../dialogues/dialogueStore.js'
 import { STUDENT_DIALOGUE_IDS, pickStudentDialogueId } from './studentDialogueLines.js'
 
 const ORIGINAL_DIALOGUE_COUNT = 52
-const ORIGINAL_KO_HASH = '6d447e90cfd2b232c188a25693dba020dc40b7ed3da587f17c571b2e318505a3'
+// 1ebe38bc(2026-11-15 fix(text) 맞춤법 정리)가 원본 52줄 중 2줄을 의도적으로 고쳤다:
+// 015 「적어주려나」→「적어 주려나」(띄어쓰기), 044 「컨닝」→「커닝」(표준어). 그 뒤 해시(이전 6d447e90…).
+const ORIGINAL_KO_HASH = '801bd6cf4f024341790d3a735243ef93e75dce1cc69e253aab13ad00f32eb0ea'
 
 describe('student dialogue ID pool', () => {
   it('keeps every currently migrated Stage 1 entry addressable through IDs', () => {

@@ -202,6 +202,8 @@ export function OnigiiriWeapon() {
     resetAll()
   }, [gameKey, resetAll])
 
+  // STUDIO_OUTER_MOTION_ONLY — 이 파일의 useFrame/usePlayingFrame은 StudioTunedGroup 안의 파츠를 쓰지 않는다.
+  // 숨긴 템플릿을 읽기만 하고(syncTemplate) 움직임은 인스턴스 층 행렬(layers.body.write)에만 쓴다.
   // 템플릿(Studio 튜닝된 주먹밥 1벌)의 모양을 인스턴스 층에 맞춘다. 일시정지 중에도 돈다 — 멈춘 동안 한
   // Studio Apply도 바로 보인다(할당 없음). 아래 게임 루프보다 먼저 등록돼 같은 프레임에서 먼저 돈다.
   useFrame(() => {

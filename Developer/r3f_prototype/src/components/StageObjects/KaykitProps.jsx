@@ -89,6 +89,9 @@ function KaykitInstancedPart({ itemId, partIndex, partCount, entry, material, ou
 
   useEffect(() => () => layer.dispose(), [layer])
 
+  // STUDIO_OUTER_MOTION_ONLY — this useFrame never writes a transform under StudioTunedGroup. It only reads the
+  // hidden Studio-tuned template (syncTemplate) and copies its relative matrices into the instance layer, so
+  // Studio tuning is never overwritten.
   // Static props: re-reading the 2-mesh template each frame is allocation-free and only re-uploads when a
   // Studio Apply changed it.
   useFrame(() => { layer.syncTemplate(templateRef.current) })

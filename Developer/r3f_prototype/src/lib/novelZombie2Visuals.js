@@ -55,7 +55,8 @@ export const NOVEL2_VISUALS = Object.freeze({
   // ── 2·3차(아직 스폰 안 됨) — id·조우만 예약된 10종도 자리표시 모습을 미리 둔다(풀 렌더러가 어떤 예약 id도 빈 몸으로 그리지 않게).
   'n2-homework-collector': Object.freeze({
     placeholderAlias: 'E35',
-    palette: Object.freeze({ body: 0xd9a03a, skin: 0x8ab060, eye: 0xff2020, mark: 0x6a4a2a }),
+    // body 0xd9a03a → 0xe6a032(같은 겨자색, 조금 더 주황): E48 부메랑자 좀비 상의 0xc9a13b와 RGB 거리 16이라 겹쳤다(기준 > 25).
+    palette: Object.freeze({ body: 0xe6a032, skin: 0x8ab060, eye: 0xff2020, mark: 0x6a4a2a }),
     kenney: Object.freeze({ body: 'character-female-b', props: Object.freeze(['item-luggage-upright']), clips: Object.freeze(['walk', 'pick-up', 'sprint']) }),
   }),
   'n2-textbook-mimic': Object.freeze({
@@ -101,7 +102,8 @@ export const NOVEL2_VISUALS = Object.freeze({
   }),
   'n2-cavalry': Object.freeze({
     placeholderAlias: 'E39',
-    palette: Object.freeze({ body: 0xf2f2f2, skin: 0x8ab060, eye: 0xff2020, mark: 0x1f5fbf }),
+    // body 0xf2f2f2 → 0xeeeeee(같은 흰색, 한 톤 낮춤): E52 플라스크분열 좀비 상의 0xffffff와 RGB 거리 22.5라 겹쳤다(기준 > 25).
+    palette: Object.freeze({ body: 0xeeeeee, skin: 0x8ab060, eye: 0xff2020, mark: 0x1f5fbf }),
     kenney: Object.freeze({ body: 'character-female-b', carrierBody: 'character-male-e', clips: Object.freeze(['holding-both', 'attack-melee-right', 'walk']) }),
   }),
 })

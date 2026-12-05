@@ -9,7 +9,10 @@ import { isStageVisible } from './stageConfig.js'
 export const STATE_VERIFIER_STAGES = Object.freeze(['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6'].filter(isStageVisible))
 
 const VALID_PHASES = new Set(['playing', 'paused', 'levelup', 'gameover', 'cleared'])
-const NON_NUMERIC_WEAPON_FIELDS = new Set(['label', 'active', 'singleTargetProjectiles', 'chibikoBoostApplied'])
+// 숫자가 아닌 무기 필드는 타입을 따로 본다. singleProjectile은 6a4c7ecc(오니기리·꼬마 로자리 1개 발사체)의
+// 불리언 플래그다. gameplaySoak.js와 같은 목록을 유지한다.
+const STRING_WEAPON_FIELDS = new Set(['label'])
+const BOOLEAN_WEAPON_FIELDS = new Set(['active', 'singleTargetProjectiles', 'singleProjectile', 'chibikoBoostApplied'])
 
 function mulberry32(seed) {
   let state = seed >>> 0
@@ -192,7 +195,14 @@ function checkInvariants({ runIndex, seed, stageId, stepIndex, action, localStor
     }
     if (weapon.active && weapon.level < 1) return fail(`${id} 활성인데 레벨 ${weapon.level}`, runIndex, seed, stageId, stepIndex, action, state)
     for (const [field, value] of Object.entries(weapon)) {
-      if (NON_NUMERIC_WEAPON_FIELDS.has(field)) continue
+      if (STRING_WEAPON_FIELDS.has(field)) {
+        if (typeof value !== 'string') return fail(`${id}.${field} 문자열 아님 ${JSON.stringify(value)}`, runIndex, seed, stageId, stepIndex, action, state)
+        continue
+      }
+      if (BOOLEAN_WEAPON_FIELDS.has(field)) {
+        if (typeof value !== 'boolean') return fail(`${id}.${field} 불리언 아님 ${JSON.stringify(value)}`, runIndex, seed, stageId, stepIndex, action, state)
+        continue
+      }
       if (!Number.isFinite(value)) return fail(`${id}.${field} 비수치값 ${JSON.stringify(value)}`, runIndex, seed, stageId, stepIndex, action, state)
     }
   }
