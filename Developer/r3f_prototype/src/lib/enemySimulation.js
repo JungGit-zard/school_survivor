@@ -868,6 +868,8 @@ export class EnemySimulationRuntime {
     this._playerMoveX = 0
     this._playerMoveZ = 0
     this._novel2.reset()
+    // 원거리 퇴근 나이는 판마다 새로 센다(슬롯 세대가 1로 돌아가는 측정기에서 앞 판 나이를 물려받지 않게).
+    if (this._rangedAge) { this._rangedAge.ms.fill(0); this._rangedAge.gen.fill(0) }
     if(this._pool) resetExpansionPoolAttacks(this._pool)
   }
 
