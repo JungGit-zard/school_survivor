@@ -1,5 +1,5 @@
 // Stage 8 치프 E119 떡메 장사 내려찍기 소리(2026-12-06 soundmini).
-// 못박는 것: 1.0초 빨간 원 예고 시작에 e119MalletWindup 한 번, 원이 터지는 순간(예고 → 내려침)에 e119MalletSlam 한 번.
+// 못박는 것: 1.25초 빨간 원 예고 시작에 e119MalletWindup 한 번, 원이 터지는 순간(예고 → 내려침)에 e119MalletSlam 한 번.
 // 숫자·판정은 marketMalletSlam.test.js가 못박는다 — 여기는 소리만 본다(Enemies.jsx처럼 step 직후 cueNovel2Transitions).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ENEMY_TYPE_CODES, EnemyEntityPool } from './enemyEntityPool.js'
@@ -80,9 +80,9 @@ describe('E119 떡메 내려찍기 소리', () => {
     expect(windup.volume).toBeGreaterThan(0)
     expect(windup.volume).toBeLessThanOrEqual(MARKET_CHIEF_ABILITY_SFX.E119.telegraph.volume)
 
-    // 예고 1.0초 동안 slam 없음 → 내려침 진입 프레임에 slam 한 번.
+    // 예고 1.25초 동안 slam 없음 → 내려침 진입 프레임에 slam 한 번.
     let slamFrameState = -1
-    for (let f = 0; f < 1.25 / DT; f += 1) {
+    for (let f = 0; f < 1.5 / DT; f += 1) {
       const before = count(SLAM)
       step(player)
       if (count(SLAM) > before) slamFrameState = pool.state[chief.index]
@@ -110,7 +110,7 @@ describe('E119 떡메 내려찍기 소리', () => {
     pool.state[0] = N2_STATE_TELEGRAPH; pool.state[1] = N2_STATE_TELEGRAPH
     frame()
     expect(count(WINDUP)).toBe(1)
-    for (let k = 0; k < 62; k += 1) frame() // 예고 1.0초
+    for (let k = 0; k < 62; k += 1) frame() // 예고 기간(상태 전이만 보는 가짜 풀 — 길이는 판정과 무관)
     pool.state[0] = N2_STATE_ATTACK; pool.state[1] = N2_STATE_ATTACK
     frame()
     expect(count(SLAM)).toBe(1)

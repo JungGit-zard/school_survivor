@@ -107,7 +107,8 @@ export const WAVE_STANDARD = Object.freeze({
     Object.freeze({ fodder: 'E113', specials: Object.freeze(['E116', 'E115', 'E02']) }), // W2 30–60초 장보기 손님 | 마네킹 좀비(기습), 군밤 장수 좀비(장판·포격), 덩치 좀비(탱크)
     Object.freeze({ fodder: 'E113', specials: Object.freeze(['E114', 'E81', 'E117']) }), // W3 60–90초 장보기 손님 | 짐수레 짐꾼 좀비(돌진), PC방 게이머 좀비(원거리), 쌀가마 좀비(탱크)
     Object.freeze({ fodder: 'E113', specials: Object.freeze(['E116', 'E115', 'E05']) }), // W4 90–120초 장보기 손님 | 마네킹 좀비(기습), 군밤 장수 좀비(장판·포격), 돌진 좀비(돌진)
-    Object.freeze({ fodder: 'E113', specials: Object.freeze(['E118', 'E114', 'E06']) }), // W5 120–150초 장보기 손님 | 확성기 호객꾼 좀비(지원), 짐수레 짐꾼 좀비(돌진), 거대 좀비(탱크)
+    // 2026-12-06 W5 탱크 E06 거대 좀비 → E117 쌀가마(144초 E06이 노점 사이에 로사리를 가둬 강봇을 죽였다 — expansionContent stage8 주석).
+    Object.freeze({ fodder: 'E113', specials: Object.freeze(['E118', 'E114', 'E117']) }), // W5 120–150초 장보기 손님 | 확성기 호객꾼 좀비(지원), 짐수레 짐꾼 좀비(돌진), 쌀가마 좀비(탱크)
     Object.freeze({ fodder: 'E113', specials: Object.freeze(['E56', 'E79', 'E114']) }), // W6 150–180초 장보기 손님 | 보건실 좀비(지원), 학부모회장 좀비(원거리), 짐수레 짐꾼 좀비(돌진)
     Object.freeze({ fodder: 'E113', specials: Object.freeze(['E117', 'E05', 'E115']) }), // W7 180–210초 장보기 손님 | 쌀가마 좀비(탱크), 돌진 좀비(돌진), 군밤 장수 좀비(장판·포격)
     Object.freeze({ fodder: 'E113', specials: Object.freeze(['E116', 'E04', 'E118']) }), // W8 210–240초 장보기 손님 | 마네킹 좀비(기습), 투척 좀비(원거리), 확성기 호객꾼 좀비(지원)

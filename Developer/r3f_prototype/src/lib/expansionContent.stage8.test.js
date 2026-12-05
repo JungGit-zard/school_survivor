@@ -126,12 +126,12 @@ describe('stage8 시장 좀비 번호·HP (A1 바탕)', () => {
 })
 
 describe('stage8 웨이브 — 밥줄 E113 70%, HP 사다리 한 칸 (A1~A3)', () => {
-  it('A1: 일반 적 294마리(밥줄 212)·HP 16,948(2026-12-06 보스전 원거리 조정 — 전 303·218·16,702, 그 전 초반 몸 수 조정 315·228·17,138), 보스 B12 150초 1행, 치프 E119 72초 1행, 보너스 E08 90·180초', () => {
+  it('A1: 일반 적 298마리(밥줄 213)·HP 16,885(2026-12-06 W5 탱크 E06 → E117 4 — 전 294·212·16,948, 보스전 원거리 조정 전 303·218·16,702, 그 전 초반 몸 수 조정 315·228·17,138), 보스 B12 150초 1행, 치프 E119 72초 1행, 보너스 E08 90·180초', () => {
     const normal = normalEvents()
-    expect(sum(normal, (e) => e.count)).toBe(294)
-    expect(sum(normal.filter((e) => e.type === 'E113'), (e) => e.count)).toBe(212)
+    expect(sum(normal, (e) => e.count)).toBe(298)
+    expect(sum(normal.filter((e) => e.type === 'E113'), (e) => e.count)).toBe(213)
     for (const e of normal) expect(S8_HP[e.type], e.type).toBeGreaterThan(0)
-    expect(sum(normal, (e) => e.count * S8_HP[e.type])).toBe(16948)
+    expect(sum(normal, (e) => e.count * S8_HP[e.type])).toBe(16885)
     expect(S8.events.filter((e) => isBossRow(e.type))).toEqual([{ sec: 150, type: 'B12', count: 1 }])
     expect(S8.events.filter((e) => e.type === 'E119')).toEqual([{ sec: 72, type: 'E119', count: 1 }])
     expect(S8.bonusEvents.map((e) => [e.sec, e.type])).toEqual([[90, 'E08'], [180, 'E08']])
@@ -162,7 +162,7 @@ describe('stage8 웨이브 — 밥줄 E113 70%, HP 사다리 한 칸 (A1~A3)', (
       expect(specials.length, `W${w + 1}`).toBeGreaterThanOrEqual(2)
     }
     const hp = windows.map((evts) => sum(evts, (e) => e.count * S8_HP[e.type]))
-    expect(hp).toEqual([937, 1410, 1923, 2560, 2767, 2106, 3528, 1717])
+    expect(hp).toEqual([937, 1410, 1923, 2560, 2704, 2106, 3528, 1717])
     expect(hp[2] < hp[3] && hp[3] < hp[4]).toBe(true)
     expect(hp[5]).toBeGreaterThan(hp[0])
   })
@@ -182,7 +182,7 @@ describe('stage8 웨이브 — 밥줄 E113 70%, HP 사다리 한 칸 (A1~A3)', (
     expect(waves).toHaveLength(10)
     expect(waves.every((w) => w.fodder === 'E113')).toBe(true)
     expect(waves.map((w) => w.specials)).toEqual([
-      ['E79', 'E114'], ['E116', 'E115', 'E02'], ['E114', 'E81', 'E117'], ['E116', 'E115', 'E05'], ['E118', 'E114', 'E06'],
+      ['E79', 'E114'], ['E116', 'E115', 'E02'], ['E114', 'E81', 'E117'], ['E116', 'E115', 'E05'], ['E118', 'E114', 'E117'],
       ['E56', 'E79', 'E114'], ['E117', 'E05', 'E115'], ['E116', 'E04', 'E118'], ['E05', 'E06', 'E93'], ['E114', 'E02', 'E115'],
     ])
     for (const [i, w] of waves.entries()) {

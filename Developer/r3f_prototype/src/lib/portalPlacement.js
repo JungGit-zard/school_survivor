@@ -111,6 +111,8 @@ export function pickPortalPosition(stageId, player, random = Math.random) {
   // fixed 앵커(Stage 6 정문): 고정 출구라 플레이어 최소 거리·프롭 간격 규칙 없이 접근 경로만 본다. 경로가 없으면 아래 무작위로.
   if (anchor?.fixed && Number.isFinite(anchor.x) && Number.isFinite(anchor.z)) {
     const gate = { x: anchor.x, z: anchor.z }
+    // layout.portalAnchorAlways(스8 남문): 경로 검사 없이 늘 앵커. 노점 줄이 L자·옆 통로 검사를 막아도 실제 지도는 노점 틈으로 이어져 있다.
+    if (getStageConfig(stageId).layout?.portalAnchorAlways === true) return [gate.x, 0.05, gate.z]
     if (getPortalApproachPath(from, gate, blockers) || getPortalSideLaneDetour(from, gate, blockers, bounds)) return [gate.x, 0.05, gate.z]
   } else if (anchor && Number.isFinite(anchor.x) && Number.isFinite(anchor.z)) {
     for (const dx of [0, -ANCHOR_SIDE_OFFSET, ANCHOR_SIDE_OFFSET]) {

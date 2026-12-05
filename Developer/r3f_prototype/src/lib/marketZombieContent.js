@@ -58,7 +58,7 @@ const ROWS = {
   // 지원. 반경 3u 안 다른 풀 좀비 이동 +15%(겹쳐도 한 번). 마틸다·보스·치프 제외.
   E118: { engine: 'novel2', placeholderOf: 'E111', visualId: 'v8-megaphone', role: '지원', nameKo: '확성기 호객꾼 좀비',
     stats: { hp: 96, speed: 0.5, damage: 6, scale: 1.0, xp: 12, contactDist: 0.26 } },
-  // 치프(판당 1번, 72초). 8초마다 1.0초 빨간 원 예고(반경 2.5u) → 떡메로 땅 내려침: 로사리 12, 좀비 60(처치 최대 3), 주인 있는 노점 15.
+  // 치프(판당 1번, 72초). 8초마다 1.25초 빨간 원 예고(반경 2.5u, 2026-12-06 1.0 → 1.25초) → 떡메로 땅 내려침: 로사리 12, 좀비 60(처치 최대 3), 주인 있는 노점 15.
   // 원형 내려치기는 새 행동('slam')이라 단계 C에서 만든다. 단계 A 자리표시는 E110처럼 단순 추격(2차 런타임 기본 추격).
   E119: { engine: 'novel2', placeholderOf: 'E110', visualId: 'v8-mallet', role: '치프', nameKo: '떡메 장사 좀비', chief: true,
     stats: { hp: 360, speed: 0.45, damage: 14, scale: 1.55, xp: 15, contactDist: 0.30 } },
@@ -171,7 +171,9 @@ export const E119_MALLET = Object.freeze({
   firstDelayMs: 2500,
   cooldownMs: 8000,        // 예고 시작부터 다음 예고까지
   triggerDistance: 6,      // 1.5블록
-  telegraphMs: 1000,
+  // 2026-12-06 1.0 → 1.25초(balanceqa 떡메 사망 15건 → levelmini 측정: 원 중심이 치프 앞 2.5u라 로사리가 원 한가운데에 서기 쉽고, 거기서
+  //   반경 + 몸 2.69u를 사람 반응 0.25초 뒤 3u/s로 빠져나가지 못했다 — 맞은 내려침의 48%가 반응 뒤 어느 쪽으로 곧게 달려도 못 피함. 1.25초면 2%).
+  telegraphMs: 1250,
   radius: 2.5,             // 0.625블록
   damage: 12,
   zombieDamage: 60,

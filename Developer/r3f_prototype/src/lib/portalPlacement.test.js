@@ -172,11 +172,15 @@ describe('portal reachability against the real movement/collider contract', () =
       expect(getPortalSideLaneDetour({ x: 0, z: -10 }, { x: 0, z: 10.5 }, blockers, b)).toHaveLength(4)
     })
 
-    // 2026-11-29: stage7(학교 앞 마을)은 니쿠오 바이크 고정 앵커(0, 12.5)를 쓴다 — 모드 없는 초안 예시는 stage8.
-    it('stage8은 앵커 좌표가 있어도 portalMode가 없어 무작위 배치를 쓴다', () => {
+    // 2026-11-29: stage7(학교 앞 마을)은 니쿠오 바이크 고정 앵커(0, 12.5)를 쓴다. stage8(새싹 상점가)은 2026-12-06부터 늘 남문 앵커(portalAnchorAlways,
+    // portalPlacement.stage8.test.js) — 모드 없는 초안 예시는 stage9.
+    it('stage9는 앵커 좌표가 있어도 portalMode가 없어 무작위 배치를 쓴다', () => {
       let calls = 0
-      pickPortalPosition('stage8', { x: 0, z: 0 }, () => { calls += 1; return 0.37 })
+      pickPortalPosition('stage9', { x: 0, z: 0 }, () => { calls += 1; return 0.37 })
       expect(calls).toBeGreaterThan(0)
+    })
+    it('stage8은 콜라이더 안 (0, 0)에서도 난수 없이 남문 앵커', () => {
+      expect(pickPortalPosition('stage8', { x: 0, z: 0 }, () => { throw new Error('no random') })).toEqual([0, 0.05, 14.5])
     })
   })
 })
