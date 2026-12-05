@@ -13,7 +13,8 @@
 //    enemySimulation 런타임 표 · projectileZombieBehavior MARKET_PROJECTILE_BEHAVIORS · novelZombie2Behavior · stageChiefContent).
 //  - 몸(visualId)은 lib/marketZombieVisuals.js의 임시 'v8-*' 몸(이미 구운 Kenney Mini 몸 + 스7 코드 소품 + 색 칸)을
 //    MiniZombieLayer가 그린다. threemini가 단계 C에서 진짜 몸으로 바꾼다.
-//  - 기획과 다른 자리표시: E115 군밤은 한 알만 던진다(세 알 흩뿌리기는 단계 C), E119 떡메 장사는 단순 추격 치프다(원형 내려치기 'slam'은 단계 C).
+//  - 단계 C(2026-12-05): E115 군밤은 세 알을 흩뿌린다(projectileZombieBehavior volley 'scatter'), E119 떡메 장사는 원형 내려치기 'slam'
+//    (novelZombie2Behavior _stepE119)을 쓴다.
 //
 // 수치 규칙:
 //  - 전 종 절대 HP: 스8 기존 종 배율(3.5832 = 1.2^7)을 타지 않는다. stage8.absoluteHpOverrides에도 같은 값을 둔다(Enemies.jsx stageHpOverride).
@@ -130,12 +131,16 @@ export const E114_HAND_CART = Object.freeze({
   damage: 12,              // 돌진 중 1회
   pushZombies: true,       // 길 위 좀비는 옆으로 밀림(피해 없음)
 })
-// E115 군밤 장수 — 투사체 경로 lob(E108 문법). 착지 원은 확정(예고 시작)부터 착지까지 정확히 1.0초 보인다.
+// E115 군밤 장수 — 투사체 경로 lob(E108 문법) + 'scatter' 세 알(단계 C, 기획 §7-2). 착지 원 셋은 확정(예고 시작)부터 착지까지 정확히 1.0초 보인다.
 export const E115_CHESTNUT = Object.freeze({
   telegraphMs: 500,        // 예고(확정 → 발사)
   flightMs: 500,           // 발사 → 착지. 착지 원 노출 = 500 + 500 = 1.0초
   shots: 3,
   spreadRadius: 1.2,       // 0.3블록 — 세 알이 로사리 자리 둘레 이 반경 안에 떨어진다
+  // 알마다 확정 자리에서 떨어진 거리(u). 120°씩 벌어진 세 방향, 시작 각은 슬롯·세대·확정 자리로 정한다(Math.random 없음).
+  // 0.18u(0.045블록)짜리 한 알만 확정 자리를 덮는다 — 0.84u는 착지 판정 반경 0.6 + 몸 0.136 = 0.736u 밖이라 가만히 선 로사리는 한 알만 맞는다
+  // (세 알 전에 한 알이 주던 피해와 같다). 움직이면 다른 원으로 들어갈 수 있다. 가장 먼 알 = spreadRadius.
+  shotOffsetsU: Object.freeze([0.18, 0.84, 1.2]),
   landingRadius: 0.6,      // 0.15블록
   // 2026-12-05 탄 사망 조정(기획 §14-2, 프로브 시드 30001~): 8 → 6, 4500 → 6500ms. 스8 탄 사망 몫이 스7의 약 1.1배(150판)로 내려왔다.
   // 단계 C에서 세 알 흩뿌리기를 넣으면 한 번에 들어오는 피해가 늘어나므로 이 두 값을 다시 잰다(같은 하네스).
@@ -158,17 +163,26 @@ export const E118_MEGAPHONE_AURA = Object.freeze({
   radius: 3,               // 0.75블록
   speedMul: 1.15,
 })
-// E119 떡메 장사(치프) — 새 행동 'slam'(단계 C). 원형 판정.
+// E119 떡메 장사(치프) — 행동 'slam'(단계 C, lib/novelZombie2Behavior.js _stepE119). 원형 판정.
+// 원 중심 = 치프에서 로사리 쪽으로 centerAheadUnits 앞(원이 치프 발끝에서 5u까지). 기획은 중심을 적지 않았다.
+// "로사리 자리 중심"은 쓸 수 없다: 탈출 인증(expansionAttackSafety — 로사리 3u/s × 예고 1.0초 = 3u)으로는 반경 2.5u + 몸·통로 0.79u = 3.29u를
+// 빠져나갈 수 없어 인증이 늘 실패한다(그러면 치프가 한 번도 내려치지 않는다).
 export const E119_MALLET = Object.freeze({
   firstDelayMs: 2500,
-  cooldownMs: 8000,
-  triggerDistance: 6,
+  cooldownMs: 8000,        // 예고 시작부터 다음 예고까지
+  triggerDistance: 6,      // 1.5블록
   telegraphMs: 1000,
   radius: 2.5,             // 0.625블록
   damage: 12,
   zombieDamage: 60,
   maxZombieHitsPerSlam: 3,
-  stallDamage: 15,         // 주인 있는 노점(HP 52)을 4번이면 부순다. 단계 C에서 넣을 때 STALL_STAGE_RULES.stage8.stallDamagers(떨이 손님만)와 맞출지 정한다
+  // 구현 값(기획 표에 없음): 원 중심 = 치프 앞 2.5u(0.625블록), 내려침 판정 창 200ms, 내려친 뒤 제자리 600ms.
+  centerAheadUnits: 2.5,
+  slamMs: 200,
+  recoverMs: 600,
+  // 주인 있는 노점(HP 52)을 4번이면 부순다(기획 §7-2). **아직 적용하지 않는다** — 기획 §5-7이 "STALL_STAGE_RULES.stage8.stallDamagers(떨이 손님만)와
+  // 맞출지 단계 C에서 정함"으로 열어 두었고 치프 예외라는 결정이 없다. 정해지면 이 값을 노점 담당이 읽는다.
+  stallDamage: 15,
 })
 
 // 한국어 이름 정본(치프 이름표·웨이브 첫 등장 알림). 도감·조우 기록에는 넣지 않는다.

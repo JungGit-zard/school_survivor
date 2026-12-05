@@ -79,6 +79,9 @@ const REASON_KEYS = Object.freeze({
   shutter: 'shop.reason.shutter',
   'shop-closed': 'shop.reason.shopClosed',
   'vendor-raging': 'shop.reason.vendorRaging',
+  // 스토어 purchaseShopItem만 내는 거절(evaluateShopPurchase에는 없음): 「문제집 묶음」을 받을 교과서 필드(Enemies.jsx 구독)가 없을 때.
+  // 플레이어가 고칠 수 없는 배선 문제라 따로 문장을 만들지 않고 일반 「지금은 살 수 없어요」로 보인다(2026-12-05 UI 리뷰 빈칸 정리).
+  unavailable: 'shop.reason.blocked',
 })
 // 사기 버튼에 들어갈 짧은 말.
 const SHORT_KEYS = Object.freeze({

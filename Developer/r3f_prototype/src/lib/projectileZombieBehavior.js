@@ -103,6 +103,7 @@ export const PROJECTILE_ZOMBIE_STATS = Object.freeze({
 // aim:    lockStart(예고 시작에 확정) | lockLate(예고 끝 lockLeftMs 전까지 추적 후 확정)
 // target: dir(방향만) | player(예고 시작 시 플레이어 위치) | ahead(사수 앞 aheadU 지점)
 // volley: single | spread(count, spreadDeg) | salvo(count, intervalMs) | radial(count) | heal
+//         | scatter(count, scatterOffsets — lob 탄 count개를 확정 자리 둘레 120°씩 흩뿌린다, Stage 8 E115 군밤)
 // telegraphDecal: none | line(lengthU) | ring(radiusU, 착탄점) | self(radiusU, 사수 발밑)
 // 2차 10종(2026-11-07)이 더한 것:
 //   move:   chase(늘 플레이어 쪽으로 걷는다)
@@ -441,7 +442,7 @@ export const VILLAGE_PROJECTILE_BEHAVIORS = Object.freeze({
 })
 // ── Stage 8 시장 좀비(2026-12-05, typeCode 122~124) ──────────────────────────
 // 마을 종과 같은 문법의 파라미터 행. 수치 정본은 lib/marketZombieContent.js(E114_HAND_CART·E115_CHESTNUT·E116_MANNEQUIN).
-// 단계 A 자리표시: E115 군밤은 한 알만 던진다(세 알 흩뿌리기는 단계 C — 탄 모양은 배구공 lob 문법을 빌린다).
+// E115 군밤은 세 알을 흩뿌린다(volley 'scatter', 단계 C — 탄 모양은 배구공 lob 문법을 빌린다).
 const E114 = E114_HAND_CART
 const E115 = E115_CHESTNUT
 const E116 = E116_MANNEQUIN
@@ -452,9 +453,11 @@ export const MARKET_PROJECTILE_BEHAVIORS = Object.freeze({
     volley: 'charge', chargeSpeed: E114.dashSpeed, chargeMs: E114.dashLength / E114.dashSpeed * 1000, chargeLegs: 1, chargeDamage: E114.damage,
     chargeHitOnce: true,
     telegraphDecal: 'line', decalSize: E114.dashLength, cooldownMs: E114.cooldownMs, recoverMs: 600, shot: null }),
-  // E115 군밤 장수: 예고 시작 때 로사리 자리로 군밤을 포물선으로 던진다. 착지 원 r 0.6u가 확정부터 1.0초 보이고, 맞으면 8. 웅덩이 없음.
+  // E115 군밤 장수(단계 C): 예고 시작 때 로사리 자리 둘레로 군밤 세 알을 포물선으로 흩뿌린다(volley 'scatter' — 알마다 확정 자리에서
+  // E115.shotOffsetsU만큼, 120°씩). 착지 원 r 0.6u 셋이 확정부터 1.0초 보이고, 알마다 맞으면 3(런타임 ×2 = 6). 웅덩이 없음.
   [MARKET_TYPE_CODES.E115]: Object.freeze({ ...base, id: 'E115', name: '군밤 장수', telegraphMs: E115.telegraphMs,
     prefDist: 4.0, minDist: 2.0, fireRange: E115.fireRange, target: 'player', telegraphDecal: 'ring', decalSize: E115.landingRadius,
+    volley: 'scatter', count: E115.shots, scatterOffsets: E115.shotOffsetsU,
     cooldownMs: E115.cooldownMs, recoverMs: 500,
     shot: shot({ kind: SHOT_KIND.VOLLEYBALL, motion: SHOT_MOTION.LOB, speed: 1, damage: E115.damagePerShot, lifeMs: 3500, hitRadius: 0,
       p2: E115.flightMs, p3: E115.landingRadius, p4: 0, bounces: 0 }) }),
@@ -952,6 +955,27 @@ export function projectileZombieChargeLength(pool, index) {
   return p.chargeSpeed * ms / 1000
 }
 
+// 'scatter' k번째 알의 착지점(u). 예고(표식)와 발사(탄)가 같은 점을 쓰도록 확정 뒤 바뀌지 않는 값(슬롯·세대·확정 자리·확정 방향)으로만 정한다.
+// 시작 각 = 확정 방향 + 2π × 황금비 위상(슬롯 + 세대 + 확정 자리 칸) — 같은 슬롯이라도 자리마다 돌아간다. Math.random 없음.
+const _scatterPoint = { x: 0, z: 0 }
+export const SCATTER_DECAL_GRACE_MS = 100
+export function projectileZombieScatterPointInto(enemyPool, index, k, out = _scatterPoint) {
+  const p = behaviorOf(enemyPool.type[index])
+  const cx = enemyPool.homeX[index]
+  const cz = enemyPool.homeZ[index]
+  const offsets = p?.scatterOffsets
+  if (!offsets || !offsets.length) { out.x = cx; out.z = cz; return out }
+  const count = Math.max(1, p.count)
+  const cell = Math.floor(cx * 4) * 31 + Math.floor(cz * 4) * 17
+  const seed = (index + enemyPool.generation[index] * 7 + cell) >>> 0
+  const start = Math.atan2(enemyPool.runDirX[index], enemyPool.runDirZ[index]) + 2 * Math.PI * phaseFraction(seed)
+  const angle = start + (2 * Math.PI * k) / count
+  const r = offsets[Math.min(k, offsets.length - 1)]
+  out.x = cx + Math.sin(angle) * r
+  out.z = cz + Math.cos(angle) * r
+  return out
+}
+
 // ── 이벤트 → 탄 생성 ──────────────────────────────────────────────────────────
 // 시뮬레이션은 예고 시작(또는 확정)과 발사 순간에 이벤트만 낸다. 여기서 이벤트를 받아 탄/표식을 만든다.
 // enemyPool 슬롯이 이미 죽었거나 세대가 다르면 아무것도 만들지 않는다(불변식 3).
@@ -992,6 +1016,16 @@ export function spawnProjectileZombieTelegraphDecal(shotPool, enemyPool, index, 
   else if (s.motion === SHOT_MOTION.FUSE) {
     const d = Math.max(1, Math.hypot(enemyPool.homeX[index] - x, enemyPool.homeZ[index] - z))
     extraMs = (2 * d / s.speed) * 1000 + s.p1
+  }
+  if (p.volley === 'scatter') {
+    // 흩뿌리기: 알마다 착지 원 하나(확정 → 착지 내내 보인다). 발사·착지는 프레임 경계에 맞춰 한두 프레임 늦을 수 있어
+    // (60fps 실측: 발사 +16.7ms) 원을 SCATTER_DECAL_GRACE_MS 더 남긴다 — 착지 직전에 원이 꺼지는 프레임이 없게.
+    let placed = 0
+    for (let k = 0; k < p.count; k += 1) {
+      const pt = projectileZombieScatterPointInto(enemyPool, index, k)
+      if (shotPool.spawnDecal(pt.x, pt.z, SHOT_KIND.DECAL_MARKER, p.decalSize, leadMs + extraMs + SCATTER_DECAL_GRACE_MS) >= 0) placed += 1
+    }
+    return placed > 0
   }
   return shotPool.spawnDecal(enemyPool.homeX[index], enemyPool.homeZ[index], SHOT_KIND.DECAL_MARKER, p.decalSize, leadMs + extraMs) >= 0
 }
@@ -1088,6 +1122,17 @@ export function spawnProjectileZombieVolley(shotPool, enemyPool, index, generati
     if (typeof enemyPool.markSpatialChanged === 'function') enemyPool.markSpatialChanged()
     spec.p0 = 0; spec.p1 = p.blink.fuseMs; spec.p2 = p.blink.radius; spec.p3 = 0
     return shotPool.spawn(tx, tz, dirX, dirZ, spec) >= 0 ? 1 : 0
+  }
+  if (spec.motion === SHOT_MOTION.LOB && p.volley === 'scatter') {
+    // 흩뿌리기: 예고 표식과 같은 점으로 알마다 하나씩(같은 사수 자리에서 출발).
+    let spawned = 0
+    for (let k = 0; k < p.count; k += 1) {
+      const pt = projectileZombieScatterPointInto(enemyPool, index, k)
+      spec.p0 = pt.x
+      spec.p1 = pt.z
+      if (shotPool.spawn(x, z, dirX, dirZ, spec) >= 0) spawned += 1
+    }
+    return spawned
   }
   if (spec.motion === SHOT_MOTION.LOB) {
     spec.p0 = enemyPool.homeX[index]

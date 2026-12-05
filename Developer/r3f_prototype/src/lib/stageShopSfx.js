@@ -8,7 +8,7 @@
 //  - 스토어(tickPlayerBuffs): 버프 남은 3초 '띡-띡'(버프마다 한 번) — 버프 시계를 미는 곳이라 여기서만 정확하다.
 //  - 노점 컴포넌트(MarketBreakableStalls.jsx 프레임): 205초 셔터 「드르르륵 쾅」, 반짝 세일 예고 종 「딸랑딸랑」과 세일 끝 '딩-동'.
 //    세일 배너 UI는 종을 따로 울리지 않는다.
-//  - 뻥튀기(단계 C — 이벤트 코드가 아직 없다): 예고 시작에 cuePopCannonWarning(), 터질 때 cuePopCannonBlast().
+//  - 뻥튀기(단계 C, components/MarketPopCannon.jsx): 예고 시작에 cuePopCannonWarning(), 터질 때 cuePopCannonBlast().
 // 게임 시계는 카드 동안 멈춰 있으므로 상점 소리는 전부 ui: true(로그인 오버레이 판정·전투 상한과 무관한 UI 재생 경로).
 // BGM은 건드리지 않는다(효과음은 BGM 위에 얹힐 뿐). emitSfx는 throw하지 않는다.
 import { emitSfx } from './sfxEvents.js'
@@ -40,11 +40,12 @@ export const BUFF_START_DELAY_MS = 380
 const SILENT_PURCHASE_REASONS = new Set(['card-just-opened', 'double-tap', 'stale-stage', 'stale-run', 'unknown-item', 'not-applied'])
 const CONSUMABLE_EFFECTS = new Set(['buff', 'heal', 'maxHp'])
 
-/** 스8 판 시작에 미리 받을 id(지금 배선된 것만 — 뻥튀기는 단계 C에서 추가). */
+/** 스8 판 시작에 미리 받을 id(지금 배선된 것만 — 뻥튀기는 단계 C MarketPopCannon.jsx가 부른다). */
 export function stage8ShopPreloadSfxIds() {
   return [
     SHOP_SFX.appear, SHOP_SFX.cardOpen, SHOP_SFX.buy, SHOP_SFX.refuse, SHOP_SFX.buffStart, SHOP_SFX.buffEnding,
     MARKET_EVENT_SFX.saleBell, MARKET_EVENT_SFX.saleEnd, MARKET_EVENT_SFX.shutter,
+    MARKET_EVENT_SFX.popWhistle, MARKET_EVENT_SFX.popCall, MARKET_EVENT_SFX.popBlast,
   ]
 }
 

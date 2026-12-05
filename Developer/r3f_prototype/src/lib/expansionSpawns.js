@@ -254,6 +254,35 @@ export function buildSaleCrowdSpawns(stageId,evt,player,bounds,count,obstacles=[
  return expansionSaleCrowdPositions(evt.type,stageId,shopId,player,bounds,count,obstacles,[],scale).map(pos=>({ type: evt.type, pos, saleCrowd: tag }))
 }
 
+// 문 열림 예고(2026-12-05 단계 C, 기획 §6-1 "화면 밖" 줄): 손님이 나오는 문이 화면 안이면 문이 열리는 SALE_CROWD_DOOR_WARNING_MS(0.85초 —
+// 스7 기습 최소 예고와 같은 값) 예고 뒤에 나온다. 화면 밖 문은 예전처럼 바로(엇갈림 규칙이 있으면 그대로) 나온다.
+// 그림은 새로 만들지 않는다 — 부르는 쪽(Enemies.jsx)이 나올 자리마다 투사체 좀비 착탄 예정 원(DECAL_MARKER, r SALE_CROWD_DOOR_MARKER_RADIUS)을 띄운다.
+export const SALE_CROWD_DOOR_WARNING_MS = 850
+export const SALE_CROWD_DOOR_MARKER_RADIUS = 0.45 // 0.1125블록 — E113 몸 반경(0.37u)보다 조금 크게
+// 이 자리가 화면 안인가(screenRect = refs.screenBounds 꼴 { minX, maxX, minZ, maxZ }). 사각형이 없거나 잘못되면 false(예고 없이 예전 그대로).
+export function isSaleCrowdDoorOnScreen(x, z, screenRect) {
+ const b=screenRect
+ if(!b || ![b.minX,b.maxX,b.minZ,b.maxZ].every(Number.isFinite))return false
+ return x>=b.minX && x<=b.maxX && z>=b.minZ && z<=b.maxZ
+}
+// 'sale_crowd' 묶음을 시각 목록(list = Enemies.jsx queue.staggered, takeDueStaggered로 꺼낸다)에 넣는다.
+// 화면 안 문에서 나오는 몸(entry.shopDoor) 중 하나라도 있으면 묶음 전체를 목록에 넣고(화면 안 몸 = nowSec + 0.85초 + 엇갈림, 나머지 = 엇갈림만),
+// 예고할 자리 [[x, z], …](화면 안 몸 자리)를 돌려준다. 화면 안 몸이 없으면 아무것도 넣지 않고 null(부르는 쪽이 예전 길로 낸다).
+// 엇갈림 = 그 스테이지 earlyRowStagger 규칙(shouldStaggerExpansionBurst)이 이 줄에 걸릴 때의 i/n × spreadSec(scheduleStaggeredBurst와 같은 식).
+export function scheduleSaleCrowdDoorWarning(list, stageId, evt, batch, nowSec, token, screenRect) {
+ if(!Array.isArray(batch) || batch.length===0 || evt?.formation!==SALE_CROWD_FORMATION)return null
+ const onScreen=batch.map(e=>Boolean(e?.shopDoor && e.pos && isSaleCrowdDoorOnScreen(e.pos[0],e.pos[2],screenRect)))
+ if(!onScreen.some(Boolean))return null
+ const spread=shouldStaggerExpansionBurst(stageId,evt,batch.length)?(EXPANSION_STAGES[stageId]?.earlyRowStagger?.spreadSec??0):0
+ const warn=[]
+ for(let i=0;i<batch.length;i++){
+  const delay=onScreen[i]?SALE_CROWD_DOOR_WARNING_MS/1000:0
+  list.push({atSec:nowSec+delay+spread*i/batch.length,entry:batch[i],token})
+  if(onScreen[i])warn.push([batch[i].pos[0],batch[i].pos[2]])
+ }
+ return warn
+}
+
 // 노점 담당용: 지금 그 판매처를 밀고 있는 세일 손님 수(살아 있고 세일 창 안, 몸 가장자리가 노점 사각형에서 SALE_CROWD_PUSH_REACH 안).
 // 건물 판매처(노점 아님)는 0. pool = enemyEntityPool, nowSec = 시뮬레이션 시계.
 export function countSaleCrowdPushingShop(pool,stageId,shopId,nowSec,reach=SALE_CROWD_PUSH_REACH) {

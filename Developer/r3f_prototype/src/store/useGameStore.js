@@ -1629,6 +1629,9 @@ export const useGameStore = create(
     // 카드가 열린 상태(pauseSource 'shop', openShopId === shopId)에서만 산다. 카드가 열리고 300ms 안의 누름과,
     // 직전 구매 뒤 300ms 안의 누름(두 번 누름)은 무시한다(실시간 — 카드 동안 게임 시계는 멈춰 있다).
     // 반환 { ok, reason, itemId, shopId, goldSpent?, nextGold?, onSale?, effect? }.
+    // reason = evaluateShopPurchase의 까닭 + 여기서만 내는 것: 'unknown-item' · 'card-just-opened' · 'double-tap'(조용히 무시) ·
+    //   'stale-stage' · 'stale-run' · 'not-applied' · 'unavailable'(「문제집 묶음」을 받을 교과서 필드 구독이 없음 — 카드에는 일반
+    //   「지금은 살 수 없어요」(shop.reason.blocked)로 보인다, lib/stageShopUi.js REASON_KEYS).
     purchaseShopItem: (shopId, itemId, { stageId = null, gameKey = null } = {}) => {
       const shopItem = getStageShopItem(itemId)
       if (!shopItem) return { ok: false, reason: 'unknown-item', itemId, shopId }

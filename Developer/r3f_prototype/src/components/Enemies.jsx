@@ -5,7 +5,7 @@ import { usePlayingFrame } from '../lib/usePlayingFrame.js'
 import { playerPos, playerFacing, screenBounds, enemyBodies, enemyPool, enemySimulationRuntime, enemyProjectilePool, enemySightBlocked, enemyHandleScratch, projectileZombieShotPool, playerSlow, playerImpulse } from '../lib/refs.js'
 import Enemy, { ENEMY_SIZE_MULTIPLIER, ENEMY_STATS } from './Enemy.jsx'
 import { EXPANSION_STAGES, EXPANSION_ENEMIES, EXPANSION_BOSSES, isExpansionStage, isExpansionEnemy, isExpansionBoss, getStageContactDamageMultiplier } from '../lib/expansionContent.js'
-import { SALE_CROWD_FORMATION, buildSaleCrowdSpawns, expansionSpawnPosition, expansionRowPositions, expansionShopDoorPositions, expansionTrackLanePositions, refreshQueuedExpansionSpawn, shouldStaggerExpansionBurst, scheduleStaggeredBurst, takeDueStaggered } from '../lib/expansionSpawns.js'
+import { SALE_CROWD_DOOR_MARKER_RADIUS, SALE_CROWD_DOOR_WARNING_MS, SALE_CROWD_FORMATION, buildSaleCrowdSpawns, scheduleSaleCrowdDoorWarning, expansionSpawnPosition, expansionRowPositions, expansionShopDoorPositions, expansionTrackLanePositions, refreshQueuedExpansionSpawn, shouldStaggerExpansionBurst, scheduleStaggeredBurst, takeDueStaggered } from '../lib/expansionSpawns.js'
 import EnemyDeathCollapse from './EnemyDeathCollapse.jsx'
 import { ZOMBIE_PALETTE } from './ZombieMesh.jsx'
 import { purifiedStudentPool, spawnPurifiedStudent } from '../lib/purifiedStudentPool.js'
@@ -45,7 +45,7 @@ import { cueNovel2Transitions } from '../lib/novelZombie2Sfx.js'
 import { cueStage6Programme } from '../lib/stage6ProgrammeSfx.js'
 import { CHIEF_ELITE_BONUS, admitChiefSpawn, createChiefDebutLedger } from '../lib/stageChiefContent.js'
 import { hasProjectileZombieSplit, isProjectileZombieType, spawnProjectileZombieTelegraphDecal, spawnProjectileZombieVolley } from '../lib/projectileZombieBehavior.js'
-import { applyPlayerSlow } from '../lib/projectileZombieShotPool.js'
+import { SHOT_KIND, applyPlayerSlow } from '../lib/projectileZombieShotPool.js'
 import { emitVfx } from '../lib/vfxEvents.js'
 import { VFX_BURST, resolveWeaponHitBurst, spawnVfxBurst } from '../lib/vfxBursts.js'
 import { emitDamageNumber, DAMAGE_NUMBER_COLORS } from '../lib/damageNumbers.js'
@@ -2277,6 +2277,14 @@ export default function Enemies() {
         // 예전에는 한 번 실패하면 fired로 남아 그 판에 다시 나오지 않았다.
         if(shouldRetryRewardBurst(evt,batch.length>0,b)){firedBurstsRef.current[Math.trunc(a)]=0;return}
         recordMissionBurstSpawns(store,batch,cache.id,b)
+        // Stage 8 세일 손님 문 열림 예고(lib/expansionSpawns.js scheduleSaleCrowdDoorWarning): 화면 안 문에서 나오는 몸은 0.85초 예고 원 뒤에 나온다.
+        if(evt.formation===SALE_CROWD_FORMATION){
+          const warned=scheduleSaleCrowdDoorWarning(queue.staggered??=[],cache.id,evt,batch,getRuntimeElapsedMs(store.elapsedMs)/1000,cache.spawnToken,screenBounds)
+          if(warned){
+            for(const [x,z] of warned) projectileZombieShotPool.spawnDecal(x,z,SHOT_KIND.DECAL_MARKER,SALE_CROWD_DOOR_MARKER_RADIUS,SALE_CROWD_DOOR_WARNING_MS)
+            return
+          }
+        }
         // A8 ②(stage6): 90초 전 행은 몸을 spreadSec 동안 고르게 낸다 — 같은 몸·순서·좌표, 프레임 루프가 시각이 되면 드레인 큐에 넣는다.
         if(shouldStaggerExpansionBurst(cache.id,evt,batch.length)){
           scheduleStaggeredBurst(queue.staggered??=[],cache.id,batch,getRuntimeElapsedMs(store.elapsedMs)/1000,cache.spawnToken)

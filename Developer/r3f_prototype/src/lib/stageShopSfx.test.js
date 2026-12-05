@@ -22,7 +22,8 @@ describe('Stage 8 shop sfx cues', () => {
     for (const id of [...Object.values(SHOP_SFX), ...Object.values(MARKET_EVENT_SFX)]) expect(SOUND_MAP[id], id).toBeTruthy()
     const preload = stage8ShopPreloadSfxIds()
     expect(preload).toEqual(expect.arrayContaining([SHOP_SFX.buy, SHOP_SFX.cardOpen, MARKET_EVENT_SFX.saleBell, MARKET_EVENT_SFX.shutter]))
-    expect(preload).not.toContain(MARKET_EVENT_SFX.popBlast)
+    // 2026-12-05 단계 C: 뻥튀기(MarketPopCannon.jsx)가 배선되어 세 소리도 미리 받는다.
+    expect(preload).toEqual(expect.arrayContaining([MARKET_EVENT_SFX.popWhistle, MARKET_EVENT_SFX.popCall, MARKET_EVENT_SFX.popBlast]))
   })
 
   it('plays the button appear and the card open as UI sounds, and refuses a failed open', () => {

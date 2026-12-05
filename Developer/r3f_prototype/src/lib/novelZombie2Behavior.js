@@ -44,8 +44,8 @@ import { NOVEL2_TYPE_CODES, NOVEL2_ZOMBIE_STATS } from './novelZombie2Content.js
 import { isChiefTypeCode } from './stageChiefContent.js'
 // Stage 7 마을 좀비(2026-11-29): E110 택배 상자(단순 추격) · E111 전단지 알바(오라) · E112 붕어빵 리어카(치프, E104 공 경로 복제).
 import { E111_FLYER_AURA, E112_CART, VILLAGE_TYPE_CODES, isVillageTypeCode } from './villageZombieContent.js'
-// Stage 8 시장 좀비(2026-12-05): E117 쌀가마·E119 떡메 장사(자리표시 — 단순 추격) · E118 확성기 호객꾼(E111과 같은 오라 경로).
-import { MARKET_TYPE_CODES, isMarketTypeCode } from './marketZombieContent.js'
+// Stage 8 시장 좀비(2026-12-05): E117 쌀가마(단순 추격) · E118 확성기 호객꾼(E111과 같은 오라 경로) · E119 떡메 장사(치프, 원형 내려치기 _stepE119).
+import { E119_MALLET, MARKET_TYPE_CODES, isMarketTypeCode } from './marketZombieContent.js'
 import { advanceExpansionSnapshot, emitExpansionHazardSnapshot, expansionAttackContains, expansionAttackSnapshots, expansionChannelFree } from './expansionAttackRuntime.js'
 import { EXPANSION_PLAYER_RADIUS, buildExpansionSafetyGeometry, certifyExpansionEscape, novel2NearSafetyObstacles } from './expansionAttackSafety.js'
 import { isStageObjectSightBlocked } from '../components/StageObjects/stageObjectColliders.js'
@@ -89,6 +89,7 @@ export const E110_CODE = VILLAGE_TYPE_CODES.E110
 export const E111_CODE = VILLAGE_TYPE_CODES.E111
 export const E112_CODE = VILLAGE_TYPE_CODES.E112
 export const E118_CODE = MARKET_TYPE_CODES.E118
+export const E119_CODE = MARKET_TYPE_CODES.E119
 const ROAD_ZOMBIE_CODE = 112
 
 // ── E89 반장 좀비 "차렷! 경례!" ─────────────────────────────────────────────
@@ -181,6 +182,12 @@ export function isFlyerAuraTargetTypeCode(typeCode) {
   if (typeCode === 16 || typeCode === 7 || typeCode === 8 || typeCode === 13 || typeCode === 14 || typeCode === 113 || typeCode === 114) return false
   if (isChiefTypeCode(typeCode)) return false
   return isBuffableTypeCode(typeCode) || typeCode === E103_CODE || typeCode === ROAD_ZOMBIE_CODE || isVillageTypeCode(typeCode) || isMarketTypeCode(typeCode)
+}
+
+// E119 떡메에 맞는 타입 = 리어카 대상 + 시장 일반 종(122~127, 치프 E119 제외 — 떨이 손님 E113 포함). 마틸다·보스는 풀에 없다.
+export function isMalletTargetTypeCode(typeCode) {
+  if (isCartTargetTypeCode(typeCode)) return true
+  return isMarketTypeCode(typeCode) && !isChiefTypeCode(typeCode)
 }
 
 // 공 경로 파라미터: E104 공 / E112 리어카(lib/villageZombieContent.js — 같은 키).
@@ -489,6 +496,7 @@ const EATER_KEY_PREFIX = 'novel2:e98:'
 const COPIER_SCAN_KEY_PREFIX = 'novel2:e101scan:'
 const COPIER_FAN_KEY_PREFIX = 'novel2:e101fan:'
 const BALL_KEY_PREFIX = 'novel2:e104:'
+const MALLET_KEY_PREFIX = 'novel2:e119:'
 const MOCHI_KEY_PREFIX = 'novel2:e100:'
 const CHAIR_KEY_PREFIX = 'novel2:e102:'
 const HAT_KEY_PREFIX = 'novel2:e106:'
@@ -1285,6 +1293,7 @@ export class Novel2Runtime {
     if (type === E100_CODE) return this._stepE100(pool, index, a, out)
     if (type === E102_CODE) return this._stepE102(pool, index, a, out)
     if (type === E106_CODE) return this._stepE106(pool, index, a, out)
+    if (type === E119_CODE) return this._stepE119(pool, index, a, out)
     // E99(평범한 추격 — 특이점은 사망 시 폭발)과 확장 행동형(E94/E97의 접근)은 단순 추격.
     out.velocityX = a.nx * a.speed
     out.velocityZ = a.nz * a.speed
@@ -2293,6 +2302,94 @@ export class Novel2Runtime {
 
   isJammed(pool, index) {
     return pool.type[index] === E101_CODE && pool.state[index] === N2_STATE_STUN
+  }
+
+  // ── E119 떡메 장사(Stage 8 치프, 단계 C) ────────────────────────────────────────
+  // 첫 2.5초 뒤 8초마다, 로사리 6u 안이면 로사리 쪽으로 centerAheadUnits(2.5u) 앞 땅에 1.0초 빨간 원(r 2.5u, 치프 발끝부터 5u까지,
+  // 인증 스냅샷 'e119_slam' — 탈출 인증을 못 받으면 0.25초 뒤 다시) →
+  // 떡메로 내려친다: 원 안 로사리 12(1회), 원 안 일반 좀비 60(원 중심에 가까운 순 최대 3기 — drainBallHits로 넘겨 플레이어 처치로 계산).
+  // 예고·내려침 동안 제자리·접촉 0, 내려친 뒤 recoverMs 동안 제자리(처치 기회). 원 자리는 예고 시작에 고정(불변식 2).
+  // 노점 피해(기획 §7-2 "주인 있는 노점 15")는 넣지 않았다 — §5-7이 "떨이 손님만 깎는 규칙과 맞출지 단계 C에서 정함"으로 열어 둔 결정이다.
+  _stepE119(pool, index, a, out) {
+    const M = E119_MALLET
+    const state = pool.state[index]
+    if (state === N2_STATE_TELEGRAPH) {
+      out.noContact = true
+      out.preserveFacing = true
+      if (pool.stateTimer[index] > 0) return out
+      pool.state[index] = N2_STATE_ATTACK
+      pool.stateTimer[index] = M.slamMs
+      this._malletHitZombies(pool, index, this.chiefCenterX[index], this.chiefCenterZ[index])
+      return out
+    }
+    if (state === N2_STATE_ATTACK) {
+      out.noContact = true
+      out.preserveFacing = true
+      if (pool.stateTimer[index] > 0) return out
+      pool.state[index] = N2_STATE_RECOVER
+      pool.stateTimer[index] = M.recoverMs
+      return out
+    }
+    if (state === N2_STATE_RECOVER && pool.stateTimer[index] > 0) {
+      out.preserveFacing = true
+      return out
+    }
+    pool.state[index] = N2_STATE_APPROACH
+    const ready = pool.attackCooldown[index] <= 0 && pool.spawnTimer[index] >= M.firstDelayMs && a.distance <= M.triggerDistance
+      && expansionChannelFree()
+    if (ready) {
+      const dirX = a.distance > 1e-6 ? a.nx : 0
+      const dirZ = a.distance > 1e-6 ? a.nz : 1
+      const cx = a.posX + dirX * M.centerAheadUnits
+      const cz = a.posZ + dirZ * M.centerAheadUnits
+      const snapshot = this._buildCertifiedSnapshot(`${MALLET_KEY_PREFIX}${index}:${pool.generation[index]}:${++this.seq}`, 'E119', 'e119_slam', 'disk',
+        cx, cz, dirX, dirZ, M.radius, 0, M.telegraphMs, M.slamMs, 0, M.damage)
+      if (snapshot) {
+        this._addAttack(snapshot, pool, index)
+        this.chiefCenterX[index] = cx
+        this.chiefCenterZ[index] = cz
+        pool.state[index] = N2_STATE_TELEGRAPH
+        pool.stateTimer[index] = M.telegraphMs
+        pool.attackCooldown[index] = M.cooldownMs
+        pool.runDirX[index] = dirX
+        pool.runDirZ[index] = dirZ
+        out.noContact = true
+        out.preserveFacing = true
+        out.hasYaw = true
+        out.yaw = Math.atan2(dirX, dirZ)
+        return out
+      }
+      pool.attackCooldown[index] = SAFETY_RETRY_MS
+    }
+    return this._chase(a, out, a.speed)
+  }
+
+  // 떡메 원 안 일반 좀비: 원 중심에 가까운 순으로 최대 maxZombieHitsPerSlam기에 zombieDamage. ballHits 목록을 같이 쓴다(필드가 무기 히트 브리지로 넘긴다).
+  _malletHitZombies(pool, owner, cx, cz) {
+    const M = E119_MALLET
+    const r2 = M.radius * M.radius
+    const highest = Math.min(pool.highestActive, this.capacity - 1)
+    const picked = this._malletPicked ??= new Int32Array(8)
+    const cap = Math.min(M.maxZombieHitsPerSlam, picked.length)
+    let count = 0
+    for (; count < cap; count += 1) {
+      let best = -1
+      let bestD = Infinity
+      for (let index = 0; index <= highest; index += 1) {
+        if (index === owner || pool.active[index] !== 1 || !isMalletTargetTypeCode(pool.type[index])) continue
+        let taken = false
+        for (let k = 0; k < count; k += 1) if (picked[k] === index) { taken = true; break }
+        if (taken) continue
+        const dx = pool.posX[index] - cx
+        const dz = pool.posZ[index] - cz
+        const d = dx * dx + dz * dz
+        if (d <= r2 && d < bestD) { bestD = d; best = index }
+      }
+      if (best < 0) break
+      picked[count] = best
+      this.ballHits.push(best, pool.generation[best], M.zombieDamage, cx, cz)
+    }
+    return count
   }
 
   // ── E104 공굴리기 대장 ─────────────────────────────────────────────────────────
