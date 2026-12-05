@@ -860,6 +860,12 @@ const DATA = {
       "spawnClock": "gameplayElapsedSec",
       // 풀 좀비 접촉 피해 × 0.8(스7과 같음, 기획 §9-1 — 새 위협(세일 무리·노점 주인·셔터)이 늘어서 올리지 않음).
       "contactDamageMultiplier": 0.8,
+      // 원거리 시야 규칙(2026-12-06, lib/enemySimulation.js → projectileZombieBehavior): 투사체 좀비(E79·E81·E115)는 로사리까지 직선이
+      // 노점에 막힌 동안 쏘지 않고 로사리 쪽으로 걸어 나온다. 노점이 로사리 탄을 막아 좀비만 쏘던 한쪽짜리 싸움을 끊는다(balanceqa B12 측정 뒤).
+      "rangedNeedsSight": true,
+      // 원거리 퇴근(2026-12-06, lib/enemySimulation.js): 20초 넘게 산 투사체 좀비가 화면 밖(+1u)에서 다가오는 중이면 보상 없이 빠진다 —
+      //   노점 뒤에서 오래 살며 쏘던 원거리가 쌓이지 않게. 15·20·30초를 재서 20초(강봇 정상 판 클리어·보스전·약봇 세 목표에 가장 가까움).
+      "rangedRetireAfterSec": 20,
       "earlyRowStagger": {
         "beforeSec": 90,
         "spreadSec": 2
@@ -1193,16 +1199,17 @@ const DATA = {
           0,
           3.625
         ],
-        // 보스 B12 상인회장: 시계탑 북쪽(광장 = 가장 넓은 자리).
+        // 보스 B12 상인회장: 시계탑 남쪽 광장(2026-12-06 — 예전 (0, −2.8) 북쪽은 게임 카메라에서 시계탑에 가렸다).
+        // 시계탑 콜라이더(z ±0.9)와 2.1u, 노점 wb1·eb1(안쪽 면 x ±1.85, z 4.15~)과 2.18u 떨어진다.
         "bossAnchorUnits": [
           0,
           0,
-          -2.8
+          3
         ],
         "bossAnchorBlocks": [
           0,
           0,
-          -0.7
+          0.75
         ]
       }
     },

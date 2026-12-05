@@ -76,13 +76,16 @@ describe('stage8 새싹 상점가 — 정체·경계 (A4)', () => {
     expect(pb.maxZ).toBeCloseTo(17.2, 9)
   })
 
-  it('시작점 (0, −11), 탈출구 (0, 14.5) 고정, 보스 앵커 (0, −2.8)', () => {
+  it('시작점 (0, −11), 탈출구 (0, 14.5) 고정, 보스 앵커 (0, 3) 시계탑 남쪽', () => {
     expect(getPlayerStartPosition('stage8')).toEqual([0, 0, -11])
     const config = getExpansionStageConfig('stage8')
     expect(config).toMatchObject({ title: '새싹 상점가', bossType: 'B12', mapHalfX: 9.36, mapHalfZ: 18, portalAnchor: { x: 0, z: 14.5, fixed: true } })
     expect(S8.layout.portalMode).toBe('anchor')
     expect(S8.layout.portalAnchorUnits).toEqual([0, 0, 14.5])
-    expect(S8.layout.bossAnchorUnits).toEqual([0, 0, -2.8])
+    expect(S8.layout.bossAnchorUnits).toEqual([0, 0, 3])
+    expect(S8.layout.bossAnchorBlocks).toEqual([0, 0, 0.75])
+    // 게임 카메라(남쪽에서 봄)에서 시계탑(0, 0)이 가리는 띠 |x| < 1.2, z −4.5 ~ 0 밖(2026-12-06).
+    { const [ax, , az] = S8.layout.bossAnchorUnits; expect(Math.abs(ax) < 1.2 && az >= -4.5 && az <= 0).toBe(false) }
     // 끝에서 3.5u 안쪽(스6·스7 규칙)이고 플레이어 이동 범위 안.
     expect(S8.mapHalfZUnits - S8.layout.portalAnchorUnits[2]).toBe(3.5)
   })
@@ -274,7 +277,7 @@ describe('stage8 맵 — 콜라이더 13개·판매처·통로 (기획 §3-5·§
     const inside = ([x, z], pad = 0) => lay.obstacles.some((o) => Math.abs(x - o.xUnits) < o.halfXUnits + pad && Math.abs(z - o.zUnits) < o.halfZUnits + pad)
     expect(inside([0, -11], 0.5)).toBe(false)
     expect(inside([0, 14.5], 0.5)).toBe(false)
-    expect(inside([0, -2.8], 0.5)).toBe(false)
+    expect(inside([S8.layout.bossAnchorUnits[0], S8.layout.bossAnchorUnits[2]], 0.5)).toBe(false)
     for (const a of lay.ambushAnchorsUnits) {
       expect(inside(a, 0.3), String(a)).toBe(false)
       expect(a[0] >= pb.minX && a[0] <= pb.maxX).toBe(true)

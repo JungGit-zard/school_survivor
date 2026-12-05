@@ -57,6 +57,10 @@ export const ENEMY_OBSTACLE_EPSILON = 0.002
 export const ENEMY_OBSTACLE_RESOLVE_STEPS = 4
 export const ENEMY_STUCK_DETOUR_MS = 500
 export const ENEMY_STUCK_RECOVERY_MS = 1200
+// 원거리 시야 규칙의 사선 여유(u, 0.02블록). 로사리 무기 시야(stageObjectColliders SIGHT_BLOCK_PADDING)와 같은 값.
+export const RANGED_NEEDS_SIGHT_PADDING = 0.08
+// 원거리 퇴근은 화면 사각형에서 이만큼 더 밖(u, 0.25블록)에 있을 때만 — 보이는 자리에서 사라지지 않는다.
+export const RANGED_RETIRE_OFFSCREEN_MARGIN = 1
 export const ENEMY_STUCK_MOVE_EPSILON_SQ = 1e-6
 
 // JSX ENEMY_STATS와 수치를 맞춘 순수 런타임 lookup. 다음 통합 단계에서 Enemy.jsx가 이 정본을 import한다.
@@ -924,6 +928,12 @@ export class EnemySimulationRuntime {
     // 장애물 가장자리 돌기: 스테이지 layout.obstacleSteer(스8)에서만. context.obstacleSteer(boolean)가 있으면 그 값이 우선(테스트용).
     const obstacleSteer = obstacleCount > 0 && (typeof context.obstacleSteer === 'boolean' ? context.obstacleSteer : isObstacleSteerStage(context.stageId))
     const sightBlocked = context.sightBlocked
+    // 원거리 시야 규칙(2026-12-06): 스테이지 데이터 rangedNeedsSight(스8)이고 탄이 프롭에 막히는 스테이지일 때만.
+    // 투사체 좀비(탄이 있는 종)는 로사리까지 직선이 막힌 동안 쏘지 않고 로사리 쪽으로 걸어 나온다(projectileZombieBehavior). 다른 스테이지는 그대로.
+    const rangedNeedsSight = Boolean(context.rangedSightObstacles) && getExpansionStage(context.stageId)?.rangedNeedsSight === true
+    // 원거리 퇴근(2026-12-06): 스테이지 데이터 rangedRetireAfterSec(스8)만큼 산 투사체 좀비(탄이 있는 종)가 화면 밖에서 다가오는 중이면 보상 없이 빠진다.
+    const retireSec = getExpansionStage(context.stageId)?.rangedRetireAfterSec
+    const rangedRetireMs = Number.isFinite(retireSec) && retireSec > 0 && context.screenBounds ? retireSec * 1000 : 0
     let stepProjectileCount = initialProjectileCount
     let spatialChanged = false
     const gridHalfX = halfX + 6
@@ -1108,10 +1118,22 @@ export class EnemySimulationRuntime {
           }
         }
       } else if (isProjectileZombieType(type)) {
+        if (rangedRetireMs > 0 && projectileZombieBehavior(type)?.shot) {
+          const age = this._rangedAge ??= { ms: new Float32Array(MAX_ENEMIES), gen: new Uint32Array(MAX_ENEMIES) }
+          if (age.gen[index] !== generation) { age.gen[index] = generation; age.ms[index] = 0 }
+          age.ms[index] += deltaMs
+          const b = context.screenBounds
+          if (age.ms[index] >= rangedRetireMs && pool.state[index] === PZ_STATE.APPROACH
+            && (posX < b.minX - RANGED_RETIRE_OFFSCREEN_MARGIN || posX > b.maxX + RANGED_RETIRE_OFFSCREEN_MARGIN
+              || posZ < b.minZ - RANGED_RETIRE_OFFSCREEN_MARGIN || posZ > b.maxZ + RANGED_RETIRE_OFFSCREEN_MARGIN)) {
+            this._despawn(pool, index, ENEMY_EVENT_DESPAWN, 0, context.onDespawn)
+            continue
+          }
+        }
         // 투사체 좀비 15종. 접근 → 예고 → 발사 → 회복 상태기계는 projectileZombieBehavior.js가 소유한다.
         const args = this._pzArgs ??= {
           playerX: 0, playerZ: 0, posX: 0, posZ: 0, distance: 0, nx: 0, nz: 0, speed: 0, contactDist: 0, damage: 0,
-          hitReady: false, screenBounds: null, shotBudget: 0, deltaMs: 0,
+          hitReady: false, screenBounds: null, shotBudget: 0, deltaMs: 0, needSight: false, sightBlocked: false,
         }
         args.playerX = playerX; args.playerZ = playerZ; args.posX = posX; args.posZ = posZ
         args.distance = distance; args.nx = nx; args.nz = nz
@@ -1122,6 +1144,9 @@ export class EnemySimulationRuntime {
         args.screenBounds = context.screenBounds ?? null
         args.shotBudget = projectileZombieBudget
         args.deltaMs = deltaMs
+        args.needSight = rangedNeedsSight
+        // 로사리 무기 시야와 같은 판정(stageObjectColliders.isStageObjectSightBlocked의 여유 0.08u) — 좀비가 쏠 수 있으면 로사리도 맞힐 수 있다.
+        args.sightBlocked = rangedNeedsSight && !hasClearRangedSight(posX, posZ, playerX, playerZ, context.rangedSightObstacles, RANGED_NEEDS_SIGHT_PADDING)
         const pz = stepProjectileZombieBehavior(pool, index, args, this._pzResult ??= createProjectileZombieResult())
         projectileZombieBudget -= pz.cost
         velocityX = pz.velocityX

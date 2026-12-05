@@ -14,7 +14,9 @@ const WINDUP = 'b12AbacusWindup'
 const FLICK = 'b12AbacusFlick'
 const B12 = EXPANSION_BOSSES.B12
 const S8 = EXPANSION_STAGES.stage8
-const [ANCHOR_X, , ANCHOR_Z] = S8.layout.bossAnchorUnits
+// 시험 보스 자리 = 시계탑 북쪽 광장 (0, −2.8)(옛 보스 앵커). 앵커는 2026-12-06 시계탑 남쪽 (0, 3)으로 옮겼다(카메라 가림) —
+// 패턴 판정은 보스가 서 있는 자리 기준이라 북쪽 중앙통로 쪽 기하를 그대로 시험한다.
+const [ANCHOR_X, ANCHOR_Z] = [0, -2.8]
 const FRAME = 1000 / 60
 
 let heard

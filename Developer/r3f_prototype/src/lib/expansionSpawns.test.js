@@ -104,6 +104,12 @@ describe('boss anchor', () => {
     expect(Math.hypot(near[0], near[2] + 10)).toBeCloseTo(6, 6)
   })
 
+  // 2026-12-06: stage8 B12 앵커를 시계탑 남쪽 (0, 3)으로 옮겼다(카메라 가림). 실제 장애물·몸 반경으로 그 자리에 선다.
+  it('B12는 시계탑 남쪽 광장 (0, 3)에 선다(시작점 (0, −11)에서)', () => {
+    const b12 = expansionSpawnPosition('B12', 'stage8', { x: 0, z: -11 }, getStageBounds('stage8'), [], getStageObjectSightObstacles('stage8'), () => 0.5)
+    expect([b12[0], b12[2]]).toEqual([0, 3])
+  })
+
   // 2026-11-29: stage7은 학교 앞 마을(보스 B11 앵커 (0, 9))이 됐다 — 앵커 없는 초안 예시는 stage8 B07.
   it('앵커가 없는 확장 보스(stage8 B07)는 기존 링 규칙 그대로', () => {
     const b07 = expansionSpawnPosition('B07', 'stage8', { x: 0, z: 0 }, getStageBounds('stage8'), [], [], () => 0.25)

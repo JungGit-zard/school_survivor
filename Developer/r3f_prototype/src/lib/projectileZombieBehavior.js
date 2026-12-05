@@ -796,7 +796,8 @@ export function stepProjectileZombieBehavior(pool, index, a, out) {
       : p.move === 'ambush'
         ? distance <= p.ambushRange
         : distance <= p.fireRange && distance >= p.minFireDist
-    const ready = inRange && onScreen(a, a.posX, a.posZ)
+    // 시야 규칙(스테이지 rangedNeedsSight, 스8): 로사리까지 직선이 노점에 막힌 동안은 쏘기 시작하지 않는다(포물선 E115 포함).
+    const ready = inRange && onScreen(a, a.posX, a.posZ) && !(a.needSight && a.sightBlocked && p.shot)
       && (cost === 0 || a.shotBudget >= cost)
       && (!p.heal || hasDamagedAllyNear(pool, index, p.heal.radius))
       && (!p.shield || hasUnshieldedAllyNear(pool, index, p.shield.radius))
@@ -863,7 +864,12 @@ export function stepProjectileZombieBehavior(pool, index, a, out) {
     out.yaw = back ? facing + Math.PI : facing
     charging = true
   } else if (state === PZ_STATE.APPROACH) {
-    if (p.move === 'chase' || (p.move === 'lurk' && pool.attackCooldown[index] >= PZ_LURK_SPENT_MS)) {
+    if (a.needSight && a.sightBlocked && p.shot && (p.move === 'kite' || p.move === 'support' || p.move === 'dash')) {
+      // 시야 규칙(스8): 막힌 동안은 거리 유지 대신 로사리 쪽으로 걸어 나온다 — 노점 줄 끝·골목 틈으로 돌아 나오는 길은 enemySimulation 장애물 돌기가 낸다.
+      out.velocityX = nx * speed
+      out.velocityZ = nz * speed
+      out.moving = true
+    } else if (p.move === 'chase' || (p.move === 'lurk' && pool.attackCooldown[index] >= PZ_LURK_SPENT_MS)) {
       out.velocityX = nx * speed
       out.velocityZ = nz * speed
       out.moving = true
