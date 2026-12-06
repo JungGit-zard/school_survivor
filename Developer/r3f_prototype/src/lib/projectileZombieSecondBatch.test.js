@@ -231,7 +231,7 @@ describe('2차 10종 메커니즘(실제 런타임)', () => {
     const world = createWorld()
     spawn(world, 'E63', 0, 0)
     const out = run(world, { player: { x: 0, z: 4 }, seconds: 3.2 })
-    expect(out.projectileDamage).toBe(3)
+    expect(out.projectileDamage).toBe(5)
     expect(world.impulse.ms).toBeGreaterThan(0)
     expect(world.impulse.vz).toBeLessThan(0)
     expect(Math.abs(world.impulse.vz) * world.impulse.ms / 1000).toBeLessThanOrEqual(1.4 + 1e-6)

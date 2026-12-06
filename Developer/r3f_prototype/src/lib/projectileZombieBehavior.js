@@ -131,25 +131,30 @@ function shot(overrides) {
 //   E47 탄 6→4 · E50 탄 8→4, 쿨 3400→5200 · E57 탄 6→4 · E58 탄 5→3, 쿨 2400→3200 · E59 탄 10→6.
 //   스5는 감속을 프로브에 반영하면 17.8%(+5.5pp)라 E53 쿨 3000→4800, E60 탄 6→4.
 //   예고 길이·사거리·HP·XP·스폰 시각은 그대로다.
+// 2026-12-06 탄 피해 상향(Terry "적정히 어렵게 좀 상향해", 런타임 ×2 배율은 그대로, % = 새 100HP 기준 실효):
+//   단발 조준탄 16%(기본 8) · 연발/부채꼴/고리/궤도/도미노 1발 12%(6) · 예고 긴 큰 한 방(E48·E70·E71) 20%(10), E52 플라스크·파편 16%(8).
+//   E55(14)·E04(8)는 그대로, E51 합창은 5 유지, E64 가루 틱 2→3, E115 군밤 3→6.
+//   표 그대로 프로브(16판/스테이지)에서 스4 사망 9→11·스7 10→13이라 그 스테이지 사수만 깎았다:
+//   E59 10→8·E60 6→5(스4), E72 6→5·E79 6→5·E81 5→4(스6·스7). 나머지 표는 그대로다.
 export const PROJECTILE_ZOMBIE_BEHAVIORS = Object.freeze({
   // E46 지우개튕김: 지우개를 던지면 화면 가장자리·벽에서 최대 2번 튕겨 되돌아온다(룬트레이서식). 조준선 예고.
   49: Object.freeze({ ...base, id: 'E46', name: '지우개튕김',
     prefDist: 4.5, minDist: 2.5, fireRange: 6.0, telegraphDecal: 'line', decalSize: 3.0,
     cooldownMs: 2800,
-    shot: shot({ kind: SHOT_KIND.ERASER, motion: SHOT_MOTION.BOUNCE, bounces: 2, speed: 2.6, damage: 7, lifeMs: 3000, hitRadius: 0.11 }) }),
+    shot: shot({ kind: SHOT_KIND.ERASER, motion: SHOT_MOTION.BOUNCE, bounces: 2, speed: 2.6, damage: 8, lifeMs: 3000, hitRadius: 0.11 }) }),
   // E47 종이비행기: 느린 종이비행기가 초당 45°까지 플레이어 쪽으로 휘어 온다(누적 90°에서 직진 고정).
   //   직각으로 꺾으면 떨어진다. 위험도가 가장 낮은 사수.
   50: Object.freeze({ ...base, id: 'E47', name: '종이비행기',
     prefDist: 4.5, minDist: 3.0, fireRange: 6.0, telegraphDecal: 'line', decalSize: 2.0,
     cooldownMs: 3000,
-    shot: shot({ kind: SHOT_KIND.PAPER_PLANE, motion: SHOT_MOTION.HOMING, speed: 1.6, damage: 4, lifeMs: 4200, hitRadius: 0.12,
+    shot: shot({ kind: SHOT_KIND.PAPER_PLANE, motion: SHOT_MOTION.HOMING, speed: 1.6, damage: 6, lifeMs: 4200, hitRadius: 0.12,
       p0: 45 * DEG, p1: 90 * DEG }) }),
   // E48 부메랑자: 자를 던지면 4u 나갔다가 같은 선으로 되돌아온다. 던진 뒤 1.6초 서서 기다린다(취약 구간).
   //   v=3.6, 감속 1.62u/s² → 정지 거리 4.0u(1블록), 2.2초 뒤 귀환 시작. 그래서 4.0u 안에서만 던진다.
   51: Object.freeze({ ...base, id: 'E48', name: '부메랑자',
     prefDist: 3.5, minDist: 2.0, fireRange: 4.0, telegraphDecal: 'line', decalSize: 4.0,
     cooldownMs: 3600, recoverMs: 1600,
-    shot: shot({ kind: SHOT_KIND.RULER, motion: SHOT_MOTION.RETURN, speed: 3.6, damage: 9, lifeMs: 4400, hitRadius: 0.12,
+    shot: shot({ kind: SHOT_KIND.RULER, motion: SHOT_MOTION.RETURN, speed: 3.6, damage: 10, lifeMs: 4400, hitRadius: 0.12,
       p0: 1.62 }) }),
   // E49 양동이청소: 예고 시작 때의 플레이어 자리에 물을 포물선으로 던진다. 착지점 원이 예고부터 보이고
   //   (확정→착지 1.6초), 착지하면 반경 0.9u 물웅덩이가 4초 남아 안에서 이동속도 −35%. 피해 0.
@@ -158,12 +163,12 @@ export const PROJECTILE_ZOMBIE_BEHAVIORS = Object.freeze({
     cooldownMs: 5000, recoverMs: 500,
     shot: shot({ kind: SHOT_KIND.WATER_BLOB, motion: SHOT_MOTION.LOB, speed: 1, damage: 0, lifeMs: 5000, hitRadius: 0,
       p2: 1100, p3: 0.9, endZoneKind: SHOT_KIND.ZONE_WATER, endZoneRadius: 0.9, endZoneMs: 4000, endZoneSlow: 0.65 }) }),
-  // E50 배구스파이크: 예고 시작 때 플레이어 자리로 스파이크. 착지점 원(0.8u) 확정 후 1.4초 뒤 착지 피해 4,
+  // E50 배구스파이크: 예고 시작 때 플레이어 자리로 스파이크. 착지점 원(0.8u) 확정 후 1.4초 뒤 착지 피해 8,
   //   같은 방향으로 1.4u 한 번 더 튄다(두 번째 착지점 원은 첫 착지 순간부터 0.54초 보인다).
   53: Object.freeze({ ...base, id: 'E50', name: '배구스파이크',
     prefDist: 4.5, minDist: 2.5, fireRange: 6.5, target: 'player', telegraphDecal: 'ring', decalSize: 0.8,
     cooldownMs: 5200,
-    shot: shot({ kind: SHOT_KIND.VOLLEYBALL, motion: SHOT_MOTION.LOB, speed: 1, damage: 4, lifeMs: 4000, hitRadius: 0,
+    shot: shot({ kind: SHOT_KIND.VOLLEYBALL, motion: SHOT_MOTION.LOB, speed: 1, damage: 8, lifeMs: 4000, hitRadius: 0,
       p2: 900, p3: 0.8, p4: 1.4, bounces: 1 }) }),
   // E51 합창지휘: 지휘봉을 들었다 내리면 음표 3개가 0.3초 간격으로 같은 선을 따라 물결치며(진폭 0.5u) 날아온다.
   54: Object.freeze({ ...base, id: 'E51', name: '합창지휘',
@@ -176,7 +181,7 @@ export const PROJECTILE_ZOMBIE_BEHAVIORS = Object.freeze({
   55: Object.freeze({ ...base, id: 'E52', name: '플라스크분열',
     prefDist: 4.5, minDist: 3.0, fireRange: 5.5, target: 'ahead', aheadU: 3.0, telegraphDecal: 'ring', decalSize: 0.35,
     cooldownMs: 3200,
-    shot: shot({ kind: SHOT_KIND.FLASK, motion: SHOT_MOTION.SPLIT, speed: 2.2, damage: 5, lifeMs: 3000, hitRadius: 0.12,
+    shot: shot({ kind: SHOT_KIND.FLASK, motion: SHOT_MOTION.SPLIT, speed: 2.2, damage: 8, lifeMs: 3000, hitRadius: 0.12,
       p0: 1360, p1: 3, p2: 25 * DEG, p3: 2.6, p4: 1000 }) }),
   // E53 물감뿌림: 빠르게 2.8u까지 붙어 서서 부채꼴(±15°) 물감 3발(사거리 3.0u) → 맞으면 1.2초 −20%, 탄이 끝난 자리에
   //   작은 물감 자국(0.45u, 2.5초, −25%)이 남는다 → 뒤로 1초 빠진다.
@@ -184,14 +189,14 @@ export const PROJECTILE_ZOMBIE_BEHAVIORS = Object.freeze({
     move: 'dash', prefDist: 2.8, minDist: 1.2, fireRange: 3.0, minFireDist: 1.0,
     volley: 'spread', count: 3, spreadDeg: 15, telegraphDecal: 'line', decalSize: 2.8,
     cooldownMs: 4800, recoverMs: 1000, recoverMove: 'retreat',
-    shot: shot({ kind: SHOT_KIND.PAINT, motion: SHOT_MOTION.STRAIGHT, speed: 3.2, damage: 4, lifeMs: 950, hitRadius: 0.1,
+    shot: shot({ kind: SHOT_KIND.PAINT, motion: SHOT_MOTION.STRAIGHT, speed: 3.2, damage: 6, lifeMs: 950, hitRadius: 0.1,
       hitSlowMul: 0.8, hitSlowMs: 1200, endZoneKind: SHOT_KIND.ZONE_PAINT, endZoneRadius: 0.45, endZoneMs: 2500, endZoneSlow: 0.75 }) }),
   // E54 확성기방송: 0.8초 예고 뒤 ±30° 부채꼴로 느린 음파 5발(15° 간격, 사거리 5.8u). 3u 거리에서 탄 사이 틈이 0.8u라
   //   사이로 빠지거나 부채꼴 밖으로 나가면 된다.
   57: Object.freeze({ ...base, id: 'E54', name: '확성기방송',
     prefDist: 4.5, minDist: 2.0, fireRange: 5.5, volley: 'spread', count: 5, spreadDeg: 30,
     telegraphDecal: 'line', decalSize: 3.5, cooldownMs: 3800, recoverMs: 600,
-    shot: shot({ kind: SHOT_KIND.SOUND_WAVE, motion: SHOT_MOTION.STRAIGHT, speed: 1.6, damage: 4, lifeMs: 3600, hitRadius: 0.14 }) }),
+    shot: shot({ kind: SHOT_KIND.SOUND_WAVE, motion: SHOT_MOTION.STRAIGHT, speed: 1.6, damage: 6, lifeMs: 3600, hitRadius: 0.14 }) }),
   // E55 강속구 야구부: 1.1초 와인드업. 앞 0.6초는 조준선이 플레이어를 따라가고, 남은 0.5초에 확정·깜빡인 뒤
   //   6u/s 강속구(피해 14). 최소 3.5u 밖에서만 던진다 → 확정부터 맞기까지 최소 0.5 + 0.58 = 1.08초.
   58: Object.freeze({ ...base, id: 'E55', name: '강속구 야구부',
@@ -213,27 +218,27 @@ export const PROJECTILE_ZOMBIE_BEHAVIORS = Object.freeze({
     // cooldown 3200 → 4200 / damage 7 → 6 (2026-11-04 런타임 프로브): hp 70(스3 실효 101)이라 오래 살아남아
     //   스3 사망이 8/24 → 12/24로 늘었다. 카드 3장 일제사격은 그대로 두고 빈도와 1장 피해만 줄인다.
     telegraphDecal: 'line', decalSize: 5.0, cooldownMs: 4200, recoverMs: 500,
-    shot: shot({ kind: SHOT_KIND.ATTENDANCE_CARD, motion: SHOT_MOTION.STRAIGHT, speed: 3.0, damage: 4, lifeMs: 2000, hitRadius: 0.10 }) }),
+    shot: shot({ kind: SHOT_KIND.ATTENDANCE_CARD, motion: SHOT_MOTION.STRAIGHT, speed: 3.0, damage: 6, lifeMs: 2000, hitRadius: 0.10 }) }),
   // E58 줄넘기 매복: 바닥에 웅크려(몸이 반쯤 가라앉음) 천천히 기어 온다. 2.8u 안에 들어오면 일어서며 0.5초 예고 →
-  //   줄이 7u/s로 3u까지 뻗었다 되감긴다(피해 3 + 0.8초 −30%). 공격 뒤 다시 숨는다.
+  //   줄이 7u/s로 3u까지 뻗었다 되감긴다(피해 6 + 0.8초 −30%). 공격 뒤 다시 숨는다.
   61: Object.freeze({ ...base, id: 'E58', name: '줄넘기 매복',
     move: 'ambush', ambushRange: 2.8, fireRange: 2.8, minFireDist: 0.6, telegraphDecal: 'line', decalSize: 3.0,
     cooldownMs: 3200, recoverMs: 900,
-    shot: shot({ kind: SHOT_KIND.JUMP_ROPE, motion: SHOT_MOTION.RETURN, speed: 7.0, damage: 3, lifeMs: 1700, hitRadius: 0.14,
+    shot: shot({ kind: SHOT_KIND.JUMP_ROPE, motion: SHOT_MOTION.RETURN, speed: 7.0, damage: 6, lifeMs: 1700, hitRadius: 0.14,
       p0: 8.17, hitSlowMul: 0.7, hitSlowMs: 800 }) }),
-  // E59 우유당번: 예고 시작 때의 플레이어 자리까지 우유갑을 굴려 멈추고, 0.7초 깜빡인 뒤 반경 0.7u로 터진다(피해 6).
+  // E59 우유당번: 예고 시작 때의 플레이어 자리까지 우유갑을 굴려 멈추고, 0.7초 깜빡인 뒤 반경 0.7u로 터진다(피해 8).
   //   멈출 자리의 원이 예고부터 보인다(4u 거리면 확정→폭발 0.5 + 2.0 + 0.7 = 3.2초). 감속은 발사 때 거리로 정한다.
   62: Object.freeze({ ...base, id: 'E59', name: '우유당번',
     prefDist: 4.0, minDist: 2.0, fireRange: 5.5, target: 'player', telegraphDecal: 'ring', decalSize: 0.7,
     cooldownMs: 4200, recoverMs: 600,
-    shot: shot({ kind: SHOT_KIND.MILK_CARTON, motion: SHOT_MOTION.FUSE, speed: 4.0, damage: 6, lifeMs: 4500, hitRadius: 0.12,
+    shot: shot({ kind: SHOT_KIND.MILK_CARTON, motion: SHOT_MOTION.FUSE, speed: 4.0, damage: 8, lifeMs: 4500, hitRadius: 0.12,
       p0: 4.0, p1: 700, p2: 0.7 }) }),
   // E60 배수구잠복: 바닥에 숨어 기어 오다 2.6u 안에서 솟아오르며(발밑 원 0.5초) 6방향 물줄기(한 줄기는 플레이어 쪽).
   //   2.6u 거리에서 물줄기 사이 틈이 2.7u라 옆으로 1.4u만 비키면 사이에 선다. 쏜 뒤 다시 숨는다.
   63: Object.freeze({ ...base, id: 'E60', name: '배수구잠복',
     move: 'ambush', ambushRange: 2.6, fireRange: 2.6, minFireDist: 0, volley: 'radial', count: 6,
     telegraphDecal: 'self', decalSize: 0.6, cooldownMs: 3200, recoverMs: 800,
-    shot: shot({ kind: SHOT_KIND.DRAIN_WATER, motion: SHOT_MOTION.STRAIGHT, speed: 2.4, damage: 4, lifeMs: 1600, hitRadius: 0.11 }) }),
+    shot: shot({ kind: SHOT_KIND.DRAIN_WATER, motion: SHOT_MOTION.STRAIGHT, speed: 2.4, damage: 5, lifeMs: 1600, hitRadius: 0.11 }) }),
 
   // ── 2차 10종(2026-11-07). typeCode 64는 E59 미니 예약이라 65부터다. ──────────────────────────────
   // E61 급식판 돌진: 0.8초 웅크린 뒤(조준선 3.8u) 급식판을 앞세워 4.2u/s로 0.9초 일직선 돌진(닿으면 9).
@@ -251,27 +256,27 @@ export const PROJECTILE_ZOMBIE_BEHAVIORS = Object.freeze({
     prefDist: 3.0, minDist: 1.8, fireRange: 3.2, minFireDist: 2.4,
     volley: 'charge', chargeSpeed: 4.6, chargeMs: 650, chargeLegs: 2, chargeDamage: 8,
     telegraphDecal: 'line', decalSize: 3.0, cooldownMs: 4200, recoverMs: 700, shot: null }),
-  // E63 마이크줄 방송부: 조준선(5u) 뒤 마이크를 줄째 던진다(4.5u/s). 맞으면 피해 3 + 사수 쪽으로 1.4u 끌려간다(0.25초).
+  // E63 마이크줄 방송부: 조준선(5u) 뒤 마이크를 줄째 던진다(4.5u/s). 맞으면 피해 5 + 사수 쪽으로 1.4u 끌려간다(0.25초).
   67: Object.freeze({ ...base, id: 'E63', name: '마이크줄',
     prefDist: 4.5, minDist: 2.6, fireRange: 5.0, minFireDist: 2.0,
     telegraphDecal: 'line', decalSize: 5.0, cooldownMs: 4400, recoverMs: 500,
-    shot: shot({ kind: SHOT_KIND.MIC_CORD, motion: SHOT_MOTION.STRAIGHT, speed: 4.5, damage: 3, lifeMs: 1150, hitRadius: 0.12,
+    shot: shot({ kind: SHOT_KIND.MIC_CORD, motion: SHOT_MOTION.STRAIGHT, speed: 4.5, damage: 5, lifeMs: 1150, hitRadius: 0.12,
       impulseU: -1.4, impulseMs: 250 }) }),
   // E64 분필가루: 예고 시작 때 플레이어 자리에 칠판지우개 가루를 포물선으로 턴다(착지점 원 1.0u, 확정→착지 1.4초).
-  //   착지 피해는 없고 반경 1.0u 가루 구름이 3.5초 남아 안에 있으면 0.7초마다 2. 감속은 없다 — 지나가는 건 괜찮고 머무는 게 위험하다.
+  //   착지 피해는 없고 반경 1.0u 가루 구름이 3.5초 남아 안에 있으면 0.7초마다 3. 감속은 없다 — 지나가는 건 괜찮고 머무는 게 위험하다.
   68: Object.freeze({ ...base, id: 'E64', name: '분필가루',
     prefDist: 4.0, minDist: 2.2, fireRange: 5.5, target: 'player', telegraphDecal: 'ring', decalSize: 1.0,
     cooldownMs: 5600, recoverMs: 500,
     shot: shot({ kind: SHOT_KIND.CHALK_BOMB, motion: SHOT_MOTION.LOB, speed: 1, damage: 0, lifeMs: 3000, hitRadius: 0,
       p2: 900, p3: 1.0, endZoneKind: SHOT_KIND.ZONE_CHALK, endZoneRadius: 1.0, endZoneMs: 3500, endZoneSlow: 1,
-      endZoneDamage: 2, endZoneTickMs: 700 }) }),
+      endZoneDamage: 3, endZoneTickMs: 700 }) }),
   // E65 시험감독: 예고 시작 때 플레이어 자리를 반경 2.4u 고리로 감싼다(0.7초). 고리 위 6장의 시험지가 2.0u/s로
   //   가운데로 모인다(1.2초). 바퀴살 하나는 사수 쪽 선 위라, 조준선과 직각으로(옆으로) 걸어 나가면 바퀴살 사이 틈이다.
   69: Object.freeze({ ...base, id: 'E65', name: '시험감독',
     prefDist: 5.0, minDist: 3.0, fireRange: 6.5, minFireDist: 2.5, target: 'player',
     volley: 'converge', count: 6, ringRadius: 2.4, telegraphDecal: 'ring', decalSize: 2.4,
     cooldownMs: 5400, recoverMs: 600,
-    shot: shot({ kind: SHOT_KIND.EXAM_PAPER, motion: SHOT_MOTION.STRAIGHT, speed: 2.0, damage: 3, lifeMs: 1300, hitRadius: 0.11 }) }),
+    shot: shot({ kind: SHOT_KIND.EXAM_PAPER, motion: SHOT_MOTION.STRAIGHT, speed: 2.0, damage: 6, lifeMs: 1300, hitRadius: 0.11 }) }),
   // E66 플라나리아 생물부: 공격 없이 쫓아온다. 체력이 절반 이하가 되면 0.5초 몸을 비튼 뒤 둘로 갈라진다
   //   (지금 체력 그대로 한 마리 더, 둘 다 0.82배 크기). 갈라진 개체는 다시 갈라지지 않는다.
   70: Object.freeze({ ...base, id: 'E66', name: '플라나리아',
@@ -291,50 +296,50 @@ export const PROJECTILE_ZOMBIE_BEHAVIORS = Object.freeze({
     move: 'dash', prefDist: 2.0, minDist: 1.0, fireRange: 2.4, minFireDist: 0, volley: 'orbit', count: 3,
     orbit: Object.freeze({ radius: 1.1, turnsPerSec: 0.75, orbitMs: 1800 }),
     telegraphDecal: 'self', decalSize: 1.1, cooldownMs: 5200, recoverMs: 1800,
-    shot: shot({ kind: SHOT_KIND.GLOBE, motion: SHOT_MOTION.ORBIT, speed: 2.4, damage: 3, lifeMs: 3000, hitRadius: 0.14 }) }),
+    shot: shot({ kind: SHOT_KIND.GLOBE, motion: SHOT_MOTION.ORBIT, speed: 2.4, damage: 6, lifeMs: 3000, hitRadius: 0.14 }) }),
   // E69 도미노: 조준선(4.8u)을 긋고 그 위에 도미노 5장을 세운다(1.2u부터 0.9u 간격). 0.6초 뒤 가까운 것부터
-  //   0.16초 간격으로 차례로 쓰러지며 반경 0.45u로 터진다(피해 4). 선에서 옆으로 한 걸음이면 전부 빗나간다.
+  //   0.16초 간격으로 차례로 쓰러지며 반경 0.45u로 터진다(피해 6). 선에서 옆으로 한 걸음이면 전부 빗나간다.
   73: Object.freeze({ ...base, id: 'E69', name: '도미노',
     prefDist: 4.0, minDist: 2.0, fireRange: 4.8, minFireDist: 1.2, volley: 'domino', count: 5,
     domino: Object.freeze({ startU: 1.2, stepU: 0.9, fuseMs: 600, stepMs: 160, radius: 0.45 }),
     telegraphDecal: 'line', decalSize: 4.8, cooldownMs: 4800, recoverMs: 600,
-    shot: shot({ kind: SHOT_KIND.DOMINO, motion: SHOT_MOTION.FUSE, speed: 0, damage: 4, lifeMs: 2000, hitRadius: 0.1 }) }),
+    shot: shot({ kind: SHOT_KIND.DOMINO, motion: SHOT_MOTION.FUSE, speed: 0, damage: 6, lifeMs: 2000, hitRadius: 0.1 }) }),
   // E70 숨바꼭질 술래: 예고 시작 때 플레이어 자리에 원(0.75u)을 찍고 0.9초 숫자를 센다. 그 자리로 순간이동한 뒤
-  //   0.4초 뒤 술래 터치가 터진다(피해 6). 원이 보이는 1.3초 안에 원 밖으로 나가면 된다.
+  //   0.4초 뒤 술래 터치가 터진다(피해 10). 원이 보이는 1.3초 안에 원 밖으로 나가면 된다.
   74: Object.freeze({ ...base, id: 'E70', name: '숨바꼭질 술래',
     prefDist: 4.0, minDist: 2.0, fireRange: 5.0, minFireDist: 1.5, target: 'player', volley: 'blink', count: 1,
     blink: Object.freeze({ fuseMs: 400, radius: 0.75 }),
     telegraphDecal: 'ring', decalSize: 0.75, cooldownMs: 5600, recoverMs: 600,
-    shot: shot({ kind: SHOT_KIND.TAG_MARK, motion: SHOT_MOTION.FUSE, speed: 0, damage: 6, lifeMs: 1200, hitRadius: 0.1 }) }),
+    shot: shot({ kind: SHOT_KIND.TAG_MARK, motion: SHOT_MOTION.FUSE, speed: 0, damage: 10, lifeMs: 1200, hitRadius: 0.1 }) }),
 
   // ── 블록 좀비 18종(2026-11-14, typeCode 76~93, lib/blockyZombieRoster.js). ─────────────────────────
   // Terry "난이도보다 구현이 우선". 새 행동 체계를 만들지 않고 위 원형(돌진·순간이동·부채꼴·연발·포물선·회복·방패)을
   // 다른 수치로 다시 쓴다. 근접형은 move 'chase'(늘 다가온다) + 짧은 몸 돌진(0.35~0.7초)이라 돌진 한 번에 접촉 쿨다운
   // (500ms) 안쪽으로 한 번만 닿는다. 스1에 들어가는 셋(E77·E78·E82)은 탄이 없다(스1 원거리 금지).
   // E71 학예회 닌자: E70 술래 문법. 예고 시작 때 플레이어 자리에 원(0.7u)을 찍고 0.9초 웅크렸다가 그 자리로 순간이동,
-  //   0.45초 뒤 수리검 터치(피해 6). 원이 보이는 1.35초 안에 원 밖으로 나가면 된다.
+  //   0.45초 뒤 수리검 터치(피해 10). 원이 보이는 1.35초 안에 원 밖으로 나가면 된다.
   76: Object.freeze({ ...base, id: 'E71', name: '학예회 닌자',
     prefDist: 4.0, minDist: 2.0, fireRange: 5.0, minFireDist: 1.5, target: 'player', volley: 'blink', count: 1,
     blink: Object.freeze({ fuseMs: 450, radius: 0.7 }),
     telegraphDecal: 'ring', decalSize: 0.7, cooldownMs: 6000, recoverMs: 600,
-    shot: shot({ kind: SHOT_KIND.TAG_MARK, motion: SHOT_MOTION.FUSE, speed: 0, damage: 6, lifeMs: 1200, hitRadius: 0.1 }) }),
+    shot: shot({ kind: SHOT_KIND.TAG_MARK, motion: SHOT_MOTION.FUSE, speed: 0, damage: 10, lifeMs: 1200, hitRadius: 0.1 }) }),
   // E72 교통지도: E54 확성기 문법을 줄였다. 0.7초 호루라기 예고 뒤 ±20° 부채꼴 음파 3발(사거리 5.4u).
   77: Object.freeze({ ...base, id: 'E72', name: '교통지도',
     prefDist: 4.5, minDist: 2.2, fireRange: 5.5, volley: 'spread', count: 3, spreadDeg: 20,
     telegraphDecal: 'line', decalSize: 3.5, cooldownMs: 4400, recoverMs: 600,
-    shot: shot({ kind: SHOT_KIND.SOUND_WAVE, motion: SHOT_MOTION.STRAIGHT, speed: 1.8, damage: 4, lifeMs: 3000, hitRadius: 0.13 }) }),
-  // E73 해적 분장: E50 배구 문법. 예고 시작 때 플레이어 자리로 "대포알" 공을 포물선으로 던진다(착지점 원 0.8u, 1초 비행, 피해 5, 튀지 않음).
+    shot: shot({ kind: SHOT_KIND.SOUND_WAVE, motion: SHOT_MOTION.STRAIGHT, speed: 1.8, damage: 5, lifeMs: 3000, hitRadius: 0.13 }) }),
+  // E73 해적 분장: E50 배구 문법. 예고 시작 때 플레이어 자리로 "대포알" 공을 포물선으로 던진다(착지점 원 0.8u, 1초 비행, 피해 8, 튀지 않음).
   78: Object.freeze({ ...base, id: 'E73', name: '해적 분장',
     prefDist: 4.5, minDist: 2.5, fireRange: 6.0, target: 'player', telegraphDecal: 'ring', decalSize: 0.8,
     cooldownMs: 5000, recoverMs: 500,
-    shot: shot({ kind: SHOT_KIND.VOLLEYBALL, motion: SHOT_MOTION.LOB, speed: 1, damage: 5, lifeMs: 3500, hitRadius: 0,
+    shot: shot({ kind: SHOT_KIND.VOLLEYBALL, motion: SHOT_MOTION.LOB, speed: 1, damage: 8, lifeMs: 3500, hitRadius: 0,
       p2: 1000, p3: 0.8, p4: 0, bounces: 0 }) }),
-  // E74 로봇부 번개: E57 연발 문법. 조준선 뒤 0.28초 간격 직선탄 3발(피해 3). 옆으로 한 걸음이면 전부 빈다.
+  // E74 로봇부 번개: E57 연발 문법. 조준선 뒤 0.28초 간격 직선탄 3발(피해 6). 옆으로 한 걸음이면 전부 빈다.
   //   간격 0.22 → 0.28초(Terry 2026-12-06 "연사간격 늘려" — 무적 0.26초보다 길어야 세 발이 다 맞는다).
   79: Object.freeze({ ...base, id: 'E74', name: '로봇부 번개',
     prefDist: 4.5, minDist: 2.5, fireRange: 5.5, volley: 'salvo', count: 3, intervalMs: 280,
     telegraphDecal: 'line', decalSize: 4.5, cooldownMs: 4400, recoverMs: 500,
-    shot: shot({ kind: SHOT_KIND.BASEBALL, motion: SHOT_MOTION.STRAIGHT, speed: 3.2, damage: 3, lifeMs: 1800, hitRadius: 0.09 }) }),
+    shot: shot({ kind: SHOT_KIND.BASEBALL, motion: SHOT_MOTION.STRAIGHT, speed: 3.2, damage: 6, lifeMs: 1800, hitRadius: 0.09 }) }),
   // E75 로봇부 하트: E62 셔틀런 문법. 0.7초 웅크린 뒤 4.2u/s로 0.6초 달리고 같은 선으로 되돌아온다(닿으면 7).
   //   2.4u 밖에서만 출발한다(E62와 같은 이유 — 한 번 돌진에 두 번 맞지 않게). 사거리는 E62처럼 머무는 거리(3.0)보다 길다.
   80: Object.freeze({ ...base, id: 'E75', name: '로봇부 하트',
@@ -357,23 +362,23 @@ export const PROJECTILE_ZOMBIE_BEHAVIORS = Object.freeze({
     move: 'support', prefDist: 5.0, minDist: 3.5, fireRange: 9.0, minFireDist: 0, volley: 'shield',
     shield: Object.freeze({ radius: 2.4, armor: 4, maxTargets: 3, lifeBudget: 16 }),
     telegraphDecal: 'self', decalSize: 2.4, cooldownMs: 6000, recoverMs: 600, shot: null }),
-  // E79 학부모회장: 명함 2장을 0.28초 간격으로 같은 선에 날린다(피해 4).
+  // E79 학부모회장: 명함 2장을 0.28초 간격으로 같은 선에 날린다(피해 5).
   //   간격 0.2 → 0.28초(Terry 2026-12-06 "연사간격 늘려" — 무적 0.26초보다 길어야 두 장이 다 맞는다).
   84: Object.freeze({ ...base, id: 'E79', name: '학부모회장',
     prefDist: 4.2, minDist: 2.2, fireRange: 5.5, volley: 'salvo', count: 2, intervalMs: 280,
     telegraphDecal: 'line', decalSize: 5.0, cooldownMs: 4000, recoverMs: 500,
-    shot: shot({ kind: SHOT_KIND.ATTENDANCE_CARD, motion: SHOT_MOTION.STRAIGHT, speed: 3.2, damage: 4, lifeMs: 1800, hitRadius: 0.10 }) }),
-  // E80 축제 부채: 부채를 휘둘러 ±25° 부채꼴 종이 바람 3장(피해 4, 사거리 4.8u).
+    shot: shot({ kind: SHOT_KIND.ATTENDANCE_CARD, motion: SHOT_MOTION.STRAIGHT, speed: 3.2, damage: 5, lifeMs: 1800, hitRadius: 0.10 }) }),
+  // E80 축제 부채: 부채를 휘둘러 ±25° 부채꼴 종이 바람 3장(피해 6, 사거리 4.8u).
   85: Object.freeze({ ...base, id: 'E80', name: '축제 부채',
     prefDist: 4.0, minDist: 2.2, fireRange: 5.0, volley: 'spread', count: 3, spreadDeg: 25,
     telegraphDecal: 'line', decalSize: 3.0, cooldownMs: 4200, recoverMs: 600,
-    shot: shot({ kind: SHOT_KIND.EXAM_PAPER, motion: SHOT_MOTION.STRAIGHT, speed: 2.2, damage: 4, lifeMs: 2200, hitRadius: 0.11 }) }),
-  // E81 PC방 게이머: 3점사. 0.7초 조준 뒤 0.28초 간격 직선탄 3발(피해 3). 2u 밖에서만 쏜다.
+    shot: shot({ kind: SHOT_KIND.EXAM_PAPER, motion: SHOT_MOTION.STRAIGHT, speed: 2.2, damage: 6, lifeMs: 2200, hitRadius: 0.11 }) }),
+  // E81 PC방 게이머: 3점사. 0.7초 조준 뒤 0.28초 간격 직선탄 3발(피해 4). 2u 밖에서만 쏜다.
   //   간격 0.12 → 0.28초(Terry 2026-12-06 "연사간격 늘려" — 무적 0.26초보다 길어야 세 발이 다 맞는다).
   86: Object.freeze({ ...base, id: 'E81', name: 'PC방 게이머',
     prefDist: 4.8, minDist: 2.8, fireRange: 6.0, minFireDist: 2.0, volley: 'salvo', count: 3, intervalMs: 280,
     telegraphDecal: 'line', decalSize: 5.5, cooldownMs: 4600, recoverMs: 500,
-    shot: shot({ kind: SHOT_KIND.ERASER, motion: SHOT_MOTION.STRAIGHT, speed: 3.0, damage: 3, lifeMs: 1900, hitRadius: 0.10 }) }),
+    shot: shot({ kind: SHOT_KIND.ERASER, motion: SHOT_MOTION.STRAIGHT, speed: 3.0, damage: 4, lifeMs: 1900, hitRadius: 0.10 }) }),
   // E82 씨름부: 늘 다가오다 2.2u 안에서 0.6초 두 팔을 들었다가 3.6u/s로 0.4초 몸통 박치기(닿으면 9).
   87: Object.freeze({ ...base, id: 'E82', name: '씨름부',
     move: 'chase', fireRange: 2.2, minFireDist: 0.6,
