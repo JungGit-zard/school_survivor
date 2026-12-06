@@ -23,6 +23,8 @@ export const MARKET_GROUND_COLORS = Object.freeze({
 const TILE = Object.freeze({ aisle: 1.05, tile: 0.9, sidewalk: 1.6, plaza: 3.2, asphalt: 1.6, kerb: 1.4, outer: 2.2 })
 const Y = Object.freeze({ outer: -0.03, asphalt: -0.022, sidewalk: -0.02, plaza: -0.018, aisle: -0.016, tile: -0.014, patch: -0.012, details: -0.006 })
 const FAR = 48
+// The coplanar details mesh draws after every other opaque ground piece (renderOrder 0), see createMarketGround.
+export const MARKET_GROUND_DETAILS_RENDER_ORDER = 1
 
 // Child order = Studio part order (append only).
 export const MARKET_GROUND_PIECES = Object.freeze(['outer-floor', 'gate-asphalt', 'sidewalks', 'shop-patches', 'plaza-granite', 'aisle-paving', 'stall-tiles', 'details'])
@@ -175,7 +177,14 @@ export function createMarketGround({ halfX, halfZ, obstacles = [] }) {
     // white stop lines on the gate asphalt + a yellow zig line at the south (parking entrance)
     paint(C.line, () => { for (const z of L.stopLines) rect(P, I, ...box(-X + 0.4, X - 0.4, z - 0.12, z + 0.12)) })
     paint(C.yellow, () => { for (const s2 of [-1, 1]) rect(P, I, ...box(s2 * (A + 0.5) - 0.06, s2 * (A + 0.5) + 0.06, L.south[0] + 2.4, halfZ + 2.5)) })
-    add('details', P, I, { y: Y.details, tile: TILE.kerb, material: mat('details', 'kerb', '#ffffff', true), colors })
+    // The details are many overlapping paints in ONE mesh at ONE height (yellow dashes and kerbs over the shade pools,
+    // drain slots over their frames, cardboard over shade…). With depth writes on they z-fought each other: any
+    // sub-pixel camera move flipped which paint won, so the lane edges flickered (Terry 12-06 「바닥이 깜빡거린다」).
+    // Drawn after the other ground pieces without writing depth, each paint is tested only against the ground below
+    // (6 mm down) and props/characters in front, and later paints cover earlier ones in build order.
+    const details = add('details', P, I, { y: Y.details, tile: TILE.kerb, material: mat('details', 'kerb', '#ffffff', true), colors })
+    details.renderOrder = MARKET_GROUND_DETAILS_RENDER_ORDER
+    details.material.depthWrite = false
   }
 
   group.updateMatrixWorld(true)
