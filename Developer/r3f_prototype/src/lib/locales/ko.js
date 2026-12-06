@@ -583,6 +583,8 @@ export default {
   'shop.sale.endsIn': '{sec}초 남음',
   'shop.sale.directionAria': '가게 방향 {arrow}',
   'shop.shutter': '가게들이 셔터를 내렸어요',
+  // 스6 붕어빵 리어카 205초 덮개(lib/classicCartStalls.js) — 스8 'shop.shutter'와 같은 자리·시각에 뜬다.
+  'shop.cartCover': '리어카가 덮개를 내렸어요',
   'hud.shopGoldSpent': '상점에서 쓴 골드 −{gold}',
   'hud.part1Complete.title': '교문 탈출 성공',
   'hud.part1Complete.hint': '1부 완결! 좀비학교를 빠져나왔어요.',

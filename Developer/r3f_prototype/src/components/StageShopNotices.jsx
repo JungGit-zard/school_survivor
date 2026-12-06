@@ -4,6 +4,7 @@ import { selectFlashSale, selectShopShutterDown, useGameStore } from '../store/u
 import { useT } from '../lib/i18n.js'
 import { playerPos, screenBounds } from '../lib/refs.js'
 import { getStageShopSeller } from '../lib/stageShops.js'
+import { getClassicCartStall } from '../lib/classicCartStalls.js'
 import { getPortalDirectionArrow } from '../lib/portalObjective.js'
 import { SHOP_PROXIMITY_POLL_MS, SHOP_SHUTTER_NOTICE_MS, shopSellerName } from '../lib/stageShopUi.js'
 import { uiBorders, uiPalette, uiShadows, uiType } from '../lib/uiStyle.js'
@@ -71,7 +72,7 @@ export default function StageShopNotices({ stageId, phase, gameKey, hidden = fal
     return (
       <div data-testid="stage-shop-shutter" className="stage-shop-banner" role="status" aria-live="polite" style={{ ...styles.banner, ...styles.shutter }}>
         <span aria-hidden="true">🔒</span>
-        <span style={styles.text}>{t('shop.shutter')}</span>
+        <span style={styles.text}>{t(getClassicCartStall(stageId) ? 'shop.cartCover' : 'shop.shutter')}</span>
       </div>
     )
   }

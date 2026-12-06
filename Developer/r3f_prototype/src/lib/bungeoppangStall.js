@@ -78,6 +78,11 @@ export const STALL_DAMAGERS = Object.freeze({ ALL: 'all', SALE_CROWD: 'saleCrowd
 export const STALL_STAGE_RULES = Object.freeze({
   stage7: Object.freeze({ stall: BUNGEOPPANG_STALL_RULES, rage: BUNGEOPPANG_VENDOR_RAGE, shutterSec: null, regularMaxBarrages: null, stallDamagers: STALL_DAMAGERS.ALL }),
   stage8: Object.freeze({ stall: MARKET_STALL_RULES, rage: BUNGEOPPANG_VENDOR_RAGE, shutterSec: 205, regularMaxBarrages: 1, stallDamagers: STALL_DAMAGERS.SALE_CROWD }),
+  // 스6 운동장 붕어빵 리어카(기획 §12, 2026-12-06 levelmini — 자리·상점은 lib/classicCartStalls.js).
+  // 스7 규칙을 같은 객체로 공유한다(HP 30, 좀비·로사리 몸 접촉 1/초, 격노 값, 단골 규칙 없음). 다른 점은 205초 덮개 하나:
+  // 마틸다 예고(205초)에 리어카 덮개를 내리고 그 뒤로는 깎이지 않는다(새 격노 없음, 상점도 닫힘 — stageShops.getStageShopShutterSec).
+  // 리어카 자리가 로사리 한계선에서 0.3u 떨어져 있어 실제로는 좀비만 깎는다(lib/classicCartStalls.js 주석).
+  stage6: Object.freeze({ stall: BUNGEOPPANG_STALL_RULES, rage: BUNGEOPPANG_VENDOR_RAGE, shutterSec: 205, regularMaxBarrages: null, stallDamagers: STALL_DAMAGERS.ALL }),
 })
 export function getStallStageRules(stageId) { return STALL_STAGE_RULES[stageId] ?? null }
 

@@ -2,6 +2,7 @@ import { UNCONSCIOUS_STUDENT_PLAYER_SCALE } from '../../lib/characterVisualScale
 import { getStageBounds } from '../../lib/stageConfig.js'
 import { EXPANSION_STAGES } from '../../lib/expansionContent.js'
 import { getStagePropOverride } from '../../lib/stagePropPlacements.js'
+import { getClassicCartPlacements } from '../../lib/classicCartStalls.js'
 
 // Rule: every stage1 object must satisfy Math.abs(x) >= 6 OR Math.abs(z) >= 12
 // (keeps the central spawn/play zone clear).
@@ -1041,6 +1042,8 @@ export function getStageObjectPlacements(stageId = 'stage1') {
     // 부서지는 장애물(S7 붕어빵 노점): 같은 사각형 장애물이지만 breakable — 로사리 콜라이더는 노점 컴포넌트가 직접 가진다(stageObjectColliders.js).
     ...(expansion.layout.breakables ?? []).map(o=>({id:o.id,type:'expansionObstacle',position:[o.xUnits,0,o.zUnits],rotation:[0,0,0],scale:1,blocking:true,breakable:true,props:{halfX:o.halfXUnits,halfZ:o.halfZUnits}})),
     ...(EXPANSION_STAGE_STUDENTS[stageId] ?? []).map(withMixedUnconsciousStudentFacing),
+    // 붕어빵 리어카(breakable, 스6 — lib/classicCartStalls.js, 로사리 콜라이더는 ClassicCartStall.jsx). 리어카가 없는 스테이지는 빈 배열.
+    ...getClassicCartPlacements(stageId),
   ]
   }
   const override = getStagePropOverride(stageId)

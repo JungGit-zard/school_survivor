@@ -85,6 +85,7 @@ import {
   findSellerInRange,
   findShopSellerByStallId,
   getFlashSaleAt,
+  getSellerShopItem,
   getStageShopItem,
   getStageShopSeller,
   hasShopTextbookDropListener,
@@ -1656,7 +1657,8 @@ export const useGameStore = create(
         if (!qaSandbox) addStageSlotGoldSpent(price)
         lastShopPurchaseRealMs = nowReal
         const seller = getStageShopSeller(s.currentStageId, shopId)
-        const effect = shopItem.effect
+        // 판매처 값(스6 리어카는 같은 itemId를 리어카 효과로 판다 — 스8은 STAGE_SHOP_ITEMS 그대로).
+        const effect = (getSellerShopItem(seller, itemId) ?? shopItem).effect
         let player = s.player
         if (effect.kind === SHOP_EFFECT_KINDS.HEAL) {
           player = { ...player, hp: Math.min(player.maxHp, player.hp + effect.hp), healFlashToken: (player.healFlashToken ?? 0) + 1 }
@@ -2268,7 +2270,7 @@ export function selectShopItems(state, shopId) {
   if (!seller) return []
   const ctx = shopContextFor(state)
   return seller.itemIds.map((itemId) => {
-    const shopItem = getStageShopItem(itemId)
+    const shopItem = getSellerShopItem(seller, itemId)
     const check = evaluateShopPurchase(state, shopId, itemId, ctx)
     return {
       itemId, nameKo: shopItem?.nameKo ?? itemId, effect: shopItem?.effect ?? null,

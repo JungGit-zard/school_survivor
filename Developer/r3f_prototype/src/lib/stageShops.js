@@ -9,6 +9,8 @@
 import { EXPANSION_STAGES } from './expansionContent.js'
 import { isWithinStageVendingRange } from './stageVending.js'
 import { BUFF_STATS } from './playerBuffs.js'
+import { CLASSIC_CART_SHOP_ID, CLASSIC_CART_SHOP_NAME_KO, getClassicCartStall } from './classicCartStalls.js'
+import { getStallStageRules } from './bungeoppangStall.js'
 
 export const SHOP_EFFECT_KINDS = Object.freeze({
   HEAL: 'heal',           // 즉시 HP 회복(최대 HP를 넘지 않음, 꽉 차면 못 삼)
@@ -52,10 +54,40 @@ export function getStageShopItem(itemId) {
   return Object.hasOwn(STAGE_SHOP_ITEMS, itemId) ? STAGE_SHOP_ITEMS[itemId] : null
 }
 
+// 판매처에서 파는 그 품목(값·한도·효과). 붕어빵 리어카(스6, lib/classicCartStalls.js)는 같은 itemId를 리어카 값으로 판다
+// (seller.items) — 스8 판매처에는 seller.items가 없어 STAGE_SHOP_ITEMS 그대로다.
+export function getSellerShopItem(seller, itemId) {
+  if (seller?.items && Object.hasOwn(seller.items, itemId)) return seller.items[itemId]
+  return getStageShopItem(itemId)
+}
+
 // 「붕어빵 백열난타」 등이 쓰는 stallId 규칙: 노점 장애물 id(예 'exp_s8_stall_wa3', 스7은 'exp_s7_bungeoppang_stall')와 같다.
+// 붕어빵 리어카 판매처(스6, 기획 §12). 주인 있는 노점(부서지면 닫힘), 품목은 리어카 값(seller.items).
+function toClassicCartSeller(cart) {
+  const items = {}
+  for (const row of cart.items) {
+    const base = getStageShopItem(row.itemId)
+    items[row.itemId] = item(row.itemId, base?.nameKo ?? row.itemId, row.priceGold, row.limitPerRun, row.effect)
+  }
+  return Object.freeze({
+    shopId: CLASSIC_CART_SHOP_ID,
+    nameKo: CLASSIC_CART_SHOP_NAME_KO,
+    kind: 'stall',
+    stallId: cart.id,
+    hasVendor: true,
+    position: Object.freeze({ x: cart.counterUnits[0], y: 0, z: cart.counterUnits[1] }),
+    interactionRadiusUnits: cart.counterRadiusUnits,
+    interactionRadiusBlocks: cart.counterRadiusBlocks,
+    itemIds: Object.freeze(cart.items.map((row) => row.itemId)),
+    items: Object.freeze(items),
+  })
+}
+
 function buildSellers(stageId) {
+  const cart = getClassicCartStall(stageId)
+  const cartSellers = cart ? [toClassicCartSeller(cart)] : []
   const layout = EXPANSION_STAGES[stageId]?.layout
-  if (!layout) return Object.freeze([])
+  if (!layout) return Object.freeze(cartSellers)
   const toSeller = (entry, kind) => Object.freeze({
     shopId: entry.shopId,
     nameKo: entry.nameKo,
@@ -70,6 +102,7 @@ function buildSellers(stageId) {
   return Object.freeze([
     ...(layout.marketStalls ?? []).map((entry) => toSeller(entry, 'stall')),
     ...(layout.marketShops ?? []).map((entry) => toSeller(entry, 'building')),
+    ...cartSellers,
   ])
 }
 
@@ -102,11 +135,21 @@ export function getStageFlashSaleConfig(stageId) {
   return EXPANSION_STAGES[stageId]?.flashSale ?? null
 }
 
+// 상점이 닫히는 시각(초). 스8 = flashSale.shutterSec(205). 스6 리어카 = STALL_STAGE_RULES 덮개 시각(205, 스8 셔터와 같은 방식).
+// 둘 다 없으면 null(닫히지 않음).
+export function getStageShopShutterSec(stageId) {
+  const sale = getStageFlashSaleConfig(stageId)
+  if (sale) return Number.isFinite(sale.shutterSec) ? sale.shutterSec : null
+  if (!getClassicCartStall(stageId)) return null
+  const sec = getStallStageRules(stageId)?.shutterSec
+  return Number.isFinite(sec) ? sec : null
+}
+
 // 205초 셔터: 마틸다 예고와 같은 순간. 이 뒤로는 아무것도 살 수 없다.
 export function isShopShutterDown(stageId, elapsedSec) {
-  const sale = getStageFlashSaleConfig(stageId)
-  if (!sale || !Number.isFinite(sale.shutterSec)) return false
-  return elapsedSec >= sale.shutterSec
+  const shutterSec = getStageShopShutterSec(stageId)
+  if (shutterSec == null) return false
+  return elapsedSec >= shutterSec
 }
 
 // 세일 값 = 정가 × 0.5 올림(최소 1).
@@ -237,7 +280,7 @@ export function evaluateShopOpen(state, shopId, { elapsedSec, playerPosition }) 
 export function evaluateShopPurchase(state, shopId, itemId, { elapsedSec, playerPosition, signedIn }) {
   const stageId = state.currentStageId
   const seller = getStageShopSeller(stageId, shopId)
-  const shopItem = getStageShopItem(itemId)
+  const shopItem = seller ? getSellerShopItem(seller, itemId) : getStageShopItem(itemId)
   const base = { ok: false, price: shopItem?.priceGold ?? 0, listPrice: shopItem?.priceGold ?? 0, onSale: false, remaining: 0, limit: 0 }
   if (!seller) return { ...base, reason: 'unknown-shop' }
   if (!shopItem) return { ...base, reason: 'unknown-item' }

@@ -591,9 +591,12 @@ export default {
   'shop.sale.endsIn': '残り{sec}秒',
   'shop.sale.directionAria': 'お店の方向 {arrow}',
   'shop.shutter': 'お店がシャッターを下ろしました',
+  // 스6 붕어빵 리어카 205초 덮개(lib/classicCartStalls.js) — 스8 'shop.shutter'와 같은 자리·시각에 뜬다.
+  'shop.cartCover': '屋台がカバーを下ろしました',
   'hud.shopGoldSpent': 'お店で使ったゴールド −{gold}',
   // 판매처·품목 이름 1차 번역(한국어 원문은 lib/stageShops.js·expansionContent.js — ko는 fallback).
   'shop.seller.kingBungeoppang': 'キングたい焼き',
+  'shop.seller.bungeoppangCart': 'たい焼き屋台',
   'shop.seller.redPocha': '赤い屋台',
   'shop.seller.warmHands': 'ぬくもりの手',
   'shop.seller.honeyHotteok': 'はちみつホットク屋',

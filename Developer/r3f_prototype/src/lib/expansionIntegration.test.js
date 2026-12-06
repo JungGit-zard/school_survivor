@@ -25,6 +25,7 @@ import { getRuntimeSpawnEventsForStage } from './burstEvents.js'
 import { playerPos } from './refs.js'
 import { getStageBounds } from './stageConfig.js'
 import { getMarketBreakableStallDefs } from '../components/MarketBreakableStalls.jsx'
+import { getClassicCartPlacements } from './classicCartStalls.js'
 const randomSeed=()=>{let x=777;return()=>((x=Math.imul(x,1664525)+1013904223)>>>0)/4294967296}
 afterEach(clearExpansionAttacks)
 const args=(deltaMs=2500)=>({deltaMs,playing:true,alive:true,gameKey:1,x:0,z:0,playerX:0,playerZ:.5,hpRatio:1})
@@ -68,7 +69,8 @@ describe('expansion real integrations',()=>{
    // 좀비 이동·스폰 회피·무기 사선·탄 막힘(RANGED_PROP_BLOCK_STAGE_IDS)은 시야 장애물(21개 그대로)을 보고, 로사리는
    // MarketBreakableStalls.jsx의 BreakableStallColliders가 노점마다 콜라이더를 가진다(부서지면 그 노점 것만 빠진다).
    const vendorStallIds=(stage.layout?.marketStalls??[]).filter(s=>s.hasVendor).map(s=>s.obstacleId)
-   const breakables=(stage.layout?.breakables?.length??0)+vendorStallIds.length
+   // 2026-12-06 stage6 붕어빵 리어카(lib/classicCartStalls.js, 기획 §12): breakable 1개가 더해진다(스7 노점과 같은 길).
+   const breakables=(stage.layout?.breakables?.length??0)+vendorStallIds.length+getClassicCartPlacements(stage.id).length
    const placements=getStageObjectPlacements(stage.id).filter(p=>p.type==='expansionObstacle'&&!p.breakable);expect(placements).toHaveLength(count)
    expect(getStageObjectPlacements(stage.id).filter(p=>p.breakable)).toHaveLength(breakables)
    expect(getStageObjectColliders(stage.id)).toHaveLength(count);expect(getStageObjectSightObstacles(stage.id)).toHaveLength(count+breakables)

@@ -14,6 +14,7 @@ import SlteraEvent from './SlteraEvent.jsx'
 import VillageBus from './VillageBus.jsx'
 import VillageBungeoppangStall, { hasBungeoppangStall } from './VillageBungeoppangStall.jsx'
 import MarketBreakableStalls, { hasMarketBreakableStalls } from './MarketBreakableStalls.jsx'
+import ClassicCartStall, { hasClassicCartStall } from './ClassicCartStall.jsx'
 import MarketPopCannon from './MarketPopCannon.jsx'
 import { isPopCannonStage } from '../lib/marketPopCannon.js'
 import { isVillageBusStage } from '../lib/villageBus.js'
@@ -368,6 +369,8 @@ export default function Game() {
       {hasBungeoppangStall(currentStageId) && <VillageBungeoppangStall key={`${gameKey}:${currentStageId}:bungeoppang`} stageId={currentStageId} gameKey={gameKey} />}
       {/* ── Stage 8 주인 있는 노점 4개(부서지면 주인마다 격노·난타, 205초 셔터 — 같은 규칙 길, MarketBreakableStalls.jsx) ── */}
       {hasMarketBreakableStalls(currentStageId) && <MarketBreakableStalls key={`${gameKey}:${currentStageId}:market-stalls`} stageId={currentStageId} gameKey={gameKey} />}
+      {/* ── Stage 6 붕어빵 리어카 + 아저씨(스7 규칙 + 205초 덮개, 상점 'bungeoppangCart' — lib/classicCartStalls.js, ClassicCartStall.jsx) ── */}
+      {hasClassicCartStall(currentStageId) && <ClassicCartStall key={`${gameKey}:${currentStageId}:classic-cart`} stageId={currentStageId} gameKey={gameKey} />}
       {/* ── Stage 8 뻥튀기 기계 「뻥이요!」(H08, 40·100·160·220초 — lib/marketPopCannon.js) ── */}
       {isPopCannonStage(currentStageId) && <MarketPopCannon key={`${gameKey}:${currentStageId}:pop-cannon`} stageId={currentStageId} />}
 

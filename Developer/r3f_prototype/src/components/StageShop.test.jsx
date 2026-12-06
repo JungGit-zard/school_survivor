@@ -445,11 +445,14 @@ describe('반짝 세일 배너·셔터(기획 §6-1)', () => {
 })
 
 describe('스테이지 1~7은 그대로', () => {
-  const liveStages = Object.keys(STAGE_CONFIGS).filter((id) => /^stage[1-7]$/.test(id))
+  // 스6은 붕어빵 리어카 판매처 하나가 있다(기획 §12, lib/classicCartStalls.js) — 아래 '붕어빵 리어카' 묶음에서 본다.
+  const allLiveStages = Object.keys(STAGE_CONFIGS).filter((id) => /^stage[1-7]$/.test(id))
+  const liveStages = allLiveStages.filter((id) => id !== 'stage6')
 
-  it('상점 판정이 스8에만 있다', () => {
-    expect(liveStages).toHaveLength(7)
+  it('상점 판정이 스8과 스6 리어카에만 있다', () => {
+    expect(allLiveStages).toHaveLength(7)
     for (const id of liveStages) expect(hasStageShops(id)).toBe(false)
+    expect(hasStageShops('stage6')).toBe(true)
     expect(hasStageShops('stage8')).toBe(true)
   })
 
@@ -470,6 +473,47 @@ describe('스테이지 1~7은 그대로', () => {
   it.each(liveStages)('%s: StageShopHud를 직접 붙여도 아무것도 그리지 않는다', (stageId) => {
     renderHud(<StageShopHud stageId={stageId} phase="playing" gameKey={0} />)
     expect(container.innerHTML).toBe('')
+  })
+})
+
+describe('스6 붕어빵 리어카(기획 §12) — 스8 상점 UI 그대로', () => {
+  it.each(['stage6'])('%s: 카운터에 서면 상점 버튼이 뜨고 카드가 리어카 값으로 판다, 205초 뒤 닫힘', (stageId) => {
+    const seller = getStageShopSeller(stageId, 'bungeoppangCart')
+    act(() => useGameStore.setState((s) => ({
+      currentStageId: stageId, phase: 'playing', pauseSource: null, qaSandboxRun: true, goldTotal: 50, openShopId: null,
+      shopPurchases: [], brokenStallIds: [], ragingVendorStallIds: [], player: { ...s.player, hp: 60, maxHp: 100, buffs: [] },
+    })))
+    playerPos.set(seller.position.x, 0, seller.position.z)
+    setClock(26_000)
+    renderHud(<LiveShopHud />)
+    tick(SHOP_BUTTON_DWELL_MS + 100)
+    click(q('stage-shop-open'))
+    expect(live()).toMatchObject({ phase: 'paused', pauseSource: 'shop', openShopId: 'bungeoppangCart' })
+    const rows = selectShopItems(live(), 'bungeoppangCart')
+    expect(rows.map((r) => r.itemId)).toEqual([...seller.itemIds])
+    for (const r of rows) expect([r.price, r.limit, r.onSale], r.itemId).toEqual([seller.items[r.itemId].priceGold, seller.items[r.itemId].limitPerRun, false])
+    // 산다: 리어카 값·효과(HP +24 · 4골드) — 스8 STAGE_SHOP_ITEMS 값(HP +20)이 아니다.
+    tick(400)
+    const bun = seller.items.bungeoppang
+    let bought
+    act(() => { bought = live().purchaseShopItem('bungeoppangCart', 'bungeoppang') })
+    expect(bought).toMatchObject({ ok: true })
+    expect(live().goldTotal).toBe(50 - bun.priceGold)
+    expect(live().player.hp).toBe(60 + bun.effect.hp)
+    act(() => useGameStore.setState({ phase: 'playing', pauseSource: null, openShopId: null }))
+    setClock(205_000)
+    expect(selectShopItems(live(), 'bungeoppangCart').every((r) => !r.canBuy)).toBe(true)
+  })
+
+  it('205초 알림은 리어카 문구(스8 「가게들이 셔터를 내렸어요」가 아님)', () => {
+    act(() => useGameStore.setState({ currentStageId: 'stage6', phase: 'playing', pauseSource: null, openShopId: null }))
+    setClock(204_800)
+    renderHud(<StageShopNotices stageId="stage6" phase="playing" gameKey={live().gameKey} />)
+    expect(q('stage-shop-shutter')).toBeNull()
+    setClock(205_100)
+    tick(100)
+    expect(q('stage-shop-shutter').textContent).toContain('리어카가 덮개를 내렸어요')
+    expect(q('stage-shop-shutter').textContent).not.toContain('셔터')
   })
 })
 
