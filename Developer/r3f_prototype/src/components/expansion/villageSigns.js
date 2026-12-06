@@ -11,7 +11,7 @@ const CELL_W = 512, CELL_H = 128, COLS = 2, ROWS = 9
 // id → text, colours. bg null = transparent (road paint). Order = atlas slot.
 export const VILLAGE_SIGN_CELLS = Object.freeze([
   { id: 'roadZone', text: '어린이 보호구역', fg: '#F7F4EA', bg: null },
-  { id: 'school', text: '새싹초등학교', fg: '#2E2A24', bg: '#EDE6D2', border: '#8A7650' },
+  { id: 'school', text: 'JY중학교', fg: '#2E2A24', bg: '#EDE6D2', border: '#8A7650' },
   { id: 'stationery', text: '문방구', fg: '#FFFFFF', bg: '#2F6DB5', border: '#F2C94C' },
   { id: 'stationerySub', text: '문구 · 완구 · 뽑기', fg: '#24324A', bg: '#FFE27A' },
   { id: 'snack', text: '분식', fg: '#FFFFFF', bg: '#D2452F', border: '#FFE27A' },

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// 스8 「새싹 상점가」 상점 화면(uimini): 「가게 열기」 버튼 머무름, 상점 카드, 300ms 무시, 살 수 없는 까닭, 세일 값,
+// 스8 「JY상점가」 상점 화면(uimini): 「가게 열기」 버튼 머무름, 상점 카드, 300ms 무시, 살 수 없는 까닭, 세일 값,
 // 버프 아이콘 줄, 세일 배너·셔터 한 줄, 스테이지 1~7에서 아무것도 그리지 않음, 카드 동안 일시정지 메뉴 숨김.
 // 기획 Planner/stage8_market_street_plan_20261205.md §5-5·§5-6·§6-1·§10·§14 단계 B(B4·B5·B8).
 import React, { act } from 'react'
@@ -356,10 +356,10 @@ describe('상점 카드(기획 §5-5 2~6)', () => {
   it('en·ja에서도 판매처·품목 이름이 번역돼 나온다', () => {
     act(() => setLocale('en'))
     openCardAt('pharmacy')
-    expect(q('stage-shop-name').textContent).toBe('Sprout Pharmacy')
+    expect(q('stage-shop-name').textContent).toBe('JY Pharmacy')
     expect(q('stage-shop-item-bluePotion').textContent).toContain('Blue Potion (Speed)')
     act(() => setLocale('ja'))
-    expect(q('stage-shop-name').textContent).toBe('新芽薬局')
+    expect(q('stage-shop-name').textContent).toBe('JY薬局')
   })
 })
 

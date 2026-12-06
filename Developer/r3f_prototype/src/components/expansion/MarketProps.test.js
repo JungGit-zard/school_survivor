@@ -59,7 +59,7 @@ function worldVertices(node, filter = () => true) {
 }
 const isOutline = (m) => /outline/.test(m.name) || m.material?.name === 'schoolyard-prop-outline'
 
-describe('Stage 8 「새싹 상점가」 board (plan acceptance A 6–8)', () => {
+describe('Stage 8 「JY상점가」 board (plan acceptance A 6–8)', () => {
   const art = { ...EXPANSION_STAGE_VISUALS.stage8 }
   const layout = dataLanded ? EXPANSION_STAGES.stage8.layout : { obstacles, landmarksUnits: {}, marketShopFaceUnits: 8.76, marketEdgeInset: 1.31 }
   const root = createMarketEnvironment('stage8', art, { halfX, halfZ }, { layout })
@@ -237,7 +237,7 @@ describe('Stage 8 「새싹 상점가」 board (plan acceptance A 6–8)', () =>
   })
 
   it('wiring: market theme, camera end reveal, house lighting; animates and disposes', () => {
-    expect(EXPANSION_STAGE_VISUALS.stage8).toMatchObject({ theme: 'market', label: '새싹 상점가' })
+    expect(EXPANSION_STAGE_VISUALS.stage8).toMatchObject({ theme: 'market', label: 'JY상점가' })
     expect(STAGE_CAMERA_END_REVEAL.stage8).toEqual({ beyondTop: 5, beyondBottom: 2 })
     // house lighting (plan §10): three near-white spots, no tinted (greenhouse mint/pink) light
     for (const light of getStageLightingProfile('stage8')) {

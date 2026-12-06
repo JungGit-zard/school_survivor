@@ -1,4 +1,4 @@
-// Stage 8 「새싹 상점가」 단계 A 데이터 검사 (기획 Planner/stage8_market_street_plan_20261205.md §14 받아들임 A1~A5).
+// Stage 8 「JY상점가」 단계 A 데이터 검사 (기획 Planner/stage8_market_street_plan_20261205.md §14 받아들임 A1~A5).
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -52,10 +52,10 @@ const OBSTACLE_TABLE = [
   ['exp_s8_rack_e4', 7.1, 16.4, 0.3, 0.8],
 ]
 
-describe('stage8 새싹 상점가 — 정체·경계 (A4)', () => {
+describe('stage8 JY상점가 — 정체·경계 (A4)', () => {
   it('같은 id·기록 키·order·마일스톤 금액·점수 보너스(초안 값), 내용은 시장', () => {
     expect(S8).toMatchObject({
-      id: 'stage8', order: 8, nameKo: '새싹 상점가', themeKey: 'market', bossId: 'B12', chiefId: 'E119',
+      id: 'stage8', order: 8, nameKo: 'JY상점가', themeKey: 'market', bossId: 'B12', chiefId: 'E119',
       durationSec: 240, bossSec: 150, portalSec: 210, matildaWarningSec: 205, matildaSec: 210, e04IntroSec: 5,
       mapHalfXUnits: 9.36, mapHalfXBlocks: 2.34, mapHalfZUnits: 18, mapHalfZBlocks: 4.5,
       unlockClearsKey: 'stage7Clears', clearRecordKey: 'stage8Clears', bestRecordKey: 'stage8BestSurvivalSec',
@@ -79,7 +79,7 @@ describe('stage8 새싹 상점가 — 정체·경계 (A4)', () => {
   it('시작점 (0, −11), 탈출구 (0, 14.5) 고정, 보스 앵커 (0, 3) 시계탑 남쪽', () => {
     expect(getPlayerStartPosition('stage8')).toEqual([0, 0, -11])
     const config = getExpansionStageConfig('stage8')
-    expect(config).toMatchObject({ title: '새싹 상점가', bossType: 'B12', mapHalfX: 9.36, mapHalfZ: 18, portalAnchor: { x: 0, z: 14.5, fixed: true } })
+    expect(config).toMatchObject({ title: 'JY상점가', bossType: 'B12', mapHalfX: 9.36, mapHalfZ: 18, portalAnchor: { x: 0, z: 14.5, fixed: true } })
     expect(S8.layout.portalMode).toBe('anchor')
     expect(S8.layout.portalAnchorUnits).toEqual([0, 0, 14.5])
     expect(S8.layout.bossAnchorUnits).toEqual([0, 0, 3])
@@ -95,7 +95,7 @@ describe('stage8 새싹 상점가 — 정체·경계 (A4)', () => {
     expect(isStageVisible('stage8')).toBe(false)
   })
 
-  it('자판기는 동쪽 벽 「새싹마트」 앞 (8.3, −6.0), 플레이어가 x 7.36에서 닿는다', () => {
+  it('자판기는 동쪽 벽 「JY마트」 앞 (8.3, −6.0), 플레이어가 x 7.36에서 닿는다', () => {
     const v = getStageVendingPlacement('stage8')
     expect(v).toMatchObject({ id: 'vending-stage8', wallSide: 'east', position: { x: 8.3, y: 0, z: -6 } })
     expect(isWithinStageVendingRange({ x: 7.36, z: -6 }, v)).toBe(true)

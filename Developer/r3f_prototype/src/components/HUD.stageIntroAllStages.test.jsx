@@ -107,18 +107,18 @@ describe('stage intro for Stages 1-8', () => {
     }
   })
 
-  // 2026-12-06 스테이지 8 「새싹 상점가」 인트로(기획 §10을 바탕으로 4가지: 마을을 지나 상점가로 · 골드로 사는 가게 · 반짝 세일 · 남문 밖 니쿠오의 바이크).
-  // 니쿠오의 대사는 「타려면 타라」 한 줄뿐 — 옮기지 않고, 니쿠오가 로사리를 구하거나 기다린다고 하지 않는다. 일본어 스테이지 이름은 「新芽商店街」.
+  // 2026-12-06 스테이지 8 「JY상점가」 인트로(기획 §10을 바탕으로 4가지: 마을을 지나 상점가로 · 골드로 사는 가게 · 반짝 세일 · 남문 밖 니쿠오의 바이크).
+  // 니쿠오의 대사는 「타려면 타라」 한 줄뿐 — 옮기지 않고, 니쿠오가 로사리를 구하거나 기다린다고 하지 않는다. 일본어 스테이지 이름은 「JY商店街」.
   it('stage8 intro enters the market from the village, in ko/en/ja, without new Nikuo lines', () => {
     expect(STAGE_INTRO_IDS.stage8).toEqual(['intro.stage8.001', 'intro.stage8.002', 'intro.stage8.003'])
     const ko = STAGE_INTRO_IDS.stage8.map((id) => getDialogueText(id, 'ko'))
     expect(ko).toEqual([
-      '학교 앞 마을을 지나 새싹 상점가 북문으로 들어섰다. 장날인데… 손님도 상인도 반은 좀비다.',
+      '학교 앞 마을을 지나 JY상점가 북문으로 들어섰다. 장날인데… 손님도 상인도 반은 좀비다.',
       '가게에선 골드로 살 수 있어. 「반짝 세일!」 종이 울리면 반값! 대신 좀비 손님도 우르르.',
       '남문 밖에 니쿠오의 바이크가 서 있다. 노점은 부수지 말자… 아저씨들 화나면 진짜 무섭거든!',
     ])
-    expect(getDialogueText('intro.stage8.001', 'en')).toMatch(/Sprout Market Street/)
-    expect(getDialogueText('intro.stage8.001', 'ja')).toMatch(/新芽商店街/)
+    expect(getDialogueText('intro.stage8.001', 'en')).toMatch(/JY Market Street/)
+    expect(getDialogueText('intro.stage8.001', 'ja')).toMatch(/JY商店街/)
     expect(getDialogueText('intro.stage8.003', 'ko')).toMatch(/니쿠오의 바이크/)
     for (const id of STAGE_INTRO_IDS.stage8) {
       for (const locale of ['en', 'ja']) expect(getDialogueText(id, locale), `${locale}/${id}`).not.toMatch(/[가-힣]/)

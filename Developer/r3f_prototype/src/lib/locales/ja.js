@@ -123,7 +123,7 @@ export default {
   'stage.stage7.description': '黄色い塾バスをよけて、町の端にあるニクオのバイクまで走ろう。',
   'stage.stage7.boss': '塾長ゾンビ',
   'lobby.unlock.stage7': 'Stage 6 のボス撃破で解放',
-  'stage.stage8.title': '新芽商店街',
+  'stage.stage8.title': 'JY商店街',
   'stage.stage8.description': 'タイムセールを狙いながら市場通りを突き進み、南門の外にあるニクオのバイクまで走ろう。',
   'stage.stage8.boss': '商店会長ゾンビ',
   'lobby.unlock.stage8': 'Stage 7 のボス撃破で解放',
@@ -544,7 +544,7 @@ export default {
   'hud.stage7.bus.lane.boss': '↕ たての道',
   'hud.stage7.bus.banner': '塾バスが来る!',
   'hud.stage7.bus.bannerBoss': '院長がバスを呼んだ!',
-  // 스8 「새싹 상점가」 상점 화면(StageShopButton·StageShopCard·BuffIconRow·StageShopNotices, uimini 2026-12-05).
+  // 스8 「JY상점가」 상점 화면(StageShopButton·StageShopCard·BuffIconRow·StageShopNotices, uimini 2026-12-05).
   'shop.open': 'お店を見る',
   'shop.openAria': '{name}を開く',
   'shop.cardAria': '{name}のお店',
@@ -600,7 +600,7 @@ export default {
   'shop.seller.redPocha': '赤い屋台',
   'shop.seller.warmHands': 'ぬくもりの手',
   'shop.seller.honeyHotteok': 'はちみつホットク屋',
-  'shop.seller.pharmacy': '新芽薬局',
+  'shop.seller.pharmacy': 'JY薬局',
   'shop.seller.stationery': 'よくできました文房具店',
   'shop.item.bungeoppang': 'あつあつたい焼き',
   'shop.item.fishcakeBroth': 'おでんスープ',
@@ -774,7 +774,7 @@ export default {
   'milestone.버스 박자 보너스': 'バスのリズムボーナス',
   'milestone.학원 원장 조우 보너스': '塾長遭遇ボーナス',
   'milestone.마을 탈출 보너스': '町脱出ボーナス',
-  // 2026-12-05 Stage 8 새싹 상점가 생존 마일스톤.
+  // 2026-12-05 Stage 8 JY상점가 생존 마일스톤.
   'milestone.개장 적응 보너스': '開店なじみボーナス',
   'milestone.반짝 세일 단골 보너스': 'タイムセール常連ボーナス',
   'milestone.상인회장 조우 보너스': '商店会長遭遇ボーナス',
@@ -1186,7 +1186,7 @@ export default {
   'quest.stage7-bus-pass.giver': '塾へ向かう生徒',
   'quest.stage7-bus-pass.target': '塾へ向かう生徒',
   'quest.stage8-prescription.title': 'おばあちゃんの薬袋',
-  'quest.stage8-prescription.objective': '広場の西側、新芽薬局のカウンターでおばあちゃんの薬袋を受け取り、おつかいに来た子に届けよう。',
+  'quest.stage8-prescription.objective': '広場の西側、JY薬局のカウンターでおばあちゃんの薬袋を受け取り、おつかいに来た子に届けよう。',
   'quest.stage8-prescription.itemName': 'おばあちゃんの薬袋',
   'quest.stage8-prescription.itemDesc': '「1日3回・食後30分」と書かれた白い薬袋。おまけのアメがひとつ入っている。',
   'quest.stage8-prescription.giver': 'おつかいに来た子',

@@ -123,7 +123,7 @@ export default {
   'stage.stage7.description': 'Dodge the yellow academy bus and run to Nikuo’s bike at the end of the village.',
   'stage.stage7.boss': 'Academy Director Zombie',
   'lobby.unlock.stage7': 'Unlocks after defeating the Stage 6 boss',
-  'stage.stage8.title': 'Sprout Market Street',
+  'stage.stage8.title': 'JY Market Street',
   'stage.stage8.description': 'Grab the flash sales, push through the market street, and run to Nikuo’s bike outside the south gate.',
   'stage.stage8.boss': 'Market Chief Zombie',
   'lobby.unlock.stage8': 'Unlocks after defeating the Stage 7 boss',
@@ -544,7 +544,7 @@ export default {
   'hud.stage7.bus.lane.boss': '↕ Your column',
   'hud.stage7.bus.banner': 'Academy bus coming!',
   'hud.stage7.bus.bannerBoss': 'Bus called on you!',
-  // 스8 「새싹 상점가」 상점 화면(StageShopButton·StageShopCard·BuffIconRow·StageShopNotices, uimini 2026-12-05).
+  // 스8 「JY상점가」 상점 화면(StageShopButton·StageShopCard·BuffIconRow·StageShopNotices, uimini 2026-12-05).
   'shop.open': 'Open shop',
   'shop.openAria': 'Open {name}',
   'shop.cardAria': 'Shop: {name}',
@@ -600,7 +600,7 @@ export default {
   'shop.seller.redPocha': 'Red Tent Stall',
   'shop.seller.warmHands': 'Warm Hands',
   'shop.seller.honeyHotteok': 'Honey Pot Hotteok',
-  'shop.seller.pharmacy': 'Sprout Pharmacy',
+  'shop.seller.pharmacy': 'JY Pharmacy',
   'shop.seller.stationery': 'Gold Star Stationery',
   'shop.item.bungeoppang': 'Warm Fish Bread',
   'shop.item.fishcakeBroth': 'Fish Cake Broth',
@@ -774,7 +774,7 @@ export default {
   'milestone.버스 박자 보너스': 'Bus rhythm bonus',
   'milestone.학원 원장 조우 보너스': 'Academy director encounter bonus',
   'milestone.마을 탈출 보너스': 'Village escape bonus',
-  // 2026-12-05 Stage 8 새싹 상점가 생존 마일스톤.
+  // 2026-12-05 Stage 8 JY상점가 생존 마일스톤.
   'milestone.개장 적응 보너스': 'Market opening bonus',
   'milestone.반짝 세일 단골 보너스': 'Flash-sale regular bonus',
   'milestone.상인회장 조우 보너스': 'Merchants’ chief encounter bonus',
@@ -1187,7 +1187,7 @@ export default {
   'quest.stage7-bus-pass.giver': 'Cram-School Student',
   'quest.stage7-bus-pass.target': 'Cram-School Student',
   'quest.stage8-prescription.title': "Grandma's Medicine",
-  'quest.stage8-prescription.objective': "Pick up Grandma's medicine at the Sprout Pharmacy counter on the west side of the plaza and bring it to the errand kid.",
+  'quest.stage8-prescription.objective': "Pick up Grandma's medicine at the JY Pharmacy counter on the west side of the plaza and bring it to the errand kid.",
   'quest.stage8-prescription.itemName': "Grandma's Medicine Bag",
   'quest.stage8-prescription.itemDesc': 'A white paper bag marked "3 times a day · 30 min after meals." A free piece of candy is tucked inside.',
   'quest.stage8-prescription.giver': 'Errand Kid',

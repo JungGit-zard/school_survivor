@@ -121,7 +121,7 @@ export default {
   'stage.stage7.description': '노란 학원 버스를 피해 마을 끝 니쿠오의 바이크까지 달려가세요.',
   'stage.stage7.boss': '학원 원장 좀비',
   'lobby.unlock.stage7': 'Stage 6 보스 처치 시 열림',
-  'stage.stage8.title': '새싹 상점가',
+  'stage.stage8.title': 'JY상점가',
   'stage.stage8.description': '반짝 세일을 노리며 시장 거리를 뚫고 남문 밖 니쿠오의 바이크까지 달려가세요.',
   'stage.stage8.boss': '상인회장 좀비',
   'lobby.unlock.stage8': 'Stage 7 보스 처치 시 열림',
@@ -536,7 +536,7 @@ export default {
   'hud.stage7.bus.lane.boss': '↕ 세로 길',
   'hud.stage7.bus.banner': '학원 버스 온다!',
   'hud.stage7.bus.bannerBoss': '원장이 버스 호출!',
-  // 스8 「새싹 상점가」 상점 화면(StageShopButton·StageShopCard·BuffIconRow·StageShopNotices, uimini 2026-12-05).
+  // 스8 「JY상점가」 상점 화면(StageShopButton·StageShopCard·BuffIconRow·StageShopNotices, uimini 2026-12-05).
   'shop.open': '가게 열기',
   'shop.openAria': '{name} 가게 열기',
   'shop.cardAria': '{name} 상점',

@@ -103,9 +103,9 @@ export const EXPANSION_STAGE_VISUALS = deepFreeze({
  // key '#FFE0BE', rim '#FF8C6E')이 좀비 색을 주황으로 물들여 Stage 6과 같은 중립 값으로 바꿨다. 키라이트만 아주 약하게 따뜻하다.
  // palettes.stage7은 옛 과학실 좀비 리그(E22~E24·B06)가 그대로 쓴다. canvasBackground = 맵 밖 보도블록 평균 톤(바닥이 ±48u까지 깔려 거의 안 보임).
  stage7:{theme:'village',label:'학교 앞 마을',...palettes.stage7,floor:'#948A80',accent:'#E0703A',spectacleCount:8,canvasBackground:'#8E857C',ambient:{intensity:.42,color:'#8A8798',rimColor:'#FFE2B0',keyColor:'#FFF6EA',keyIntensity:3.4}},
- // Stage 8 새싹 상점가(2026-12-05, 기획 Planner/stage8_market_street_plan_20261205.md §10): 스1~5 집 조명(앰비언트 .42 중립, 키 3.4).
+ // Stage 8 JY상점가(2026-12-05, 기획 Planner/stage8_market_street_plan_20261205.md §10): 스1~5 집 조명(앰비언트 .42 중립, 키 3.4).
  // 옛 「월광 유리온실」 값(theme 'greenhouse', floor '#3a675c', accent '#e9a1c7', spectacleCount 20). palettes.stage8은 옛 좀비 리그가 그대로 쓴다.
- stage8:{theme:'market',label:'새싹 상점가',...palettes.stage8,floor:'#8F8C86',accent:'#C8312A',spectacleCount:0,canvasBackground:'#8E857C',ambient:{intensity:.42,color:'#8A8798',rimColor:'#FFE2B0',keyColor:'#FFF6EA',keyIntensity:3.4}},
+ stage8:{theme:'market',label:'JY상점가',...palettes.stage8,floor:'#8F8C86',accent:'#C8312A',spectacleCount:0,canvasBackground:'#8E857C',ambient:{intensity:.42,color:'#8A8798',rimColor:'#FFE2B0',keyColor:'#FFF6EA',keyIntensity:3.4}},
  stage9:{theme:'theater',label:'가면 축제극장',...palettes.stage9,floor:'#5c4262',accent:'#f4cc7b',spectacleCount:12},
  stage10:{theme:'rooftop',label:'폭풍 옥상발전소',...palettes.stage10,floor:'#4f6578',accent:'#93ddff',spectacleCount:16},
 })

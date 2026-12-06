@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { getToonGradient } from '../../lib/toon.js'
 
-// Stage 8 「새싹 상점가」 lettering (2026-12-05, phase A; plan Planner/stage8_market_street_plan_20261205.md §11-1).
+// Stage 8 「JY상점가」 lettering (2026-12-05, phase A; plan Planner/stage8_market_street_plan_20261205.md §11-1).
 // Same recipe as Stage 7 (villageSigns.js): ONE generated canvas atlas (browser sans-serif, no downloaded font or image),
 // 1024 × 1024, cells 256 × 64 (4 cols × 16 rows). Every text quad is 4:1 (vertical banners 1:4). All shop/stall names are
 // made up; no real brand, logo or chain name. Without a 2D canvas (tests, very old WebViews) no text mesh is built.
@@ -10,14 +10,14 @@ const FONT = '"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif'
 
 // Shop fronts (plan §4-3): id → [name, fg, bg, border]. Each also gets a vertical banner cell `${id}V`.
 export const MARKET_SHOP_SIGNS = Object.freeze({
-  bunsik: ['새싹분식', '#FFFFFF', '#D2452F', '#FFE27A'],
+  bunsik: ['JY분식', '#FFFFFF', '#D2452F', '#FFE27A'],
   bakery: ['달콤제과', '#5A2A10', '#FFE9C2', '#C27A3A'],
-  pharmacy: ['새싹약국', '#FFFFFF', '#2E9E5B', '#FFFFFF'],
+  pharmacy: ['JY약국', '#FFFFFF', '#2E9E5B', '#FFFFFF'],
   clothes: ['꼬까옷', '#FFFFFF', '#C2508A', '#FFD3E6'],
   arcade: ['별빛오락실', '#FFF35A', '#3A2A7A', '#FF5AD2'],
   fruit: ['싱싱청과', '#FFFFFF', '#3C8E3A', '#F2C94C'],
   oilmill: ['고소당', '#3A2410', '#F2D48A', '#8A5A2A'],
-  mart: ['새싹마트', '#FFFFFF', '#1E9C8A', '#F4F6F8'],
+  mart: ['JY마트', '#FFFFFF', '#1E9C8A', '#F4F6F8'],
   stationery: ['참잘했어요 문방구', '#FFFFFF', '#2F6DB5', '#F2C94C'],
   accessory: ['반짝액세서리', '#7A2A6A', '#FFE3F4', '#D25AB4'],
   florist: ['봄날꽃집', '#FFFFFF', '#E0708A', '#FFF2C2'],
@@ -27,10 +27,10 @@ export const MARKET_SHOP_SIGNS = Object.freeze({
 const cells = []
 const cell = (id, text, fg, bg = null, border = null, extra = {}) => cells.push({ id, text, fg, bg, border, ...extra })
 // Arches
-cell('archNorth', '새싹상점가', '#FFF6D8', '#C8312A', '#FFD34A')
-cell('archSouth', '새싹상점가 남문', '#FFFFFF', '#2F5FB5', '#FFD34A')
+cell('archNorth', 'JY상점가', '#FFF6D8', '#C8312A', '#FFD34A')
+cell('archSouth', 'JY상점가 남문', '#FFFFFF', '#2F5FB5', '#FFD34A')
 cell('archSub', '어서 오세요', '#3A2410', '#FFE9A8', '#C8312A')
-cell('clockTop', '새싹', '#FFFFFF', '#3C8E3A', '#FFE27A')
+cell('clockTop', 'JY', '#FFFFFF', '#3C8E3A', '#FFE27A')
 // Selling stalls (plan §3-4 G·O·E·H) + their pricing boards (placeholder prices: phase B defines the items).
 cell('stallBungeo', '왕붕어빵', '#FFFFFF', '#2F6DB5', '#FFE27A')
 cell('stallPocha', '빨간포차', '#FFF6D8', '#C8312A', '#FFD34A')

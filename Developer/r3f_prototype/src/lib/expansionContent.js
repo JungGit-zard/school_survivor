@@ -815,7 +815,7 @@ const DATA = {
         ]
       }
     },
-    // ── Stage 8 「새싹 상점가」(2026-12-05 Terry "스테이지 8 구현진행", 기획 정본 Planner/stage8_market_street_plan_20261205.md) ──
+    // ── Stage 8 「JY상점가」(2026-12-05 Terry "스테이지 8 구현진행", 기획 정본 Planner/stage8_market_street_plan_20261205.md) ──
     // 옛 「월광 유리온실」 초안은 lib/expansionStage8GreenhouseArchive.js로 보관(E25~E27·B07 행은 typeCode 때문에 아래 DATA에 그대로 있다).
     // id·기록 키(stage8Clears·stage8BestSurvivalSec)·order 8·기존 종 HP 배율 3.5832(1.2^7)·마일스톤 8/10/14/26·점수 보너스 420은 초안 값 그대로.
     // 개발용 초안: VISIBLE_STAGE_IDS에 없다(공개·해금은 Terry 결정, 기획 §16-2). 해금 키(unlockClearsKey stage7Clears)도 초안 그대로.
@@ -825,7 +825,7 @@ const DATA = {
     {
       "id": "stage8",
       "order": 8,
-      "nameKo": "새싹 상점가",
+      "nameKo": "JY상점가",
       "descriptionKo": "반짝 세일을 노리며 시장 거리를 뚫고 남문 밖 니쿠오의 바이크까지 달려가세요.",
       "themeKey": "market",
       "palette": "청사초롱 빨강·파라솔 노랑·콘크리트 회색",
@@ -1161,7 +1161,7 @@ const DATA = {
         ],
         // 가게 건물(경계 밖 정면, 매대는 가장자리 띠) — 부서지지 않는다.
         "marketShops": [
-          { "shopId": "pharmacy", "nameKo": "새싹약국", "building": true, "hasVendor": false, "counterRadiusUnits": 1.6, "counterRadiusBlocks": 0.4,
+          { "shopId": "pharmacy", "nameKo": "JY약국", "building": true, "hasVendor": false, "counterRadiusUnits": 1.6, "counterRadiusBlocks": 0.4,
             "counterUnits": [-7.36, 0], "counterBlocks": [-1.84, 0.0],
             "saleCrowdDoorsUnits": [[-7.8, -2.5], [-7.8, 2.5]], "saleCrowdDoorsBlocks": [[-1.95, -0.625], [-1.95, 0.625]],
             "itemIds": ["redPotion", "orangePotion", "bluePotion", "greenPotion", "purplePotion", "yellowPotion"] },
