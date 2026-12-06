@@ -53,7 +53,7 @@ describe('useGameStore 패시브 런 시작 적용', () => {
     expect(useGameStore.getState().player.xp).toBe(Math.floor(20 * 1.12))
   })
 
-  it('armor Lv.6 저장 시 피격당 −6, 단 원 피해의 50%·최소 1까지만 깎는다', () => {
+  it('armor Lv.6 저장 시 모든 피해 30% 감소(비율), 최소 1까지만 깎는다 (Terry 12-06)', () => {
     setSavedPassives({ armor: 6 })
     useGameStore.getState().resetGame()
     useGameStore.setState({ phase: 'playing', godMode: false })
@@ -63,8 +63,9 @@ describe('useGameStore 패시브 런 시작 적용', () => {
       return 100 - useGameStore.getState().player.hp
     }
     expect(hit(20)).toBeCloseTo(14, 10)
-    expect(hit(8)).toBeCloseTo(4, 10)
-    expect(hit(1.5)).toBeCloseTo(1, 10)
+    expect(hit(8)).toBeCloseTo(5.6, 10)
+    expect(hit(16)).toBeCloseTo(11.2, 10)
+    expect(hit(1.5)).toBeCloseTo(1.05, 10)
     expect(hit(0.4)).toBeCloseTo(0.4, 10)
   })
 

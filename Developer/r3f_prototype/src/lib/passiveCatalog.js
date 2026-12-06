@@ -13,8 +13,8 @@ export const PASSIVE_CATALOG = {
   maxHp:     { id: 'maxHp',     label: '체력',      unit: '',  perLevel: 8,   priceMultiplier: 1.0,  maxLevel: 10, enabled: true },
   might:     { id: 'might',     label: '공격력',    unit: '%', perLevel: 4,   priceMultiplier: 1.25, maxLevel: 10, enabled: true },
   growth:    { id: 'growth',    label: '학습력',    unit: '%', perLevel: 4,   priceMultiplier: 1.1,  maxLevel: 10, enabled: true },
-  // 방어력: 피격 1회당 −perLevel. 단 한 번에 원 피해의 50%까지만 깎고 1 미만으로는 안 내린다(useGameStore.damagePlayer).
-  armor:     { id: 'armor',     label: '방어력',    unit: '',  perLevel: 1,   priceMultiplier: 1.5,  maxLevel: 6,  enabled: true },
+  // 방어력: 모든 피해 × (1 − 효과%). Lv당 5%, Lv.10 = 50%(Terry 12-06: 피해 절반까지 최소 300골드 — 누적 301골드).
+  armor:     { id: 'armor',     label: '방어력',    unit: '%', perLevel: 5,   priceMultiplier: 2.5,  maxLevel: 10, enabled: true },
   // 손놀림: 모든 무기 쿨타임 × (1 − 효과%).
   cooldown:  { id: 'cooldown',  label: '손놀림',    unit: '%', perLevel: 2,   priceMultiplier: 1.25, maxLevel: 10, enabled: true },
   // 저금통: 런 중 골드 획득 × (1 + 효과%). 소수는 런 안에서 이월한다.

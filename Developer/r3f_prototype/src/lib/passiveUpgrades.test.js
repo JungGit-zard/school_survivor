@@ -52,7 +52,7 @@ describe('passiveUpgrades storage layer', () => {
   })
 
   it('신규 패시브(armor/cooldown/greed)도 구매 가능하다', () => {
-    expect(purchase('armor', 9999)).toMatchObject({ ok: true, nextLevel: 1, price: 6 })
+    expect(purchase('armor', 9999)).toMatchObject({ ok: true, nextLevel: 1, price: 10 })
     expect(purchase('cooldown', 9999)).toMatchObject({ ok: true, nextLevel: 1, price: 5 })
     expect(purchase('greed', 9999)).toMatchObject({ ok: true, nextLevel: 1, price: 4 })
   })
@@ -62,8 +62,8 @@ describe('passiveUpgrades storage layer', () => {
       progress.passiveUpgrades = { armor: 40, might: 3 }
       return progress
     })
-    expect(getLevel('armor')).toBe(6)
-    expect(getAllLevels().armor).toBe(6)
+    expect(getLevel('armor')).toBe(10)
+    expect(getAllLevels().armor).toBe(10)
     expect(getAllLevels().might).toBe(3)
     expect(purchase('armor', 9999)).toMatchObject({ ok: false, reason: 'maxLevel' })
   })

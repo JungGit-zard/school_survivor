@@ -169,12 +169,12 @@ describe('T-06 damagePlayer outfit multipliers', () => {
     expect(hit('default', 8, { source: 'stage6AssemblySpeech' })).toBe(8)
     expect(hit('default', 8, { source: 'sltera' })).toBe(8)
     startRun('stage1', 'default')
-    useGameStore.setState((s) => ({ player: { ...s.player, hp: 100, maxHp: 100, armor: 6, invulnerable: false } }))
+    useGameStore.setState((s) => ({ player: { ...s.player, hp: 100, maxHp: 100, armor: 30, invulnerable: false } }))
     useGameStore.getState().damagePlayer(8, { source: 'enemyProjectile' })
-    expect(100 - useGameStore.getState().player.hp).toBe(10) // 16 − 6
+    expect(100 - useGameStore.getState().player.hp).toBeCloseTo(11.2, 10) // 16 × 0.7 (armor 30%)
     useGameStore.setState((s) => ({ player: { ...s.player, hp: 100, invulnerable: false } }))
     useGameStore.getState().damagePlayer(8, { source: 'zombieContact' })
-    expect(100 - useGameStore.getState().player.hp).toBe(6) // 12 − 6
+    expect(100 - useGameStore.getState().player.hp).toBeCloseTo(8.4, 10) // 12 × 0.7
   })
 
   it('invulnerability still blocks before the multiplier', () => {

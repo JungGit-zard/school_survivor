@@ -39,12 +39,12 @@ describe('passiveCatalog', () => {
     expect(getPriceFor('magnet', 10)).toBe(24)
     expect(getPriceFor('might', 1)).toBe(5)
     expect(getPriceFor('might', 10)).toBe(30)
-    expect(getPriceFor('armor', 6)).toBe(18)
+    expect(getPriceFor('armor', 6)).toBe(30) // Terry 12-06: Lv.1–10 누적 301골드 = 피해 50%
   })
 
   it('maxLevel 초과 / 음수 / 미지정 id는 null을 반환한다', () => {
     expect(getPriceFor('magnet', 11)).toBeNull()
-    expect(getPriceFor('armor', 7)).toBeNull()
+    expect(getPriceFor('armor', 11)).toBeNull()
     expect(getPriceFor('magnet', 0)).toBeNull()
     expect(getPriceFor('bogus', 1)).toBeNull()
   })
@@ -56,7 +56,7 @@ describe('passiveCatalog', () => {
   it('getPassiveEffect는 perLevel × 레벨이고, 저장값은 [0, maxLevel]로 자른다', () => {
     expect(getPassiveEffect({ might: 5 }, 'might')).toBe(20)
     expect(getPassiveEffect({ maxHp: 10 }, 'maxHp')).toBe(80)
-    expect(getPassiveEffect({ armor: 99 }, 'armor')).toBe(6)
+    expect(getPassiveEffect({ armor: 99 }, 'armor')).toBe(50)
     expect(getPassiveEffect({ greed: -3 }, 'greed')).toBe(0)
     expect(getPassiveEffect({}, 'cooldown')).toBe(0)
     expect(clampPassiveLevel('magnet', 'x')).toBe(0)
@@ -73,6 +73,6 @@ describe('passiveCatalog', () => {
     expect(formatEffectLabel('magnet', 1)).toBe('회수 반경 +2.7% → +5.4%')
     expect(formatEffectLabel('magnet', 10)).toBe('회수 반경 +27%')
     expect(formatEffectLabel('maxHp', 2)).toBe('체력 +16 → +24')
-    expect(formatEffectLabel('armor', 6)).toBe('방어력 +6')
+    expect(formatEffectLabel('armor', 10)).toBe('방어력 +50%')
   })
 })

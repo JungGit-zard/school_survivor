@@ -378,11 +378,11 @@ function applyMagnetPassive(levels) {
   setMagnetMultiplier(effect === 0 ? 0 : 1 + effect / 100)
 }
 
-// 방어력: 피격 1회당 armor만큼 감산하되 원 피해의 50%까지만, 1 미만으로는 내리지 않는다.
-// 50% 상한은 지속 피해 틱·가마솥(최대 체력 비율 피해)이 방어력으로 무력화되지 않게 하는 장치다.
+// 방어력(armor = 피해 감소 %): 모든 피해를 같은 비율로 줄인다 — Terry 12-06 "방어를 조금만 올려도 급격하게
+// 약해지는 공식을 바꿔라". 예전 고정 감산(−armor, 50% 하한)은 작은 발사체만 반토막 냈다. 1 미만으로는 안 내린다.
 export function applyArmorReduction(amount, armor) {
   if (!(armor > 0) || !(amount > 0)) return amount
-  return Math.max(amount - armor, amount * 0.5, Math.min(amount, 1))
+  return Math.max(amount * (1 - Math.min(armor, 90) / 100), Math.min(amount, 1))
 }
 
 // 저금통: 런 중 골드 4경로(코인·생존 마일스톤·퀘스트·조사 보상) 공통. 소수는 goldCarry로 이월해
