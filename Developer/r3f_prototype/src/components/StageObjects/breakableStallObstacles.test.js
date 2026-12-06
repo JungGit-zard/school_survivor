@@ -32,8 +32,9 @@ describe('breakable 배치', () => {
     }
   })
 
-  it('스1~7: breakable은 스7 붕어빵 노점 + 스6 붕어빵 리어카(기획 §12)뿐', () => {
-    for (const stageId of ['stage1', 'stage2', 'stage3', 'stage4', 'stage5']) expect(getStageObjectPlacements(stageId).some((x) => x.breakable), stageId).toBe(false)
+  it('스1~7: breakable은 스7 붕어빵 노점 + 스3·스6 붕어빵 리어카(기획 §12)뿐', () => {
+    for (const stageId of ['stage1', 'stage2', 'stage4', 'stage5']) expect(getStageObjectPlacements(stageId).some((x) => x.breakable), stageId).toBe(false)
+    expect(getStageObjectPlacements('stage3').filter((x) => x.breakable).map((x) => x.id)).toEqual(['exp_s3_bungeoppang_cart'])
     expect(getStageObjectPlacements('stage6').filter((x) => x.breakable).map((x) => x.id)).toEqual(['exp_s6_bungeoppang_cart'])
     expect(getStageObjectPlacements('stage7').filter((x) => x.breakable).map((x) => x.id)).toEqual(['exp_s7_bungeoppang_stall'])
     expect(getMarketBreakableStallDefs('stage7')).toEqual([])

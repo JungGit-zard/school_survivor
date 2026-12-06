@@ -445,13 +445,14 @@ describe('반짝 세일 배너·셔터(기획 §6-1)', () => {
 })
 
 describe('스테이지 1~7은 그대로', () => {
-  // 스6은 붕어빵 리어카 판매처 하나가 있다(기획 §12, lib/classicCartStalls.js) — 아래 '붕어빵 리어카' 묶음에서 본다.
+  // 스3·스6은 붕어빵 리어카 판매처 하나가 있다(기획 §12, lib/classicCartStalls.js) — 아래 '붕어빵 리어카' 묶음에서 본다.
   const allLiveStages = Object.keys(STAGE_CONFIGS).filter((id) => /^stage[1-7]$/.test(id))
-  const liveStages = allLiveStages.filter((id) => id !== 'stage6')
+  const liveStages = allLiveStages.filter((id) => id !== 'stage3' && id !== 'stage6')
 
-  it('상점 판정이 스8과 스6 리어카에만 있다', () => {
+  it('상점 판정이 스8과 스3·스6 리어카에만 있다', () => {
     expect(allLiveStages).toHaveLength(7)
     for (const id of liveStages) expect(hasStageShops(id)).toBe(false)
+    expect(hasStageShops('stage3')).toBe(true)
     expect(hasStageShops('stage6')).toBe(true)
     expect(hasStageShops('stage8')).toBe(true)
   })
@@ -476,8 +477,8 @@ describe('스테이지 1~7은 그대로', () => {
   })
 })
 
-describe('스6 붕어빵 리어카(기획 §12) — 스8 상점 UI 그대로', () => {
-  it.each(['stage6'])('%s: 카운터에 서면 상점 버튼이 뜨고 카드가 리어카 값으로 판다, 205초 뒤 닫힘', (stageId) => {
+describe('스3·스6 붕어빵 리어카(기획 §12) — 스8 상점 UI 그대로', () => {
+  it.each(['stage3', 'stage6'])('%s: 카운터에 서면 상점 버튼이 뜨고 카드가 리어카 값으로 판다, 205초 뒤 닫힘', (stageId) => {
     const seller = getStageShopSeller(stageId, 'bungeoppangCart')
     act(() => useGameStore.setState((s) => ({
       currentStageId: stageId, phase: 'playing', pauseSource: null, qaSandboxRun: true, goldTotal: 50, openShopId: null,
@@ -505,10 +506,10 @@ describe('스6 붕어빵 리어카(기획 §12) — 스8 상점 UI 그대로', (
     expect(selectShopItems(live(), 'bungeoppangCart').every((r) => !r.canBuy)).toBe(true)
   })
 
-  it('205초 알림은 리어카 문구(스8 「가게들이 셔터를 내렸어요」가 아님)', () => {
-    act(() => useGameStore.setState({ currentStageId: 'stage6', phase: 'playing', pauseSource: null, openShopId: null }))
+  it.each(['stage3', 'stage6'])('%s: 205초 알림은 리어카 문구(스8 「가게들이 셔터를 내렸어요」가 아님)', (stageId) => {
+    act(() => useGameStore.setState({ currentStageId: stageId, phase: 'playing', pauseSource: null, openShopId: null }))
     setClock(204_800)
-    renderHud(<StageShopNotices stageId="stage6" phase="playing" gameKey={live().gameKey} />)
+    renderHud(<StageShopNotices stageId={stageId} phase="playing" gameKey={live().gameKey} />)
     expect(q('stage-shop-shutter')).toBeNull()
     setClock(205_100)
     tick(100)

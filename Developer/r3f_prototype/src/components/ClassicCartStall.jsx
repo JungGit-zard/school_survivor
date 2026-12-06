@@ -1,5 +1,5 @@
-// Stage 6 운동장 붕어빵 리어카(시안 1) + 붕어빵 아저씨 런타임 (기획 Planner/stage8_market_street_plan_20261205.md §12,
-// 2026-12-06 levelmini 구현). 자리·상점 정본 lib/classicCartStalls.js, 규칙 lib/bungeoppangStall.js STALL_STAGE_RULES.stage6
+// Stage 3 체육관·Stage 6 운동장 붕어빵 리어카(시안 1) + 붕어빵 아저씨 런타임 (기획 Planner/stage8_market_street_plan_20261205.md §12,
+// 2026-12-06 levelmini 구현). 자리·상점 정본 lib/classicCartStalls.js, 규칙 lib/bungeoppangStall.js STALL_STAGE_RULES.stage3·stage6
 // (스7 값 공유 + 205초 덮개), 모델 components/expansion/bungeoppangClassicCartModel.js(threemini).
 // - 스7 노점(VillageBungeoppangStall.jsx)과 같은 공용 길: breakableStallRuntime.js(닿음·부서짐·주인 스텝·피해) + BreakableStallColliders.jsx.
 //   예고 원·붕어빵 탄·아저씨 연출·정리 함수는 스7 컴포넌트의 것을 그대로 쓴다(스7 동작은 바뀌지 않음).
@@ -163,7 +163,7 @@ function breakCart(built, st, nowMs, setBrokenIds) {
   ud.steamMesh.material.color.set('#B9B2A6'); ud.steamMesh.material.emissive.set('#8E877C') // 김 메시는 먼지 한 번(회색)으로 쓴다
   const d = st.debris
   const tmp = { x: 0, z: 0 }
-  // 카운터 쪽(로컬 +z = 월드 (sin yaw, cos yaw)) — 벽 쪽은 막혀 있다. 스6 = −x(운동장).
+  // 카운터 쪽(로컬 +z = 월드 (sin yaw, cos yaw)). 스3 = +x(코트 가운데), 스6 = −x(운동장 가운데).
   const pushX = Math.sin(built.yaw) * 0.5; const pushZ = Math.cos(built.yaw) * 0.5
   for (let i = 0; i < DEBRIS_COUNT; i += 1) {
     const lx = -0.9 + 1.8 * hash(i * 3.1); const lz = -0.45 + 0.9 * hash(i * 7.7)

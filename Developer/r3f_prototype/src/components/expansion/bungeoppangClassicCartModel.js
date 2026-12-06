@@ -60,7 +60,8 @@ export const CLASSIC_CART_VENDOR_LOCAL_WHEEL_END = Object.freeze([1.9, -0.2])
 export const CLASSIC_CART_SEAT_LOCAL = Object.freeze([-1.75, -0.35])
 export const CLASSIC_CART_SEAT_LOCAL_WHEEL_END = Object.freeze([1.75, -0.35])
 // 스테이지별 한 묶음(기획 §12-3·§12-3b): 아저씨는 두 판 모두 남쪽 끝(= 게임 카메라 쪽, 차양에 가리지 않음).
-// 스3 yaw +π/2 → 손잡이 끝이 남쪽 → (−6.6, 5.2). 스6 yaw −π/2 → 바퀴 끝이 남쪽 → (7.5, 3.9). 둘 다 기획 자리 그대로.
+// 스3 yaw +π/2 → 손잡이 끝이 남쪽, 스6 yaw −π/2 → 바퀴 끝이 남쪽. 월드 자리는 리어카 가운데 + 이 로컬 값
+// (2026-12-06 자리: 스3 (−3.8, −7.0) → 아저씨 (−3.9, −5.2), 스6 (4.0, 5.8) → 아저씨 (4.2, 7.7) — lib/classicCartStalls.js).
 export const CLASSIC_CART_STAGE_SETUP = Object.freeze({
   stage3: Object.freeze({ yaw: CLASSIC_CART_YAW.stage3, vendorLocal: CLASSIC_CART_VENDOR_LOCAL, seatLocal: CLASSIC_CART_SEAT_LOCAL }),
   stage6: Object.freeze({ yaw: CLASSIC_CART_YAW.stage6, vendorLocal: CLASSIC_CART_VENDOR_LOCAL_WHEEL_END, seatLocal: CLASSIC_CART_SEAT_LOCAL_WHEEL_END }),

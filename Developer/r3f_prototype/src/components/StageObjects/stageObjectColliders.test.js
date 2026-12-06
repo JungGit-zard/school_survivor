@@ -159,8 +159,11 @@ describe('stage object blocking colliders', () => {
     ])
     const gymProps = stage3Props.filter(({ type }) => gymTypes.has(type))
     const unconsciousStudents = stage3Props.filter(({ type }) => type === 'unconsciousStudent')
+    // 붕어빵 리어카(breakable — 로사리 콜라이더는 ClassicCartStall.jsx가 직접 가진다, 좀비·사선 장애물에는 들어간다).
+    const breakableCarts = stage3Props.filter(({ breakable }) => breakable)
+    expect(breakableCarts.map(({ id }) => id)).toEqual(['exp_s3_bungeoppang_cart'])
 
-    expect(gymProps.length + unconsciousStudents.length).toBe(stage3Props.length)
+    expect(gymProps.length + unconsciousStudents.length + breakableCarts.length).toBe(stage3Props.length)
     expect(unconsciousStudents.every((placement) => getStageObjectColliderParts(placement).length === 0)).toBe(true)
     expect(gymProps.every(({ type }) => BLOCKING_STAGE_OBJECT_TYPES.has(type))).toBe(true)
     expect(getStageObjectColliders('stage3')).toHaveLength(gymProps.length)

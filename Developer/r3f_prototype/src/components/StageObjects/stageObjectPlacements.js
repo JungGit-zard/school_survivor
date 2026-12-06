@@ -1065,7 +1065,12 @@ export function getStageObjectPlacements(stageId = 'stage1') {
   const visiblePlacements = stageId === 'stage1'
     ? canonicalPlacements.filter(isStage1VisiblePropPlacement)
     : canonicalPlacements
-  return visiblePlacements
-    .map(withDedicatedClassPresidentModel)
-    .map(withMixedUnconsciousStudentFacing)
+  return [
+    ...visiblePlacements
+      .map(withDedicatedClassPresidentModel)
+      .map(withMixedUnconsciousStudentFacing),
+    // 붕어빵 리어카(breakable, 스3 체육관 — lib/classicCartStalls.js, 로사리 콜라이더는 ClassicCartStall.jsx). 그래픽 스튜디오 오버라이드
+    // 위에도 붙는다(스튜디오 편집 대상이 아니다 — computeDefaultStageObjectPlacements 씨앗에는 없다). 리어카가 없는 스테이지는 빈 배열.
+    ...getClassicCartPlacements(stageId),
+  ]
 }

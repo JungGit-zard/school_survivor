@@ -59,7 +59,8 @@ describe('stage object placements', () => {
     expect(getStageObjectPlacements('stage3').length).toBeGreaterThan(0)
     expect(getStageObjectPlacements('stage1').every((item) => supportedTypes.has(item.type))).toBe(true)
     expect(getStageObjectPlacements('stage2').every((item) => supportedTypes.has(item.type))).toBe(true)
-    expect(getStageObjectPlacements('stage3').every((item) => supportedTypes.has(item.type))).toBe(true)
+    // 스3 붕어빵 리어카(breakable 'expansionObstacle', lib/classicCartStalls.js)는 그래픽 스튜디오 소품이 아니다 — 소품 타입 검사에서 뺀다.
+    expect(getStageObjectPlacements('stage3').filter((item) => !item.breakable).every((item) => supportedTypes.has(item.type))).toBe(true)
   })
 
   // Owner PHASE2: July central predicate superseded by revision1947 + exact3 deltas.
@@ -277,7 +278,10 @@ describe('stage object placements', () => {
   })
 
   it('authors Stage 3 as a curated basketball gym prop set without scatter-copy suffixes', () => {
-    const placements = getStageObjectPlacements('stage3')
+    // 저작 소품 + 붕어빵 리어카 하나(breakable, lib/classicCartStalls.js — 런타임 배치에만 붙는다).
+    const all = getStageObjectPlacements('stage3')
+    expect(all.filter(({ breakable }) => breakable).map(({ id }) => id)).toEqual(['exp_s3_bungeoppang_cart'])
+    const placements = all.filter(({ breakable }) => !breakable)
     const stage3Types = new Set(placements.map(({ type }) => type))
 
     expect(placements).toHaveLength(STAGE_OBJECT_PLACEMENTS.stage3.length)
