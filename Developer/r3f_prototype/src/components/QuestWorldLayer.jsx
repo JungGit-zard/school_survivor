@@ -140,6 +140,11 @@ export function getQuestNoticeMarkerPosition(stageId, questId, target, placement
     return { position: [fallback[0], fallback[1] + 2.05, fallback[2]], sourceId: `${questId}:notice-fallback`, placement: null }
   }
   const [x, y = 0, z] = placement.position
+  // 기준 소품에서 멀리 놓인 물건(스8 — quests.js noticeAtItem)은 표시를 소품이 아니라 물건 바로 위에 띄운다. 이 필드가 없는 스1~7은 그대로.
+  if (target?.noticeAtItem) {
+    const [itemX, , itemZ] = getQuestTargetPosition(stageId, questId, target, placements).position
+    return { position: [itemX, y + 2.15, itemZ], sourceId: placement.id, placement }
+  }
   return {
     position: [x, y + 2.15, z],
     sourceId: placement.id,

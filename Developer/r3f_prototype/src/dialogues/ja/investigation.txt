@@ -315,6 +315,9 @@ investigation.student.stage6.003	「前へならえ」のまま眠っちゃっ�
 investigation.student.stage7.001	塾のカバンを背負ったまま倒れてる。トッポッキのカップをぎゅっと握ってる。
 investigation.student.stage7.002	ガチャのカプセルを握ったまま眠ってる。ハズレだったみたい。
 investigation.student.stage7.003	「塾バス何時だっけ？」って寝言を言ってる。
+investigation.student.stage8.001	買い物かごを抱きしめたまま倒れてる。たい焼きの袋がまだあったかい。
+investigation.student.stage8.002	ポン菓子機の「ポン！」に驚いて、そのまま気絶したみたい。耳をふさいでる。
+investigation.student.stage8.003	「時計台の前で待ち合わせね…」って寝言を言ってる。
 investigation.classroomDesk.001	鉛筆に手の甲をつつかれた。机までゾンビの味方かと思った。
 investigation.classroomDesk.002	「給食最高」の落書き。私のお腹が先にびっくりしてる。
 investigation.classroomDesk.003	机の傷が地図に見える。この中に隠れられそう。

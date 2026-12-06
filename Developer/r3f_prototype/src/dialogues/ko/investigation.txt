@@ -315,6 +315,9 @@ investigation.student.stage6.003	"앞으로 나란히"를 하다 그대로 잠�
 investigation.student.stage7.001	학원 가방을 멘 채 쓰러져 있어. 떡볶이 컵을 꼭 쥐고 있네.
 investigation.student.stage7.002	뽑기 캡슐을 꼭 쥐고 잠들었어. 꽝이었나 봐.
 investigation.student.stage7.003	"학원 버스 몇 시야?" 하고 잠꼬대를 하고 있어.
+investigation.student.stage8.001	장바구니를 꼭 끌어안고 쓰러져 있어. 붕어빵 봉투가 아직 따끈해.
+investigation.student.stage8.002	뻥튀기 기계 "뻥!" 소리에 놀라 그대로 기절했나 봐. 귀를 막고 있어.
+investigation.student.stage8.003	"시계탑 앞에서 만나자…" 하고 잠꼬대를 하고 있어.
 investigation.classroomDesk.001	연필이 손등을 콕 찔렀어. 책상도 좀비 편인 줄 알았네.
 investigation.classroomDesk.002	“급식 최고” 낙서라니. 나 지금 배가 먼저 놀라잖아.
 investigation.classroomDesk.003	책상 흠집이 지도로 보여, 그 안에 숨을 수 있을 것 같아.

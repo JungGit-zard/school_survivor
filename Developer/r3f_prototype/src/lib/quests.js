@@ -277,6 +277,60 @@ export const QUEST_DEFINITIONS = Object.freeze([
     completionDialogueId: 'quest.stage7-bus-pass.completion',
     rewardGold: 2,
   },
+  // Stage 8 「새싹 상점가」 퀘스트 2개(2026-12-06, 기획 Planner/stage8_market_street_plan_20261205.md §10 — id·제목·물건 자리는 기획 그대로).
+  // 보상은 다른 스테이지와 같은 골드 2. 의뢰 학생 2명은 시계탑 광장(stageObjectPlacements EXPANSION_STAGE_STUDENTS.stage8).
+  // 네 자리(의뢰인 2·물건 2) 모두 보스 '셔터 내리기' 줄이 생기지 않는 곳이다 — 셔터 후보 줄은 구역 ②·④(z −14~−4, +4~+14) 안에만
+  //   생긴다(lib/marketShutter.js). 그래서 광장(|z| < 4)과 남문 구역(z > 14)에만 둔다.
+  // 물건 자리에 기준 소품이 없어서(약국 매대는 경계 밖 건물, 남문 보도는 빈 땅) 같은 보도의 가게 앞 진열대를 기준으로 surface 좌표를 쓴다.
+  //   '?' 표시는 진열대가 아니라 물건 바로 위에 뜬다(noticeAtItem — 이 필드가 없는 스1~7 표시는 그대로).
+  // ① 할머니 약봉지: 서쪽 보도 새싹약국 매대 앞 (−7.0, 0) — 진열대 w2(−7.1, −5.3) 기준. 이동 한계 x −7.36 안, 약국 상호작용 원(반경 1.6) 안.
+  // ② 잃어버린 장바구니: 남문 가까운 동쪽 보도 (6.2, 15.0) — 진열대 e4(7.1, 16.4) 기준. 탈출구(0, 14.5)와 6.2u, 진열대 e4 상자와 0.85u.
+  {
+    id: 'stage8-prescription',
+    stageId: 'stage8',
+    title: '할머니 약봉지',
+    startDialogueId: 'quest.stage8-prescription.start',
+    objective: '광장 서쪽 새싹약국 매대에서 할머니 약봉지를 받아 심부름 온 아이에게 가져다주자.',
+    item: {
+      id: 'grandma-prescription',
+      name: '할머니 약봉지',
+      description: '"하루 세 번 · 식후 30분"이라고 적힌 하얀 약봉지. 사탕 하나가 덤으로 들어 있다.',
+      visualKind: 'attendance-sheet',
+    },
+    giver: { placementId: 'stage8-student-errand-east', name: '심부름 온 아이' },
+    itemTarget: {
+      placementId: 'exp_s8_rack_w2',
+      type: 'expansionObstacle',
+      surface: { localPosition: [0.1, 0.12, 5.3] },
+      noticeAtItem: true,
+    },
+    completion: { kind: 'return', placementId: 'stage8-student-errand-east', name: '심부름 온 아이' },
+    completionDialogueId: 'quest.stage8-prescription.completion',
+    rewardGold: 2,
+  },
+  {
+    id: 'stage8-lost-basket',
+    stageId: 'stage8',
+    title: '잃어버린 장바구니',
+    startDialogueId: 'quest.stage8-lost-basket.start',
+    objective: '남문 가까운 동쪽 보도에서 장바구니를 찾아 광장의 아이에게 돌려주자.',
+    item: {
+      id: 'market-basket',
+      name: '엄마 장바구니',
+      description: '대파가 삐죽 튀어나온 빨간 꽃무늬 장바구니. 붕어빵 봉투도 들어 있다.',
+      visualKind: 'red-book',
+    },
+    giver: { placementId: 'stage8-student-basket-west', name: '장 보러 온 아이' },
+    itemTarget: {
+      placementId: 'exp_s8_rack_e4',
+      type: 'expansionObstacle',
+      surface: { localPosition: [-0.9, 0.12, -1.4] },
+      noticeAtItem: true,
+    },
+    completion: { kind: 'return', placementId: 'stage8-student-basket-west', name: '장 보러 온 아이' },
+    completionDialogueId: 'quest.stage8-lost-basket.completion',
+    rewardGold: 2,
+  },
 ])
 
 const QUESTS_BY_ID = new Map(QUEST_DEFINITIONS.map((quest) => [quest.id, quest]))

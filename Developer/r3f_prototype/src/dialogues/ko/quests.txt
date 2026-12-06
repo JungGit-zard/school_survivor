@@ -26,6 +26,10 @@ quest.stage7-shutter-key.start	문방구 셔터 열쇠를 뽑기 기계 옆에 �
 quest.stage7-shutter-key.completion	열쇠 찾았다! 셔터 내리고 애들 숨겨 둘게. 넌 버스 조심해서 가!
 quest.stage7-bus-pass.start	학원 가기 전에 미끄럼틀 한 번만 타려다가… 버스표를 놀이터에 떨어뜨렸어. 큰길 건너야 하는데!
 quest.stage7-bus-pass.completion	버스표다! …근데 저 버스, 좀비도 치고 다니던데. 오늘은 그냥 걸어갈래.
+quest.stage8-prescription.start	할머니 약 받으러 왔는데… 좀비 손님들 때문에 못 가겠어. 새싹약국 매대에서 약봉지 좀 받아다 줘!
+quest.stage8-prescription.completion	할머니 약봉지다! 하루 세 번, 식후 30분… 꼭 전할게. 남문까지 조심해!
+quest.stage8-lost-basket.start	엄마 심부름으로 장 보다가 좀비 손님들한테 밀려서… 장바구니를 남문 쪽 보도에 두고 왔어!
+quest.stage8-lost-basket.completion	내 장바구니! 대파도 붕어빵도 그대로야. 너도 남문 밖으로 꼭 빠져나가!
 matilda.entry	오호호호! 떡 하나 주면 안 잡아먹지!
 matilda.death	오호호호!!!!! 맛있게 먹을게!!!!
 matilda.gameover	마틸다에게 영혼을 빼앗겨 버렸다!!
@@ -50,6 +54,9 @@ intro.stage6.003	고리 안쪽이든 바깥쪽이든, 선 위만 피하면 돼. 
 intro.stage7.001	정문 밖 아스팔트 길. 조용할 줄 알았는데… 학교 앞 골목까지 좀비 천지다.
 intro.stage7.002	노란 학원 버스가 도로를 쌩쌩 지나간다. 좀비든 나든 안 가려… 버스가 오면 도로에서 빠져!
 intro.stage7.003	마을 끝에 니쿠오의 바이크가 세워져 있다. 탈지 말지는… 일단 거기까지 가서 정하자!
+intro.stage8.001	학교 앞 마을을 지나 새싹 상점가 북문으로 들어섰다. 장날인데… 손님도 상인도 반은 좀비다.
+intro.stage8.002	가게에선 골드로 살 수 있어. 「반짝 세일!」 종이 울리면 반값! 대신 좀비 손님도 우르르.
+intro.stage8.003	남문 밖에 니쿠오의 바이크가 서 있다. 노점은 부수지 말자… 아저씨들 화나면 진짜 무섭거든!
 ending.part1.001	정문을 지나자 발밑이 운동장 모래에서 아스팔트로 바뀌었다.
 ending.part1.002	뒤에서 종이 울린다. 저 안의 친구들과 선생님들은… 언젠가 꼭 깨워 줄게.
 ending.part1.003	좀비학교 탈출, 1부 끝. 하지만 학교는 아직 끝나지 않았어!

@@ -83,7 +83,8 @@ describe('expansion real integrations',()=>{
    }
    if(stage.id==='stage6'){expect(placements.map(p=>[p.position[0],p.position[2]])).toEqual([[0,-7.7],[0,7.7]]);expect(getStageObjectPlacements(stage.id).filter(p=>p.type==='unconsciousStudent').map(p=>p.id)).toEqual(['stage6-student-relay-east','stage6-student-roll-west']);continue}
    // stage7은 퀘스트 의뢰 학생 2명(비 solid, 2026-12-01)이 더해진다. solid·시야 장애물은 7개 그대로.
-   const students=stage.id==='stage7'?['stage7-student-stationery-west','stage7-student-academy-east']:[]
+   // stage8도 퀘스트 의뢰 학생 2명(비 solid, 2026-12-06, 시계탑 광장)이 더해진다. solid 17·시야 21 그대로.
+   const students=stage.id==='stage7'?['stage7-student-stationery-west','stage7-student-academy-east']:stage.id==='stage8'?['stage8-student-errand-east','stage8-student-basket-west']:[]
    expect(getStageObjectPlacements(stage.id).filter(p=>p.type==='unconsciousStudent').map(p=>p.id)).toEqual(students)
    expect(getStageObjectPlacements(stage.id)).toHaveLength(count+breakables+students.length)
    // stage8 중앙통로는 반폭 1.8u(2026-12-05, 천막 eb2 앞은 1.45u) — 그 스테이지는 1.4u 기준, 시계탑은 광장 한가운데라 뺀다.

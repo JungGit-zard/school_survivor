@@ -1186,6 +1186,18 @@ export default {
   'quest.stage7-bus-pass.itemDesc': 'A yellow card stamped "Academy Shuttle · Mon–Fri." Three holes punched.',
   'quest.stage7-bus-pass.giver': 'Cram-School Student',
   'quest.stage7-bus-pass.target': 'Cram-School Student',
+  'quest.stage8-prescription.title': "Grandma's Medicine",
+  'quest.stage8-prescription.objective': "Pick up Grandma's medicine at the Sprout Pharmacy counter on the west side of the plaza and bring it to the errand kid.",
+  'quest.stage8-prescription.itemName': "Grandma's Medicine Bag",
+  'quest.stage8-prescription.itemDesc': 'A white paper bag marked "3 times a day · 30 min after meals." There\'s a free candy inside.',
+  'quest.stage8-prescription.giver': 'Errand Kid',
+  'quest.stage8-prescription.target': 'Errand Kid',
+  'quest.stage8-lost-basket.title': 'The Lost Shopping Basket',
+  'quest.stage8-lost-basket.objective': 'Find the shopping basket on the east sidewalk near the south gate and return it to the kid in the plaza.',
+  'quest.stage8-lost-basket.itemName': "Mom's Shopping Basket",
+  'quest.stage8-lost-basket.itemDesc': 'A red flower-print basket with a green onion poking out. A bag of fish bread is in there too.',
+  'quest.stage8-lost-basket.giver': 'Shopping Kid',
+  'quest.stage8-lost-basket.target': 'Shopping Kid',
 
   // ─── Investigation lines ───
   'dialogue.studentName': 'Zombified Student',

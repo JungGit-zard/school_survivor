@@ -508,7 +508,7 @@ function matchesQuestCompletionSource(quest, sourceId) {
 // 인트로 종료 상태 전이 — advanceIntro 마지막 탭과 skipIntro가 공유한다.
 const STAGE1_INTRO_DONE = Object.freeze({ phase: 'playing', pauseSource: null, introDialogue: null })
 
-// 스테이지별 스토리 인트로 내레이션 3줄(Stage 1~7). 화면 탭마다 다음 줄, 마지막 탭에 플레이 시작.
+// 스테이지별 스토리 인트로 내레이션 3줄(Stage 1~8). 화면 탭마다 다음 줄, 마지막 탭에 플레이 시작.
 // 대사 문구는 dialogues/{ko,en,ja}/quests.txt의 intro.stageN.00x.
 const introIdsFor = (stageId) => Object.freeze([1, 2, 3].map((n) => `intro.${stageId}.00${n}`))
 export const STAGE_INTRO_IDS = Object.freeze({
@@ -520,10 +520,13 @@ export const STAGE_INTRO_IDS = Object.freeze({
   stage6: introIdsFor('stage6'),
   // 2부 첫 판(2026-12-01). 1부 엔딩 첫 줄 "정문을 지나자… 아스팔트로" 바로 다음 장면에서 시작한다.
   stage7: introIdsFor('stage7'),
+  // 「새싹 상점가」(2026-12-06, 기획 Planner/stage8_market_street_plan_20261205.md §10). 스테이지 자체는 아직 숨김 초안이라
+  // 정식 입장(해금 뒤)에서만 뜬다 — ?qaStage=stage8 샌드박스는 다른 스테이지처럼 인트로를 건너뛴다.
+  stage8: introIdsFor('stage8'),
 })
 export const STAGE1_INTRO_IDS = STAGE_INTRO_IDS.stage1
 
-// 인트로가 있는 스테이지면 대사 ID 배열, 없으면(초안 스테이지 8~10 등) null.
+// 인트로가 있는 스테이지면 대사 ID 배열, 없으면(초안 스테이지 9~10 등) null.
 export function getStageIntroIds(stageId) {
   return STAGE_INTRO_IDS[stageId] ?? null
 }

@@ -1026,6 +1026,15 @@ const EXPANSION_STAGE_STUDENTS = Object.freeze({
     Object.freeze({ id: 'stage7-student-stationery-west', type: 'unconsciousStudent', position: [-4.8, 0, -0.6], rotation: [0, 0, 0], scale: UNCONSCIOUS_STUDENT_PLAYER_SCALE, props: { variant: 'sideRight' } }),
     Object.freeze({ id: 'stage7-student-academy-east', type: 'unconsciousStudent', position: [5.0, 0, -1.2], rotation: [0, 0, 0], scale: UNCONSCIOUS_STUDENT_PLAYER_SCALE, props: { variant: 'sideLeft' } }),
   ]),
+  // Stage 8 새싹 상점가 퀘스트 의뢰 학생 2명(2026-12-06). 둘 다 시계탑 광장(구역 ③ z −4~+4) 보도 — 보스 셔터 줄(구역 ②·④에만 생김) 밖.
+  //   심부름 온 아이 (5.2, −2.6) = (1.3, −0.65블록): 동쪽 보도. 노점 ea3 상자(x 1.85~3.35, z −6.85~−4.45)와 2.8u, 문방구 매대(7.36, 0)와 3.4u,
+  //     떨이 손님 문(7.8, −2.5)과 2.6u. 물건(약국 매대 앞 (−7.0, 0))은 광장 건너 서쪽 — 약국 자리를 가르친다.
+  //   장 보러 온 아이 (−4.5, 2.6) = (−1.125, 0.65블록): 기획 §10 그대로. 노점 wb1 상자(x −3.35~−1.85, z 4.15~6.55)와 1.9u, 마네킹 앵커(−6.8, 4.5)와 3.0u.
+  // 둘 다 이동 범위(|x| ≤ 7.36, −14 ≤ z ≤ 17.2) 안, 시계탑 상자(±0.9)·보스 앵커(0, 3)와 떨어져 있다.
+  stage8: Object.freeze([
+    Object.freeze({ id: 'stage8-student-errand-east', type: 'unconsciousStudent', position: [5.2, 0, -2.6], rotation: [0, 0, 0], scale: UNCONSCIOUS_STUDENT_PLAYER_SCALE, props: { variant: 'sideLeft' } }),
+    Object.freeze({ id: 'stage8-student-basket-west', type: 'unconsciousStudent', position: [-4.5, 0, 2.6], rotation: [0, 0, 0], scale: UNCONSCIOUS_STUDENT_PLAYER_SCALE, props: { variant: 'sideRight' } }),
+  ]),
 })
 
 // 게임 런타임이 소비하는 배치. 사용자 오버라이드가 있으면 그것을 정본으로,

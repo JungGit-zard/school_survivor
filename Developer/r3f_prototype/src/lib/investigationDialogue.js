@@ -23,6 +23,7 @@ const STUDENT_POOLS = Object.freeze({
   stage5: 'investigation.student.stage5',
   stage6: 'investigation.student.stage6',
   stage7: 'investigation.student.stage7',
+  stage8: 'investigation.student.stage8',
 })
 
 export function getInvestigationDialogue(stageId, type, { random } = {}) {

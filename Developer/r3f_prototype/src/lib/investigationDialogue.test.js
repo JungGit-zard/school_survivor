@@ -45,4 +45,20 @@ describe('getInvestigationDialogue', () => {
     }
     expect(getInvestigationDialogue('stage5', 'unconsciousStudent', { random: () => 0 }).dialogueId).toMatch(/^investigation\.student\.stage5\./)
   })
+
+  // 2026-12-06 Stage 8 새싹 상점가: 스7처럼 스테이지 전용 학생 조사 3줄(시장 소품 — 장바구니·뻥튀기 기계·시계탑)을 ko/en/ja로 갖는다.
+  it('gives Stage 8 its own three market student lines in ko, en and ja', () => {
+    const ids = new Set()
+    for (let index = 0; index < 3; index += 1) {
+      const dialogue = getInvestigationDialogue('stage8', 'unconsciousStudent', { random: () => (index + 0.5) / 3 })
+      expect(dialogue.dialogueId).toMatch(/^investigation\.student\.stage8\.00[1-3]$/)
+      ids.add(dialogue.dialogueId)
+      for (const locale of ['ko', 'en', 'ja']) {
+        const text = getDialogueText(dialogue.dialogueId, locale)
+        expect(text, `${locale}/${dialogue.dialogueId}`).not.toBe(getDialogueText('dialogue.unavailable', locale))
+        if (locale !== 'ko') expect(text, `${locale}/${dialogue.dialogueId}`).not.toMatch(/[가-힣]/)
+      }
+    }
+    expect(ids.size).toBe(3)
+  })
 })

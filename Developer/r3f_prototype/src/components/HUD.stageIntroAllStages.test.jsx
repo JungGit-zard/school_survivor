@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Stage 1~7 스토리 인트로: 스테이지마다 자기 첫 대사를 띄우고, 마지막 탭에 플레이를 시작한다.
+// Stage 1~8 스토리 인트로: 스테이지마다 자기 첫 대사를 띄우고, 마지막 탭에 플레이를 시작한다.
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,7 +11,7 @@ import HUD from './HUD.jsx'
 import { useGameStore, STAGE_INTRO_IDS } from '../store/useGameStore.js'
 import { getDialogueText } from '../dialogues/dialogueStore.js'
 
-const INTRO_STAGES = ['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6', 'stage7']
+const INTRO_STAGES = ['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6', 'stage7', 'stage8']
 
 let root, container, initial
 const line = () => container.querySelector('[role="dialog"] [aria-live="polite"]')?.textContent
@@ -29,7 +29,7 @@ afterEach(() => {
   useGameStore.setState(initial, true)
 })
 
-describe('stage intro for Stages 1-7', () => {
+describe('stage intro for Stages 1-8', () => {
   it.each(INTRO_STAGES)('%s shows its own lines and the last tap starts play', (stageId) => {
     const ids = STAGE_INTRO_IDS[stageId]
     expect(ids).toHaveLength(3)
@@ -50,10 +50,10 @@ describe('stage intro for Stages 1-7', () => {
     expect(new Set(firsts).size).toBe(INTRO_STAGES.length)
   })
 
-  // stage7은 2026-12-01 공개와 함께 인트로가 생겼다. 미공개 초안 대표는 stage8로 본다.
-  it('draft stages (8-10) have no intro and startStageIntro is a no-op', () => {
+  // stage7은 2026-12-01 공개와 함께, stage8은 2026-12-06(숨김 초안이지만 대사 먼저)에 인트로가 생겼다. 대사 없는 초안 대표는 stage9로 본다.
+  it('draft stages (9-10) have no intro and startStageIntro is a no-op', () => {
     const before = useGameStore.getState().phase
-    act(() => useGameStore.getState().startStageIntro('stage8'))
+    act(() => useGameStore.getState().startStageIntro('stage9'))
     expect(useGameStore.getState().introDialogue).toBeNull()
     expect(useGameStore.getState().phase).toBe(before)
   })
@@ -102,6 +102,30 @@ describe('stage intro for Stages 1-7', () => {
         // 니쿠오의 한 줄을 인트로에 옮기지 않는다.
         expect(text).not.toContain(getDialogueText('transition.stage7.nikuo.001', locale).replace(/[.。]$/, ''))
         // 구해 주거나 기다려 주는 니쿠오는 없다.
+        expect(text).not.toMatch(/구하러|데리러|기다려|rescue|waiting for me|迎えに|助けに/)
+      }
+    }
+  })
+
+  // 2026-12-06 스테이지 8 「새싹 상점가」 인트로(기획 §10을 바탕으로 4가지: 마을을 지나 상점가로 · 골드로 사는 가게 · 반짝 세일 · 남문 밖 니쿠오의 바이크).
+  // 니쿠오의 대사는 「타려면 타라」 한 줄뿐 — 옮기지 않고, 니쿠오가 로사리를 구하거나 기다린다고 하지 않는다. 일본어 스테이지 이름은 「新芽商店街」.
+  it('stage8 intro enters the market from the village, in ko/en/ja, without new Nikuo lines', () => {
+    expect(STAGE_INTRO_IDS.stage8).toEqual(['intro.stage8.001', 'intro.stage8.002', 'intro.stage8.003'])
+    const ko = STAGE_INTRO_IDS.stage8.map((id) => getDialogueText(id, 'ko'))
+    expect(ko).toEqual([
+      '학교 앞 마을을 지나 새싹 상점가 북문으로 들어섰다. 장날인데… 손님도 상인도 반은 좀비다.',
+      '가게에선 골드로 살 수 있어. 「반짝 세일!」 종이 울리면 반값! 대신 좀비 손님도 우르르.',
+      '남문 밖에 니쿠오의 바이크가 서 있다. 노점은 부수지 말자… 아저씨들 화나면 진짜 무섭거든!',
+    ])
+    expect(getDialogueText('intro.stage8.001', 'en')).toMatch(/Sprout Market Street/)
+    expect(getDialogueText('intro.stage8.001', 'ja')).toMatch(/新芽商店街/)
+    expect(getDialogueText('intro.stage8.003', 'ko')).toMatch(/니쿠오의 바이크/)
+    for (const id of STAGE_INTRO_IDS.stage8) {
+      for (const locale of ['en', 'ja']) expect(getDialogueText(id, locale), `${locale}/${id}`).not.toMatch(/[가-힣]/)
+      for (const locale of ['ko', 'en', 'ja']) {
+        const text = getDialogueText(id, locale)
+        expect(text, `${locale}/${id}`).not.toBe(id)
+        expect(text).not.toContain(getDialogueText('transition.stage7.nikuo.001', locale).replace(/[.。]$/, ''))
         expect(text).not.toMatch(/구하러|데리러|기다려|rescue|waiting for me|迎えに|助けに/)
       }
     }
