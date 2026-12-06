@@ -1,5 +1,5 @@
 // Stage 8 E115 군밤 장수 — 단계 C 세 알 흩뿌리기(기획 Planner/stage8_market_street_plan_20261205.md §7-2, §14-4 수치).
-// 못박는 것: 세 알 · 착지 원 r 0.6u × 3 · 1.2u 안 · 예고 1.0초 내내 원이 보임 · 알마다 3(런타임 ×2 = 6) · 웅덩이 없음 ·
+// 못박는 것: 세 알 · 착지 원 r 0.6u × 3 · 1.2u 안 · 예고 1.0초 내내 원이 보임 · 알마다 6(런타임 ×2 = 12) · 웅덩이 없음 ·
 // 가만히 선 로사리는 한 알만 맞음 · 예고 표식과 탄 착지점이 같음 · 탄 상한 비용 3.
 import { describe, expect, it } from 'vitest'
 import { ENEMY_TYPE_CODES, createEnemyEntityPool } from './enemyEntityPool.js'
@@ -24,7 +24,7 @@ function spawnChestnut(pool, x, z) {
 }
 
 describe('E115 군밤 세 알(데이터)', () => {
-  it('세 알 · 착지 원 r 0.6u · 1.2u 안 · 예고 + 비행 = 1.0초 · 알마다 3 · 웅덩이 없음 · 탄 비용 3', () => {
+  it('세 알 · 착지 원 r 0.6u · 1.2u 안 · 예고 + 비행 = 1.0초 · 알마다 6 · 웅덩이 없음 · 탄 비용 3', () => {
     const p = MARKET_PROJECTILE_BEHAVIORS[CODE]
     expect(ENEMY_TYPE_CODES.E115).toBe(CODE)
     expect(p.volley).toBe('scatter')
@@ -33,7 +33,7 @@ describe('E115 군밤 세 알(데이터)', () => {
     expect(p.decalSize).toBe(0.6)
     expect(p.shot.p3).toBe(0.6)
     expect(p.telegraphMs + p.shot.p2).toBe(1000)
-    expect(p.shot.damage).toBe(3)
+    expect(p.shot.damage).toBe(6) // 2026-12-06 탄 피해 상향 3 → 6
     expect(p.shot.endZoneMs ?? 0).toBe(0)
     expect(p.cooldownMs).toBe(9000)
     expect(E115_CHESTNUT.shotOffsetsU).toHaveLength(3)
@@ -120,9 +120,9 @@ describe('E115 군밤 세 알(행동)', () => {
       expect(x).toBeCloseTo(decalPoints[k][0], 5)
       expect(z).toBeCloseTo(decalPoints[k][1], 5)
     })
-    // 가만히 선 로사리: 한 알, 3(런타임에서 ×2 = 6).
+    // 가만히 선 로사리: 한 알, 6(런타임에서 ×2 = 12).
     expect(hits).toBe(1)
-    expect(damage).toBe(3)
+    expect(damage).toBe(6)
     expect(pool.state[nut.index]).not.toBe(PZ_STATE.TELEGRAPH)
   })
 

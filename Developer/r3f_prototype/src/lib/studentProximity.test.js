@@ -86,7 +86,8 @@ describe('findStudentInRange', () => {
 describe('전 스테이지 공용 조사 대상', () => {
   it('네 스테이지의 실제 배치를 빠짐없이 조사 대상으로 포함한다', () => {
     for (const stageId of ['stage1', 'stage2', 'stage3', 'stage4']) {
-      const placements = getStageObjectPlacements(stageId)
+      // 부서지는 리어카(스3 붕어빵 리어카)는 가게이자 맞는 물건이라 조사 대상이 아니다.
+      const placements = getStageObjectPlacements(stageId).filter(({ breakable }) => breakable !== true)
       const targets = getInvestigationTargets(stageId)
 
       expect(targets.map(({ id }) => id)).toEqual(placements.map(({ id }) => id))
