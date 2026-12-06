@@ -206,9 +206,10 @@ export const PROJECTILE_ZOMBIE_BEHAVIORS = Object.freeze({
     telegraphDecal: 'self', decalSize: 2.5, cooldownMs: 4500, recoverMs: 500,
     heal: Object.freeze({ radius: 2.5, ratio: 0.2, maxPerTarget: 6, lifeBudget: 36 }),
     shot: null }),
-  // E57 출석부 생활지도: 조준선을 긋고 출석 카드 3장을 0.18초 간격으로 같은 선에 날린다. 옆으로 한 걸음이면 전부 빈다.
+  // E57 출석부 생활지도: 조준선을 긋고 출석 카드 3장을 0.28초 간격으로 같은 선에 날린다. 옆으로 한 걸음이면 전부 빈다.
+  //   간격 0.18 → 0.28초(Terry 2026-12-06 "연사간격 늘려"): 로사리 무적 0.26초보다 짧으면 둘째·셋째 카드가 피해 없이 지나간다.
   60: Object.freeze({ ...base, id: 'E57', name: '출석부 생활지도',
-    prefDist: 4.0, minDist: 2.0, fireRange: 5.5, volley: 'salvo', count: 3, intervalMs: 180,
+    prefDist: 4.0, minDist: 2.0, fireRange: 5.5, volley: 'salvo', count: 3, intervalMs: 280,
     // cooldown 3200 → 4200 / damage 7 → 6 (2026-11-04 런타임 프로브): hp 70(스3 실효 101)이라 오래 살아남아
     //   스3 사망이 8/24 → 12/24로 늘었다. 카드 3장 일제사격은 그대로 두고 빈도와 1장 피해만 줄인다.
     telegraphDecal: 'line', decalSize: 5.0, cooldownMs: 4200, recoverMs: 500,
@@ -328,9 +329,10 @@ export const PROJECTILE_ZOMBIE_BEHAVIORS = Object.freeze({
     cooldownMs: 5000, recoverMs: 500,
     shot: shot({ kind: SHOT_KIND.VOLLEYBALL, motion: SHOT_MOTION.LOB, speed: 1, damage: 5, lifeMs: 3500, hitRadius: 0,
       p2: 1000, p3: 0.8, p4: 0, bounces: 0 }) }),
-  // E74 로봇부 번개: E57 연발 문법. 조준선 뒤 0.22초 간격 직선탄 3발(피해 3). 옆으로 한 걸음이면 전부 빈다.
+  // E74 로봇부 번개: E57 연발 문법. 조준선 뒤 0.28초 간격 직선탄 3발(피해 3). 옆으로 한 걸음이면 전부 빈다.
+  //   간격 0.22 → 0.28초(Terry 2026-12-06 "연사간격 늘려" — 무적 0.26초보다 길어야 세 발이 다 맞는다).
   79: Object.freeze({ ...base, id: 'E74', name: '로봇부 번개',
-    prefDist: 4.5, minDist: 2.5, fireRange: 5.5, volley: 'salvo', count: 3, intervalMs: 220,
+    prefDist: 4.5, minDist: 2.5, fireRange: 5.5, volley: 'salvo', count: 3, intervalMs: 280,
     telegraphDecal: 'line', decalSize: 4.5, cooldownMs: 4400, recoverMs: 500,
     shot: shot({ kind: SHOT_KIND.BASEBALL, motion: SHOT_MOTION.STRAIGHT, speed: 3.2, damage: 3, lifeMs: 1800, hitRadius: 0.09 }) }),
   // E75 로봇부 하트: E62 셔틀런 문법. 0.7초 웅크린 뒤 4.2u/s로 0.6초 달리고 같은 선으로 되돌아온다(닿으면 7).
@@ -355,9 +357,10 @@ export const PROJECTILE_ZOMBIE_BEHAVIORS = Object.freeze({
     move: 'support', prefDist: 5.0, minDist: 3.5, fireRange: 9.0, minFireDist: 0, volley: 'shield',
     shield: Object.freeze({ radius: 2.4, armor: 4, maxTargets: 3, lifeBudget: 16 }),
     telegraphDecal: 'self', decalSize: 2.4, cooldownMs: 6000, recoverMs: 600, shot: null }),
-  // E79 학부모회장: 명함 2장을 0.2초 간격으로 같은 선에 날린다(피해 4).
+  // E79 학부모회장: 명함 2장을 0.28초 간격으로 같은 선에 날린다(피해 4).
+  //   간격 0.2 → 0.28초(Terry 2026-12-06 "연사간격 늘려" — 무적 0.26초보다 길어야 두 장이 다 맞는다).
   84: Object.freeze({ ...base, id: 'E79', name: '학부모회장',
-    prefDist: 4.2, minDist: 2.2, fireRange: 5.5, volley: 'salvo', count: 2, intervalMs: 200,
+    prefDist: 4.2, minDist: 2.2, fireRange: 5.5, volley: 'salvo', count: 2, intervalMs: 280,
     telegraphDecal: 'line', decalSize: 5.0, cooldownMs: 4000, recoverMs: 500,
     shot: shot({ kind: SHOT_KIND.ATTENDANCE_CARD, motion: SHOT_MOTION.STRAIGHT, speed: 3.2, damage: 4, lifeMs: 1800, hitRadius: 0.10 }) }),
   // E80 축제 부채: 부채를 휘둘러 ±25° 부채꼴 종이 바람 3장(피해 4, 사거리 4.8u).
@@ -365,9 +368,10 @@ export const PROJECTILE_ZOMBIE_BEHAVIORS = Object.freeze({
     prefDist: 4.0, minDist: 2.2, fireRange: 5.0, volley: 'spread', count: 3, spreadDeg: 25,
     telegraphDecal: 'line', decalSize: 3.0, cooldownMs: 4200, recoverMs: 600,
     shot: shot({ kind: SHOT_KIND.EXAM_PAPER, motion: SHOT_MOTION.STRAIGHT, speed: 2.2, damage: 4, lifeMs: 2200, hitRadius: 0.11 }) }),
-  // E81 PC방 게이머: 3점사. 0.7초 조준 뒤 0.12초 간격 직선탄 3발(피해 3). 2u 밖에서만 쏜다.
+  // E81 PC방 게이머: 3점사. 0.7초 조준 뒤 0.28초 간격 직선탄 3발(피해 3). 2u 밖에서만 쏜다.
+  //   간격 0.12 → 0.28초(Terry 2026-12-06 "연사간격 늘려" — 무적 0.26초보다 길어야 세 발이 다 맞는다).
   86: Object.freeze({ ...base, id: 'E81', name: 'PC방 게이머',
-    prefDist: 4.8, minDist: 2.8, fireRange: 6.0, minFireDist: 2.0, volley: 'salvo', count: 3, intervalMs: 120,
+    prefDist: 4.8, minDist: 2.8, fireRange: 6.0, minFireDist: 2.0, volley: 'salvo', count: 3, intervalMs: 280,
     telegraphDecal: 'line', decalSize: 5.5, cooldownMs: 4600, recoverMs: 500,
     shot: shot({ kind: SHOT_KIND.ERASER, motion: SHOT_MOTION.STRAIGHT, speed: 3.0, damage: 3, lifeMs: 1900, hitRadius: 0.10 }) }),
   // E82 씨름부: 늘 다가오다 2.2u 안에서 0.6초 두 팔을 들었다가 3.6u/s로 0.4초 몸통 박치기(닿으면 9).
