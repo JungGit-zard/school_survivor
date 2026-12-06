@@ -1189,7 +1189,7 @@ export default {
   'quest.stage8-prescription.title': "Grandma's Medicine",
   'quest.stage8-prescription.objective': "Pick up Grandma's medicine at the Sprout Pharmacy counter on the west side of the plaza and bring it to the errand kid.",
   'quest.stage8-prescription.itemName': "Grandma's Medicine Bag",
-  'quest.stage8-prescription.itemDesc': 'A white paper bag marked "3 times a day · 30 min after meals." There\'s a free candy inside.',
+  'quest.stage8-prescription.itemDesc': 'A white paper bag marked "3 times a day · 30 min after meals." A free piece of candy is tucked inside.',
   'quest.stage8-prescription.giver': 'Errand Kid',
   'quest.stage8-prescription.target': 'Errand Kid',
   'quest.stage8-lost-basket.title': 'The Lost Shopping Basket',

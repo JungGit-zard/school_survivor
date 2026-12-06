@@ -316,7 +316,7 @@ investigation.student.stage7.001	Collapsed with an academy bag still on, a cup o
 investigation.student.stage7.002	Fell asleep clutching a gacha capsule. Must have been a dud.
 investigation.student.stage7.003	Mumbling "What time is the academy bus?" in their sleep.
 investigation.student.stage8.001	Collapsed hugging a shopping basket. The bag of fish bread is still warm.
-investigation.student.stage8.002	The rice-puff machine's big "BOOM!" must have knocked them out. Both ears are covered.
+investigation.student.stage8.002	The rice popper went "BOOM!" and they fainted right there. Hands still over both ears.
 investigation.student.stage8.003	Mumbling "Meet you at the clock tower…" in their sleep.
 investigation.classroomDesk.001	A pencil jabbed the back of my hand. So the desk is on the zombies’ side too.
 investigation.classroomDesk.002	"Lunch is the best" is doodled here. Now my stomach's the one panicking.

@@ -28,9 +28,9 @@ quest.stage7-shutter-key.completion	Got the key! I'll pull the shutter down and 
 quest.stage7-bus-pass.start	I just wanted one go on the slide before cram school… and I dropped my bus pass at the playground. It's across the big road!
 quest.stage7-bus-pass.completion	My bus pass! …But that bus runs over zombies too. I think I'll walk today.
 quest.stage8-prescription.start	I came for Grandma's medicine, but zombie shoppers are blocking the way. Can you grab it from the Sprout Pharmacy counter?
-quest.stage8-prescription.completion	Grandma's medicine! Three times a day, after meals… got it. Be careful on the way to the south gate!
-quest.stage8-lost-basket.start	I was shopping for Mom when the zombie shoppers shoved me around… and I left the basket on the sidewalk by the south gate!
-quest.stage8-lost-basket.completion	My basket! The green onion and fish bread are still in it. You get out through the south gate too, okay?
+quest.stage8-prescription.completion	Grandma's medicine! Three times a day, 30 minutes after meals… I'll tell her. Be careful on the way to the south gate!
+quest.stage8-lost-basket.start	I was shopping for Mom, but the zombie shoppers pushed me back… and I left my basket on the sidewalk by the south gate!
+quest.stage8-lost-basket.completion	My basket! The green onion and fish bread are still in it. Make sure you get out the south gate too, okay?
 matilda.entry	Ohohoho! Give me a rice cake and I won't eat you!
 matilda.death	Ohohoho!!!!! You look delicious!!!!
 matilda.gameover	Matilda took your soul!!
@@ -55,9 +55,9 @@ intro.stage6.003	Inside the ring or outside it—just stay off the line. When th
 intro.stage7.001	Asphalt past the gate. I thought it'd be quiet out here… but the streets in front of school are crawling with zombies.
 intro.stage7.002	Yellow academy buses tear down the roads. Zombie or me, they don't care… when a bus comes, get off the road!
 intro.stage7.003	Nikuo's bike is parked at the end of the village. Ride or not… I'll decide when I get there!
-intro.stage8.001	Past the village lies Sprout Market Street. It's market day… and half the shoppers and sellers are zombies.
-intro.stage8.002	Shops sell stuff for gold. When the "Flash Sale!" bell rings, it's half price! But zombie shoppers rush in too.
-intro.stage8.003	Nikuo's bike is parked outside the south gate. Don't smash the stalls… the owners get really scary when they're mad!
+intro.stage8.001	Past the village, through the north gate: Sprout Market Street. It's market day… and half the shoppers and sellers are zombies.
+intro.stage8.002	The shops here take gold. When the "Flash Sale!" bell rings, it's half price! But zombie shoppers come rushing in too.
+intro.stage8.003	Nikuo's bike is parked outside the south gate. Don't smash the stalls… the vendors get really scary when they're mad!
 ending.part1.001	Past the gate, the sand under my feet turned to asphalt.
 ending.part1.002	The bell rang behind me. My friends and teachers in there… someday I'll wake them all.
 ending.part1.003	Escape from Zombie School: Part 1 complete. But school isn't over yet!
