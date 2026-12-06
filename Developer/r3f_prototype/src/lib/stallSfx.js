@@ -6,6 +6,8 @@
 //  - 닿음 '똑': 100ms 검사마다 올 수 있다(좀비 무리) → 앞단 간격 BUMP_GAP_MS(게임 시계) + sfxRegistry 쿨다운 140ms.
 //    로사리에게서 BUMP_HEAR_FAR_U보다 먼 노점은 내지 않는다. 마모될수록 음이 조금 낮아진다(헐거운 수레).
 //  - 부서짐·33% 외침: 멀어도 들린다(작아질 뿐) — 곧 주인이 달려온다는 정보다.
+//  - 천막 덮개(2026-12-06, 스3·스6 붕어빵 수레 205s): 부서짐과 같은 거리 감쇠 — 이제 못 부순다는 정보. 부르는 곳은 ClassicCartStall.jsx.
+//    스8 셔터는 금속 「드르르륵 쾅」이 따로 있다(stageShopSfx.js cueShutterDown) — 이 천막 소리를 쓰지 않는다.
 //  - 주인 사건(격노·예고·난타·첫 접촉·한숨)은 주인이 로사리 곁에 있으므로 거리 감쇠 없이 낸다.
 //  - 난타 틱: 0.15s 간격 10번. 첫 접촉 틱은 무거운 접촉음 하나로 대신한다(playerHit 자리를 대신한다 — 스토어는 hitSfx: null).
 //    빗나간 틱(접촉 전)은 더 작게. 두 주인이 겹치면 sfxRegistry 쿨다운(100ms)이 한 줄로 접는다.
@@ -19,6 +21,7 @@ export const STALL_SFX = Object.freeze({
   telegraph: 'vendorTelegraph',
   tick: 'vendorBarrageTick',
   connect: 'vendorBarrageConnect',
+  cover: 'stallCover',
 })
 
 export const VENDOR_VOICE_SFX = Object.freeze({
@@ -90,6 +93,16 @@ export function cueStallBump(x, z, px, pz, hpFrac, nowMs) {
 export function cueStallSmash(x, z, px, pz) {
   try {
     emitSfx({ id: STALL_SFX.smash, volume: 0.8 * distanceGain(x, z, px, pz, 4, 12, FAR_MIN_GAIN), rate: 0.97 + nextUnit() * 0.06 })
+  } catch { /* 소리는 선택 사항 */ }
+}
+
+/**
+ * 노점에 천막 덮개가 내려앉음(스3·스6 붕어빵 수레 205s 마감 — 이후 피해 없음). 덮는 '훅-퍽' 한 번.
+ * 부서짐처럼 멀어도 작게 들린다(장사 끝 = 이 노점은 이제 못 부순다는 정보). 판에 노점마다 한 번(부르는 쪽 책임).
+ */
+export function cueStallCover(x, z, px, pz) {
+  try {
+    emitSfx({ id: STALL_SFX.cover, volume: 0.7 * distanceGain(x, z, px, pz, 4, 12, FAR_MIN_GAIN), rate: 0.96 + nextUnit() * 0.08 })
   } catch { /* 소리는 선택 사항 */ }
 }
 

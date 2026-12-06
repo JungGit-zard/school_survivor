@@ -1459,6 +1459,15 @@ const sounds = {
     layers.push(at(peakTo(bandpass(sweptNoise({ dur: 0.3, from: 3000, to: 1800, vol: 1, attack: 0.01, release: 0.2, am: 22, amDepth: 0.8 }), 1200, 4000), 0.12), 0.62))
     return peakTo(louden(peakTo(trimTo(mix(...layers), 0.95), 1), 1.6, 0.92), 0.8)
   })(),
+  // 수레 천막 덮개 0.5s(2026-12-06 soundmini) — 스3·스6 붕어빵 수레 205초 마감, 이후 피해 없음. 천이 내려오는 '훅'
+  // (하강 대역 노이즈 + 14Hz 펄럭임) → 0.24s 천이 수레에 얹히는 '퍽'(둥근 저역 120→68Hz + 막힌 노이즈 숨) →
+  // 수레 틀이 받는 아주 작은 나무 '톡'(stallBump과 같은 196Hz 나무 부분음 = 같은 수레 가족). 부서짐보다 작고 부드럽게.
+  'events/stallCover': () => peakTo(trimTo(mix(
+    peakTo(bandpass(sweptNoise({ dur: 0.3, from: 2200, to: 650, vol: 1, attack: 0.1, release: 0.1, am: 14, amDepth: 0.35 }), 280, 2600), 0.5),
+    at(strike({ freq: 120, freqEnd: 68, dur: 0.22, vol: 0.9, tau: 0.055, attack: 0.004, partials: [[1, 1], [1.8, 0.3, 0.5]] }), 0.24),
+    at(peakTo(lowpass(lowpass(sweptNoise({ dur: 0.16, from: 1400, to: 450, vol: 1, attack: 0.003, release: 0.12 }), 1300), 1800), 0.5), 0.235),
+    at(strike({ freq: 196, dur: 0.07, vol: 0.22, tau: 0.018, partials: [[1, 1], [2.71, 0.5, 0.55], [4.13, 0.25, 0.4]] }), 0.265),
+  ), 0.5), 0.6),
   // 주인 돌진 0.45s — 급한 발소리 네 번(낮은 '탁' + 신발 마찰) 위로 올라가는 바람 '휘익'. 첫 돌진에만 고함과 함께.
   'events/vendorRush': () => (() => {
     const step = (t0, f) => at(mix(

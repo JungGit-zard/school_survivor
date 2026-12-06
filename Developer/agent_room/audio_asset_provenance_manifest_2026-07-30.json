@@ -3255,6 +3255,26 @@
       "licenseEvidence": "project-generated-procedural"
     },
     {
+      "logicalId": "stallCover",
+      "category": "events",
+      "paths": [
+        {
+          "path": "Developer/r3f_prototype/public/sfx/events/stallCover.ogg",
+          "bytes": 6536,
+          "sha256": "1a2d191a6cde849c19d0b240b50e5f7bf34fec9905d20ebdbbf8a3f343b57d72"
+        },
+        {
+          "path": "Developer/r3f_prototype/public/sfx/events/stallCover.mp3",
+          "bytes": 4223,
+          "sha256": "47a526807927dc4ee0c16039d8224521ed4d01ec14fae0a26d6cb44a72a58942"
+        }
+      ],
+      "provenanceType": "generated",
+      "source": "scripts/generate_sfx.mjs (procedural WAV synthesis, recipe 'events/stallCover'; OGG libvorbis q2 / MP3 64k 44.1kHz mono via --encode with @ffmpeg-installer/ffmpeg)",
+      "notes": "2026-12-06 soundmini. Canvas tarp dropping over the Stage 3/6 fish-bread cart at 205s (stall stops taking damage): descending band-noise whoosh with 14Hz cloth flutter, soft low thud 120->68Hz with muffled noise puff at 0.24s, tiny 196Hz wooden settle knock (same wood partials as stallBump), 0.46s. No recordings, no third-party or existing-game audio; project procedural SFX.",
+      "licenseEvidence": "project-generated-procedural"
+    },
+    {
       "logicalId": "vendorRageMale",
       "category": "events",
       "paths": [

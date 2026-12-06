@@ -219,6 +219,7 @@ export const SOUND_MAP = {
   // /events/ 경로 = protected(전투 보이스 상한에 안 걸림) — 대신 아래 쿨다운과 stallSfx.js 앞단 간격이 연타를 묶는다.
   stallBump:             '/sfx/events/stallBump.ogg',             // 노점 닿음 나무 '똑' 0.13s
   stallSmash:            '/sfx/events/stallSmash.ogg',            // 노점 부서짐 '우지끈-쿵-쨍그랑' 0.97s
+  stallCover:            '/sfx/events/stallCover.ogg',            // 수레에 천막 덮개 '훅-퍽'(스3·스6 205s 마감) ~0.5s
   vendorRageMale:        '/sfx/events/vendorRageMale.ogg',        // 주인 격노 「야아아!」(남) 0.52s
   vendorRageFemale:      '/sfx/events/vendorRageFemale.ogg',      // 주인 격노 「야아아!」(여) 0.52s
   vendorRush:            '/sfx/events/vendorRush.ogg',            // 돌진 발소리 + '휘익' 0.43s
@@ -552,6 +553,8 @@ export const POLYPHONY_COOLDOWN = Object.freeze({
   // 한 번 더(220ms) 거른다. 난타 틱은 0.15s 간격 10번 — 100ms는 한 주인의 틱은 다 통과시키고 두 주인이 겹치면 한 줄로 접는다.
   stallBump:            140,
   stallSmash:           600,
+  // 천막 덮기 — 노점마다 판에 한 번. 두 수레가 같은 205s에 동시에 덮이면 한 번만 울린다(같은 소리 두 겹 방지).
+  stallCover:           500,
   vendorRageMale:       500,
   vendorRageFemale:     500,
   vendorRush:           300,

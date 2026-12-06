@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { subscribeSfx } from './sfxEvents.js'
 import { SOUND_MAP } from './sfxRegistry.js'
 import {
-  BUMP_GAP_MS, BUMP_HEAR_FAR_U, STALL_SFX, VENDOR_VOICE_SFX, cueStallBump, cueStallShout, cueStallSmash, cueVendorEvents, resetStallSfx,
+  BUMP_GAP_MS, BUMP_HEAR_FAR_U, STALL_SFX, VENDOR_VOICE_SFX, cueStallBump, cueStallCover, cueStallShout, cueStallSmash, cueVendorEvents, resetStallSfx,
   stallPreloadSfxIds, vendorVoiceKind,
 } from './stallSfx.js'
 
@@ -58,6 +58,26 @@ describe('stall / vendor sfx cues', () => {
     cueStallShout('female', 0, 0, 30, 0)
     expect(events.map((e) => e.id)).toEqual(['stallSmash', 'vendorShoutFemale'])
     for (const e of events) expect(e.volume).toBeGreaterThan(0.3)
+  })
+
+  it('drops the cart cover with a preloaded, distance-attenuated cue that stays audible far away', () => {
+    expect(STALL_SFX.cover).toBe('stallCover')
+    expect(stallPreloadSfxIds(['male'])).toContain('stallCover')
+    cueStallCover(0, 0, 1, 0)
+    cueStallCover(0, 0, 8, 0)
+    cueStallCover(0, 0, 30, 0)
+    cueStallCover(0, 0, NaN, NaN)
+    expect(events.map((e) => e.id)).toEqual(['stallCover', 'stallCover', 'stallCover', 'stallCover'])
+    const [near, mid, far, unknown] = events.map((e) => e.volume)
+    expect(mid).toBeLessThan(near)
+    expect(far).toBeLessThan(mid)
+    expect(far).toBeGreaterThan(0.3)
+    expect(unknown).toBe(near)
+    expect(near).toBeLessThanOrEqual(0.8)
+    for (const e of events) {
+      expect(e.rate).toBeGreaterThanOrEqual(0.96)
+      expect(e.rate).toBeLessThanOrEqual(1.04)
+    }
   })
 
   it('turns vendor step events into rage+rush, telegraph, connect (instead of the tick) and sigh', () => {

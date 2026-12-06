@@ -704,7 +704,7 @@ describe('Stage 5/6 batch and B03 stomp cues', () => {
 
 describe('stall, vendor and Stage 8 shop cues (2026-12-05)', () => {
   const STALL_SHOP_IDS = [
-    'stallBump', 'stallSmash', 'vendorRageMale', 'vendorRageFemale', 'vendorRush', 'vendorTelegraph', 'vendorBarrageTick',
+    'stallBump', 'stallSmash', 'stallCover', 'vendorRageMale', 'vendorRageFemale', 'vendorRush', 'vendorTelegraph', 'vendorBarrageTick',
     'vendorBarrageConnect', 'vendorSighMale', 'vendorSighFemale', 'vendorShoutMale', 'vendorShoutFemale',
     'shopAppear', 'shopCardOpen', 'shopBuy', 'shopRefuse', 'buffStart', 'buffEnding',
     'stage8SaleBell', 'stage8SaleEnd', 'stage8Shutter', 'stage8PopWhistle', 'stage8PopBlast', 'stage8PopCall',
