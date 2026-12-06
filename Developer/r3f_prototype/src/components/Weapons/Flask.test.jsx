@@ -9,11 +9,12 @@ describe('ScienceFlaskSplash zone payload', () => {
     expect(source).toContain('zoneRadius, zoneDurationMs, zoneTickDamage, critChance, critMultiplier })')
   })
 
-  it('keeps the chemical puddle just above the floor and below character outlines', () => {
+  it('draws the chemical puddle at the shared floor-layer height with polygon offset', () => {
     const source = readFileSync(new URL('./Flask.jsx', import.meta.url), 'utf8')
 
-    expect(source).toContain('position={[0, 0.012, 0]} renderOrder={1}')
-    expect(source).toContain('position={[0, 0.014, 0]} renderOrder={2}')
+    expect(source).toContain('position={[0, FLASK_ZONE_POOL_Y, 0]} renderOrder={1}')
+    expect(source).toContain('position={[0, FLASK_ZONE_CORE_Y, 0]} renderOrder={2}')
+    expect(source.match(/depthWrite=\{false\} side=\{THREE\.DoubleSide\} \{\.\.\.FLASK_ZONE_POLYGON_OFFSET\}/g)).toHaveLength(2)
   })
 
   it('plays one landing sound and only plays a puddle tick sound when damage hits', () => {

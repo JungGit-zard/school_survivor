@@ -508,6 +508,10 @@ export default function ClassroomFloor({ stageId = 'stage1' }) {
   )
 }
 
+// Stage 3 코트 바닥 무늬 높이(바닥 y=0 위). 화학 웅덩이(Flask.jsx FLASK_ZONE_POOL_Y)는 이보다 높아야
+// 라인·페인트 밑으로 사라지지 않는다 — Flask.floorLayer.test.js가 이 값을 읽어 고정한다.
+export const STAGE3_COURT_DECAL_Y = Object.freeze({ paint: 0.015, line: 0.02 })
+
 // 개방형 아레나(체육관 코트) — 코트 라인 + 사방 경계 벽.
 // 맵 경계(getStageBounds)에 라인/벽을 정렬해 "사방 포위"가 성립하는 개방 정사각 공간.
 function Stage3Arena({ stageId = 'stage3' }) {
@@ -535,18 +539,19 @@ function Stage3Arena({ stageId = 'stage3' }) {
   const stripeMat = useMemo(() => new THREE.MeshLambertMaterial({ color: A.wallStripeColor }), [])
 
   const lineW = 0.28 // 코트 라인 폭
+  const L = STAGE3_COURT_DECAL_Y.line
   const circleR = Math.min(halfX, halfZ) * 0.3
 
   // 코트 라인: 경계 사각형(4변) + 센터 라인(z=0, X축) + 센터 서클.
   const lineStrips = [
     // 경계 상/하 (z = ±halfZ), X 폭 전체
-    { pos: [0, 0.02, halfZ], size: [halfX * 2, lineW] },
-    { pos: [0, 0.02, -halfZ], size: [halfX * 2, lineW] },
+    { pos: [0, L, halfZ], size: [halfX * 2, lineW] },
+    { pos: [0, L, -halfZ], size: [halfX * 2, lineW] },
     // 경계 좌/우 (x = ±halfX), Z 깊이 전체
-    { pos: [halfX, 0.02, 0], size: [lineW, halfZ * 2] },
-    { pos: [-halfX, 0.02, 0], size: [lineW, halfZ * 2] },
+    { pos: [halfX, L, 0], size: [lineW, halfZ * 2] },
+    { pos: [-halfX, L, 0], size: [lineW, halfZ * 2] },
     // 센터 라인
-    { pos: [0, 0.02, 0], size: [halfX * 2, lineW] },
+    { pos: [0, L, 0], size: [halfX * 2, lineW] },
   ]
 
   const walls = [
@@ -561,11 +566,11 @@ function Stage3Arena({ stageId = 'stage3' }) {
   return (
     <group>
       {/* 센터 서클 페인트(채움) — 코트 대비색 */}
-      <mesh position={[0, 0.015, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={1} material={paintMat}>
+      <mesh position={[0, STAGE3_COURT_DECAL_Y.paint, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={1} material={paintMat}>
         <circleGeometry args={[circleR, 48]} />
       </mesh>
       {/* 센터 서클 라인(링) */}
-      <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={2} material={lineMat}>
+      <mesh position={[0, L, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={2} material={lineMat}>
         <ringGeometry args={[circleR - lineW / 2, circleR + lineW / 2, 48]} />
       </mesh>
       {/* 코트 라인 스트립 */}

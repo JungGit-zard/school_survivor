@@ -111,6 +111,16 @@ function FlaskProjectile({ id, start, target, radius, damage, zoneRadius, zoneDu
 const ZONE_TICK_MS = 1000
 const ZONE_FADE_SEC = 0.7   // 종료 직전 페이드아웃 구간
 
+// 웅덩이는 어떤 스테이지 바닥 무늬보다도 항상 위에 보여야 한다(Terry 2026-12-06).
+// 웅덩이는 depthWrite=false 투명 원판이라 depth test로만 가려진다 — 예전 높이 0.012/0.014는
+// Stage 3 체육관 센터 서클 페인트(0.015, 깊이 기록)와 코트 라인(0.02, 불투명) 아래라 그 자리에서
+// 웅덩이가 라인·페인트 밑으로 사라졌다. 이 높이는 모든 바닥 무늬 윗면(현재 최대 0.02)보다 높아야
+// 하고, 좀비·로사리 발밑(바닥 위 0.03 남짓)을 눈에 띄게 덮지 않을 만큼 낮아야 한다.
+// polygonOffset은 깊이 정밀도가 낮은 기기에서 바닥과 z-파이팅하지 않게 카메라 쪽으로 살짝 당긴다.
+export const FLASK_ZONE_POOL_Y = 0.032
+export const FLASK_ZONE_CORE_Y = 0.034
+export const FLASK_ZONE_POLYGON_OFFSET = Object.freeze({ polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 })
+
 function ChemicalZone({ id, x, z, radius, durationMs, tickDamage, critChance, critMultiplier, onDone }) {
   const ageRef = useRef(0)
   const tickTimerRef = useRef(0)
@@ -154,14 +164,14 @@ function ChemicalZone({ id, x, z, radius, durationMs, tickDamage, critChance, cr
   return (
     <group position={[x, 0, z]}>
       {/* 웅덩이 본체 — 산성 그린 반투명 원판 */}
-      <mesh ref={poolRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0]} renderOrder={1}>
+      <mesh ref={poolRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, FLASK_ZONE_POOL_Y, 0]} renderOrder={1}>
         <circleGeometry args={[1, 40]} />
-        <meshBasicMaterial color={0x46c81e} transparent opacity={0.46} depthWrite={false} side={THREE.DoubleSide} />
+        <meshBasicMaterial color={0x46c81e} transparent opacity={0.46} depthWrite={false} side={THREE.DoubleSide} {...FLASK_ZONE_POLYGON_OFFSET} />
       </mesh>
       {/* 중심 발광 코어 — 더 밝은 라임 */}
-      <mesh ref={coreRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.014, 0]} renderOrder={2}>
+      <mesh ref={coreRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, FLASK_ZONE_CORE_Y, 0]} renderOrder={2}>
         <circleGeometry args={[1, 32]} />
-        <meshBasicMaterial color={0x86ff4f} transparent opacity={0.5} depthWrite={false} side={THREE.DoubleSide} />
+        <meshBasicMaterial color={0x86ff4f} transparent opacity={0.5} depthWrite={false} side={THREE.DoubleSide} {...FLASK_ZONE_POLYGON_OFFSET} />
       </mesh>
     </group>
   )
