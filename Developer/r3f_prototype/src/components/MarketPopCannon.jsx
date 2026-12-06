@@ -2,22 +2,21 @@
 // - 40·100·160·220초에 터진다. 1.5초 예고: 압력 휘슬 + 할아버지 「뻥이요~」(cuePopCannonWarning) + 기계 둘레 바닥 원(반경 2.5u).
 // - 터짐: 「뻥!」(cuePopCannonBlast) + 하얀 김 기둥. 원 안 좀비 40 + 1.5u 밀어냄(피해는 6마리까지, 그 뒤는 밀기만), 치프·보스 10(밀지 않음),
 //   로사리 피해 0 + 1.0u 밀려남, 마틸다 영향 없음.
-// 그림은 새로 만들지 않고 있는 것을 빌린다(새 메시 없음 — 전용 김 기둥·뻥튀기 조각은 threemini 차례):
-//   예고 원 = 투사체 좀비 착탄 예정 원(projectileZombieShotPool DECAL_MARKER, 효과라 외곽선 없음),
-//   김 기둥 = 처치 연기(BurstVfxLayer VFX_BURST.KILL_PUFF, 하얀 REEBOO 연기) 세 겹을 높이 0 · 1 · 2u에 쌓아 약 3u.
-// 매 프레임 할당 없음: 상태·스크래치·임팩트 객체를 ref로 재사용한다. 그리는 메시가 없어서 null을 돌려준다.
+// 그림(2026-12-06 threemini 전용 그림): MarketPopCannonVisual이 이 컴포넌트의 상태(cannon)를 읽어 그린다 — 기계 원통 떨림·달아오름,
+//   옅은 노랑 점선 예고 원(반경 2.5u, 같은 자리), 김 기둥, 튀밥 알갱이(expansion/marketPopCannonFx.js). 판정·소리는 여기 그대로.
+// 매 프레임 할당 없음: 상태·스크래치·임팩트 객체를 ref로 재사용한다.
 import { useRef } from 'react'
 import { usePlayingFrame } from '../lib/usePlayingFrame.js'
 import { useGameStore } from '../store/useGameStore.js'
-import { enemyPool, enemySimulationRuntime, playerImpulse, playerPos, projectileZombieShotPool } from '../lib/refs.js'
+import { enemyPool, enemySimulationRuntime, playerImpulse, playerPos } from '../lib/refs.js'
 import { getRuntimeElapsedMs } from '../lib/gameRuntimeTime.js'
 import { cuePopCannonBlast, cuePopCannonWarning } from '../lib/stageShopSfx.js'
 import { createWeaponTargetScratch, resolveWeaponTarget, scanRadiusEnemiesInto } from '../lib/weaponTargeting.js'
 import { applyEnemyHit } from '../lib/weaponCollision.js'
 import { isBossType } from '../lib/burstEvents.js'
 import { isChiefTypeCode } from '../lib/stageChiefContent.js'
-import { SHOT_KIND, applyPlayerImpulse } from '../lib/projectileZombieShotPool.js'
-import { VFX_BURST, spawnVfxBurst } from '../lib/vfxBursts.js'
+import { applyPlayerImpulse } from '../lib/projectileZombieShotPool.js'
+import MarketPopCannonVisual from './MarketPopCannonVisual.jsx'
 import {
   POP_CANNON_BODY_PAD, POP_CANNON_BOSS_PAD, POP_CANNON_PLAYER_PUSH_SEC, POP_CANNON_ZOMBIE_PUSH_SEC,
   claimPopCannonPlayerHit, claimPopCannonZombieHit, createPopCannonState, getPopCannonConfig, getPopCannonPushDir,
@@ -25,8 +24,6 @@ import {
 } from '../lib/marketPopCannon.js'
 
 const MATILDA_TYPE = 'B01'
-// 김 기둥: 처치 연기 세 겹(높이 u, 크기 배율). 흰 연기가 기계 위로 약 3u 솟는다.
-const STEAM_LAYERS = Object.freeze([[0, 1.7], [1.0, 1.5], [2.0, 1.3]])
 
 function createImpact() {
   // 스테이지 위험 요소 피해 — 로사리 공격 버프(주황 물약·떡볶이)를 받지 않는다.
@@ -56,13 +53,9 @@ export default function MarketPopCannon({ stageId }) {
     const nowMs = getRuntimeElapsedMs()
     const ev = stepPopCannon(st.cannon, cfg, { nowMs }, st.events)
     const [ox, oz] = cfg.originUnits
-    if (ev.warningStarted) {
-      cuePopCannonWarning()
-      projectileZombieShotPool.spawnDecal(ox, oz, SHOT_KIND.DECAL_MARKER, cfg.radiusUnits, Math.max(0, st.cannon.popAtMs - nowMs))
-    }
+    if (ev.warningStarted) cuePopCannonWarning()
     if (!ev.popped) return
     cuePopCannonBlast()
-    for (const [y, scale] of STEAM_LAYERS) spawnVfxBurst(VFX_BURST.KILL_PUFF, ox, y, oz, scale)
 
     // ── 좀비 ──
     const scratch = st.scratch
@@ -118,5 +111,5 @@ export default function MarketPopCannon({ stageId }) {
     }
   })
 
-  return null
+  return cfg ? <MarketPopCannonVisual cfg={cfg} cannon={s.current.cannon} /> : null
 }

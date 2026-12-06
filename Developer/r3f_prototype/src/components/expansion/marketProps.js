@@ -6,6 +6,7 @@ import { createStallBuilder, buildVendorParts, createSteamMesh, STEAM_PER_SOURCE
 import { createMarketSignQuadBuilder, MARKET_SHOP_SIGNS } from './marketSigns.js'
 import { MARKET_RACK_KINDS } from './marketDressing.js'
 import { MARKET_STALL_SPECS, createMarketSellingStall, buildMarketUnattendedStall, marketStallYaw, marketStallLocalToWorld } from './marketStallModel.js'
+import { addPopMachineStatic, createPopMachineDrum } from './marketPopMachineModel.js'
 
 // Stage 8 「새싹 상점가」 hand-built props (2026-12-05, phase A; plan §3-5·§3-7·§4·§11). Same recipe as Stage 6/7: vertex-colour
 // toon body + inverted-hull outline per prop (2 draw calls), lettering from one canvas atlas (marketSigns.js, 1 draw call),
@@ -139,37 +140,25 @@ function buildClockTower(o, signs) {
 }
 
 // ── ④ 뻥튀기 machine + grandpa (obstacle exp_s8_pop_machine; both inside the rectangle) ──
+// The machine itself is marketPopMachineModel.js (2026-12-06): stand / burner / catch cage merged here, the drum as its own
+// appended child (userData.popDrum) that MarketPopCannonVisual shakes and heats during the H08 warning.
 function buildPopMachine(o, signs) {
-  const b = createStallBuilder(), { xUnits: x, zUnits: z, halfXUnits: hx, halfZUnits: hz } = o
-  const side = x < 0 ? 1 : -1 // towards the aisle
-  const mx = x + side * 0.12, mz = z - 0.12
-  // stand + burner + drum lying along z with the crank on the camera side
-  for (const dz of [-0.36, 0.36]) b.box([0.08, 0.62, 0.5], [mx, 0.31, mz + dz], C.popStand)
-  b.cyl(0.2, 0.24, 0.12, [mx, 0.18, mz], C.popStand, { seg: 10 })
-  b.box([0.3, 0.03, 0.3], [mx, 0.25, mz], C.popFlame, { outline: false })
-  b.cyl(0.3, 0.3, 0.86, [mx, 0.88, mz], C.popDrum, { axis: [0, 0, 1], seg: 14 })
-  b.cyl(0.24, 0.3, 0.12, [mx, 0.88, mz - 0.49], C.popDrum, { axis: [0, 0, 1], seg: 14 })
-  b.cyl(0.05, 0.05, 0.3, [mx, 0.88, mz + 0.58], C.popStand, { axis: [0, 0, 1], seg: 6 })
-  b.bar([mx, 0.88, mz + 0.7], [mx, 0.6, mz + 0.72], 0.04, C.popStand)
-  b.box([0.05, 0.05, 0.16], [mx, 0.58, mz + 0.78], '#E04B4B', { t: 0.015 })
-  b.cyl(0.07, 0.07, 0.14, [mx, 1.22, mz - 0.1], C.popStand, { seg: 8 }) // pressure gauge
-  b.cyl(0.08, 0.08, 0.03, [mx, 1.31, mz - 0.1], C.clockFace, { seg: 8, outline: false })
-  // wire cage + sack catching the puffed rice (aisle side, inside the rectangle)
-  const cx = x + side * (hx - 0.26)
-  for (const dz of [-0.28, 0.28]) for (const dx of [-0.2, 0.2]) b.box([0.025, 0.62, 0.025], [cx + dx, 0.31, z + 0.12 + dz], C.popCage, { t: 0.01 })
-  b.box([0.42, 0.025, 0.58], [cx, 0.62, z + 0.12], C.popCage, { outline: false })
-  b.ball(0.24, [cx, 0.24, z + 0.12], C.popBag, { scale: [0.9, 1, 1.1], detail: 1 })
-  for (let i = 0; i < 6; i++) b.ball(0.05, [cx + Math.cos(i) * 0.12, 0.47 + (i % 2) * 0.03, z + 0.12 + Math.sin(i * 1.7) * 0.15], C.grain, { t: 0.01, outline: false })
-  // 「뻥이요~」 board on a stick
-  b.bar([x - side * (hx - 0.12), 0, z + hz - 0.12], [x - side * (hx - 0.12), 1.55, z + hz - 0.12], 0.04, C.door)
-  b.box([0.8, 0.22, 0.03], [x - side * (hx - 0.12) + side * 0.3, 1.45, z + hz - 0.1], C.popBag, { t: 0.015 })
-  signs.facingCamera('popMachine', x - side * (hx - 0.12) + side * 0.3, 1.45, z + hz - 0.08, 0.76)
+  const b = createStallBuilder(), { xUnits: x, zUnits: z } = o
+  const A = addPopMachineStatic(b, x, z)
+  // 「뻥이요~」 board hung from the west bulb-string post behind the machine (from the 45° camera it stays clear of the drum and gauge)
+  const { arm, board: [bx, by, bz], width } = A.sign
+  b.bar(arm[0], arm[1], 0.03, C.door, { t: 0.012 })
+  for (const dx of [-0.25, 0.25]) b.bar([bx + dx, arm[0][1], bz], [bx + dx, by + 0.11, bz], 0.012, C.wire, { outline: false })
+  b.box([width, 0.22, 0.03], [bx, by, bz], C.popBag, { t: 0.015 })
+  signs.facingCamera('popMachine', bx, by, bz + 0.02, width - 0.04)
   const g = b.build('market-prop-popMachine')
-  // grandpa: the vendor rig in an old man's clothes, baked static into the machine (rest pose = the rig's own vertices)
+  // grandpa: the vendor rig in an old man's clothes, baked static into the machine (rest pose = the rig's own vertices), facing the crank
   const gp = buildVendorParts({ hat: 'cap', tool: 'tongs', mustache: true, palette: { jacket: '#6E6A5E', jacketDark: '#57544A', apron: '#C9BFA9', cap: '#3E5A70', capFold: '#2E4456', hair: '#D8D4CC', mustache: '#D8D4CC', scarf: '#8A4E2A', pants: '#4A4640' } })
-  const yaw = side > 0 ? Math.PI / 2 : -Math.PI / 2
-  const M = new THREE.Matrix4().compose(new THREE.Vector3(x - side * (hx - 0.3), 0, z - hz + 0.38), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0)), new THREE.Vector3(0.94, 0.94, 0.94))
+  const M = new THREE.Matrix4().compose(new THREE.Vector3(...A.grandpa.p), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, A.grandpa.yaw, 0)), new THREE.Vector3(0.94, 0.94, 0.94))
   mergeStaticInto(g, gp, M)
+  const drum = createPopMachineDrum(x, z)
+  g.add(drum) // appended after solid + outline (Studio part order: append only)
+  g.userData.popDrum = drum
   return g
 }
 
@@ -285,7 +274,9 @@ function addOverhead(b, lamps, rc = 3.5) {
   // Lantern / bulb strings run ALONG the two stall rows (x ±3.5, above the stall roofs), never across the central aisle: small
   // coloured balls over the fighting lane read like pickups or shots at gameplay zoom. The two posts of each string stand at
   // the row ends INSIDE the end stalls' collider rectangles (no decoration on walkable ground).
-  const strings = [[-rc, -13.75, -4.1, 'lantern'], [rc, -14.05, -4.55, 'lantern'], [-rc, 4.25, 12.75, 'bulb'], [rc, 4.25, 14.45, 'bulb']]
+  // West bulb string ends at z 11.55 (back of the 뻥튀기 machine rectangle, z 12.15 ± 0.7) — at 12.75 its post stood in front of
+  // the drum from the 45° camera; there it also carries the 「뻥이요~」 board (marketPopMachineModel sign anchor).
+  const strings = [[-rc, -13.75, -4.1, 'lantern'], [rc, -14.05, -4.55, 'lantern'], [-rc, 4.25, 11.55, 'bulb'], [rc, 4.25, 14.45, 'bulb']]
   const y = 3.0
   for (const [x, z0, z1, kind] of strings) {
     for (const z of [z0, z1]) b.cyl(0.035, 0.045, y + 0.08, [x, (y + 0.08) / 2, z], C.steel, { seg: 6, t: 0.02 })
@@ -456,4 +447,5 @@ export function disposeMarketProps(group) {
   })
   group?.userData.lampMesh?.material.dispose()
   group?.userData.steamMesh?.material.dispose()
+  group?.userData.marketProps?.popMachine?.userData.popDrum?.userData.popDrumMaterial?.dispose()
 }
