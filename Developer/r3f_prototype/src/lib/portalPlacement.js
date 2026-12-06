@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { getStageBounds, getStageConfig } from './stageConfig.js'
 import { getPlayerMovementBounds } from './playerMovementBounds.js'
-import { getStageObjectColliders } from '../components/StageObjects/stageObjectColliders.js'
+import { getStageObjectColliderParts, getStageObjectColliders } from '../components/StageObjects/stageObjectColliders.js'
 import { getStageObjectPlacements } from '../components/StageObjects/stageObjectPlacements.js'
 import { getChristmasDecorPortalObstacles } from './christmasSeason.js'
 
@@ -12,6 +12,10 @@ const CONTACT_MARGIN = 0.02
 const MAP_INSET = 3
 const MIN_DIST_FROM_PLAYER = 5
 const MIN_DIST_FROM_OBSTACLE = 2
+// 출구 고리 반지름(components/EscapePortal.jsx PORTAL_RADIUS 1.5u)과 같은 값.
+export const PORTAL_RING_RADIUS_UNITS = 1.5
+// 부서지는 노점·리어카 콜라이더 상자에서 출구 중심까지 최소 거리 = 고리 반지름 + 로사리 반폭(1.636u = 0.409블록).
+export const PORTAL_BREAKABLE_CLEARANCE_UNITS = PORTAL_RING_RADIUS_UNITS + PLAYER_HALF_XZ
 // 앵커가 있는 스테이지(Stage 5 중앙 현관)의 좌우 대체 후보 간격(u). 2.5u = 0.625블록.
 const ANCHOR_SIDE_OFFSET = 2.5
 
@@ -26,27 +30,47 @@ export function getPortalPlacementBounds(stageId) {
   }
 }
 
-export function getPortalBlockers(stageId) {
-  return getStageObjectColliders(stageId).flatMap(({ position, rotation, parts }) => {
-    const root = new THREE.Matrix4().compose(
-      new THREE.Vector3(...position),
-      new THREE.Quaternion().setFromEuler(new THREE.Euler(...rotation)),
+// 콜라이더 파트들의 월드 AABB(회전 상자는 모서리까지 덮는 보수적 상자) — padding만큼 넓힌다.
+function colliderPartBoxes({ position, rotation, parts }, padding) {
+  const root = new THREE.Matrix4().compose(
+    new THREE.Vector3(...position),
+    new THREE.Quaternion().setFromEuler(new THREE.Euler(...rotation)),
+    new THREE.Vector3(1, 1, 1),
+  )
+  return parts.map((part) => {
+    const local = new THREE.Matrix4().compose(
+      new THREE.Vector3(...part.position),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(...part.rotation)),
       new THREE.Vector3(1, 1, 1),
     )
-    return parts.map((part) => {
-      const local = new THREE.Matrix4().compose(
-        new THREE.Vector3(...part.position),
-        new THREE.Quaternion().setFromEuler(new THREE.Euler(...part.rotation)),
-        new THREE.Vector3(1, 1, 1),
-      )
-      const [x, y, z] = part.args
-      const box = new THREE.Box3(new THREE.Vector3(-x, -y, -z), new THREE.Vector3(x, y, z))
-        .applyMatrix4(root.clone().multiply(local))
-      const padding = PLAYER_HALF_XZ + CONTACT_MARGIN
-      return { minX: box.min.x - padding, maxX: box.max.x + padding,
-        minZ: box.min.z - padding, maxZ: box.max.z + padding }
-    })
+    const [x, y, z] = part.args
+    const box = new THREE.Box3(new THREE.Vector3(-x, -y, -z), new THREE.Vector3(x, y, z))
+      .applyMatrix4(root.clone().multiply(local))
+    return { minX: box.min.x - padding, maxX: box.max.x + padding,
+      minZ: box.min.z - padding, maxZ: box.max.z + padding }
   })
+}
+
+export function getPortalBlockers(stageId) {
+  return getStageObjectColliders(stageId).flatMap((collider) => colliderPartBoxes(collider, PLAYER_HALF_XZ + CONTACT_MARGIN))
+}
+
+// 부서지는 노점·리어카(placement.breakable — 스3·스6 리어카, 스7 노점, 스8 주인 있는 노점) 콜라이더 상자(넓히지 않음).
+// 이들은 getStageObjectColliders에서 빠지고(로사리 콜라이더를 노점 컴포넌트가 따로 가진다) 원점 2u 규칙만으로는 상자(반폭 0.8 × 1.25 등)를
+// 못 덮어, 2026-12-06 balanceqa 실측 스3 출구 고리가 리어카와 3.1% 겹쳤고 가장 가까운 중심은 콜라이더에서 0.56u(빨려 들어가기 0.6u 안)였다.
+export function getPortalBreakableBoxes(stageId) {
+  return getStageObjectPlacements(stageId)
+    .filter((placement) => placement.breakable === true)
+    .flatMap((placement) => colliderPartBoxes({
+      position: placement.position,
+      rotation: Array.isArray(placement.rotation) ? placement.rotation : [0, placement.rotation ?? 0, 0],
+      parts: getStageObjectColliderParts(placement),
+    }, 0))
+}
+
+// 출구 중심 ↔ 상자 거리(상자 안이면 0).
+export function distanceToPortalBox(x, z, box) {
+  return Math.hypot(Math.max(0, box.minX - x, x - box.maxX), Math.max(0, box.minZ - z, z - box.maxZ))
 }
 
 // A conservative swept square: rejects rotated-box AABB corners too, but can
@@ -99,9 +123,11 @@ export function pickPortalPosition(stageId, player, random = Math.random) {
   const blockers = getPortalBlockers(stageId)
   // 크리스마스 장식(트리·눈사람, 현지 12-25까지)도 프롭처럼 피한다 — 출구 고리가 장식 위에 생기지 않게. 기간 밖이면 빈 목록.
   const obstacles = [...getStageObjectPlacements(stageId), ...getChristmasDecorPortalObstacles(stageId)]
+  const breakableBoxes = getPortalBreakableBoxes(stageId)
   const from = { x: player.x, z: player.z }
   const acceptable = (to) => Math.hypot(to.x - from.x, to.z - from.z) >= MIN_DIST_FROM_PLAYER
     && !obstacles.some(({ position: [x, , z] }) => Math.hypot(to.x - x, to.z - z) < MIN_DIST_FROM_OBSTACLE)
+    && !breakableBoxes.some((box) => distanceToPortalBox(to.x, to.z, box) < PORTAL_BREAKABLE_CLEARANCE_UNITS)
     && getPortalApproachPath(from, to, blockers)
 
   // 고정 앵커 단계(Stage 5 「중앙 현관 문 앞」, 스펙 §3-6): 앵커 → 왼쪽 → 오른쪽 순서로 같은 acceptable()

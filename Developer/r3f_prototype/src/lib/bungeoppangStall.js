@@ -172,6 +172,7 @@ export function createVendorState(home = { x: 0, z: 0, yaw: 0 }) {
     dirX: 0, dirZ: 1, areaX: 0, areaZ: 0, barrages: 0,
     nextTick: 0, connected: false, planCents: 0, planTicks: 0, planIndex: 0, deliveredCents: 0,
     maxBarrages: null, // null = cfg.maxBarrages(스7). 단골이면 startVendorRage가 1로 둔다.
+    steerSide: 0, steerUntilMs: 0, // 추격 장애물 돌기: 고른 쪽(+1/−1, 0 = 곧게)과 유지 끝 시각(chaseMove)
   }
 }
 
@@ -259,7 +260,7 @@ export function stepVendor(v, ctx, ev = createVendorEvents(), cfg = BUNGEOPPANG_
       }
       const speed = Math.max(0.5, (ctx.playerSpeed > 0 ? ctx.playerSpeed : 3) * cfg.chaseSpeedMultiplier)
       const step = Math.min(d - cfg.triggerRangeUnits * 0.6, speed * ctx.dtSec)
-      moveBy(v, dx / d * step, dz / d * step, ctx)
+      chaseMove(v, dx / d, dz / d, step, ctx, nowMs)
       faceToward(v, ctx.playerX, ctx.playerZ)
       v.moving = true; v.speed = speed
       return ev
@@ -285,6 +286,7 @@ export function stepVendor(v, ctx, ev = createVendorEvents(), cfg = BUNGEOPPANG_
         enter(v, VENDOR_PHASE.SEATED, nowMs); ev.seated = true
         return ev
       }
+      // 돌아가는 길은 장애물·경계를 보지 않고 앉는 자리로 곧게 간다 — 막혀 서는 일이 없다(2026-12-06 결함 1 점검: 추격만 막혔다).
       v.x += dx / d * step; v.z += dz / d * step
       v.yaw = Math.atan2(dx, dz); v.moving = true; v.speed = cfg.returnSpeedUnits
       return ev
@@ -336,6 +338,62 @@ function moveBy(v, mx, mz, ctx) {
   if (!ctx.collides || !ctx.collides(nx, v.z)) v.x = nx
   const nz = Math.max(-hz, Math.min(hz, v.z + mz))
   if (!ctx.collides || !ctx.collides(v.x, nz)) v.z = nz
+}
+
+// ── 추격 장애물 돌기(2026-12-06 balanceqa 결함 1) ─────────────────────────────────────
+// 곧은 추격 + 축별 미끄러짐만으로는 로사리가 소품 바로 뒤(정면)에 있으면 두 축이 다 막혀 그 자리에 선다 — 스3 실측 160판 중
+// 3판이 공 수레(−5.5, −11.8)·흩어진 공(3.45, −11.87) 앞에서 3~10초 섰다(로사리와 1.52u, 난타 사거리 1.5u 바로 밖).
+// 좀비 장애물 돌기(enemySimulation.js obstacleSteer)와 같은 생각: 곧은 이동의 진척(추격 방향 성분/한 걸음)이 STEER_TRIGGER 아래면
+// 고른 쪽(+1/−1)으로 추격 방향을 15°씩 돌려 처음 비어 있는 방향으로 한 걸음 간다(막은 면을 따라 걷다 모서리를 돌면 다시 곧게).
+// 고른 쪽은 STEER_COMMIT_MS 동안 유지하고, 그동안은 STEER_RELEASE 이상 나아가야 곧은 추격으로 돌아간다(모서리 떨림 방지).
+// 속도·한 걸음 길이는 그대로(돌아갈 때도 같은 속도) — 난타 예고·영역은 손대지 않는다. 막힘이 없으면 예전과 같은 값이다.
+// ctx.collides가 없으면(맵 장애물 없음) 진척은 경계에서만 줄고, 돌기는 경계 안 방향만 고른다.
+export const VENDOR_STEER = Object.freeze({ triggerProgress: 0.3, releaseProgress: 0.85, commitMs: 700, angleStepRad: Math.PI / 12, maxSteps: 12 })
+
+function chaseMove(v, ux, uz, step, ctx, nowMs) {
+  if (!(step > 1e-9)) return
+  const x0 = v.x; const z0 = v.z
+  const committed = v.steerSide !== 0 && nowMs < v.steerUntilMs
+  if (!committed) v.steerSide = 0
+  moveBy(v, ux * step, uz * step, ctx)
+  const progress = ((v.x - x0) * ux + (v.z - z0) * uz) / step
+  if (progress >= (committed ? VENDOR_STEER.releaseProgress : VENDOR_STEER.triggerProgress)) return
+  const slidX = v.x; const slidZ = v.z
+  let side = v.steerSide
+  if (!committed) {
+    // 아직 안 골랐다: 덜 돌아도 되는 쪽, 같으면 +1.
+    const kp = firstFreeSteer(x0, z0, ux, uz, step, 1, ctx)
+    const kn = firstFreeSteer(x0, z0, ux, uz, step, -1, ctx)
+    if (kp < 0 && kn < 0) { v.x = slidX; v.z = slidZ; return }
+    side = kn < 0 || (kp >= 0 && kp <= kn) ? 1 : -1
+  }
+  for (const s of [side, -side]) {
+    const k = firstFreeSteer(x0, z0, ux, uz, step, s, ctx)
+    if (k < 0) continue
+    const a = s * k * VENDOR_STEER.angleStepRad
+    const c = Math.cos(a); const sn = Math.sin(a)
+    v.x = x0 + (ux * c - uz * sn) * step
+    v.z = z0 + (ux * sn + uz * c) * step
+    v.steerSide = s
+    v.steerUntilMs = nowMs + VENDOR_STEER.commitMs
+    return
+  }
+  v.x = slidX; v.z = slidZ
+}
+
+// 추격 방향을 side 쪽으로 k × 15° 돌린 한 걸음이 경계 안이고 장애물에 안 닿는 가장 작은 k(1..maxSteps), 없으면 −1.
+function firstFreeSteer(x0, z0, ux, uz, step, side, ctx) {
+  const hx = (ctx.bounds?.halfX ?? Infinity) - 0.3; const hz = (ctx.bounds?.halfZ ?? Infinity) - 0.3
+  for (let k = 1; k <= VENDOR_STEER.maxSteps; k += 1) {
+    const a = side * k * VENDOR_STEER.angleStepRad
+    const c = Math.cos(a); const sn = Math.sin(a)
+    const nx = x0 + (ux * c - uz * sn) * step
+    const nz = z0 + (ux * sn + uz * c) * step
+    if (Math.abs(nx) > hx || Math.abs(nz) > hz) continue
+    if (ctx.collides && ctx.collides(nx, nz)) continue
+    return k
+  }
+  return -1
 }
 
 // ── 노점 여러 개(노점 id마다 노점·주인 상태) ───────────────────────────────────────
