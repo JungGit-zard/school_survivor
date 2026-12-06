@@ -34,9 +34,12 @@ import {
   MARKET_DEBRIS_PER_STALL, MARKET_SHOT_COUNT, MARKET_SHUTTER_DROP_SEC, MARKET_SHUTTER_FRAME, createMarketStallEffects, disposeMarketStallEffects,
   marketStallEffectsStats,
 } from './expansion/marketStallEffects.js'
-import { breakStallEntry, clearRagingVendors, createBreakableStallRuntime, scanBreakableStallContacts, stallPhaseChangeAction, stepBreakableStallVendors } from './breakableStallRuntime.js'
+import { breakStallEntry, clearRagingVendors, createBreakableStallRuntime, recordStallHit, scanBreakableStallContacts, stallPhaseChangeAction, stepBreakableStallVendors } from './breakableStallRuntime.js'
 import BreakableStallColliders from './BreakableStallColliders.jsx'
 import { poseVendorRig } from './breakableStallVendorPose.js'
+import {
+  attachStallHitSlot, createStallHitFx, disposeStallHitFx, poseStallRecoil, stallGaugeYFor, stallHitSignSwing, stepStallHitSlot, stepStallHitSparks,
+} from './breakableStallHitFx.js'
 
 const SHOT_FLIGHT_SEC = 0.22
 const SHOT_GAP_SEC = 0.075
@@ -74,7 +77,7 @@ function hash(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x 
 function createVisualState(defs) {
   return defs.map((d) => ({
     obj: null, bones: null, model: null, origin: null, signPivot: null, vendor: null, kind: d.model, shutterDone: false,
-    wear: { sign: 0, signX: 0, awning: 0, lean: 0 }, level: 0, shakeUntil: 0, breakT: -1, steamOff: false,
+    wear: { sign: 0, signX: 0, awning: 0, lean: 0 }, level: 0, breakT: -1, steamOff: false,
     faceRage: 0, lastPhase: VENDOR_PHASE.IDLE, nextShotT: 0, shotHand: 0, shutterT0: -1,
     shots: { t0: new Float32Array(MARKET_SHOT_COUNT).fill(-1), fx: new Float32Array(MARKET_SHOT_COUNT), fz: new Float32Array(MARKET_SHOT_COUNT), tx: new Float32Array(MARKET_SHOT_COUNT), tz: new Float32Array(MARKET_SHOT_COUNT), next: 0, any: false },
     debris: { pos: new Float32Array(MARKET_DEBRIS_PER_STALL * 3), vel: new Float32Array(MARKET_DEBRIS_PER_STALL * 3), rot: new Float32Array(MARKET_DEBRIS_PER_STALL * 3), spin: new Float32Array(MARKET_DEBRIS_PER_STALL * 3), size: new Float32Array(MARKET_DEBRIS_PER_STALL * 3), active: false, shown: false },
@@ -87,6 +90,8 @@ export default function MarketBreakableStalls({ stageId, gameKey }) {
   const defs = useMemo(() => getMarketBreakableStallDefs(stageId), [stageId])
   const [brokenIds, setBrokenIds] = useState(() => new Set())
   const fx = useMemo(() => (defs.length ? createMarketStallEffects(defs) : null), [defs])
+  // 맞음 연출(노점마다 번쩍임·밀림·불꽃·HP 막대 — breakableStallHitFx.js). 노점 몸은 보드가 붙을 때(attachBoard) 건다.
+  const hit = useMemo(() => (defs.length ? createStallHitFx(defs.length) : null), [defs])
   const scene = useThree((st) => st.scene)
   const gl = useThree((st) => st.gl)
   const cameraRef = useRef(null); cameraRef.current = useThree((st) => st.camera)
@@ -94,7 +99,7 @@ export default function MarketBreakableStalls({ stageId, gameKey }) {
   if (s.current === null && fx) {
     const rt = createBreakableStallRuntime(stageId, defs)
     s.current = {
-      rt, vis: createVisualState(defs), board: null, nextLookupT: 0, t: 0, shutterOpacityT: 0, saleSfx: createFlashSaleSfxTracker(),
+      rt, vis: createVisualState(defs), board: null, hit, nextLookupT: 0, t: 0, shutterOpacityT: 0, saleSfx: createFlashSaleSfxTracker(),
       mat: new THREE.Matrix4(), m2: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(), p: new THREE.Vector3(), sc: new THREE.Vector3(),
       zero: new THREE.Matrix4().makeScale(0, 0, 0), up: new THREE.Vector3(0, 1, 0), seated: { phase: VENDOR_PHASE.SEATED, x: 0, z: 0, yaw: 0 },
     }
@@ -118,6 +123,8 @@ export default function MarketBreakableStalls({ stageId, gameKey }) {
     if (st?.board) resetBoardVisuals(st)
     if (fx) disposeMarketStallEffects(fx)
   }, [fx])
+  // 빌려 쓴 노점 몸 재질을 보드에 돌려놓고(보드는 다른 컴포넌트 것) 연출 메시를 치운다.
+  useEffect(() => () => { if (hit) disposeStallHitFx(hit) }, [hit])
   // 게임오버·클리어: 진행 중인 예고·탄·남은 틱을 버린다. 정지·레벨업에서 돌아오면 예고 중인 주인마다 예고를 처음부터(로사리 자리로).
   useEffect(() => {
     if (!fx) return undefined
@@ -139,7 +146,7 @@ export default function MarketBreakableStalls({ stageId, gameKey }) {
     const smash = (id) => { const e = entry(id); e.stall.hp = 1; e.stall.cooldowns.clear(); if (claimStallContact(e.stall, 'qa-smash', getRuntimeElapsedMs(), s.current.rt.set.rules.stall) === 'broken') e.pendingBreak = true; return e.stall.hp }
     window.__marketStallQa = {
       ids: defs.map((d) => d.id),
-      damage: (id, n = 10) => { const e = entry(id); for (let i = 0; i < n; i += 1) { if (claimStallContact(e.stall, `qa-${e.stall.hits}-${i}`, getRuntimeElapsedMs(), s.current.rt.set.rules.stall) === 'broken') { e.pendingBreak = true; break } } s.current.vis[e.index].shakeUntil = s.current.t + 0.18; return e.stall.hp },
+      damage: (id, n = 10) => { const e = entry(id); for (let i = 0; i < n; i += 1) { if (claimStallContact(e.stall, `qa-${e.stall.hits}-${i}`, getRuntimeElapsedMs(), s.current.rt.set.rules.stall) === 'broken') { e.pendingBreak = true; break } } recordStallHit(e, s.current.rt.rects[e.index], n, playerPos.x, playerPos.z, true); return e.stall.hp },
       smash,
       smashAll: () => defs.map((d) => smash(d.id)),
       shutter: () => { s.current.forceShutter = true },
@@ -158,7 +165,7 @@ export default function MarketBreakableStalls({ stageId, gameKey }) {
     return () => { delete window.__marketStallQa }
   }, [fx, defs, gl])
 
-  usePlayingFrame((_, dt) => {
+  usePlayingFrame((state, dt) => {
     const st = s.current
     if (!st) return
     st.t += dt
@@ -182,12 +189,12 @@ export default function MarketBreakableStalls({ stageId, gameKey }) {
 
     // ── 닿음 피해(서 있는 노점마다) ──
     if (scanBreakableStallContacts(st.rt, nowMs)) {
-      for (const e of set.entries) {
-        if (e.contact === 'hit') st.vis[e.index].shakeUntil = st.t + 0.18
-        if (e.contact === 'broken') e.pendingBreak = true
-      }
+      for (const e of set.entries) if (e.contact === 'broken') e.pendingBreak = true
     }
     for (const e of set.entries) if (e.pendingBreak) { e.pendingBreak = false; breakStall(fx, st, e, nowMs, setBrokenIds) }
+    // ── 맞음 연출(깎인 검사마다 — 떨이 손님이 실제로 깎을 때만 오른다). 셔터·부서짐부터 멈춘다 ──
+    for (const e of set.entries) stepStallHitSlot(hit, e.index, e, st.t, state.camera, set.rules.stall)
+    stepStallHitSparks(hit, st.t)
 
     for (const e of set.entries) poseStall(st, e, dt)
     stepDebris(fx, st, dt)
@@ -209,6 +216,7 @@ export default function MarketBreakableStalls({ stageId, gameKey }) {
   return (
     <>
       <primitive object={fx.root} dispose={null} />
+      <primitive object={hit.root} dispose={null} />
       {import.meta.env?.DEV && heroCam && <QaHeroCamera pos={heroCam.pos} look={heroCam.look} />}
       <BreakableStallColliders rects={defs.map((d) => ({ id: d.id, ...d.rect }))} brokenIds={brokenIds} gameKey={gameKey} />
     </>
@@ -227,13 +235,17 @@ function attachBoard(st, scene) {
     vis.obj = obj; vis.bones = obj.userData.bones; vis.model = obj.userData.stall; vis.origin = obj.userData.origin
     vis.signPivot = obj.userData.signPivot; vis.vendor = obj.userData.vendor
     resetStallVisual(st.board, e.id, vis)
+    // 맞음 연출: 보이는 그룹 = 노점 모델(주인·콜라이더와 따로), 몸 재질은 이 노점 몫으로 복제(보드의 다른 소품과 공용이라).
+    // 외곽선 없는 큰 몸(shellOutline false)은 그대로 — 몸 메시 재질만 바꿔 끼운다. 간판 글씨(보드 글씨 아틀라스 공용)는 번쩍이지 않는다.
+    const solid = obj.userData.body?.userData.solidMesh
+    if (st.hit) attachStallHitSlot(st.hit, e.index, { visual: vis.model, yaw: obj.userData.yaw, solidMesh: solid, rect: st.rt.rects[e.index], gaugeY: stallGaugeYFor(solid), center: vis.origin })
   }
 }
 function resetStallVisual(board, id, vis) {
   const [root, base, awning, sign, post] = vis.bones
   root.scale.setScalar(1); base.scale.setScalar(1); awning.scale.setScalar(1); post.scale.setScalar(1)
   base.rotation.set(0, 0, 0); awning.rotation.set(0, 0, 0); sign.rotation.set(0, 0, 0); sign.position.fromArray(vis.signPivot)
-  vis.model.position.set(vis.origin.x, 0, vis.origin.z)
+  vis.model.position.set(vis.origin.x, 0, vis.origin.z); vis.model.rotation.set(0, vis.obj.userData.yaw, 0)
   setVendorFaceRage(vis.vendor, 0)
   setMarketStallLamp(board, id, { off: false }); setMarketStallSteam(board, id, true)
 }
@@ -335,7 +347,7 @@ function poseStall(st, e, dt) {
   if (vis.breakT >= 0) {
     const bt = st.t - vis.breakT
     base.scale.setScalar(1e-4); awning.scale.setScalar(1e-4); post.scale.setScalar(1e-4)
-    vis.model.position.set(vis.origin.x, 0, vis.origin.z)
+    poseStallRecoil(st.hit, e.index, vis.origin.x, vis.origin.z) // 제자리·기울기 0(부서지면 맞음 연출은 멈춘다)
     const f = SIGN_FALL[vis.kind]
     const k = Math.min(1, bt / 0.45); const fall = k * k
     const bounce = bt > 0.45 && bt < 0.75 ? Math.sin((bt - 0.45) / 0.3 * Math.PI) * 0.06 : 0
@@ -353,10 +365,9 @@ function poseStall(st, e, dt) {
   sign.rotation.set(w.signX, 0, w.sign)
   awning.rotation.x = w.awning
   base.rotation.z = w.lean
-  const shake = vis.shakeUntil - st.t
-  const off = shake > 0 ? Math.sin(st.t * 70) * 0.035 * (shake / 0.18) : 0
-  vis.model.position.set(vis.origin.x + off, 0, vis.origin.z + off * 0.5)
-  sign.rotation.z += shake > 0 ? Math.sin(st.t * 55) * 0.08 * (shake / 0.18) : 0
+  // 맞음: 노점 전체가 미는 방향으로 밀렸다 돌아오며 기울고, 간판이 같이 흔들린다(breakableStallHitFx.js — 셔터 뒤로는 0)
+  poseStallRecoil(st.hit, e.index, vis.origin.x, vis.origin.z)
+  sign.rotation.z += stallHitSignSwing(st.hit, e.index, st.t)
   // 2단계: 김 꺼짐(스7처럼)
   const steamOff = level >= 2
   if (steamOff !== vis.steamOff && st.board && !e.stall.shuttered) { vis.steamOff = steamOff; setMarketStallSteam(st.board, e.id, !steamOff) }
@@ -378,11 +389,14 @@ function poseVendor(st, e, vis) {
   const v = e.vendor
   const pt = (getRuntimeElapsedMs() - v.phaseStartMs) / 1000
   // 셔터를 내린 노점의 주인(화나지 않은 채)은 셔터 뒤 자기 자리에 앉아 쉰다(가게 닫음).
+  const react = st.hit ? st.hit.slots[e.index].react : null
   if (v.phase === VENDOR_PHASE.IDLE && e.stall.shuttered && st.t - vis.shutterT0 > MARKET_SHUTTER_DROP_SEC * 0.6) {
     const sd = st.seated; sd.x = v.x; sd.z = v.z; sd.yaw = v.yaw
     poseVendorRig(vis.vendor, sd, st.t, pt)
-  } else poseVendorRig(vis.vendor, v, st.t, pt)
+  } else poseVendorRig(vis.vendor, v, st.t, pt, react)
   const h = vis.head
+  // 노점이 마모 2단계까지 깎였는데 주인이 아직 가게 자리 평소 자세면 머리 위 작은 김(분노 김과 같은 소스·메시, 외곽선 없음).
+  if (v.phase === VENDOR_PHASE.IDLE) h.on = !!react && react.mood >= 2
   if (!h.on) return
   const b = vis.vendor.userData.bones
   if (v.phase === VENDOR_PHASE.CALM) {

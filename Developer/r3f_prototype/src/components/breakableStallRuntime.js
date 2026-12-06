@@ -27,6 +27,7 @@ export function createBreakableStallRuntime(stageId, defs) {
   const set = createStallSet(stageId, defs)
   const obstacles = getStageObjectSightObstacles(stageId)
   resetStallSfx()
+  for (const e of set.entries) initStallHitRecord(e)
   return {
     set, rects: defs.map((d) => d.rect), scratch: createWeaponTargetScratch(), lastScanMs: -Infinity, lastPruneMs: 0,
     // 소리(lib/stallSfx.js): 주인 목소리 종류(노점 순서)와 33% 외침을 이미 냈는지.
@@ -59,9 +60,13 @@ export function scanBreakableStallContacts(rt, nowMs) {
   for (let s = 0; s < entries.length; s += 1) {
     const e = entries[s]
     e.contact = null
+    e.hitN = 0; e.hitHpLost = 0; e.hitRosari = false
     if (e.stall.broken || e.stall.shuttered) continue
     anyStanding = true
     const rect = rt.rects[s]
+    const hpBefore = e.stall.hp
+    // 이번 검사에서 깎은 몸 수·위치 합(맞음 연출용 — breakableStallHitFx.js). 숫자만, 할당 없음.
+    let n = 0; let sumX = 0; let sumZ = 0
     const count = scanOrientedBoxEnemiesInto(rt.scratch, rect.x, rect.z, 0, rect.halfX + pad, rect.halfZ + pad)
     for (let i = 0; i < count && !e.stall.broken; i += 1) {
       const special = rt.scratch.special[i]
@@ -73,11 +78,26 @@ export function scanBreakableStallContacts(rt, nowMs) {
         && !isNearRect(rect, enemyPool.posX[index], enemyPool.posZ[index], 0.28 * (enemyPool.visualScale[index] || 4 / 3) + slack)) continue
       const key = special ?? (index * 65536 + rt.scratch.generations[i])
       const r = claimStallContact(e.stall, key, nowMs, rules.stall)
-      if (r) e.contact = r
+      if (r) {
+        e.contact = r
+        n += 1
+        if (index >= 0) { sumX += enemyPool.posX[index]; sumZ += enemyPool.posZ[index] } else {
+          // 특수 적(풀 밖 몸): 깎은 순간에만(몸마다 1초에 한 번) 위치를 읽는다. 못 읽으면 노점 가운데(방향 기본값으로 떨어짐).
+          const t = special?.translation?.()
+          sumX += t ? t.x : rect.x; sumZ += t ? t.z : rect.z
+        }
+      }
     }
+    let rosari = false
     if (!rt.crowdOnly && !e.stall.broken && isNearRect(rect, playerPos.x, playerPos.z, rules.stall.playerContactPadUnits)) {
       const r = claimStallContact(e.stall, 'player', nowMs, rules.stall)
-      if (r) e.contact = r
+      if (r) { e.contact = r; n += 1; sumX += playerPos.x; sumZ += playerPos.z; rosari = true }
+    }
+    if (n > 0) {
+      // 로사리가 끼어 있으면 그 쪽에서 민 것으로 보여 준다(플레이어가 보는 몸 — 터짐은 로사리 쪽, 노점은 로사리 반대로 밀린다).
+      if (rosari) recordStallHit(e, rect, n, playerPos.x, playerPos.z, true)
+      else recordStallHit(e, rect, n, sumX / n, sumZ / n, false)
+      e.hitHpLost = hpBefore - e.stall.hp
     }
     if (e.contact === 'hit') stallContactSfx(rt, s, e, rect, nowMs)
   }
@@ -86,6 +106,34 @@ export function scanBreakableStallContacts(rt, nowMs) {
     for (const e of entries) if (!e.stall.broken) pruneStallCooldowns(e.stall, nowMs, rules.stall)
   }
   return true
+}
+
+// ── 맞음 기록(그림만 읽는다 — 규칙·HP·쿨다운과 무관) ──
+// 노점 항목에 붙는 숫자 칸: hitSeq(깎인 검사마다 +1), hitN(이번 검사에서 깎은 몸 수), hitHpLost(이번 검사에서 줄어든 HP),
+// hitDirX/Z(미는 쪽 → 노점 가운데 XZ 단위 벡터), hitX/Z(접촉점 = 미는 쪽 점을 콜라이더 사각형 가장자리로), hitRosari(로사리가 끼었나).
+export function initStallHitRecord(e) {
+  e.hitSeq = 0; e.hitN = 0; e.hitHpLost = 0; e.hitRosari = false
+  e.hitDirX = 0; e.hitDirZ = 1; e.hitX = 0; e.hitZ = 0
+  return e
+}
+
+/** 미는 쪽 점(fromX, fromZ)에서 n몸이 이번 검사에 노점을 깎았다고 적는다(할당 없음). QA 훅도 이 길로 연출을 건다. */
+export function recordStallHit(e, rect, n, fromX, fromZ, rosari) {
+  let dx = rect.x - fromX; let dz = rect.z - fromZ
+  const len = Math.hypot(dx, dz)
+  if (len > 1e-4) { dx /= len; dz /= len } else { dx = 0; dz = 1 }
+  // 접촉점: 사각형 안으로 자른다. 사각형 안쪽 점이면 가장 가까운 변으로 밀어낸다.
+  let cx = Math.min(rect.x + rect.halfX, Math.max(rect.x - rect.halfX, fromX))
+  let cz = Math.min(rect.z + rect.halfZ, Math.max(rect.z - rect.halfZ, fromZ))
+  const inX = rect.halfX - Math.abs(cx - rect.x); const inZ = rect.halfZ - Math.abs(cz - rect.z)
+  if (inX > 0 && inZ > 0) {
+    if (inX <= inZ) cx = rect.x + (cx >= rect.x ? rect.halfX : -rect.halfX)
+    else cz = rect.z + (cz >= rect.z ? rect.halfZ : -rect.halfZ)
+  }
+  e.hitSeq = (e.hitSeq | 0) + 1
+  e.hitN = n; e.hitRosari = rosari === true
+  e.hitDirX = dx; e.hitDirZ = dz; e.hitX = cx; e.hitZ = cz
+  return e
 }
 
 // 닿음 '똑'(간격·거리는 stallSfx가 거른다) + 남은 HP가 처음 마모 2단계(33%) 이하가 된 순간 주인 외침 「그만 좀 밀어!」 한 번.

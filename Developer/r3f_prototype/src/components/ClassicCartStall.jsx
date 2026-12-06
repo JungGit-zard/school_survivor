@@ -12,7 +12,8 @@ import { usePlayingFrame } from '../lib/usePlayingFrame.js'
 import { useGameStore } from '../store/useGameStore.js'
 import { getRuntimeElapsedMs, setRuntimeElapsedMs } from '../lib/gameRuntimeTime.js'
 import { preloadSfx } from '../lib/sfxRegistry.js'
-import { stallPreloadSfxIds } from '../lib/stallSfx.js'
+import { cueStallCover, stallPreloadSfxIds } from '../lib/stallSfx.js'
+import { playerPos } from '../lib/refs.js'
 import { SHOP_SFX } from '../lib/stageShopSfx.js'
 import { getClassicCartStall } from '../lib/classicCartStalls.js'
 import { restoreBreakableStageObstacle } from './StageObjects/stageObjectColliders.js'
@@ -24,10 +25,13 @@ import {
   poseClassicCart,
 } from './expansion/bungeoppangClassicCartModel.js'
 import {
-  breakStallEntry, clearRagingVendors, createBreakableStallRuntime, scanBreakableStallContacts, stallPhaseChangeAction, stepBreakableStallVendors,
+  breakStallEntry, clearRagingVendors, createBreakableStallRuntime, recordStallHit, scanBreakableStallContacts, stallPhaseChangeAction, stepBreakableStallVendors,
 } from './breakableStallRuntime.js'
 import BreakableStallColliders from './BreakableStallColliders.jsx'
 import { poseVendorRig } from './breakableStallVendorPose.js'
+import {
+  attachStallHitSlot, createStallHitFx, disposeStallHitFx, poseStallRecoil, stallGaugeYFor, stallHitSignSwing, stepStallHitSlot, stepStallHitSparks,
+} from './breakableStallHitFx.js'
 import {
   DEBRIS_COUNT, QaHeroCamera, SHOT_COUNT, buildTelegraph, cancelAttack, hash, onVendorPhase, poseVendor, updateShots, updateTelegraph,
 } from './VillageBungeoppangStall.jsx'
@@ -46,7 +50,13 @@ export default function ClassicCartStall({ stageId, gameKey }) {
     const scene = createClassicCartScene(data, { stage: stageId, debrisCount: DEBRIS_COUNT, shotCount: SHOT_COUNT })
     const telegraph = buildTelegraph(BUNGEOPPANG_VENDOR_RAGE.areaRadiusUnits)
     scene.root.add(telegraph)
-    return { ...scene, telegraph }
+    const hit = createStallHitFx(1)
+    scene.root.add(hit.root)
+    const ud = scene.stall.userData
+    const solid = ud.body.userData.solidMesh
+    // 번쩍임: 몸·차양·판(병합 몸 1개 — 재질을 이 리어카 몫으로 복제) + 손글씨(이 리어카만 쓰는 재질).
+    attachStallHitSlot(hit, 0, { visual: scene.stall, yaw: scene.yaw, solidMesh: solid, ownMaterials: [ud.lettering?.material], rect: scene.rect, gaugeY: stallGaugeYFor(solid), center: scene.origin })
+    return { ...scene, telegraph, hit }
   }, [data, stageId])
 
   const s = useRef(null)
@@ -55,7 +65,7 @@ export default function ClassicCartStall({ stageId, gameKey }) {
     const rt = createBreakableStallRuntime(stageId, [{ id: built.id, rect: built.rect, home: { x: built.home.x, z: built.home.z, yaw: built.yaw }, seat: built.seat }])
     const entry = rt.set.entries[0]
     s.current = {
-      rt, entry, stall: entry.stall, vendor: entry.vendor, t: 0, shakeUntil: 0, breakT: -1, coverT0: -1, forceCover: false,
+      rt, entry, stall: entry.stall, vendor: entry.vendor, t: 0, breakT: -1, coverT0: -1, forceCover: false,
       wear: { sign: 0, signX: 0, awning: 0, lean: 0 }, debris: null, shots: null, nextShotT: 0, shotHand: 0,
       lastPhase: VENDOR_PHASE.IDLE, faceRage: 0, mat: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(),
       p: new THREE.Vector3(), sc: new THREE.Vector3(), bounds: rt.bounds, seated: { phase: VENDOR_PHASE.SEATED, x: 0, z: 0, yaw: 0 },
@@ -73,7 +83,7 @@ export default function ClassicCartStall({ stageId, gameKey }) {
   }, [data])
   useEffect(() => () => {
     clearRagingVendors(s.current?.rt) // 스테이지 전환·판 리마운트: 화난 주인 목록(상점 막힘)을 남기지 않는다
-    if (built) disposeStallObject(built.root)
+    if (built) { disposeStallHitFx(built.hit); disposeStallObject(built.root) } // 맞음 연출 먼저(빌린 몸 재질을 공용으로 돌려놓는다)
   }, [built])
   // 아저씨 목소리 + 상점 버튼·카드·구매·버프 소리를 판 시작에 미리 받아 둔다(스8 세일·셔터·뻥튀기 소리는 이 판에 없음).
   useEffect(() => {
@@ -96,7 +106,7 @@ export default function ClassicCartStall({ stageId, gameKey }) {
     if (!built || !import.meta.env?.DEV || typeof window === 'undefined') return undefined
     const rules = () => s.current.rt.set.rules.stall
     window.__classicCartQa = {
-      damage: (n = 10) => { const st = s.current; for (let i = 0; i < n; i += 1) { const r = claimStallContact(st.stall, `qa-${st.stall.hits}-${i}`, getRuntimeElapsedMs(), rules()); if (r === 'broken') { st.pendingBreak = true; break } } st.shakeUntil = st.t + 0.18; return st.stall.hp },
+      damage: (n = 10) => { const st = s.current; for (let i = 0; i < n; i += 1) { const r = claimStallContact(st.stall, `qa-${st.stall.hits}-${i}`, getRuntimeElapsedMs(), rules()); if (r === 'broken') { st.pendingBreak = true; break } } recordStallHit(st.entry, built.rect, n, playerPos.x, playerPos.z, true); return st.stall.hp },
       smash: () => { const st = s.current; st.stall.hp = 1; st.stall.cooldowns.clear(); if (claimStallContact(st.stall, 'qa-smash', getRuntimeElapsedMs(), rules()) === 'broken') st.pendingBreak = true; return st.stall.hp },
       cover: () => { s.current.forceCover = true },
       warpTo: (sec) => { if (sec * 1000 > getRuntimeElapsedMs()) setRuntimeElapsedMs(sec * 1000); return getRuntimeElapsedMs() },
@@ -106,7 +116,7 @@ export default function ClassicCartStall({ stageId, gameKey }) {
     return () => { delete window.__classicCartQa }
   }, [built])
 
-  usePlayingFrame((_, dt) => {
+  usePlayingFrame((state, dt) => {
     if (!built) return
     const st = s.current
     st.t += dt
@@ -118,16 +128,20 @@ export default function ClassicCartStall({ stageId, gameKey }) {
     if (!set.shuttered && (st.forceCover || isStallShutterTime(set, nowMs))) {
       st.forceCover = false
       shutterStallSet(set)
-      if (st.stall.shuttered) st.coverT0 = st.t
+      if (st.stall.shuttered) {
+        st.coverT0 = st.t
+        cueStallCover(built.origin.x, built.origin.z, playerPos.x, playerPos.z) // 덮개가 내려오기 시작하는 순간 한 번(lib/stallSfx.js, soundmini)
+      }
     }
 
     // ── 닿음 피해(서 있고 덮개가 없는 동안) ──
     if (!st.stall.broken && scanBreakableStallContacts(st.rt, nowMs)) {
-      const result = st.entry.contact
-      if (result === 'hit') st.shakeUntil = st.t + 0.18
-      if (result === 'broken') st.pendingBreak = true
+      if (st.entry.contact === 'broken') st.pendingBreak = true
     }
     if (st.pendingBreak) { st.pendingBreak = false; breakCart(built, st, nowMs, setBrokenIds) }
+    // ── 맞음 연출(번쩍임·밀림·불꽃·HP 막대·아저씨 반응) — 깎인 검사마다 한 번. 덮개·부서짐부터 멈춘다(breakableStallHitFx.js) ──
+    stepStallHitSlot(built.hit, 0, st.entry, st.t, state.camera, set.rules.stall)
+    stepStallHitSparks(built.hit, st.t)
 
     poseCart(built, st, dt)
     if (st.debris.active) stepCartDebris(built, st, dt)
@@ -140,7 +154,7 @@ export default function ClassicCartStall({ stageId, gameKey }) {
       // 덮개를 내린 리어카의 아저씨(화나지 않은 채)는 자기 자리에 앉아 쉰다(가게 닫음 — 스8 셔터 뒤 주인과 같음).
       const sd = st.seated; sd.x = v.x; sd.z = v.z; sd.yaw = v.yaw
       poseVendorRig(built.vendor, sd, st.t, (getRuntimeElapsedMs() - v.phaseStartMs) / 1000)
-    } else poseVendor(built, st, v)
+    } else poseVendor(built, st, v, built.hit.slots[0].react)
     updateTelegraph(built, st, v)
     updateShots(built, st, v)
   })
@@ -223,7 +237,7 @@ function poseCart(built, st, dt) {
   const ud = stall.userData
   if (st.breakT >= 0) {
     const bt = st.t - st.breakT
-    stall.position.x = built.origin.x; stall.position.z = built.origin.z
+    poseStallRecoil(built.hit, 0, built.origin.x, built.origin.z) // 제자리·기울기 0(부서지면 맞음 연출은 멈춘다)
     poseClassicCart(stall, { wear: st.wear, breakSec: bt })
     // 먼지(0.9초)
     const steam = ud.steamMesh
@@ -242,11 +256,9 @@ function poseCart(built, st, dt) {
   w.signX = smooth(w.signX, target.signX, k)
   w.awning = smooth(w.awning, target.awning, k)
   w.lean = smooth(w.lean, target.lean, k)
-  // 맞을 때 흔들림(0.18초)
-  const shake = st.shakeUntil - st.t
-  const off = shake > 0 ? Math.sin(st.t * 70) * 0.035 * (shake / 0.18) : 0
-  stall.position.x = built.origin.x + off; stall.position.z = built.origin.z + off * 0.5
-  const signSwing = shake > 0 ? Math.sin(st.t * 55) * 0.08 * (shake / 0.18) : 0
+  // 맞음: 리어카 전체가 미는 방향으로 밀렸다 돌아오며 기울고, 판이 같이 흔들린다(breakableStallHitFx.js — 덮개 뒤로는 0)
+  poseStallRecoil(built.hit, 0, built.origin.x, built.origin.z)
+  const signSwing = stallHitSignSwing(built.hit, 0, st.t)
   const cover = st.coverT0 >= 0 ? Math.min(1, (st.t - st.coverT0) / CLASSIC_CART_COVER_SEC) : 0
   poseClassicCart(stall, { wear: w, breakSec: -1, cover, signSwing })
   // 김: 멀쩡 2줄기 · 1단계 1줄기 · 2단계·덮개 없음. 전구 빛도 줄어든다(덮개 중에는 모델이 빛을 끈다).

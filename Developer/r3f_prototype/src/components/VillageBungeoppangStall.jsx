@@ -27,9 +27,12 @@ import {
 import {
   MASCOT_STALL_BONES, animateSteam, createBungeoppangStallScene, disposeStallObject, localToWorld, setVendorFaceRage,
 } from './expansion/bungeoppangStallModel.js'
-import { breakStallEntry, createBreakableStallRuntime, scanBreakableStallContacts, stepBreakableStallVendors } from './breakableStallRuntime.js'
+import { breakStallEntry, createBreakableStallRuntime, recordStallHit, scanBreakableStallContacts, stepBreakableStallVendors } from './breakableStallRuntime.js'
 import BreakableStallColliders from './BreakableStallColliders.jsx'
 import { poseVendorRig } from './breakableStallVendorPose.js'
+import {
+  attachStallHitSlot, createStallHitFx, disposeStallHitFx, poseStallRecoil, stallGaugeYFor, stallHitSignSwing, stepStallHitSlot, stepStallHitSparks,
+} from './breakableStallHitFx.js'
 
 export { BUNGEOPPANG_VENDOR_DAMAGE_SOURCE } from './breakableStallRuntime.js'
 // 스6 붕어빵 리어카(ClassicCartStall.jsx)가 아래 export 함수(예고 원·붕어빵 탄·아저씨 연출·정리)와 이 개수를 같이 쓴다 — 스7 동작은 그대로.
@@ -63,7 +66,12 @@ export default function VillageBungeoppangStall({ stageId, gameKey }) {
     const scene = createBungeoppangStallScene(data, { debrisCount: DEBRIS_COUNT, shotCount: SHOT_COUNT })
     const telegraph = buildTelegraph(BUNGEOPPANG_VENDOR_RAGE.areaRadiusUnits)
     scene.root.add(telegraph)
-    return { ...scene, telegraph }
+    const hit = createStallHitFx(1)
+    scene.root.add(hit.root)
+    const ud = scene.stall.userData
+    const solid = ud.body.userData.solidMesh
+    attachStallHitSlot(hit, 0, { visual: scene.stall, yaw: scene.yaw, solidMesh: solid, ownMaterials: [ud.sign?.material], rect: scene.rect, gaugeY: stallGaugeYFor(solid), center: scene.origin })
+    return { ...scene, telegraph, hit }
   }, [data])
 
   const s = useRef(null)
@@ -72,7 +80,7 @@ export default function VillageBungeoppangStall({ stageId, gameKey }) {
     const rt = createBreakableStallRuntime(stageId, [{ id: built.id, rect: built.rect, home: { x: built.home.x, z: built.home.z, yaw: built.yaw }, seat: built.seat }])
     const entry = rt.set.entries[0]
     s.current = {
-      rt, entry, stall: entry.stall, vendor: entry.vendor, t: 0, shakeUntil: 0, breakT: -1,
+      rt, entry, stall: entry.stall, vendor: entry.vendor, t: 0, breakT: -1,
       wear: { sign: 0, signX: 0, awning: 0, lean: 0 }, debris: null, shots: null, nextShotT: 0, shotHand: 0,
       lastPhase: VENDOR_PHASE.IDLE, faceRage: 0, mat: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(),
       p: new THREE.Vector3(), sc: new THREE.Vector3(), bounds: rt.bounds,
@@ -88,7 +96,8 @@ export default function VillageBungeoppangStall({ stageId, gameKey }) {
     restoreBreakableStageObstacle(data.id)
     return () => restoreBreakableStageObstacle(data.id)
   }, [data])
-  useEffect(() => () => { if (built) disposeStallObject(built.root) }, [built])
+  // 맞음 연출 먼저(빌려 쓴 몸 재질을 공용 재질로 돌려놓는다) → 노점 전체.
+  useEffect(() => () => { if (built) { disposeStallHitFx(built.hit); disposeStallObject(built.root) } }, [built])
   // 노점·아저씨 소리를 판 시작에 미리 받아 디코드한다(싸움 한가운데 첫 재생에서 디코드하지 않게). 스7 = 아저씨 목소리만.
   useEffect(() => { if (built && import.meta.env?.MODE !== 'test') preloadSfx(stallPreloadSfxIds(['male'])) }, [built])
   // 게임오버·클리어: 진행 중인 예고·탄·남은 틱을 버린다. 정지·레벨업에서 돌아오면: 예고 중이었으면 예고를 처음부터 다시(로사리 자리로).
@@ -110,7 +119,7 @@ export default function VillageBungeoppangStall({ stageId, gameKey }) {
   useEffect(() => {
     if (!built || !import.meta.env?.DEV || typeof window === 'undefined') return undefined
     window.__bungeoppangStallQa = {
-      damage: (n = 10) => { const st = s.current; for (let i = 0; i < n; i += 1) { const r = claimStallContact(st.stall, `qa-${st.stall.hits}-${i}`, getRuntimeElapsedMs()); if (r === 'broken') { st.pendingBreak = true; break } } st.shakeUntil = st.t + 0.18; return st.stall.hp },
+      damage: (n = 10) => { const st = s.current; for (let i = 0; i < n; i += 1) { const r = claimStallContact(st.stall, `qa-${st.stall.hits}-${i}`, getRuntimeElapsedMs()); if (r === 'broken') { st.pendingBreak = true; break } } recordStallHit(st.entry, built.rect, n, playerPos.x, playerPos.z, true); return st.stall.hp },
       smash: () => { const st = s.current; st.stall.hp = 1; st.stall.cooldowns.clear(); if (claimStallContact(st.stall, 'qa-smash', getRuntimeElapsedMs()) === 'broken') st.pendingBreak = true; return st.stall.hp },
       heroCam: (pos, look) => setHeroCam(pos ? { pos, look } : null),
       state: () => ({ hp: s.current.stall.hp, broken: s.current.stall.broken, vendor: s.current.vendor.phase, stats: built.root.userData.stats, home: built.home, rect: built.rect }),
@@ -118,7 +127,7 @@ export default function VillageBungeoppangStall({ stageId, gameKey }) {
     return () => { delete window.__bungeoppangStallQa }
   }, [built])
 
-  usePlayingFrame((_, dt) => {
+  usePlayingFrame((state, dt) => {
     if (!built) return
     const st = s.current
     st.t += dt
@@ -127,11 +136,12 @@ export default function VillageBungeoppangStall({ stageId, gameKey }) {
 
     // ── 닿음 피해(서 있는 동안) ──
     if (!st.stall.broken && scanBreakableStallContacts(st.rt, nowMs)) {
-      const result = st.entry.contact
-      if (result === 'hit') st.shakeUntil = st.t + 0.18
-      if (result === 'broken') st.pendingBreak = true
+      if (st.entry.contact === 'broken') st.pendingBreak = true
     }
     if (st.pendingBreak) { st.pendingBreak = false; breakStall(built, st, nowMs, setBrokenIds) }
+    // ── 맞음 연출(번쩍임·밀림·불꽃·HP 막대·주인 반응) — 깎인 검사마다 한 번(breakableStallHitFx.js) ──
+    stepStallHitSlot(built.hit, 0, st.entry, st.t, state.camera, st.rt.set.rules.stall)
+    stepStallHitSparks(built.hit, st.t)
 
     poseStall(built, st, dt)
     if (st.debris.active) stepDebris(built, st, dt)
@@ -141,7 +151,7 @@ export default function VillageBungeoppangStall({ stageId, gameKey }) {
     // 탈출구에 빨려 들어가기 시작하면 예고·난타를 버린다.
     if (stepBreakableStallVendors(st.rt, nowMs, dt, live)) cancelAttack(built, st)
     if (v.phase !== st.lastPhase) onVendorPhase(built, st, v.phase)
-    poseVendor(built, st, v)
+    poseVendor(built, st, v, built.hit.slots[0].react)
     updateTelegraph(built, st, v)
     updateShots(built, st, v)
   })
@@ -242,7 +252,7 @@ function poseStall(built, st, dt) {
     const bt = st.t - st.breakT
     base.scale.setScalar(1e-4); awning.scale.setScalar(1e-4)
     bones[MASCOT_STALL_BONES.signPost].scale.setScalar(1e-4) // 떨어진 간판의 받침 두 개는 잔해에서 감춘다(바닥을 뚫고 나오지 않게)
-    stall.position.x = built.origin.x; stall.position.z = built.origin.z
+    poseStallRecoil(built.hit, 0, built.origin.x, built.origin.z) // 제자리·기울기 0(부서지면 맞음 연출은 멈춘다)
     // 큰 붕어빵 간판이 앞으로 떨어져 바닥에 눕는다(0.45초, 끝에 작게 튐)
     const k = Math.min(1, bt / 0.45)
     const fall = k * k
@@ -268,11 +278,9 @@ function poseStall(built, st, dt) {
   sign.rotation.set(w.signX, 0, w.sign)
   awning.rotation.x = w.awning
   base.rotation.z = w.lean
-  // 맞을 때 흔들림(0.18초)
-  const shake = st.shakeUntil - st.t
-  const off = shake > 0 ? Math.sin(st.t * 70) * 0.035 * (shake / 0.18) : 0
-  stall.position.x = built.origin.x + off; stall.position.z = built.origin.z + off * 0.5
-  sign.rotation.z += shake > 0 ? Math.sin(st.t * 55) * 0.08 * (shake / 0.18) : 0
+  // 맞음: 노점 전체가 미는 방향으로 밀렸다 돌아오며 기울고, 간판이 같이 흔들린다(breakableStallHitFx.js)
+  poseStallRecoil(built.hit, 0, built.origin.x, built.origin.z)
+  sign.rotation.z += stallHitSignSwing(built.hit, 0, st.t)
   // 김: 멀쩡 2줄기 · 1단계 1줄기 · 2단계 없음. 전구 빛도 줄어든다.
   animateSteam(ud.steamMesh, st.t, level === 0 ? 2 : level === 1 ? 1 : 0)
   ud.glow.material.opacity = level === 2 ? 0.18 : 0.5
@@ -288,11 +296,13 @@ export function onVendorPhase(built, st, phase) {
   if (phase === VENDOR_PHASE.TELEGRAPH || phase === VENDOR_PHASE.BARRAGE) { st.nextShotT = st.t }
 }
 
-export function poseVendor(built, st, v) {
+// react(선택) = 노점이 깎일 때 주인 반응(breakableStallHitFx slot.react). 마모 2단계 평소 자세면 머리 위 작은 김을 켠다(분노 김과 같은 메시).
+export function poseVendor(built, st, v, react = null) {
   const { vendor, headSteam } = built
   const b = vendor.userData.bones
   const t = st.t; const pt = (getRuntimeElapsedMs() - v.phaseStartMs) / 1000
-  poseVendorRig(vendor, v, t, pt)
+  poseVendorRig(vendor, v, t, pt, react)
+  if (v.phase === VENDOR_PHASE.IDLE) headSteam.visible = !!react && react.mood >= 2
   // 머리 김(분노) / 한숨 김(입 앞)
   if (headSteam.visible) {
     const src = headSteam.userData.sources[0]

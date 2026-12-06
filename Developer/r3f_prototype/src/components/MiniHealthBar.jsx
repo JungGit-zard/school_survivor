@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import StudioTunedGroup from './StudioTunedGroup.jsx'
+import { MINI_HEALTH_BAR_STYLE as S } from '../lib/miniHealthBarStyle.js'
 
 function clamp01(value) {
   return Math.max(0, Math.min(1, value))
@@ -23,30 +24,30 @@ export default function MiniHealthBar({
   const flashRef = useRef(0)
 
   const borderMat = useMemo(() => new THREE.MeshBasicMaterial({
-    color: 0x000000,
+    color: S.border.color,
     transparent: true,
-    opacity: 0.88,
+    opacity: S.border.opacity,
     depthWrite: false,
     depthTest: false,
   }), [])
   const bgMat = useMemo(() => new THREE.MeshBasicMaterial({
-    color: 0xd72832,
+    color: S.bg.color,
     transparent: true,
-    opacity: 0.95,
+    opacity: S.bg.opacity,
     depthWrite: false,
     depthTest: false,
   }), [])
   const trailMat = useMemo(() => new THREE.MeshBasicMaterial({
-    color: 0xffffff,
+    color: S.trail.color,
     transparent: true,
-    opacity: 0.9,
+    opacity: S.trail.opacity,
     depthWrite: false,
     depthTest: false,
   }), [])
   const fillMat = useMemo(() => new THREE.MeshBasicMaterial({
-    color: 0xffd23c,
+    color: S.fill.color,
     transparent: true,
-    opacity: 1,
+    opacity: S.fill.opacity,
     depthWrite: false,
     depthTest: false,
   }), [])
@@ -64,8 +65,8 @@ export default function MiniHealthBar({
     }
     lastRatioRef.current = ratio
 
-    trailRatioRef.current = THREE.MathUtils.damp(trailRatioRef.current, ratio, 4.2, delta)
-    flashRef.current = Math.max(0, flashRef.current - delta * 2.2)
+    trailRatioRef.current = THREE.MathUtils.damp(trailRatioRef.current, ratio, S.trailDamp, delta)
+    flashRef.current = Math.max(0, flashRef.current - delta * S.flashDecayPerSec)
 
     if (groupRef.current) groupRef.current.quaternion.copy(camera.quaternion)
     if (fillRef.current) {
@@ -75,7 +76,7 @@ export default function MiniHealthBar({
     if (trailRef.current) {
       const trailRatio = Math.max(ratio, trailRatioRef.current)
       const hasTrail = trailRatio - ratio > 0.006
-      const blink = Math.sin(clock.elapsedTime * 58) > 0 ? 1 : 0
+      const blink = Math.sin(clock.elapsedTime * S.blinkHz) > 0 ? 1 : 0
       trailRef.current.scale.x = Math.max(0.001, trailRatio)
       trailRef.current.position.x = -(width * (1 - trailRatio)) / 2
       trailRef.current.material.opacity = hasTrail ? 0.18 + flashRef.current * (blink ? 0.82 : 0.05) : 0

@@ -1,9 +1,51 @@
 // 노점 주인 몸 자세(뼈만) — 스7 붕어빵 아저씨와 스8 노점 주인 4명이 같은 리그(bungeoppangStallModel.js buildVendorParts)를 쓴다.
 // 스7 VillageBungeoppangStall.jsx에서 그대로 옮긴 것(값 하나도 바꾸지 않음). 머리 김·얼굴 붉힘은 부르는 쪽.
-// t = 계속 흐르는 시간(초), pt = 지금 단계에 들어온 뒤 시간(초). 할당 없음.
-import { VENDOR_PHASE } from '../lib/bungeoppangStall.js'
+// t = 계속 흐르는 시간(초), pt = 지금 단계에 들어온 뒤 시간(초). 할당 없음. react(선택) = 노점이 깎일 때 주인 반응(아래).
+import { VENDOR_PHASE, stallWearLevel } from '../lib/bungeoppangStall.js'
 
-export function poseVendorRig(vendor, v, t, pt) {
+// ── 노점이 깎일 때 주인 반응(2026-12-06 Terry "리어카 전체가 좀비처럼 타격받는 것처럼", threemini) ──
+// 가게 자리에서 평소 자세(IDLE)일 때만 — 분노·추격·예고·난타·한숨·돌아옴·앉음, 덮개·셔터·부서짐 뒤에는 없다.
+// 맞을 때마다 움찔(VENDOR_FLINCH_SEC). 마모 1단계(HP 66% 이하): 리어카 쪽으로 돌아보고 가끔 고개를 젓는다.
+// 마모 2단계(33% 이하): 한 팔을 흔들고 머리 위에 작은 김(김은 부르는 쪽 — 이미 있는 머리 김 메시를 켠다).
+export const VENDOR_FLINCH_SEC = 0.28
+export const VENDOR_HEAD_SHAKE = Object.freeze({ periodSec: 2.4, shakeSec: 0.6, rad: 0.32, hz: 28 })
+
+export function isVendorCalmAtStall(phase, stall) {
+  return phase === VENDOR_PHASE.IDLE && !!stall && !stall.broken && !stall.shuttered
+}
+/** 0 평소 · 1 돌아보며 고개 젓기(마모 1) · 2 팔 흔들기 + 머리 김(마모 2). 가게 자리 평소 자세가 아니면 0. */
+export function vendorStallMood(phase, stall, rules) {
+  if (!isVendorCalmAtStall(phase, stall)) return 0
+  return Math.min(2, stallWearLevel(stall, rules))
+}
+
+const clampRad = (a, m) => Math.max(-m, Math.min(m, a))
+// react = { flinch 0..1, mood 0|1|2, rel = 주인 정면에서 리어카 가운데까지 각(rad) }. IDLE 자세 위에 더한다(할당 없음).
+function applyStallReaction(b, react, t) {
+  if (react.mood >= 1) {
+    const rel = clampRad(react.rel, 1.3)
+    b.body.rotation.y = rel * 0.35
+    const cyc = t % VENDOR_HEAD_SHAKE.periodSec
+    const shake = cyc < VENDOR_HEAD_SHAKE.shakeSec ? Math.sin(cyc * VENDOR_HEAD_SHAKE.hz) * VENDOR_HEAD_SHAKE.rad * Math.sin((cyc / VENDOR_HEAD_SHAKE.shakeSec) * Math.PI) : 0
+    b.head.rotation.y = rel * 0.6 + shake
+    b.head.rotation.x = 0.04
+  }
+  if (react.mood >= 2) {
+    // 왼팔을 들어 좌우로 흔든다(오른손은 집게 그대로).
+    const w = Math.sin(t * 9)
+    b.armL.rotation.set(-2.55 + w * 0.1, 0, 0.3 + w * 0.32)
+  }
+  const f = react.flinch
+  if (f > 0) {
+    // 움찔: 몸이 뒤로 젖고 어깨가 들리고 고개가 뒤로.
+    b.body.rotation.x -= 0.16 * f
+    b.body.position.y += 0.02 * f
+    b.head.rotation.x -= 0.22 * f
+    b.armL.rotation.z += 0.22 * f; b.armR.rotation.z -= 0.22 * f
+  }
+}
+
+export function poseVendorRig(vendor, v, t, pt, react = null) {
   const b = vendor.userData.bones
   vendor.position.set(v.x, 0, v.z); vendor.rotation.y = v.yaw
   b.root.position.y = 0; b.body.position.y = 0.6; b.body.rotation.set(0, 0, 0); b.head.rotation.set(0, 0, 0)
@@ -18,6 +60,7 @@ export function poseVendorRig(vendor, v, t, pt) {
       b.armL.rotation.x = -0.55
       b.head.rotation.y = Math.sin(t * 0.5) * 0.22
       b.head.rotation.x = 0.12 + (p < 0.22 ? 0.12 : 0)
+      if (react) applyStallReaction(b, react, t)
       break
     }
     case VENDOR_PHASE.ENRAGED: {
