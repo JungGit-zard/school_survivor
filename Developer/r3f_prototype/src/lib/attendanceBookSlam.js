@@ -24,7 +24,7 @@ export const ATTENDANCE_SLAM_RADIUS = 0.95
 // 피해: 한 번 맞을 때마다 "그 순간" 현재 HP의 12%. 무적시간을 무시한다(간격 440ms < 무적 520ms라
 // 무적을 존중하면 2타째가 늘 사라진다). 3타 모두 맞으면 1 - 0.88^3 ≈ 31.9% — B01 삼각자 한 방(현재 HP 30%)과 같은 무게다.
 // 현재 HP 비율이라 이 기술만으로는 절대 죽지 않는다.
-export const ATTENDANCE_SLAM_PLAYER_DAMAGE_RATIO = 0.12
+export const ATTENDANCE_SLAM_PLAYER_DAMAGE_RATIO = 0.1 // ×1.5 contact → 15% per slam (Terry 12-06)
 
 export function getAttendanceSlamImpactMs(index) {
   return ATTENDANCE_SLAM_FIRST_LEAD_MS + index * ATTENDANCE_SLAM_INTERVAL_MS

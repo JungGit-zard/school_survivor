@@ -227,12 +227,12 @@ describe('B03 왕복 오래달리기', () => {
   })
 
   // 2026-08-23 사용자 지시: 피해는 고정 16이 아니라 "플레이어가 가진 체력의 30%"다.
-  it('접촉 피해는 현재 체력의 30% 비율이다', () => {
-    expect(B03_SHUTTLE_PLAYER_DAMAGE_RATIO).toBe(0.3)
-    expect(getB03ShuttleRunPlayerDamage(100)).toBe(30)
+  it('접촉 피해는 현재 체력의 22% 비율이다(접촉 ×1.5 → 33%)', () => {
+    expect(B03_SHUTTLE_PLAYER_DAMAGE_RATIO).toBe(0.22) // Terry 12-06: ×1.5 contact → 33%
+    expect(getB03ShuttleRunPlayerDamage(100)).toBeCloseTo(22, 10)
     expect(getB03ShuttleRunPlayerDamage(0)).toBe(0)
     expect(getB03ShuttleRunPlayerDamage(-50)).toBe(0)
-    expect(getB03ShuttleRunPlayerDamage(80)).toBeCloseTo(24, 10)
+    expect(getB03ShuttleRunPlayerDamage(80)).toBeCloseTo(17.6, 10)
   })
 
   it('왕복 2패스는 각각 1회씩만 적중하고, 판정식은 레인 Z와 보스 X 양쪽을 요구한다', () => {
@@ -248,10 +248,10 @@ describe('B03 왕복 오래달리기', () => {
     expect(second.state.hitPasses).toEqual([true, true, false])
     // 2패스 시전(HP 65%)에는 세 번째 패스가 없다 — passIndex 2는 판정하지 않는다.
     expect(consumeB03ShuttleRunPassHit({ ...second.state, passIndex: 2 }, 0, 0, 0).hit).toBe(false)
-    // 무적시간을 무시했다면 100 HP 기준 30 + 21 = 51 손실이 되는 2연타다.
+    // 무적시간을 무시했다면 100 HP 기준 22 + 17.16 = 39.16 손실이 되는 2연타다.
     // Enemy.jsx는 IGNORE_INVULNERABILITY 없이 damagePlayer를 호출해 i-frame이 걸러내게 둔다.
     const afterFirst = 100 - getB03ShuttleRunPlayerDamage(100)
-    expect(100 - (afterFirst - getB03ShuttleRunPlayerDamage(afterFirst))).toBeCloseTo(51, 10)
+    expect(100 - (afterFirst - getB03ShuttleRunPlayerDamage(afterFirst))).toBeCloseTo(39.16, 10)
   })
 
   // 2026-08-30 사용자 재확인: "자기가 왕복해서 달릴 코스를 굵은 직선으로 깜빡인다."
@@ -440,7 +440,7 @@ describe('B03 왕복 오래달리기', () => {
     expect(B03_SHUTTLE_SPEED_MULTIPLIER).toBe(6)
     expect(B03_SHUTTLE_TELEGRAPH_MS).toBe(1_250)
     expect(B03_SHUTTLE_STUN_MS).toBe(1_200)
-    expect(B03_SHUTTLE_PLAYER_DAMAGE_RATIO).toBe(0.3)
+    expect(B03_SHUTTLE_PLAYER_DAMAGE_RATIO).toBe(0.22) // Terry 12-06: ×1.5 contact → 33%
     expect(getB03ShuttleHopCount(8421.05)).toBe(17)
     // ×6 기준 stage3 최장 편도 4210.53ms → 홉 8회(홉당 ~526ms). 홉 높이·목표 간격 상수는 그대로.
     expect(getB03ShuttleHopCount(4210.53)).toBe(8)

@@ -29,13 +29,13 @@ describe('B02 attendance book slam', () => {
     expect(ATTENDANCE_SLAM_TOTAL_MS).toBe(getAttendanceSlamImpactMs(2) + ATTENDANCE_SLAM_RECOVERY_MS)
   })
 
-  it('three hits together weigh about the same as one B01 set-square swing and can never kill', () => {
+  it('three hits together (raw ~27%) stay a bit above one B01 swing (raw 20%) and can never kill', () => {
     let hp = 100
     for (let i = 0; i < ATTENDANCE_SLAM_COUNT; i += 1) hp -= getAttendanceSlamPlayerDamage(hp)
     const lost = (100 - hp) / 100
     expect(ATTENDANCE_SLAM_PLAYER_DAMAGE_RATIO).toBeLessThan(MATH_TEACHER_PLAYER_DAMAGE_RATIO)
-    expect(lost).toBeGreaterThan(0.3)
-    expect(lost).toBeLessThan(0.33)
+    expect(lost).toBeGreaterThan(0.25)
+    expect(lost).toBeLessThan(0.3)
     expect(hp).toBeGreaterThan(0)
     expect(getAttendanceSlamPlayerDamage(-5)).toBe(0)
   })

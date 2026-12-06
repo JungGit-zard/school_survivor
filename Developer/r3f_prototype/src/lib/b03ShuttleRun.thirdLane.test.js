@@ -62,7 +62,7 @@ describe('B03 shuttle run — HP 30% third lane (12-05)', () => {
   })
 
   it('damage and speed are unchanged', () => {
-    expect(B03_SHUTTLE_PLAYER_DAMAGE_RATIO).toBe(0.3)
+    expect(B03_SHUTTLE_PLAYER_DAMAGE_RATIO).toBe(0.22) // Terry 12-06: ×1.5 contact → 33%
     expect(B03_SHUTTLE_SPEED_MULTIPLIER).toBe(6)
   })
 })

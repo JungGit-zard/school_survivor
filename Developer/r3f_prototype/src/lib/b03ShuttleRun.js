@@ -14,7 +14,7 @@ export const B03_SHUTTLE_SPEED_MULTIPLIER = 6
 // 호출부(Enemy.jsx)가 stats.speed를 넘기는 것이 정본이고, 이 값은 그때의 폴백일 뿐이다.
 export const B03_SHUTTLE_BASE_SPEED = 0.5225
 // B01 삼각자(mathTeacherSpecial.js)와 같은 형태의 비율 피해.
-export const B03_SHUTTLE_PLAYER_DAMAGE_RATIO = 0.3
+export const B03_SHUTTLE_PLAYER_DAMAGE_RATIO = 0.22 // ×1.5 contact → 33% of current HP (Terry 12-06)
 export const B03_SHUTTLE_TELEGRAPH_MS = 1_250
 export const B03_SHUTTLE_STUN_MS = 1_200
 export const B03_SHUTTLE_LANE_WIDTH = 1.2

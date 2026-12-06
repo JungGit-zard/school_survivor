@@ -28,10 +28,10 @@ describe('stage 1 math teacher special', () => {
     expect(MATH_TEACHER_SWING_RADIUS).toBe(1.575)
   })
 
-  it('deals exactly 30 percent of the player current HP', () => {
-    expect(MATH_TEACHER_PLAYER_DAMAGE_RATIO).toBe(0.3)
-    expect(getMathTeacherPlayerDamage(100)).toBe(30)
-    expect(getMathTeacherPlayerDamage(40)).toBe(12)
+  it('deals 20 percent raw (x1.5 contact = 30 percent, Terry 12-06)', () => {
+    expect(MATH_TEACHER_PLAYER_DAMAGE_RATIO).toBe(0.2)
+    expect(getMathTeacherPlayerDamage(100)).toBeCloseTo(20, 10)
+    expect(getMathTeacherPlayerDamage(40)).toBeCloseTo(8, 10)
     expect(getMathTeacherPlayerDamage(0)).toBe(0)
   })
 

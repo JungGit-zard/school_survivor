@@ -1,6 +1,6 @@
 import { isEnemyHitLive } from './weaponCollision.js'
 
-export const MATH_TEACHER_PLAYER_DAMAGE_RATIO = 0.3
+export const MATH_TEACHER_PLAYER_DAMAGE_RATIO = 0.2 // ×1.5 contact → 30% of current HP (Terry 12-06)
 // B01 삼각자 공격 판정 반경: 기존 1.05 world units의 정확히 1.5배.
 // 플레이어 피해와 주변 좀비 밀치기가 이 단일 반경을 공유한다.
 export const MATH_TEACHER_SWING_RADIUS = 1.575
