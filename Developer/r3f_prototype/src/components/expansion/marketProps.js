@@ -9,7 +9,8 @@ import { MARKET_STALL_SPECS, createMarketSellingStall, buildMarketUnattendedStal
 import { addPopMachineStatic, createPopMachineDrum } from './marketPopMachineModel.js'
 
 // Stage 8 「새싹 상점가」 hand-built props (2026-12-05, phase A; plan §3-5·§3-7·§4·§11). Same recipe as Stage 6/7: vertex-colour
-// toon body + inverted-hull outline per prop (2 draw calls), lettering from one canvas atlas (marketSigns.js, 1 draw call),
+// toon body + inverted-hull outline per prop (2 draw calls; since 2026-12-06 the big shells — gates, clock tower, shop buildings,
+// stall structures — are built with outlines(false), only goods / vendors / small props keep a hull), lettering from one canvas atlas (marketSigns.js, 1 draw call),
 // effects without outline (lamps: one instanced emissive mesh; steam: one instanced mesh). Visual only — colliders come from
 // the stage data (layout.obstacles → stageObjectPlacements 'expansionObstacle'); nothing here adds one.
 //
@@ -57,7 +58,7 @@ const LAMP = Object.freeze({ warm: '#FFD27A', red: '#FF5A4A', blue: '#5A8CFF', b
 // beam beyond the edge projects off the top of a phone screen, so only its feet would show. Posts are beyond |x| = halfX; the
 // beam, the hanging name board and the lanterns are overhead (y ≥ 2.5), so nothing stands in the arena. ──
 function buildNorthArch(halfX, halfZ, signs, lamps) {
-  const b = createStallBuilder(), z = -halfZ + MARKET_NORTH_ARCH_IN, px = halfX + 0.3, H = 4.0
+  const b = createStallBuilder().outlines(false), z = -halfZ + MARKET_NORTH_ARCH_IN, px = halfX + 0.3, H = 4.0 // gate: no outline (Terry 12-06)
   for (const s of [-1, 1]) {
     b.box([0.46, H + 0.3, 0.46], [s * px, (H + 0.3) / 2, z], C.archRed)
     b.box([0.66, 0.3, 0.66], [s * px, 0.15, z], C.archRedDark)
@@ -90,7 +91,7 @@ function buildNorthArch(halfX, halfZ, signs, lamps) {
 // bottom of the screen near the exit; everything on it projects onto ground z ≥ 18 from the bottom-clamped camera, so it
 // never hides the exit or the walkable strip. ──
 function buildSouthArch(halfX, halfZ, signs, lamps) {
-  const b = createStallBuilder(), z = halfZ + MARKET_SOUTH_ARCH_DZ, px = halfX + 0.3, H = 4.2
+  const b = createStallBuilder().outlines(false), z = halfZ + MARKET_SOUTH_ARCH_DZ, px = halfX + 0.3, H = 4.2 // gate: no outline (Terry 12-06)
   for (const s of [-1, 1]) {
     b.box([0.46, H, 0.46], [s * px, H / 2, z], C.archBlue)
     b.box([0.66, 0.3, 0.66], [s * px, 0.15, z], C.archBlueDark)
@@ -104,7 +105,8 @@ function buildSouthArch(halfX, halfZ, signs, lamps) {
   signs.facingCamera('archSouth', 0, by, z + 0.1, 3.3)
   signs.add('archSouth', [0, by, z - 0.1], [-1, 0, 0], [0, 1, 0], 3.3)
   for (let i = 0; i < 8; i++) { const k = i < 4 ? i : i + 3; lamps.push({ p: [-px + 1.0 + k * ((2 * px - 2.0) / 10), H - 0.35, z], s: [0.14, 0.19, 0.14], color: i % 2 ? LAMP.red : LAMP.blue }) }
-  // parking sign on a pole beyond the arch (east)
+  // parking sign on a pole beyond the arch (east) — a sign prop, keeps its outline
+  b.outlines(true)
   b.cyl(0.06, 0.06, 2.6, [4.2, 1.3, z + 1.6], C.steel, { seg: 6 })
   b.box([1.7, 0.46, 0.06], [4.2, 2.5, z + 1.6], C.archBlue)
   signs.facingCamera('parking', 4.2, 2.5, z + 1.64, 1.64)
@@ -113,11 +115,13 @@ function buildSouthArch(halfX, halfZ, signs, lamps) {
 
 // ── ③ Clock tower on a round bench (obstacle exp_s8_clock_tower) ──
 function buildClockTower(o, signs) {
-  const b = createStallBuilder(), { xUnits: x, zUnits: z } = o, r = Math.min(o.halfXUnits, o.halfZUnits) - 0.04
+  const b = createStallBuilder().outlines(false), { xUnits: x, zUnits: z } = o, r = Math.min(o.halfXUnits, o.halfZUnits) - 0.04 // tower: no outline (Terry 12-06)
   // round bench + planter ring
   b.cyl(r, r, 0.42, [x, 0.21, z], C.bench, { seg: 16 })
   b.cyl(r - 0.1, r - 0.1, 0.05, [x, 0.445, z], C.towerStone, { seg: 16, outline: false })
+  b.outlines(true) // planter shrubs = small props, keep their outline
   for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; b.ball(0.1, [x + Math.cos(a) * (r - 0.2), 0.52, z + Math.sin(a) * (r - 0.2)], C.leaf, { t: 0.015 }) }
+  b.outlines(false)
   // shaft (brick, slim so it hides little), stone bands, clock head, green roof, sprout vane 「새싹」
   b.box([0.62, 2.9, 0.62], [x, 0.45 + 1.45, z], C.towerBrick)
   for (const y of [0.9, 2.1, 3.25]) b.box([0.7, 0.1, 0.7], [x, y, z], C.towerStone, { t: 0.02 })
@@ -180,7 +184,9 @@ function mergeStaticInto(target, source, M) {
 // face = |x| of the shop fronts (default just beyond the arena; layout.marketShopFaceUnits can pull them into the edge strip,
 // which the player never reaches, so a sidewalk view shows shops instead of empty pavers).
 function buildShopRow(side, halfX, halfZ, signs, lamps, face = halfX + 0.3) {
-  const b = createStallBuilder(), depth = 4.2, list = SHOP_ORDER[side < 0 ? 'west' : 'east']
+  // Buildings, facades, awnings, sign boards and the shuttered neighbour blocks: no outline (Terry 12-06). The pharmacy /
+  // stationery counters, their goods and the gacha machines in front of the shops keep theirs (goods displayed out front).
+  const b = createStallBuilder().outlines(false), depth = 4.2, list = SHOP_ORDER[side < 0 ? 'west' : 'east']
   const heights = side < 0 ? [3.4, 4.2, 3.6, 3.2, 4.4, 3.4] : [3.2, 4.0, 3.8, 3.4, 3.2, 4.2]
   SHOP_SEGMENTS.forEach(([z0, z1], i) => {
     const id = list[i], [, , bg, border] = MARKET_SHOP_SIGNS[id], h = heights[i], wall = C.walls[(side < 0 ? 0 : 6) + i]
@@ -206,19 +212,23 @@ function buildShopRow(side, halfX, halfZ, signs, lamps, face = halfX + 0.3) {
     if (special) {
       // selling counter in the edge strip (x halfX−1.36 … halfX), goods on top (plan §3-5: no collider needed)
       const kx = side * (Math.min(halfX, face) - 0.67)
+      b.outlines(true)
       b.box([1.3, 0.86, 1.9], [kx, 0.43, cz], id === 'pharmacy' ? '#F4F6F8' : '#2F6DB5')
       b.box([1.36, 0.06, 1.96], [kx, 0.89, cz], id === 'pharmacy' ? '#2E9E5B' : '#F2C94C')
       for (let k = 0; k < 6; k++) b.box([0.22, 0.16 + (k % 3) * 0.06, 0.18], [kx + (k % 2 ? 0.25 : -0.25), 1.0 + (k % 3) * 0.03, cz - 0.6 + Math.floor(k / 2) * 0.6], C.goods[(k + i) % C.goods.length], { t: 0.015 })
+      b.outlines(false)
       if (id === 'pharmacy') {
         b.box([0.1, 0.8, 0.8], [side * (face - 0.05), 3.9, cz], '#FFFFFF')
         lamps.push({ p: [side * (face - 0.12), 3.9, cz], s: [0.08, 0.32, 0.1], color: LAMP.green }, { p: [side * (face - 0.12), 3.9, cz], s: [0.08, 0.1, 0.32], color: LAMP.green })
       } else {
         // two gacha machines beside the stationery counter (decor, plan §4-3)
+        b.outlines(true)
         for (const dz of [-1.35, 1.35]) {
           const gx = side * (Math.min(halfX, face) - 0.5)
           b.box([0.5, 0.62, 0.5], [gx, 0.31, cz + dz], dz < 0 ? '#E04B4B' : '#3D7BD9')
           b.ball(0.23, [gx, 0.86, cz + dz], '#E4F2F6', { scale: [1, 0.92, 1] })
         }
+        b.outlines(false)
       }
       if (id === 'pharmacy') signs.facingSide('pharmacyCross', -side, kx - side * 0.67, 0.5, cz, 1.4)
     }

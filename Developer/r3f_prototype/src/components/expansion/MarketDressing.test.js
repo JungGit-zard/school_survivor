@@ -140,7 +140,11 @@ describe('stage8 free-pack market dressing', () => {
     expect(attachMarketDressing(slot, scene)).toBe(stats) // idempotent
     expect(slot.children.map((c) => c.name)).toEqual(MARKET_DRESSING_CHUNKS.map((c) => `market-dressing-${c}`))
     expect(stats.solid).toBe(placedTriangles)
-    expect(stats.outline).toBe(stats.solid)
+    // stall / booth-sized pieces have no outline (2026-12-06); every other piece keeps a hull of the same triangle count
+    const shellTriangles = layout.filter((item) => item.outline === false).reduce((t, item) => t + nodeTriangles(item.node), 0)
+    expect(shellTriangles).toBeGreaterThan(0)
+    expect(layout.filter((item) => item.outline === false).map((item) => item.node).sort()).toEqual(['booth_drinks', 'booth_snack', 'stall_green', 'stall_red'])
+    expect(stats.outline).toBe(stats.solid - shellTriangles)
     let meshes = 0
     slot.traverse((mesh) => { if (mesh.isMesh) { meshes++; expect(mesh.frustumCulled, mesh.name).toBe(true) } })
     expect(meshes).toBe(MARKET_DRESSING_CHUNKS.length * 2)

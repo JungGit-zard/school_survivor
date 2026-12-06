@@ -204,6 +204,42 @@ describe('Stage 8 「JY상점가」 board (plan acceptance A 6–8)', () => {
     }
   })
 
+  it('2026-12-06 Terry: big shells (gates, clock tower, shop buildings, stall structures) have no outline; goods, vendors and small props keep theirs', () => {
+    const outlineVerts = (node) => worldVertices(node, isOutline)
+    const hasOutline = (node) => { let n = 0; node.traverse((m) => { if (m.isMesh && isOutline(m)) n++ }); return n > 0 }
+    // north gate: no outline at all
+    expect(hasOutline(prop('northArch'))).toBe(false)
+    // south gate: only the parking sign prop (pole + plate, 1.6 u behind the arch) keeps a hull
+    const south = outlineVerts(prop('southArch'))
+    expect(south.length).toBeGreaterThan(0)
+    for (const v of south) expect(v.z).toBeGreaterThan(halfZ + 3 + 1.2)
+    // clock tower: only the planter shrubs (y ≤ 0.65) keep a hull — not the shaft, clock head or roof
+    const tower = outlineVerts(prop('clockTower'))
+    expect(tower.length).toBeGreaterThan(0)
+    for (const v of tower) expect(v.y).toBeLessThan(0.7)
+    // shop rows: the buildings (3.2–4.4 u tall) lose it; the counters / goods / gacha machines out front keep it (all ≤ 1.4 u)
+    for (const side of ['shopsWest', 'shopsEast']) {
+      const verts = outlineVerts(prop(side))
+      expect(verts.length, side).toBeGreaterThan(0)
+      for (const v of verts) expect(v.y, side).toBeLessThan(1.4)
+    }
+    // selling stall (빨간포차): no hull on the chassis / roof / name board (roof at 2 u), the food on the counter keeps its own
+    const pocha = props.userData.sellingStalls.exp_s8_stall_ea1
+    const body = pocha.userData.body
+    const bodyHull = body.children.find((m) => m.isMesh && isOutline(m))
+    expect(bodyHull).toBeTruthy()
+    const bodyVerts = worldVertices(body, isOutline)
+    expect(Math.max(...bodyVerts.map((v) => v.y))).toBeLessThan(1.5)
+    expect(body.userData.stallTriangles.outline).toBeLessThan(body.userData.stallTriangles.solid / 2)
+    // the vendor keeps a full outline
+    expect(hasOutline(pocha.userData.vendor)).toBe(true)
+    // 왕붕어빵 (design 3): the big fish sign and awning (y ≥ 1.66) lose it; grill / warmer / bags / bulb keep it
+    const mascot = props.userData.sellingStalls.exp_s8_stall_wa3.userData.body
+    expect(Math.max(...worldVertices(mascot, isOutline).map((v) => v.y))).toBeLessThan(1.6)
+    // unattended stalls + racks: the racks (small props) still carry a hull
+    expect(hasOutline(prop('unattendedStalls'))).toBe(true)
+  })
+
   it('every region has its landmark (north arch, 왕붕어빵 cart, clock tower, 뻥튀기 machine, south arch)', () => {
     const box = (id) => new THREE.Box3().setFromObject(prop(id))
     expect(box(MARKET_REGION_LANDMARKS.northGate).max.z).toBeLessThan(PB.z0 - 1.5) // over the top no-walk strip
@@ -221,7 +257,7 @@ describe('Stage 8 「JY상점가」 board (plan acceptance A 6–8)', () => {
     tris += marketPropTriangles(root)
     // pack dressing: at most its chunk count × 2 (solid + outline) once the GLB is attached; its own test caps its triangles
     const dressingDraws = MARKET_DRESSING_CHUNKS.length * 2, dressingTris = 14000 // MarketDressing.test caps placed triangles at 14,000
-    // phase B effects (marketStallEffects.js, every mesh full at once — four vendors raging + shutters): 9 draw calls
+    // phase B effects (marketStallEffects.js, every mesh full at once — four vendors raging + shutters): 8 draw calls
     const fxWorst = marketStallEffectsWorstCase(createMarketStallEffects(getMarketBreakableStallDefs('stage8')))
     const phaseB = { draws: fxWorst.drawCalls, tris: fxWorst.triangles }
     const total = { draws: draws + dressingDraws + phaseB.draws, tris: tris + dressingTris + phaseB.tris }

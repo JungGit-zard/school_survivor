@@ -61,6 +61,8 @@ function addSkin(g, bone) {
 export function createStallBuilder() {
   const solids = []; const hulls = []; const marks = {}
   let bone = 0
+  // outlines(false) … outlines(true): 그 사이 조각은 껍질 없이(옵트아웃, 기본 = 켜짐 — 스7 노점은 그대로). 스8 시장 건물·노점 뼈대용.
+  let outlined = true
   const matrixOf = (p, r, axis) => {
     if (axis) _q.setFromUnitVectors(_up, _d.fromArray(axis).normalize())
     else _q.setFromEuler(_e.set(r[0], r[1], r[2], 'YXZ'))
@@ -68,6 +70,7 @@ export function createStallBuilder() {
   }
   // solid·hull = 원점 기준 지오메트리. matrix로 옮긴다. hullOnly = 몸은 안 그리고 껍질만(줄무늬 덩어리 외곽선).
   const add = (solid, hull, matrix, color, { hullOnly = false } = {}) => {
+    if (!outlined && hull) { hull.dispose(); hull = null }
     if (solid) {
       if (hullOnly) solid.dispose()
       else { const g = paint(flatten(solid), color); if (g.attributes.normal == null) g.computeVertexNormals(); g.applyMatrix4(matrix); g.userData.bone = bone; solids.push(g) }
@@ -76,6 +79,7 @@ export function createStallBuilder() {
   }
   const api = {
     bone(i) { bone = i; return api },
+    outlines(on) { outlined = on !== false; return api },
     mark(name) { marks[name] = { from: solids.length, to: solids.length } },
     end(name) { if (marks[name]) marks[name].to = solids.length },
     box(size, p, color, { r = [0, 0, 0], axis = null, t = OUTLINE, outline = true, hullOnly = false } = {}) {
@@ -356,10 +360,13 @@ export function createGlass(geos) {
 export const MASCOT_STALL_BONES = Object.freeze({ root: 0, base: 1, awning: 2, sign: 3, signPost: 4 })
 export const MASCOT_AWNING_PIVOT = Object.freeze([0, 1.8, -0.72])
 export const MASCOT_SIGN_PIVOT = Object.freeze([0, 1.74, 0.1])
-export function buildMascotStallParts({ skinned = false, withStool = true } = {}) {
+// shellOutline: false = 뼈대(몸통·바퀴·손잡이·기둥·차양·붕어빵 간판·가격판)는 외곽선 없이, 판매대 위 물건(틀·진열장·봉투·LPG)과 전구·의자만 외곽선(스8 시장).
+export function buildMascotStallParts({ skinned = false, withStool = true, shellOutline = true } = {}) {
   const b = createStallBuilder(); const glass = []
+  const shell = (on) => { if (!shellOutline) b.outlines(!on) }
   const top = 0.9
   b.bone(MASCOT_STALL_BONES.base)
+  shell(true)
   // 흰 몸통 + 파랑 띠 + 테두리
   b.box([1.6, 0.46, 0.82], [0, 0.65, 0], P.white)
   b.box([1.62, 0.08, 0.84], [0, 0.5, 0], P.blue, { outline: false })
@@ -369,19 +376,23 @@ export function buildMascotStallParts({ skinned = false, withStool = true } = {}
   for (const z of [-0.28, 0.28]) b.bar([0.8, 0.74, z], [1.25, 0.82, z], 0.045, P.steelDark)
   b.box([0.05, 0.05, 0.66], [1.25, 0.82, 0], P.black)
   for (const z of [-0.28, 0.28]) b.box([0.05, 0.42, 0.05], [0.66, 0.21, z], P.steelDark)
+  shell(false)
   lpgTank(b, [0.15, 0.0], [0.3, top + 0.04, 0.0])
   fishGrill(b, { x0: -0.02, x1: 0.76, z0: -0.12, z1: 0.36, y: top })
   warmerCase(b, glass, { x0: -0.76, x1: -0.1, z0: -0.12, z1: 0.36, y: top, frame: P.blue })
   paperBags(b, [0.35, top, -0.3], -0.12)
   // 차양: 기둥 2(뒤) + 앞 받침대 2, 파랑·흰 줄
   b.bone(MASCOT_STALL_BONES.awning)
+  shell(true)
   for (const x of [-0.95, 0.95]) for (const z of [-0.6, 0.45]) b.cyl(0.025, 0.025, z > 0 ? 1.66 : 1.78, [x, (z > 0 ? 1.66 : 1.78) / 2, z], P.pole, { seg: 6, t: 0.02 })
   stripedAwning(b, { x0: -1.05, x1: 1.05, z0: -0.72, z1: 0.55, yBack: 1.8, yFront: 1.68, colors: [P.blue, P.white], stripes: 7 })
+  shell(false)
   // 전구(차양 아래 가운데)
   b.bar([0, 1.67, 0.4], [0, 1.48, 0.4], 0.015, P.black, { outline: false })
   b.ball(0.06, [0, 1.43, 0.4], P.bulb, { detail: 1, t: 0.015 })
   // 큰 붕어빵 간판: 차양 위 받침 2 + 카메라 쪽으로 기울어 선 붕어빵(길이 1.5u)
   b.bone(MASCOT_STALL_BONES.signPost)
+  shell(true)
   const fy = 2.28; const fz = -0.1; const tiltX = -0.62
   for (const x of [-0.32, 0.32]) b.bar([x, 1.74, fz + 0.2], [x * 0.9, fy - 0.26, fz + 0.2], 0.05, P.steelDark)
   b.bone(MASCOT_STALL_BONES.sign)
@@ -416,6 +427,7 @@ export function buildMascotStallParts({ skinned = false, withStool = true } = {}
     { text: '팥 · 슈크림', size: 58, color: '#C0281E', y: 0.74, rot: 0.03 },
   ] })
   const sign = new THREE.Mesh(planeAt(0.88, 0.3, [0.25, 0.68, 0.439], [0, 0, 0]), boardMaterial(tex)); sign.name = 'stall-sign'
+  shell(false)
   if (withStool) stool(b, [-0.25, -0.72], P.stoolRed)
   let bones = null
   if (skinned) {

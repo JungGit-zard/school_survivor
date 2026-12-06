@@ -82,6 +82,7 @@ export function marketStallLocalToWorld(o, lx, lz, out = { x: 0, z: 0 }) {
 // ── design 1: red-striped wooden cart (from BungeoppangCartDesigns.jsx buildClassic, without the canvas board/glass) ──
 function buildClassicBody(b, { tarp }) {
   const top = 0.9, glass = []
+  b.outlines(false) // cart shell: no outline (Terry 12-06); counter goods below keep theirs
   b.box([1.7, 0.46, 0.84], [0, 0.65, 0], P.wood)
   b.box([1.78, 0.06, 0.92], [0, top - 0.03, 0], P.woodDark)
   b.box([1.74, 0.05, 0.88], [0, 0.42, 0], P.woodDark)
@@ -90,13 +91,15 @@ function buildClassicBody(b, { tarp }) {
   for (const z of [-0.3, 0.3]) b.bar([-0.85, 0.74, z], [-1.32, 0.82, z], 0.05, P.woodDark)
   b.box([0.06, 0.06, 0.72], [-1.32, 0.82, 0], P.woodDark)
   for (const z of [-0.3, 0.3]) b.box([0.06, 0.42, 0.06], [-0.7, 0.21, z], P.woodDark)
+  b.outlines(true)
   lpgTank(b, [-0.18, 0.02], [-0.45, top + 0.04, 0.0])
   fishGrill(b, { x0: -0.8, x1: 0.02, z0: -0.12, z1: 0.36, y: top })
   warmerCase(b, glass, { x0: 0.12, x1: 0.8, z0: -0.12, z1: 0.36, y: top, frame: P.steel })
   paperBags(b, [-0.55, top, -0.3], 0.1)
+  b.outlines(false)
   for (const x of [-1.02, 1.02]) for (const z of [-0.72, 0.5]) b.cyl(0.025, 0.025, z > 0 ? 1.72 : 1.86, [x, (z > 0 ? 1.72 : 1.86) / 2, z], P.pole, { seg: 6, t: 0.02 })
   stripedAwning(b, { x0: -1.12, x1: 1.12, z0: -0.86, z1: 0.6, yBack: 1.88, yFront: 1.74, colors: [P.red, P.cream], stripes: 7 })
-  stool(b, [-0.2, -0.78])
+  b.outlines(true); stool(b, [-0.2, -0.78]); b.outlines(false)
   b.box([0.88, 0.36, 0.02], [-0.3, 0.64, 0.445], P.kraft, { r: [0, 0, 0.03], t: 0.015 })
   glass.forEach((g) => g.dispose())
   if (tarp) halfTarp(b, { x0: 0, x1: 1.14, z0: -0.88, z1: 0.62, yBack: 1.9, yFront: 1.76, counterY: top + 0.42 })
@@ -107,6 +110,7 @@ function buildClassicBody(b, { tarp }) {
 function buildTentBody(b, { tarp }) {
   const glass = []
   const X = 1.2, zF = 0.05, zB = -1.25, eave = 1.56, ridge = 2.12, top = 0.92
+  b.outlines(false) // booth shell: no outline (Terry 12-06); counter goods below keep theirs
   b.box([2.44, 0.08, 1.34], [0, 0.4, (zF + zB) / 2], P.steelDark)
   for (const side of [-1, 1]) {
     const x = side * (X + 0.07)
@@ -138,11 +142,13 @@ function buildTentBody(b, { tarp }) {
   b.box([X * 2 - 0.4, top - 0.44, 0.04], [0, 0.44 + (top - 0.44) / 2, zF + 0.01], P.white)
   b.box([X * 2 - 0.36, 0.05, 0.22], [0, top - 0.025, zF + 0.08], P.steel)
   b.box([X * 2 - 0.4, 0.04, 0.6], [0, top - 0.02, -0.28], P.steel, { outline: false })
+  b.outlines(true)
   fishGrill(b, { x0: -0.95, x1: -0.05, z0: -0.5, z1: -0.08, y: top })
   warmerCase(b, glass, { x0: 0.08, x1: 0.92, z0: -0.18, z1: 0.18, y: top, frame: P.steel, h: 0.36 })
   paperBags(b, [0.42, top, -0.48], -0.1)
   lpgTank(b, [X + 0.2, -0.95], [X + 0.02, 0.8, -0.9])
   glass.forEach((g) => g.dispose())
+  b.outlines(false)
   // unattended: the rolled front curtain is let down over half the window
   if (tarp) b.box([X - 0.1, eave - top - 0.1, 0.03], [X / 2 - 0.05, top + (eave - top) / 2, zF + 0.1], K.tarp, { t: 0.02 })
   const alpha = Math.atan2(front.y1 - front.y0, front.z0 - front.z1)
@@ -164,6 +170,7 @@ function halfTarp(b, { x0, x1, z0, z1, yBack, yFront, counterY }) {
 function buildKitBody(b, spec, { tarp, skinned }) {
   const top = MARKET_KIT_TOP, bone = (i) => { if (skinned) b.bone(i) }
   bone(MARKET_STALL_BONES.base)
+  b.outlines(false) // stall shell (chassis, roof, tarp, name board): no outline (Terry 12-06); the food keeps its own
   // chassis 2.2 × 1.2 (+ slab 2.3 × 1.34), wheels on both long sides, legs at the handle end
   b.box([2.1, 0.48, 1.1], [0, 0.6, -0.05], spec.chassis)
   b.box([2.28, 0.06, 1.34], [0, top - 0.03, 0], P.steel)
@@ -173,7 +180,9 @@ function buildKitBody(b, spec, { tarp, skinned }) {
   for (const z of [-0.45, 0.35]) b.box([0.06, 0.35, 0.06], [-0.95, 0.175, z], P.steelDark)
   // menu board on the front face (lettering from the atlas)
   b.box([1.0, 0.3, 0.025], [-0.45, 0.6, 0.53], P.kraft, { t: 0.015 })
+  b.outlines(true)
   const steam = buildKitFood(b, spec.food, top)
+  b.outlines(false)
   // roof module
   bone(MARKET_STALL_BONES.awning)
   let roofTop = 2.05
@@ -287,7 +296,7 @@ export function createMarketSellingStall(o, { home = null } = {}) {
   let body, info
   const signs = createMarketSignQuadBuilder()
   if (spec.model === 'mascot') {
-    const parts = buildMascotStallParts({ skinned: true, withStool: false }) // the vendor stands where the S7 stool was
+    const parts = buildMascotStallParts({ skinned: true, withStool: false, shellOutline: false }) // the vendor stands where the S7 stool was
     parts.glass?.geometry.dispose(); parts.glass?.material.dispose()
     parts.sign.geometry.dispose(); parts.sign.material.map?.dispose(); parts.sign.material.dispose()
     body = parts.body
@@ -358,6 +367,7 @@ export function buildMarketUnattendedStall(o) {
   else info = buildKitBody(b, spec.kit, { tarp: true, skinned: false })
   // 「잠깐 자리 비움」 board (white, dark rim) hanging at the front of the covered half
   const [ax, ay, az] = info.away
+  b.outlines(false) // the board hangs on the shell
   b.box([0.98, 0.3, 0.025], [ax, ay, az], K.boardRim, { t: 0.015 })
   b.bar([ax - 0.4, ay + 0.15, az], [ax - 0.4, ay + 0.3, az - 0.02], 0.012, P.black, { outline: false })
   b.bar([ax + 0.4, ay + 0.15, az], [ax + 0.4, ay + 0.3, az - 0.02], 0.012, P.black, { outline: false })

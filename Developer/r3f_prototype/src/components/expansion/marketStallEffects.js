@@ -5,8 +5,8 @@
 //   shots     — 난타 음식 탄: 음식 종류마다 1(붕어빵·어묵꼬치·계란빵·호떡), 종류마다 주인 수 × SHOT_COUNT 칸
 //   debris    — 부서질 때 파편(노점마다 DEBRIS_PER_STALL칸, 인스턴스 색 = 그 노점 색), 1드로콜
 //   puffs     — 머리 김(주인마다) + 부서질 때 먼지(노점마다), 소스마다 STEAM_PER_SOURCE덩이, 1드로콜
-//   shutters  — 205초 셔터(강철 셔터: 앞면 + 양 끝 + 윗 레일, 골 무늬). 몸 + 외곽선 껍질 2드로콜(소품과 같은 툰 레시피)
-// 효과(원·탄·파편·김)에는 외곽선이 없다. 셔터만 소품이라 외곽선 껍질이 있다. 매 프레임 할당은 부르는 쪽(MarketBreakableStalls.jsx)이 하지 않는다.
+//   shutters  — 205초 셔터(강철 셔터: 앞면 + 양 끝 + 윗 레일, 골 무늬). 몸 1드로콜(노점 뼈대라 외곽선 없음, 2026-12-06)
+// 효과(원·탄·파편·김)에도 외곽선이 없다. 매 프레임 할당은 부르는 쪽(MarketBreakableStalls.jsx)이 하지 않는다.
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { getToonGradient } from '../../lib/toon.js'
@@ -160,13 +160,14 @@ export function buildShutterGeometries() {
   solids.forEach((g) => g.dispose()); hulls.forEach((g) => g.dispose())
   return { solid, hull }
 }
+// 2026-12-06 Terry: the shutter is part of the stall shell, so it has no outline (outline = null, one draw call).
 function createShutterMeshes(count) {
   const { solid, hull } = buildShutterGeometries()
+  hull.dispose()
   const body = new THREE.InstancedMesh(solid, getSchoolyardPropMaterial(), Math.max(1, count))
-  const outline = new THREE.InstancedMesh(hull, getSchoolyardOutlineMaterial(), Math.max(1, count))
-  body.name = 'market-stall-shutters-solid'; outline.name = 'market-stall-shutters-outline'; outline.renderOrder = 1
-  for (const m of [body, outline]) { m.frustumCulled = false; m.visible = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.count = 0 }
-  return { body, outline }
+  body.name = 'market-stall-shutters-solid'
+  body.frustumCulled = false; body.visible = false; body.instanceMatrix.setUsage(THREE.DynamicDrawUsage); body.count = 0
+  return { body, outline: null }
 }
 
 /**
@@ -191,7 +192,7 @@ export function createMarketStallEffects(stalls) {
   for (let s = 0; s < stalls.length; s += 1) for (let i = 0; i < STEAM_PER_SOURCE; i += 1) puffs.setColorAt((stalls.length + s) * STEAM_PER_SOURCE + i, _c.set('#B9B2A6'))
   if (puffs.instanceColor) puffs.instanceColor.needsUpdate = true
   const shutters = createShutterMeshes(stalls.length)
-  root.add(telegraph, debris, puffs, shutters.body, shutters.outline)
+  root.add(telegraph, debris, puffs, shutters.body)
   return { root, telegraph, shots, shotOf, debris, puffs, shutters, count: stalls.length }
 }
 

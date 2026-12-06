@@ -195,6 +195,7 @@ export function buildDressingChunks(slot, scene, items, chunks, { jointHullChunk
     solid.applyMatrix4(_m.compose(_p.fromArray(item.p), _q.setFromAxisAngle(_up, item.r), _s.fromArray(item.s)))
     const bucket = perChunk.get(item.chunk)
     bucket.solids.push(solid)
+    if (item.outline === false) continue // per-item opt-out (Stage 8 market stalls/booths: big shells have no outline)
     if (jointHullChunks.has(item.chunk)) continue // one hull for the whole merged chunk (below)
     const hull = createOutlineGeometry(solid, SCHOOLYARD_DRESSING_OUTLINE)
     hull.deleteAttribute('normal')

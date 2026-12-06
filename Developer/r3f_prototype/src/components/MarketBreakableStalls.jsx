@@ -508,12 +508,12 @@ function updateShutters(fx, st) {
     st.p.set(vis.origin.x + Math.sin(yaw) * f.cz, f.topY, vis.origin.z + Math.cos(yaw) * f.cz)
     st.sc.set(f.len, f.topY * k, f.depth)
     st.mat.compose(st.p, st.q, st.sc)
-    body.setMatrixAt(n, st.mat); outline.setMatrixAt(n, st.mat)
+    body.setMatrixAt(n, st.mat); outline?.setMatrixAt(n, st.mat)
     n += 1
   }
-  body.count = n; outline.count = n
-  body.visible = n > 0; outline.visible = n > 0
-  if (moving) { body.instanceMatrix.needsUpdate = true; outline.instanceMatrix.needsUpdate = true }
+  body.count = n; body.visible = n > 0
+  if (outline) { outline.count = n; outline.visible = n > 0 }
+  if (moving) { body.instanceMatrix.needsUpdate = true; if (outline) outline.instanceMatrix.needsUpdate = true }
 }
 
 // 개발 빌드 QA: 보드(시장 환경 전체 — 바닥·소품·노점·주인·팩 장식) + 노점 효과의 지금 보이는 드로콜·삼각형, 그리고 화면 전체 renderer.info.

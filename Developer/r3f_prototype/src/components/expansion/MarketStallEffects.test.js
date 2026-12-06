@@ -38,11 +38,12 @@ describe('Stage 8 노점 효과 메시', () => {
     expect(fx.shutters.body.instanceMatrix.count).toBe(4)
   })
 
-  it('효과에는 외곽선이 없다(셔터만 소품처럼 몸 + 껍질), 처음엔 전부 숨어 있다', () => {
+  it('효과에도 셔터(노점 뼈대)에도 외곽선이 없다(2026-12-06), 처음엔 전부 숨어 있다', () => {
     const meshes = []; fx.root.traverse((o) => { if (o.isMesh) meshes.push(o) })
-    expect(meshes).toHaveLength(9)
+    expect(meshes).toHaveLength(8)
     const outlines = meshes.filter((m) => /outline/.test(m.name) || m.material?.name === 'schoolyard-prop-outline')
-    expect(outlines.map((m) => m.name)).toEqual(['market-stall-shutters-outline'])
+    expect(outlines.map((m) => m.name)).toEqual([])
+    expect(fx.shutters.outline).toBeNull()
     for (const m of meshes) expect(m.visible, m.name).toBe(false)
     expect(marketStallEffectsStats(fx)).toEqual({ drawCalls: 0, triangles: 0 })
   })
@@ -58,7 +59,7 @@ describe('Stage 8 노점 효과 메시', () => {
     const effects = marketStallEffectsWorstCase(fx)
     const total = { draws: draws + dressing.draws + effects.drawCalls, tris: tris + dressing.tris + effects.triangles }
     console.info('[stage8 phase B worst case]', { board: { draws, tris }, dressing, effects, total })
-    expect(effects.drawCalls).toBe(9)
+    expect(effects.drawCalls).toBe(8) // shutter outline removed 2026-12-06 (stall shell)
     expect(total.draws).toBeLessThanOrEqual(70)
     expect(total.tris).toBeLessThanOrEqual(95000)
   })

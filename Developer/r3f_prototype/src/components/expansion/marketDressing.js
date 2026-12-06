@@ -31,6 +31,10 @@ export const MARKET_DRESSING_NODES = Object.freeze({
 
 // Merge regions; the order is the Studio child order under the dressing slot (append only). Counter food
 // rides in the side chunk of its stall, so no chunk spans the whole board and culling stays effective.
+// Stall / booth-sized pack pieces (2 u wide, 2–3 u tall once scaled): big shells, no outline (Terry 12-06). Goods, crates,
+// barrels, carts and lanterns keep theirs.
+export const MARKET_DRESSING_NO_OUTLINE = new Set(['stall_red', 'stall_green', 'booth_snack', 'booth_drinks'])
+
 export const MARKET_DRESSING_CHUNKS = Object.freeze(['top', 'westNorth', 'westSouth', 'eastNorth', 'eastSouth', 'bottom'])
 
 // Placement rules shared with the test (world units; −Z = north gate / top of screen).
@@ -75,7 +79,7 @@ const TABLE_TOP = MARKET_DRESSING_NODES.goods_table[1] * TABLE_S[1]
 // racks = [{ id, x, z }] of the display-rack obstacles (from layout.obstacles); none → no rack goods.
 export function getMarketDressingLayout({ halfX, halfZ, rowCenter = 3.5, edgeInset = MARKET_EDGE_INSET, racks = [] }) {
   const X = halfX, Z = halfZ, items = []
-  const put = (zone, chunk, node, x, z, { s = 1, r = 0, y = 0, stallId } = {}) => items.push({ chunk, node, p: [x, y, z], s: Array.isArray(s) ? s : [s, s, s], r, zone, ...(stallId ? { stallId } : {}) })
+  const put = (zone, chunk, node, x, z, { s = 1, r = 0, y = 0, stallId } = {}) => items.push({ chunk, node, p: [x, y, z], s: Array.isArray(s) ? s : [s, s, s], r, zone, ...(stallId ? { stallId } : {}), ...(MARKET_DRESSING_NO_OUTLINE.has(node) ? { outline: false } : {}) })
 
   // ── Edge strips: one 1 × 1 u goods stand per spot, dressed for the shop front behind it. West stands face
   // the aisle (+X), east ones −X. ──
