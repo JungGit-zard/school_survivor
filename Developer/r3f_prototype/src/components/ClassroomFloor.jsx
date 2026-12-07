@@ -10,6 +10,7 @@ import { getStageBounds, isSolidPropStage } from '../lib/stageConfig.js'
 import { buildStageFloorLightMap, stageFloorLightMapProps } from '../lib/stageFloorLightBake.js'
 import { STAGE_FLOOR_OCCLUSION } from '../lib/stageFloorLightBake.js'
 import Stage2CorridorDecor from './Stage2CorridorDecor.jsx'
+import { WALL_PUDDLE_WALL_RENDER_ORDER, wallStencilWriteProps } from '../lib/wallPuddleStencil.js'
 import { getStageObjectFootprint, getStageObjectSightObstacles } from './StageObjects/stageObjectColliders.js'
 import { getStageObjectPlacements } from './StageObjects/stageObjectPlacements.js'
 import { useStagePropPlacementsVersion } from '../lib/stagePropPlacements.js'
@@ -535,8 +536,10 @@ function Stage3Arena({ stageId = 'stage3' }) {
     }),
     [],
   )
-  const wallMat = useMemo(() => new THREE.MeshLambertMaterial({ color: A.wallColor }), [])
-  const stripeMat = useMemo(() => new THREE.MeshLambertMaterial({ color: A.wallStripeColor }), [])
+  // 벽·스트라이프는 원래 재질·깊이 그대로, 보이는 픽셀에 스텐실 비트만 남긴다 — 화학 웅덩이 겹쳐 그리기
+  // 사본(Flask.jsx)이 그 픽셀에만 덧칠해 웅덩이가 회색 띠 위로 보인다(Terry 2026-12-07, lib/wallPuddleStencil.js).
+  const wallMat = useMemo(() => new THREE.MeshLambertMaterial({ color: A.wallColor, ...wallStencilWriteProps() }), [])
+  const stripeMat = useMemo(() => new THREE.MeshLambertMaterial({ color: A.wallStripeColor, ...wallStencilWriteProps() }), [])
 
   const lineW = 0.28 // 코트 라인 폭
   const L = STAGE3_COURT_DECAL_Y.line
@@ -582,12 +585,14 @@ function Stage3Arena({ stageId = 'stage3' }) {
       {/* 사방 경계 벽 + 하단 스포츠 스트라이프 */}
       {walls.map(({ pos, size }, i) => (
         <group key={i}>
-          <mesh position={pos} material={wallMat} castShadow receiveShadow>
+          <mesh name="stage3-boundary-wall" position={pos} material={wallMat} renderOrder={WALL_PUDDLE_WALL_RENDER_ORDER} castShadow receiveShadow>
             <boxGeometry args={size} />
           </mesh>
           <mesh
+            name="stage3-boundary-wall-stripe"
             position={[pos[0], A.wallStripeHeight / 2, pos[2]]}
             material={stripeMat}
+            renderOrder={WALL_PUDDLE_WALL_RENDER_ORDER}
           >
             <boxGeometry args={[size[0] + 0.02, A.wallStripeHeight, size[2] + 0.02]} />
           </mesh>

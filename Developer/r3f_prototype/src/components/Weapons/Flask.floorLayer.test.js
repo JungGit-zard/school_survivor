@@ -11,7 +11,10 @@
 // low enough not to visibly cover feet.
 import { describe, expect, it, vi } from 'vitest'
 import * as THREE from 'three'
-import { FLASK_ZONE_CORE_Y, FLASK_ZONE_POLYGON_OFFSET, FLASK_ZONE_POOL_Y } from './Flask.jsx'
+import { FLASK_WALL_OVERLAY_PROPS, FLASK_ZONE_CORE_Y, FLASK_ZONE_POLYGON_OFFSET, FLASK_ZONE_POOL_Y } from './Flask.jsx'
+import { WALL_PUDDLE_OVERLAY_RENDER_ORDER, WALL_PUDDLE_STAGES, WALL_PUDDLE_STENCIL_BIT, WALL_PUDDLE_WALL_RENDER_ORDER, wallStencilWriteProps } from '../../lib/wallPuddleStencil.js'
+import { outlineMat, toonMat } from '../../lib/toon.js'
+import { PLAYER_STENCIL_REF } from '../PlayerMesh.jsx'
 import { STAGE3_COURT_DECAL_Y } from '../ClassroomFloor.jsx'
 import { createExpansionEnvironment, disposeExpansionEnvironment } from '../expansion/expansionEnvironment.js'
 import { EXPANSION_STAGE_VISUALS } from '../../lib/expansionVisuals.js'
@@ -82,4 +85,60 @@ describe('science flask puddle is always drawn on top of the stage floor', () =>
       }
     })
   }
+})
+
+// 2026-12-07 Terry: "회색 띠도 녹색 원 아래로 깔아" — on Stage 3 the puddle must show on top of the grey
+// boundary wall band, while the wall keeps its original look and still hides whatever stands behind it.
+// The walls keep their materials and depth writes and only mark their visible pixels with one stencil bit;
+// a depth-test-free copy of the puddle paints only on those pixels.
+describe('science flask puddle shows over the Stage 3 boundary wall band (stencil overlay)', () => {
+  it('the walls write only their own stencil bit, where they pass the depth test, and keep writing depth', () => {
+    const p = wallStencilWriteProps()
+    expect(p.stencilWrite).toBe(true)
+    expect(p.stencilRef).toBe(WALL_PUDDLE_STENCIL_BIT)
+    expect(p.stencilWriteMask).toBe(WALL_PUDDLE_STENCIL_BIT)
+    expect(p.stencilFunc).toBe(THREE.AlwaysStencilFunc)
+    expect(p.stencilZPass).toBe(THREE.ReplaceStencilOp)
+    expect(p.stencilZFail).toBe(THREE.KeepStencilOp)
+    expect(p).not.toHaveProperty('depthWrite')
+    expect(p).not.toHaveProperty('depthTest')
+    const wall = new THREE.MeshLambertMaterial(p)
+    expect(wall.depthWrite).toBe(true)
+    expect(wall.depthTest).toBe(true)
+    wall.dispose()
+  })
+
+  it('the wall bit never overlaps the toon outline or Rosari stencil values', () => {
+    const body = toonMat(0xffffff, 0)
+    const hull = outlineMat(0.9)
+    expect(body.stencilRef & WALL_PUDDLE_STENCIL_BIT).toBe(0)
+    expect(hull.stencilRef & WALL_PUDDLE_STENCIL_BIT).toBe(0)
+    // Rosari writes 3 (bits 1+2): the first try with bit 2 painted the puddle over her body.
+    expect(PLAYER_STENCIL_REF & WALL_PUDDLE_STENCIL_BIT).toBe(0)
+    body.dispose(); hull.dispose()
+  })
+
+  it('the overlay copy ignores depth, writes nothing, and draws only on visible wall pixels', () => {
+    const p = FLASK_WALL_OVERLAY_PROPS
+    expect(p.transparent).toBe(true)
+    expect(p.depthTest).toBe(false)
+    expect(p.depthWrite).toBe(false)
+    expect(p.stencilWrite).toBe(true)
+    expect(p.stencilFunc).toBe(THREE.EqualStencilFunc)
+    expect(p.stencilRef).toBe(WALL_PUDDLE_STENCIL_BIT)
+    expect(p.stencilFuncMask).toBe(WALL_PUDDLE_STENCIL_BIT)
+    expect(p.stencilWriteMask).toBe(0)
+    expect([p.stencilFail, p.stencilZFail, p.stencilZPass]).toEqual([THREE.KeepStencilOp, THREE.KeepStencilOp, THREE.KeepStencilOp])
+  })
+
+  it('walls draw late in the opaque pass and the overlay early in the transparent pass (characters stay on top)', () => {
+    expect(WALL_PUDDLE_WALL_RENDER_ORDER).toBeGreaterThan(0)
+    expect(WALL_PUDDLE_OVERLAY_RENDER_ORDER.pool).toBeLessThan(0)
+    expect(WALL_PUDDLE_OVERLAY_RENDER_ORDER.core).toBeLessThan(0)
+    expect(WALL_PUDDLE_OVERLAY_RENDER_ORDER.pool).toBeLessThan(WALL_PUDDLE_OVERLAY_RENDER_ORDER.core)
+  })
+
+  it('only Stage 3 (the stage whose walls write the bit) gets the overlay', () => {
+    expect([...WALL_PUDDLE_STAGES]).toEqual(['stage3'])
+  })
 })

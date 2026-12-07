@@ -7,6 +7,7 @@ import { useGameStore } from '../../store/useGameStore.js'
 import { outlineMat, toonMat, inflateScale } from '../../lib/toon.js'
 import { findBestSplashTarget, applyRadialDamage } from '../../lib/weaponTargeting.js'
 import StudioTunedGroup from '../StudioTunedGroup.jsx'
+import { WALL_PUDDLE_OVERLAY_RENDER_ORDER, WALL_PUDDLE_STAGES, wallPuddleOverlayProps } from '../../lib/wallPuddleStencil.js'
 
 let _flaskId = 0
 const FLASK_FLIGHT_DURATION = 1.55
@@ -121,12 +122,19 @@ export const FLASK_ZONE_POOL_Y = 0.032
 export const FLASK_ZONE_CORE_Y = 0.034
 export const FLASK_ZONE_POLYGON_OFFSET = Object.freeze({ polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 })
 
-function ChemicalZone({ id, x, z, radius, durationMs, tickDamage, critChance, critMultiplier, onDone }) {
+// 벽 위 겹쳐 그리기 사본(Stage 3, Terry 2026-12-07 "회색 띠도 녹색 원 아래로 깔아"): 웅덩이 원판과 같은 모양을
+// 깊이 판정 없이, 실제로 보이는 경계 벽 픽셀(스텐실 비트, lib/wallPuddleStencil.js)에만 덧칠한다.
+// 바닥 위 웅덩이는 원래 원판이 그대로 그리고, 벽에 가려진 부분만 이 사본이 벽 위로 보이게 한다.
+export const FLASK_WALL_OVERLAY_PROPS = Object.freeze(wallPuddleOverlayProps())
+
+function ChemicalZone({ id, x, z, radius, durationMs, tickDamage, critChance, critMultiplier, wallOverlay = false, onDone }) {
   const ageRef = useRef(0)
   const tickTimerRef = useRef(0)
   const doneRef = useRef(false)
   const poolRef = useRef(null)
   const coreRef = useRef(null)
+  const poolOverlayRef = useRef(null)
+  const coreOverlayRef = useRef(null)
 
   usePlayingFrame((_, delta) => {
     if (doneRef.current) return
@@ -159,6 +167,8 @@ function ChemicalZone({ id, x, z, radius, durationMs, tickDamage, critChance, cr
       coreRef.current.scale.setScalar(radius * 0.62 * (2 - wobble))
       coreRef.current.material.opacity = 0.5 * fade
     }
+    if (poolOverlayRef.current) poolOverlayRef.current.material.opacity = 0.46 * fade
+    if (coreOverlayRef.current) coreOverlayRef.current.material.opacity = 0.5 * fade
   })
 
   return (
@@ -167,11 +177,23 @@ function ChemicalZone({ id, x, z, radius, durationMs, tickDamage, critChance, cr
       <mesh ref={poolRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, FLASK_ZONE_POOL_Y, 0]} renderOrder={1}>
         <circleGeometry args={[1, 40]} />
         <meshBasicMaterial color={0x46c81e} transparent opacity={0.46} depthWrite={false} side={THREE.DoubleSide} {...FLASK_ZONE_POLYGON_OFFSET} />
+        {wallOverlay && (
+          <mesh ref={poolOverlayRef} name="flask-zone-pool-wall-overlay" renderOrder={WALL_PUDDLE_OVERLAY_RENDER_ORDER.pool}>
+            <circleGeometry args={[1, 40]} />
+            <meshBasicMaterial color={0x46c81e} opacity={0.46} side={THREE.DoubleSide} {...FLASK_WALL_OVERLAY_PROPS} />
+          </mesh>
+        )}
       </mesh>
       {/* 중심 발광 코어 — 더 밝은 라임 */}
       <mesh ref={coreRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, FLASK_ZONE_CORE_Y, 0]} renderOrder={2}>
         <circleGeometry args={[1, 32]} />
         <meshBasicMaterial color={0x86ff4f} transparent opacity={0.5} depthWrite={false} side={THREE.DoubleSide} {...FLASK_ZONE_POLYGON_OFFSET} />
+        {wallOverlay && (
+          <mesh ref={coreOverlayRef} name="flask-zone-core-wall-overlay" renderOrder={WALL_PUDDLE_OVERLAY_RENDER_ORDER.core}>
+            <circleGeometry args={[1, 32]} />
+            <meshBasicMaterial color={0x86ff4f} opacity={0.5} side={THREE.DoubleSide} {...FLASK_WALL_OVERLAY_PROPS} />
+          </mesh>
+        )}
       </mesh>
     </group>
   )
@@ -207,6 +229,7 @@ export function ScienceFlaskSplash() {
   const lastFireRef = useRef(0)
   const phase = useGameStore((s) => s.phase)
   const weapons = useGameStore((s) => s.weapons)
+  const wallOverlay = useGameStore((s) => WALL_PUDDLE_STAGES.includes(s.currentStageId))
 
   // A replacement card can drop the weapon while a shot is in the air. Rendering null unmounts it
   // without its onExplode/onExpire, so the entry stayed in the list and re-acquiring the weapon
@@ -292,7 +315,7 @@ export function ScienceFlaskSplash() {
         <FlaskExplosion key={explosion.id} {...explosion} onDone={removeExplosion} />
       ))}
       {zones.map((zone) => (
-        <ChemicalZone key={zone.id} {...zone} onDone={removeZone} />
+        <ChemicalZone key={zone.id} {...zone} wallOverlay={wallOverlay} onDone={removeZone} />
       ))}
     </>
   )
