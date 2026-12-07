@@ -36,19 +36,25 @@ describe('expansion persistence contract', () => {
       setBestIfHigher(stage.bestRecordKey, 700)
       setBestIfHigher(stage.bestRecordKey, 200)
     }
-    let saved
+    // 저장 계약(3984b1b4): 진행도는 users/{uid}/progress 트랜잭션, profile 등 상위 필드는 users/{uid} update.
+    const progressPath = `users/${user.uid}/progress`
     _setFirebaseProgressClientForTests({
       load: async () => structuredClone(remote),
-      transaction: async (_path, mutate) => {
-        const next = mutate(structuredClone(remote))
-        if (next === undefined) return { committed: false, snapshot: { val: () => structuredClone(remote) } }
-        remote = structuredClone(next)
-        saved = structuredClone(next)
-        return { committed: true, snapshot: { val: () => structuredClone(remote) } }
+      transaction: async (path, mutate) => {
+        expect(path).toBe(progressPath)
+        const next = mutate(structuredClone(remote.progress))
+        if (next === undefined) return { committed: false, snapshot: { val: () => structuredClone(remote.progress) } }
+        remote = { ...remote, progress: structuredClone(next) }
+        return { committed: true, snapshot: { val: () => structuredClone(remote.progress) } }
+      },
+      update: async (path, values) => {
+        expect(path).toBe(`users/${user.uid}`)
+        remote = { ...remote, ...structuredClone(values) }
       },
     })
     for (const [key, value] of Object.entries({ VITE_FIREBASE_API_KEY: 'fixture', VITE_FIREBASE_AUTH_DOMAIN: 'fixture.invalid', VITE_FIREBASE_DATABASE_URL: 'https://fixture.invalid', VITE_FIREBASE_PROJECT_ID: 'fixture', VITE_FIREBASE_APP_ID: 'fixture' })) vi.stubEnv(key, value)
     expect(await requestCloudProgressSave(user)).toBe(true)
+    const saved = structuredClone(remote)
     expect(saved.schemaVersion).toBe(1)
     applyCloudProgressSnapshot(saved, user)
     for (const stage of contract.stages) {

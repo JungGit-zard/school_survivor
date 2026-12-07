@@ -70,8 +70,8 @@ describe('UserRanking', () => {
     )
 
     expect(html).toContain('통합 랭킹')
-    expect(html).toContain('일일랭킹')
-    expect(html).toContain('주간랭킹')
+    expect(html).toContain('일일 랭킹')
+    expect(html).toContain('주간 랭킹')
     expect(html).toContain('무제한 누적')
     expect(html).toContain('1위')
     expect(html).toContain('50위')
@@ -113,9 +113,9 @@ describe('UserRanking', () => {
 
     const html = renderToStaticMarkup(<UserRanking onBack={() => {}} entries={[]} />)
 
-    expect(html).toContain('내 누적플레이')
+    expect(html).toContain('내 누적 플레이')
     expect(html).toContain('411')
-    expect(html).not.toContain('내 시즌최고점')
+    expect(html).not.toContain('내 시즌 최고점')
   })
 
   // QA 2026-10-27: a guest saw "내 누적플레이 0판" after 2-3 runs because guests have no account records.
@@ -126,7 +126,7 @@ describe('UserRanking', () => {
     const root = createRoot(container)
     try {
       act(() => root.render(<UserRanking onBack={() => {}} entries={[]} />))
-      expect(container.querySelector('header').textContent).toMatch(/내 누적플레이\s*3\s*판/)
+      expect(container.querySelector('header').textContent).toMatch(/내 누적 플레이\s*3\s*판/)
     } finally {
       act(() => root.unmount())
       useGameStore.setState({ sessionRunCount: 0 })
@@ -208,7 +208,7 @@ describe('UserRanking', () => {
     expect(container.querySelector('ol li').textContent).toContain('0점')
     act(() => {
       Array.from(container.querySelectorAll('button'))
-        .find((button) => button.textContent.includes('주간랭킹'))
+        .find((button) => button.textContent.includes('주간 랭킹'))
         .dispatchEvent(new MouseEvent('click', { bubbles: true }))
     })
 
@@ -316,7 +316,7 @@ describe('UserRanking 랭킹 제출 안내', () => {
       expect(text).not.toContain('이번 판')
       expect(text).not.toContain('랭킹에 반영')
     }
-    expect(textOf({ status: 'recorded', stageId: 'stage1', score: 415 }).text).toContain('이번 판 최고기록이 랭킹에 반영됐습니다.')
+    expect(textOf({ status: 'recorded', stageId: 'stage1', score: 415 }).text).toContain('이번 판 최고 기록이 랭킹에 반영됐습니다.')
   })
 
   it('제출이 왕복 중이면 보드가 비어 있어도 "올리는 중"이라고 말한다', () => {
@@ -327,7 +327,7 @@ describe('UserRanking 랭킹 제출 안내', () => {
 
   it('새 최고점이 기록되면 반영됐다고 알린다', () => {
     expect(textOf({ status: 'recorded', stageId: 'stage1', score: 415 }).text)
-      .toContain('이번 판 최고기록이 랭킹에 반영됐습니다')
+      .toContain('이번 판 최고 기록이 랭킹에 반영됐습니다')
   })
 
   it('기존 최고점이 더 높은 정상 스킵은 실패처럼 보이지 않는다', () => {

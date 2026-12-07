@@ -20,6 +20,7 @@ const NEGATIVE_POLICY_TEST_ALLOWLIST = new Set([
   'store/progressCheckpoint.test.js',
   'store/runStartBoundary.test.js',
   'store/signedInPerformanceGuard.test.js',
+  'store/stage3RacerBonus.test.js',
   'store/stageResultOnce.test.js',
   'store/stageUnlockPersistence.test.js',
 ])

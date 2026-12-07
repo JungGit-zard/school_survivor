@@ -52,9 +52,17 @@ vi.mock('@react-three/rapier', () => ({
   Physics: ({ children }) => <>{children}</>,
 }))
 
-vi.mock('@react-three/drei', () => ({
-  KeyboardControls: ({ children }) => <>{children}</>,
-}))
+// useGLTF: src/lib/kaykitFurniture.js (reached through StageObjects/KaykitProps.jsx) calls
+// useGLTF.preload() at module load, so the App import graph needs it even with Game mocked.
+vi.mock('@react-three/drei', () => {
+  const useGLTF = () => ({ scene: null, nodes: {}, materials: {} })
+  useGLTF.preload = () => {}
+  useGLTF.clear = () => {}
+  return {
+    KeyboardControls: ({ children }) => <>{children}</>,
+    useGLTF,
+  }
+})
 
 vi.mock('./components/Game.jsx', () => ({
   default: () => <div data-testid="mock-game" />,
