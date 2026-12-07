@@ -34,6 +34,38 @@ const PLAYER_V9_PARTS = Object.freeze({
   bag: 'grp_pack',
 })
 
+// 표준 walk, copied from the 정밀 (PlayerRosariModel) walk on screen (Terry 2026-12-08 "걸음걸이 잘 베껴와").
+// Both models run the same walk code, and neither moves its torso, shoulders or hips. Measured at the
+// gameplay camera walking sideways, the difference is in the feet. 정밀's leading foot rises clearly
+// higher at each heel strike, about 3.5% of body height against 2.3% on 표준. Her stride is also about 8% wider.
+// So 표준 keeps the same clock (stepRate), the same head bob and the same arm swing. It gets a slightly
+// wider leg swing, and the leading foot lifts as it swings forward. Only the legs change, and the
+// whole-body root never moves, so held items, outfits, the backpack and the lantern cannot drift.
+// The lift peaks at full stride (sin² of the step), the same moment 정밀's leading foot peaks.
+// leadFootLift is in raw GLB units, so it scales with the model (gameplay 0.9 / preview 1.0).
+export const PLAYER_V9_WALK = Object.freeze({
+  stepRate: 8.0, // rad/s on the shared walk clock: one leg cycle = 2 steps every 0.785 s (unchanged)
+  armSwing: 0.45, // same as 정밀; drives getPlayerArmPose (unchanged)
+  legSwing: 0.49, // was 0.45 (= arm swing); 표준's shoes sit further forward, so this matches 정밀's on-screen stride
+  leadFootLift: 0.038, // raw units; extra rise of the forward-swinging leg at full stride
+  headBob: 0.022, // raw units; unchanged |sin| head bob, the same as 정밀
+})
+
+// Pure walk pose for one frame. t = seconds on the walk clock, b = idle(0)..walk(1) blend.
+// The legs are positive-x pivots: legL is forward while sin(stepRate·t) < 0, legR while it is > 0.
+export function getPlayerV9WalkPose(t, b) {
+  const s = Math.sin(t * PLAYER_V9_WALK.stepRate)
+  const lead = PLAYER_V9_WALK.leadFootLift * b
+  return {
+    armSwing: s * PLAYER_V9_WALK.armSwing * b,
+    legL: s * PLAYER_V9_WALK.legSwing * b,
+    legR: -s * PLAYER_V9_WALK.legSwing * b,
+    liftL: s < 0 ? lead * s * s : 0,
+    liftR: s > 0 ? lead * s * s : 0,
+    walkBob: Math.abs(s) * PLAYER_V9_WALK.headBob * b,
+  }
+}
+
 const PLAYER_V9_LANTERN_OFFSET = new THREE.Matrix4().makeTranslation(0, -0.76, 0.2)
 const PLAYER_V9_LANTERN_BODY_SIZE = [0.34, 0.2, 0.24]
 const PLAYER_V9_LANTERN_HEAD_SIZE = [0.18, 0.24, 0.28]
@@ -289,13 +321,15 @@ export default function PlayerV9Model({ groupRef, movingRef, animateRef = null, 
     blend.current += ((isMoving ? 1 : 0) - blend.current) * Math.min(1, delta * 10)
     const b = blend.current
     const t = performance.now() * 0.001
-    const sw = Math.sin(t * 8.0) * 0.45 * b
+    const walk = getPlayerV9WalkPose(t, b)
+    const sw = walk.armSwing
     const breathe = Math.sin(t * 1.8) * 0.028 * (1 - b)
-    const walkBob = Math.abs(Math.sin(t * 8.0)) * 0.022 * b
-    const bob = breathe + walkBob
+    const bob = breathe + walk.walkBob
 
-    p.legL.rotation.x = composeStudioPartRotation(p.legL, 'x', 0, sw)
-    p.legR.rotation.x = composeStudioPartRotation(p.legR, 'x', 0, -sw)
+    p.legL.rotation.x = composeStudioPartRotation(p.legL, 'x', 0, walk.legL)
+    p.legR.rotation.x = composeStudioPartRotation(p.legR, 'x', 0, walk.legR)
+    p.legL.position.y = composeStudioPartPosition(p.legL, 'y', 0, walk.liftL)
+    p.legR.position.y = composeStudioPartPosition(p.legR, 'y', 0, walk.liftR)
 
     const armAction = previewArmAction
       ? { type: previewArmAction, progress: 0.5 }
