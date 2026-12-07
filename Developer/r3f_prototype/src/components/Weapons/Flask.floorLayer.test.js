@@ -12,7 +12,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import * as THREE from 'three'
 import { FLASK_ZONE_CORE_Y, FLASK_ZONE_POLYGON_OFFSET, FLASK_ZONE_POOL_Y } from './Flask.jsx'
-import { STAGE3_COURT_DECAL_Y, STAGE3_WALL_RENDER_ORDER } from '../ClassroomFloor.jsx'
+import { STAGE3_COURT_DECAL_Y } from '../ClassroomFloor.jsx'
 import { createExpansionEnvironment, disposeExpansionEnvironment } from '../expansion/expansionEnvironment.js'
 import { EXPANSION_STAGE_VISUALS } from '../../lib/expansionVisuals.js'
 import { getStageBounds } from '../../lib/stageConfig.js'
@@ -50,13 +50,6 @@ describe('science flask puddle is always drawn on top of the stage floor', () =>
   it('sits above the Stage 3 court paint and lines, with the core above the pool', () => {
     expect(FLASK_ZONE_POOL_Y).toBeGreaterThanOrEqual(Math.max(STAGE3_COURT_DECAL_Y.paint, STAGE3_COURT_DECAL_Y.line) + MARGIN)
     expect(FLASK_ZONE_CORE_Y).toBeGreaterThan(FLASK_ZONE_POOL_Y)
-  })
-
-  // 2026-12-07 Terry: "회색 띠도 녹색 원 아래로 깔아" — the Stage 3 boundary walls skip depth writes and draw
-  // first (wall, then its stripe) so the puddle lands on top of the grey wall band.
-  it('Stage 3 boundary walls draw before everything else, wall before stripe', () => {
-    expect(STAGE3_WALL_RENDER_ORDER.wall).toBeLessThan(STAGE3_WALL_RENDER_ORDER.stripe)
-    expect(STAGE3_WALL_RENDER_ORDER.stripe).toBeLessThan(0)
   })
 
   it('stays low enough to read as a puddle on the floor (feet are not visibly covered)', () => {

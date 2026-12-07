@@ -511,7 +511,6 @@ export default function ClassroomFloor({ stageId = 'stage1' }) {
 // Stage 3 코트 바닥 무늬 높이(바닥 y=0 위). 화학 웅덩이(Flask.jsx FLASK_ZONE_POOL_Y)는 이보다 높아야
 // 라인·페인트 밑으로 사라지지 않는다 — Flask.floorLayer.test.js가 이 값을 읽어 고정한다.
 export const STAGE3_COURT_DECAL_Y = Object.freeze({ paint: 0.015, line: 0.02 })
-export const STAGE3_WALL_RENDER_ORDER = Object.freeze({ wall: -2, stripe: -1 })
 
 // 개방형 아레나(체육관 코트) — 코트 라인 + 사방 경계 벽.
 // 맵 경계(getStageBounds)에 라인/벽을 정렬해 "사방 포위"가 성립하는 개방 정사각 공간.
@@ -536,11 +535,8 @@ function Stage3Arena({ stageId = 'stage3' }) {
     }),
     [],
   )
-  // 2026-12-07 Terry: "회색 띠도 녹색 원 아래로 깔아" — 경계 벽(위에서 보면 회색 띠)이 화학 웅덩이를
-  // 가리지 않게 벽·스트라이프는 깊이를 기록하지 않는다. 벽을 먼저(-2), 스트라이프를 그 다음(-1) 그려
-  // 벽끼리의 앞뒤는 그리는 순서로 맞추고, 투명 웅덩이는 바닥 깊이만 보고 벽 위에 덮인다.
-  const wallMat = useMemo(() => new THREE.MeshLambertMaterial({ color: A.wallColor, depthWrite: false }), [])
-  const stripeMat = useMemo(() => new THREE.MeshLambertMaterial({ color: A.wallStripeColor, depthWrite: false }), [])
+  const wallMat = useMemo(() => new THREE.MeshLambertMaterial({ color: A.wallColor }), [])
+  const stripeMat = useMemo(() => new THREE.MeshLambertMaterial({ color: A.wallStripeColor }), [])
 
   const lineW = 0.28 // 코트 라인 폭
   const L = STAGE3_COURT_DECAL_Y.line
@@ -586,13 +582,12 @@ function Stage3Arena({ stageId = 'stage3' }) {
       {/* 사방 경계 벽 + 하단 스포츠 스트라이프 */}
       {walls.map(({ pos, size }, i) => (
         <group key={i}>
-          <mesh position={pos} material={wallMat} renderOrder={STAGE3_WALL_RENDER_ORDER.wall} castShadow receiveShadow>
+          <mesh position={pos} material={wallMat} castShadow receiveShadow>
             <boxGeometry args={size} />
           </mesh>
           <mesh
             position={[pos[0], A.wallStripeHeight / 2, pos[2]]}
             material={stripeMat}
-            renderOrder={STAGE3_WALL_RENDER_ORDER.stripe}
           >
             <boxGeometry args={[size[0] + 0.02, A.wallStripeHeight, size[2] + 0.02]} />
           </mesh>
