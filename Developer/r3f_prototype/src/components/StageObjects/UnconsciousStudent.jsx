@@ -63,17 +63,28 @@ function HairBlock({ position, rotation = [0, 0, 0], scale, material, outline })
   return <StudentBox position={position} rotation={rotation} scale={scale} material={material} outline={outline} />
 }
 
-export function UnconsciousStudentVisual({ variant = 'faceUp', uniformColor = 0x3f5fa8 }) {
+// 같은 학교 교복 색(스테이지에 쓰러져 있는 학생). Stage 6 스토리 컷의 노란 머리 남학생도 이 값을 그대로 입는다.
+export const SCHOOL_STUDENT_COLORS = Object.freeze({
+  skin: 0xf2cba3,
+  hair: 0x55402c,
+  uniform: 0x3f5fa8,
+  pants: 0x9aa1ad,
+  shoe: 0x2a2a30,
+  tie: 0xc23535,
+  badge: 0xf2c14e,
+})
+
+export function UnconsciousStudentVisual({ variant = 'faceUp', uniformColor = SCHOOL_STUDENT_COLORS.uniform }) {
   const variantConfig = UNCONSCIOUS_STUDENT_VARIANTS[variant] ?? UNCONSCIOUS_STUDENT_VARIANTS.faceUp
   // 색·발광은 어두운 마루 바닥 대비 가독성 기준으로 책정 — 45° 탑다운에서 누운 자세는
   // 화면 점유가 작아, 어두운 남색/회색이면 잔해처럼 보인다 (2026-06-13 인게임 검증).
-  const skinMat = getStagePropDepthWritingToonMaterial(0xf2cba3, 0.12)
-  const hairMat = getStagePropDepthWritingToonMaterial(0x55402c, 0.06)
+  const skinMat = getStagePropDepthWritingToonMaterial(SCHOOL_STUDENT_COLORS.skin, 0.12)
+  const hairMat = getStagePropDepthWritingToonMaterial(SCHOOL_STUDENT_COLORS.hair, 0.06)
   const uniformMat = getStagePropDepthWritingToonMaterial(uniformColor, 0.12)
-  const pantsMat = getStagePropDepthWritingToonMaterial(0x9aa1ad, 0.06)
-  const shoeMat = getStagePropDepthWritingToonMaterial(0x2a2a30, 0.02)
-  const tieMat = getStagePropDepthWritingToonMaterial(0xc23535, 0.08)
-  const badgeMat = getStagePropDepthWritingToonMaterial(0xf2c14e, 0.12)
+  const pantsMat = getStagePropDepthWritingToonMaterial(SCHOOL_STUDENT_COLORS.pants, 0.06)
+  const shoeMat = getStagePropDepthWritingToonMaterial(SCHOOL_STUDENT_COLORS.shoe, 0.02)
+  const tieMat = getStagePropDepthWritingToonMaterial(SCHOOL_STUDENT_COLORS.tie, 0.08)
+  const badgeMat = getStagePropDepthWritingToonMaterial(SCHOOL_STUDENT_COLORS.badge, 0.12)
   const outline = getStagePropOutlineMaterial(0.96, 0x130d0d)
 
   return (
@@ -108,7 +119,7 @@ export function UnconsciousStudentVisual({ variant = 'faceUp', uniformColor = 0x
   )
 }
 
-export default function UnconsciousStudent({ variant = 'faceUp', uniformColor = 0x3f5fa8, ...props }) {
+export default function UnconsciousStudent({ variant = 'faceUp', uniformColor = SCHOOL_STUDENT_COLORS.uniform, ...props }) {
   return (
     <group {...props}>
       <StudioTunedGroup itemId="stage-object-unconscious-student">

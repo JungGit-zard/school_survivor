@@ -9,12 +9,16 @@ import { NIKUO_WHITEOUT_MS } from './NikuoCut.jsx'
 import { useGameStore } from '../store/useGameStore.js'
 import { useAuthStore } from '../store/useAuthStore.js'
 import { _resetFirebaseProgressForTests, _seedHydratedFirebaseProgressForTests } from '../lib/firebaseProgress.js'
+import { _resetStage6StoryForTests, markStage6StorySeen } from '../lib/stage6StoryScene.js'
 import { getLocale, setLocale } from '../lib/i18n.js'
 import { PART1_FINAL_STAGE_ID } from '../lib/stageConfig.js'
 import { setStage6RacerLegDevOverride } from '../lib/slteraRacerBonus.js'
 
 let root, container, originalState, originalLocale
 beforeEach(() => {
+  // 이 파일은 Stage 6 스토리 컷(한 번만)을 이미 본 플레이어의 흐름이다 — 컷 자체는 HUD.stage6StoryCut.test.jsx.
+  _resetStage6StoryForTests()
+  markStage6StorySeen()
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.useFakeTimers()
   originalState = useGameStore.getState()

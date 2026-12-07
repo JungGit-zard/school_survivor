@@ -87,6 +87,10 @@ const ZOMBIE_ENCOUNTER_TYPES = new Set(['E01', 'E02', 'E03', 'E04', 'E05', 'E06'
   'B10',
   // 2차 신규 좀비 18종 E89~E106(2026-11-14, 스테이지마다 3종 + 치프). 추가만 한다 — 이 집합은 절대 줄이지 않는다.
   'E89', 'E90', 'E91', 'E92', 'E93', 'E94', 'E95', 'E96', 'E97', 'E98', 'E99', 'E100', 'E101', 'E102', 'E103', 'E104', 'E105', 'E106'])
+// 한 번만 보는 스토리 장면 표시(Terry 2026-12-07 "한 번만 나오게 저장해"). progress.storyFlags/{id} = 1.
+// 켜지기만 하는 표시라 encounteredZombieTypes와 같은 길(판 끝·로비 이동 저장의 바뀐 잎)로만 클라우드에 간다.
+// database.rules.json progress.storyFlags 허용 목록과 반드시 같이 바꾼다.
+export const STORY_FLAG_IDS = Object.freeze(['stage6Stranger'])
 const MISSION_PROGRESS_SCHEMA_VERSION = 1
 const DEFAULT_MISSION_CATALOG_VERSION = 'missions_2026_08_15_v1'
 const MISSION_ID_PATTERN = /^[a-z0-9_]{1,64}$/
@@ -500,7 +504,7 @@ function collectRunEndLeaves() {
     const value = current.records[key] ?? 0
     if (value > (base.records[key] ?? 0)) leaves.push({ path: `records/${key}`, value, apply: next => { next.records[key] = value } })
   }
-  for (const field of ['weaponUnlocks', 'outfitUnlocks', 'encounteredZombieTypes']) {
+  for (const field of ['weaponUnlocks', 'outfitUnlocks', 'encounteredZombieTypes', 'storyFlags']) {
     for (const [id, value] of Object.entries(current[field] ?? {})) {
       // 단추로 사는 옷은 구매 트랜잭션만 쓴다(규칙이 같은 쓰기에서 단추 차감을 요구한다).
       if (field === 'outfitUnlocks' && isButtonShopOutfitId(id)) continue
@@ -1574,6 +1578,7 @@ function createEmptyProgress() {
     passiveUpgrades: {},
     bossPassiveUnlocks: {},
     encounteredZombieTypes: {},
+    storyFlags: {},
     missions: createEmptyMissionProgress(),
     titleSettings: { ...DEFAULT_TITLE_SETTINGS },
   }
@@ -1596,6 +1601,7 @@ function normalizeProgress(progress) {
   out.passiveUpgrades = normalizeNumberMap(progress.passiveUpgrades)
   out.bossPassiveUnlocks = normalizeBossPassiveUnlocks(progress.bossPassiveUnlocks)
   out.encounteredZombieTypes = normalizeZombieEncounterMap(progress.encounteredZombieTypes)
+  out.storyFlags = normalizeStoryFlagMap(progress.storyFlags)
   out.missions = normalizeMissionProgress(progress.missions)
   out.titleSettings = normalizeTitleSettings(progress.titleSettings)
   return out
@@ -1757,6 +1763,16 @@ function normalizeOutfitUnlockMap(value) {
   return out
 }
 
+// 알려진 스토리 표시만 남긴다(규칙이 모르는 키를 보내면 저장 전체가 거절된다).
+function normalizeStoryFlagMap(value) {
+  const out = {}
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return out
+  for (const id of STORY_FLAG_IDS) {
+    if (value[id] === 1 || value[id] === true) out[id] = 1
+  }
+  return out
+}
+
 function normalizeFlagMap(value) {
   const out = {}
   if (!value || typeof value !== 'object' || Array.isArray(value)) return out
@@ -1876,6 +1892,7 @@ function cloneProgress(progress) {
     passiveUpgrades: { ...progress.passiveUpgrades },
     bossPassiveUnlocks: { ...progress.bossPassiveUnlocks },
     encounteredZombieTypes: { ...progress.encounteredZombieTypes },
+    storyFlags: { ...progress.storyFlags },
     missions: cloneMissionProgress(progress.missions),
     titleSettings: { ...progress.titleSettings },
   }

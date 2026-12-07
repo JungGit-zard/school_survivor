@@ -6,6 +6,7 @@ import { useGameStore } from '../../store/useGameStore.js'
 import { createExpansionEnvironment, animateExpansionEnvironment, disposeExpansionEnvironment } from './expansionEnvironment.js'
 import { loadSchoolyardDressingScene, attachSchoolyardDressing, cullSchoolyardDressing } from './schoolyardDressing.js'
 import Stage6FinishTape from './Stage6FinishTape.jsx'
+import Stage6StoryScene from './Stage6StoryScene.jsx'
 import VillageExitBike from './VillageExitBike.jsx'
 
 export default function ExpansionStageEnvironment({stageId,staticPose=false}) {
@@ -44,6 +45,8 @@ export default function ExpansionStageEnvironment({stageId,staticPose=false}) {
  return <>
    <StudioTunedGroup key={dressedRoot===root?'dressed':'bare'} itemId={`stage-floor-${stageId}`}><primitive object={root} dispose={null}/></StudioTunedGroup>
    {stageId==='stage6'&&!staticPose&&<Stage6FinishTape stageId={stageId}/>}
+   {/* Stage 6 탈출 뒤 스토리 컷 배우(노란 머리 남학생·좀비·리모콘카). 컷이 시작될 때만 그린다. */}
+   {stageId==='stage6'&&!staticPose&&<Stage6StoryScene/>}
    {/* Stage 7 탈출구 = 니쿠오가 세워 둔 바이크(VillageExitBike.jsx): Studio 바닥 그룹 밖 형제, 그림만. */}
    {root.userData.exitBike&&<VillageExitBike bike={root.userData.exitBike}/>}
  </>

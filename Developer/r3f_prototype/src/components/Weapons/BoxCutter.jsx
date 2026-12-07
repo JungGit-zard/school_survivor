@@ -117,7 +117,7 @@ function buildSlashRibbon(points, halfWidth) {
 // 리본 입력(SLASH_PATH, 0.13)은 상수라 모듈당 하나만 만든다. 이펙트는 베기마다 마운트되므로
 // 마운트마다 만들면 정리되지 않은 BufferGeometry가 베기 횟수만큼 GPU에 쌓인다.
 let slashRibbonGeometry = null
-function getSlashRibbonGeometry() {
+export function getSlashRibbonGeometry() {
   if (!slashRibbonGeometry) slashRibbonGeometry = buildSlashRibbon(SLASH_PATH, 0.13)
   return slashRibbonGeometry
 }

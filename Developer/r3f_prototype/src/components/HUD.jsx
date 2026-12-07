@@ -116,6 +116,8 @@ import matildaConversationPortraitSrc from '../assets/character/matilda_conversa
 import rosariIntroPortraitSrc from '../assets/character/rosari_intro.jpg'
 import escapeSuccessSrc from '../assets/escape_success.webp'
 import NikuoCut, { STAGE7_RIDE_LINES, STAGE7_RIDE_QUESTION_KEY, STAGE7_RIDE_RACER_SRC, isNikuoCutStage as isNikuoCutStageFor } from './NikuoCut.jsx'
+import Stage6StoryCut from './Stage6StoryCut.jsx'
+import { shouldPlayStage6Story } from '../lib/stage6StoryScene.js'
 import ButtonCurrencyIcon from './ButtonCurrencyIcon.jsx'
 import { isStage6RacerLegEnabled } from '../lib/slteraRacerBonus.js'
 import PopupMascotTitle from './PopupMascotTitle.jsx'
@@ -972,6 +974,16 @@ export default function HUD({
   const isPart1Finale = phase === 'cleared' && currentStageId === PART1_FINAL_STAGE_ID
   // Stage 6 탈출구 클리어: 결승 테이프가 끊기는 동안(~0.7초) 결과창·엔딩 컷을 미룬다(useStage6ClearPanelHold.js).
   const clearPanelHeld = useStage6ClearPanelHold({ stageId: currentStageId, phase, escapePortalActive, gameKey })
+  // Stage 6 스토리 컷(Terry 2026-12-07, Stage6StoryCut.jsx): 결승 테이프 뒤 · 1부 엔딩 컷 앞. 플레이어마다 한 번만.
+  // 볼지 말지는 판(gameKey)마다 클리어 순간 한 번 정한다 — 컷 끝에 '봤음'이 켜져도 이번 판의 흐름은 흔들리지 않는다.
+  const stage6StoryDecisionRef = useRef({ key: null, play: false })
+  if (!isPart1Finale) stage6StoryDecisionRef.current = { key: null, play: false }
+  else if (stage6StoryDecisionRef.current.key !== gameKey) {
+    stage6StoryDecisionRef.current = { key: gameKey, play: shouldPlayStage6Story({ stageId: currentStageId, phase }) }
+  }
+  const [stage6StoryDoneKey, setStage6StoryDoneKey] = useState(null)
+  const stage6StoryOpen = isPart1Finale && !clearPanelHeld && stage6StoryDecisionRef.current.play && stage6StoryDoneKey !== gameKey
+  const finishStage6Story = useCallback(() => setStage6StoryDoneKey(gameKey), [gameKey])
   const [part1EndingIndex, setPart1EndingIndex] = useState(-1)
   const part1EndingOpen = isPart1Finale && part1EndingIndex >= 0
   const part1EndingShownRef = useRef(null)
@@ -981,11 +993,11 @@ export default function HUD({
       setPart1EndingIndex(-1)
       return
     }
-    if (clearPanelHeld) return
+    if (clearPanelHeld || stage6StoryOpen) return
     if (part1EndingShownRef.current === gameKey) return
     part1EndingShownRef.current = gameKey
     setPart1EndingIndex(0)
-  }, [isPart1Finale, gameKey, clearPanelHeld])
+  }, [isPart1Finale, gameKey, clearPanelHeld, stage6StoryOpen])
   const closePart1Ending = useCallback(() => setPart1EndingIndex(-1), [])
   const advancePart1Ending = useCallback(() => {
     setPart1EndingIndex((index) => (index < 0 || index >= PART1_ENDING_IDS.length - 1 ? -1 : index + 1))
@@ -2154,7 +2166,7 @@ export default function HUD({
         <div data-testid="escape-finish-hold" aria-hidden="true" style={styles.clearHoldCatcher} />
       )}
 
-      {phase === 'cleared' && !clearPanelHeld && (
+      {phase === 'cleared' && !clearPanelHeld && !stage6StoryOpen && (
         <div data-testid="escape-success-screen" style={{ ...styles.overlay, ...styles.escapeOverlay, ...(isNikuoCutStage ? { visibility: 'hidden' } : null) }} aria-hidden={part1EndingOpen || isNikuoCutStage ? 'true' : undefined}>
           <section style={styles.escapePanel} aria-labelledby="escape-success-title">
             <img src={escapeSuccessSrc} alt="" style={styles.escapeImage} />
@@ -2314,6 +2326,11 @@ export default function HUD({
             </div>
           )}
         </div>
+      )}
+
+      {/* Stage 6 스토리 컷(한 번만) — 결승 테이프 뒤, 1부 엔딩 컷 앞. 3D 배우는 Stage6StoryScene.jsx. */}
+      {stage6StoryOpen && (
+        <Stage6StoryCut key={`stage6-story-${gameKey}`} onFinish={finishStage6Story} dialogueStyles={nikuoCutDialogueStyles} />
       )}
 
       {/* 1부 엔딩 컷(Stage 6 정문 탈출 때마다) — 인트로 대사 상자와 같은 모양. 탭으로 넘기고 건너뛰기는 항상 보인다. */}

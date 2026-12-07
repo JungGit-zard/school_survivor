@@ -693,6 +693,11 @@ export default {
   'hud.nikuoCut.bikeQuestion': '바이크에 타시겠습니까?',
   'hud.nikuoCut.yes': '탑니다',
   'hud.nikuoCut.no': '타지 않습니다',
+  // Stage 6 탈출 뒤 스토리 컷(Terry 2026-12-07): 좀비를 잡는 노란 머리 남학생. 이름은 ??? 로 둔다.
+  'hud.stage6Story.aria': '정체 모를 학생',
+  'hud.stage6Story.strangerName': '???',
+  'hud.stage6Story.rosariName': '로자리',
+  'hud.stage6Story.strangerPortraitAlt': '노란 머리 남학생',
   'hud.slteraRun.title': '슬테라 코스트 런',
   'hud.slteraRun.backToSchool': '학교로 돌아가기',
   'hud.allWeapons': '모든 무기',
