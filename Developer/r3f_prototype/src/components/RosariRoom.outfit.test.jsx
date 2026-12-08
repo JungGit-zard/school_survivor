@@ -56,9 +56,12 @@ describe('Rosari wardrobe outfit selection', () => {
     // prefect(Stage 5 클리어)·sportsDay(Stage 6 클리어)는 임시 외형으로 목록에 오르지만 기록이 없으면 잠겨 있다.
     for (const id of ['raincoat', 'gym', 'apron', 'grad', 'prefect', 'sportsDay']) expect(optionFor(id).getAttribute('aria-disabled')).toBe('true')
 
-    // A locked outfit is never worn, even when pressed.
+    // A locked outfit is never worn, but tapping it shows Rosari in it (Terry 2026-12-08): preview only,
+    // no 착용 button, the worn outfit stays the school uniform.
     act(() => optionFor('gym').dispatchEvent(new MouseEvent('click', { bubbles: true })))
-    expect(scene.props.outfitId).toBe('default')
+    expect(scene.props.outfitId).toBe('gym')
+    expect(dialog.textContent).toContain('현재 착용: 학교 교복')
+    expect(dialog.querySelector('[data-outfit-wear]')).toBeNull()
 
     // Tapping a card only selects it: Rosari previews it, nothing is worn yet, a 착용 button appears.
     act(() => optionFor('winter').dispatchEvent(new MouseEvent('click', { bubbles: true })))
@@ -82,6 +85,22 @@ describe('Rosari wardrobe outfit selection', () => {
 
     act(() => optionFor('default').dispatchEvent(new MouseEvent('click', { bubbles: true })))
     act(() => dialog.querySelector('[data-outfit-wear="default"]').dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    expect(scene.props.outfitId).toBe('default')
+  })
+
+  it('every locked card, condition-locked or 단추 shop, previews on the room model and is never worn', () => {
+    act(() => scene.props.onNearWardrobeChange(true))
+    act(() => buttonByText('옷장 열기').dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    const dialog = container.querySelector('[role="dialog"]')
+    const locked = [...dialog.querySelectorAll('[role="group"] [data-outfit-locked="true"]')].map((node) => node.dataset.outfitId)
+    expect(locked).toEqual(['raincoat', 'gym', 'apron', 'grad', 'prefect', 'sportsDay', 'labcoat', 'pajama', 'kendo', 'baseball', 'marchingBand', 'library'])
+    for (const id of locked) {
+      act(() => optionFor(id).dispatchEvent(new MouseEvent('click', { bubbles: true })))
+      expect(scene.props.outfitId, id).toBe(id)
+      expect(dialog.querySelector('[data-outfit-wear]'), id).toBeNull()
+      expect(dialog.textContent).toContain('현재 착용: 학교 교복')
+    }
+    act(() => buttonByText('옷장 닫기').dispatchEvent(new MouseEvent('click', { bubbles: true })))
     expect(scene.props.outfitId).toBe('default')
   })
 
@@ -211,7 +230,8 @@ describe('mountRosariModel outfit lifecycle', () => {
   })
 
   it('outfit choice does not change the approved room character scale', () => {
-    const ids = ['default', 'winter', 'raincoat', 'gym', 'apron', 'grad', 'prefect', 'sportsDay']
+    // Every wardrobe outfit (locked ones are previewed on this model too), incl. the 단추 shop and 산타.
+    const ids = ['default', 'winter', 'raincoat', 'gym', 'apron', 'grad', 'prefect', 'sportsDay', 'labcoat', 'pajama', 'kendo', 'baseball', 'marchingBand', 'library', 'santa']
     const scales = ids.map((outfitId) => {
       const f = fixture()
       const parent = new THREE.Group()

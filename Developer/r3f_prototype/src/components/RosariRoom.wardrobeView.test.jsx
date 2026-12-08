@@ -187,6 +187,27 @@ describe('wardrobe sheet layout', () => {
     fire(dialog.querySelector('[data-outfit-id="winter"]'), 'click')
     expect(scene.props.outfitId).toBe('winter')
   })
+
+  // Terry 2026-12-08 "내 단추 보유량 보여야한다": the balance lives in the fixed header in both layouts,
+  // never in the scrolling list, and there is exactly one of it.
+  it('shows the 단추 balance once, in the wardrobe header (not the scroll area), in both layouts', () => {
+    const balances = () => [...container.querySelectorAll('[data-button-balance]')]
+    act(() => scene.resize([{ contentRect: { width: 390, height: 844 } }]))
+    openWardrobe()
+    let dialog = container.querySelector('[role="dialog"][aria-label="로자리 옷장"]')
+    expect(balances()).toHaveLength(1)
+    expect(dialog.querySelector('[data-wardrobe-scroll] [data-button-balance]')).toBeNull()
+    expect(dialog.firstElementChild.contains(balances()[0])).toBe(true)
+    expect(balances()[0].querySelector('[data-button-currency-icon]')).not.toBeNull()
+
+    act(() => scene.resize([{ contentRect: { width: 1280, height: 800 } }]))
+    dialog = container.querySelector('[role="dialog"][aria-label="로자리 옷장"]')
+    expect(dialog.dataset.wardrobeSheet).toBe('side')
+    expect(balances()).toHaveLength(1)
+    expect(dialog.querySelector('[data-wardrobe-scroll] [data-button-balance]')).toBeNull()
+    expect(dialog.firstElementChild.contains(balances()[0])).toBe(true)
+    expect(balances()[0].textContent).toBe('단추0')
+  })
 })
 
 // Projects Rosari's silhouette corners through the real camera (incl. view offset) into stage pixels.

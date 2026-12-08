@@ -107,11 +107,13 @@ export default function RosariRoom({ onBack }) {
   const outfitSaveSeq = useRef(0)
   const currentOutfit = resolveRosariOutfit(outfitId)
   // Card the wardrobe has selected but not worn yet (any card, owned or locked). The room model previews
-  // an owned selection; closing the wardrobe drops it, so Rosari goes back to what she is wearing.
+  // the selection either way, so a locked/unbought outfit can be tried on by sight (Terry 2026-12-08);
+  // only 착용 wears it, and that stays owned-only. Closing the wardrobe drops it, so Rosari goes back to
+  // what she is wearing.
   const [wardrobePreviewId, setWardrobePreviewId] = useState(null)
-  // Bumped after a 단추 purchase so the header balance (portrait sheet) re-renders with the new count.
+  // Bumped after a 단추 purchase so the header balance re-renders with the new count.
   const [, setBalanceTick] = useState(0)
-  const previewOutfitId = wardrobePreviewId && getOwnedOutfitIds().has(wardrobePreviewId) ? resolveRosariOutfit(wardrobePreviewId).id : currentOutfit.id
+  const previewOutfitId = wardrobePreviewId ? resolveRosariOutfit(wardrobePreviewId).id : currentOutfit.id
   // An owned outfit stays on even when the cloud save fails (Terry 2026-11-29: no snap-back);
   // savePlayerOutfit keeps it worn for this tab and the note only says it was not saved.
   const selectOutfit = (nextId) => {
@@ -508,6 +510,8 @@ export default function RosariRoom({ onBack }) {
                 <OutfitTableButton buttonRef={featureTableButtonRef} onOpen={() => setFeatureTableOpen(true)} />
                 <button autoFocus type="button" aria-label={t('outfit.wardrobe.closeAria')} style={styles.wardrobeCloseButton} onClick={() => setWardrobeOpen(false)}>×</button>
               </div>
+              {/* Side panel: its own header line, so it never scrolls away with the list (Terry 2026-12-08). */}
+              {!bottomSheet && <div style={styles.wardrobeBalanceRow}><ButtonBalance /></div>}
             </div>
             <div data-wardrobe-scroll style={styles.wardrobeBody}>
               <RosariWardrobeBody
@@ -517,6 +521,7 @@ export default function RosariRoom({ onBack }) {
                 previewId={wardrobePreviewId}
                 onPreview={setWardrobePreviewId}
                 dense={bottomSheet}
+                headerBalance
                 onPurchased={() => setBalanceTick((n) => n + 1)}
               />
             </div>
@@ -1535,5 +1540,6 @@ const styles = {
   wardrobeTitle: { flex: '1 0 auto', margin: 0, fontSize: 24, lineHeight: 1, fontWeight: 1000 },
   // Title and the two buttons share a row; a longer translation drops the buttons to a second row, right-aligned.
   wardrobeHeaderActions: { display: 'flex', alignItems: 'center', gap: 6, marginLeft: 'auto' },
+  wardrobeBalanceRow: { flexBasis: '100%', display: 'flex', justifyContent: 'flex-end' },
   wardrobeCloseButton: { minWidth: 44, minHeight: 44, flexShrink: 0, border: '3px solid #7c416e', borderRadius: 999, background: '#fff3cd', color: '#4e2449', fontSize: 24, fontWeight: 1000, cursor: 'pointer', touchAction: 'manipulation', userSelect: 'none' },
 }

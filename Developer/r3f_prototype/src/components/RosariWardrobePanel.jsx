@@ -147,14 +147,17 @@ function ButtonShopControls({ outfitId, shop, onStart, onCancel, onConfirm }) {
   )
 }
 
-// inline: sits in the wardrobe header row (portrait sheet) instead of on its own line above the list.
+// The room shows it in the wardrobe header, never in the scrolling list (Terry 2026-12-08 "내 단추 보유량
+//보여야한다": the old 13px line read as decoration and scrolled away on PC). inline: inside the portrait
+// sheet's header row (icon + number only); otherwise its own header line under the title (side panel).
 export function ButtonBalance({ inline = false }) {
   const t = useT()
   const n = getButtonBalance()
   return (
     <div data-button-balance={n} aria-label={t('outfit.shop.balanceAria', { n })} style={inline ? styles.balanceInline : styles.balance}>
-      <ButtonCurrencyIcon size={16} />
-      <span aria-hidden="true">{t('button.currency')}</span>
+      <ButtonCurrencyIcon size={20} />
+      {/* The narrow portrait header has no room for the word; the 단추 icon + number carry it there. */}
+      {!inline && <span aria-hidden="true">{t('button.currency')}</span>}
       <strong aria-hidden="true" style={styles.balanceNum}>{n}</strong>
     </div>
   )
@@ -167,8 +170,9 @@ export function ButtonBalance({ inline = false }) {
 const WORN_TOAST_MS = 1200
 // dense: the portrait bottom sheet (2026-12-05 phone QA). The balance moves to the sheet header (the room
 // renders it there) and the cards get shorter, so more rows fit above the pinned 착용 bar.
-// onPurchased: told after a 단추 purchase, so a balance shown outside this body (the dense header) re-reads.
-export default function RosariWardrobeBody({ currentOutfitId, onSelect, saveFailed, previewId: controlledPreviewId, onPreview, onPurchased, dense = false }) {
+// onPurchased: told after a 단추 purchase, so a balance shown outside this body (the room header) re-reads.
+// headerBalance: the host shows the balance in its own header, so the body leaves it out.
+export default function RosariWardrobeBody({ currentOutfitId, onSelect, saveFailed, previewId: controlledPreviewId, onPreview, onPurchased, dense = false, headerBalance = false }) {
   const t = useT()
   const iconSize = dense ? 30 : 36
   const card = dense ? DENSE_CARD : null
@@ -196,7 +200,7 @@ export default function RosariWardrobeBody({ currentOutfitId, onSelect, saveFail
 
   return (
     <>
-      {!dense && <ButtonBalance />}
+      {!dense && !headerBalance && <ButtonBalance />}
       <div role="group" aria-label={t('outfit.wardrobe.listAria')} style={styles.outfitList}>
         {outfits.map((outfit) => {
           const isOwned = owned.has(outfit.id)
@@ -464,9 +468,9 @@ const styles = {
   badgeLocked: { ...badgeBase, background: '#e5e0e3', color: '#4f4751' },
   tableButton: { ...buttonBase, minWidth: 44, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, padding: '6px 10px', border: '3px solid #7c416e', borderRadius: 999, background: '#fff3cd', color: '#4e2449', fontSize: 14, fontWeight: 1000, whiteSpace: 'nowrap' },
   note: { margin: '8px 0 0', fontSize: 12, lineHeight: 1.4, fontWeight: 800 },
-  balance: { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 4, marginBottom: 2, fontSize: 13, fontWeight: 900, color: '#5f2d58' },
-  balanceInline: { display: 'flex', alignItems: 'center', gap: 3, flexShrink: 0, fontSize: 13, fontWeight: 900, color: '#5f2d58', whiteSpace: 'nowrap' },
-  balanceNum: { minWidth: 18, padding: '0 7px', borderRadius: 999, background: '#ffe1ea', border: '1.5px solid #b9506a', color: '#5a1d31', fontSize: 14, fontWeight: 1000, lineHeight: 1.4, textAlign: 'center' },
+  // A white chip with a dark rim + big number, so it reads as "my 단추" next to the 44px header buttons.
+  balanceChip: { display: 'inline-flex', alignItems: 'center', gap: 3, flexShrink: 0, boxSizing: 'border-box', minHeight: 34, padding: '2px 8px 2px 5px', borderRadius: 999, background: '#fff', border: '2px solid #7c416e', color: '#4e2449', fontSize: 14, fontWeight: 1000, lineHeight: 1, whiteSpace: 'nowrap' },
+  balanceNum: { minWidth: 14, color: '#5a1d31', fontSize: 18, fontWeight: 1000, lineHeight: 1, textAlign: 'center', fontVariantNumeric: 'tabular-nums' },
   shopCard: { display: 'flex', flexDirection: 'column', gap: 4 },
   priceChip: { display: 'inline-flex', alignItems: 'center', gap: 3, padding: '1px 6px', borderRadius: 999, background: '#fff', border: '1.5px solid #b9506a', color: '#5a1d31', fontSize: 12, fontWeight: 1000, lineHeight: 1.3, whiteSpace: 'nowrap' },
   shopControls: { display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 3 },
@@ -488,3 +492,6 @@ const styles = {
   tdName: { padding: '6px 4px', textAlign: 'left', verticalAlign: 'top', fontSize: 13, fontWeight: 1000, borderBottom: '1px solid #e2c4d5' },
   td: { padding: '6px 4px', verticalAlign: 'top', fontWeight: 800, borderBottom: '1px solid #e2c4d5' },
 }
+// Inline: a chip in the portrait sheet's header row. Block: its own right-aligned header line (side panel).
+styles.balanceInline = styles.balanceChip
+styles.balance = { ...styles.balanceChip, display: 'flex', width: 'fit-content', marginLeft: 'auto' }
