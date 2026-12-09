@@ -67,3 +67,5 @@ ending.stage3.nikuo.fail.001	Nikuo's driving was a total mess, but somehow we ma
 transition.stage7.nikuo.001	Get on if you want.
 story.stage6.stranger.001	Look out! Get away, quick!
 story.stage6.rosari.001	(Who is that student?)
+story.stage6.rosari.scream	Aaaah!!!
+story.stage6.stranger.002	You okay?

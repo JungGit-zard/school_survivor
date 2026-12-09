@@ -21,6 +21,7 @@ import { useAuthStore } from '../store/useAuthStore.js'
 import { resolvePlayerOutfitId } from '../lib/playerV9Outfits.js'
 import { DEFAULT_PLAYER_APPEARANCE, isPlayerAppearance } from '../lib/playerAppearance.js'
 import PlayerV9Model from './PlayerV9Model.jsx'
+import { applyStage6StoryRosariPose } from '../lib/stage6StoryScene.js'
 import PlayerRosariModel from './PlayerRosariModel.jsx'
 import PlayerMesh from './PlayerMesh.jsx'
 import MiniHealthBar from './MiniHealthBar.jsx'
@@ -250,6 +251,8 @@ export default function Player() {
       // The invulnerability blink only runs while playing; never leave the body
       // hidden on a blink-off frame through level-up, pause, gameover or clear.
       if (meshGroup.current) meshGroup.current.visible = true
+      // Stage 6 스토리 컷(구출 장면) 동안의 로자리 자세: 움찔·물러섬·돌아봄·고개 갸웃(모델 그룹만, 컷이 끝나면 원래대로).
+      applyStage6StoryRosariPose(meshGroup.current)
       return
     }
     runGameplayFixedSteps(gameplayClockRef.current, delta, (dt) => {

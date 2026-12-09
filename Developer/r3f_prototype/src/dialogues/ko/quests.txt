@@ -67,3 +67,5 @@ ending.stage3.nikuo.fail.001	니쿠오의 운전은 엉망진창이었지만 결
 transition.stage7.nikuo.001	타려면 타라.
 story.stage6.stranger.001	위험해! 어서 피해!
 story.stage6.rosari.001	(저 학생은 누구지?)
+story.stage6.rosari.scream	아아악!!!
+story.stage6.stranger.002	괜찮아?

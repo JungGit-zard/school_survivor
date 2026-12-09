@@ -18,13 +18,14 @@ let root, container, originalState, originalLocale
 beforeEach(() => {
   // 이 파일은 Stage 6 스토리 컷(한 번만)을 이미 본 플레이어의 흐름이다 — 컷 자체는 HUD.stage6StoryCut.test.jsx.
   _resetStage6StoryForTests()
-  markStage6StorySeen()
   vi.useFakeTimers()
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   originalState = useGameStore.getState()
   originalLocale = getLocale()
   setLocale('ko')
   _resetFirebaseProgressForTests()
+  // '봤음'은 플레이어(게스트/uid)마다 따로다 — 이 파일의 플레이어(게스트)로 바꾼 뒤에 표시한다.
+  markStage6StorySeen()
   useAuthStore.setState({ user: null, status: 'signedOut' })
   useGameStore.getState().resetGame('stage1')
   resetStage6ClearPanelHoldLedger()

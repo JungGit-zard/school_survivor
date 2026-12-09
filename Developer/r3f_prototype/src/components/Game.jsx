@@ -36,6 +36,7 @@ import { PUBLISH_INTERVAL_MS, advanceRuntimeTime, getRuntimeElapsedMs } from '..
 import { clampGameplayFrameDelta, createGameplayFixedStepClock, runGameplayFixedSteps } from '../lib/gameplayFrameTime.js'
 import { PLAYER_MESH_WORLD_HALF_WIDTH, PLAYER_MESH_WORLD_HEIGHT } from '../lib/characterVisualScale.js'
 import { EXPANSION_STAGE_VISUALS } from '../lib/expansionVisuals.js'
+import { stage6StoryCamera, stage6StoryState } from '../lib/stage6StoryScene.js'
 import { GAME_CAMERA_BACK, GAME_CAMERA_EDGE_INSET_FRACTION, GAME_CAMERA_HEIGHT, clampGameplayCameraFocus, getGameplayGroundReach, getStageCameraEndReveal, keepPlayerInsideCameraX } from '../lib/gameCameraFraming.js'
 import {
   PRESSURE_CAULDRON_DAMAGE_RATIO,
@@ -270,17 +271,24 @@ export default function Game() {
     screenBounds.maxX = fx + reachSide
     screenBounds.minZ = plainFz - reachUp
     screenBounds.maxZ = plainFz + reachDown
-    _camTarget.set(fx, GAME_CAMERA_HEIGHT, fz + GAME_CAMERA_BACK)
+    // Stage 6 스토리 컷(구출 장면)의 카메라 팬: 같은 높이·각도·줌으로 옆으로 미끄러지기만 한다(screenBounds는 그대로).
+    // 컷이 끝나면 오프셋은 0 — 다음 프레임부터 일반 추적과 완전히 같다.
+    const storyPan = stage6StoryState.active
+    const camFx = storyPan ? fx + stage6StoryCamera.x : fx
+    const camFz = storyPan ? fz + stage6StoryCamera.z : fz
+    _camTarget.set(camFx, GAME_CAMERA_HEIGHT, camFz + GAME_CAMERA_BACK)
     const followAlpha = 1 - Math.pow(0.92, cameraDt * 60)
-    camera.position.lerp(_camTarget, followAlpha)
-    camera.lookAt(fx, 0, fz)
+    // 팬은 장면이 이미 부드럽게(ease) 계산한 목표라 그대로 따라간다(추적 지연이 팬을 늦추지 않게). 그 밖은 평소 추적.
+    if (storyPan) camera.position.copy(_camTarget)
+    else camera.position.lerp(_camTarget, followAlpha)
+    camera.lookAt(camFx, 0, camFz)
     camera.updateMatrixWorld()
     // The calculated target is safe, but a lerped pose can still use a prior
     // viewing angle for this frame. Project the real PlayerVisual outer edges
     // and correct only if the actual frame crosses the screen-safe area.
     _cameraPlayerVisualLeft.set(playerPos.x - PLAYER_MESH_WORLD_HALF_WIDTH, playerPos.y + PLAYER_MESH_WORLD_HEIGHT, playerPos.z).project(camera)
     _cameraPlayerVisualRight.set(playerPos.x + PLAYER_MESH_WORLD_HALF_WIDTH, playerPos.y + PLAYER_MESH_WORLD_HEIGHT, playerPos.z).project(camera)
-    if (Math.max(Math.abs(_cameraPlayerVisualLeft.x), Math.abs(_cameraPlayerVisualRight.x)) > 1 - GAME_CAMERA_EDGE_INSET_FRACTION * 2) {
+    if (!storyPan && Math.max(Math.abs(_cameraPlayerVisualLeft.x), Math.abs(_cameraPlayerVisualRight.x)) > 1 - GAME_CAMERA_EDGE_INSET_FRACTION * 2) {
       camera.position.copy(_camTarget)
       camera.lookAt(fx, 0, fz)
       camera.updateMatrixWorld()

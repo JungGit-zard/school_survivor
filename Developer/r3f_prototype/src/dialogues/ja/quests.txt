@@ -67,3 +67,5 @@ ending.stage3.nikuo.fail.001	ニクオの運転はめちゃくちゃだったけ
 transition.stage7.nikuo.001	乗りたきゃ乗れ。
 story.stage6.stranger.001	危ない！早く逃げて！
 story.stage6.rosari.001	（あの生徒は誰だろう？）
+story.stage6.rosari.scream	きゃああっ！！！
+story.stage6.stranger.002	大丈夫か？

@@ -6,25 +6,30 @@ import { useT } from '../lib/i18n.js'
 import { uiPalette } from '../lib/uiStyle.js'
 import { playerPos } from '../lib/refs.js'
 import {
-  STAGE6_STORY_LEAVE_MS,
+  STAGE6_STORY_BEAT_LINES,
   STAGE6_STORY_LINES,
   endStage6Story,
+  getStage6StoryAutoBeatDuration,
+  getStage6StoryNextAutoBeat,
+  getStage6StoryNextBeatOnTap,
   markStage6StorySeen,
   setStage6StoryBeat,
   startStage6Story,
 } from '../lib/stage6StoryScene.js'
 import rosariIntroPortraitSrc from '../assets/character/rosari_intro.jpg'
 
-// Stage 6 탈출 뒤 스토리 컷의 대사 층(Terry 2026-12-07). 3D 장면은 components/expansion/Stage6StoryScene.jsx.
-// - UI는 니쿠오 컷·1부 엔딩과 같은 대사 상자(HUD가 nikuoCutDialogueStyles를 넘긴다). 다만 싸움이 보이도록
-//   화면을 어둡게 덮지 않고 상자를 아래에 둔다(카메라·줌은 그대로).
-// - 박자: fight(??? 「위험해! 어서 피해!」, 탭) → leave(학생이 뛰어 나간다, 상자 없음, 자동/탭) →
-//   thought(로자리 생각 (저 학생은 누구지?), 탭) → 끝. 건너뛰기는 언제나 컷 전체를 끝낸다.
+// Stage 6 탈출 뒤 스토리 컷의 대사 층(Terry 2026-12-07, 구출 장면 개편 12-09). 3D 장면은 components/expansion/Stage6StoryScene.jsx.
+// - UI는 니쿠오 컷·1부 엔딩과 같은 대사 상자(HUD가 nikuoCutDialogueStyles를 넘긴다). 다만 장면이 보이도록
+//   화면을 어둡게 덮지 않고 상자를 아래에 둔다(카메라는 옆으로 미끄러지기만, 줌 그대로).
+// - 박자: threat(대사 없음) → scream(로자리 「아아악!!!」) → reveal(대사 없음, 카메라가 학생에게) →
+//   rush(??? 「위험해! 어서 피해!」) — 여기까지 자동, 탭하면 싸움을 건너뛴다 → ask(??? 「괜찮아?」, 탭) →
+//   leave(학생이 뛰어 나간다, 상자 없음, 자동/탭) → thought(로자리 생각 (저 학생은 누구지?), 탭) → 끝.
+//   건너뛰기는 언제나 컷 전체를 끝낸다.
 // - 끝날 때 한 번 markStage6StorySeen()(한 번만 보기 표시, 저장 요청 없음) → onFinish(HUD가 1부 엔딩 컷으로 잇는다).
-// - BGM은 건드리지 않는다(로자리 줄은 다른 컷처럼 주인공 목소리만 얹는다).
+// - BGM은 건드리지 않는다(로자리 줄은 다른 컷처럼 주인공 목소리만 얹는다. 비명은 다급한 목소리).
 export default function Stage6StoryCut({ onFinish, dialogueStyles: ds }) {
   const t = useT()
-  const [beat, setBeat] = useState('fight')
+  const [beat, setBeat] = useState('threat')
   const doneRef = useRef(false)
 
   useEffect(() => {
@@ -42,23 +47,26 @@ export default function Stage6StoryCut({ onFinish, dialogueStyles: ds }) {
   }, [onFinish])
 
   const goTo = useCallback((next) => {
+    if (!next) return
     setStage6StoryBeat(next)
     setBeat(next)
   }, [])
 
-  // leave는 학생이 화면 밖으로 다 나가면 저절로 로자리 생각으로 넘어간다.
+  // 자동 박자(threat·scream·reveal·rush·leave)는 시간이 되면 저절로 다음 박자로 넘어간다.
   useEffect(() => {
-    if (beat !== 'leave') return undefined
-    const id = setTimeout(() => goTo('thought'), STAGE6_STORY_LEAVE_MS)
+    const duration = getStage6StoryAutoBeatDuration(beat)
+    if (duration == null) return undefined
+    const id = setTimeout(() => goTo(getStage6StoryNextAutoBeat(beat)), duration)
     return () => clearTimeout(id)
   }, [beat, goTo])
 
-  const line = beat === 'fight' ? STAGE6_STORY_LINES.stranger : beat === 'thought' ? STAGE6_STORY_LINES.rosari : null
+  const lineKey = STAGE6_STORY_BEAT_LINES[beat]
+  const line = lineKey ? STAGE6_STORY_LINES[lineKey] : null
   const isRosari = line?.speaker === 'rosari'
 
   useEffect(() => {
     if (!line || line.speaker !== 'rosari') return undefined
-    playDialogueVoice(getDialogueText(line.id), 'protagonistIntro', { volume: 1 })
+    playDialogueVoice(getDialogueText(line.id), line.thought ? 'protagonistIntro' : 'protagonistUrgent', { volume: 1 })
     return () => stopDialogueVoice()
   }, [line])
 
@@ -70,8 +78,8 @@ export default function Stage6StoryCut({ onFinish, dialogueStyles: ds }) {
       style={{ ...ds.catcher, ...styles.catcher }}
       onPointerDown={() => {
         emitUiSfx('advance')
-        if (beat === 'fight') goTo('leave')
-        else if (beat === 'leave') goTo('thought')
+        const next = getStage6StoryNextBeatOnTap(beat)
+        if (next) goTo(next)
         else finish()
       }}
     >
