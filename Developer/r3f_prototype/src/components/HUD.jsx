@@ -1689,7 +1689,8 @@ export default function HUD({
         <span style={styles.liveScoreValue}>{gameNumber(liveScore)}</span>
       </div>
 
-      {/* HP bar */}
+      {/* HP bar — Stage 6 스토리 컷 동안은 아래 대사 상자와 겹치므로 숨긴다(무기 아이콘 줄도). 컷이 끝나면 그대로 돌아온다. */}
+      {!stage6StoryOpen && (<>
       <div data-testid="hud-hp-row" style={styles.hpRow}>
         <span style={styles.hpLabel}>HP</span>
         <div style={styles.barBg}>
@@ -1717,6 +1718,7 @@ export default function HUD({
           return <WeaponMiniIcon key={k} src={src} />
         })}
       </div>
+      </>)}
 
       {/* Modals */}
       <div data-testid="gold-chip" className="hud-gold-chip" style={styles.goldChip}>

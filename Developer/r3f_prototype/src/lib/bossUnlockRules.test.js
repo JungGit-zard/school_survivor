@@ -44,8 +44,11 @@ describe('existing ledger wire contract and baseline Firebase Rules', () => {
   // 2026-12-02: 4a9d1e5b…에서 단추 옷 kendo(30)·baseball(30)·marchingBand(35)·library(25)만 추가(d95053a9…): outfitUnlocks
   // 단추 차감 조항, progress 병합 가드(산 옷 삭제 금지), titleSettings.playerOutfit·공개 랭킹 outfitId 2곳. santa는 여전히 없다.
   // 클라이언트가 이 옷을 저장하므로 Rules를 먼저 배포해야 한다.
+  // 2026-12-07~09: d95053a9에서 추가만 세 번(8f84e87e…, origin 파일과 바이트 일치 확인): progress/storyFlags/$storyId(=1,
+  // 'stage6Stranger', 131f7ad4) → progress/bossLastMetAt/$bossId(B01~B19, 양의 정수 시각, 7c158a6e) →
+  // storyFlags 허용 id에 'stage6Rescue' 추가(e4b43c0b). 기존 허용값·조항은 하나도 빠지지 않았다.
   it('pins the reviewed Rules bytes: a9 plus the E34-E45, E46-E70, E71-E88, E89-E106 and B10 encounter whitelist, the rosari appearance, the wardrobe playerOutfit, the run-ledger summary, the outfit unlocks/ranking outfitId incl. Stage 5/6 prefect and sportsDay, the B10/B05 boss passives,, the once-only stage result (write-once run rows + progress resultWrites/lastResultKey) and the button currency (buttonTotal, run-row buttons, labcoat/pajama/kendo/baseball/marchingBand/library bought with buttons) (deploy Rules before the client)', () => {
-    expect(createHash('sha256').update(bytes).digest('hex')).toBe('d95053a9954a515437c356e85a5d1af4ab60c9f64a9eb3b9c7051d121bf0bdc3')
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe('8f84e87e21fbeba09cb42487f8d005cb02689e8b8e89f6808bf2b91ea2343e67')
   })
   it.each([1,2,3,4,5,6,7,8,9,10])('stage %i virtual key uses existing numeric run-row validator, not progress schema additions', n => {
     const key=`stage${n}BossDefeats`

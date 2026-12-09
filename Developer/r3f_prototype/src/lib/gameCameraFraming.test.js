@@ -78,7 +78,8 @@ describe('game camera player framing', () => {
 
   it('updates the camera world matrix after lookAt before projecting the live PlayerVisual', () => {
     const source = readFileSync(new URL('../components/Game.jsx', import.meta.url), 'utf8')
-    const lookAt = source.indexOf('camera.lookAt(fx, 0, fz)')
+    // 일반 추적의 lookAt(스토리 컷 팬 오프셋을 더한 camFx/camFz — 컷 밖에서는 fx/fz와 같다).
+    const lookAt = source.indexOf('camera.lookAt(camFx, 0, camFz)')
     const update = source.indexOf('camera.updateMatrixWorld()', lookAt)
     const project = source.indexOf('_cameraPlayerVisualLeft.set', update)
     expect(lookAt).toBeGreaterThan(-1)

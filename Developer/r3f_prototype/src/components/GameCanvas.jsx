@@ -23,6 +23,7 @@ import LongRopeLayer from './LongRopeLayer.jsx'
 import RollingBallLayer from './RollingBallLayer.jsx'
 import Wave3bMotionLayer from './Wave3bMotionLayer.jsx'
 import PooledEnemyProjectileLayer from './PooledEnemyProjectileLayer.jsx'
+import { useStage6StoryActive } from './expansion/useStage6StoryActive.js'
 import StageEntryRuntimeDiagnostics, { isStageEntryWarmupPending, subscribeStageEntryWarmup } from './StageEntryRuntimeDiagnostics.jsx'
 import { useGameStore } from '../store/useGameStore.js'
 import { isRacerOverlayOpen, subscribeRacerOverlay } from '../lib/racerOverlayState.js'
@@ -82,6 +83,7 @@ export default function GameCanvas({ gameKey, phase }) {
   const warmupPending = useSyncExternalStore(subscribeStageEntryWarmup, () => isStageEntryWarmupPending(gameKey))
   // 슬테라 레이서 iframe(자체 WebGL)이 떠 있는 동안 게임 렌더를 멈춘다 — 폰에서 WebGL 두 개가 동시에 돌지 않게.
   const racerOverlayOpen = useSyncExternalStore(subscribeRacerOverlay, isRacerOverlayOpen)
+  const stage6StoryActive = useStage6StoryActive()
 
   return (
     <>
@@ -109,6 +111,9 @@ export default function GameCanvas({ gameKey, phase }) {
           all prior-run matrices/events in place.  They mount after game logic so
           their frame update keeps the original simulation-then-visual order. */}
       <DamageNumbersLayer resetKey={gameKey} />
+      {/* Stage 6 스토리 컷 동안은 판에 남은 적(몸통·고리·투사체·위험 표시)을 숨겨 컷의 배우만 보이게 한다.
+          판은 이미 끝났다(phase 'cleared') — 숨기기만 하고 풀·상태는 건드리지 않는다. */}
+      <group visible={!stage6StoryActive}>
       <ZombieInstanceLayer resetKey={gameKey} />
       {/* 웨이브 특수 역할 발밑 고리(스테이지 1~6 특수만, 외곽선 없음, 드로콜 1개). lib/waveRoleMarker.js */}
       <WaveRoleRingLayer resetKey={gameKey} />
@@ -132,12 +137,15 @@ export default function GameCanvas({ gameKey, phase }) {
       <RollingBallLayer resetKey={gameKey} />
       {/* E102 회전의자 속도선·회전선 + E106 기마전 엮은 팔(각 InstancedMesh 1개 = 드로콜 1개, 해당 종이 없으면 0). */}
       <Wave3bMotionLayer resetKey={gameKey} />
+      </group>
       {/* 감염 안 된 사람 구경꾼(Kenney Mini 원래 색). 콜라이더·적 풀 없음, 목록이 비면 null — 지금은 구조만 있다. */}
       <MiniHumanLayer placements={getMiniHumanPlacements(currentStageId)} />
       {/* 크리스마스(현지 12-25까지): 스테이지 1~6 시작점 근처 트리·선물·눈사람(그림만, 콜라이더 없음) + 적은 수의 눈. 기간 뒤엔 null. */}
       <ChristmasGameplayLayer key={`christmas:${gameKey}:${currentStageId}`} stageId={currentStageId} />
-      <PooledEnemyProjectileLayer resetKey={gameKey} />
-      <ExpansionHazardLayer events={expansionAttackSnapshots} resetKey={gameKey} />
+      <group visible={!stage6StoryActive}>
+        <PooledEnemyProjectileLayer resetKey={gameKey} />
+        <ExpansionHazardLayer events={expansionAttackSnapshots} resetKey={gameKey} />
+      </group>
       <StageEntryRuntimeDiagnostics gameKey={gameKey} />
       {/* 마틸다 즉사 손키스 하트(frameloop='never' 동안 자기 rAF로만 그린다). */}
       <MatildaKissDeathFx active={isMatildaContactDeath} />

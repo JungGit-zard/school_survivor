@@ -10,6 +10,7 @@ import { clearExpansionAttacks, stepExpansionHazardSnapshots } from '../lib/expa
 import { getExpansionStageHazards } from '../lib/expansionContent.js'
 import { STAGE6_SFX, advanceAssemblySpeech, createAssemblySpeechState, emitAssemblySpeechRing, publishAssemblySpeechCue } from '../lib/stage6AssemblySpeech.js'
 import Enemies from './Enemies.jsx'
+import { useStage6StoryActive } from './expansion/useStage6StoryActive.js'
 import SlteraEvent from './SlteraEvent.jsx'
 import VillageBus from './VillageBus.jsx'
 import VillageBungeoppangStall, { hasBungeoppangStall } from './VillageBungeoppangStall.jsx'
@@ -58,6 +59,7 @@ const _criticalScreenShakeFrame = createCriticalScreenShakeFrame()
 // 카메라가 focus 기준 (0, +17, +17) 오프셋 → 45° 내려다봄.
 // 맵 경계(halfX/halfZ)는 스테이지별로 다르므로 clampFocus에 half를 인자로 넘긴다.
 export default function Game() {
+  const stage6StoryActive = useStage6StoryActive()
   const { camera } = useThree()
   const previousCameraShakeOffsetRef = useRef(null)
   const gameplayClockRef = useRef(null)
@@ -365,7 +367,9 @@ export default function Game() {
 
       {/* ── Enemies (AI + physics). Persistent GPU visual pools live beside
           Physics in GameCanvas and are reset in-place by gameKey. ── */}
-      <Enemies />
+      <group visible={!stage6StoryActive}>
+        <Enemies />
+      </group>
 
       {/* ── Sltera 돌진 이벤트(S1~S5 매 판, lib/slteraEvent.js 스케줄) ── */}
       {isSlteraStage(currentStageId) && <SlteraEvent key={`${gameKey}:${currentStageId}`} stageId={currentStageId} gameKey={gameKey} />}
