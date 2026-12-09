@@ -3,10 +3,10 @@ import { getTrackStageNumbers, MUSIC_ROOM_TRACKS } from './musicRoom.js'
 import { TITLE_BGM_URL } from './titleBgm.js'
 import { STAGE_CONFIGS, VISIBLE_STAGE_IDS } from './stageConfig.js'
 import { LOBBY_BGM_URL } from '../components/LobbyBgm.jsx'
-import { getStageBgmUrl, STAGE1_BGM_URL, STAGE2_BGM_URL, STAGE5_BGM_URL, STAGE6_BGM_URL, STAGE7_BGM_URL } from '../components/Stage1Bgm.jsx'
+import { getStageBgmUrl, STAGE1_BGM_URL, STAGE2_BGM_URL, STAGE5_BGM_URL, STAGE6_BGM_URL, STAGE7_BGM_URL, STAGE8_BGM_URL } from '../components/Stage1Bgm.jsx'
 
 describe('MUSIC_ROOM_TRACKS', () => {
-  it('lists the seven songs the game plays, in game order, with the screens\' own URLs', () => {
+  it('lists the eight songs the game plays, in game order, with the screens\' own URLs', () => {
     expect(MUSIC_ROOM_TRACKS).toEqual([
       { id: 'opening', url: TITLE_BGM_URL },
       { id: 'lobby', url: LOBBY_BGM_URL },
@@ -15,8 +15,9 @@ describe('MUSIC_ROOM_TRACKS', () => {
       { id: 'stage5', url: STAGE5_BGM_URL },
       { id: 'stage6', url: STAGE6_BGM_URL },
       { id: 'stage7', url: STAGE7_BGM_URL },
+      { id: 'stage8', url: STAGE8_BGM_URL },
     ])
-    expect(new Set(MUSIC_ROOM_TRACKS.map((track) => track.url)).size).toBe(7)
+    expect(new Set(MUSIC_ROOM_TRACKS.map((track) => track.url)).size).toBe(8)
   })
 
   it('is frozen, entries included', () => {
@@ -74,5 +75,6 @@ describe('getTrackStageNumbers', () => {
     expect(all).toHaveLength(ids.length)
     expect(new Set(all).size).toBe(ids.length)
     expect(getTrackStageNumbers('stage7', ids)).toEqual([7])
+    expect(getTrackStageNumbers('stage8', ids)).toEqual([8])
   })
 })

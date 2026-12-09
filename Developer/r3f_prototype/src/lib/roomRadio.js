@@ -28,6 +28,7 @@ import {
   STAGE5_BGM_URL,
   STAGE6_BGM_URL,
   STAGE7_BGM_URL,
+  STAGE8_BGM_URL,
 } from '../components/Stage1Bgm.jsx'
 
 // 방에서 라디오가 꺼져 있을 때 들리는 곡.
@@ -42,6 +43,8 @@ const NAMED_TRACK_IDS = new Map([
   [STAGE5_BGM_URL, 'stage5'],
   [STAGE6_BGM_URL, 'stage6'],
   [STAGE7_BGM_URL, 'stage7'],
+  // 2026-12-09 Stage 8 공개: 스8 전용 곡이 라디오에 실린다.
+  [STAGE8_BGM_URL, 'stage8'],
 ])
 
 function fallbackId(url) {

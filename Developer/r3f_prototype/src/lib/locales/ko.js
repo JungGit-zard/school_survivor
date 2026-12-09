@@ -142,6 +142,7 @@ export default {
   'lobby.showtime.B10': '결재!',
   'lobby.showtime.B05': '훈화 시작!',
   'lobby.showtime.B11': '차량 호출!',
+  'lobby.showtime.B12': '주판알 튕기기!',
 
   // ─── 로비 ≡ 메뉴 · 음악실 ───
   'lobby.menu.musicRoom': '음악실',
@@ -159,6 +160,7 @@ export default {
   'musicRoom.track.stage5': '캔디 보이',
   'musicRoom.track.stage6': '캔디 걸',
   'musicRoom.track.stage7': '학교 앞 마을',
+  'musicRoom.track.stage8': 'JY상점가',
   'musicRoom.usedIn.opening': '타이틀 화면',
   'musicRoom.usedIn.lobby': '로비',
   'musicRoom.usedIn.stages': '스테이지 {stages}',
@@ -201,6 +203,7 @@ export default {
   'roomRadio.track.stage5': '캔디 보이',
   'roomRadio.track.stage6': '캔디 걸',
   'roomRadio.track.stage7': '학교 앞 마을',
+  'roomRadio.track.stage8': 'JY상점가',
   'roomRadio.trackFallback': '노래 {number}',
   'roomRadio.usedIn.opening': '타이틀 화면',
   'roomRadio.usedIn.lobby': '로비 · 로자리의 방',

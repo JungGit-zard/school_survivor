@@ -7,6 +7,8 @@ import {
   STAGE_CONFIGS,
   LOBBY_STAGE_IDS,
   VISIBLE_STAGE_IDS,
+  ROOM_RECORD_STAGE_IDS,
+  getClearContinuationStageId,
   getNextStageId,
   getStageBossType,
   getStageBounds,
@@ -15,6 +17,7 @@ import {
   isSolidPropStage,
   PART1_FINAL_STAGE_ID,
   isStageUnlocked,
+  isStageVisible,
   rollBossSpawnSec,
 } from './stageConfig.js'
 import { saveAdminConfig } from './adminConfig.js'
@@ -148,12 +151,12 @@ describe('stage configuration registry', () => {
     expect(isStageUnlocked('stage5', { stage4BossDefeats: 1 })).toBe(true)
   })
 
-  it('lists Stage 1-7 in the lobby (2026-11-08 S5·S6, 2026-12-01 S7 release) while unlock records stay separate', () => {
+  it('lists Stage 1-8 in the lobby (2026-11-08 S5·S6, 2026-12-01 S7, 2026-12-09 S8 release) while unlock records stay separate', () => {
     expect(isStageUnlocked('stage1', {})).toBe(true)
     expect(Object.keys(STAGE_CONFIGS)).toEqual(Array.from({ length: 10 }, (_, i) => `stage${i + 1}`))
     expect(LOBBY_STAGE_IDS).toBe(VISIBLE_STAGE_IDS)
-    expect(LOBBY_STAGE_IDS).toEqual(['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6', 'stage7'])
-    for (const id of ['stage8', 'stage9', 'stage10']) expect(LOBBY_STAGE_IDS).not.toContain(id)
+    expect(LOBBY_STAGE_IDS).toEqual(['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6', 'stage7', 'stage8'])
+    for (const id of ['stage9', 'stage10']) expect(LOBBY_STAGE_IDS).not.toContain(id)
     // 노출과 해금은 별개: 신규 기록에서는 5·6 모두 잠김, 이전 스테이지 보스 처치로만 하나씩 열린다.
     expect(isStageUnlocked('stage5', {})).toBe(false)
     expect(isStageUnlocked('stage6', {})).toBe(false)
@@ -170,7 +173,9 @@ describe('stage configuration registry', () => {
     expect(getNextStageId('stage4')).toBe('stage5')
     expect(getNextStageId('stage5')).toBe('stage6')
     expect(getNextStageId('stage6')).toBeNull()
-    expect(getNextStageId('stage7')).toBeNull()
+    // 2026-12-09 S8 공개: 2부 안(7 -> 8)은 1~5처럼 이어진다(이번 판 보스 처치 시 "다음 스테이지 계속"). 8 -> 비노출 9는 없다.
+    expect(getNextStageId('stage7')).toBe('stage8')
+    expect(getNextStageId('stage8')).toBeNull()
     expect(getNextStageId('stage10')).toBeNull()
     expect(isStageUnlocked('stage5', { stage4BossDefeats: 1 })).toBe(true)
   })
@@ -275,7 +280,6 @@ describe('stage configuration registry', () => {
   // 2026-12-01 Terry "6스테이지 완료되면 7스테이지 출현되도록": S7 is a released lobby card, locked until the S6 boss dies.
   it('Stage 7 학교 앞 마을: listed in the lobby, locked until the Stage 6 boss is killed, then unlocked', () => {
     expect(VISIBLE_STAGE_IDS).toContain('stage7')
-    expect(VISIBLE_STAGE_IDS).not.toContain('stage8')
     // Locked: fresh records, or only a Stage 6 escape (clear) without the boss kill.
     expect(isStageUnlocked('stage7', {})).toBe(false)
     expect(isStageUnlocked('stage7', { stage6Clears: 5, stage6BestSurvivalSec: 240 })).toBe(false)
@@ -283,10 +287,34 @@ describe('stage configuration registry', () => {
     expect(isStageUnlocked('stage7', { stage5BossDefeats: 1 })).toBe(false)
     // Unlocked by the existing per-stage boss record — no new save key.
     expect(isStageUnlocked('stage7', { stage6BossDefeats: 1 })).toBe(true)
-    // S7 opens nothing further: Stage 8 stays hidden and S6 still ends Part 1 (no direct 6 -> 7 continue).
+    // The S6 boss opens S7 only, and S6 still ends Part 1 (no direct 6 -> 7 continue).
     expect(isStageUnlocked('stage8', { stage6BossDefeats: 1 })).toBe(false)
     expect(getNextStageId('stage6')).toBeNull()
-    expect(getNextStageId('stage7')).toBeNull()
     expect(getStageConfig('stage7')).toMatchObject({ id: 'stage7', bossType: 'B11', clearRecordKey: 'stage7Clears', bestRecordKey: 'stage7BestSurvivalSec' })
+  })
+
+  // 2026-12-09 Terry "스테이지 8 적용하고 배포해": S8 JY상점가 is a released lobby card, locked until the S7 boss (B11) dies.
+  it('Stage 8 JY상점가: listed in the lobby, locked until the Stage 7 boss is killed, then unlocked', () => {
+    expect(VISIBLE_STAGE_IDS).toContain('stage8')
+    expect(VISIBLE_STAGE_IDS).not.toContain('stage9')
+    // Locked: fresh records, or only a Stage 7 escape (clear) without the boss kill — the draft's
+    // unlockClearsKey (stage7Clears) is data only and never opens the card.
+    expect(isStageUnlocked('stage8', {})).toBe(false)
+    expect(isStageUnlocked('stage8', { stage7Clears: 5, stage7BestSurvivalSec: 240 })).toBe(false)
+    expect(isStageUnlocked('stage8', { stage7BossDefeats: 0 })).toBe(false)
+    expect(isStageUnlocked('stage8', { stage6BossDefeats: 1 })).toBe(false)
+    // Unlocked by the existing per-stage boss record — no new save key.
+    expect(isStageUnlocked('stage8', { stage7BossDefeats: 1 })).toBe(true)
+    // S8 opens nothing further: Stage 9 stays hidden.
+    expect(isStageUnlocked('stage9', { stage7BossDefeats: 1 })).toBe(false)
+    expect(isStageVisible('stage9')).toBe(false)
+    // 7 -> 8 continues like 1 -> 5 (only when the boss died this run); 8 ends at the lobby.
+    expect(getNextStageId('stage7')).toBe('stage8')
+    expect(getClearContinuationStageId('stage7', { bossDefeated: false })).toBeNull()
+    expect(getClearContinuationStageId('stage7', { bossDefeated: true })).toBe('stage8')
+    expect(getNextStageId('stage8')).toBeNull()
+    expect(getStageConfig('stage8')).toMatchObject({ id: 'stage8', bossType: 'B12', clearRecordKey: 'stage8Clears', bestRecordKey: 'stage8BestSurvivalSec' })
+    // The room shelf stays on its seven slots (S1-S7); S8 has no trophy yet.
+    expect(ROOM_RECORD_STAGE_IDS).toEqual(['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6', 'stage7'])
   })
 })

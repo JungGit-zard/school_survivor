@@ -61,6 +61,8 @@ export const BOSS_SHOWTIME = Object.freeze({
   B05: { labelKey: 'lobby.showtime.B05', label: '훈화 시작!', sounds: [{ id: 'stage6MicFeedback', volume: 0.6 }] },
   // 2026-12-01 Stage 7 공개: B11 학원 원장 '학원 차량 호출' — 전용 큐 b11BusCall(손종 '딸랑딸랑' + 짧은 '빵빵!', soundmini).
   B11: { labelKey: 'lobby.showtime.B11', label: '차량 호출!', sounds: [{ id: 'b11BusCall', volume: 0.8 }] },
+  // 2026-12-09 Stage 8 공개: B12 상인회장 '주판알 튕기기' — 인게임 기술과 같은 큐(예고 '차르륵' → 발사 '따다다닥', soundmini 2026-12-06).
+  B12: { labelKey: 'lobby.showtime.B12', label: '주판알 튕기기!', sounds: [{ id: 'b12AbacusWindup', volume: 0.75 }, { id: 'b12AbacusFlick', volume: 0.75, delay: 300 }] },
 })
 
 function lobbyMotionAllowed() {

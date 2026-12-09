@@ -520,8 +520,8 @@ export const STAGE_INTRO_IDS = Object.freeze({
   stage6: introIdsFor('stage6'),
   // 2부 첫 판(2026-12-01). 1부 엔딩 첫 줄 "정문을 지나자… 아스팔트로" 바로 다음 장면에서 시작한다.
   stage7: introIdsFor('stage7'),
-  // 「새싹 상점가」(2026-12-06, 기획 Planner/stage8_market_street_plan_20261205.md §10). 스테이지 자체는 아직 숨김 초안이라
-  // 정식 입장(해금 뒤)에서만 뜬다 — ?qaStage=stage8 샌드박스는 다른 스테이지처럼 인트로를 건너뛴다.
+  // 「새싹 상점가」(2026-12-06, 기획 Planner/stage8_market_street_plan_20261205.md §10). 2026-12-09 공개(스7 보스 처치로 열림) —
+  // 정식 입장에서 다른 스테이지처럼 뜬다.
   stage8: introIdsFor('stage8'),
 })
 export const STAGE1_INTRO_IDS = STAGE_INTRO_IDS.stage1

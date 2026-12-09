@@ -52,8 +52,8 @@ function playSandboxStage7() {
   store.gainGold(9)
   useGameStore.setState({ runKills: 14, elapsedMs: 250_000 })
   store.checkSurvivalMilestone(250_000)
-  store.recordMissionEvent({ type: 'enemy_killed', stageId: 'stage8', enemyType: 'E01', weaponKey: 'pencilThrow' })
-  store.recordMissionEnemyKill({ enemyType: 'E01', stageId: 'stage8', weaponKey: 'pencilThrow', gameKey: useGameStore.getState().gameKey, killKey: 'k1' })
+  store.recordMissionEvent({ type: 'enemy_killed', stageId: 'stage9', enemyType: 'E01', weaponKey: 'pencilThrow' })
+  store.recordMissionEnemyKill({ enemyType: 'E01', stageId: 'stage9', weaponKey: 'pencilThrow', gameKey: useGameStore.getState().gameKey, killKey: 'k1' })
   store.recordMissionEventOnce('investigate:1', { type: 'quest_completed' })
   expect(recordZombieEncounter('E01')).toBe(false)
   store.recordBossKill('B01')
@@ -63,14 +63,14 @@ function playSandboxStage7() {
 }
 
 describe('QA sandbox gate', () => {
-  it('stage8 (hidden draft) stays closed without the flag; the flag opens only hidden stages, only as a new run', () => {
+  it('stage9 (hidden draft) stays closed without the flag; the flag opens only hidden stages, only as a new run', () => {
     _resetFirebaseProgressForTests()
     useAuthStore.setState({ user: null, status: 'signedOut' })
-    expect(useGameStore.getState().resetGame('stage8')).toBe(false)
+    expect(useGameStore.getState().resetGame('stage9')).toBe(false)
     expect(useGameStore.getState().resetGame('stage1', { qaSandbox: true })).toBe(false)
     expect(useGameStore.getState().resetGame('stage6', { qaSandbox: true })).toBe(false)
     expect(useGameStore.getState().resetGame('nope', { qaSandbox: true })).toBe(false)
-    expect(useGameStore.getState().resetGame('stage8', { qaSandbox: true, preserveContinuousScore: true })).toBe(false)
+    expect(useGameStore.getState().resetGame('stage9', { qaSandbox: true, preserveContinuousScore: true })).toBe(false)
     // 일반 스테이지 1은 그대로 열리고 샌드박스가 아니다.
     expect(useGameStore.getState().resetGame('stage1')).toBe(true)
     expect(useGameStore.getState().qaSandboxRun).toBe(false)
@@ -82,19 +82,19 @@ describe('QA sandbox gate', () => {
     useAuthStore.setState({ user: null, status: 'signedOut' })
     expect(isQaSandboxAllowed({ DEV: true, PROD: false })).toBe(true)
     expect(isQaSandboxAllowed({ DEV: false, PROD: true })).toBe(false)
-    expect(readQaStageRequest('?qaStage=stage8', { DEV: false, PROD: true })).toBeNull()
+    expect(readQaStageRequest('?qaStage=stage9', { DEV: false, PROD: true })).toBeNull()
     vi.stubEnv('DEV', false)
     vi.stubEnv('PROD', true)
     expect(isQaSandboxAllowed()).toBe(false)
-    expect(useGameStore.getState().resetGame('stage8', { qaSandbox: true })).toBe(false)
+    expect(useGameStore.getState().resetGame('stage9', { qaSandbox: true })).toBe(false)
     // 샌드박스 판이 남아 있는 것처럼 꾸며도 프로덕션에서는 '다시 하기' 경로가 열리지 않는다.
-    useGameStore.setState({ qaSandboxRun: true, currentStageId: 'stage8' })
-    expect(useGameStore.getState().resetGame('stage8')).toBe(false)
+    useGameStore.setState({ qaSandboxRun: true, currentStageId: 'stage9' })
+    expect(useGameStore.getState().resetGame('stage9')).toBe(false)
   })
 
   it('URL entry accepts only existing hidden stages', () => {
-    expect(readQaStageRequest('?qaStage=stage8')).toEqual({ stageId: 'stage8', ride: false })
-    expect(readQaStageRequest('?qaStage=stage8&qaRide=1')).toEqual({ stageId: 'stage8', ride: true })
+    expect(readQaStageRequest('?qaStage=stage9')).toEqual({ stageId: 'stage9', ride: false })
+    expect(readQaStageRequest('?qaStage=stage9&qaRide=1')).toEqual({ stageId: 'stage9', ride: true })
     expect(readQaStageRequest('?qaStage=stage3')).toBeNull()
     expect(readQaStageRequest('?qaStage=stage99')).toBeNull()
     expect(readQaStageRequest('')).toBeNull()
@@ -114,9 +114,9 @@ describe('QA sandbox run writes nothing', () => {
     const sessionRunsBefore = useGameStore.getState().sessionRunCount
     const writesBefore = db.writes.length
 
-    expect(useGameStore.getState().resetGame('stage8', { qaSandbox: true })).toBe(true)
+    expect(useGameStore.getState().resetGame('stage9', { qaSandbox: true })).toBe(true)
     let s = useGameStore.getState()
-    expect(s).toMatchObject({ qaSandboxRun: true, currentStageId: 'stage8', rankingRun: null, phase: 'playing' })
+    expect(s).toMatchObject({ qaSandboxRun: true, currentStageId: 'stage9', rankingRun: null, phase: 'playing' })
     expect(isQaSandboxRunActive()).toBe(true)
     expect(readStoredStageSlot(uid)).toBeNull()
 
@@ -133,7 +133,7 @@ describe('QA sandbox run writes nothing', () => {
     expect(s.bossPassiveUnlocks).toEqual(bossPassivesBefore)
 
     expect(useGameStore.getState().clearStage()).toBe(true)
-    expect(useGameStore.getState().escapeResult).toMatchObject({ stageId: 'stage8' })
+    expect(useGameStore.getState().escapeResult).toMatchObject({ stageId: 'stage9' })
     expect(await useGameStore.getState().continueToNextStage()).toBe(false)
     expect(useGameStore.getState().finishRankingRun('pagehide')).toBe(false)
     expect(useGameStore.getState().finishRankingRun('end')).toBe(false)
@@ -141,15 +141,15 @@ describe('QA sandbox run writes nothing', () => {
     expect(await useGameStore.getState().flushProgressBeforeTransition()).toBe(true)
 
     // 결과창 '다시 하기'(resetGame(currentStageId))는 샌드박스 Stage 7을 다시 연다.
-    expect(useGameStore.getState().resetGame('stage8')).toBe(true)
-    expect(useGameStore.getState()).toMatchObject({ qaSandboxRun: true, currentStageId: 'stage8', phase: 'playing' })
+    expect(useGameStore.getState().resetGame('stage9')).toBe(true)
+    expect(useGameStore.getState()).toMatchObject({ qaSandboxRun: true, currentStageId: 'stage9', phase: 'playing' })
     playSandboxStage7()
     // 판 도중 영구 구매는 막는다(샌드박스 골드 유출 방지).
     expect(useGameStore.getState().purchasePassive('might')).toMatchObject({ ok: false, reason: 'qaSandbox' })
     useGameStore.getState().pauseGame('manual')
     expect(useGameStore.getState().quitPausedRun()).toBe(true)
     // 사망 경로도 확인한다.
-    expect(useGameStore.getState().resetGame('stage8')).toBe(true)
+    expect(useGameStore.getState().resetGame('stage9')).toBe(true)
     useGameStore.getState().gainGold(3)
     useGameStore.getState().killPlayer('test')
     expect(useGameStore.getState().phase).toBe('gameover')
@@ -187,7 +187,7 @@ describe('QA sandbox run writes nothing', () => {
     useGameStore.setState({ goldTotal: 5, bossPassiveUnlocks: {} })
     const missionsBefore = useGameStore.getState().missionProgress
 
-    expect(useGameStore.getState().resetGame('stage8', { qaSandbox: true })).toBe(true)
+    expect(useGameStore.getState().resetGame('stage9', { qaSandbox: true })).toBe(true)
     playSandboxStage7()
     expect(useGameStore.getState().goldTotal).toBeGreaterThan(5)
     useGameStore.getState().killPlayer('test')

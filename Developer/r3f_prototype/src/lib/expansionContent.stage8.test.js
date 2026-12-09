@@ -90,9 +90,10 @@ describe('stage8 JY상점가 — 정체·경계 (A4)', () => {
     expect(S8.mapHalfZUnits - S8.layout.portalAnchorUnits[2]).toBe(3.5)
   })
 
-  it('개발용 초안: 일반 플레이어 목록에 없다(공개·해금은 Terry 결정)', () => {
-    expect(VISIBLE_STAGE_IDS).not.toContain('stage8')
-    expect(isStageVisible('stage8')).toBe(false)
+  // 2026-12-09 Terry "스테이지 8 적용하고 배포해": 공개. 로비 카드로 보이고 스7 보스 처치(stage7BossDefeats)로 열린다.
+  it('공개: 일반 플레이어 목록에 있다(스7 보스 처치로 열림)', () => {
+    expect(VISIBLE_STAGE_IDS).toContain('stage8')
+    expect(isStageVisible('stage8')).toBe(true)
   })
 
   it('자판기는 동쪽 벽 「JY마트」 앞 (8.3, −6.0), 플레이어가 x 7.36에서 닿는다', () => {

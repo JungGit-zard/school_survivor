@@ -144,6 +144,7 @@ export default {
   'lobby.showtime.B10': 'APPROVED!',
   'lobby.showtime.B05': 'Speech time!',
   'lobby.showtime.B11': 'BUS CALL!',
+  'lobby.showtime.B12': 'ABACUS FLICK!',
 
   // ─── Lobby ≡ menu · Music Room ───
   'lobby.menu.musicRoom': 'Music Room',
@@ -161,6 +162,7 @@ export default {
   'musicRoom.track.stage5': 'Candy Boy',
   'musicRoom.track.stage6': 'Candy Girl',
   'musicRoom.track.stage7': 'Village by the School',
+  'musicRoom.track.stage8': 'JY Market Street',
   'musicRoom.usedIn.opening': 'Title screen',
   'musicRoom.usedIn.lobby': 'Lobby',
   'musicRoom.usedIn.stages': 'Stages {stages}',
@@ -202,6 +204,7 @@ export default {
   'roomRadio.track.stage5': 'Candy Boy',
   'roomRadio.track.stage6': 'Candy Girl',
   'roomRadio.track.stage7': 'Village by the School',
+  'roomRadio.track.stage8': 'JY Market Street',
   'roomRadio.trackFallback': 'Song {number}',
   'roomRadio.usedIn.opening': 'Title screen',
   'roomRadio.usedIn.lobby': "Lobby · Rosari's room",

@@ -5,17 +5,20 @@ import { EXPANSION_STAGES, getExpansionStageConfig } from './expansionContent.js
 export const DEFAULT_STAGE_ID = 'stage1'
 
 // Release entry boundary only; all content definitions and saved boss evidence remain intact.
-export const VISIBLE_STAGE_IDS = Object.freeze(['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6', 'stage7'])
+export const VISIBLE_STAGE_IDS = Object.freeze(['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6', 'stage7', 'stage8'])
 // Lobby-list alias. 2026-11-08 Terry: Stage 5·6 released; 2026-12-01 Terry: Stage 7 released the same way
-// (locked card, opens on the Stage 6 boss kill = stage6BossDefeats). Stage 8-10 stay hidden.
+// (locked card, opens on the Stage 6 boss kill = stage6BossDefeats). 2026-12-09 Terry "스테이지 8 적용하고 배포해":
+// Stage 8 JY상점가 released the same way (locked card, opens on the Stage 7 boss kill = stage7BossDefeats;
+// a Stage 7 escape alone does not open it). Stage 9-10 stay hidden.
 export const LOBBY_STAGE_IDS = VISIBLE_STAGE_IDS
 export function isStageVisible(stageId) {
   return VISIBLE_STAGE_IDS.includes(stageId)
 }
-// Rosari's room (record shelf + record panel) shows every released stage. 2026-12-01: the shelf grew to
-// seven slots so Stage 7 (village) has its own trophy; a new released stage needs a shelf slot first
-// (rosariBedroomMesh.js asserts the slots fit inside the shelf).
-export const ROOM_RECORD_STAGE_IDS = VISIBLE_STAGE_IDS
+// Rosari's room (record shelf + record panel). 2026-12-01: the shelf grew to seven slots so Stage 7 (village)
+// has its own trophy; a new released stage needs a shelf slot first (rosariBedroomMesh.js asserts the slots
+// fit inside the shelf). 2026-12-09: Stage 8 is public but has no shelf slot/trophy yet, so the room stays
+// pinned to S1-S7 (same call as the S7 release, f8a4817c); giving S8 a trophy is a separate layout job.
+export const ROOM_RECORD_STAGE_IDS = Object.freeze(['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6', 'stage7'].filter(isStageVisible))
 
 export const STAGE_DURATION_SEC = 240
 export const BOSS_SPAWN_CENTER_SEC = 150

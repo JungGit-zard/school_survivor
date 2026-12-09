@@ -144,6 +144,7 @@ export default {
   'lobby.showtime.B10': '決裁！',
   'lobby.showtime.B05': '訓話はじめ！',
   'lobby.showtime.B11': '送迎バス呼び出し！',
+  'lobby.showtime.B12': 'そろばん弾き！',
 
   // ─── ロビー ≡ メニュー · 音楽室 ───
   'lobby.menu.musicRoom': '音楽室',
@@ -161,6 +162,7 @@ export default {
   'musicRoom.track.stage5': 'キャンディ・ボーイ',
   'musicRoom.track.stage6': 'キャンディ・ガール',
   'musicRoom.track.stage7': '学校前の町',
+  'musicRoom.track.stage8': 'JY商店街',
   'musicRoom.usedIn.opening': 'タイトル画面',
   'musicRoom.usedIn.lobby': 'ロビー',
   'musicRoom.usedIn.stages': 'ステージ {stages}',
@@ -202,6 +204,7 @@ export default {
   'roomRadio.track.stage5': 'キャンディ・ボーイ',
   'roomRadio.track.stage6': 'キャンディ・ガール',
   'roomRadio.track.stage7': '学校前の町',
+  'roomRadio.track.stage8': 'JY商店街',
   'roomRadio.trackFallback': '曲 {number}',
   'roomRadio.usedIn.opening': 'タイトル画面',
   'roomRadio.usedIn.lobby': 'ロビー・ロザリの部屋',

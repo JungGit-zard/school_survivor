@@ -9,8 +9,8 @@ describe('missionProgress stage ids', () => {
     }
   })
 
-  it('미출시 초안 Stage 8~10과 알 수 없는 id는 카운터를 만들지 않는다', () => {
-    for (const stageId of ['stage8', 'stage10', 'stage5 ', '', undefined, 'constructor']) {
+  it('미출시 초안 Stage 9~10과 알 수 없는 id는 카운터를 만들지 않는다', () => {
+    for (const stageId of ['stage9', 'stage10', 'stage5 ', '', undefined, 'constructor']) {
       expect(getCounterChanges({ type: 'survival_updated', stageId, value: 200 })).toEqual([])
     }
   })

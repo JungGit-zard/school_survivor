@@ -2,6 +2,7 @@ import { STAGE_CONFIGS, isStageVisible } from './stageConfig.js'
 
 // QA 샌드박스 런(2026-11-29, Terry: Stage 7은 일반 플레이어에게 열지 않고 저장·기록·랭킹을 새로 쓰지 않는다).
 // 2026-12-01 Stage 7 공개(VISIBLE_STAGE_IDS) 뒤로는 ?qaStage=stage7이 열리지 않는다 — 비공개 초안(stage8~10)만 받는다.
+// 2026-12-09 Stage 8 공개 뒤로는 ?qaStage=stage8도 열리지 않는다 — 비공개 초안(stage9~10)만 받는다. 스8은 일반 저장 런이다.
 // - DEV 빌드에서만 켜진다. import.meta.env.DEV는 프로덕션 빌드에서 상수 false로 치환돼 이 경로가 통째로 죽는다.
 // - 샌드박스 런은 화면 속 플레이(골드 카운터·경험치·레벨업·자판기·보스·탈출·사망)만 정상으로 돌고,
 //   진행도·기록·스테이지 결과 칸·보스 장부·조우 기록·미션·해금·골드·랭킹·GA4 어디에도 쓰지 않는다.
