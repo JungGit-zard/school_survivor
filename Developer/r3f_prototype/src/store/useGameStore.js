@@ -2063,8 +2063,14 @@ export const useGameStore = create(
 
     clearStageAndStartNext: () => get().continueToNextStage(),
 
+    // 결과창·빠른 재시작의 「다시시작」: 방금 하던 스테이지를 새 판으로 다시 연다.
+    // currentStageId는 resetGame의 해금 관문(로비 해금 또는 보스 처치 이어 가기)을 통과해야만 바뀌므로,
+    // 그 스테이지를 다시 여는 것은 새 해금이 아니다. 게스트는 저장 기록이 {}라 이어 가기로 들어간
+    // Stage 2+를 저장 기록으로 다시 확인하면 거절됐다(「다시시작」 무반응). 로비 진입은 이 옵션을 쓰지 않는다.
+    restartCurrentStage: () => get().resetGame(get().currentStageId, { restartCurrentStage: true }),
+
     // 게임 리셋. gameKey를 올려 Physics 트리를 새로 마운트한다.
-    resetGame: (stageId = DEFAULT_STAGE_ID, { preserveQuestJourney = false, preserveContinuousScore = false, unlockedByRunBossDefeat = false, qaSandbox = false } = {}) => {
+    resetGame: (stageId = DEFAULT_STAGE_ID, { preserveQuestJourney = false, preserveContinuousScore = false, unlockedByRunBossDefeat = false, qaSandbox = false, restartCurrentStage = false } = {}) => {
       // QA 샌드박스(lib/qaSandbox.js): DEV 빌드에서만, 비공개 스테이지만, 새 판으로만 연다.
       // 샌드박스 판에서 같은 스테이지를 다시 하기(결과창·빠른 재시작 버튼은 resetGame(currentStageId)만 부른다)는
       // 샌드박스 그대로 다시 연다. 프로덕션에서는 isQaSandboxAllowed()가 상수 false라 이 분기가 열리지 않는다.
@@ -2083,7 +2089,11 @@ export const useGameStore = create(
       const unlockedThisRun = unlockedByRunBossDefeat === true && preserveContinuousScore === true
         && get().phase === 'cleared' && get().bossDefeated === true
         && getClearContinuationStageId(get().currentStageId, { bossDefeated: true }) === nextStageId
-      if (!sandbox && !unlockedThisRun && !isStageUnlocked(nextStageId, isFirebaseProgressHydrated() ? loadPlayerRecords() : {})) return false
+      // 「다시시작」(restartCurrentStage): 이번 세션에 이미 관문을 통과해 들어온 그 스테이지만 새 판으로 다시 연다.
+      // 비공개(샌드박스) 스테이지는 위 isStageVisible에서 이미 걸러지고, 샌드박스 재시작은 위 sandbox 분기가 맡는다.
+      const restartingEnteredStage = restartCurrentStage === true && !preserveContinuousScore
+        && stageId === get().currentStageId && nextStageId === get().currentStageId
+      if (!sandbox && !unlockedThisRun && !restartingEnteredStage && !isStageUnlocked(nextStageId, isFirebaseProgressHydrated() ? loadPlayerRecords() : {})) return false
       // A new run replaces the current one: an unfinished run (restart mid-play, or a clear the player
       // did not continue) still gets its one ranking write now. A stage continuation is the same run.
       if (!preserveContinuousScore) get().finishRankingRun('end')

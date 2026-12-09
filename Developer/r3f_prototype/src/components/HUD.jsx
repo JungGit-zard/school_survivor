@@ -886,7 +886,7 @@ export default function HUD({
     clearMilestone, applyUpgrade, recordLevelupAcquireExposure, recordLevelupWeaponCycle, recordLevelupOwnedWeaponCycle, consumeGuaranteedUpgradeChoices, discardUnavailableGuaranteedUpgradeChoices,
     confirmWeaponReplacement, cancelWeaponReplacement, discardPendingWeapon,
     cheatAcquireWeapon, resumeFromLevelup,
-    resetGame, continueToNextStage, continuousScoreBase, escapeResult,
+    restartCurrentStage, continueToNextStage, continuousScoreBase, escapeResult,
     togglePause, resumeGame, quitPausedRun, spawnMatilda,
     closeStudentDialogue, advanceIntro, skipIntro, toggleQuestInventory, closeQuestInventory,
     clearQuestToast, markQuestInventorySeen,
@@ -935,7 +935,7 @@ export default function HUD({
     discardPendingWeapon: s.discardPendingWeapon,
     cheatAcquireWeapon:   s.cheatAcquireWeapon,
     resumeFromLevelup:    s.resumeFromLevelup,
-    resetGame:            s.resetGame,
+    restartCurrentStage:  s.restartCurrentStage,
     continueToNextStage:   s.continueToNextStage,
     continuousScoreBase:   s.continuousScoreBase ?? 0,
     escapeResult:         s.escapeResult,
@@ -1751,7 +1751,7 @@ export default function HUD({
             </button>
             {devToolsVisible && (
               <>
-                <button type="button" style={styles.quickRestartButton} onClick={() => resetGame(currentStageId)} aria-label="Restart" title="Restart">
+                <button type="button" style={styles.quickRestartButton} onClick={() => restartCurrentStage()} aria-label="Restart" title="Restart">
                   R
                 </button>
                 <button type="button" style={styles.matildaBtn} onClick={() => { joystickDir.x = 0; joystickDir.z = 0; joystickDir.active = false; spawnMatilda() }} title={t('hud.summonMatilda')}>
@@ -1992,7 +1992,7 @@ export default function HUD({
               </div>
             )}
             <div data-testid="result-primary-actions" style={styles.resultButtons}>
-              <button data-ui-sfx="confirm" style={{ ...styles.restartBtn, ...styles.resultActionBtn }} onClick={() => resetGame(currentStageId)}>{t('hud.restart')}</button>
+              <button data-ui-sfx="confirm" style={{ ...styles.restartBtn, ...styles.resultActionBtn }} onClick={() => restartCurrentStage()}>{t('hud.restart')}</button>
               <button type="button" data-testid="result-to-lobby" data-ui-sfx="open" style={{ ...styles.titleBtn, ...styles.resultActionBtn }} onClick={() => openResultExitConfirm('lobby')}>{t('hud.toLobby')}</button>
               {titleExitAvailable && <button type="button" data-testid="result-to-title" data-ui-sfx="open" style={{ ...styles.titleBtn, ...styles.resultActionBtn, ...styles.toTitleBtn }} onClick={() => openResultExitConfirm('title')}>{t('hud.toTitle')}</button>}
               <button data-ui-sfx="open" style={{ ...styles.shopBtn, ...styles.resultActionBtn }} onClick={onOpenCoinShop}>{t('hud.coinShop')}</button>
