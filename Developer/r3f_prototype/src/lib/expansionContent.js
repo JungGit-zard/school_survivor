@@ -1147,25 +1147,30 @@ const DATA = {
           { "id": "exp_s8_rack_e4", "xUnits": 4.66, "xBlocks": 1.165, "zUnits": 16.4, "zBlocks": 4.1, "halfXUnits": 0.3, "halfXBlocks": 0.075, "halfZUnits": 0.8, "halfZBlocks": 0.2, "kind": "displayRack" }
         ],
         // 주인 있는 노점 4개 = 판매 노점(기획 §5-2·§5-7). Terry 결정 12-05 "노점 주인은 모두 격노한다": 부서지면 주인이 격노(상한 없음).
-        // 노점 HP는 여기 두지 않는다 — 정본은 lib/bungeoppangStall.js MARKET_STALL_RULES.maxHp(46, 2026-12-06 balanceqa 2차 — 12-05에는 52). 카운터 지점 = 상호작용 원 중심(반경 1.0u, 건물 매대는 1.6u), 떨이 손님 문 = 판매처 z ±2.5의 x ±7.8.
+        // 노점 HP는 여기 두지 않는다 — 정본은 lib/bungeoppangStall.js MARKET_STALL_RULES.maxHp(28 — 2026-12-09 배치 A2 뒤 balanceqa HP 쓸기, 판당 격노 1.34. 12-06 46, 12-05 52). 카운터 지점 = 상호작용 원 중심(반경 1.0u, 건물 매대는 1.6u), 떨이 손님 문 = 건물 판매처는 매대 z ±2.5의 x ±7.8(노점 판매처는 아래 D60).
         // 2026-12-09 A2(기획 §4-2): 카운터 = 노점 앞면 가운데에서 노점이 보는 쪽으로 0.3u 앞. 주인 = 노점 옆 끝에서 0.4u(로컬 x ±(반가로 + 0.4), z −0.15),
-        //   vendorYawDeg = 주인이 보는 지도 방향(노점 yawDeg와 같음 — 그림·주인 자세가 읽는다). 문은 노점마다 동·서 한쪽(왕붕어빵·따순손 동, 꿀단지 호떡 서, 빨간포차 동).
+        //   vendorYawDeg = 주인이 보는 지도 방향(노점 yawDeg와 같음 — 그림·주인 자세가 읽는다).
+        // 2026-12-09 떨이 손님 문 「D60」(balanceqa A2 측정 — 가장자리 x ±7.8 문에서 +0.9u 자리 손님이 진열대 e1에 막혔다, 판당 1.34건):
+        //   노점 판매처 문은 보도 x ±6.0(진열대 x ±6.8보다 안쪽). 문마다 손님 3명이 z 0 · +0.9 · −0.9에 서고, 셋 모두 노점까지 곧은 길이
+        //   몸 반지름(0.373u) 안에 다른 콜라이더가 없다(expansionContent.stage8.test.js). 빨간포차·왕붕어빵 동쪽, 꿀단지 호떡 서쪽.
+        //   따순손(대체 세일 자리): 동쪽 x 6.0에서 세 자리가 다 트이는 z는 8.70~9.75뿐(위는 뻥튀기 기계, 아래는 솜사탕 노점)이라 문 두 개가
+        //   들어가지 않는다 — 동쪽 (6.0, 9.2) 하나 + 서쪽 (−6.0, 4.0) 하나. 건물 판매처(약국·문방구) 문은 그대로 x ±7.8.
         "marketStalls": [
           { "shopId": "kingBungeoppang", "obstacleId": "exp_s8_stall_wa3", "nameKo": "왕붕어빵", "design": "mascot", "hasVendor": true, "counterRadiusUnits": 1.0, "counterRadiusBlocks": 0.25,
             "counterUnits": [-1.22, -6.5], "counterBlocks": [-0.305, -1.625], "vendorUnits": [0.38, -7.65], "vendorBlocks": [0.095, -1.9125], "vendorYawDeg": 180,
-            "saleCrowdDoorsUnits": [[7.8, -9.0], [7.8, -4.0]], "saleCrowdDoorsBlocks": [[1.95, -2.25], [1.95, -1.0]],
+            "saleCrowdDoorsUnits": [[6.0, -9.0], [6.0, -6.0]], "saleCrowdDoorsBlocks": [[1.5, -2.25], [1.5, -1.5]],
             "itemIds": ["bungeoppang"] },
           { "shopId": "redPocha", "obstacleId": "exp_s8_stall_ea1", "nameKo": "빨간포차", "design": "kitPocha", "hasVendor": true, "counterRadiusUnits": 1.0, "counterRadiusBlocks": 0.25,
             "counterUnits": [0.25, -12.27], "counterBlocks": [0.0625, -3.0675], "vendorUnits": [1.91, -13.38], "vendorBlocks": [0.4775, -3.345], "vendorYawDeg": 183,
-            "saleCrowdDoorsUnits": [[7.8, -14.77], [7.8, -9.77]], "saleCrowdDoorsBlocks": [[1.95, -3.6925], [1.95, -2.4425]],
+            "saleCrowdDoorsUnits": [[6.0, -14.81], [6.0, -11.81]], "saleCrowdDoorsBlocks": [[1.5, -3.7025], [1.5, -2.9525]],
             "itemIds": ["fishcakeBroth", "spicyTteokbokki"] },
           { "shopId": "warmHands", "obstacleId": "exp_s8_stall_wb1", "nameKo": "따순손", "design": "kitEggBread", "hasVendor": true, "counterRadiusUnits": 1.0, "counterRadiusBlocks": 0.25,
             "counterUnits": [-1.16, 12.33], "counterBlocks": [-0.29, 3.0825], "vendorUnits": [0.21, 10.87], "vendorBlocks": [0.0525, 2.7175], "vendorYawDeg": 170,
-            "saleCrowdDoorsUnits": [[7.8, 9.83], [7.8, 14.83]], "saleCrowdDoorsBlocks": [[1.95, 2.4575], [1.95, 3.7075]],
+            "saleCrowdDoorsUnits": [[6.0, 9.2], [-6.0, 4.0]], "saleCrowdDoorsBlocks": [[1.5, 2.3], [-1.5, 1.0]],
             "itemIds": ["eggBread", "roastedSweetPotato"] },
           { "shopId": "honeyHotteok", "obstacleId": "exp_s8_stall_eb1", "nameKo": "꿀단지 호떡", "design": "kitHotteok", "hasVendor": true, "counterRadiusUnits": 1.0, "counterRadiusBlocks": 0.25,
             "counterUnits": [1.16, 7.83], "counterBlocks": [0.29, 1.9575], "vendorUnits": [-0.21, 6.37], "vendorBlocks": [-0.0525, 1.5925], "vendorYawDeg": 190,
-            "saleCrowdDoorsUnits": [[-7.8, 5.33], [-7.8, 10.33]], "saleCrowdDoorsBlocks": [[-1.95, 1.3325], [-1.95, 2.5825]],
+            "saleCrowdDoorsUnits": [[-6.0, 5.8], [-6.0, 8.8]], "saleCrowdDoorsBlocks": [[-1.5, 1.45], [-1.5, 2.2]],
             "itemIds": ["honeyHotteok"] }
         ],
         // 가게 건물(경계 밖 정면, 매대는 가장자리 띠) — 부서지지 않는다.

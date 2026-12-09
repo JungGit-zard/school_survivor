@@ -183,7 +183,7 @@ export const E119_MALLET = Object.freeze({
   centerAheadUnits: 2.5,
   slamMs: 200,
   recoverMs: 600,
-  // 주인 있는 노점(HP 46 — 12-06, 15 × 3 = 45라 여전히 4번)을 4번이면 부순다(기획 §7-2). **아직 적용하지 않는다** — 기획 §5-7이 "STALL_STAGE_RULES.stage8.stallDamagers(떨이 손님만)와
+  // 주인 있는 노점(HP 28 — 2026-12-09 A2 뒤 46 → 28, 15 × 2 = 30이라 이제 2번. 12-06 HP 46에서는 4번)을 부순다(기획 §7-2). **아직 적용하지 않는다** — 기획 §5-7이 "STALL_STAGE_RULES.stage8.stallDamagers(떨이 손님만)와
   // 맞출지 단계 C에서 정함"으로 열어 두었고 치프 예외라는 결정이 없다. 정해지면 이 값을 노점 담당이 읽는다.
   stallDamage: 15,
 })

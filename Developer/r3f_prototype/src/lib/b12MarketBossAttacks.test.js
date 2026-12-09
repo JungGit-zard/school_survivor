@@ -9,8 +9,11 @@ import { certifyExpansionEscape, expansionPolygonContains, expansionSafetyContex
 import {
   MARKET_SHUTTER_BODY_RADIUS, MARKET_SHUTTER_GAP_MIN_FREE, MARKET_SHUTTER_MIN_TOTAL, isMarketShutterUp, lowerMarketShutter, marketShutterHazard,
   marketShutterLive, marketShutterObstacles, planMarketShutter, raiseMarketShutter,
+  MARKET_SHUTTER_EJECT_BODY_RADIUS, MARKET_SHUTTER_EJECT_MARGIN, MARKET_SHUTTER_GRAZE_MIN, MARKET_SHUTTER_GRAZE_X, MARKET_SHUTTER_MIN_PIECE, ejectZombiesFromMarketShutter, MARKET_SHUTTER_NEAR_MISS, marketShutterCandidateZs, marketShutterLineAt, polygonStripXRange,
 } from './marketShutter.js'
 import { createBossSummonState, stepBossSummon } from './expansionBossSummons.js'
+import { enemyCollisionRadius } from './enemySimulation.js'
+import { ENEMY_TYPE_CODES, createEnemyEntityPool } from './enemyEntityPool.js'
 import { bossSummonSaleTag, getSaleCrowdShops } from './expansionSpawns.js'
 import { getStageObjectSightObstacles, isStageObjectSightBlocked } from '../components/StageObjects/stageObjectColliders.js'
 import { MARKET_ABSOLUTE_HP } from './marketZombieContent.js'
@@ -30,6 +33,15 @@ const [ANCHOR_X, ANCHOR_Z] = [S8.layout.bossAnchorUnits[0], S8.layout.bossAnchor
 const AIM = -Math.PI / 4 // 남서쪽. rayAnglesRad = atan2(dx, dz).
 const towards = (d, extra = 0) => ({ playerX: ANCHOR_X + Math.sin(AIM + extra) * d, playerZ: ANCHOR_Z + Math.cos(AIM + extra) * d })
 const PLAYER_SPEED = 3
+// 장애물 → 월드 XZ 꼭짓점(돈 상자 그대로, cosY/sinY).
+const cornersOf = (o) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [o.x + a * o.halfX * o.cosY + b * o.halfZ * o.sinY, o.z - a * o.halfX * o.sinY + b * o.halfZ * o.cosY])
+// 떨어진 두 볼록 다각형 사이 최단 거리(꼭짓점 ↔ 변).
+function polyGap(A, B) {
+  const seg = ([px, pz], [ax, az], [bx, bz]) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(px - ax - t * dx, pz - az - t * dz) }
+  let m = Infinity
+  for (const [P, Q] of [[A, B], [B, A]]) for (const p of P) for (let i = 0; i < Q.length; i += 1) m = Math.min(m, seg(p, Q[i], Q[(i + 1) % Q.length]))
+  return m
+}
 const DEG = Math.PI / 180
 
 // 보스 하나를 1/60초 프레임으로 돌린다. 첫 공격 지연(2,500ms)을 넘기고 시작. patternIndex로 첫 패턴을 고른다.
@@ -189,13 +201,12 @@ describe('셔터 내리기 — 늘 빠져나갈 틈, 콜라이더와 겹쳐 길�
       expect((plan.z - pz) * Math.sign(exitZ - pz), label).toBeGreaterThan(0)
       expect(Math.abs(plan.z - pz) - plan.thicknessUnits / 2 - MARKET_SHUTTER_BODY_RADIUS, label).toBeGreaterThanOrEqual(1.2 - 1e-9)
       expect(plan.pieces.reduce((s, [a, b]) => s + (b - a), 0), label).toBeGreaterThanOrEqual(MARKET_SHUTTER_MIN_TOTAL)
-      // 벽 조각은 어떤 콜라이더와도 겹치지 않는다(노점·시계탑·진열대 앞에서 끊김).
+      // 벽 조각은 어떤 콜라이더(돈 상자 그대로)와도 겹치지 않는다(노점·시계탑·진열대 앞에서 끊김).
       for (const [a, b] of plan.pieces) {
         expect(b - a, label).toBeGreaterThan(0)
         for (const o of OBSTACLES) {
-          const overlapX = Math.min(b, o.x + o.halfX) - Math.max(a, o.x - o.halfX)
-          const overlapZ = Math.min(plan.z + 0.2, o.z + o.halfZ) - Math.max(plan.z - 0.2, o.z - o.halfZ)
-          expect(overlapX > 1e-6 && overlapZ > 1e-6, `${label} ${o.id}`).toBe(false)
+          const r = polygonStripXRange(cornersOf(o), plan.z - 0.2, plan.z + 0.2)
+          expect(Boolean(r) && Math.min(b, r[1]) - Math.max(a, r[0]) > 1e-6, `${label} ${o.id}`).toBe(false)
         }
       }
       // 열린 틈: 벽 조각이 틈 안으로 들어오지 않고, 틈 안 빈 폭(장애물 뺀)이 1.584u 이상.
@@ -209,6 +220,141 @@ describe('셔터 내리기 — 늘 빠져나갈 틈, 콜라이더와 겹쳐 길�
       }
       expect(Math.max(...free.map(([a, b]) => b - a)), label).toBeGreaterThanOrEqual(MARKET_SHUTTER_GAP_MIN_FREE - 1e-9)
     }
+  })
+  // ── 2026-12-09 balanceqa A2 측정 불합격 수정: 벽이 돈 노점을 감싸는 직사각형에서 끊겨 벽 끝과 실제 노점 면 사이가 비었다
+  //    (호떡 z 5.7 0.36u, 리어카·따순손 z 10.2 0.33u — 로사리 콜라이더는 폭 0.272u 상자라 샜다). 후보 줄 전부를 본다.
+  const LINES = marketShutterCandidateZs(SHUTTER, 'stage8').flatMap((z) => [-1, 1].map((side) => ({ z, side, line: marketShutterLineAt(SHUTTER, 'stage8', z, side, OBSTACLES) })))
+  const USED = LINES.filter((l) => l.line)
+  const POLYS = OBSTACLES.map((o) => ({ id: o.id, poly: cornersOf(o) }))
+  it('후보 줄마다 벽 끝과 돈 노점 면 사이 틈 0: 닫힌 쪽 [맵 끝 ~ 열린 틈 가장자리]이 벽 조각 + 벽 띠에 걸린 콜라이더로 빈틈없이 덮인다', () => {
+    expect(USED.length).toBeGreaterThanOrEqual(60)
+    for (const { z, side, line } of USED) {
+      const label = `z ${z} side ${side}`
+      const [g0, g1] = line.gapUnits
+      const w0 = side > 0 ? -S8.mapHalfXUnits : g1
+      const w1 = side > 0 ? g0 : S8.mapHalfXUnits
+      const cover = [...line.pieces, ...POLYS.map(({ poly }) => polygonStripXRange(poly, z - 0.2, z + 0.2)).filter(Boolean)].sort((a, b) => a[0] - b[0])
+      const holes = []
+      let reach = w0
+      for (const [a, b] of cover) {
+        if (b <= reach) continue
+        if (a > reach + 1e-9) holes.push([reach, Math.min(a, w1)])
+        reach = Math.max(reach, b)
+        if (reach >= w1) break
+      }
+      if (reach < w1 - 1e-9) holes.push([reach, w1])
+      // 빈 곳은 열린 틈 가장자리에 붙은 짧은 자투리(< 0.3u — 버린 짧은 조각, 틈을 조금 넓힐 뿐)만 허용. 벽 끝과 노점 사이 틈은 0.
+      const openingEdge = side > 0 ? w1 : w0
+      for (const [h0, h1] of holes) {
+        if (h1 - h0 <= 1e-9) continue
+        const atOpening = Math.abs(h0 - openingEdge) < 1e-9 || Math.abs(h1 - openingEdge) < 1e-9
+        expect(atOpening && h1 - h0 < MARKET_SHUTTER_MIN_PIECE, `${label} hole ${h0.toFixed(4)}~${h1.toFixed(4)}`).toBe(true)
+      }
+      // 벽 조각 끝이 맵 끝·틈 가장자리가 아니면 그 자리에 콜라이더가 맞닿아 있다(거리 0).
+      for (const [a, b] of line.pieces) {
+        for (const end of [a, b]) {
+          if (Math.abs(end - w0) < 1e-9 || Math.abs(end - w1) < 1e-9) continue
+          const touching = POLYS.some(({ poly }) => { const r = polygonStripXRange(poly, z - 0.2, z + 0.2); return r && end >= r[0] - 1e-9 && end <= r[1] + 1e-9 })
+          expect(touching, `${label} end ${end}`).toBe(true)
+        }
+      }
+    }
+  })
+  it('벽 조각이 콜라이더 면을 꺼낸 몸 폭(0~0.767u) 안에서 닿지 않고 스치는 줄은 없다(올라오는 벽이 꺼낸 좀비가 노점에 겹치지 않게) — 줄 ⑤ z 9.95·12.7, 리어카 ea2 앞 z −5.55는 빠졌다', () => {
+    // 띠에 걸리지 않은 콜라이더가 벽 조각과 꺼낸 몸 폭 안에서 스치지 않는다.
+    for (const { z, side, line } of USED) {
+      for (const [a, b] of line.pieces) {
+        const piece = [[a, z - 0.2], [b, z - 0.2], [b, z + 0.2], [a, z + 0.2]]
+        for (const { id, poly } of POLYS) {
+          if (polygonStripXRange(poly, z - 0.2, z + 0.2)) continue
+          const d = polyGap(piece, poly)
+          expect(d > 1e-6 && d < MARKET_SHUTTER_NEAR_MISS, `z ${z} side ${side} ${id} ${d.toFixed(3)}`).toBe(false)
+        }
+      }
+    }
+    // 스침 거리 = 꺼낸 몸이 띠 가장자리에서 차지하는 폭(몸 지름 + 띄움). 몸 = 밥줄 E113의 실제 충돌 반지름.
+    expect(MARKET_SHUTTER_EJECT_BODY_RADIUS).toBeCloseTo(enemyCollisionRadius(ENEMY_TYPE_CODES.E113), 9)
+    expect(MARKET_SHUTTER_NEAR_MISS).toBeCloseTo(2 * MARKET_SHUTTER_EJECT_BODY_RADIUS + MARKET_SHUTTER_EJECT_MARGIN, 12)
+    expect(MARKET_SHUTTER_NEAR_MISS).toBeCloseTo(0.767, 3)
+    for (const z of [9.95, 12.7, -5.55]) for (const side of [-1, 1]) expect(marketShutterLineAt(SHUTTER, 'stage8', z, side, OBSTACLES), `z ${z}`).toBe(null)
+    // 실제로 꺼내 본다(ejectZombiesFromMarketShutter 그대로): 남은 줄마다 벽 조각 x ± 몸 반지름 위 0.04u 간격, 띠 높이 9자리에 몸(밥줄 E113)을
+    // 놓는다. 콜라이더와 겹치지 않는(실제로 설 수 있는) 자리면 로사리 쪽이 어느 쪽이든(양쪽으로) 꺼낸다.
+    //   조각 안쪽(끊긴 끝에서 몸 + 0.15u 밖): 꺼낸 몸이 어떤 콜라이더에도 겹치지 않는다.
+    //   끊긴 끝 옆(그 노점 옆면에 붙어 선 몸): 옆면에 살짝 스칠 수는 있지만 꺼낸 몸 중심은 콜라이더 밖 0.05u 이상 — 노점 안으로 들어가
+    //   반대편으로 밀려 나가는 벽 통과는 없다. 중심이 띠 밖인 몸은 제 쪽으로 꺼낸다(벽 너머로 던지지 않는다).
+    const r = MARKET_SHUTTER_EJECT_BODY_RADIUS
+    const gapTo = (x, z, o) => { const dx = x - o.x, dz = z - o.z, lx = dx * o.cosY - dz * o.sinY, lz = dx * o.sinY + dz * o.cosY; return Math.hypot(Math.max(0, Math.abs(lx) - o.halfX), Math.max(0, Math.abs(lz) - o.halfZ)) }
+    const nearest = (x, z) => OBSTACLES.reduce((best, o) => { const d = gapTo(x, z, o); return d < best.d ? { d, id: o.id } : best }, { d: Infinity, id: null })
+    let ejected = 0
+    let grazed = 0
+    for (const { z, side, line } of USED) {
+      const pool = createEnemyEntityPool()
+      const half = line.thicknessUnits / 2
+      const [g0, g1] = line.gapUnits
+      const w0 = side > 0 ? -S8.mapHalfXUnits : g1
+      const w1 = side > 0 ? g0 : S8.mapHalfXUnits
+      const cutEnds = line.pieces.flatMap(([a, b]) => [...(a > w0 + 1e-6 ? [a] : []), ...(b < w1 - 1e-6 ? [b] : [])])
+      for (const [a, b] of line.pieces) {
+        for (let x = a - r; x <= b + r + 1e-9; x += 0.04) {
+          const nearCut = cutEnds.some((e) => Math.abs(x - e) <= r + MARKET_SHUTTER_GRAZE_X)
+          for (let k = 0; k < 9; k += 1) {
+            const zc = z - half - r + 1e-3 + (2 * (half + r) - 2e-3) * k / 8
+            if (nearest(x, zc).d < r - 1e-6) continue
+            for (const s of [-1, 1]) {
+              pool.reset()
+              const h = pool.spawn({ type: 'E113', x, y: 0, z: zc, hp: 10, maxHp: 10, visualScale: 4 / 3 })
+              if (ejectZombiesFromMarketShutter(pool, { z, thickness: line.thicknessUnits, pieces: line.pieces }, s, () => r, () => false) === 0) continue
+              const n = nearest(pool.posX[h.index], pool.posZ[h.index])
+              const label = `z ${z} x ${x.toFixed(3)} from ${zc.toFixed(3)} side ${s} ${n.id} ${n.d.toFixed(3)}`
+              if (nearCut) { expect(n.d, label).toBeGreaterThanOrEqual(MARKET_SHUTTER_GRAZE_MIN - 0.01); if (n.d < r) grazed += 1 } else expect(n.d, label).toBeGreaterThanOrEqual(r - 1e-6)
+              ejected += 1
+            }
+          }
+        }
+      }
+    }
+    console.log(`[B12 shutter eject] ${ejected} ejections checked, ${grazed} graze a stall side next to a cut end`)
+    expect(ejected).toBeGreaterThan(10000)
+  }, 120000)
+  it('열린 틈 규칙: 남은 줄은 모두 서·동 두 쪽 다 열 수 있고(번갈아 열기가 늘 지켜진다), 열린 2.4u 안 빈 폭(돈 상자 그대로, 몸 띠) ≥ 1.2u + 몸', () => {
+    const byZ = new Map()
+    for (const { z, side, line } of LINES) byZ.set(z, { ...(byZ.get(z) ?? {}), [side]: line })
+    let both = 0
+    for (const [z, sides] of byZ) {
+      // planMarketShutter는 두 쪽 다 되는 줄만 쓴다 — 한쪽만 되는 줄은 계획에 나오지 않는다(아래 ALL 검사).
+      if (sides[-1] && sides[1]) both += 1
+      for (const side of [-1, 1]) {
+        const line = sides[side]
+        if (!line) continue
+        const [g0, g1] = line.gapUnits
+        expect(g1 - g0).toBeCloseTo(2.4, 9)
+        expect(side < 0 ? g0 : g1).toBeCloseTo(side * 7.36, 9)
+        for (const [a, b] of line.pieces) expect(Math.min(b, g1) - Math.max(a, g0), `z ${z}`).toBeLessThanOrEqual(1e-9)
+        let free = [[g0, g1]]
+        for (const { poly } of POLYS) {
+          const r = polygonStripXRange(poly, z - 0.2 - MARKET_SHUTTER_BODY_RADIUS, z + 0.2 + MARKET_SHUTTER_BODY_RADIUS)
+          if (!r) continue
+          free = free.flatMap(([a, b]) => (r[1] <= a || r[0] >= b ? [[a, b]] : [[a, r[0]], [r[1], b]].filter(([u, v]) => v > u)))
+        }
+        expect(Math.max(0, ...free.map(([a, b]) => b - a)), `z ${z} side ${side}`).toBeGreaterThanOrEqual(MARKET_SHUTTER_GAP_MIN_FREE - 1e-9)
+      }
+    }
+    expect(both).toBeGreaterThanOrEqual(30)
+    for (const { plan, castIndex, px, pz } of ALL.filter((c) => c.plan)) {
+      expect(plan.gapSide, `(${px}, ${pz}) cast ${castIndex}`).toBe(castIndex % 2 === 0 ? -1 : 1)
+      expect(byZ.get(plan.z)[-1] && byZ.get(plan.z)[1], `z ${plan.z}`).toBeTruthy()
+    }
+  })
+  it('두 골목 모두 쓸 수 있는 줄(서·동 두 쪽 다 열리는 줄)이 넉넉하고 한 3u 띠에 몰리지 않는다 — 먹자골목 z −14…−4, 잡화골목 z 4…14', () => {
+    const both = [...new Set(LINES.map((l) => l.z))].filter((z) => LINES.filter((l) => l.z === z && l.line).length === 2)
+    const alleys = { foodAlley: both.filter((z) => z >= -14 && z <= -4), goodsAlley: both.filter((z) => z >= 4 && z <= 14) }
+    console.log(`[B12 shutter lines] foodAlley ${alleys.foodAlley.length}: ${alleys.foodAlley.join(' ')} | goodsAlley ${alleys.goodsAlley.length}: ${alleys.goodsAlley.join(' ')}`)
+    for (const [name, zs] of Object.entries(alleys)) {
+      expect(zs.length, name).toBeGreaterThanOrEqual(8)
+      expect(Math.max(...zs) - Math.min(...zs), name).toBeGreaterThan(3)
+    }
+    // 2026-12-09 꺼낸 몸 검사(스침 0.767u) 뒤 실측 — 먹자골목 −13.8 ~ −4.8 20줄, 잡화골목 4.7 ~ 11.95 12줄. 줄 수가 바뀌면 balanceqa에 알린다.
+    expect([alleys.foodAlley.length, alleys.goodsAlley.length]).toEqual([20, 12])
   })
   it('틈은 셔터마다 서쪽·동쪽 번갈아(짝수 회차 서쪽부터)', () => {
     const c = ALL.find((q) => q.castIndex === 0 && q.plan && Math.abs(q.px) < 0.5)

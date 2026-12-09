@@ -54,17 +54,21 @@ export const BUNGEOPPANG_VENDOR_RAGE = Object.freeze({
 })
 
 // Stage 8 「새싹 상점가」 주인 있는 노점 4개(기획 Planner/stage8_market_street_plan_20261205.md §5-7, Terry 12-05 "노점 주인은 모두 격노한다").
-// HP 46(이것이 유일한 정본 — expansionContent layout.marketStalls에는 HP를 두지 않는다), 나머지 닿음 값은 스7과 같다.
+// HP 28(이것이 유일한 정본 — expansionContent layout.marketStalls에는 HP를 두지 않는다), 나머지 닿음 값은 스7과 같다.
 // 2026-12-05 balanceqa 56판: 떨이 손님만 깎기(STALL_STAGE_RULES.stage8.stallDamagers) + HP 52 → 판당 격노 1.66(중앙 2), 둘 동시 0%,
 // 넷 모두 0%, 205초 셔터와 겹침 0%, 손님 6마리 중 2마리를 잡으면 노점이 산다(0/43). 45 + 모두 깎기는 판당 3.91·넷 모두 91%였다.
 // 2026-12-06 balanceqa 2차(실제 노점·주인 런타임, 회피 봇 56판): 52에서는 판당 격노 0.07 — 손님 6마리가 15초 창의 ~5.7초째부터 밀어서
 // 내버려 둔 세일 한 번이 최대 48~51만 깎는다. 46 → 판당 1.52(중앙 2), 둘 동시 0%, 넷 모두 0%, 205초 셔터 뒤 0, 6마리 중 2마리 잡으면 0.
 // 48은 세일 한 번 피해와 딱 같아 프레임 타이밍에 따라 뒤집히므로 46.
+// 2026-12-09 46 → 28(스8만 — 스3·스6 리어카·스7 노점은 그대로): A2 layout: the crowd reaches the stall later and fewer bodies fit, so 28 keeps
+// 'an ignored sale breaks the stall' — measured 1.34 rages/run, 2026-12-09. (배치 A2 + 떨이 손님 문 D60에서 손님이 노점에 늦게 닿고 짧은 옆면에
+// 3명만 붙어 세일 15초에 25~31만 깎였다 → 46에서는 616판 격노 0. balanceqa HP 쓸기: 28 → 판당 격노 1.34(예전 배치 1.26~1.30), 노점별 부서짐
+// 36% / 33% / 66%, 클리어율 43.8%, 손님 막힘 ≈ 0. 32는 1.11.) 지키는 것은 숫자가 아니라 "내버려 둔 세일은 노점을 부순다"(12-05 f50a8c25).
 // 좀비 닿음은 몸 반경으로 잰다(스8만): 스8 몸은 스7보다 크다(밥줄 E113 반경 0.373u > 고정 여유 0.36u) — 고정 여유로는 노점 면에 붙어 민
 // 떨이 손님(중심 = 면 + 0.374u)이 한 번도 닿지 않았다. 풀 좀비는 '몸 가장자리가 사각형에서 zombieContactBodySlackUnits 안'이면 닿음
 // (로사리와 같은 0.08u 여유), 훑는 상자는 가장 큰 스8 몸(E119 반경 0.579u) + 여유를 덮는 zombieContactScanPadUnits. 특수 적은 그 상자.
 // 스7(BUNGEOPPANG_STALL_RULES)은 slack이 없어 예전 고정 0.36u 그대로다.
-export const MARKET_STALL_RULES = Object.freeze({ ...BUNGEOPPANG_STALL_RULES, maxHp: 46, zombieContactBodySlackUnits: 0.08, zombieContactScanPadUnits: 0.7 })
+export const MARKET_STALL_RULES = Object.freeze({ ...BUNGEOPPANG_STALL_RULES, maxHp: 28, zombieContactBodySlackUnits: 0.08, zombieContactScanPadUnits: 0.7 })
 
 // 스테이지별 값. rage(추격 속도·예고·원·틱)는 스7과 같은 객체를 쓴다(Terry: 스8도 같은 값).
 //   shutterSec: 이 시각(게임 시계, 정지 제외)에 주인 있는 노점마다 셔터가 내려가고, 셔터 내린 노점은 닿아도 깎이지 않는다

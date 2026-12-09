@@ -4,6 +4,10 @@
 //   1. 자리 정하기(순수 함수 planMarketShutter): 로사리와 탈출구 사이, 거리 구역 ②(foodAlley)·④(goodsAlley) 안(광장 제외)에
 //      가로 셔터 벽 하나. 한쪽 보도 2.4u(gapUnits)는 늘 열어 둔다(셔터마다 서쪽·동쪽 번갈아). 로사리 몸에서 1.2u 안에는 내리지 않는다.
 //      노점·시계탑·진열대 콜라이더와 겹치는 자리는 그 앞에서 끊는다(노점 피해 없음) — 끊고 남은 벽 길이가 4u보다 짧으면 그 줄은 쓰지 않는다.
+//      2026-12-09(스8 배치 A2, balanceqa 셔터 새기 불합격 수정): 돈 노점은 감싸는 직사각형이 아니라 벽 띠와 실제 회전 상자가 겹치는 자리에서
+//      끊는다 — 벽 끝이 노점 면에 맞닿아 틈 0(예전에는 호떡 z 5.7에서 0.36u, 리어카·따순손 z 10.2에서 0.33u가 비어 로사리(0.272u 상자)가 샜다).
+//      벽 조각 위·아래 0.767u(MARKET_SHUTTER_NEAR_MISS = 꺼낸 몸이 차지하는 폭) 띠에 콜라이더가 걸리는 줄도 쓰지 않는다 — 올라오는 벽이 꺼낸 좀비가 그 틈의
+//      노점에 박혀 반대편으로 빠져나갔다(벽 통과 6건 중 4건이 따순손 둘레, 줄 ⑤의 z 9.95·12.7).
 //      열린 틈 안에 진열대가 걸려 몸 + 통로(1.2u)보다 좁아지는 줄도 쓰지 않는다(늘 빠져나갈 틈).
 //   2. 지금 서 있는 벽 하나(모듈 상태 marketShutterLive): 동시에 1개. 내려친 순간(스냅샷 active 시작) 올라오고 wallDurationMs(6초) 뒤,
 //      또는 보스가 죽거나 판이 끝나면(cancelExpansionAttack·clearExpansionAttacks) 걷힌다.
@@ -42,6 +46,35 @@ function obstacleBoxes(obstacles) {
   }
   return out
 }
+// 장애물 → 월드 XZ 꼭짓점 4개(회전 상자 그대로). 로컬 (lx, lz) → (x + lx·c + lz·s, z − lx·s + lz·c) — 장애물 cosY/sinY와 같은 회전.
+function obstacleCorners(o) {
+  const c = o.cosY ?? (o.rotationY ? Math.cos(o.rotationY) : 1)
+  const s = o.sinY ?? (o.rotationY ? Math.sin(o.rotationY) : 0)
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [o.x + a * o.halfX * c + b * o.halfZ * s, o.z - a * o.halfX * s + b * o.halfZ * c])
+}
+function obstaclePolygons(obstacles) {
+  const out = []
+  for (const o of obstacles ?? []) {
+    if (!o || !Number.isFinite(o.x + o.z + o.halfX + o.halfZ)) continue
+    out.push(obstacleCorners(o))
+  }
+  return out
+}
+// 볼록 다각형이 가로 띠 z0 ≤ z ≤ z1과 겹치는 부분의 x 구간 [x0, x1](겹치지 않으면 null). 잘린 다각형의 꼭짓점 = 띠 안 꼭짓점 + 변과 띠 경계의 교점.
+export function polygonStripXRange(poly, z0, z1) {
+  let x0 = Infinity
+  let x1 = -Infinity
+  const take = (x) => { if (x < x0) x0 = x; if (x > x1) x1 = x }
+  for (let i = 0; i < poly.length; i += 1) {
+    const [ax, az] = poly[i]
+    const [bx, bz] = poly[(i + 1) % poly.length]
+    if (az >= z0 && az <= z1) take(ax)
+    for (const zb of [z0, z1]) {
+      if ((az - zb) * (bz - zb) < 0) take(ax + (bx - ax) * (zb - az) / (bz - az))
+    }
+  }
+  return x0 <= x1 ? [x0, x1] : null
+}
 // [a, b] 구간 목록에서 cut 구간들을 빼고 남은 조각(길이 순서 = x 오름차순).
 function subtractIntervals(a, b, cuts) {
   let pieces = [[a, b]]
@@ -58,7 +91,7 @@ function subtractIntervals(a, b, cuts) {
 }
 const lengthOf = (pieces) => pieces.reduce((sum, [a, b]) => sum + (b - a), 0)
 
-// 틈 쪽 부호: 셔터마다 번갈아(짝수 회차 = 서쪽 −1부터). 그 쪽이 안 되면 반대쪽을 한 번 본다.
+// 틈 쪽 부호: 셔터마다 번갈아(짝수 회차 = 서쪽 −1부터). [이번 쪽, 반대쪽] — planMarketShutter는 두 쪽 다 되는 줄만 쓴다.
 export function marketShutterGapSides(castIndex) {
   const first = (castIndex ?? 0) % 2 === 0 ? -1 : 1
   return [first, -first]
@@ -81,6 +114,7 @@ export function planMarketShutter(p, at) {
   const dir = exitZ >= at.playerZ ? 1 : -1
   const prefer = at.playerZ + dir * p.preferAheadUnits
   const boxes = obstacleBoxes(at.obstacles)
+  const polys = obstaclePolygons(at.obstacles)
   // 후보 줄: 지정 구역(②·④) 안, 로사리와 탈출구 사이, 로사리에서 minDz 이상, 탈출구에서 exitClear 이상.
   const candidates = []
   for (const name of p.zones ?? []) {
@@ -97,30 +131,127 @@ export function planMarketShutter(p, at) {
     }
   }
   candidates.sort((a, b) => Math.abs(a - prefer) - Math.abs(b - prefer) || a - b)
-  const innerGapX = p.playerHalfXUnits - p.gapUnits
+  // 2026-12-09: 서·동 번갈아 열기를 지키려고 두 쪽 다 쓸 수 있는 줄만 쓴다(한쪽만 되는 줄은 건너뛴다 — 예전에는 반대쪽으로 넘어갔다).
+  const [first, second] = marketShutterGapSides(at.castIndex)
   for (const z of candidates) {
-    // 벽 띠(z ± 두께/2)에 걸리는 장애물의 x 구간 — 벽은 그 앞에서 끊긴다.
-    const wallCuts = boxes.filter((b) => b.z1 > z - half && b.z0 < z + half).map((b) => [b.x0, b.x1])
-    // 틈을 지나는 몸이 닿는 띠(z ± (두께/2 + 몸))에 걸리는 장애물 — 틈의 빈 폭을 줄인다.
-    const laneCuts = boxes.filter((b) => b.z1 > z - half - MARKET_SHUTTER_BODY_RADIUS && b.z0 < z + half + MARKET_SHUTTER_BODY_RADIUS).map((b) => [b.x0, b.x1])
-    for (const side of marketShutterGapSides(at.castIndex)) {
-      const g0 = side > 0 ? innerGapX : -p.playerHalfXUnits
-      const g1 = side > 0 ? p.playerHalfXUnits : -innerGapX
-      const freeGap = subtractIntervals(g0, g1, laneCuts)
-      if (!freeGap.some(([a, b]) => b - a >= MARKET_SHUTTER_GAP_MIN_FREE - EPS)) continue
-      // 닫힌 쪽은 맵 끝(±mapHalfX)까지 — 로사리 이동 한계(±7.36) 밖 가장자리 띠로 좀비가 돌아가지 못하게.
-      const w0 = side > 0 ? -halfMapX : -innerGapX
-      const w1 = side > 0 ? innerGapX : halfMapX
-      const pieces = subtractIntervals(w0, w1, wallCuts).filter(([a, b]) => b - a >= MARKET_SHUTTER_MIN_PIECE)
-      if (lengthOf(pieces) < MARKET_SHUTTER_MIN_TOTAL) continue
-      return {
-        z, thicknessUnits: p.thicknessUnits, gapSide: side, gapUnits: [g0, g1],
-        pieces: pieces.map(([a, b]) => [Math.round(a * 1000) / 1000, Math.round(b * 1000) / 1000]),
-        durationMs: p.wallDurationMs, exitZ,
+    const line = shutterLineAt(p, z, first, halfMapX, boxes, polys)
+    if (line && shutterLineAt(p, z, second, halfMapX, boxes, polys)) return { ...line, durationMs: p.wallDurationMs, exitZ }
+  }
+  return null
+}
+
+// 한 줄(z, 틈 쪽 side)의 벽 조각. 쓸 수 없는 줄이면 null. planMarketShutter와 테스트(marketShutterLineAt)가 같은 함수를 쓴다.
+function shutterLineAt(p, z, side, halfMapX, boxes, polys) {
+  const half = p.thicknessUnits / 2
+  const innerGapX = p.playerHalfXUnits - p.gapUnits
+  // 틈을 지나는 몸이 닿는 띠(z ± (두께/2 + 몸))에 걸리는 장애물(감싸는 상자, 넉넉하게) — 틈의 빈 폭을 줄인다.
+  const laneCuts = boxes.filter((b) => b.z1 > z - half - MARKET_SHUTTER_BODY_RADIUS && b.z0 < z + half + MARKET_SHUTTER_BODY_RADIUS).map((b) => [b.x0, b.x1])
+  const g0 = side > 0 ? innerGapX : -p.playerHalfXUnits
+  const g1 = side > 0 ? p.playerHalfXUnits : -innerGapX
+  const freeGap = subtractIntervals(g0, g1, laneCuts)
+  if (!freeGap.some(([a, b]) => b - a >= MARKET_SHUTTER_GAP_MIN_FREE - EPS)) return null
+  // 벽 띠(z ± 두께/2)와 실제 장애물(돈 상자 그대로)이 겹치는 x 구간 — 벽은 거기서 끊겨 노점 면에 맞닿는다(틈 0).
+  const wallCuts = []
+  for (const poly of polys) {
+    const r = polygonStripXRange(poly, z - half, z + half)
+    if (r && r[1] - r[0] > 0) wallCuts.push(r)
+  }
+  // 닫힌 쪽은 맵 끝(±mapHalfX)까지 — 로사리 이동 한계(±7.36) 밖 가장자리 띠로 좀비가 돌아가지 못하게.
+  const w0 = side > 0 ? -halfMapX : -innerGapX
+  const w1 = side > 0 ? innerGapX : halfMapX
+  // 아주 짧은 조각은 버리되, 두 장애물 사이를 메우는 조각(양 끝이 다 끊긴 자리)은 남긴다 — 버리면 그 자리가 구멍이 된다.
+  const pieces = subtractIntervals(w0, w1, wallCuts).filter(([a, b]) => b - a >= MARKET_SHUTTER_MIN_PIECE || (a > w0 + EPS && b < w1 - EPS && b - a > EPS))
+  if (lengthOf(pieces) < MARKET_SHUTTER_MIN_TOTAL) return null
+  // 꺼낸 몸 검사(balanceqa 합격 기준 '벽 통과 0'): 벽이 올라올 때 꺼내질 수 있는 몸 자리(조각 x ± 몸, z ± (두께/2 + 몸)) 중
+  // 콜라이더와 겹치지 않는(실제로 설 수 있는) 자리마다, 양쪽 어느 쪽으로 꺼내도(로사리 쪽이 어느 쪽이든)
+  //   - 조각 안쪽(벽 끝이 노점에 맞닿아 끊긴 끝에서 몸 반지름 + MARKET_SHUTTER_GRAZE_X 밖): 꺼낸 몸이 어떤 콜라이더에도 겹치지 않는다
+  //     — 벽 띠 위·아래 MARKET_SHUTTER_NEAR_MISS(꺼낸 몸이 차지하는 폭)로 스치는 노점은 여기서 걸린다(따순손 z 9.95·12.7, 리어카 z −5.55).
+  //   - 끊긴 끝 바로 옆(그 노점 옆면에 붙어 선 몸): 꺼낸 몸 중심이 콜라이더 밖 MARKET_SHUTTER_GRAZE_MIN 이상 — 옆면에 살짝 스칠 수는 있어도
+  //     (돈 옆면이 0.77u에서 최대 0.14u 기운다) 중심이 노점 안으로 들어가 반대편으로 밀려 나가는 일(벽 통과)은 없다. 노점 뒤에 붙어 선 몸을
+  //     벽 너머(노점 안)로 꺼내는 줄도 여기서 걸린다.
+  // 몸 = 밥줄 E113, 꺼낸 자리 = 띠 면 + 반지름 + 0.02u(ejectZombiesFromMarketShutter와 같은 식). 0.05u × 띠 높이 9자리(양 끝 포함) 표본.
+  if (!ejectionSafe(z, half, pieces, polys, w0, w1)) return null
+  return { z, thicknessUnits: p.thicknessUnits, gapSide: side, gapUnits: [g0, g1], pieces }
+}
+
+const EJECT_SAMPLE_X = 0.05
+const EJECT_SAMPLE_Z = 9
+export const MARKET_SHUTTER_GRAZE_X = 0.15        // 끊긴 끝 옆 스침 허용 폭(몸 반지름에 더함, 0.0375블록) — 돈 옆면 기울기 0.77u × tan 10° ≈ 0.14u
+export const MARKET_SHUTTER_GRAZE_MIN = 0.05      // 스침 자리에서도 꺼낸 몸 중심은 콜라이더에서 이만큼 밖(0.0125블록)
+// 점 → 볼록 다각형 거리(안이면 0).
+function pointPolygonDistance(px, pz, poly) {
+  let inside = true
+  let m = Infinity
+  for (let i = 0; i < poly.length; i += 1) {
+    const [ax, az] = poly[i]
+    const [bx, bz] = poly[(i + 1) % poly.length]
+    const dx = bx - ax
+    const dz = bz - az
+    if (dx * (pz - az) - dz * (px - ax) < 0) inside = false
+    const len2 = dx * dx + dz * dz
+    const t = len2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / len2)) : 0
+    m = Math.min(m, Math.hypot(px - ax - t * dx, pz - az - t * dz))
+  }
+  return inside ? 0 : m
+}
+function nearestPolygonDistance(x, z, polys) {
+  let m = Infinity
+  for (const poly of polys) m = Math.min(m, pointPolygonDistance(x, z, poly))
+  return m
+}
+// 끊긴 조각 끝(맵 끝·열린 틈 가장자리가 아닌 끝)에서 x까지 가장 가까운 거리.
+function distanceToCutEnd(x, pieces, w0, w1) {
+  let m = Infinity
+  for (const [a, b] of pieces) {
+    if (a > w0 + EPS) m = Math.min(m, Math.abs(x - a))
+    if (b < w1 - EPS) m = Math.min(m, Math.abs(x - b))
+  }
+  return m
+}
+function ejectionSafe(z, half, pieces, polys, w0, w1) {
+  const r = MARKET_SHUTTER_EJECT_BODY_RADIUS
+  const near = polys.filter((poly) => polygonStripXRange(poly, z - half - MARKET_SHUTTER_NEAR_MISS - r, z + half + MARKET_SHUTTER_NEAR_MISS + r))
+  if (!near.length) return true
+  const out = half + r + MARKET_SHUTTER_EJECT_MARGIN
+  for (const [a, b] of pieces) {
+    const n = Math.max(1, Math.ceil((b - a + 2 * r) / EJECT_SAMPLE_X))
+    for (let i = 0; i <= n; i += 1) {
+      const x = a - r + (b - a + 2 * r) * i / n
+      const need = distanceToCutEnd(x, pieces, w0, w1) <= r + MARKET_SHUTTER_GRAZE_X ? MARKET_SHUTTER_GRAZE_MIN : r - EPS
+      for (let k = 0; k < EJECT_SAMPLE_Z; k += 1) {
+        // 띠 높이 표본은 양 끝(꺼내는 범위 가장자리)을 포함한다 — 노점 뒤에 붙어 선 몸은 그 가장자리에만 설 수 있다.
+        const dz = -(half + r) + 2 * (half + r) * k / (EJECT_SAMPLE_Z - 1)
+        const zc = z + dz * (1 - 1e-4)
+        if (nearestPolygonDistance(x, zc, near) < r - EPS) continue // 그 자리엔 몸이 설 수 없다(이미 콜라이더와 겹침)
+        // 중심이 띠 밖이면 제 쪽으로만, 띠 안이면 로사리 쪽(어느 쪽이든)으로 꺼낸다(ejectZombiesFromMarketShutter와 같은 규칙).
+        const up = Math.abs(dz) > half + EPS ? dz >= 0 : null
+        if (up !== false && nearestPolygonDistance(x, z + out, near) < need) return false
+        if (up !== true && nearestPolygonDistance(x, z - out, near) < need) return false
       }
     }
   }
-  return null
+  return true
+}
+
+/** 테스트용: 그 스테이지의 한 줄(z, side)을 planMarketShutter와 같은 규칙으로 본다(로사리·보스·탈출구 거리 조건은 빼고). 못 쓰면 null. */
+export function marketShutterLineAt(p, stageId, z, side, obstacles) {
+  const halfMapX = EXPANSION_STAGES[stageId]?.mapHalfXUnits
+  if (!p || !Number.isFinite(halfMapX)) return null
+  return shutterLineAt(p, z, side, halfMapX, obstacleBoxes(obstacles), obstaclePolygons(obstacles))
+}
+/** 테스트용: 지정 구역(②·④) 안 후보 줄 z 전부(간격 MARKET_SHUTTER_STEP). */
+export function marketShutterCandidateZs(p, stageId) {
+  const layout = EXPANSION_STAGES[stageId]?.layout
+  const half = p.thicknessUnits / 2
+  const out = []
+  for (const name of p.zones ?? []) {
+    const zone = layout?.zonesUnits?.[name]
+    if (!zone) continue
+    const lo = Math.min(zone[0], zone[1]) + half
+    const hi = Math.max(zone[0], zone[1]) - half
+    for (let z = lo; z <= hi + EPS; z += MARKET_SHUTTER_STEP) out.push(Math.round(z * 1000) / 1000)
+  }
+  return out
 }
 
 // 벽 조각 → 월드 XZ 사각형(반시계). 판정·그림·탈출 인증이 같은 사각형을 쓴다.
@@ -149,8 +280,16 @@ export function isMarketShutterUp() { return marketShutterLive.up }
 // 내려친 순간 몸(충돌 반지름)이 벽 조각 띠에 걸친 풀 좀비를 그 자리에서 벽 밖으로 꺼낸다 — 벽 안에 박힌 좀비 0.
 // 구멍을 뚫지 않는다: 좀비 자리마다 ±0.6u 구멍을 내면 1.2u 틈(로사리 몸 지름 0.384u보다 넓다)이 생겨 로사리 지름길이 된다.
 // 꺼내는 쪽 = 로사리 쪽(벽 뒤에 갇혀 6초 동안 벽을 미는 좀비가 생기지 않게). 로사리가 줄 위에 서 있으면(구멍 경우) 가까운 쪽.
+// 단 중심이 벽 띠 밖인 몸은 늘 제 쪽(2026-12-09 — 벽 너머로 던지면 그 사이 노점을 뚫는다).
 // 꺼낸 거리는 벽 두께 + 몸 지름 이하(0.4 + 2 × 0.37 ≈ 1.1u, 0.28블록). 노점과 겹치면 다음 프레임 enemySimulation 위치 정리가 민다.
 export const MARKET_SHUTTER_EJECT_MARGIN = 0.02   // 벽 면에서 이만큼 더 띄운다(0.005블록)
+// 꺼내는 몸 = 밥줄 E113(스8 좀비 대부분, 충돌 반지름 0.28 × 4/3 = 0.373u — enemySimulation enemyCollisionRadius와 같은 값, 0.093블록).
+export const MARKET_SHUTTER_EJECT_BODY_RADIUS = 0.28 * 4 / 3
+// 스침 금지 거리(2026-12-09 balanceqa — 통과 0이 합격 기준): 꺼낸 몸은 벽 띠 가장자리에서 몸 지름 + 띄움까지 차지한다
+// (중심 = 띠 가장자리 + 반지름 + 0.02u). 벽 조각과 콜라이더가 이 거리 안에서 닿지 않고 스치면 꺼낸 몸이 그 콜라이더에 겹치므로 그 줄은 안 쓴다.
+// = 2 × 0.373 + 0.02 ≈ 0.767u(0.19블록). 12-09 첫 수정의 0.4u로는 z −5.55(리어카 ea2 앞 0.51u) 같은 줄에서 꺼낸 몸이 노점에 겹쳤다.
+// 더 큰 몸(치프 E119 반지름 0.579u 등)은 이 거리를 넘을 수 있다 — 그때는 다음 프레임 위치 정리가 민다.
+export const MARKET_SHUTTER_NEAR_MISS = 2 * MARKET_SHUTTER_EJECT_BODY_RADIUS + MARKET_SHUTTER_EJECT_MARGIN
 let ejectPool = null
 let ejectRadiusOf = null
 let ejectSkipType = null
@@ -177,7 +316,9 @@ export function ejectZombiesFromMarketShutter(pool, { z, thickness, pieces }, si
     const dz = pool.posZ[i] - z
     if (Math.abs(dz) > half + r) continue
     if (!pieces.some(([a, b]) => x >= a - r && x <= b + r)) continue
-    const s = side || (dz >= 0 ? 1 : -1)
+    // 2026-12-09: 중심이 벽 띠 밖인 몸(가장자리만 띠에 걸침)은 제 쪽으로 살짝 민다 — 벽 너머로 던지면 그 사이 노점을 뚫고 지나간다
+    // (노점 뒤에 붙어 선 몸이 노점 안으로 꺼내져 반대편으로 밀려 나간 '벽 통과'). 중심이 띠 안인 몸만 side(로사리 쪽)로 꺼낸다.
+    const s = Math.abs(dz) > half + EPS ? (dz >= 0 ? 1 : -1) : (side || (dz >= 0 ? 1 : -1))
     const nz = z + s * (half + r + MARKET_SHUTTER_EJECT_MARGIN)
     pool.posZ[i] = nz
     if (pool.lastSafeZ) { pool.lastSafeX[i] = x; pool.lastSafeZ[i] = nz }

@@ -3,11 +3,13 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { EXPANSION_BOSSES, EXPANSION_ENEMIES, EXPANSION_STAGES, expansionObstacleRotationY, getExpansionStageConfig, getStageContactDamageMultiplier } from './expansionContent.js'
+import { EXPANSION_BOSSES, EXPANSION_ENEMIES, EXPANSION_STAGES, expansionObstacleRotationY, getExpansionStageConfig, getExpansionStats, getStageContactDamageMultiplier } from './expansionContent.js'
 import { EXPANSION_STAGE8_GREENHOUSE_ARCHIVE } from './expansionStage8GreenhouseArchive.js'
 import { ENEMY_TYPE_CODES, ENEMY_TYPE_NAMES, enemyTypeFromCode } from './enemyEntityPool.js'
 import { MARKET_ABSOLUTE_HP, MARKET_BOSS_TYPE_CODE, MARKET_ROWS, MARKET_TYPE_CODES, MARKET_TYPE_IDS } from './marketZombieContent.js'
 import { getStageBounds, isStageVisible, VISIBLE_STAGE_IDS } from './stageConfig.js'
+import { SALE_CROWD_SLOT_SPACING, expansionSaleCrowdPositions, getSaleCrowdGoal } from './expansionSpawns.js'
+import { getStageObjectSightObstacles } from '../components/StageObjects/stageObjectColliders.js'
 import { getPlayerMovementBounds } from './playerMovementBounds.js'
 import { getPlayerStartPosition } from './playerStartPosition.js'
 import { getStageVendingPlacement, isWithinStageVendingRange } from './stageVending.js'
@@ -450,7 +452,7 @@ describe('stage8 맵 — 배치 A2 「각을 섞은 배치」 콜라이더·통�
     expect(S8.popCannon).toMatchObject({ times: [40, 100, 160, 220], radiusUnits: 2.5, zombieDamage: 40, playerDamage: 0 })
   })
 
-  it('판매 노점 4개(wa3·ea1·wb1·eb1 — HP는 layout에 없고 bungeoppangStall MARKET_STALL_RULES 46 하나)와 가게 2곳: 카운터는 노점이 보는 면 앞, 주인은 노점 옆 끝 밖·이동 한계 안·노점과 같은 각, 문은 카운터 z ±2.5, 문 → 노점 길이 막히지 않음', () => {
+  it('판매 노점 4개(wa3·ea1·wb1·eb1 — HP는 layout에 없고 bungeoppangStall MARKET_STALL_RULES 28 하나)와 가게 2곳: 카운터는 노점이 보는 면 앞, 주인은 노점 옆 끝 밖·이동 한계 안·노점과 같은 각, 떨이 손님 문 D60', () => {
     expect(lay.marketStalls.map((s) => [s.shopId, s.obstacleId])).toEqual([
       ['kingBungeoppang', 'exp_s8_stall_wa3'], ['redPocha', 'exp_s8_stall_ea1'], ['warmHands', 'exp_s8_stall_wb1'], ['honeyHotteok', 'exp_s8_stall_eb1'],
     ])
@@ -459,10 +461,11 @@ describe('stage8 맵 — 배치 A2 「각을 섞은 배치」 콜라이더·통�
     expect([...S8.flashSale.order].sort()).toEqual([...shopIds].sort())
     // 기획 §4-2 표 그대로.
     expect(lay.marketStalls.map((s) => [s.shopId, s.counterUnits, s.vendorUnits, s.vendorYawDeg, s.saleCrowdDoorsUnits])).toEqual([
-      ['kingBungeoppang', [-1.22, -6.5], [0.38, -7.65], 180, [[7.8, -9], [7.8, -4]]],
-      ['redPocha', [0.25, -12.27], [1.91, -13.38], 183, [[7.8, -14.77], [7.8, -9.77]]],
-      ['warmHands', [-1.16, 12.33], [0.21, 10.87], 170, [[7.8, 9.83], [7.8, 14.83]]],
-      ['honeyHotteok', [1.16, 7.83], [-0.21, 6.37], 190, [[-7.8, 5.33], [-7.8, 10.33]]],
+      // 문은 2026-12-09 balanceqa 「D60」(보도 x ±6.0, 진열대 안쪽). 따순손은 동쪽에 세 자리가 다 트이는 z가 한 곳뿐이라 동·서 하나씩.
+      ['kingBungeoppang', [-1.22, -6.5], [0.38, -7.65], 180, [[6, -9], [6, -6]]],
+      ['redPocha', [0.25, -12.27], [1.91, -13.38], 183, [[6, -14.81], [6, -11.81]]],
+      ['warmHands', [-1.16, 12.33], [0.21, 10.87], 170, [[6, 9.2], [-6, 4]]],
+      ['honeyHotteok', [1.16, 7.83], [-0.21, 6.37], 190, [[-6, 5.8], [-6, 8.8]]],
     ])
     const start = getPlayerStartPosition('stage8')
     for (const s of lay.marketStalls) {
@@ -489,14 +492,8 @@ describe('stage8 맵 — 배치 A2 「각을 섞은 배치」 콜라이더·통�
       expect(s.vendorUnits[1]).toBeGreaterThanOrEqual(pb.minZ)
       expect(s.vendorUnits[1]).toBeLessThanOrEqual(pb.maxZ)
       expect(s.vendorYawDeg, s.shopId).toBe(o.yawDeg)
-      // 떨이 손님 문 = 카운터 z ±2.5, x ±7.8(가장자리 띠). 문 → 노점 가까운 면까지 곧은 길에 다른 콜라이더가 몸 반지름(0.37u) 안에 없다.
-      for (const d of s.saleCrowdDoorsUnits) {
-        expect(Math.abs(d[0])).toBe(7.8)
-        expect(Math.abs(d[1] - s.counterUnits[1])).toBeCloseTo(2.5, 9)
-        const P = cornersOf(o)
-        const end = edgesOf(P).map(([u, v]) => closestOnSeg(d, u, v)).sort((p, q) => dist(d, p) - dist(d, q))[0]
-        for (const b of obs) if (b !== o) expect(segBoxDist(d, end, b), `${s.shopId} ${d} ${b.id}`).toBeGreaterThanOrEqual(0.37)
-      }
+      // 떨이 손님 문(보도 x ±6.0)은 이동 한계 안, 진열대(x ±6.8~)보다 안쪽.
+      for (const d of s.saleCrowdDoorsUnits) expect(Math.abs(d[0]), s.shopId).toBe(6)
       expect(s.counterBlocks).toEqual(s.counterUnits.map((v) => v / 4))
       expect(s.vendorBlocks).toEqual(s.vendorUnits.map((v) => v / 4))
       expect(s.saleCrowdDoorsBlocks).toEqual(s.saleCrowdDoorsUnits.map((d) => d.map((v) => v / 4)))
@@ -507,6 +504,39 @@ describe('stage8 맵 — 배치 A2 「각을 섞은 배치」 콜라이더·통�
     expect(obs.filter((o) => vendorObstacles.has(o.id)).map((o) => o.id)).toHaveLength(4)
     // 앞면이 카메라(남쪽) 쪽: 노점이 보는 방향의 z 성분이 0.98 이상(10° 이하).
     for (const o of stalls) expect(facing(o)[1], o.id).toBeGreaterThanOrEqual(Math.cos(10 * Math.PI / 180) - 1e-12)
+  })
+
+  it('떨이 손님 6명 모두(문마다 z 0 · +0.9 · −0.9 세 자리): 실제 나오는 자리 그대로 서고, 노점까지 곧게 걷는 길에 다른 콜라이더가 몸 반지름 안에 없다', () => {
+    // 2026-12-09 balanceqa A2 측정: 문 가운데만 재서 빨간포차 동쪽 문의 +0.9u 손님이 진열대 e1에 막혔다(판당 1.34건). 이제 세 자리 모두 잰다.
+    // 걷는 길 = 그 자리 → 목표(노점 중심, getSaleCrowdGoal)로 곧게, 몸이 노점에 닿을 때까지(세일 손님은 장애물 돌기를 끈다 — enemySimulation).
+    const r = 0.28 * (getExpansionStats('E113')?.scale ?? 1) * 4 / 3 // expansionSpawns bodyRadius와 같은 식(E113 0.373u)
+    const sight = getStageObjectSightObstacles('stage8')
+    const far = { x: 0, z: 60 } // 로사리는 멀리(문 앞 2u 규칙이 자리를 옮기지 않게)
+    const gapToBox = (o, x, z) => { const [lx, lz] = toLocal(o, x, z); return Math.hypot(Math.max(0, Math.abs(lx) - o.halfXUnits), Math.max(0, Math.abs(lz) - o.halfZUnits)) }
+    let checked = 0
+    for (const s of lay.marketStalls) {
+      const o = byId(s.obstacleId)
+      const goal = getSaleCrowdGoal('stage8', s.shopId)
+      expect([goal.x, goal.z]).toEqual([o.xUnits, o.zUnits])
+      const pos = expansionSaleCrowdPositions('E113', 'stage8', s.shopId, far, getStageBounds('stage8'), 6, sight)
+      expect(pos, s.shopId).toHaveLength(6)
+      pos.forEach(([x, , z], i) => {
+        // 문 자리 그대로(막혀서 다른 자리로 옮겨지지 않았다): 문 i % 2, z 오프셋 0 · +0.9 · −0.9.
+        const [dx, dz] = s.saleCrowdDoorsUnits[i % 2]
+        const slot = Math.floor(i / 2)
+        const off = slot === 0 ? 0 : (slot % 2 === 1 ? 1 : -1) * Math.ceil(slot / 2) * SALE_CROWD_SLOT_SPACING
+        expect([x, z], `${s.shopId} ${i}`).toEqual([dx, dz + off])
+        // 곧게 걷다 노점에 닿는 자리까지.
+        const len = Math.hypot(goal.x - x, goal.z - z)
+        let t = 0
+        while (t < len && gapToBox(o, x + (goal.x - x) * t / len, z + (goal.z - z) * t / len) > r) t += 0.005
+        expect(t, `${s.shopId} ${i}`).toBeLessThan(len)
+        const end = [x + (goal.x - x) * t / len, z + (goal.z - z) * t / len]
+        for (const b of obs) if (b !== o) expect(segBoxDist([x, z], end, b), `${s.shopId} ${i} (${x}, ${z.toFixed(2)}) ${b.id}`).toBeGreaterThanOrEqual(r)
+        checked += 1
+      })
+    }
+    expect(checked).toBe(24)
   })
 })
 

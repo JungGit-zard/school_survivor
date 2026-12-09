@@ -33,12 +33,12 @@ afterEach(() => {
 })
 
 describe('노점 깎는 몸 — 규칙 데이터', () => {
-  it('stallDamagers 한 값: 스7 모두, 스8 떨이 손님만. 스8 노점 HP 46은 MARKET_STALL_RULES 하나뿐(layout에 HP 없음)', () => {
+  it('stallDamagers 한 값: 스7 모두, 스8 떨이 손님만. 스8 노점 HP 28(2026-12-09, 예전 46)은 MARKET_STALL_RULES 하나뿐(layout에 HP 없음)', () => {
     expect(STALL_STAGE_RULES.stage7.stallDamagers).toBe(STALL_DAMAGERS.ALL)
     expect(STALL_STAGE_RULES.stage8.stallDamagers).toBe(STALL_DAMAGERS.SALE_CROWD)
     expect(STALL_STAGE_RULES.stage7.stall).toBe(BUNGEOPPANG_STALL_RULES)
     expect(BUNGEOPPANG_STALL_RULES).toMatchObject({ maxHp: 30, contactDamage: 1, contactCooldownMs: 1000 })
-    expect(MARKET_STALL_RULES).toMatchObject({ maxHp: 46, contactDamage: 1, contactCooldownMs: 1000 })
+    expect(MARKET_STALL_RULES).toMatchObject({ maxHp: 28, contactDamage: 1, contactCooldownMs: 1000 }) // 2026-12-09 46 → 28(A2, 판당 격노 1.34)
     for (const s of EXPANSION_STAGES.stage8.layout.marketStalls) expect(s, s.shopId).not.toHaveProperty('maxHp')
     // 런타임은 이 값만 읽는다.
     expect(createBreakableStallRuntime('stage8', getMarketBreakableStallDefs('stage8')).crowdOnly).toBe(true)
@@ -64,7 +64,7 @@ describe('스8 노점(빨간포차 ea1): 떨이 손님만 깎는다', () => {
     spawnBody(...at(FACE + E113_RADIUS, 0.4))
     spawnBody(...at(FACE + E113_RADIUS, -0.4))
     rub(rt, 10)
-    expect(stall.hp).toBe(46)
+    expect(stall.hp).toBe(28)
     expect(stall.hits).toBe(0)
   })
 
@@ -73,10 +73,10 @@ describe('스8 노점(빨간포차 ea1): 떨이 손님만 깎는다', () => {
     const [px, pz] = at(FACE + 0.1, 0)
     playerPos.set(px, 0, pz)
     rub(rt, 10)
-    expect(stall.hp).toBe(46)
+    expect(stall.hp).toBe(28)
   })
 
-  it('이 노점 세일 손님 2마리 × 10초 = 20 깎인다(몸마다 1/초)', () => {
+  it('이 노점 세일 손님 2마리 × 10초 = 20 깎인다(몸마다 1/초, HP 28 → 8)', () => {
     const { rt, stall } = setup()
     const tag = saleCrowdTagFor('stage8', 'redPocha', 'redPocha', 25)
     spawnBody(...at(FACE + E113_RADIUS, 0.4), tag)
@@ -85,7 +85,7 @@ describe('스8 노점(빨간포차 ea1): 떨이 손님만 깎는다', () => {
     const [px, pz] = at(FACE + 0.1, -0.7) // 로사리도 붙어 있지만 0
     playerPos.set(px, 0, pz)
     rub(rt, 10)
-    expect(stall.hp).toBe(26)
+    expect(stall.hp).toBe(8)
   })
 
   it('다른 판매처 세일 손님, 놓여난 손님(세일 창 끝·추격 전환)은 0', () => {
@@ -94,7 +94,7 @@ describe('스8 노점(빨간포차 ea1): 떨이 손님만 깎는다', () => {
     spawnBody(...at(FACE + E113_RADIUS, -0.4), saleCrowdTagFor('stage8', 'redPocha', 'redPocha', 25))
     retargetSaleCrowd(enemyPool, 'stage8', null, { fromShopId: 'redPocha' })
     rub(rt, 10)
-    expect(stall.hp).toBe(46)
+    expect(stall.hp).toBe(28)
   })
 })
 

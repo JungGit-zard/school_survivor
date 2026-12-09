@@ -31,13 +31,12 @@ const inWall = (x, z, r) => {
 }
 
 describe('셔터가 좀비 위에 내려올 때 — 벽 밖으로 꺼낸다', () => {
-  it('벽 띠에 걸친 좀비만 로사리 쪽 면 밖(면 + 몸 반지름 + 0.02u)으로, 다른 좀비·벽 조각은 그대로', () => {
+  it('벽 띠에 걸친 좀비만 면 밖(면 + 몸 반지름 + 0.02u)으로 — 중심이 띠 안이면 로사리 쪽, 중심이 띠 밖(가장자리만 걸침)이면 제 쪽. 다른 좀비·벽 조각은 그대로', () => {
     const p = plan()
     const pool = createEnemyEntityPool()
     bindMarketShutterZombiePool(pool, enemyCollisionRadius, ignoresObstacles)
     const [a, b] = p.pieces[0]
-    // 2026-12-09 배치 A2: 이 줄(z −6.05)의 첫 조각은 리어카 ea2 앞면 바로 앞(0.01u)에서 시작한다 — 조각 끝 0.5u 안쪽 띠(x −4.46)에는
-    // 몸(반지름 0.373u)이 애초에 설 수 없다(노점에 겹침). 그래서 첫 몸은 노점 줄 동쪽 트인 곳(x 0.6)에 둔다.
+    // 2026-12-09: 조각이 노점에서 끊긴 끝 옆은 노점 몸이 막는 자리라 몸은 조각 안쪽 트인 곳에 둔다.
     const xs = [Math.max(a + 0.5, 0.6), (a + b) / 2, b - 0.5]
     const half = p.thicknessUnits / 2
     // 벽 띠 안(중심이 벽 안 · 로사리 반대쪽 가장자리 · 로사리 쪽 가장자리)과 띠 밖 하나.
@@ -47,10 +46,13 @@ describe('셔터가 좀비 위에 내려올 때 — 벽 밖으로 꺼낸다', ()
     expect(raiseMarketShutter(p, { gameKey: 0, ownerKey: 'k', playerX: 0, playerZ: -9 })).toBe(true)
     // 벽에 구멍이 생기지 않았다(로사리가 줄 위에 있지 않으면 계획 조각 그대로 — 지름길 없음).
     expect(marketShutterLive.pieces).toEqual(p.pieces)
-    for (const h of inside) {
-      expect(pool.posZ[h.index]).toBeCloseTo(p.z - half - r - MARKET_SHUTTER_EJECT_MARGIN, 6) // 로사리(z −9) 쪽 = −z
+    // 중심이 띠 안(0번)·로사리 쪽 가장자리(2번) → 로사리(z −9) 쪽 = −z. 로사리 반대쪽 가장자리(1번, 중심이 띠 밖) → 제 쪽 = +z
+    // (2026-12-09 — 벽 너머로 던지면 그 사이 노점을 뚫고 지나갔다, balanceqa 벽 통과).
+    const expected = [-1, 1, -1]
+    inside.forEach((h, i) => {
+      expect(pool.posZ[h.index], String(i)).toBeCloseTo(p.z + expected[i] * (half + r + MARKET_SHUTTER_EJECT_MARGIN), 6)
       expect(collidesEnemyObstacle(pool.posX[h.index], pool.posZ[h.index], r, wallObstacles(), wallObstacles().length)).toBe(false)
-    }
+    })
     expect(pool.posZ[outside.index]).toBeCloseTo(p.z + 2, 5)
     // 꺼낸 거리는 벽 두께 + 몸 지름 이하.
     expect(half * 2 + 2 * r + MARKET_SHUTTER_EJECT_MARGIN).toBeLessThan(1.2)
