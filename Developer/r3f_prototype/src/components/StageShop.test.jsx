@@ -146,22 +146,24 @@ describe('「가게 열기」 버튼 머무름(기획 §5-5 1)', () => {
     expect(q('stage-shop-card')).toBeNull()
   })
 
-  it('중앙통로 가운데를 멈추지 않고 걸어 지나가면 뜨지 않는다', () => {
-    playerPos.set(0, 0, -15)
+  it('노점 줄 옆 길을 멈추지 않고 걸어 지나가면 뜨지 않는다', () => {
+    // 2026-12-09 배치 A2: 북문 첫 줄·② 줄의 동쪽 트인 길(x 2.6). 빨간포차 카운터(0.25, −12.27)와 왕붕어빵 카운터(−1.22, −6.5) 옆을 지나간다.
+    playerPos.set(2.6, 0, -15)
     renderHud(<LiveShopHud />)
-    // 이동 속도 3u/s, 100ms에 0.3u — 빨간포차(1.85, −12.95)와 왕붕어빵(−1.9, −5.2) 옆을 지나간다.
+    // 이동 속도 3u/s, 100ms에 0.3u.
     for (let z = -15; z <= -3; z += 0.3) {
-      playerPos.set(0, 0, z)
+      playerPos.set(2.6, 0, z)
       tick(100)
       expect(q('stage-shop-open')).toBeNull()
     }
   })
 
   it('카운터를 스치듯(0.3초 미만) 지나가면 뜨지 않는다', () => {
-    playerPos.set(1.2, 0, -14.2)
+    // 2026-12-09 배치 A2: 빨간포차 카운터(0.25, −12.27) 앞 0.65u를 동서로 스친다(예전 배치와 같은 상대 자리).
+    playerPos.set(-1.0, 0, -11.62)
     renderHud(<LiveShopHud />)
-    for (const z of [-13.6, -13.3, -13.0]) { playerPos.set(1.2, 0, z); tick(100) }
-    playerPos.set(1.2, 0, -11.5)
+    for (const x of [-0.4, -0.1, 0.2]) { playerPos.set(x, 0, -11.62); tick(100) }
+    playerPos.set(1.7, 0, -11.62)
     tick(100)
     expect(q('stage-shop-open')).toBeNull()
     tick(1000)

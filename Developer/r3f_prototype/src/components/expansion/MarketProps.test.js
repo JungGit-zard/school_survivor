@@ -7,7 +7,11 @@ import {
   MARKET_PROP_IDS, MARKET_PROP_KINDS, MARKET_OVERHEAD_Y, MARKET_SELLING_STALL_IDS, MARKET_UNATTENDED_STALL_IDS, MARKET_REGION_LANDMARKS,
   setMarketStallLamp, setMarketStallSteam, marketPropTriangles,
 } from './marketProps.js'
-import { MARKET_STALL_BONES, MARKET_VENDOR_HOMES, MARKET_VENDOR_LOOKS, MARKET_STALL_SPECS } from './marketStallModel.js'
+import {
+  MARKET_STALL_BONES, MARKET_VENDOR_LOOKS, MARKET_STALL_SPECS, MARKET_STALL_COLORS, MARKET_ROOF_SLOT, MARKET_ROOF_OPAQUE, marketRoofAlpha,
+} from './marketStallModel.js'
+import { MARKET_SHOP_SAW_DEG, MARKET_ROOF_FADE, animateMarketProps } from './marketProps.js'
+import { playerPos } from '../../lib/refs.js'
 import { MARKET_GROUND_PIECES } from './marketGround.js'
 import { createMarketStallEffects, marketStallEffectsWorstCase } from './marketStallEffects.js'
 import { getMarketBreakableStallDefs } from '../MarketBreakableStalls.jsx'
@@ -24,28 +28,50 @@ vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
   measureText: (t) => ({ width: t.length * 30 }), createRadialGradient: () => ({ addColorStop() {} }),
 })
 
-// Collider table (plan §3-5 after the 2026-12-05 lane study: centre lane ±1.8, stall rows at |x| 2.6; + 8 display racks in
-// front of the shop fronts) — the fixture the board was developed against; the stage data must match it by id.
-// [id, x, z, halfX, halfZ]
+// Collider table — 2026-12-09 layout A2 「각을 섞은 배치」 (Planner/stage8_market_layout_replan_20261206.md §4-1, §4-3): stalls in
+// zigzag pairs facing the camera, each turned by its own yawDeg (180 = faces south; rotation.y = (180 − yawDeg)°), halfX = the
+// stall's long half, halfZ = its depth half; + 8 display racks in front of the shop fronts. The fixture the board was developed
+// against; the stage data must match it by id. [id, x, z, halfX, halfZ, yawDeg]
 const PLAN_COLLIDERS = Object.freeze([
-  ['exp_s8_stall_wa1', -2.6, -12.6, 0.8, 1.25], ['exp_s8_stall_wa2', -2.6, -10.15, 0.75, 1.2], ['exp_s8_stall_wa3', -2.6, -5.2, 0.7, 1.2],
-  ['exp_s8_stall_ea1', 2.6, -12.95, 0.75, 1.2], ['exp_s8_stall_ea2', 2.6, -8.1, 0.8, 1.25], ['exp_s8_stall_ea3', 2.6, -5.65, 0.75, 1.2],
-  ['exp_s8_clock_tower', 0, 0, 0.9, 0.9],
-  ['exp_s8_stall_wb1', -2.6, 5.35, 0.75, 1.2], ['exp_s8_stall_wb2', -2.6, 7.8, 0.8, 1.25], ['exp_s8_pop_machine', -2.6, 12.15, 0.7, 0.7],
-  ['exp_s8_stall_eb1', 2.6, 5.35, 0.75, 1.2], ['exp_s8_stall_eb2', 2.6, 10.55, 1.15, 1.6], ['exp_s8_stall_eb3', 2.6, 13.35, 0.75, 1.2],
-  ['exp_s8_rack_w1', -7.1, -13.0, 0.3, 0.8], ['exp_s8_rack_w2', -7.1, -5.3, 0.3, 0.8], ['exp_s8_rack_w3', -7.1, 10.3, 0.3, 0.8], ['exp_s8_rack_w4', -7.1, 16.4, 0.3, 0.8],
-  ['exp_s8_rack_e1', 7.1, -13.0, 0.3, 0.8], ['exp_s8_rack_e2', 7.1, -8.2, 0.3, 0.8], ['exp_s8_rack_e3', 7.1, 10.3, 0.3, 0.8], ['exp_s8_rack_e4', 7.1, 16.4, 0.3, 0.8],
+  ['exp_s8_stall_wa1', -6.11, 16.4, 1.25, 0.8, 180], ['exp_s8_stall_wa2', -3.69, 16.49, 1.2, 0.75, 182], ['exp_s8_stall_wa3', -1.22, -7.5, 1.2, 0.7, 180],
+  ['exp_s8_stall_ea1', 0.3, -13.31, 1.2, 0.75, 183], ['exp_s8_stall_ea2', -3.55, -7.23, 1.25, 0.8, 172], ['exp_s8_stall_ea3', 6.16, 16.45, 1.2, 0.75, 180],
+  ['exp_s8_clock_tower', 0, 0, 0.9, 0.9, null],
+  ['exp_s8_stall_wb1', -1.34, 11.3, 1.2, 0.75, 170], ['exp_s8_stall_wb2', -3.63, 11.55, 1.25, 0.8, 181], ['exp_s8_pop_machine', 4.0, 12.0, 0.7, 0.7, 180],
+  ['exp_s8_stall_eb1', 1.34, 6.8, 1.2, 0.75, 190], ['exp_s8_stall_eb2', -2.42, -12.91, 1.6, 1.15, 178], ['exp_s8_stall_eb3', 3.64, 7.1, 1.2, 0.75, 184],
+  ['exp_s8_rack_w1', -7.1, -13.0, 0.3, 0.8, null], ['exp_s8_rack_w2', -7.1, -2.8, 0.3, 0.8, null], ['exp_s8_rack_w3', -7.1, 2.8, 0.3, 0.8, null], ['exp_s8_rack_w4', -7.1, 14.8, 0.3, 0.8, null],
+  ['exp_s8_rack_e1', 7.1, -13.0, 0.3, 0.8, null], ['exp_s8_rack_e2', 7.1, -2.8, 0.3, 0.8, null], ['exp_s8_rack_e3', 7.1, 2.8, 0.3, 0.8, null], ['exp_s8_rack_e4', 4.66, 16.4, 0.3, 0.8, null],
 ])
-const fixtureObstacles = PLAN_COLLIDERS.map(([id, xUnits, zUnits, halfXUnits, halfZUnits]) => ({ id, xUnits, zUnits, halfXUnits, halfZUnits }))
+const fixtureObstacles = PLAN_COLLIDERS.map(([id, xUnits, zUnits, halfXUnits, halfZUnits, yawDeg]) => ({ id, xUnits, zUnits, halfXUnits, halfZUnits, ...(yawDeg != null ? { yawDeg } : {}) }))
 const halfX = 9.36, halfZ = 18
 // Player movement bounds (playerMovementBounds.js: inset x 2, top 4, bottom 0.8) → plan §3-1.
 const PB = { x0: -halfX + 2, x1: halfX - 2, z0: -halfZ + 4, z1: halfZ - 0.8 }
 const dataObstacles = (EXPANSION_STAGES.stage8?.layout?.obstacles ?? []).filter((o) => String(o.id).startsWith('exp_s8_'))
 const dataLanded = dataObstacles.length > 0
 const obstacles = dataLanded ? dataObstacles : fixtureObstacles
-const rects = obstacles.map((o) => ({ id: o.id, x0: o.xUnits - o.halfXUnits, x1: o.xUnits + o.halfXUnits, z0: o.zUnits - o.halfZUnits, z1: o.zUnits + o.halfZUnits }))
-const inRect = (x, z, r, pad = 0) => x >= r.x0 - pad && x <= r.x1 + pad && z >= r.z0 - pad && z <= r.z1 + pad
+// Turned rectangles (OBB): local = R(−rot)(p − c); corners in world.
+const rotOf = (o) => (Number.isFinite(o.yawDeg) ? (180 - o.yawDeg) * Math.PI / 180 : 0)
+const rects = obstacles.map((o) => {
+  const r = rotOf(o), c = Math.cos(r), s = Math.sin(r), hx = o.halfXUnits, hz = o.halfZUnits
+  const corners = [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]].map(([x, z]) => [o.xUnits + x * c + z * s, o.zUnits - x * s + z * c])
+  return { id: o.id, x: o.xUnits, z: o.zUnits, hx, hz, c, s, rot: r, corners }
+})
+const toLocal = (r, x, z) => { const dx = x - r.x, dz = z - r.z; return [dx * r.c - dz * r.s, dx * r.s + dz * r.c] }
+const inRect = (x, z, r, pad = 0) => { const [lx, lz] = toLocal(r, x, z); return Math.abs(lx) <= r.hx + pad && Math.abs(lz) <= r.hz + pad }
 const inPlayer = (x, z) => x > PB.x0 + 1e-6 && x < PB.x1 - 1e-6 && z > PB.z0 + 1e-6 && z < PB.z1 - 1e-6
+// 2D convex polygon distance (0 when they overlap): SAT overlap test, else the smallest segment–segment distance.
+function segDist(a, b, c, d) {
+  const pt = (p, q, r) => { const vx = r[0] - q[0], vz = r[1] - q[1], l = vx * vx + vz * vz; const t = l ? Math.max(0, Math.min(1, ((p[0] - q[0]) * vx + (p[1] - q[1]) * vz) / l)) : 0; return Math.hypot(p[0] - q[0] - vx * t, p[1] - q[1] - vz * t) }
+  return Math.min(pt(a, c, d), pt(b, c, d), pt(c, a, b), pt(d, a, b))
+}
+function polyDist(P, Q) {
+  const axes = []
+  for (const poly of [P, Q]) for (let i = 0; i < 4; i++) { const [ax, az] = poly[i], [bx, bz] = poly[(i + 1) % 4]; axes.push([-(bz - az), bx - ax]) }
+  const separated = axes.some(([nx, nz]) => { const p = P.map(([x, z]) => x * nx + z * nz), q = Q.map(([x, z]) => x * nx + z * nz); return Math.max(...p) < Math.min(...q) - 1e-9 || Math.max(...q) < Math.min(...p) - 1e-9 })
+  if (!separated) return 0
+  let d = Infinity
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) d = Math.min(d, segDist(P[i], P[(i + 1) % 4], Q[j], Q[(j + 1) % 4]))
+  return d
+}
 
 function worldVertices(node, filter = () => true) {
   const out = [], v = new THREE.Vector3()
@@ -66,60 +92,57 @@ describe('Stage 8 「JY상점가」 board (plan acceptance A 6–8)', () => {
   const props = root.userData.marketProps
   const prop = (id) => props.userData.marketProps[id]
 
-  it('6a · the fixture: 21 colliders (13 stalls/landmarks + 8 racks), 56.47 u² inside the walkable rectangle', () => {
+  it('6a · the fixture: 21 colliders (12 stalls/landmarks + clock tower + 8 racks), every one with a visual, stall angles 170–190°', () => {
     expect(fixtureObstacles).toHaveLength(21)
-    const area = fixtureObstacles.reduce((s, o) => {
-      const w = Math.max(0, Math.min(PB.x1, o.xUnits + o.halfXUnits) - Math.max(PB.x0, o.xUnits - o.halfXUnits))
-      const d = Math.max(0, Math.min(PB.z1, o.zUnits + o.halfZUnits) - Math.max(PB.z0, o.zUnits - o.halfZUnits))
-      return s + w * d
-    }, 0)
-    expect(area).toBeCloseTo(49.3 + 8 * 0.56 * 1.6, 1) // stalls 49.30 (plan) + racks clipped at the player bound x 7.36
     // every obstacle id has a visual: stalls by spec, landmarks by prop
     for (const o of fixtureObstacles) expect(MARKET_STALL_SPECS[o.id] || MARKET_RACK_KINDS[o.id] || /clock_tower|pop_machine/.test(o.id), o.id).toBeTruthy()
+    const stallsF = fixtureObstacles.filter((o) => MARKET_STALL_SPECS[o.id])
+    expect(stallsF).toHaveLength(11)
+    for (const o of stallsF) { expect(o.yawDeg, o.id).toBeGreaterThanOrEqual(170); expect(o.yawDeg, o.id).toBeLessThanOrEqual(190) }
+    expect(new Set(stallsF.map((o) => o.yawDeg)).size).toBeGreaterThanOrEqual(6) // mixed angles, not a ruler-straight row
   })
 
-  it.runIf(dataLanded)('6b · the stage data colliders match the table by id (21, same centres and halves)', () => {
+  it.runIf(dataLanded)('6b · the stage data colliders match the table by id (21, same centres, halves and angles)', () => {
     expect(dataObstacles).toHaveLength(21)
     const byId = new Map(dataObstacles.map((o) => [o.id, o]))
     for (const f of fixtureObstacles) {
       const o = byId.get(f.id)
       expect(o, f.id).toBeTruthy()
       for (const k of ['xUnits', 'zUnits', 'halfXUnits', 'halfZUnits']) expect(o[k], `${f.id}.${k}`).toBeCloseTo(f[k], 5)
+      if (MARKET_STALL_SPECS[f.id]) expect(o.yawDeg, `${f.id}.yawDeg`).toBe(f.yawDeg)
     }
   })
 
-  it('6c · every lane is at least 2.4 u wide (0.1 u grid over the walkable rectangle)', () => {
-    const step = 0.1, nx = Math.round((PB.x1 - PB.x0) / step), nz = Math.round((PB.z1 - PB.z0) / step)
-    const free = new Uint8Array(nx * nz)
-    for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) {
-      const x = PB.x0 + (i + 0.5) * step, z = PB.z0 + (k + 0.5) * step
-      free[i * nz + k] = rects.some((r) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) ? 0 : 1
+  it('6c · turned boxes: every gap between colliders, and between a collider and the player bounds, is ≥ 2.4 u or closed', () => {
+    // Plan §2-5 / §9-3: measured on the turned boxes themselves (the old row/column grid counted 0.1 u slivers along a tilted
+    // side as lanes). Closed = the boxes touch or overlap (paired-stall seams), or the side facing the wall is fully past it.
+    const gaps = []
+    for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) {
+      const d = polyDist(rects[i].corners, rects[j].corners)
+      if (d > 0.02) gaps.push({ d, what: `${rects[i].id} ↔ ${rects[j].id}` })
     }
-    const hRun = new Float32Array(nx * nz), vRun = new Float32Array(nx * nz)
-    for (let k = 0; k < nz; k++) for (let i = 0; i < nx;) {
-      if (!free[i * nz + k]) { i++; continue }
-      let j = i; while (j < nx && free[j * nz + k]) j++
-      for (let t = i; t < j; t++) hRun[t * nz + k] = (j - i) * step
-      i = j
+    for (const r of rects) {
+      for (const [name, dist] of [['west', (p) => p[0] - PB.x0], ['east', (p) => PB.x1 - p[0]], ['north', (p) => p[1] - PB.z0], ['south', (p) => PB.z1 - p[1]]]) {
+        const ds = r.corners.map(dist).sort((a, b) => a - b)
+        if (ds[0] > 2.4 + 1e-6 || ds[0] > 6) continue // far from that wall
+        if (ds[1] <= 0.02) continue // flush with or beyond the wall along its whole near side
+        gaps.push({ d: ds[0] < 0 ? 0 : ds[0], what: `${r.id} ↔ ${name} bound`, wedge: ds[0] <= 0.02 })
+      }
     }
-    for (let i = 0; i < nx; i++) for (let k = 0; k < nz;) {
-      if (!free[i * nz + k]) { k++; continue }
-      let j = k; while (j < nz && free[i * nz + j]) j++
-      for (let t = k; t < j; t++) vRun[i * nz + t] = (j - k) * step
-      k = j
-    }
-    // A run narrower than Rosari (diameter 0.384) is dead space against the wall (e.g. the 0.15 u sliver north of wa1), not a lane.
-    const body = 0.384
-    let min = Infinity, at = null
-    for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) {
-      if (!free[i * nz + k]) continue
-      const lanes = [hRun[i * nz + k], vRun[i * nz + k]].filter((r) => r >= body)
-      if (!lanes.length) continue
-      const w = Math.min(...lanes)
-      if (w < min) { min = w; at = [PB.x0 + (i + 0.5) * step, PB.z0 + (k + 0.5) * step] }
-    }
-    expect(min, `narrowest lane at ${at}`).toBeGreaterThanOrEqual(2.4 - 1e-6)
-    expect(min).toBeLessThan(2.6) // the plan's 2.40 gaps exist (the check is not vacuous)
+    // Boxes that touch each other (or the walls) form one block: a notch between two members of the same block is a pocket
+    // open on one side (e.g. north of the south-gate cart between the rack w4 and the 김밥 stall), not a lane between blocks.
+    const group = new Map(rects.map((r) => [r.id, r.id]))
+    const find = (id) => { while (group.get(id) !== id) id = group.get(id); return id }
+    const join = (a, b) => group.set(find(a), find(b))
+    group.set('bound', 'bound')
+    for (const g of gaps) if (g.d <= 0.02 && !g.wedge) join(...g.what.split(' ↔ ').map((s) => (/bound$/.test(s) ? 'bound' : s)))
+    for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) if (polyDist(rects[i].corners, rects[j].corners) <= 0.02) join(rects[i].id, rects[j].id)
+    for (const r of rects) if (['x', 'z'].some((ax) => r.corners.filter((p) => (ax === 'x' ? p[0] <= PB.x0 + 0.02 || p[0] >= PB.x1 - 0.02 : p[1] <= PB.z0 + 0.02 || p[1] >= PB.z1 - 0.02)).length >= 2)) join(r.id, 'bound')
+    const blockOf = (what) => what.split(' ↔ ').map((s) => find(/bound$/.test(s) ? 'bound' : s))
+    const bad = gaps.filter((g) => { const [a, b] = blockOf(g.what); return a !== b && (g.wedge || g.d < 2.4 - 0.01) })
+    expect(bad.map((g) => `${g.what} ${g.d.toFixed(3)}${g.wedge ? ' (wedge)' : ''}`)).toEqual([])
+    const narrowest = Math.min(...gaps.map((g) => g.d))
+    expect(narrowest).toBeLessThan(2.6) // the plan's 2.46 gaps exist (the check is not vacuous)
   })
 
   it('7a · no decoration, shop front or landmark body stands inside the player bounds without a collider', () => {
@@ -144,12 +167,16 @@ describe('Stage 8 「JY상점가」 board (plan acceptance A 6–8)', () => {
     const items = getMarketDressingLayout(root.userData.marketDressingSlot.userData.bounds)
     expect(items.filter((i) => i.zone === 'rack').length).toBeGreaterThan(20)
     expect(items.length).toBeGreaterThan(0)
+    expect(items.filter((i) => i.zone === 'counter').length).toBe(12) // 3 unattended kit shelves × 4
     for (const item of items) {
       expect(MARKET_DRESSING_CHUNKS).toContain(item.chunk)
       const b = marketDressingFootprint(item)
       const overlapsPlayer = b.maxX > PB.x0 && b.minX < PB.x1 && b.maxZ > PB.z0 && b.minZ < PB.z1
       if (!overlapsPlayer) continue
-      const host = rects.find((r) => b.minX >= r.x0 - 0.02 && b.maxX <= r.x1 + 0.02 && b.minZ >= r.z0 - 0.02 && b.maxZ <= r.z1 + 0.02)
+      // the item's own turned footprint corners must all lie in one host collider (turned stalls: checked in the stall's frame)
+      const [w, , d] = MARKET_DRESSING_NODES[item.node], hw = w * item.s[0] / 2, hd = d * item.s[2] / 2, c = Math.cos(item.r), s = Math.sin(item.r)
+      const pts = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([x, z]) => [item.p[0] + x * c + z * s, item.p[2] - x * s + z * c])
+      const host = rects.find((r) => pts.every(([x, z]) => inRect(x, z, r, 0.02)))
       expect(host, `${item.node} at ${item.p}`).toBeTruthy()
       expect([...MARKET_UNATTENDED_STALL_IDS, ...Object.keys(MARKET_RACK_KINDS)], `${item.node} sits on a selling stall`).toContain(host.id)
       if (item.zone === 'rack') expect(item.p[1] + MARKET_DRESSING_NODES[item.node][1] * item.s[1], `${item.node} too tall`).toBeLessThanOrEqual(MARKET_RACK_MAX_HEIGHT)
@@ -168,13 +195,20 @@ describe('Stage 8 「JY상점가」 board (plan acceptance A 6–8)', () => {
       const skinned = []; s.userData.stall.traverse((n) => { if (n.isSkinnedMesh) skinned.push(n) })
       expect(skinned.length).toBe(3) // body + outline + lettering on one skeleton
       expect(new Set(skinned.map((n) => n.skeleton))).toHaveProperty('size', 1)
-      // stall body inside its own rectangle (below the overhead line)
+      // stall body inside its own (turned) rectangle (below the overhead line), turned by the data angle
       const r = rects.find((x) => x.id === id)
+      expect(s.userData.stall.rotation.y, id).toBeCloseTo(r.rot, 6)
       for (const v of worldVertices(s.userData.stall, (m) => !isOutline(m))) if (v.y < MARKET_OVERHEAD_Y) expect(inRect(v.x, v.z, r, 0.07), `${id} ${v.x.toFixed(2)},${v.z.toFixed(2)}`).toBe(true)
-      // vendor behind the counter (plan §5-7 spot), facing the aisle
-      const [hx, hz] = MARKET_VENDOR_HOMES[id]
-      expect(s.userData.vendor.position.x).toBeCloseTo(hx, 5); expect(s.userData.vendor.position.z).toBeCloseTo(hz, 5)
-      expect(Math.sign(Math.sin(s.userData.vendor.rotation.y))).toBe(-Math.sign(hx))
+      // vendor beside the stall (data spot, 0.4 u off a side end), facing the stall's own heading — his face to the camera
+      const data = layout.marketStalls?.find((m) => m.obstacleId === id)
+      if (data) {
+        expect(s.userData.vendor.position.x).toBeCloseTo(data.vendorUnits[0], 5); expect(s.userData.vendor.position.z).toBeCloseTo(data.vendorUnits[1], 5)
+        expect(s.userData.vendor.rotation.y).toBeCloseTo((180 - (data.vendorYawDeg ?? 180)) * Math.PI / 180, 6)
+      }
+      expect(Math.cos(s.userData.vendor.rotation.y), `${id} vendor faces the camera`).toBeGreaterThan(0.97)
+      const [vlx, vlz] = toLocal(r, s.userData.vendor.position.x, s.userData.vendor.position.z)
+      expect(Math.abs(vlx) - r.hx, `${id} vendor off the end`).toBeGreaterThan(0.2)
+      expect(Math.abs(vlz), `${id} vendor beside, not behind`).toBeLessThan(0.5)
       looks.add(JSON.stringify(MARKET_VENDOR_LOOKS[s.userData.look]))
     }
     expect(looks.size).toBe(4)
@@ -187,10 +221,16 @@ describe('Stage 8 「JY상점가」 board (plan acceptance A 6–8)', () => {
     expect(setMarketStallSteam(props, 'exp_s8_stall_ea1', false)).toBe(true)
   })
 
-  it.runIf(dataLanded)('6d · the stage data names the same four vendor stalls and vendor spots (layout.marketStalls)', () => {
+  it.runIf(dataLanded)('6d · the stage data names the same four vendor stalls; each vendor 0.4 u off a side end, facing like his stall', () => {
     const stalls = EXPANSION_STAGES.stage8.layout.marketStalls ?? []
     expect(stalls.filter((s) => s.hasVendor).map((s) => s.obstacleId).sort()).toEqual([...MARKET_SELLING_STALL_IDS].sort())
-    for (const s of stalls) expect(s.vendorUnits, s.obstacleId).toEqual(MARKET_VENDOR_HOMES[s.obstacleId])
+    for (const s of stalls.filter((m) => m.hasVendor)) {
+      const r = rects.find((x) => x.id === s.obstacleId), o = obstacles.find((x) => x.id === s.obstacleId)
+      const [lx, lz] = toLocal(r, s.vendorUnits[0], s.vendorUnits[1])
+      expect(Math.abs(lx) - r.hx, s.obstacleId).toBeCloseTo(0.4, 1)
+      expect(Math.abs(lz), s.obstacleId).toBeLessThan(0.5)
+      expect(s.vendorYawDeg ?? o.yawDeg, s.obstacleId).toBe(o.yawDeg)
+    }
   })
 
   it('the 8 display racks are drawn on their rectangles and stay low (≤ 0.95 u, never hiding Rosari behind them for long)', () => {
@@ -198,7 +238,7 @@ describe('Stage 8 「JY상점가」 board (plan acceptance A 6–8)', () => {
     expect(racks).toHaveLength(8)
     const verts = worldVertices(prop('unattendedStalls'), (m) => !isOutline(m))
     for (const r of racks) {
-      const inside = verts.filter((v) => inRect(v.x, v.z, r, 0.01))
+      const inside = verts.filter((v) => inRect(v.x, v.z, r, -0.02)) // shrunk: the rack e4 touches the 닭꼬치 stall's awning edge
       expect(inside.length, r.id).toBeGreaterThan(40)
       expect(Math.max(...inside.map((v) => v.y)), r.id).toBeLessThanOrEqual(MARKET_RACK_MAX_HEIGHT)
     }
@@ -287,6 +327,72 @@ describe('Stage 8 「JY상점가」 board (plan acceptance A 6–8)', () => {
     expect(() => animateExpansionEnvironment(env, 1.3, false)).not.toThrow()
     expect(() => animateExpansionEnvironment(env, 1.3, true)).not.toThrow()
     expect(() => disposeExpansionEnvironment(env)).not.toThrow()
+  })
+
+  it('A2 · roofs fade while Rosari stands behind a stall and come back when she leaves (smooth, per stall, shared material)', () => {
+    const fade = props.userData.roofFade
+    expect(fade.entries.map((e) => e.id).sort()).toEqual(Object.keys(MARKET_ROOF_SLOT).sort()) // all 11 stalls
+    // every stall shell uses the one shell material and carries a slot per vertex (roof = its slot, the rest = opaque)
+    const shells = [props.userData.marketProps.unattendedStalls.children.find((m) => /-solid$/.test(m.name))]
+    for (const id of MARKET_SELLING_STALL_IDS) shells.push(props.userData.sellingStalls[id].userData.body.userData.solidMesh)
+    for (const m of shells) {
+      expect(m.material.name).toBe('market-stall-shell')
+      const slots = new Set(m.geometry.attributes.marketRoofSlot.array)
+      expect(slots.has(MARKET_ROOF_OPAQUE)).toBe(true)
+      expect(slots.size).toBeGreaterThan(1)
+    }
+    const alpha = marketRoofAlpha()
+    const run = (x, z, seconds, t0) => { playerPos.set(x, 0, z); let t = t0; for (let k = 0; k < seconds * 60; k++) { t += 1 / 60; animateMarketProps(props, t, false) } return t }
+    let t = run(0, -11, 0.5, 10) // start spot: in front of every stall
+    expect([...alpha.slice(0, 11)].every((a) => a === 1)).toBe(true)
+    // 1.2 u north of the 왕붕어빵 cart's back edge, behind its roof
+    const wa3 = rects.find((r) => r.id === 'exp_s8_stall_wa3'), slot = MARKET_ROOF_SLOT.exp_s8_stall_wa3
+    const behind = [wa3.x, wa3.z - wa3.hz - 0.6]
+    t = run(behind[0], behind[1], 0.08, t)
+    const mid = alpha[slot]
+    expect(mid).toBeLessThan(1); expect(mid).toBeGreaterThan(MARKET_ROOF_FADE.alpha) // eases, no pop
+    t = run(behind[0], behind[1], 1, t)
+    expect(alpha[slot]).toBeCloseTo(MARKET_ROOF_FADE.alpha, 3)
+    for (const [id, s] of Object.entries(MARKET_ROOF_SLOT)) if (id !== 'exp_s8_stall_wa3' && id !== 'exp_s8_stall_ea2') expect(alpha[s], id).toBe(1)
+    t = run(0, -11, 1, t)
+    expect(alpha[slot]).toBe(1)
+    // right in front of the stall (on its apron) nothing fades: the poles reaching the ground do not count
+    t = run(wa3.x, wa3.z + wa3.hz + 0.3, 1, t)
+    expect([...alpha.slice(0, 11)].every((a) => a === 1)).toBe(true)
+    playerPos.set(0, 0, 0)
+  })
+
+  it('A2 · unattended stalls: the 「잠깐 자리 비움」 cloth is rolled up on the roof (no drop over the front)', () => {
+    const solid = props.userData.marketProps.unattendedStalls.children.find((m) => /-solid$/.test(m.name))
+    const col = solid.geometry.attributes.color, pos = solid.geometry.attributes.position
+    const tarp = new THREE.Color(MARKET_STALL_COLORS.tarp), c = new THREE.Color()
+    let n = 0, minY = Infinity
+    for (let i = 0; i < pos.count; i++) { c.fromBufferAttribute(col, i); if (Math.abs(c.r - tarp.r) + Math.abs(c.g - tarp.g) + Math.abs(c.b - tarp.b) < 1e-3) { n++; minY = Math.min(minY, pos.getY(i)) } }
+    expect(n).toBeGreaterThan(0)
+    expect(minY).toBeGreaterThan(1.25) // the tent's curtain roll under its eave is the lowest; the old tarp hung down to 1.32 over the counter
+  })
+
+  it('A2 · shop facades: same 35° saw-tooth on both sides — the north end on the face line, the south end stepped back', () => {
+    expect(MARKET_SHOP_SAW_DEG).toBe(35)
+    const face = layout.marketShopFaceUnits ?? halfX + 0.3, tan = Math.tan(35 * Math.PI / 180)
+    for (const side of ['shopsWest', 'shopsEast']) {
+      const verts = worldVertices(prop(side), (m) => !isOutline(m)).filter((v) => v.y <= 0.001) // building footprints on the ground
+      const near = (z0, z1) => Math.min(...verts.filter((v) => v.z > z0 && v.z < z1).map((v) => Math.abs(v.x)))
+      // segment [−9, −3] (facade z −8.96 … −3.04): from |x| = face at its north end to face + 5.92·tan35 at its south end
+      expect(near(-9.0, -8.9), side).toBeCloseTo(face, 3)
+      expect(near(-3.1, -3.0), side).toBeCloseTo(face + 5.92 * tan, 2)
+    }
+  })
+
+  it('A2 · ground: the red-brick path never runs under a stall; every stall stands on its own turned tile', () => {
+    const ground = root.userData.marketGround
+    const path = ground.userData.streetPath
+    expect(path.length).toBeGreaterThan(50)
+    const stallRects = rects.filter((r) => MARKET_STALL_SPECS[r.id] || /clock_tower|pop_machine/.test(r.id))
+    for (const p of path) for (const r of stallRects) expect(inRect(p.x, p.z, r, 0.5), `path (${p.x.toFixed(2)}, ${p.z.toFixed(2)}) under ${r.id}`).toBe(false)
+    const tiles = ground.children.find((m) => m.name === 'market-ground-stall-tiles')
+    expect(tiles.geometry.attributes.position.count).toBe(11 * 4)
+    expect(tiles.material.map).toBeTruthy()
   })
 })
 

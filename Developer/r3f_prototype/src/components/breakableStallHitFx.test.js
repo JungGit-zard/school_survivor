@@ -106,14 +106,22 @@ describe('런타임 맞음 기록(깎인 검사마다)', () => {
     const rt = createBreakableStallRuntime('stage8', getMarketBreakableStallDefs('stage8'))
     const e = rt.set.byId.get('exp_s8_stall_ea1')
     const R = 0.28 * 4 / 3
-    spawnBody(3.35 + R, -12.5) // 보통 좀비
-    playerPos.set(3.45, 0, -12.95) // 로사리
+    // ea1(2026-12-09 배치 A2): (0.3, −13.31) 183° — 돈 상자. 동쪽 옆 끝 면(로컬 x 1.2)에 붙인다. 로컬 → 월드: rect.cosY/sinY.
+    const rect = rt.rects[rt.set.entries.indexOf(e)]
+    expect(rect.rotationY).toBeCloseTo(-3 * Math.PI / 180, 12)
+    const at = (lx, lz) => [rect.x + lx * rect.cosY + lz * rect.sinY, rect.z - lx * rect.sinY + lz * rect.cosY]
+    spawnBody(...at(1.2 + R, 0.4)) // 보통 좀비
+    const [px, pz] = at(1.3, 0)
+    playerPos.set(px, 0, pz) // 로사리
     for (let k = 1; k <= 3; k += 1) scanBreakableStallContacts(rt, k * 1000)
     for (const x of rt.set.entries) { expect(x.hitSeq, x.id).toBe(0) }
-    spawnBody(3.35 + R, -13.4, saleCrowdTagFor('stage8', 'redPocha', 'redPocha', 25))
+    spawnBody(...at(1.2 + R, -0.4), saleCrowdTagFor('stage8', 'redPocha', 'redPocha', 25))
     scanBreakableStallContacts(rt, 4000)
     expect(e.hitN).toBe(1); expect(e.hitRosari).toBe(false); expect(e.hitSeq).toBe(1)
-    expect(e.hitDirX).toBeLessThan(-0.9) // 동쪽(보도 쪽)에서 밀어 서쪽으로
+    expect(e.hitDirX).toBeLessThan(-0.9) // 동쪽(문 쪽)에서 밀어 서쪽으로
+    // 접촉점은 돈 면 위(노점 로컬 x = 1.2).
+    const lx = (e.hitX - rect.x) * rect.cosY - (e.hitZ - rect.z) * rect.sinY
+    expect(lx).toBeCloseTo(1.2, 9)
     for (const x of rt.set.entries) if (x !== e) expect(x.hitSeq, x.id).toBe(0)
   })
 })
@@ -345,10 +353,15 @@ describe('실제 모델에 걸기(스3·스6 리어카 · 스7 노점 · 스8 �
     const defs = getMarketBreakableStallDefs('stage8')
     const obstacles = new Map(EXPANSION_STAGES.stage8.layout.obstacles.map((o) => [o.id, o]))
     const fx = createStallHitFx(defs.length)
-    const shared = getSchoolyardPropMaterial()
+    // 2026-12-09 배치 A2: 스8 노점 몸은 공용 소품 재질 대신 지붕 흐리기 셸 재질(market-stall-shell, 노점 넷 공용)을 쓴다 —
+    // 맞음 연출은 그것을 복제해 번쩍이고, 끝나면 그 공용 셸 재질로 돌려놓아야 한다.
+    const shared = createMarketSellingStall(obstacles.get(defs[0].id)).userData.body.userData.solidMesh.material
+    expect(shared.name).toBe('market-stall-shell')
+    expect(shared).not.toBe(getSchoolyardPropMaterial())
     const objs = defs.map((d, i) => {
       const obj = createMarketSellingStall(obstacles.get(d.id))
       const solid = obj.userData.body.userData.solidMesh
+      expect(solid.material, d.id).toBe(shared)
       const outlinesBefore = obj.userData.body.children.filter((o) => /-outline$/.test(o.name)).length
       attachStallHitSlot(fx, i, { visual: obj.userData.stall, yaw: obj.userData.yaw, solidMesh: solid, rect: d.rect, gaugeY: stallGaugeYFor(solid), center: obj.userData.origin })
       expect(solid.material, d.id).not.toBe(shared)

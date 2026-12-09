@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { EXPANSION_STAGES } from '../../lib/expansionContent.js'
 import { captureStudioPartBaseTransforms } from '../StudioTunedGroup.jsx'
-import { createMarketGround, disposeMarketGround, getMarketRowCenter } from './marketGround.js'
+import { createMarketGround, disposeMarketGround } from './marketGround.js'
+import { getPlayerStartPosition } from '../../lib/playerStartPosition.js'
 import { createMarketProps, animateMarketProps, disposeMarketProps, MARKET_PROP_KINDS } from './marketProps.js'
 import { attachMarketDressing, cullMarketDressing, disposeMarketDressing, loadMarketDressingScene, marketDressingFootprints } from './marketDressing.js'
 
@@ -46,18 +47,19 @@ export function createMarketEnvironment(stageId, art, { halfX, halfZ }, { layout
   const spectacle = new THREE.Group(); spectacle.name = `${art.theme}-bounded-spectacle`; root.add(spectacle)
 
   // 2 · CC0 pack dressing slot (filled once the market GLB is loaded — ExpansionStageEnvironment)
-  // the counter food follows the stall rows (rowCenter from the data); the edge stands may be pulled in (layout.marketEdgeInset)
-  const rowCenter = getMarketRowCenter(layout.obstacles ?? [])
+  // the counter food sits on the stalls' shelves (centre + angle from the data); the edge stands may be pulled in (layout.marketEdgeInset)
   const dressing = new THREE.Group(); dressing.name = 'market-pack-dressing'; root.add(dressing)
   const racks = (layout.obstacles ?? []).filter((o) => /^exp_s8_rack_/.test(o.id)).map((o) => ({ id: o.id, x: o.xUnits, z: o.zUnits }))
-  dressing.userData.bounds = { halfX, halfZ, rowCenter, racks, ...(layout.marketEdgeInset != null ? { edgeInset: layout.marketEdgeInset } : {}) }
+  const stalls = (layout.obstacles ?? []).filter((o) => /^exp_s8_stall_/.test(o.id)).map(({ id, xUnits, zUnits, yawDeg }) => ({ id, xUnits, zUnits, yawDeg }))
+  dressing.userData.bounds = { halfX, halfZ, stalls, racks, ...(layout.marketEdgeInset != null ? { edgeInset: layout.marketEdgeInset } : {}) }
   // only the pack pieces wholly beyond the arena are decoration claims (edge-strip and counter pieces are inside it)
   for (const b of marketDressingFootprints(dressing.userData.bounds)) if (b.minX >= halfX || b.maxX <= -halfX || b.minZ >= halfZ || b.maxZ <= -halfZ) bounds.push(b)
 
   // 3 · textured ground
-  const ground = createMarketGround({ halfX, halfZ, obstacles: layout.obstacles ?? [] }); root.add(ground)
-
   const [bx, , bz] = layout.portalAnchorUnits ?? [0, 0, halfZ - 3.5]
+  const [sx, , sz] = getPlayerStartPosition(stageId) ?? [0, 0, -11]
+  const ground = createMarketGround({ halfX, halfZ, obstacles: layout.obstacles ?? [], start: [sx, sz], exit: [bx, bz] }); root.add(ground)
+
   Object.assign(root.userData, {
     staticPartCount: (ground.userData.pieces ?? 0),
     decorationBounds: bounds, spectacle, expansionStageId: stageId,

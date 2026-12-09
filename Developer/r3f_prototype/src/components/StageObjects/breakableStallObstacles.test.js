@@ -63,18 +63,20 @@ describe('노점마다 장애물 은퇴', () => {
 describe('노점이 빠지면 좀비가 그 자리로 곧게 온다(옛 사각형에 끼지 않음, 장애물 돌기 켠 스8)', () => {
   const S8 = getStageObjectSightObstacles('stage8')
   const ctx = (frame, px, pz) => ({ delta: 1 / 60, playerX: px, playerZ: pz, halfX: 9.36, halfZ: 18, elapsedSec: 100 + frame / 60, stageId: 'stage8', obstacles: S8, obstacleCount: S8.length })
-  // wa3 (−2.6, −5.2) 반폭 0.7 × 1.2. 노점 뒤 보도에 좀비 6마리, 로사리는 노점 바로 건너 중앙통로 (0, −5.2).
-  const spots = [[-4.2, -5.2], [-4.4, -4.6], [-4.4, -5.8], [-4.9, -5.2], [-4.0, -4.3], [-4.0, -6.1]]
+  // wa3(2026-12-09 배치 A2) (−1.22, −7.5) 180°, 가로 2.4 × 깊이 1.4(x −2.42 ~ −0.02, z −8.2 ~ −6.8) — 서쪽 끝은 리어카 ea2에 붙어 있다.
+  // 노점 뒤(북쪽)에 좀비 6마리, 로사리는 노점 바로 건너 앞(남쪽) (−1.22, −5.6).
+  const spots = [[-1.22, -8.9], [-0.8, -9.0], [-1.6, -9.0], [-1.22, -9.6], [-0.7, -9.4], [-1.7, -9.4]]
+  const ROSARI = [-1.22, -5.6]
   function run(retireAtFrame, frames) {
     const pool = createEnemyEntityPool(); const runtime = createEnemySimulationRuntime()
     const handles = spots.map(([x, z]) => pool.spawn({ type: 'E01', x, y: 0, z, hp: 100, maxHp: 100, visualScale: 1, spawnTimer: 0 }))
     let reached = 0; const reachedAt = new Array(handles.length).fill(-1)
     for (let f = 0; f < frames; f += 1) {
       if (f === retireAtFrame) retireBreakableStageObstacle('exp_s8_stall_wa3')
-      runtime.step(pool, ctx(f, 0, -5.2))
-      handles.forEach((h, i) => { if (reachedAt[i] < 0 && Math.hypot(pool.posX[h.index], pool.posZ[h.index] + 5.2) < 1.6) { reachedAt[i] = f; reached += 1 } })
+      runtime.step(pool, ctx(f, ROSARI[0], ROSARI[1]))
+      handles.forEach((h, i) => { if (reachedAt[i] < 0 && Math.hypot(pool.posX[h.index] - ROSARI[0], pool.posZ[h.index] - ROSARI[1]) < 1.6) { reachedAt[i] = f; reached += 1 } })
     }
-    const inOldRect = handles.filter((h) => Math.abs(pool.posX[h.index] + 2.6) < 0.7 && Math.abs(pool.posZ[h.index] + 5.2) < 1.2).length
+    const inOldRect = handles.filter((h) => Math.abs(pool.posX[h.index] + 1.22) < 1.2 && Math.abs(pool.posZ[h.index] + 7.5) < 0.7).length
     return { reached, reachedAt, inOldRect, steering: handles.filter((h) => pool.steerSign[h.index] !== 0).length }
   }
 

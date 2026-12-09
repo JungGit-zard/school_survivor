@@ -36,7 +36,9 @@ describe('셔터가 좀비 위에 내려올 때 — 벽 밖으로 꺼낸다', ()
     const pool = createEnemyEntityPool()
     bindMarketShutterZombiePool(pool, enemyCollisionRadius, ignoresObstacles)
     const [a, b] = p.pieces[0]
-    const xs = [a + 0.5, (a + b) / 2, b - 0.5]
+    // 2026-12-09 배치 A2: 이 줄(z −6.05)의 첫 조각은 리어카 ea2 앞면 바로 앞(0.01u)에서 시작한다 — 조각 끝 0.5u 안쪽 띠(x −4.46)에는
+    // 몸(반지름 0.373u)이 애초에 설 수 없다(노점에 겹침). 그래서 첫 몸은 노점 줄 동쪽 트인 곳(x 0.6)에 둔다.
+    const xs = [Math.max(a + 0.5, 0.6), (a + b) / 2, b - 0.5]
     const half = p.thicknessUnits / 2
     // 벽 띠 안(중심이 벽 안 · 로사리 반대쪽 가장자리 · 로사리 쪽 가장자리)과 띠 밖 하나.
     const inside = [spawn(pool, 'E113', xs[0], p.z), spawn(pool, 'E113', xs[1], p.z + half + 0.1), spawn(pool, 'E113', xs[2], p.z - half - 0.1)]

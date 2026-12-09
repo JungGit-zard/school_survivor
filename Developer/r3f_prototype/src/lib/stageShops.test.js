@@ -55,9 +55,12 @@ describe('stageShops — 판매처·품목 데이터', () => {
     expect([3, 4, 5, 6, 8, 10, 12, 1].map((p) => getShopSalePrice(p))).toEqual([2, 2, 3, 3, 4, 5, 6, 1])
   })
 
-  it('노점 카운터 반경 1.0u: 중앙통로 한가운데(x 0)에서는 노점이 반경 안에 들지 않는다', () => {
-    expect(findSellerInRange(STAGE, { x: 0, z: -5.2 })).toBeNull()
-    expect(findSellerInRange(STAGE, { x: -1.2, z: -5.2 })?.shopId).toBe('kingBungeoppang')
+  it('노점 카운터 반경 1.0u: 노점 앞 길을 지나가기만 해서는 열리지 않고, 카운터 앞에 서면 열린다', () => {
+    // 2026-12-09 배치 A2: 왕붕어빵 카운터 (−1.22, −6.5) — 노점 앞면(z −6.8)에서 0.3u 앞. 1.2u 앞을 지나가면 안 열린다.
+    expect(findSellerInRange(STAGE, { x: -1.22, z: -5.3 })).toBeNull()
+    expect(findSellerInRange(STAGE, { x: -1.22, z: -5.7 })?.shopId).toBe('kingBungeoppang')
+    // 시작점 (0, −11)에서는 빨간포차 카운터(0.25, −12.27)가 1.29u라 시작하자마자 열리지 않는다.
+    expect(findSellerInRange(STAGE, { x: 0, z: -11 })).toBeNull()
     expect(findSellerInRange(STAGE, { x: -6.5, z: 0.5 })?.shopId).toBe('pharmacy')
   })
 })

@@ -2,6 +2,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import marketDressingUrl from '../../assets/models/market/market_dressing.glb?url'
 import { buildDressingChunks, cullDressingSlot, disposeSchoolyardDressing } from './schoolyardDressing.js'
+import { MARKET_KIT_SHELF, marketStallLocalToWorld, marketStallYaw } from './marketStallModel.js'
 
 // Stage 8 「새싹 상점가」 free-pack dressing (2026-12-05): goods tables and shop displays on the edge strips
 // (beyond the player's reach), food on the three unattended decorative kit stalls' shelves, market stalls /
@@ -45,10 +46,15 @@ export const MARKET_EDGE_SPOTS = Object.freeze({
 export const MARKET_EDGE_INSET = 0.66 // spot centre |x| = halfX − 0.66 (8.7 on the 9.36 board)
 export const MARKET_EDGE_SPOT_HALF = 0.5 // each spot is a 1.0 × 1.0 u footprint
 export const MARKET_EDGE_MAX_HEIGHT = 1.6
-export const MARKET_COUNTER_SHELVES = Object.freeze({
-  exp_s8_stall_wa2: Object.freeze({ minX: -3.2, maxX: -2.9, minZ: -11.15, maxZ: -9.15, y: 0.9 }), // 김밥
-  exp_s8_stall_ea3: Object.freeze({ minX: 2.9, maxX: 3.2, minZ: -6.65, maxZ: -4.65, y: 0.9 }), // 닭꼬치
-  exp_s8_stall_eb3: Object.freeze({ minX: 2.9, maxX: 3.2, minZ: 12.35, maxZ: 14.35, y: 0.9 }), // 솜사탕
+// Counter food on the three unattended kit stalls (2026-12-09 layout A2: the stalls are turned, so the food is placed on the
+// shelf in the stall's own frame — MARKET_KIT_SHELF: local x −1…1 along the counter, z 0.30…0.62 on the camera side, y 0.90 —
+// and turned with the stall; centre / angle come from the stage data, never a copy). [node, local x, z offset from the shelf
+// middle, scale].
+export const MARKET_COUNTER_SHELF = MARKET_KIT_SHELF
+export const MARKET_COUNTER_FOOD = Object.freeze({
+  exp_s8_stall_wa2: Object.freeze([['maki_salmon', 0.6, 0, 2.2], ['maki_veg', 0.2, 0, 2.2], ['sushi_egg', -0.2, 0, 1.6], ['rice_ball', -0.6, 0, 2.2]]), // 김밥
+  exp_s8_stall_ea3: Object.freeze([['skewer', -0.6, 0.07, 1], ['skewer', -0.6, -0.07, 1], ['skewer_veg', 0.1, 0, 1], ['corn_dog', 0.68, 0, 1]]), // 닭꼬치
+  exp_s8_stall_eb3: Object.freeze([['lollipop', -0.75, 0, 0.9], ['lollipop', -0.5, 0, 0.9], ['ice_cream', 0.1, 0, 0.75], ['popsicle', 0.65, 0, 0.7]]), // 솜사탕·sweets
 })
 // Display racks in front of the shop fronts (layout.obstacles exp_s8_rack_*, 0.6 × 1.6 u colliders): the frame is hand-built
 // (marketProps.js, merged into the static stall mesh) and these pack goods sit on it. top = frame top height. Everything on a
@@ -74,10 +80,10 @@ const TABLE_TOP = MARKET_DRESSING_NODES.goods_table[1] * TABLE_S[1]
 
 // Placements in game units: p = [x, y, z] of the model's base centre, s = [sx, sy, sz], r = yaw.
 // glTF +Z (the model's front) faces the game camera with r = 0; +π/2 turns it to face +X.
-// rowCenter = stall-row centre |x| from the stage data (marketGround.getMarketRowCenter); the counter shelves follow the stalls.
+// stalls = the stage data obstacles of the counter-food stalls ({ id, xUnits, zUnits, yawDeg }); none → no counter food.
 // edgeInset = spot centre distance from the arena edge (layout.marketEdgeInset; default MARKET_EDGE_INSET).
 // racks = [{ id, x, z }] of the display-rack obstacles (from layout.obstacles); none → no rack goods.
-export function getMarketDressingLayout({ halfX, halfZ, rowCenter = 3.5, edgeInset = MARKET_EDGE_INSET, racks = [] }) {
+export function getMarketDressingLayout({ halfX, halfZ, stalls = [], edgeInset = MARKET_EDGE_INSET, racks = [] }) {
   const X = halfX, Z = halfZ, items = []
   const put = (zone, chunk, node, x, z, { s = 1, r = 0, y = 0, stallId } = {}) => items.push({ chunk, node, p: [x, y, z], s: Array.isArray(s) ? s : [s, s, s], r, zone, ...(stallId ? { stallId } : {}), ...(MARKET_DRESSING_NO_OUTLINE.has(node) ? { outline: false } : {}) })
 
@@ -117,14 +123,17 @@ export function getMarketDressingLayout({ halfX, halfZ, rowCenter = 3.5, edgeIns
   east('eastSouth', e[6], (at) => { at('goods_table', 0, 0, { s: TABLE_S }); at('bucket', 0, -0.2, { s: [3.4, 1, 3.4], y: T }); at('bucket', 0, 0.25, { s: 2.2, y: T }) })
   east('eastSouth', e[7], (at, r) => { at('bucket', 0, -0.2, { s: 3 }); at('shovel', -0.06, -0.2, { s: 3.2, y: 0.12, r }); at('hoe', 0.08, -0.17, { s: 3.2, y: 0.12, r }); at('bucket', 0, 0.25, { s: [3.2, 0.9, 3.2] }) })
 
-  // ── Counters: food on the three unattended decorative kit stalls' shelves (≤ 4 items, ≤ 0.35 u tall). ──
-  const shelf = (stallId, chunk, r, list) => {
-    const b = MARKET_COUNTER_SHELVES[stallId], cx = (b.minX + b.maxX) / 2 + Math.sign(b.minX) * (rowCenter - 3.5)
-    for (const [node, dx, z, s] of list) put('counter', chunk, node, cx + dx, z, { s, r, y: b.y, stallId })
+  // ── Counters: food on the three unattended decorative kit stalls' shelves (≤ 4 items, ≤ 0.35 u tall), turned with the stall. ──
+  const shelfZ = (MARKET_COUNTER_SHELF.z[0] + MARKET_COUNTER_SHELF.z[1]) / 2
+  for (const o of stalls) {
+    const list = MARKET_COUNTER_FOOD[o.id]; if (!list) continue
+    const yaw = marketStallYaw(o)
+    for (const [node, lx, dz, s] of list) {
+      const w = marketStallLocalToWorld(o, lx, shelfZ + dz)
+      const chunk = (w.x < 0 ? 'west' : 'east') + (w.z < 0 ? 'North' : 'South')
+      put('counter', chunk, node, w.x, w.z, { s, r: yaw, y: MARKET_COUNTER_SHELF.y, stallId: o.id })
+    }
   }
-  shelf('exp_s8_stall_wa2', 'westNorth', HALF_PI, [['maki_salmon', 0, -10.75, 2.2], ['maki_veg', 0, -10.35, 2.2], ['sushi_egg', 0, -9.95, 1.6], ['rice_ball', 0, -9.55, 2.2]]) // 김밥
-  shelf('exp_s8_stall_ea3', 'eastNorth', -HALF_PI, [['skewer', -0.07, -6.25, 1], ['skewer', 0.07, -6.25, 1], ['skewer_veg', 0, -5.55, 1], ['corn_dog', 0, -4.97, 1]]) // 닭꼬치
-  shelf('exp_s8_stall_eb3', 'eastSouth', -HALF_PI, [['lollipop', 0, 12.6, 0.9], ['lollipop', 0, 12.85, 0.9], ['ice_cream', 0, 13.45, 0.75], ['popsicle', 0, 14.0, 0.7]]) // 솜사탕·sweets
 
   // ── Display racks: pack goods on the hand-built frames (each item fully inside its 0.6 × 1.6 rectangle) ──
   const RACK_GOODS = {

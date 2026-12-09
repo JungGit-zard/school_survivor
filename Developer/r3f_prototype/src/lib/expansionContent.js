@@ -1074,8 +1074,9 @@ const DATA = {
       "popCannon": {
         "id": "H08",
         "nameKo": "뻥이요!",
-        "originUnits": [-2.6, 12.15],
-        "originBlocks": [-0.65, 3.0375],
+        // 2026-12-09 배치 A2(Planner/stage8_market_layout_replan_20261206.md §4-3): 기계와 함께 (−2.6, 12.15) → (4.0, 12.0). 탈출구 중심까지 4.72u(원 2.5u와 탈출구 고리 1.5u 사이 0.72u).
+        "originUnits": [4.0, 12.0],
+        "originBlocks": [1.0, 3.0],
         "times": [40, 100, 160, 220],
         "warningMs": 1500,
         "radiusUnits": 2.5,
@@ -1110,53 +1111,60 @@ const DATA = {
         },
         // 경기장 안 콜라이더 21개(노점·시계탑·뻥튀기 기계 13 + 가게 앞 진열대 8, 기획 §3-5 표 그대로 — threemini 보드 소품이 id로 읽는다).
         // 투사체 규칙: 로사리 무기는 스7과 같이 막히고, 좀비 탄도 스5처럼 막힌다(lib/stageRangedBlockers.js RANGED_PROP_BLOCK_STAGE_IDS, 2026-12-05).
-        // 2026-12-05 중앙통로 반폭 1.8u(세로 폰 시작 화면 검토 뒤 threemini 결정): 노점 줄 x ±1.8~±3.4, 보도 ±3.4~±7.36. 노점 x ±3.5 → ±2.6.
-        // 노점은 긴 쪽이 z, 카운터가 중앙통로 쪽. 주인 있는 노점 4개(wa3·ea1·wb1·eb1)도 단계 A에서는 보통 장애물이다 —
-        // 부서지는 노점(스7 breakables 경로)으로 옮기는 것은 단계 B(노점 여러 개를 다루는 컴포넌트가 생긴 뒤). 그 데이터는 아래 marketStalls.
+        // 2026-12-09 배치 A2 「각을 섞은 배치」(Terry 승인 "스테이지 8 적용해", 기획 Planner/stage8_market_layout_replan_20261206.md §4 표가 정본):
+        //   노점 11개 + 뻥튀기 기계가 카메라 쪽(남쪽)을 보고 지그재그로 선다. 이름표(wa1 등)는 테스트·모델이 묶여 있어 그대로(w/e 뜻과 안 맞음).
+        //   yawDeg = 지도 방향(0 북 · 90 동 · 180 남 = 카메라 정면 · 270 서). 게임 회전 rotation.y = (180 − yawDeg)° — expansionObstacleRotationY.
+        //   yawDeg가 있는 장애물의 halfX/halfZ는 노점 자신의 크기(halfX = 가로 반, halfZ = 깊이 반, 로컬 +z = 노점이 보는 쪽)이고
+        //   콜라이더는 그 회전 상자 그대로다(로사리 Rapier·좀비 이동·스폰·사선·노점 닿음 전부). yawDeg가 없으면 회전 0(스1~7·시계탑·진열대 그대로).
+        //   각 규칙: 170~190°, 붙은 짝은 각이 다르고 차이 12° 이하(셔터 벽 틈 0.19u < 로사리 0.384u — 12° 넘으면 marketShutter를 돈 모양으로 고쳐야 함).
+        // 주인 있는 노점 4개(wa3·ea1·wb1·eb1)는 부서지는 노점(breakable)이다. 그 데이터는 아래 marketStalls.
         "obstacles": [
-          { "id": "exp_s8_stall_wa1", "xUnits": -2.6, "xBlocks": -0.65, "zUnits": -12.6, "zBlocks": -3.15, "halfXUnits": 0.8, "halfXBlocks": 0.2, "halfZUnits": 1.25, "halfZBlocks": 0.3125, "kind": "stallClassic" },
-          { "id": "exp_s8_stall_wa2", "xUnits": -2.6, "xBlocks": -0.65, "zUnits": -10.15, "zBlocks": -2.5375, "halfXUnits": 0.75, "halfXBlocks": 0.1875, "halfZUnits": 1.2, "halfZBlocks": 0.3, "kind": "stallKitGimbap" },
-          { "id": "exp_s8_stall_wa3", "xUnits": -2.6, "xBlocks": -0.65, "zUnits": -5.2, "zBlocks": -1.3, "halfXUnits": 0.7, "halfXBlocks": 0.175, "halfZUnits": 1.2, "halfZBlocks": 0.3, "kind": "stallMascot" },
-          { "id": "exp_s8_stall_ea1", "xUnits": 2.6, "xBlocks": 0.65, "zUnits": -12.95, "zBlocks": -3.2375, "halfXUnits": 0.75, "halfXBlocks": 0.1875, "halfZUnits": 1.2, "halfZBlocks": 0.3, "kind": "stallKitPocha" },
-          { "id": "exp_s8_stall_ea2", "xUnits": 2.6, "xBlocks": 0.65, "zUnits": -8.1, "zBlocks": -2.025, "halfXUnits": 0.8, "halfXBlocks": 0.2, "halfZUnits": 1.25, "halfZBlocks": 0.3125, "kind": "stallClassic" },
-          { "id": "exp_s8_stall_ea3", "xUnits": 2.6, "xBlocks": 0.65, "zUnits": -5.65, "zBlocks": -1.4125, "halfXUnits": 0.75, "halfXBlocks": 0.1875, "halfZUnits": 1.2, "halfZBlocks": 0.3, "kind": "stallKitSkewer" },
+          { "id": "exp_s8_stall_wa1", "xUnits": -6.11, "xBlocks": -1.5275, "zUnits": 16.4, "zBlocks": 4.1, "halfXUnits": 1.25, "halfXBlocks": 0.3125, "halfZUnits": 0.8, "halfZBlocks": 0.2, "yawDeg": 180, "kind": "stallClassic" },
+          { "id": "exp_s8_stall_wa2", "xUnits": -3.69, "xBlocks": -0.9225, "zUnits": 16.49, "zBlocks": 4.1225, "halfXUnits": 1.2, "halfXBlocks": 0.3, "halfZUnits": 0.75, "halfZBlocks": 0.1875, "yawDeg": 182, "kind": "stallKitGimbap" },
+          { "id": "exp_s8_stall_wa3", "xUnits": -1.22, "xBlocks": -0.305, "zUnits": -7.5, "zBlocks": -1.875, "halfXUnits": 1.2, "halfXBlocks": 0.3, "halfZUnits": 0.7, "halfZBlocks": 0.175, "yawDeg": 180, "kind": "stallMascot" },
+          { "id": "exp_s8_stall_ea1", "xUnits": 0.3, "xBlocks": 0.075, "zUnits": -13.31, "zBlocks": -3.3275, "halfXUnits": 1.2, "halfXBlocks": 0.3, "halfZUnits": 0.75, "halfZBlocks": 0.1875, "yawDeg": 183, "kind": "stallKitPocha" },
+          { "id": "exp_s8_stall_ea2", "xUnits": -3.55, "xBlocks": -0.8875, "zUnits": -7.23, "zBlocks": -1.8075, "halfXUnits": 1.25, "halfXBlocks": 0.3125, "halfZUnits": 0.8, "halfZBlocks": 0.2, "yawDeg": 172, "kind": "stallClassic" },
+          { "id": "exp_s8_stall_ea3", "xUnits": 6.16, "xBlocks": 1.54, "zUnits": 16.45, "zBlocks": 4.1125, "halfXUnits": 1.2, "halfXBlocks": 0.3, "halfZUnits": 0.75, "halfZBlocks": 0.1875, "yawDeg": 180, "kind": "stallKitSkewer" },
           { "id": "exp_s8_clock_tower", "xUnits": 0, "xBlocks": 0.0, "zUnits": 0, "zBlocks": 0.0, "halfXUnits": 0.9, "halfXBlocks": 0.225, "halfZUnits": 0.9, "halfZBlocks": 0.225, "kind": "clockTower" },
-          { "id": "exp_s8_stall_wb1", "xUnits": -2.6, "xBlocks": -0.65, "zUnits": 5.35, "zBlocks": 1.3375, "halfXUnits": 0.75, "halfXBlocks": 0.1875, "halfZUnits": 1.2, "halfZBlocks": 0.3, "kind": "stallKitEggBread" },
-          { "id": "exp_s8_stall_wb2", "xUnits": -2.6, "xBlocks": -0.65, "zUnits": 7.8, "zBlocks": 1.95, "halfXUnits": 0.8, "halfXBlocks": 0.2, "halfZUnits": 1.25, "halfZBlocks": 0.3125, "kind": "stallClassic" },
-          { "id": "exp_s8_pop_machine", "xUnits": -2.6, "xBlocks": -0.65, "zUnits": 12.15, "zBlocks": 3.0375, "halfXUnits": 0.7, "halfXBlocks": 0.175, "halfZUnits": 0.7, "halfZBlocks": 0.175, "kind": "popMachine" },
-          { "id": "exp_s8_stall_eb1", "xUnits": 2.6, "xBlocks": 0.65, "zUnits": 5.35, "zBlocks": 1.3375, "halfXUnits": 0.75, "halfXBlocks": 0.1875, "halfZUnits": 1.2, "halfZBlocks": 0.3, "kind": "stallKitHotteok" },
-          { "id": "exp_s8_stall_eb2", "xUnits": 2.6, "xBlocks": 0.65, "zUnits": 10.55, "zBlocks": 2.6375, "halfXUnits": 1.15, "halfXBlocks": 0.2875, "halfZUnits": 1.6, "halfZBlocks": 0.4, "kind": "stallTent" },
-          { "id": "exp_s8_stall_eb3", "xUnits": 2.6, "xBlocks": 0.65, "zUnits": 13.35, "zBlocks": 3.3375, "halfXUnits": 0.75, "halfXBlocks": 0.1875, "halfZUnits": 1.2, "halfZBlocks": 0.3, "kind": "stallKitCottonCandy" },
+          { "id": "exp_s8_stall_wb1", "xUnits": -1.34, "xBlocks": -0.335, "zUnits": 11.3, "zBlocks": 2.825, "halfXUnits": 1.2, "halfXBlocks": 0.3, "halfZUnits": 0.75, "halfZBlocks": 0.1875, "yawDeg": 170, "kind": "stallKitEggBread" },
+          { "id": "exp_s8_stall_wb2", "xUnits": -3.63, "xBlocks": -0.9075, "zUnits": 11.55, "zBlocks": 2.8875, "halfXUnits": 1.25, "halfXBlocks": 0.3125, "halfZUnits": 0.8, "halfZBlocks": 0.2, "yawDeg": 181, "kind": "stallClassic" },
+          { "id": "exp_s8_pop_machine", "xUnits": 4.0, "xBlocks": 1.0, "zUnits": 12.0, "zBlocks": 3.0, "halfXUnits": 0.7, "halfXBlocks": 0.175, "halfZUnits": 0.7, "halfZBlocks": 0.175, "yawDeg": 180, "kind": "popMachine" },
+          { "id": "exp_s8_stall_eb1", "xUnits": 1.34, "xBlocks": 0.335, "zUnits": 6.8, "zBlocks": 1.7, "halfXUnits": 1.2, "halfXBlocks": 0.3, "halfZUnits": 0.75, "halfZBlocks": 0.1875, "yawDeg": 190, "kind": "stallKitHotteok" },
+          { "id": "exp_s8_stall_eb2", "xUnits": -2.42, "xBlocks": -0.605, "zUnits": -12.91, "zBlocks": -3.2275, "halfXUnits": 1.6, "halfXBlocks": 0.4, "halfZUnits": 1.15, "halfZBlocks": 0.2875, "yawDeg": 178, "kind": "stallTent" },
+          { "id": "exp_s8_stall_eb3", "xUnits": 3.64, "xBlocks": 0.91, "zUnits": 7.1, "zBlocks": 1.775, "halfXUnits": 1.2, "halfXBlocks": 0.3, "halfZUnits": 0.75, "halfZBlocks": 0.1875, "yawDeg": 184, "kind": "stallKitCottonCandy" },
         // 2026-12-05 가게 앞 진열대 8개(보도 가운데가 비어 보이지 않게, 플레이어 손이 닿는 x 6.8~7.4라 콜라이더가 있다).
         //   서로 2.4u 이상 떨어지고, 약국·문방구 매대(광장)·떨이 손님 문(x ±7.8)·마네킹 앵커·자판기 앞은 비운다.
-        //   w4·e4는 아래 이동 한계(z 17.2)에 붙여 보도 끝에 2.4u보다 좁은 주머니가 생기지 않게 한다.
+        //   2026-12-09 A2: w2·e2·w3·e3은 약국·문방구 매대 양옆(z ∓2.8), w4는 남문 앞 리어카 wa1 뒤에 틈 없이(z 14.8),
+        //   e4는 닭꼬치 ea3 서쪽 끝에 틈 없이 (4.66, 16.4)(남쪽 이동 한계에도 붙음). w1·e1은 그대로.
           { "id": "exp_s8_rack_w1", "xUnits": -7.1, "xBlocks": -1.775, "zUnits": -13.0, "zBlocks": -3.25, "halfXUnits": 0.3, "halfXBlocks": 0.075, "halfZUnits": 0.8, "halfZBlocks": 0.2, "kind": "displayRack" },
-          { "id": "exp_s8_rack_w2", "xUnits": -7.1, "xBlocks": -1.775, "zUnits": -5.3, "zBlocks": -1.325, "halfXUnits": 0.3, "halfXBlocks": 0.075, "halfZUnits": 0.8, "halfZBlocks": 0.2, "kind": "displayRack" },
-          { "id": "exp_s8_rack_w3", "xUnits": -7.1, "xBlocks": -1.775, "zUnits": 10.3, "zBlocks": 2.575, "halfXUnits": 0.3, "halfXBlocks": 0.075, "halfZUnits": 0.8, "halfZBlocks": 0.2, "kind": "displayRack" },
-          { "id": "exp_s8_rack_w4", "xUnits": -7.1, "xBlocks": -1.775, "zUnits": 16.4, "zBlocks": 4.1, "halfXUnits": 0.3, "halfXBlocks": 0.075, "halfZUnits": 0.8, "halfZBlocks": 0.2, "kind": "displayRack" },
+          { "id": "exp_s8_rack_w2", "xUnits": -7.1, "xBlocks": -1.775, "zUnits": -2.8, "zBlocks": -0.7, "halfXUnits": 0.3, "halfXBlocks": 0.075, "halfZUnits": 0.8, "halfZBlocks": 0.2, "kind": "displayRack" },
+          { "id": "exp_s8_rack_w3", "xUnits": -7.1, "xBlocks": -1.775, "zUnits": 2.8, "zBlocks": 0.7, "halfXUnits": 0.3, "halfXBlocks": 0.075, "halfZUnits": 0.8, "halfZBlocks": 0.2, "kind": "displayRack" },
+          { "id": "exp_s8_rack_w4", "xUnits": -7.1, "xBlocks": -1.775, "zUnits": 14.8, "zBlocks": 3.7, "halfXUnits": 0.3, "halfXBlocks": 0.075, "halfZUnits": 0.8, "halfZBlocks": 0.2, "kind": "displayRack" },
           { "id": "exp_s8_rack_e1", "xUnits": 7.1, "xBlocks": 1.775, "zUnits": -13.0, "zBlocks": -3.25, "halfXUnits": 0.3, "halfXBlocks": 0.075, "halfZUnits": 0.8, "halfZBlocks": 0.2, "kind": "displayRack" },
-          { "id": "exp_s8_rack_e2", "xUnits": 7.1, "xBlocks": 1.775, "zUnits": -8.2, "zBlocks": -2.05, "halfXUnits": 0.3, "halfXBlocks": 0.075, "halfZUnits": 0.8, "halfZBlocks": 0.2, "kind": "displayRack" },
-          { "id": "exp_s8_rack_e3", "xUnits": 7.1, "xBlocks": 1.775, "zUnits": 10.3, "zBlocks": 2.575, "halfXUnits": 0.3, "halfXBlocks": 0.075, "halfZUnits": 0.8, "halfZBlocks": 0.2, "kind": "displayRack" },
-          { "id": "exp_s8_rack_e4", "xUnits": 7.1, "xBlocks": 1.775, "zUnits": 16.4, "zBlocks": 4.1, "halfXUnits": 0.3, "halfXBlocks": 0.075, "halfZUnits": 0.8, "halfZBlocks": 0.2, "kind": "displayRack" }
+          { "id": "exp_s8_rack_e2", "xUnits": 7.1, "xBlocks": 1.775, "zUnits": -2.8, "zBlocks": -0.7, "halfXUnits": 0.3, "halfXBlocks": 0.075, "halfZUnits": 0.8, "halfZBlocks": 0.2, "kind": "displayRack" },
+          { "id": "exp_s8_rack_e3", "xUnits": 7.1, "xBlocks": 1.775, "zUnits": 2.8, "zBlocks": 0.7, "halfXUnits": 0.3, "halfXBlocks": 0.075, "halfZUnits": 0.8, "halfZBlocks": 0.2, "kind": "displayRack" },
+          { "id": "exp_s8_rack_e4", "xUnits": 4.66, "xBlocks": 1.165, "zUnits": 16.4, "zBlocks": 4.1, "halfXUnits": 0.3, "halfXBlocks": 0.075, "halfZUnits": 0.8, "halfZBlocks": 0.2, "kind": "displayRack" }
         ],
         // 주인 있는 노점 4개 = 판매 노점(기획 §5-2·§5-7). Terry 결정 12-05 "노점 주인은 모두 격노한다": 부서지면 주인이 격노(상한 없음).
-        // 노점 HP는 여기 두지 않는다 — 정본은 lib/bungeoppangStall.js MARKET_STALL_RULES.maxHp(46, 2026-12-06 balanceqa 2차 — 12-05에는 52). 카운터 지점 = 상호작용 원 중심(반경 1.0u — 중앙통로 3.6u라 가운데를 걸으면 안 뜬다, 건물 매대는 1.6u), 주인 = 노점 뒤 보도 쪽, 떨이 손님 문 = 판매처 z ±2.5의 x ±7.8.
+        // 노점 HP는 여기 두지 않는다 — 정본은 lib/bungeoppangStall.js MARKET_STALL_RULES.maxHp(46, 2026-12-06 balanceqa 2차 — 12-05에는 52). 카운터 지점 = 상호작용 원 중심(반경 1.0u, 건물 매대는 1.6u), 떨이 손님 문 = 판매처 z ±2.5의 x ±7.8.
+        // 2026-12-09 A2(기획 §4-2): 카운터 = 노점 앞면 가운데에서 노점이 보는 쪽으로 0.3u 앞. 주인 = 노점 옆 끝에서 0.4u(로컬 x ±(반가로 + 0.4), z −0.15),
+        //   vendorYawDeg = 주인이 보는 지도 방향(노점 yawDeg와 같음 — 그림·주인 자세가 읽는다). 문은 노점마다 동·서 한쪽(왕붕어빵·따순손 동, 꿀단지 호떡 서, 빨간포차 동).
         "marketStalls": [
           { "shopId": "kingBungeoppang", "obstacleId": "exp_s8_stall_wa3", "nameKo": "왕붕어빵", "design": "mascot", "hasVendor": true, "counterRadiusUnits": 1.0, "counterRadiusBlocks": 0.25,
-            "counterUnits": [-1.9, -5.2], "counterBlocks": [-0.475, -1.3], "vendorUnits": [-3.7, -5.2], "vendorBlocks": [-0.925, -1.3],
-            "saleCrowdDoorsUnits": [[-7.8, -7.7], [-7.8, -2.7]], "saleCrowdDoorsBlocks": [[-1.95, -1.925], [-1.95, -0.675]],
+            "counterUnits": [-1.22, -6.5], "counterBlocks": [-0.305, -1.625], "vendorUnits": [0.38, -7.65], "vendorBlocks": [0.095, -1.9125], "vendorYawDeg": 180,
+            "saleCrowdDoorsUnits": [[7.8, -9.0], [7.8, -4.0]], "saleCrowdDoorsBlocks": [[1.95, -2.25], [1.95, -1.0]],
             "itemIds": ["bungeoppang"] },
           { "shopId": "redPocha", "obstacleId": "exp_s8_stall_ea1", "nameKo": "빨간포차", "design": "kitPocha", "hasVendor": true, "counterRadiusUnits": 1.0, "counterRadiusBlocks": 0.25,
-            "counterUnits": [1.85, -12.95], "counterBlocks": [0.4625, -3.2375], "vendorUnits": [3.75, -12.95], "vendorBlocks": [0.9375, -3.2375],
-            "saleCrowdDoorsUnits": [[7.8, -15.45], [7.8, -10.45]], "saleCrowdDoorsBlocks": [[1.95, -3.8625], [1.95, -2.6125]],
+            "counterUnits": [0.25, -12.27], "counterBlocks": [0.0625, -3.0675], "vendorUnits": [1.91, -13.38], "vendorBlocks": [0.4775, -3.345], "vendorYawDeg": 183,
+            "saleCrowdDoorsUnits": [[7.8, -14.77], [7.8, -9.77]], "saleCrowdDoorsBlocks": [[1.95, -3.6925], [1.95, -2.4425]],
             "itemIds": ["fishcakeBroth", "spicyTteokbokki"] },
           { "shopId": "warmHands", "obstacleId": "exp_s8_stall_wb1", "nameKo": "따순손", "design": "kitEggBread", "hasVendor": true, "counterRadiusUnits": 1.0, "counterRadiusBlocks": 0.25,
-            "counterUnits": [-1.85, 5.35], "counterBlocks": [-0.4625, 1.3375], "vendorUnits": [-3.75, 5.35], "vendorBlocks": [-0.9375, 1.3375],
-            "saleCrowdDoorsUnits": [[-7.8, 2.85], [-7.8, 7.85]], "saleCrowdDoorsBlocks": [[-1.95, 0.7125], [-1.95, 1.9625]],
+            "counterUnits": [-1.16, 12.33], "counterBlocks": [-0.29, 3.0825], "vendorUnits": [0.21, 10.87], "vendorBlocks": [0.0525, 2.7175], "vendorYawDeg": 170,
+            "saleCrowdDoorsUnits": [[7.8, 9.83], [7.8, 14.83]], "saleCrowdDoorsBlocks": [[1.95, 2.4575], [1.95, 3.7075]],
             "itemIds": ["eggBread", "roastedSweetPotato"] },
           { "shopId": "honeyHotteok", "obstacleId": "exp_s8_stall_eb1", "nameKo": "꿀단지 호떡", "design": "kitHotteok", "hasVendor": true, "counterRadiusUnits": 1.0, "counterRadiusBlocks": 0.25,
-            "counterUnits": [1.85, 5.35], "counterBlocks": [0.4625, 1.3375], "vendorUnits": [3.75, 5.35], "vendorBlocks": [0.9375, 1.3375],
-            "saleCrowdDoorsUnits": [[7.8, 2.85], [7.8, 7.85]], "saleCrowdDoorsBlocks": [[1.95, 0.7125], [1.95, 1.9625]],
+            "counterUnits": [1.16, 7.83], "counterBlocks": [0.29, 1.9575], "vendorUnits": [-0.21, 6.37], "vendorBlocks": [-0.0525, 1.5925], "vendorYawDeg": 190,
+            "saleCrowdDoorsUnits": [[-7.8, 5.33], [-7.8, 10.33]], "saleCrowdDoorsBlocks": [[-1.95, 1.3325], [-1.95, 2.5825]],
             "itemIds": ["honeyHotteok"] }
         ],
         // 가게 건물(경계 밖 정면, 매대는 가장자리 띠) — 부서지지 않는다.
@@ -1184,9 +1192,9 @@ const DATA = {
         // 랜드마크(구역마다 하나, 기획 §3-7). 비주얼 전용 좌표(콜라이더는 위 obstacles만).
         "landmarksUnits": {
           "northGateArch": [0, -18.6],
-          "bungeoppangMascotStall": [-2.6, -5.2],
+          "bungeoppangMascotStall": [-1.22, -7.5],
           "clockTower": [0, 0],
-          "popMachine": [-2.6, 12.15],
+          "popMachine": [4.0, 12.0],
           "southGateArch": [0, 18.6],
           "exitBike": [0, 14.5]
         },
@@ -1206,7 +1214,7 @@ const DATA = {
           3.625
         ],
         // 보스 B12 상인회장: 시계탑 남쪽 광장(2026-12-06 — 예전 (0, −2.8) 북쪽은 게임 카메라에서 시계탑에 가렸다).
-        // 시계탑 콜라이더(z ±0.9)와 2.1u, 노점 wb1·eb1(안쪽 면 x ±1.85, z 4.15~)과 2.18u 떨어진다.
+        // 시계탑 콜라이더(z ±0.9)와 2.1u, 그 밖 방향 콜라이더와 2.87u 이상(2026-12-09 A2 — 예전 노점 wb1·eb1 안쪽 면과 2.18u).
         "bossAnchorUnits": [
           0,
           0,
@@ -3013,6 +3021,18 @@ export const EXPANSION_LIMITS = freeze(DATA.limits)
 export const EXPANSION_HAZARDS = freeze(Object.fromEntries((DATA.hazards ?? []).map(h => [h.id, h])))
 export const getExpansionStageHazards = stageId => Object.values(EXPANSION_HAZARDS).filter(h => h.stageId === stageId)
 export const isExpansionStage = id => Object.hasOwn(EXPANSION_STAGES,id)
+// 장애물 지도 방향 yawDeg(0 북 · 90 동 · 180 남 = 카메라 정면 · 270 서) → 게임 회전 rotation.y(라디안) = (180 − yawDeg)°.
+// yawDeg가 없으면 0 — 스1~7 장애물과 스8 시계탑·진열대는 예전과 바이트 단위로 같다(2026-12-09 스8 배치 A2).
+export const expansionObstacleRotationY = o => (Number.isFinite(o?.yawDeg) && o.yawDeg !== 180 ? (180 - o.yawDeg) * Math.PI / 180 : 0)
+let obstacleRotationById = null
+// 장애물 id → 회전(라디안). 모든 확장 스테이지의 layout.obstacles·breakables에서 찾는다(id는 스테이지 접두어로 겹치지 않는다). 없으면 0.
+export function getExpansionObstacleRotationY(id) {
+  if (!obstacleRotationById) {
+    obstacleRotationById = new Map()
+    for (const st of Object.values(EXPANSION_STAGES)) for (const o of [...(st.layout?.obstacles ?? []), ...(st.layout?.breakables ?? [])]) obstacleRotationById.set(o.id, expansionObstacleRotationY(o))
+  }
+  return obstacleRotationById.get(id) ?? 0
+}
 export const isExpansionEnemy = id => Object.hasOwn(EXPANSION_ENEMIES,id)
 export const isExpansionBoss = id => Object.hasOwn(EXPANSION_BOSSES,id)
 export const getExpansionStage = id => EXPANSION_STAGES[id] ?? null

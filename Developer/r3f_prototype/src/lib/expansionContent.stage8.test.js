@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { EXPANSION_BOSSES, EXPANSION_ENEMIES, EXPANSION_STAGES, getExpansionStageConfig, getStageContactDamageMultiplier } from './expansionContent.js'
+import { EXPANSION_BOSSES, EXPANSION_ENEMIES, EXPANSION_STAGES, expansionObstacleRotationY, getExpansionStageConfig, getStageContactDamageMultiplier } from './expansionContent.js'
 import { EXPANSION_STAGE8_GREENHOUSE_ARCHIVE } from './expansionStage8GreenhouseArchive.js'
 import { ENEMY_TYPE_CODES, ENEMY_TYPE_NAMES, enemyTypeFromCode } from './enemyEntityPool.js'
 import { MARKET_ABSOLUTE_HP, MARKET_BOSS_TYPE_CODE, MARKET_ROWS, MARKET_TYPE_CODES, MARKET_TYPE_IDS } from './marketZombieContent.js'
@@ -26,31 +26,77 @@ const sum = (list, f) => list.reduce((n, e) => n + f(e), 0)
 // 역할: 기존 종은 웨이브 표준 역할표, 시장 신규 종은 marketZombieContent 행(두 표가 같은지는 웨이브 표준 stage8 테스트가 본다).
 const roleOf = (type) => MARKET_ROWS[type]?.role ?? WAVE_SPECIAL_ROLE[type]
 
-// 기획 §3-5 콜라이더 표(정본). threemini 보드 소품이 이 id로 읽는다.
-// 2026-12-05 중앙통로 반폭 1.8u 개편: 노점 x ±3.5 → ±2.6(반크기·z 그대로), 가게 앞 진열대 8개(x ±7.1, 0.6 × 1.6u) 추가.
+// 콜라이더 표(정본) — 2026-12-09 배치 A2 「각을 섞은 배치」(Planner/stage8_market_layout_replan_20261206.md §4-1·§4-3). threemini 보드 소품이 이 id로 읽는다.
+// [id, x, z, halfX, halfZ, yawDeg]. yawDeg가 있으면 halfX/halfZ는 노점 자신의 크기(가로 반·깊이 반)이고 콜라이더는 회전 상자다.
+// 시계탑·진열대는 yawDeg 없음(회전 0). 노점 크기 = 모델 실측(리어카 2.5 × 1.6, 키트 2.4 × 1.5, 왕붕어빵 2.4 × 1.4, 천막 3.2 × 2.3, 뻥튀기 1.4 × 1.4).
 const OBSTACLE_TABLE = [
-  ['exp_s8_stall_wa1', -2.6, -12.6, 0.8, 1.25],
-  ['exp_s8_stall_wa2', -2.6, -10.15, 0.75, 1.2],
-  ['exp_s8_stall_wa3', -2.6, -5.2, 0.7, 1.2],
-  ['exp_s8_stall_ea1', 2.6, -12.95, 0.75, 1.2],
-  ['exp_s8_stall_ea2', 2.6, -8.1, 0.8, 1.25],
-  ['exp_s8_stall_ea3', 2.6, -5.65, 0.75, 1.2],
-  ['exp_s8_clock_tower', 0, 0, 0.9, 0.9],
-  ['exp_s8_stall_wb1', -2.6, 5.35, 0.75, 1.2],
-  ['exp_s8_stall_wb2', -2.6, 7.8, 0.8, 1.25],
-  ['exp_s8_pop_machine', -2.6, 12.15, 0.7, 0.7],
-  ['exp_s8_stall_eb1', 2.6, 5.35, 0.75, 1.2],
-  ['exp_s8_stall_eb2', 2.6, 10.55, 1.15, 1.6],
-  ['exp_s8_stall_eb3', 2.6, 13.35, 0.75, 1.2],
-  ['exp_s8_rack_w1', -7.1, -13, 0.3, 0.8],
-  ['exp_s8_rack_w2', -7.1, -5.3, 0.3, 0.8],
-  ['exp_s8_rack_w3', -7.1, 10.3, 0.3, 0.8],
-  ['exp_s8_rack_w4', -7.1, 16.4, 0.3, 0.8],
-  ['exp_s8_rack_e1', 7.1, -13, 0.3, 0.8],
-  ['exp_s8_rack_e2', 7.1, -8.2, 0.3, 0.8],
-  ['exp_s8_rack_e3', 7.1, 10.3, 0.3, 0.8],
-  ['exp_s8_rack_e4', 7.1, 16.4, 0.3, 0.8],
+  ['exp_s8_stall_wa1', -6.11, 16.4, 1.25, 0.8, 180],
+  ['exp_s8_stall_wa2', -3.69, 16.49, 1.2, 0.75, 182],
+  ['exp_s8_stall_wa3', -1.22, -7.5, 1.2, 0.7, 180],
+  ['exp_s8_stall_ea1', 0.3, -13.31, 1.2, 0.75, 183],
+  ['exp_s8_stall_ea2', -3.55, -7.23, 1.25, 0.8, 172],
+  ['exp_s8_stall_ea3', 6.16, 16.45, 1.2, 0.75, 180],
+  ['exp_s8_clock_tower', 0, 0, 0.9, 0.9, undefined],
+  ['exp_s8_stall_wb1', -1.34, 11.3, 1.2, 0.75, 170],
+  ['exp_s8_stall_wb2', -3.63, 11.55, 1.25, 0.8, 181],
+  ['exp_s8_pop_machine', 4, 12, 0.7, 0.7, 180],
+  ['exp_s8_stall_eb1', 1.34, 6.8, 1.2, 0.75, 190],
+  ['exp_s8_stall_eb2', -2.42, -12.91, 1.6, 1.15, 178],
+  ['exp_s8_stall_eb3', 3.64, 7.1, 1.2, 0.75, 184],
+  ['exp_s8_rack_w1', -7.1, -13, 0.3, 0.8, undefined],
+  ['exp_s8_rack_w2', -7.1, -2.8, 0.3, 0.8, undefined],
+  ['exp_s8_rack_w3', -7.1, 2.8, 0.3, 0.8, undefined],
+  ['exp_s8_rack_w4', -7.1, 14.8, 0.3, 0.8, undefined],
+  ['exp_s8_rack_e1', 7.1, -13, 0.3, 0.8, undefined],
+  ['exp_s8_rack_e2', 7.1, -2.8, 0.3, 0.8, undefined],
+  ['exp_s8_rack_e3', 7.1, 2.8, 0.3, 0.8, undefined],
+  ['exp_s8_rack_e4', 4.66, 16.4, 0.3, 0.8, undefined],
 ]
+
+// ── 회전 상자 기하(테스트 전용) — 게임과 같은 회전: rotation.y = (180 − yawDeg)°, 로컬 (lx, lz) → 월드 (x + lx·c + lz·s, z − lx·s + lz·c). ──
+const rotOf = (o) => expansionObstacleRotationY(o)
+const toWorld = (o, lx, lz) => { const t = rotOf(o), c = Math.cos(t), s = Math.sin(t); return [o.xUnits + lx * c + lz * s, o.zUnits - lx * s + lz * c] }
+const toLocal = (o, x, z) => { const t = rotOf(o), c = Math.cos(t), s = Math.sin(t), dx = x - o.xUnits, dz = z - o.zUnits; return [dx * c - dz * s, dx * s + dz * c] }
+// 꼭짓점: 뒤-서, 뒤-동, 앞-동, 앞-서(로컬 +z = 노점이 보는 쪽 = 앞).
+const cornersOf = (o) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => toWorld(o, a * o.halfXUnits, b * o.halfZUnits))
+const insideBox = (o, x, z, pad = 0) => { const [lx, lz] = toLocal(o, x, z); return Math.abs(lx) <= o.halfXUnits + pad && Math.abs(lz) <= o.halfZUnits + pad }
+const closestOnSeg = (p, a, b) => {
+  const dx = b[0] - a[0], dz = b[1] - a[1]
+  const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / (dx * dx + dz * dz)))
+  return [a[0] + t * dx, a[1] + t * dz]
+}
+const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1])
+const segPointDist = (p, a, b) => dist(p, closestOnSeg(p, a, b))
+const edgesOf = (P) => P.map((p, i) => [p, P[(i + 1) % P.length]])
+const polysOverlap = (A, B) => [...edgesOf(A), ...edgesOf(B)].every(([p, q]) => {
+  const ax = -(q[1] - p[1]), az = q[0] - p[0]
+  const pa = A.map((v) => v[0] * ax + v[1] * az), pb2 = B.map((v) => v[0] * ax + v[1] * az)
+  return Math.max(...pa) >= Math.min(...pb2) - 1e-12 && Math.max(...pb2) >= Math.min(...pa) - 1e-12
+})
+// 두 회전 상자 사이 실제 최단 거리와 그 두 점(겹치거나 맞닿으면 0).
+function boxGap(a, b) {
+  const A = cornersOf(a), B = cornersOf(b)
+  if (polysOverlap(A, B)) return { d: 0 }
+  let best = { d: Infinity }
+  for (const [P, Q] of [[A, B], [B, A]]) for (const p of P) for (const [u, v] of edgesOf(Q)) {
+    const q = closestOnSeg(p, u, v), d = dist(p, q)
+    if (d < best.d) best = { d, p, q }
+  }
+  return best
+}
+// 선분이 상자에서 떨어진 최단 거리(가로지르면 0).
+function segBoxDist(a, b, o) {
+  const P = cornersOf(o)
+  if (insideBox(o, a[0], a[1]) || insideBox(o, b[0], b[1])) return 0
+  if (polysOverlap([a, b], P)) return 0
+  let m = Infinity
+  for (const p of P) m = Math.min(m, segPointDist(p, a, b))
+  for (const [u, v] of edgesOf(P)) m = Math.min(m, segPointDist(a, u, v), segPointDist(b, u, v))
+  return m
+}
+const xSpan = (o) => { const xs = cornersOf(o).map((p) => p[0]); return [Math.min(...xs), Math.max(...xs)] }
+const zSpan = (o) => { const zs = cornersOf(o).map((p) => p[1]); return [Math.min(...zs), Math.max(...zs)] }
+const facing = (o) => { const t = rotOf(o); return [Math.sin(t), Math.cos(t)] }
 
 describe('stage8 JY상점가 — 정체·경계 (A4)', () => {
   it('같은 id·기록 키·order·마일스톤 금액·점수 보너스(초안 값), 내용은 시장', () => {
@@ -229,87 +275,238 @@ describe('stage8 웨이브 — 밥줄 E113 70%, HP 사다리 한 칸 (A1~A3)', (
   })
 })
 
-describe('stage8 맵 — 콜라이더 13개·판매처·통로 (기획 §3-5·§3-6·§5-2)', () => {
+describe('stage8 맵 — 배치 A2 「각을 섞은 배치」 콜라이더·통로·앞면 가림·각·판매처 (Planner/stage8_market_layout_replan_20261206.md §4·§7·§9-3)', () => {
   const lay = S8.layout
   const pb = getPlayerMovementBounds('stage8')
+  const obs = lay.obstacles
+  const byId = (id) => obs.find((o) => o.id === id)
+  const turned = obs.filter((o) => o.yawDeg !== undefined)
+  const stalls = turned.filter((o) => /^exp_s8_stall_/.test(o.id))
+  // 앞면을 가릴 수 있는 높은 물체: 노점·뻥튀기 기계·시계탑(진열대는 높이 0.95u 이하라 아무것도 가리지 않는다).
+  const tall = obs.filter((o) => o.yawDeg !== undefined || o.id === 'exp_s8_clock_tower')
+  const touching = (a, b) => boxGap(a, b).d <= 1e-6
 
-  it('콜라이더 21개의 id·사각형이 기획 §3-5 표와 같다', () => {
-    expect(lay.obstacles.map((o) => [o.id, o.xUnits, o.zUnits, o.halfXUnits, o.halfZUnits])).toEqual(OBSTACLE_TABLE)
-    for (const o of lay.obstacles) {
+  it('콜라이더 21개의 id·중심·크기·각이 기획 §4 표와 같고, Blocks 짝이 Units / 4, 맵 안에 있다', () => {
+    expect(obs.map((o) => [o.id, o.xUnits, o.zUnits, o.halfXUnits, o.halfZUnits, o.yawDeg])).toEqual(OBSTACLE_TABLE)
+    for (const o of obs) {
       for (const k of ['x', 'z', 'halfX', 'halfZ']) expect(o[`${k}Blocks`], `${o.id} ${k}`).toBeCloseTo(o[`${k}Units`] / 4, 9)
-      expect(Math.abs(o.xUnits) + o.halfXUnits).toBeLessThanOrEqual(S8.mapHalfXUnits)
-      expect(Math.abs(o.zUnits) - o.halfZUnits).toBeLessThanOrEqual(S8.mapHalfZUnits)
+      const [x0, x1] = xSpan(o), [z0, z1] = zSpan(o)
+      expect(Math.max(-x0, x1), o.id).toBeLessThanOrEqual(S8.mapHalfXUnits)
+      expect(Math.max(-z0, z1), o.id).toBeLessThanOrEqual(S8.mapHalfZUnits)
     }
-    const area = lay.obstacles.reduce((n, o) => {
-      const z0 = Math.max(o.zUnits - o.halfZUnits, pb.minZ), z1 = Math.min(o.zUnits + o.halfZUnits, pb.maxZ)
-      return n + 2 * o.halfXUnits * Math.max(0, z1 - z0)
-    }, 0)
-    expect(area).toBeCloseTo(56.975, 6)
+    // 소품은 하나도 지우거나 크기를 바꾸지 않았다(자리·각만 옮김): 바닥 넓이 합 = 노점 11 + 기계 + 시계탑 + 진열대 8.
+    expect(obs.reduce((n, o) => n + 4 * o.halfXUnits * o.halfZUnits, 0)).toBeCloseTo(57.2, 9)
+    // 게임 회전 = (180 − yawDeg)°. 정면(180)과 각 없는 장애물은 0.
+    expect(expansionObstacleRotationY(byId('exp_s8_stall_wb1'))).toBeCloseTo(10 * Math.PI / 180, 12)
+    expect(expansionObstacleRotationY(byId('exp_s8_stall_eb1'))).toBeCloseTo(-10 * Math.PI / 180, 12)
+    expect(expansionObstacleRotationY(byId('exp_s8_stall_wa1'))).toBe(0)
+    expect(expansionObstacleRotationY(byId('exp_s8_clock_tower'))).toBe(0)
   })
 
-  it('통로: 가로·세로로 맞닿은 콜라이더 사이와 콜라이더–이동 한계 사이가 2.4u 이상이거나 0.5u 미만(막힘)이다', () => {
-    const gaps = []
-    for (const o of lay.obstacles) {
-      // 이동 한계까지(콜라이더와 같은 z에 걸친 x 방향 틈)
-      gaps.push(['wall-x', o.id, Math.min(o.xUnits - o.halfXUnits - pb.minX, pb.maxX - (o.xUnits + o.halfXUnits))])
+  it('각 규칙: 노점 11개 + 기계 모두 170~190°(남쪽 = 카메라 쪽), 붙어 있는 짝은 각이 다르고 차이 12° 이하, 크게·살짝·정면이 섞였다', () => {
+    expect(stalls).toHaveLength(11)
+    for (const o of turned) {
+      expect(o.yawDeg, o.id).toBeGreaterThanOrEqual(170)
+      expect(o.yawDeg, o.id).toBeLessThanOrEqual(190)
     }
-    for (let i = 0; i < lay.obstacles.length; i += 1) for (let j = i + 1; j < lay.obstacles.length; j += 1) {
-      const a = lay.obstacles[i], b = lay.obstacles[j]
-      const gx = Math.abs(a.xUnits - b.xUnits) - a.halfXUnits - b.halfXUnits
-      const gz = Math.abs(a.zUnits - b.zUnits) - a.halfZUnits - b.halfZUnits
-      if (gz < 0 && gx > 0) gaps.push(['x', `${a.id}|${b.id}`, gx])
-      if (gx < 0 && gz > 0) gaps.push(['z', `${a.id}|${b.id}`, gz])
+    const pairs = []
+    for (let i = 0; i < stalls.length; i += 1) for (let j = i + 1; j < stalls.length; j += 1) {
+      const a = stalls[i], b = stalls[j]
+      if (!touching(a, b)) continue
+      pairs.push([a.id.slice(13), b.id.slice(13)].sort().join('|'))
+      expect(a.yawDeg, `${a.id}|${b.id}`).not.toBe(b.yawDeg)
+      expect(Math.abs(a.yawDeg - b.yawDeg), `${a.id}|${b.id}`).toBeLessThanOrEqual(12)
     }
-    for (const [axis, id, g] of gaps) {
-      expect(g >= 2.4 - 1e-9 || g < 0.5, `${axis} ${id} ${g.toFixed(3)}`).toBe(true)
+    // 짝 5개(§4-1 각 섞기 요약): 천막|빨간포차 · 리어카|왕붕어빵 · 호떡|솜사탕 · 따순손|리어카 · 리어카|김밥.
+    expect(pairs.sort()).toEqual(['ea1|eb2', 'ea2|wa3', 'eb1|eb3', 'wa1|wa2', 'wb1|wb2'])
+    const turn = stalls.map((o) => Math.abs(180 - o.yawDeg))
+    expect(turn.filter((t) => t >= 8)).toHaveLength(3)
+    expect(turn.filter((t) => t >= 2 && t <= 4)).toHaveLength(4)
+    expect(turn.filter((t) => t <= 1)).toHaveLength(4)
+  })
+
+  it('통로: 회전 상자 사이 실제 최단 거리(돈 모양 그대로)가 2.4u 이상이거나 막힘 — 콜라이더끼리, 콜라이더와 이동 한계 사이', () => {
+    // 막힘 = 맞닿음(0), 또는 몸(로사리 지름 0.768u, 좀비 0.747u)이 못 들어가는 0.5u 미만 틈. 두 물체 사이 가장 가까운 점 사이에
+    // 세 번째 콜라이더가 끼어 있으면(그 선분 가운데가 다른 상자 안) 길이 아니다(예: w4 ↔ 남쪽 한계 사이의 리어카 wa1).
+    const blockedByThird = (p, q, skip) => {
+      const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]
+      return obs.some((o) => !skip.includes(o) && insideBox(o, m[0], m[1], 1e-6))
     }
-    // 기획 §3-6의 가장 좁은 값.
-    const ea2 = lay.obstacles.find((o) => o.id === 'exp_s8_stall_ea2'), ea1 = lay.obstacles.find((o) => o.id === 'exp_s8_stall_ea1')
-    expect(+((ea2.zUnits - ea2.halfZUnits) - (ea1.zUnits + ea1.halfZUnits)).toFixed(6)).toBe(2.4)
-    // 가장 좁은 중앙통로 = 천막 eb2 앞(x 1.45)과 서쪽 줄 앞(x −1.8) 사이 3.25u, 가장 좁은 보도 = eb2 뒤(3.75)와 진열대 e3 앞(6.8) 사이 3.05u.
-    const eb2 = lay.obstacles.find((o) => o.id === 'exp_s8_stall_eb2'), e3 = lay.obstacles.find((o) => o.id === 'exp_s8_rack_e3')
-    expect(+((e3.xUnits - e3.halfXUnits) - (eb2.xUnits + eb2.halfXUnits)).toFixed(6)).toBe(3.05)
-    expect(+((eb2.xUnits - eb2.halfXUnits) - (-1.8)).toFixed(6)).toBe(3.25)
+    const lanes = []
+    const bad = []
+    for (let i = 0; i < obs.length; i += 1) {
+      const a = obs[i]
+      const P = cornersOf(a)
+      // 이동 한계 4변(넘어간 꼭짓점이 있으면 맞닿음 = 0).
+      for (const [name, f] of [['minX', (p) => p[0] - pb.minX], ['maxX', (p) => pb.maxX - p[0]], ['minZ', (p) => p[1] - pb.minZ], ['maxZ', (p) => pb.maxZ - p[1]]]) {
+        const ds = P.map(f), d = Math.max(0, Math.min(...ds))
+        if (d >= 2.4 - 1e-9 || d < 0.5) continue
+        const p = P[ds.indexOf(Math.min(...ds))]
+        const q = name === 'minX' ? [pb.minX, p[1]] : name === 'maxX' ? [pb.maxX, p[1]] : name === 'minZ' ? [p[0], pb.minZ] : [p[0], pb.maxZ]
+        if (blockedByThird(p, q, [a])) continue
+        bad.push(`${a.id}~${name} ${d.toFixed(3)}`)
+      }
+      for (let j = i + 1; j < obs.length; j += 1) {
+        const b = obs[j]
+        const g = boxGap(a, b)
+        if (g.d >= 2.4 - 1e-9) { lanes.push(g.d); continue }
+        if (g.d < 0.5) {
+          // 노점끼리 0.5u 안이면 반드시 맞닿음(기획 §2-6 이음매 — 한쪽 끝 맞닿고 다른 끝 0.05~0.29u 겹침, 빈틈 0).
+          if (a.yawDeg !== undefined && b.yawDeg !== undefined) expect(g.d, `${a.id}|${b.id}`).toBeLessThanOrEqual(1e-6)
+          continue
+        }
+        if (blockedByThird(g.p, g.q, [a, b])) continue
+        bad.push(`${a.id}|${b.id} ${g.d.toFixed(3)}`)
+      }
+    }
+    expect(bad).toEqual([])
+    expect(lay.clearLaneWidthUnits).toBe(2.4)
     expect(lay.marketShopFaceUnits).toBe(8.76)
     expect(lay.marketEdgeInset).toBe(1.31)
   })
 
-  it('시작점·탈출구·보스 앵커·자판기·마네킹 앵커는 콜라이더 밖', () => {
-    const inside = ([x, z], pad = 0) => lay.obstacles.some((o) => Math.abs(x - o.xUnits) < o.halfXUnits + pad && Math.abs(z - o.zUnits) < o.halfZUnits + pad)
+  it('가장 좁은 길(§7): ② 리어카 ea2 옆 서쪽 보도 2.46u, 줄마다 바깥 끝과 벽 사이 2.46u 이상 — 어느 줄이든 양쪽으로 돌아갈 수 있다', () => {
+    const toWest = (o) => xSpan(o)[0] - pb.minX
+    const toEast = (o) => pb.maxX - xSpan(o)[1]
+    expect(toWest(byId('exp_s8_stall_ea2'))).toBeCloseTo(2.46, 2)
+    expect(toWest(byId('exp_s8_stall_wb2'))).toBeCloseTo(2.47, 2)
+    expect(toEast(byId('exp_s8_stall_eb3'))).toBeCloseTo(2.47, 2)
+    expect(toEast(byId('exp_s8_pop_machine'))).toBeCloseTo(2.66, 2)
+    // 줄 ①②④⑤(경계에 붙지 않은 줄)는 양쪽 다 열려 있다.
+    for (const [w, e] of [['exp_s8_stall_eb2', 'exp_s8_stall_ea1'], ['exp_s8_stall_ea2', 'exp_s8_stall_wa3'], ['exp_s8_stall_eb1', 'exp_s8_stall_eb3'], ['exp_s8_stall_wb2', 'exp_s8_stall_wb1']]) {
+      const west = Math.min(toWest(byId(w)), toWest(byId(e))), east = Math.min(toEast(byId(w)), toEast(byId(e)))
+      expect(west, w).toBeGreaterThanOrEqual(2.4)
+      expect(east, e).toBeGreaterThanOrEqual(2.4)
+    }
+    // 보스 셔터(lib/marketShutter.js, 그대로): 셔터 줄 구역(z −14~−4, 4~14)에 걸친 노점·기계·시계탑의 바깥 끝 |x| ≤ 4.96 →
+    // 한쪽 끝 2.4u 보도(4.96 ~ 7.36)가 늘 비어 서·동 번갈아 열기가 지켜진다.
+    for (const o of tall) {
+      const [z0, z1] = zSpan(o)
+      if (!(z1 > -14 && z0 < -4) && !(z1 > 4 && z0 < 14)) continue
+      const [x0, x1] = xSpan(o)
+      expect(Math.max(-x0, x1), o.id).toBeLessThanOrEqual(pb.maxX - 2.4 + 1e-9)
+    }
+  })
+
+  it('앞면 가림 0건(§2-4): 좌우로 겹치는 두 물체는 북쪽 노점 앞면 ~ 남쪽 물체 뒷면 3.2u 이상, 시계탑 북쪽 노점은 시계탑에서 5.5u 이상', () => {
+    const fails = []
+    let checked = 0
+    for (const a of turned) {
+      const [ax0, ax1] = xSpan(a)
+      const C = cornersOf(a)
+      const frontZ = Math.max(C[2][1], C[3][1])
+      for (const b of tall) {
+        if (a === b || b.zUnits <= a.zUnits || touching(a, b)) continue
+        const [bx0, bx1] = xSpan(b)
+        if (!(ax1 > bx0 && bx1 > ax0)) continue
+        const gap = zSpan(b)[0] - frontZ
+        const need = b.id === 'exp_s8_clock_tower' ? 5.5 : 3.2
+        checked += 1
+        if (gap < need) fails.push(`${a.id} → ${b.id} ${gap.toFixed(3)} < ${need}`)
+      }
+    }
+    expect(fails).toEqual([])
+    expect(checked).toBeGreaterThan(10)
+    // 시계탑 북쪽 노점(왕붕어빵)은 5.9u — 판매 노점이 광장 위에서 가리지 않는다.
+    const wa3 = byId('exp_s8_stall_wa3')
+    expect(zSpan(byId('exp_s8_clock_tower'))[0] - (wa3.zUnits + wa3.halfZUnits)).toBeCloseTo(5.9, 9)
+  })
+
+  it('시작점·탈출구·보스 앵커·자판기·마네킹 앵커·퀘스트 학생·퀘스트 물건은 회전 콜라이더 밖', () => {
+    const inside = ([x, z], pad = 0) => obs.some((o) => insideBox(o, x, z, pad))
     expect(inside([0, -11], 0.5)).toBe(false)
     expect(inside([0, 14.5], 0.5)).toBe(false)
-    expect(inside([S8.layout.bossAnchorUnits[0], S8.layout.bossAnchorUnits[2]], 0.5)).toBe(false)
+    expect(inside([lay.bossAnchorUnits[0], lay.bossAnchorUnits[2]], 0.5)).toBe(false)
     for (const a of lay.ambushAnchorsUnits) {
       expect(inside(a, 0.3), String(a)).toBe(false)
       expect(a[0] >= pb.minX && a[0] <= pb.maxX).toBe(true)
     }
     expect(lay.ambushAnchorsBlocks).toEqual(lay.ambushAnchorsUnits.map(([x, z]) => [x / 4, z / 4]))
+    for (const p of [[5.2, -2.6], [-4.5, 2.6], [-7.0, 0], [3.4, 15.6], [7.36, -6]]) expect(inside(p, 0.3), String(p)).toBe(false)
+    // 보스 자리 (0, 3) 둘레: 북쪽 시계탑 2.1u, 그 밖 콜라이더는 2.87u 이상(§7).
+    const boss = [lay.bossAnchorUnits[0], lay.bossAnchorUnits[2]]
+    const near = obs.filter((o) => o.id !== 'exp_s8_clock_tower').map((o) => {
+      const [lx, lz] = toLocal(o, boss[0], boss[1])
+      return Math.hypot(Math.max(0, Math.abs(lx) - o.halfXUnits), Math.max(0, Math.abs(lz) - o.halfZUnits))
+    })
+    expect(Math.min(...near)).toBeGreaterThanOrEqual(2.87 - 0.005)
+    // 탈출구 (0, 14.5)에서 가장 가까운 노점 2.63u — 탈출구 고리(1.5u) 밖.
+    const exitGap = Math.min(...stalls.map((o) => { const [lx, lz] = toLocal(o, 0, 14.5); return Math.hypot(Math.max(0, Math.abs(lx) - o.halfXUnits), Math.max(0, Math.abs(lz) - o.halfZUnits)) }))
+    expect(exitGap).toBeGreaterThan(1.5)
+    expect(exitGap).toBeCloseTo(2.63, 1)
   })
 
-  it('주인 있는 판매 노점 4개(wa3·ea1·wb1·eb1 — HP는 layout에 없고 bungeoppangStall MARKET_STALL_RULES 46 하나)와 가게 2곳 — 카운터는 걸을 수 있는 땅에서 닿고, 주인 자리는 노점 뒤 보도', () => {
+  it('랜드마크·뻥튀기 원이 기계·왕붕어빵과 함께 옮겼다 — 뻥튀기 원(2.5u)과 탈출구 고리(1.5u)가 0.72u 떨어진다', () => {
+    const pop = byId('exp_s8_pop_machine'), wa3 = byId('exp_s8_stall_wa3')
+    expect(S8.popCannon.originUnits).toEqual([pop.xUnits, pop.zUnits])
+    expect(S8.popCannon.originBlocks).toEqual(S8.popCannon.originUnits.map((v) => v / 4))
+    expect(lay.landmarksUnits.popMachine).toEqual([pop.xUnits, pop.zUnits])
+    expect(lay.landmarksUnits.bungeoppangMascotStall).toEqual([wa3.xUnits, wa3.zUnits])
+    const toExit = Math.hypot(pop.xUnits - lay.portalAnchorUnits[0], pop.zUnits - lay.portalAnchorUnits[2])
+    // 기획 §4-3 비고는 4.79u(틈 0.79u)라고 적었지만 (4, 12) ↔ (0, 14.5)는 실제 4.72u(틈 0.72u) — 겹치지 않는다는 결론은 같다.
+    expect(toExit).toBeCloseTo(Math.hypot(4, 2.5), 12)
+    expect(toExit - S8.popCannon.radiusUnits - 1.5).toBeGreaterThan(0.7)
+    // 숫자(시각·피해·반경)는 그대로.
+    expect(S8.popCannon).toMatchObject({ times: [40, 100, 160, 220], radiusUnits: 2.5, zombieDamage: 40, playerDamage: 0 })
+  })
+
+  it('판매 노점 4개(wa3·ea1·wb1·eb1 — HP는 layout에 없고 bungeoppangStall MARKET_STALL_RULES 46 하나)와 가게 2곳: 카운터는 노점이 보는 면 앞, 주인은 노점 옆 끝 밖·이동 한계 안·노점과 같은 각, 문은 카운터 z ±2.5, 문 → 노점 길이 막히지 않음', () => {
     expect(lay.marketStalls.map((s) => [s.shopId, s.obstacleId])).toEqual([
       ['kingBungeoppang', 'exp_s8_stall_wa3'], ['redPocha', 'exp_s8_stall_ea1'], ['warmHands', 'exp_s8_stall_wb1'], ['honeyHotteok', 'exp_s8_stall_eb1'],
     ])
     expect(lay.marketShops.map((s) => s.shopId)).toEqual(['pharmacy', 'stationery'])
     const shopIds = [...lay.marketStalls, ...lay.marketShops].map((s) => s.shopId)
     expect([...S8.flashSale.order].sort()).toEqual([...shopIds].sort())
+    // 기획 §4-2 표 그대로.
+    expect(lay.marketStalls.map((s) => [s.shopId, s.counterUnits, s.vendorUnits, s.vendorYawDeg, s.saleCrowdDoorsUnits])).toEqual([
+      ['kingBungeoppang', [-1.22, -6.5], [0.38, -7.65], 180, [[7.8, -9], [7.8, -4]]],
+      ['redPocha', [0.25, -12.27], [1.91, -13.38], 183, [[7.8, -14.77], [7.8, -9.77]]],
+      ['warmHands', [-1.16, 12.33], [0.21, 10.87], 170, [[7.8, 9.83], [7.8, 14.83]]],
+      ['honeyHotteok', [1.16, 7.83], [-0.21, 6.37], 190, [[-7.8, 5.33], [-7.8, 10.33]]],
+    ])
+    const start = getPlayerStartPosition('stage8')
     for (const s of lay.marketStalls) {
-      const o = lay.obstacles.find((x) => x.id === s.obstacleId)
-      expect(s).toMatchObject({ hasVendor: true })
+      const o = byId(s.obstacleId)
+      expect(s).toMatchObject({ hasVendor: true, counterRadiusUnits: 1.0 })
       expect(s).not.toHaveProperty('maxHp')
-      // 카운터 = 노점 중앙통로 쪽 면(로사리가 카운터 지점에 설 수 있다).
-      expect(Math.abs(Math.abs(s.counterUnits[0] - o.xUnits) - o.halfXUnits)).toBeLessThanOrEqual(0.05 + 1e-9)
-      expect(Math.abs(s.counterUnits[0])).toBeLessThan(Math.abs(o.xUnits))
-      // 주인 = 노점 뒤(보도 쪽), 노점 밖, 이동 한계 안.
-      expect(Math.abs(s.vendorUnits[0])).toBeGreaterThan(Math.abs(o.xUnits) + o.halfXUnits)
-      expect(Math.abs(s.vendorUnits[0])).toBeLessThanOrEqual(pb.maxX)
-      for (const d of s.saleCrowdDoorsUnits) expect(Math.abs(d[1] - s.counterUnits[1])).toBeCloseTo(2.5, 9)
+      // 카운터 = 앞면 가운데에서 노점이 보는 쪽으로 0.3u(로컬 (0, 반깊이 + 0.3)) — 표의 둘째 자리 반올림 안.
+      const [cx, cz] = toWorld(o, 0, o.halfZUnits + 0.3)
+      expect(Math.abs(s.counterUnits[0] - cx), s.shopId).toBeLessThanOrEqual(0.011)
+      expect(Math.abs(s.counterUnits[1] - cz), s.shopId).toBeLessThanOrEqual(0.011)
+      const [clx, clz] = toLocal(o, ...s.counterUnits)
+      expect(clz, s.shopId).toBeGreaterThan(o.halfZUnits)
+      expect(Math.abs(clx), s.shopId).toBeLessThan(0.05)
+      expect(obs.some((b) => insideBox(b, ...s.counterUnits)), s.shopId).toBe(false)
+      // 카운터 원은 시작점에서 열리지 않는다(빨간포차 1.29u).
+      expect(Math.hypot(s.counterUnits[0] - start[0], s.counterUnits[1] - start[2]), s.shopId).toBeGreaterThan(s.counterRadiusUnits)
+      // 주인 = 노점 옆 끝에서 0.4u(로컬 x ±(반가로 + 0.4), z −0.15), 노점 밖, 다른 콜라이더 밖, 이동 한계 안, 노점과 같은 각.
+      const [vlx, vlz] = toLocal(o, ...s.vendorUnits)
+      expect(Math.abs(Math.abs(vlx) - (o.halfXUnits + 0.4)), s.shopId).toBeLessThanOrEqual(0.011)
+      expect(Math.abs(vlz + 0.15), s.shopId).toBeLessThanOrEqual(0.011)
+      expect(obs.some((b) => insideBox(b, ...s.vendorUnits, 0.3)), s.shopId).toBe(false)
+      expect(s.vendorUnits[0]).toBeGreaterThanOrEqual(pb.minX)
+      expect(s.vendorUnits[0]).toBeLessThanOrEqual(pb.maxX)
+      expect(s.vendorUnits[1]).toBeGreaterThanOrEqual(pb.minZ)
+      expect(s.vendorUnits[1]).toBeLessThanOrEqual(pb.maxZ)
+      expect(s.vendorYawDeg, s.shopId).toBe(o.yawDeg)
+      // 떨이 손님 문 = 카운터 z ±2.5, x ±7.8(가장자리 띠). 문 → 노점 가까운 면까지 곧은 길에 다른 콜라이더가 몸 반지름(0.37u) 안에 없다.
+      for (const d of s.saleCrowdDoorsUnits) {
+        expect(Math.abs(d[0])).toBe(7.8)
+        expect(Math.abs(d[1] - s.counterUnits[1])).toBeCloseTo(2.5, 9)
+        const P = cornersOf(o)
+        const end = edgesOf(P).map(([u, v]) => closestOnSeg(d, u, v)).sort((p, q) => dist(d, p) - dist(d, q))[0]
+        for (const b of obs) if (b !== o) expect(segBoxDist(d, end, b), `${s.shopId} ${d} ${b.id}`).toBeGreaterThanOrEqual(0.37)
+      }
       expect(s.counterBlocks).toEqual(s.counterUnits.map((v) => v / 4))
+      expect(s.vendorBlocks).toEqual(s.vendorUnits.map((v) => v / 4))
+      expect(s.saleCrowdDoorsBlocks).toEqual(s.saleCrowdDoorsUnits.map((d) => d.map((v) => v / 4)))
     }
     for (const s of lay.marketShops) expect(Math.abs(s.counterUnits[0])).toBeCloseTo(pb.maxX, 9)
     // 장식 노점은 주인이 없다(부서지지 않음).
     const vendorObstacles = new Set(lay.marketStalls.map((s) => s.obstacleId))
-    expect(lay.obstacles.filter((o) => vendorObstacles.has(o.id)).map((o) => o.id)).toHaveLength(4)
+    expect(obs.filter((o) => vendorObstacles.has(o.id)).map((o) => o.id)).toHaveLength(4)
+    // 앞면이 카메라(남쪽) 쪽: 노점이 보는 방향의 z 성분이 0.98 이상(10° 이하).
+    for (const o of stalls) expect(facing(o)[1], o.id).toBeGreaterThanOrEqual(Math.cos(10 * Math.PI / 180) - 1e-12)
   })
 })
 

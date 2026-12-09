@@ -23,9 +23,12 @@ const S8 = EXPANSION_STAGES.stage8
 const ABACUS = B12.patterns.find((p) => p.id === 'b12_p1')
 const SHUTTER = B12.patterns.find((p) => p.id === 'b12_shutter')
 const OBSTACLES = getStageObjectSightObstacles('stage8')
-// 시험 보스 자리 = 시계탑 북쪽 광장 (0, −2.8)(옛 보스 앵커). 앵커는 2026-12-06 시계탑 남쪽 (0, 3)으로 옮겼다(카메라 가림) —
-// 패턴 판정은 보스가 서 있는 자리 기준이라 북쪽 중앙통로 쪽 기하를 그대로 시험한다.
-const [ANCHOR_X, ANCHOR_Z] = [0, -2.8]
+// 시험 보스 자리 = 실제 보스 앵커 (0, 3)(시계탑 남쪽 광장). 2026-12-09 배치 A2에서 북쪽 중앙통로가 없어져(노점 줄이 가로로 눕고
+// 지그재그) 옛 시험 자리 (0, −2.8)의 '북쪽으로 쏘기'는 4u 앞이 왕붕어빵 모서리라 쏘지 않는다. 그래서 앵커에서 남서쪽(탈출구 쪽 광장)으로 쏜다 —
+// 부채꼴(±25°, 6u) 안과 그 바깥 띠(x −7.36 ~ 0, z 4 ~ 10.7)에 콜라이더가 없다(줄 ④ 호떡은 x 0.03~, 리어카 wb2는 z 10.75~, 진열대 w3는 z 3.6까지).
+const [ANCHOR_X, ANCHOR_Z] = [S8.layout.bossAnchorUnits[0], S8.layout.bossAnchorUnits[2]]
+const AIM = -Math.PI / 4 // 남서쪽. rayAnglesRad = atan2(dx, dz).
+const towards = (d, extra = 0) => ({ playerX: ANCHOR_X + Math.sin(AIM + extra) * d, playerZ: ANCHOR_Z + Math.cos(AIM + extra) * d })
 const PLAYER_SPEED = 3
 const DEG = Math.PI / 180
 
@@ -83,21 +86,21 @@ describe('주판알 튕기기 — 7발 · 50° · 알마다 지금 HP 8%', () =>
     expect(abacusBeadFlightMs(ABACUS)).toBeCloseTo(500, 9)
   })
   it('런타임 스냅샷: 직선 7개(조각 sourceIndex 0~6), 하위 타격 7개(격노 14개), 50ms 간격, 보스→로사리 방향이 가운데', () => {
-    const { snapshot } = run({ playerX: ANCHOR_X, playerZ: ANCHOR_Z - 3, ms: 0 })
+    const { snapshot } = run({ ...towards(3), ms: 0 })
     expect(snapshot.special).toBe('abacus_volley')
     expect(snapshot.shape).toBe('rays')
-    expect(Math.abs(snapshot.rayAnglesRad[3])).toBeCloseTo(Math.PI, 9) // −z(북쪽) 방향 — 앵커 남쪽은 시계탑(0, 0)에 가린다
+    expect(snapshot.rayAnglesRad[3]).toBeCloseTo(AIM, 9) // 보스 → 로사리(남서쪽) 방향이 가운데
     expect(snapshot.hits).toHaveLength(7)
     expect(new Set(snapshot.safetyPolygons.map((p) => p.sourceIndex))).toEqual(new Set([0, 1, 2, 3, 4, 5, 6]))
     expect(snapshot.hits.map((h) => h.strikeAtMs)).toEqual([1000, 1050, 1100, 1150, 1200, 1250, 1300])
     expect(snapshot.hits.every((h) => h.ratio === 0.08)).toBe(true)
     clearExpansionAttacks()
-    const s2 = run({ playerX: ANCHOR_X, playerZ: ANCHOR_Z - 3, ms: 0, hpRatio: 0.2, enraged: true }).snapshot
+    const s2 = run({ ...towards(3), ms: 0, hpRatio: 0.2, enraged: true }).snapshot
     expect(s2.hits).toHaveLength(14)
     expect(s2.hits.slice(7).map((h) => h.strikeAtMs)).toEqual([1500, 1550, 1600, 1650, 1700, 1750, 1800])
   })
   it('가운데 직선 위 4u에 서 있으면 알 하나 = 지금 HP 8%', () => {
-    const { hits } = run({ playerX: ANCHOR_X, playerZ: ANCHOR_Z - 4, ms: 3000, hp: 100 })
+    const { hits } = run({ ...towards(4), ms: 3000, hp: 100 })
     expect(hits).toHaveLength(1)
     expect(hits[0].damage).toBeCloseTo(8, 6)
   })
@@ -105,15 +108,15 @@ describe('주판알 튕기기 — 7발 · 50° · 알마다 지금 HP 8%', () =>
     // 직선 3(0°)과 4(8.33°) 사이 = 4.17°. 이웃 간격 5.5u × sin 8.33° = 0.80u > 2 × (알 0.15 + 몸 0.192) = 0.684u.
     const a = (50 / 12) * DEG
     const d = 5.5
-    // 조준(가운데 직선) = −z. 플레이어를 북쪽 5.5u에 두고 조준을 잠근 뒤, 예고 동안 틈 자리로 옮긴다.
-    const r = run({ playerX: ANCHOR_X, playerZ: ANCHOR_Z - d, ms: 3000, move: (t, s) => { if (t < 900) { s.playerX = ANCHOR_X + Math.sin(Math.PI + a) * d; s.playerZ = ANCHOR_Z + Math.cos(Math.PI + a) * d } } })
-    expect(Math.abs(r.snapshot.rayAnglesRad[3])).toBeCloseTo(Math.PI, 9)
+    // 조준(가운데 직선) = 남서쪽. 플레이어를 그 방향 5.5u에 두고 조준을 잠근 뒤, 예고 동안 틈 자리로 옮긴다.
+    const r = run({ ...towards(d), ms: 3000, move: (t, s) => { if (t < 900) Object.assign(s, towards(d, a)) } })
+    expect(r.snapshot.rayAnglesRad[3]).toBeCloseTo(AIM, 9)
     expect(r.hits).toHaveLength(0)
   })
   it('보스 바로 앞(1u)에 서 있어 여러 발이 겹쳐도 기술 하나 합 ≤ 시작 HP 35%(격노 14발도 같다)', () => {
     for (const enraged of [false, true]) {
       clearExpansionAttacks()
-      const after = run({ playerX: ANCHOR_X, playerZ: ANCHOR_Z - 1, ms: 3500, hpRatio: enraged ? 0.2 : 1, enraged })
+      const after = run({ ...towards(1), ms: 3500, hpRatio: enraged ? 0.2 : 1, enraged })
       expect(after.snapshot.hits).toHaveLength(enraged ? 14 : 7)
       const total = after.hits.reduce((sum, h) => sum + h.damage, 0)
       expect(after.hits.length).toBeGreaterThan(1)
@@ -149,10 +152,10 @@ describe('주판알 튕기기 — 7발 · 50° · 알마다 지금 HP 8%', () =>
     console.log(`[B12 abacus escape / plaza west → east] checked ${open.checked}, hugging ${open.hugging}, no-route ${open.noRoute.length}: ${open.noRoute.join(', ')}`)
     expect(open.checked).toBeGreaterThan(100)
     expect(open.noRoute.length / open.checked).toBeLessThan(0.1)
-    // 보스 앵커(0, −2.8)에서 북쪽 중앙통로(폭 3.6u, 양옆 노점 줄)로 쏠 때: 통로 안 2.8~4.4u는 옆으로 못 빠지고 6u 밖까지 3u가 넘어 인증이 없다
-    // → 그 자리에 선 동안 B12는 주판알을 쏘지 않고 미룬다(불공정한 탄은 없다, 대신 '안전 지대'). 숫자는 보고용.
-    const aisle = escapeGrid(ANCHOR_X, ANCHOR_Z, Math.PI)
-    console.log(`[B12 abacus escape / anchor → north aisle] checked ${aisle.checked}, hugging ${aisle.hugging}, no-route ${aisle.noRoute.length}: ${aisle.noRoute.join(', ')}`)
+    // 보스 앵커(0, 3)에서 광장 남서쪽으로 쏠 때(2026-12-09 배치 A2 — 북쪽 중앙통로는 없어졌다). 인증이 없는 자리에서는 B12가 주판알을 쏘지 않고
+    // 미룬다(불공정한 탄은 없다). 숫자는 보고용.
+    const aisle = escapeGrid(ANCHOR_X, ANCHOR_Z, AIM)
+    console.log(`[B12 abacus escape / anchor → plaza south-west] checked ${aisle.checked}, hugging ${aisle.hugging}, no-route ${aisle.noRoute.length}: ${aisle.noRoute.join(', ')}`)
     expect(aisle.checked).toBeGreaterThan(80)
   })
 })
@@ -286,7 +289,7 @@ describe('뻥튀기 게이트 — 「뻥이요!」 ±1.5초 안이고 기계 8u 
     expect(Math.hypot(2, 1.5)).toBeLessThan(B12_POP_GATE_RADIUS_UNITS)
     clearExpansionAttacks()
     const far = createExpansionAttackState('B12', 't:far', 0)
-    stepExpansionAttack(far, { playing: true, alive: true, gameKey: 0, hpRatio: 1, x: ANCHOR_X, z: ANCHOR_Z, playerX: ANCHOR_X, playerZ: ANCHOR_Z - 3, deltaMs: 2500, playerHp: 100, nowMs: 159000 })
+    stepExpansionAttack(far, { playing: true, alive: true, gameKey: 0, hpRatio: 1, x: ANCHOR_X, z: ANCHOR_Z, ...towards(3), deltaMs: 2500, playerHp: 100, nowMs: 159000 })
     expect(far.snapshot?.patternId).toBe('b12_p1')
     expect(expansionAttackSnapshots.size).toBe(1)
   })
@@ -295,7 +298,7 @@ describe('뻥튀기 게이트 — 「뻥이요!」 ±1.5초 안이고 기계 8u 
 describe('그림 = 판정(바닥 예고·알·셔터 빗금)', () => {
   it('주판알: 직선마다 빨간 띠 7개 + 알 7개, 알은 판정 수식 자리로 날아가고 끝에서 사라진다', () => {
     expect(EXPANSION_PATTERN_SHAPES).toMatchObject({ b12_p1: 'rays', b12_p2: 'rays', b12_shutter: 'shutter' })
-    const { snapshot } = run({ playerX: ANCHOR_X, playerZ: ANCHOR_Z - 4, ms: 0 })
+    const { snapshot } = run({ ...towards(4), ms: 0 })
     const root = createExpansionTelegraphVisual(snapshot)
     expect(root.userData.bossSpecial).toBe('abacus_volley')
     const names = []

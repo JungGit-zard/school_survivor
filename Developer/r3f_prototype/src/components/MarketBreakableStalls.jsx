@@ -28,7 +28,7 @@ import {
   shutterStallSet, stallWearLevel,
 } from '../lib/bungeoppangStall.js'
 import { STEAM_PER_SOURCE, setVendorFaceRage, triCount } from './expansion/bungeoppangStallModel.js'
-import { MARKET_STALL_SPECS, marketStallLocalToWorld, marketStallYaw } from './expansion/marketStallModel.js'
+import { MARKET_STALL_SPECS, marketStallYaw, marketYawFromDeg } from './expansion/marketStallModel.js'
 import { setMarketStallLamp, setMarketStallSteam } from './expansion/marketProps.js'
 import {
   MARKET_DEBRIS_PER_STALL, MARKET_SHOT_COUNT, MARKET_SHUTTER_DROP_SEC, MARKET_SHUTTER_FRAME, createMarketStallEffects, disposeMarketStallEffects,
@@ -44,25 +44,29 @@ import {
 const SHOT_FLIGHT_SEC = 0.22
 const SHOT_GAP_SEC = 0.075
 const BOARD_NAME = 'market-hand-built-props'
-// 한숨 뒤 주저앉는 자리(노점 로컬: 긴 쪽 0.75, 보도 쪽 0.55 — 부서진 노점 사각형 안, 스7처럼 잔해 옆).
-const SEAT_LOCAL = Object.freeze([0.75, -0.55])
 // 간판 떨어짐(노점 로컬): 받침점이 바닥 근처로, 앞으로 조금, 뒤로 넘어진다. 시안 3은 스7 값 그대로.
 const SIGN_FALL = Object.freeze({ mascot: Object.freeze({ y: 0.08, dz: 0.52, rx: -0.95 }), kit: Object.freeze({ y: 0.12, dz: 0.2, rx: -1.2 }) })
 const DEBRIS_BOX = Object.freeze({ mascot: Object.freeze([0.9, 0.45]), kit: Object.freeze([1.1, 0.55]) })
 
 const defsCache = new Map()
-/** 스테이지 데이터(layout.marketStalls hasVendor + layout.obstacles)에서 주인 있는 노점 목록. 순서 = 데이터 순서. */
+/**
+ * 스테이지 데이터(layout.marketStalls hasVendor + layout.obstacles)에서 주인 있는 노점 목록. 순서 = 데이터 순서.
+ * 2026-12-09 배치 A2: rect.rotationY = 노점 회전(장애물 yawDeg → (180 − yawDeg)°, 콜라이더·닿음 검사가 같은 값을 쓴다),
+ * home = 노점 옆 끝 0.4u 자리(vendorUnits)와 노점이 보는 쪽(vendorYawDeg, 없으면 노점 각) — 얼굴이 카메라 쪽.
+ * 한숨 뒤 주저앉는 자리(seat) = 그 자리 그대로: 격노 → 걸어 돌아옴 → 주저앉음이 늘 새 자리(부서진 노점 옆)로 돌아온다.
+ */
 export function getMarketBreakableStallDefs(stageId) {
   if (defsCache.has(stageId)) return defsCache.get(stageId)
   const layout = EXPANSION_STAGES[stageId]?.layout
   const obstacles = new Map((layout?.obstacles ?? []).map((o) => [o.id, o]))
   const defs = (layout?.marketStalls ?? []).filter((s) => s.hasVendor && obstacles.has(s.obstacleId)).map((s) => {
     const o = obstacles.get(s.obstacleId)
-    const seat = marketStallLocalToWorld(o, SEAT_LOCAL[0], SEAT_LOCAL[1])
+    const rotationY = marketStallYaw(o)
+    const vendorYaw = Number.isFinite(s.vendorYawDeg) ? marketYawFromDeg(s.vendorYawDeg) : rotationY
     return Object.freeze({
       id: o.id, look: MARKET_STALL_SPECS[o.id]?.look ?? 'bungeo', model: MARKET_STALL_SPECS[o.id]?.model === 'mascot' ? 'mascot' : 'kit',
-      rect: Object.freeze({ x: o.xUnits, z: o.zUnits, halfX: o.halfXUnits, halfZ: o.halfZUnits }),
-      home: Object.freeze({ x: s.vendorUnits[0], z: s.vendorUnits[1], yaw: marketStallYaw(o) }), seat: Object.freeze({ x: seat.x, z: seat.z }),
+      rect: Object.freeze({ x: o.xUnits, z: o.zUnits, halfX: o.halfXUnits, halfZ: o.halfZUnits, rotationY }),
+      home: Object.freeze({ x: s.vendorUnits[0], z: s.vendorUnits[1], yaw: vendorYaw }), seat: Object.freeze({ x: s.vendorUnits[0], z: s.vendorUnits[1] }),
     })
   })
   const frozen = Object.freeze(defs)
@@ -161,6 +165,8 @@ export default function MarketBreakableStalls({ stageId, gameKey }) {
         stalls: s.current.rt.set.entries.map((e) => ({ id: e.id, hp: e.stall.hp, maxHp: e.stall.maxHp, broken: e.stall.broken, shuttered: e.stall.shuttered, wear: stallWearLevel(e.stall, s.current.rt.set.rules.stall), vendor: e.vendor.phase, barrages: e.vendor.barrages, regular: e.regular, x: e.vendor.x, z: e.vendor.z })),
       }),
       budget: () => boardBudget(s.current, fx, gl),
+      // 지붕 흐리기(배치 A2): 노점마다 지금 알파 + 로사리 자리
+      roofFade: () => ({ rosari: [+playerPos.x.toFixed(2), +playerPos.z.toFixed(2)], roofs: (s.current.board?.userData.roofFade?.entries ?? []).map((e) => [e.id, +e.a.toFixed(2)]) }),
     }
     return () => { delete window.__marketStallQa }
   }, [fx, defs, gl])
@@ -255,7 +261,7 @@ function resetBoardVisuals(st) {
     if (!vis.obj) continue
     resetStallVisual(st.board, e.id, vis)
     const h = vis.obj.userData.home
-    vis.vendor.position.set(h.x, 0, h.z); vis.vendor.rotation.y = vis.obj.userData.yaw
+    vis.vendor.position.set(h.x, 0, h.z); vis.vendor.rotation.y = vis.obj.userData.vendorYaw ?? vis.obj.userData.yaw
   }
 }
 
@@ -275,18 +281,17 @@ function breakStall(fx, st, e, nowMs, setBrokenIds) {
   // 장애물 은퇴 + 스토어 brokenStallIds + 주인 격노(단골이면 난타 1번) + 부서짐 소리(lib/stallSfx.js)
   breakStallEntry(st.rt, e, nowMs)
   if (st.board) { setMarketStallLamp(st.board, e.id, { off: true }); setMarketStallSteam(st.board, e.id, false) }
-  // 파편: 노점 몸 안 무작위 점에서 바깥·위로(낮고 짧게 — 노점 자리 둘레 약 1.5u 안)
+  // 파편: 노점 몸 안 무작위 점(노점 로컬 → 돈 노점 각 그대로 월드)에서 바깥·위로(낮고 짧게 — 노점 자리 둘레 약 1.5u 안)
   const d = vis.debris
   const rect = st.rt.rects[e.index]
   const [bx, bz] = DEBRIS_BOX[vis.kind]
-  const tmp = st.p
-  const o = { xUnits: rect.x, zUnits: rect.z }
+  const c = Math.cos(rect.rotationY ?? 0); const sn = Math.sin(rect.rotationY ?? 0)
   for (let i = 0; i < MARKET_DEBRIS_PER_STALL; i += 1) {
     const seed = i + e.index * 41
     const lx = -bx + 2 * bx * hash(seed * 3.1); const lz = -bz + 2 * bz * hash(seed * 7.7)
-    const w = marketStallLocalToWorld(o, lx, lz, tmp)
-    d.pos[i * 3] = w.x; d.pos[i * 3 + 1] = 0.4 + 1.3 * hash(seed * 5.3); d.pos[i * 3 + 2] = w.z
-    const ox = w.x - rect.x; const oz = w.z - rect.z; const ol = Math.hypot(ox, oz) || 1
+    const wx = rect.x + lx * c + lz * sn; const wz = rect.z - lx * sn + lz * c
+    d.pos[i * 3] = wx; d.pos[i * 3 + 1] = 0.4 + 1.3 * hash(seed * 5.3); d.pos[i * 3 + 2] = wz
+    const ox = wx - rect.x; const oz = wz - rect.z; const ol = Math.hypot(ox, oz) || 1
     const sp = 0.6 + 1.0 * hash(seed * 9.1)
     d.vel[i * 3] = ox / ol * sp; d.vel[i * 3 + 1] = 2.2 + 1.4 * hash(seed * 2.3); d.vel[i * 3 + 2] = oz / ol * sp
     for (let k = 0; k < 3; k += 1) { d.rot[i * 3 + k] = hash(seed * 13 + k) * 6.28; d.spin[i * 3 + k] = (hash(seed * 17 + k) - 0.5) * 18 }

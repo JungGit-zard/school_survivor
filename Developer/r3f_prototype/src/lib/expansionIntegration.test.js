@@ -12,7 +12,7 @@ it('mounts authoritative hazard registry exactly once in GameCanvas and retains 
  expect(game).toContain('return clearExpansionAttacks')
  expect(game).toContain("phase==='gameover'||phase==='cleared'")
 })
-import { EXPANSION_STAGES,EXPANSION_ENEMIES,EXPANSION_BOSSES,EXPANSION_BEHAVIORS } from './expansionContent.js'
+import { EXPANSION_STAGES,EXPANSION_ENEMIES,EXPANSION_BOSSES,EXPANSION_BEHAVIORS,expansionObstacleRotationY } from './expansionContent.js'
 import { buildExpansionBurstBatch, stageHpOverride, shouldDropTextbook, getEliteBonusTextbookXp, ELITE_BONUS, overtimeHpStatOverride } from '../components/Enemies.jsx'
 import { createEnemyEntityPool } from './enemyEntityPool.js'
 import { createEnemySimulationRuntime,ENEMY_RUNTIME_DAMAGE,ENEMY_RUNTIME_CONTACT_DIST,ENEMY_RUNTIME_SCALE,ENEMY_RUNTIME_XP } from './enemySimulation.js'
@@ -87,8 +87,15 @@ describe('expansion real integrations',()=>{
    const students=stage.id==='stage7'?['stage7-student-stationery-west','stage7-student-academy-east']:stage.id==='stage8'?['stage8-student-errand-east','stage8-student-basket-west']:[]
    expect(getStageObjectPlacements(stage.id).filter(p=>p.type==='unconsciousStudent').map(p=>p.id)).toEqual(students)
    expect(getStageObjectPlacements(stage.id)).toHaveLength(count+breakables+students.length)
-   // stage8 중앙통로는 반폭 1.8u(2026-12-05, 천막 eb2 앞은 1.45u) — 그 스테이지는 1.4u 기준, 시계탑은 광장 한가운데라 뺀다.
-   for(const p of [...placements,...getStageObjectPlacements(stage.id).filter(p=>vendorStallIds.includes(p.id))])if(p.id!=='exp_s8_clock_tower')expect(Math.abs(p.position[0])-p.props.halfX).toBeGreaterThanOrEqual(stage.id==='stage8'?1.4:2)
+   // stage8은 2026-12-09 배치 A2(지그재그, 가운데 통로 없음 — 통로·앞면 가림·각 규칙은 expansionContent.stage8.test.js가 회전 상자로 본다):
+   //   배치 회전 = 데이터 yawDeg 그대로 (180 − yawDeg)°, 각 없는 장애물은 [0, 0, 0]. 다른 스테이지는 가운데 2u를 비운다(회전 0).
+   if(stage.id==='stage8'){
+    const byId=new Map(stage.layout.obstacles.map(o=>[o.id,o]))
+    for(const p of getStageObjectPlacements(stage.id).filter(p=>p.type==='expansionObstacle'))expect(p.rotation,p.id).toEqual([0,expansionObstacleRotationY(byId.get(p.id)),0])
+    expect(getStageObjectPlacements(stage.id).filter(p=>p.type==='expansionObstacle'&&p.rotation[1]!==0)).toHaveLength(8)
+    continue
+   }
+   for(const p of placements){expect(p.rotation).toEqual([0,0,0]);expect(Math.abs(p.position[0])-p.props.halfX).toBeGreaterThanOrEqual(2)}
   }
  })
  it('keeps absolute new stats, normal 30-percent drops and exact boss gold/XP',()=>{

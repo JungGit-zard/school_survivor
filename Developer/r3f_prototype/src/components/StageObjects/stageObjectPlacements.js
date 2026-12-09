@@ -1,6 +1,6 @@
 import { UNCONSCIOUS_STUDENT_PLAYER_SCALE } from '../../lib/characterVisualScale.js'
 import { getStageBounds } from '../../lib/stageConfig.js'
-import { EXPANSION_STAGES } from '../../lib/expansionContent.js'
+import { EXPANSION_STAGES, expansionObstacleRotationY } from '../../lib/expansionContent.js'
 import { getStagePropOverride } from '../../lib/stagePropPlacements.js'
 import { getClassicCartPlacements } from '../../lib/classicCartStalls.js'
 
@@ -1045,9 +1045,11 @@ export function getStageObjectPlacements(stageId = 'stage1') {
   if(expansion) {
   // S8 주인 있는 노점(layout.marketStalls hasVendor, 2026-12-05 단계 B): layout.obstacles 사각형 그대로지만 breakable — 부서지면 빠진다
   // (로사리 콜라이더는 components/MarketBreakableStalls.jsx가 직접 가진다). marketStalls가 없는 스테이지(스1~7)는 배치가 예전과 같다.
+  // 2026-12-09 스8 배치 A2: yawDeg가 있는 장애물은 회전 상자 — rotation.y = (180 − yawDeg)°(expansionObstacleRotationY). 없으면 [0, 0, 0] 그대로.
+  //   콜라이더(stageObjectColliders.js)가 이 회전을 로사리 Rapier·좀비 이동·스폰·사선에 그대로 넘긴다.
   const vendorStallIds=new Set((expansion.layout.marketStalls??[]).filter(s=>s.hasVendor).map(s=>s.obstacleId))
   return [
-    ...expansion.layout.obstacles.map(o=>({id:o.id,type:'expansionObstacle',position:[o.xUnits,0,o.zUnits],rotation:[0,0,0],scale:1,blocking:true,...(vendorStallIds.has(o.id)?{breakable:true}:{}),props:{halfX:o.halfXUnits,halfZ:o.halfZUnits}})),
+    ...expansion.layout.obstacles.map(o=>({id:o.id,type:'expansionObstacle',position:[o.xUnits,0,o.zUnits],rotation:[0,expansionObstacleRotationY(o),0],scale:1,blocking:true,...(vendorStallIds.has(o.id)?{breakable:true}:{}),props:{halfX:o.halfXUnits,halfZ:o.halfZUnits}})),
     // 부서지는 장애물(S7 붕어빵 노점): 같은 사각형 장애물이지만 breakable — 로사리 콜라이더는 노점 컴포넌트가 직접 가진다(stageObjectColliders.js).
     ...(expansion.layout.breakables ?? []).map(o=>({id:o.id,type:'expansionObstacle',position:[o.xUnits,0,o.zUnits],rotation:[0,0,0],scale:1,blocking:true,breakable:true,props:{halfX:o.halfXUnits,halfZ:o.halfZUnits}})),
     ...(EXPANSION_STAGE_STUDENTS[stageId] ?? []).map(withMixedUnconsciousStudentFacing),

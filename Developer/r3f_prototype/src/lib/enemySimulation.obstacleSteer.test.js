@@ -9,8 +9,20 @@ import { getStageObjectSightObstacles } from '../components/StageObjects/stageOb
 
 const S8 = getStageObjectSightObstacles('stage8')
 
-function context(stageId, frame, playerX, playerZ, extra = {}) {
-  return { delta: 1 / 60, playerX, playerZ, halfX: 9.36, halfZ: 18, elapsedSec: 100 + frame / 60, stageId, obstacles: S8, obstacleCount: S8.length, ...extra }
+// 기능 도입 때(2026-12-05) 스8 장애물 21개 — 해시 시나리오 전용 고정 자료. 스8 배치가 바뀌어도(2026-12-09 A2 회전 상자)
+// '플래그 없는 스테이지는 옛 이동 그대로' 검사가 같은 장애물 위에서 이어지게 옛 사각형을 그대로 둔다(게임은 쓰지 않는다).
+const LEGACY_S8 = Object.freeze([
+  ['exp_s8_stall_wa1', -2.6, -12.6, 0.8, 1.25], ['exp_s8_stall_wa2', -2.6, -10.15, 0.75, 1.2], ['exp_s8_stall_wa3', -2.6, -5.2, 0.7, 1.2],
+  ['exp_s8_stall_ea1', 2.6, -12.95, 0.75, 1.2], ['exp_s8_stall_ea2', 2.6, -8.1, 0.8, 1.25], ['exp_s8_stall_ea3', 2.6, -5.65, 0.75, 1.2],
+  ['exp_s8_clock_tower', 0, 0, 0.9, 0.9], ['exp_s8_stall_wb1', -2.6, 5.35, 0.75, 1.2], ['exp_s8_stall_wb2', -2.6, 7.8, 0.8, 1.25],
+  ['exp_s8_pop_machine', -2.6, 12.15, 0.7, 0.7], ['exp_s8_stall_eb1', 2.6, 5.35, 0.75, 1.2], ['exp_s8_stall_eb2', 2.6, 10.55, 1.15, 1.6],
+  ['exp_s8_stall_eb3', 2.6, 13.35, 0.75, 1.2], ['exp_s8_rack_w1', -7.1, -13, 0.3, 0.8], ['exp_s8_rack_w2', -7.1, -5.3, 0.3, 0.8],
+  ['exp_s8_rack_w3', -7.1, 10.3, 0.3, 0.8], ['exp_s8_rack_w4', -7.1, 16.4, 0.3, 0.8], ['exp_s8_rack_e1', 7.1, -13, 0.3, 0.8],
+  ['exp_s8_rack_e2', 7.1, -8.2, 0.3, 0.8], ['exp_s8_rack_e3', 7.1, 10.3, 0.3, 0.8], ['exp_s8_rack_e4', 7.1, 16.4, 0.3, 0.8],
+].map(([id, x, z, halfX, halfZ]) => Object.freeze({ id, type: 'expansionObstacle', x, z, halfX, halfZ, rotationY: 0, cosY: 1, sinY: 0 })))
+
+function context(stageId, frame, playerX, playerZ, extra = {}, obstacles = S8) {
+  return { delta: 1 / 60, playerX, playerZ, halfX: 9.36, halfZ: 18, elapsedSec: 100 + frame / 60, stageId, obstacles, obstacleCount: obstacles.length, ...extra }
 }
 
 // 노점 줄 뒤 보도·가게 앞·광장에 좀비 10마리, 로사리는 먹자골목 가운데를 천천히 흔들리며 내려간다(15초).
@@ -21,7 +33,7 @@ function scenarioHash(stageId, extra) {
   spots.forEach(([x, z], i) => pool.spawn({ type: i % 3 === 0 ? 'E113' : 'E01', x, y: 0, z, hp: 100, maxHp: 100, visualScale: 1, spawnTimer: 0 }))
   const hash = createHash('sha1')
   for (let frame = 0; frame < 900; frame += 1) {
-    runtime.step(pool, context(stageId, frame, Math.sin(frame / 120) * 1.2, -12 + frame * 0.01, extra))
+    runtime.step(pool, context(stageId, frame, Math.sin(frame / 120) * 1.2, -12 + frame * 0.01, extra, LEGACY_S8))
     for (let i = 0; i <= pool.highestActive; i += 1) if (pool.active[i]) hash.update(`${i}:${pool.posX[i]},${pool.posZ[i]},${pool.yaw[i]},${pool.velX[i]},${pool.velZ[i]};`)
   }
   return hash.digest('hex')
@@ -56,53 +68,53 @@ describe('obstacle steer flag', () => {
 })
 
 describe('Stage 8 zombies steer around the stall rows', () => {
+  // 2026-12-09 배치 A2: 노점 줄이 가로(동서)로 눕고 조금씩 돈다(회전 상자). 줄 ② = 리어카 ea2(−3.55, −7.23, 172°) + 왕붕어빵 wa3(−1.22, −7.5)가
+  // 맞닿아 x −4.90 ~ −0.02, 뒤(북) 면 z −7.85 ~ −8.2. 좀비는 줄 뒤(북쪽), 로사리는 줄 앞(남쪽).
   const contact = 1.2
 
-  it('a zombie pressed behind stall wa1 with Rosari level across it stays stuck without the flag and reaches her with it', () => {
-    // wa1 (−2.6, −12.6) 반폭 0.8 × 1.25: 보도 (−4.2, −12.6) → 중앙통로 (0, −12.6).
-    // E01 걸음 0.52u/s: 노점 끝(북 −13.85)을 돌아 로사리까지 약 6u ≈ 12초.
-    const stuck = runOne('stage7', -4.2, -12.6, 0, -12.6, 900)
-    expect(stuck.x).toBeLessThan(-3.4)
+  it('a zombie pressed behind row ② with Rosari straight across stays stuck without the flag and reaches her with it', () => {
+    const stuck = runOne('stage7', -2.2, -9.0, -2.2, -5.2, 1200)
+    expect(stuck.z).toBeLessThan(-8.2)
     let reachedAt = -1
-    runOne('stage8', -4.2, -12.6, 0, -12.6, 900, (x, z, frame) => {
-      if (reachedAt < 0 && Math.hypot(x, z + 12.6) < contact) reachedAt = frame
+    runOne('stage8', -2.2, -9.0, -2.2, -5.2, 1200, (x, z, frame) => {
+      if (reachedAt < 0 && Math.hypot(x + 2.2, z + 5.2) < contact) reachedAt = frame
     })
     expect(reachedAt).toBeGreaterThan(0)
-    expect(reachedAt).toBeLessThan(900)
+    expect(reachedAt).toBeLessThan(1200)
   })
 
-  it('treats touching stalls as one row and picks the nearer real gap (wa1+wa2 run from z −13.85 to −8.95)', () => {
-    // (−4.2, −11.6): wa1 자기 남쪽 끝(−11.35)은 0.25u지만 wa2가 붙어 있어 실제 틈은 −8.95(남) / −13.85(북). 북쪽이 가깝다.
-    const north = runOne('stage8', -4.2, -11.6, 0, -11.6, 180)
-    expect(north.z).toBeLessThan(-11.9)
-    // (−4.2, −9.6): 남쪽 틈(−8.95)이 가깝다.
-    const south = runOne('stage8', -4.2, -9.6, 0, -9.6, 180)
-    expect(south.z).toBeGreaterThan(-9.3)
+  it('treats touching rotated stalls as one row and picks the nearer real gap (ea2 + wa3 run from x −4.90 to −0.02)', () => {
+    // (−2.9, −8.9): ea2 자기 동쪽 끝(−2.42)은 0.5u지만 wa3가 붙어 있어 실제 틈은 −4.90(서) / −0.02(동). 서쪽이 가깝다.
+    const west = runOne('stage8', -2.9, -8.9, -2.9, -5.2, 180)
+    expect(west.x).toBeLessThan(-3.2)
+    // (−0.8, −8.9): 동쪽 틈(−0.02)이 가깝다.
+    const east = runOne('stage8', -0.8, -8.9, -0.8, -5.2, 180)
+    expect(east.x).toBeGreaterThan(-0.3)
   })
 
   it('commits to one side along the row (no back-and-forth jitter)', () => {
-    // 로사리가 노점 바로 건너편(조금 북쪽)에 서 있을 때: 고른 쪽이 바뀌지 않고, 줄 뒤에서 왔다 갔다 하지 않는다.
+    // 로사리가 줄 바로 건너편에 서 있을 때: 고른 쪽이 바뀌지 않고, 줄 뒤에서 왔다 갔다 하지 않는다.
     const pool = createEnemyEntityPool()
     const runtime = createEnemySimulationRuntime()
-    const handle = pool.spawn({ type: 'E01', x: -4.2, y: 0, z: -12.4, hp: 100, maxHp: 100, visualScale: 1, spawnTimer: 0 })
+    const handle = pool.spawn({ type: 'E01', x: -2.0, y: 0, z: -8.9, hp: 100, maxHp: 100, visualScale: 1, spawnTimer: 0 })
     let sideFlips = 0
     let lastSide = 0
-    let minZ = Infinity
-    let maxBacktrack = 0
-    for (let frame = 0; frame < 900; frame += 1) {
-      runtime.step(pool, context('stage8', frame, 0, -12.6))
+    const behind = []
+    for (let frame = 0; frame < 1200; frame += 1) {
+      runtime.step(pool, context('stage8', frame, -2.1, -5.4))
       const side = pool.steerSign[handle.index]
       if (side !== 0 && lastSide !== 0 && side !== lastSide) sideFlips += 1
       if (side !== 0) lastSide = side
-      const x = pool.posX[handle.index]
-      const z = pool.posZ[handle.index]
-      if (x < -3.4 - enemyCollisionRadius(1) + 0.05) {
-        minZ = Math.min(minZ, z)
-        maxBacktrack = Math.max(maxBacktrack, z - minZ)
-      }
+      if (pool.posZ[handle.index] < -7.85 - enemyCollisionRadius(1) + 0.05) behind.push(pool.posX[handle.index])
     }
     expect(sideFlips).toBe(0)
+    expect(behind.length).toBeGreaterThan(10)
+    const dir = Math.sign(behind[behind.length - 1] - behind[0])
+    expect(dir).not.toBe(0)
+    let best = behind[0]
+    let maxBacktrack = 0
+    for (const x of behind) { best = dir > 0 ? Math.max(best, x) : Math.min(best, x); maxBacktrack = Math.max(maxBacktrack, (best - x) * dir) }
     expect(maxBacktrack).toBeLessThan(0.02)
-    expect(Math.hypot(pool.posX[handle.index], pool.posZ[handle.index] + 12.6)).toBeLessThan(1.2)
+    expect(Math.hypot(pool.posX[handle.index] + 2.1, pool.posZ[handle.index] + 5.4)).toBeLessThan(contact)
   })
 })

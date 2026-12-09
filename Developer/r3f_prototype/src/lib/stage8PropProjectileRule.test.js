@@ -17,9 +17,10 @@ import { BLOCKING_STAGE_OBJECT_TYPES, getStageObjectSightObstacles } from '../co
 import { getStageObjectPlacements } from '../components/StageObjects/stageObjectPlacements.js'
 
 const S8 = getStageObjectSightObstacles('stage8')
-// 노점 wa1 (−2.6, −12.6) 반폭 0.8 × 1.25. 그 뒤 보도 (−4.2, −12.6)의 사수 ↔ 중앙통로 (0.5, −12.6)의 로사리.
-const SHOOTER = { x: -4.2, z: -12.6 }
-const ROSARI = { x: 0.5, z: -12.6 }
+// 2026-12-09 배치 A2: 노점 줄이 가로(동서)로 눕는다. 왕붕어빵 wa3 (−1.22, −7.5) 180°, 가로 2.4 × 깊이 1.4(z −8.2 ~ −6.8).
+// 그 뒤(북쪽) (−1.2, −9.4)의 사수 ↔ 줄 앞(남쪽) (−1.2, −5.4)의 로사리. 탄은 남쪽(+z)으로 쏜다.
+const SHOOTER = { x: -1.2, z: -9.4 }
+const ROSARI = { x: -1.2, z: -5.4 }
 
 describe('Stage 8 props vs projectiles follow the Stage 5 rule', () => {
   it('every solid market prop is a sight obstacle (12 stalls + clock tower + pop machine + 8 racks)', () => {
@@ -41,20 +42,21 @@ describe('Stage 8 props vs projectiles follow the Stage 5 rule', () => {
     try {
       playerPos.set(ROSARI.x, 0, ROSARI.z)
       expect(isPlayerWeaponSightBlocked(SHOOTER, 'stage8')).toBe(true)
-      // 중앙통로 위아래(시계탑 북쪽)는 트여 있다.
-      expect(isPlayerWeaponSightBlocked({ x: 0.5, z: -6 }, 'stage8')).toBe(false)
+      // 줄 앞(남쪽) 같은 길 위는 트여 있다.
+      expect(isPlayerWeaponSightBlocked({ x: 1.5, z: -5.4 }, 'stage8')).toBe(false)
     } finally {
       playerPos.copy(saved)
     }
     expect(hasClearRangedSight(SHOOTER.x, SHOOTER.z, ROSARI.x, ROSARI.z, S8, E04_PROJECTILE_RADIUS)).toBe(false)
-    expect(hasClearRangedSight(0.5, -16, 0.5, -6, S8, E04_PROJECTILE_RADIUS)).toBe(true)
+    // 노점 줄 동쪽 끝 밖(x 3)을 따라 남북으로는 트여 있다.
+    expect(hasClearRangedSight(3, -12, 3, -5, S8, E04_PROJECTILE_RADIUS)).toBe(true)
   })
 
   it('an E04 shot fired into a stall disappears there; without blockers it flies through', () => {
     const blocked = createEnemyProjectilePool()
     blocked.setPropBlockers(S8)
     const open = createEnemyProjectilePool()
-    for (const pool of [blocked, open]) pool.spawnInto({ index: -1, generation: 0 }, SHOOTER.x, 0.45, SHOOTER.z, 1, 0, 8, 1.9)
+    for (const pool of [blocked, open]) pool.spawnInto({ index: -1, generation: 0 }, SHOOTER.x, 0.45, SHOOTER.z, 0, 1, 8, 1.9)
     for (let i = 0; i < 90; i += 1) { blocked.step(1 / 60, 50, 50, null); open.step(1 / 60, 50, 50, null) }
     expect(blocked.activeCount).toBe(0)
     expect(open.activeCount).toBe(1)
@@ -68,13 +70,13 @@ describe('Stage 8 props vs projectiles follow the Stage 5 rule', () => {
     })
     const straight = createProjectileZombieShotPool()
     straight.setPropBlockers(S8)
-    straight.spawn(SHOOTER.x, SHOOTER.z, 1, 0, spec(SHOT_MOTION.STRAIGHT))
+    straight.spawn(SHOOTER.x, SHOOTER.z, 0, 1, spec(SHOT_MOTION.STRAIGHT))
     for (let i = 0; i < 60; i += 1) straight.step(1 / 60, 50, 50, null)
     expect(straight.active.reduce((a, b) => a + b, 0)).toBe(0)
 
     const lob = createProjectileZombieShotPool()
     lob.setPropBlockers(S8)
-    lob.spawn(SHOOTER.x, SHOOTER.z, 1, 0, spec(SHOT_MOTION.LOB))
+    lob.spawn(SHOOTER.x, SHOOTER.z, 0, 1, spec(SHOT_MOTION.LOB))
     lob.step(1 / 60, 50, 50, null)
     expect(lob.active.reduce((a, b) => a + b, 0)).toBeGreaterThan(0)
   })
@@ -96,7 +98,7 @@ describe('Stage 8 props vs projectiles follow the Stage 5 rule', () => {
     }
     expect(fires(S8, ROSARI.x, ROSARI.z)).toBe(0)
     expect(fires(null, ROSARI.x, ROSARI.z)).toBeGreaterThan(0)
-    // 같은 보도 위쪽(노점 줄 바깥)은 사선이 트여 있다.
-    expect(fires(S8, SHOOTER.x, SHOOTER.z + 5)).toBeGreaterThan(0)
+    // 같은 줄 뒤(북쪽) 길을 따라서는 사선이 트여 있다.
+    expect(fires(S8, SHOOTER.x + 3, SHOOTER.z)).toBeGreaterThan(0)
   })
 })

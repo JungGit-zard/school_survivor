@@ -1,14 +1,20 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { getSchoolyardPropMaterial, getSchoolyardOutlineMaterial } from './schoolyardProps.js'
-import { getMarketRowCenter } from './marketGround.js'
+import { getSchoolyardOutlineMaterial } from './schoolyardProps.js'
 import { createStallBuilder, buildVendorParts, createSteamMesh, STEAM_PER_SOURCE, triCount } from './bungeoppangStallModel.js'
 import { createMarketSignQuadBuilder, MARKET_SHOP_SIGNS } from './marketSigns.js'
 import { MARKET_RACK_KINDS } from './marketDressing.js'
-import { MARKET_STALL_SPECS, createMarketSellingStall, buildMarketUnattendedStall, marketStallYaw, marketStallLocalToWorld } from './marketStallModel.js'
+import {
+  MARKET_STALL_SPECS, MARKET_ROOF_OPAQUE, createMarketSellingStall, buildMarketUnattendedStall, marketStallYaw, marketStallLocalToWorld,
+  marketYawFromDeg, getMarketStallShellMaterial, marketRoofAlpha, marketRoofBand,
+} from './marketStallModel.js'
 import { addPopMachineStatic, createPopMachineDrum } from './marketPopMachineModel.js'
+import { playerPos } from '../../lib/refs.js'
 
-// Stage 8 「새싹 상점가」 hand-built props (2026-12-05, phase A; plan §3-5·§3-7·§4·§11). Same recipe as Stage 6/7: vertex-colour
+// 2026-12-09 layout A2 (Planner/stage8_market_layout_replan_20261206.md): stalls turned to the camera at their own angles (stage
+// data yawDeg), shop facades in a 35° saw-tooth, string lights over the unattended stalls' roofs, roofs that dither out while
+// Rosari stands behind them (one shared shell material, per-stall alpha — stepRoofFade).
+// Stage 8 「JY상점가」 hand-built props (2026-12-05, phase A; plan §3-5·§3-7·§4·§11). Same recipe as Stage 6/7: vertex-colour
 // toon body + inverted-hull outline per prop (2 draw calls; since 2026-12-06 the big shells — gates, clock tower, shop buildings,
 // stall structures — are built with outlines(false), only goods / vendors / small props keep a hull), lettering from one canvas atlas (marketSigns.js, 1 draw call),
 // effects without outline (lamps: one instanced emissive mesh; steam: one instanced mesh). Visual only — colliders come from
@@ -19,7 +25,7 @@ import { addPopMachineStatic, createPopMachineDrum } from './marketPopMachineMod
 //                one merged body; clock tower; pop machine + grandpa)
 //   'outside'  — beyond the arena (|x| > halfX or |z| > halfZ): arches, shop buildings
 //   'edge'     — inside the arena only in the edge strip |x| ≥ halfX − 2 (beyond the player's reach) or overhead (y ≥ 2.0):
-//                shop awnings, pharmacy / stationery counters, lantern strings
+//                shop awnings, pharmacy / stationery counters
 export const MARKET_OVERHEAD_Y = 2.0
 export const MARKET_PROP_IDS = Object.freeze([
   'northArch', 'southArch', 'clockTower', 'popMachine', 'shopsWest', 'shopsEast', 'unattendedStalls',
@@ -149,8 +155,10 @@ function buildClockTower(o, signs) {
 function buildPopMachine(o, signs) {
   const b = createStallBuilder(), { xUnits: x, zUnits: z } = o
   const A = addPopMachineStatic(b, x, z)
-  // 「뻥이요~」 board hung from the west bulb-string post behind the machine (from the 45° camera it stays clear of the drum and gauge)
+  // 「뻥이요~」 board hung from an arm on a post behind the machine (from the 45° camera it stays clear of the drum and gauge).
+  // 2026-12-09 layout A2: the bulb strings now run over the stall roofs, so the machine carries its own post (inside its rectangle).
   const { arm, board: [bx, by, bz], width } = A.sign
+  b.bar([arm[0][0], 0, arm[0][2]], [arm[0][0], arm[0][1] + 0.12, arm[0][2]], 0.06, C.steel, { outline: false }) // 12 triangles (pop-cannon budget)
   b.bar(arm[0], arm[1], 0.03, C.door, { t: 0.012 })
   for (const dx of [-0.25, 0.25]) b.bar([bx + dx, arm[0][1], bz], [bx + dx, by + 0.11, bz], 0.012, C.wire, { outline: false })
   b.box([width, 0.22, 0.03], [bx, by, bz], C.popBag, { t: 0.015 })
@@ -183,6 +191,51 @@ function mergeStaticInto(target, source, M) {
 // counters and the vertical banners reach into the edge strip only (|x| ≥ halfX − 2). ──
 // face = |x| of the shop fronts (default just beyond the arena; layout.marketShopFaceUnits can pull them into the edge strip,
 // which the player never reaches, so a sidewalk view shows shops instead of empty pavers).
+// 2026-12-09 layout A2 (plan §10-3): every building keeps its segment but its facade is turned MARKET_SHOP_SAW_DEG towards the
+// camera (south) in a saw-tooth — the north end of each facade stays on the face line, the south end steps back — so the signs
+// and shop windows of JY약국, 문방구, 오락실… show. Every building uses the same angle (only the stalls have mixed angles). Visual
+// only: beyond the player's reach, no collider. The main body is a trapezoid prism (facade at 35°, side walls along x) so
+// neighbours never cut into each other; the step faces north (away from the camera).
+export const MARKET_SHOP_SAW_DEG = 35
+// Convex prism from an xz polygon, flat normals, front faces outwards (shell: no outline).
+function prismGeometry(pts, y0, y1) {
+  const pos = [], nor = [], n = pts.length
+  let cx = 0, cz = 0
+  for (const [x, z] of pts) { cx += x / n; cz += z / n }
+  const tri = (a, b, c, nx, ny, nz) => { pos.push(...a, ...b, ...c); for (let k = 0; k < 3; k++) nor.push(nx, ny, nz) }
+  for (let i = 0; i < n; i++) {
+    let [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % n]
+    let nx = bz - az, nz = -(bx - ax)
+    const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l
+    if (nx * ((ax + bx) / 2 - cx) + nz * ((az + bz) / 2 - cz) < 0) { nx = -nx; nz = -nz }
+    // (b − a) × up = (−ez, 0, ex) must point outwards, else walk the edge the other way
+    if (-(bz - az) * nx + (bx - ax) * nz < 0) { [ax, bx] = [bx, ax]; [az, bz] = [bz, az] }
+    tri([ax, y0, az], [bx, y0, bz], [bx, y1, bz], nx, 0, nz); tri([ax, y0, az], [bx, y1, bz], [ax, y1, az], nx, 0, nz)
+  }
+  for (let i = 1; i < n - 1; i++) {
+    const a = pts[0], b = pts[i], c = pts[i + 1]
+    const up = (b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]) > 0
+    tri([a[0], y1, a[1]], up ? [b[0], y1, b[1]] : [c[0], y1, c[1]], up ? [c[0], y1, c[1]] : [b[0], y1, b[1]], 0, 1, 0)
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3))
+  return g
+}
+const IDENTITY = new THREE.Matrix4()
+// One building on segment [zA, zB] of a side: facade frame (s = along the facade from its north end, d = depth into the
+// building, y up) → world; yaw = rotation.y that turns a box's local z onto the facade.
+function shopFrame(side, face, zA, zB, depth) {
+  const a = MARKET_SHOP_SAW_DEG * Math.PI / 180, sin = Math.sin(a), cos = Math.cos(a)
+  const L = (zB - zA) / cos, ux = side * sin, uz = cos, nx = -side * cos, nz = sin // u = along (north → south), n = out of the facade
+  const at = (s, d, y) => [side * face + ux * s - nx * d, y, zA + uz * s - nz * d]
+  const back = side * (face + (zB - zA) * Math.tan(a) + depth)
+  return {
+    L, yaw: side * a, at, n: [nx, nz], u: [ux, uz],
+    footprint: (grow = 0) => [[side * face + nx * grow, zA + nz * grow], [side * face + ux * L + nx * grow, zB + nz * grow], [back + side * grow, zB], [back + side * grow, zA]],
+    // right / up vectors of a board lying on the facade, readable from the street (old facingSide(−side): right = (0, 0, side))
+    right: [side * Math.sin(side * a), 0, side * Math.cos(side * a)],
+  }
+}
 function buildShopRow(side, halfX, halfZ, signs, lamps, face = halfX + 0.3) {
   // Buildings, facades, awnings, sign boards and the shuttered neighbour blocks: no outline (Terry 12-06). The pharmacy /
   // stationery counters, their goods and the gacha machines in front of the shops keep theirs (goods displayed out front).
@@ -190,23 +243,22 @@ function buildShopRow(side, halfX, halfZ, signs, lamps, face = halfX + 0.3) {
   const heights = side < 0 ? [3.4, 4.2, 3.6, 3.2, 4.4, 3.4] : [3.2, 4.0, 3.8, 3.4, 3.2, 4.2]
   SHOP_SEGMENTS.forEach(([z0, z1], i) => {
     const id = list[i], [, , bg, border] = MARKET_SHOP_SIGNS[id], h = heights[i], wall = C.walls[(side < 0 ? 0 : 6) + i]
-    const cz = (z0 + z1) / 2, len = z1 - z0 - 0.08, cx = side * (face + depth / 2)
-    b.box([depth, h, len], [cx, h / 2, cz], wall)
-    b.box([depth + 0.16, 0.18, len + 0.12], [cx, h + 0.09, cz], C.parapet)
+    const cz = (z0 + z1) / 2, F = shopFrame(side, face, z0 + 0.04, z1 - 0.04, depth), L = F.L, r = [0, F.yaw, 0]
+    b.geo(prismGeometry(F.footprint(), 0, h), null, IDENTITY, wall)
+    b.geo(prismGeometry(F.footprint(0.08), h, h + 0.18), null, IDENTITY, C.parapet)
     // shop window(s) + door on the facade
     const special = id === 'pharmacy' || id === 'stationery'
-    b.box([0.08, 1.4, len * 0.5], [side * (face + 0.02), 1.15, cz - len * 0.16], id === 'bakery' || id === 'arcade' ? C.warmGlass : C.glass)
-    b.box([0.08, 1.95, 0.9], [side * (face + 0.02), 0.98, cz + len * 0.3], C.door)
-    // facade sign board above the awning, reading from the aisle
-    b.box([0.1, 0.62, Math.min(3.6, len - 0.4)], [side * (face - 0.04), 2.95, cz], border)
-    signs.facingSide(id, -side, side * (face - 0.1), 2.95, cz, Math.min(2.4, len - 0.6))
-    // striped awning sloping into the edge strip (lowest edge 2.1u)
-    const n = Math.max(4, Math.round(len / 0.5)), w = (len - 0.2) / n, run = 1.1
-    for (let k = 0; k < n; k++) b.box([run, 0.05, w], [side * (face - run / 2 + 0.05), 2.38, z0 + 0.14 + (k + 0.5) * w], k % 2 ? '#FFF6E6' : bg, { r: [0, 0, side * 0.32], t: 0.02, outline: false })
-    b.box([run, 0.07, len - 0.2], [side * (face - run / 2 + 0.05), 2.38, cz], bg, { r: [0, 0, side * 0.32], hullOnly: true })
-    b.box([0.04, 0.2, len - 0.2], [side * (face - run + 0.08), 2.1, cz], bg, { t: 0.015 })
+    b.box([0.08, 1.4, L * 0.5], F.at(L * 0.34, 0.02, 1.15), id === 'bakery' || id === 'arcade' ? C.warmGlass : C.glass, { r })
+    b.box([0.08, 1.95, 0.9], F.at(L * 0.8, 0.02, 0.98), C.door, { r })
+    // facade sign board above the awning, reading from the street (and, turned 35°, from the camera)
+    b.box([0.1, 0.62, Math.min(3.6, L - 0.4)], F.at(L / 2, -0.04, 2.95), border, { r })
+    signs.add(id, F.at(L / 2, -0.1, 2.95), F.right, [0, 1, 0], Math.min(2.4, L - 0.6))
+    // striped awning sloping out of the facade (lowest edge 2.1u)
+    const n = Math.max(4, Math.round(L / 0.5)), w = (L - 0.2) / n, run = 1.1
+    for (let k = 0; k < n; k++) b.box([run, 0.05, w], F.at(0.1 + (k + 0.5) * w, -(run / 2 - 0.05), 2.38), k % 2 ? '#FFF6E6' : bg, { r: [0, F.yaw, side * 0.32], t: 0.02, outline: false })
+    b.box([0.04, 0.2, L - 0.2], F.at(L / 2, -(run - 0.08), 2.1), bg, { r, t: 0.015 })
     // vertical banner (세로 간판) on the facade's north corner, facing the camera
-    const vz = z0 + 0.3, vx = side * (face - 0.12), vh = 1.8
+    const [vx, , vz] = F.at(0.3, -0.12, 3.1), vh = 1.8
     b.box([vh / 4 + 0.06, vh + 0.06, 0.06], [vx, 3.1, vz], border)
     signs.verticalFacingCamera(`${id}V`, vx, 3.1, vz + 0.04, vh)
     if (special) {
@@ -218,8 +270,10 @@ function buildShopRow(side, halfX, halfZ, signs, lamps, face = halfX + 0.3) {
       for (let k = 0; k < 6; k++) b.box([0.22, 0.16 + (k % 3) * 0.06, 0.18], [kx + (k % 2 ? 0.25 : -0.25), 1.0 + (k % 3) * 0.03, cz - 0.6 + Math.floor(k / 2) * 0.6], C.goods[(k + i) % C.goods.length], { t: 0.015 })
       b.outlines(false)
       if (id === 'pharmacy') {
-        b.box([0.1, 0.8, 0.8], [side * (face - 0.05), 3.9, cz], '#FFFFFF')
-        lamps.push({ p: [side * (face - 0.12), 3.9, cz], s: [0.08, 0.32, 0.1], color: LAMP.green }, { p: [side * (face - 0.12), 3.9, cz], s: [0.08, 0.1, 0.32], color: LAMP.green })
+        // green cross lamp on the (turned) facade, above the awning
+        b.box([0.1, 0.8, 0.8], F.at(L / 2, -0.05, 3.9), '#FFFFFF', { r })
+        const p = F.at(L / 2, -0.12, 3.9)
+        lamps.push({ p, s: [0.08, 0.32, 0.1], color: LAMP.green, yaw: F.yaw }, { p, s: [0.08, 0.1, 0.32], color: LAMP.green, yaw: F.yaw })
       } else {
         // two gacha machines beside the stationery counter (decor, plan §4-3)
         b.outlines(true)
@@ -234,11 +288,12 @@ function buildShopRow(side, halfX, halfZ, signs, lamps, face = halfX + 0.3) {
     }
   })
   // plain neighbour blocks past both gates so no void shows at the ends (roller shutters, beyond the arena)
-  for (const [z0, z1, h] of [[-halfZ - 7, -14, 3.6], [17, halfZ + 6, 3.4]]) {
-    const cz = (z0 + z1) / 2, cx = side * (face + depth / 2)
-    b.box([depth, h, z1 - z0 - 0.1], [cx, h / 2, cz], C.walls[11])
-    b.box([depth + 0.16, 0.18, z1 - z0], [cx, h + 0.09, cz], C.parapet)
-    for (let zz = z0 + 1.2; zz < z1 - 0.6; zz += 2.2) b.box([0.08, 1.8, 1.8], [side * (face + 0.02), 0.95, zz], C.shutter)
+  // (same saw-tooth: the north one is split in two so its step stays as shallow as a shop's)
+  for (const [z0, z1, h] of [[-halfZ - 7, -halfZ - 1.5, 3.4], [-halfZ - 1.5, -14, 3.6], [17, halfZ + 6, 3.4]]) {
+    const F = shopFrame(side, face, z0 + 0.05, z1 - 0.05, depth)
+    b.geo(prismGeometry(F.footprint(), 0, h), null, IDENTITY, C.walls[11])
+    b.geo(prismGeometry(F.footprint(0.08), h, h + 0.18), null, IDENTITY, C.parapet)
+    for (let s = 1.2; s < F.L - 0.6; s += 2.2) b.box([0.08, 1.8, 1.8], F.at(s, 0.02, 0.95), C.shutter, { r: [0, F.yaw, 0] })
   }
   return b.build(`market-prop-shops${side < 0 ? 'West' : 'East'}`)
 }
@@ -278,28 +333,12 @@ function buildRackFrame(b, o) {
   }
 }
 
-// ── Overhead lantern strings (food alley: 청사초롱 lines across the street; goods alley: warm bulb strings along it). Wires
-// are thin dark bars without outline (merged into the unattended-stall body); the lanterns are lamps (no outline). y ≥ 2.6. ──
-function addOverhead(b, lamps, rc = 3.5) {
-  // Lantern / bulb strings run ALONG the two stall rows (x ±3.5, above the stall roofs), never across the central aisle: small
-  // coloured balls over the fighting lane read like pickups or shots at gameplay zoom. The two posts of each string stand at
-  // the row ends INSIDE the end stalls' collider rectangles (no decoration on walkable ground).
-  // West bulb string ends at z 11.55 (back of the 뻥튀기 machine rectangle, z 12.15 ± 0.7) — at 12.75 its post stood in front of
-  // the drum from the 45° camera; there it also carries the 「뻥이요~」 board (marketPopMachineModel sign anchor).
-  const strings = [[-rc, -13.75, -4.1, 'lantern'], [rc, -14.05, -4.55, 'lantern'], [-rc, 4.25, 11.55, 'bulb'], [rc, 4.25, 14.45, 'bulb']]
-  const y = 3.0
-  for (const [x, z0, z1, kind] of strings) {
-    for (const z of [z0, z1]) b.cyl(0.035, 0.045, y + 0.08, [x, (y + 0.08) / 2, z], C.steel, { seg: 6, t: 0.02 })
-    const n = kind === 'lantern' ? 9 : 15, sag = 0.28
-    for (let i = 0; i < n; i++) {
-      const t0 = i / n, t1 = (i + 1) / n
-      b.bar([x, y - sag * 4 * t0 * (1 - t0), z0 + t0 * (z1 - z0)], [x, y - sag * 4 * t1 * (1 - t1), z0 + t1 * (z1 - z0)], 0.018, C.wire, { outline: false })
-      if (i === 0) continue
-      const yy = y - sag * 4 * t0 * (1 - t0), zz = z0 + t0 * (z1 - z0)
-      if (kind === 'lantern') lamps.push({ p: [x, yy - 0.2, zz], s: [0.11, 0.15, 0.11], color: i % 2 ? LAMP.blue : LAMP.red })
-      else lamps.push({ p: [x, yy - 0.06, zz], s: [0.06, 0.06, 0.06], color: LAMP.bulb })
-    }
-  }
+// String lights (2026-12-09 layout A2): every unattended stall with a flat roof carries one string along its long side over its
+// roof (marketStallModel buildMarketUnattendedStall: masts + wire, lamp spots). Food alley (north of the plaza): red / blue
+// 청사초롱; goods alley and the south gate: warm bulbs. The lamps are this board's instanced emissive mesh (no outline).
+function stringLamp(lamps, p, i) {
+  if (p[2] < 0) lamps.push({ p: [p[0], p[1] - 0.2, p[2]], s: [0.11, 0.15, 0.11], color: i % 2 ? LAMP.blue : LAMP.red })
+  else lamps.push({ p: [p[0], p[1] - 0.06, p[2]], s: [0.06, 0.06, 0.06], color: LAMP.bulb })
 }
 
 function buildLamps(entries) {
@@ -307,10 +346,11 @@ function buildLamps(entries) {
   mat.name = 'market-lamps'
   const mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), mat, Math.max(1, entries.length))
   mesh.name = 'market-lamps'; mesh.frustumCulled = false; mesh.userData.studioNonTunable = true
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color()
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color(), up = new THREE.Vector3(0, 1, 0)
   entries.forEach((e, i) => {
-    mesh.setMatrixAt(i, m.compose(new THREE.Vector3(...e.p), q, new THREE.Vector3(...e.s)))
+    mesh.setMatrixAt(i, m.compose(new THREE.Vector3(...e.p), q.setFromAxisAngle(up, e.yaw ?? 0), new THREE.Vector3(...e.s)))
     mesh.setColorAt(i, c.set(e.color))
+    e.rgb = new THREE.Color(e.color) // per-frame breathing copies this (no colour-string parsing in the frame loop)
   })
   mesh.count = entries.length
   mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
@@ -332,34 +372,44 @@ export function createMarketProps({ halfX, halfZ, layout }) {
     shopsWest: buildShopRow(-1, halfX, halfZ, signs, lamps, layout?.marketShopFaceUnits ?? halfX + 0.3),
     shopsEast: buildShopRow(1, halfX, halfZ, signs, lamps, layout?.marketShopFaceUnits ?? halfX + 0.3),
   }
-  // unattended stalls (+ overhead wires): one merged static body + outline
+  // roof fade registry (plan §10-4): one entry per stall — slot in the shell material's alpha array + the roof's screen band
+  const roofFade = []
+  // unattended stalls (+ rack frames): one merged static body + outline
   {
     const solids = [], hulls = [], M = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1)
     const take = (grp, matrix) => {
       for (const mesh of grp.children) {
         if (!mesh.isMesh) continue
         const g = mesh.geometry.clone().applyMatrix4(matrix)
-        ;(/-outline$/.test(mesh.name) ? hulls : solids).push(g)
+        const hull = /-outline$/.test(mesh.name)
+        if (!hull && !g.attributes.marketRoofSlot) g.setAttribute('marketRoofSlot', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(MARKET_ROOF_OPAQUE), 1))
+        ;(hull ? hulls : solids).push(g)
         mesh.geometry.dispose()
       }
     }
     const placed = []
+    let lampN = 0
     for (const id of MARKET_UNATTENDED_STALL_IDS) {
       const o = obstacles.get(id); if (!o) continue
       const u = buildMarketUnattendedStall(o)
       const yaw = marketStallYaw(o), origin = marketStallLocalToWorld(o, u.offset[0], u.offset[1])
       M.compose(new THREE.Vector3(origin.x, 0, origin.z), q.setFromEuler(new THREE.Euler(0, yaw, 0)), one)
+      const solidMesh = u.group.children.find((m) => m.isMesh && !/-outline$/.test(m.name))
+      const band = solidMesh ? marketRoofBand(solidMesh.geometry, u.roofSlot, M) : null
+      if (band) roofFade.push({ id, slot: u.roofSlot, band, a: 1, on: false })
       take(u.group, M)
       const w = (p) => new THREE.Vector3(...p).applyMatrix4(M)
       for (const L of u.letters) { const v = w(L.p); signs.yawed(L.id, v.x, v.y, v.z, L.w, yaw, L.pitch ?? 0) }
       for (const p of u.steam) { const v = w(p); steam.push({ p: [v.x, v.y, v.z], rise: 1.0, size: 0.13, speed: 0.36, phase: steam.length * 0.37, drift: [Math.sin(yaw) * 0.5, 0, Math.cos(yaw) * 0.5], stallId: id }) }
+      for (const p of u.lights) stringLamp(lamps, w(p).toArray(), lampN++)
       placed.push(id)
     }
-    const ob = createStallBuilder(); addOverhead(ob, lamps, getMarketRowCenter(layout?.obstacles ?? []))
-    for (const o of layout?.obstacles ?? []) if (/^exp_s8_rack_/.test(o.id)) buildRackFrame(ob, o); take(ob.build('market-overhead'), new THREE.Matrix4())
+    const ob = createStallBuilder()
+    for (const o of layout?.obstacles ?? []) if (/^exp_s8_rack_/.test(o.id)) buildRackFrame(ob, o)
+    take(ob.build('market-racks'), new THREE.Matrix4())
     const unattended = new THREE.Group(); unattended.name = 'market-prop-unattendedStalls'
     if (solids.length) {
-      const solid = new THREE.Mesh(mergeGeometries(solids, false), getSchoolyardPropMaterial()); solid.name = 'market-prop-unattendedStalls-solid'
+      const solid = new THREE.Mesh(mergeGeometries(solids, false), getMarketStallShellMaterial()); solid.name = 'market-prop-unattendedStalls-solid'
       const hull = new THREE.Mesh(mergeGeometries(hulls, false), getSchoolyardOutlineMaterial()); hull.name = 'market-prop-unattendedStalls-outline'; hull.renderOrder = 1
       for (const m of [solid, hull]) m.userData.schoolyardOwnedGeometry = true
       unattended.add(solid, hull)
@@ -373,7 +423,9 @@ export function createMarketProps({ halfX, halfZ, layout }) {
   const stallData = new Map((layout?.marketStalls ?? []).map((s) => [s.obstacleId, s]))
   for (const id of MARKET_SELLING_STALL_IDS) {
     const o = obstacles.get(id); if (!o) continue
-    const stall = createMarketSellingStall(o, { home: stallData.get(id)?.vendorUnits ?? null })
+    const s = stallData.get(id)
+    const stall = createMarketSellingStall(o, { home: s?.vendorUnits ?? null, vendorYaw: Number.isFinite(s?.vendorYawDeg) ? marketYawFromDeg(s.vendorYawDeg) : null })
+    if (stall.userData.roofBand) roofFade.push({ id, slot: stall.userData.roofSlot, band: stall.userData.roofBand, a: 1, on: false })
     stall.userData.lampIndex = lamps.length
     lamps.push({ p: stall.userData.lampWorld, s: [0.09, 0.09, 0.09], color: LAMP.warm, breathe: true })
     stall.userData.steamFirst = steam.length
@@ -396,28 +448,54 @@ export function createMarketProps({ halfX, halfZ, layout }) {
   const anchors = new THREE.Group(); anchors.name = 'market-landmark-anchors'
   for (const [id, pos] of Object.entries(layout?.landmarksUnits ?? {})) { const a = new THREE.Group(); a.name = `market-landmark-${id}`; a.position.set(pos[0], 0, pos[1]); anchors.add(a) }
   group.add(anchors)
-  Object.assign(group.userData, { marketProps: props, sellingStalls: selling, lampMesh, steamMesh, lettering })
+  Object.assign(group.userData, { marketProps: props, sellingStalls: selling, lampMesh, steamMesh, lettering, roofFade: { entries: roofFade, lastT: NaN } })
   return group
 }
 
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _q = new THREE.Quaternion(), _c = new THREE.Color()
+const LAMP_OFF = new THREE.Color('#3A3430')
+// Roof fade (plan §10-4): Rosari's screen band (the 45° camera looks north, so a point at height y covers ground s = z − y) is
+// [z − ROSARI_SCREEN_H, z] × [x ± ROSARI_SCREEN_HALF_W]. A roof whose band covers more than FADE_ON of it dithers down to
+// FADE_ALPHA, back up when the cover drops under FADE_OFF (hysteresis: no flicker at the edge); alpha eases at FADE_RATE / s.
+export const MARKET_ROOF_FADE = Object.freeze({ alpha: 0.4, on: 0.25, off: 0.12, rate: 7, rosariH: 0.95, rosariHalfW: 0.22 })
+function stepRoofFade(fade, time, reducedMotion) {
+  const F = MARKET_ROOF_FADE, list = fade.entries, alpha = marketRoofAlpha()
+  const dt = Number.isFinite(fade.lastT) ? Math.min(0.1, Math.max(0, time - fade.lastT)) : 0
+  fade.lastT = time
+  const px = playerPos.x, pz = playerPos.z
+  for (let i = 0; i < list.length; i++) {
+    const e = list[i], b = e.band
+    const cover = px + F.rosariHalfW > b.x0 && px - F.rosariHalfW < b.x1 ? Math.min(pz, b.s1) - Math.max(pz - F.rosariH, b.s0) : 0
+    if (e.on) { if (cover < F.off) e.on = false } else if (cover > F.on) e.on = true
+    const target = e.on ? F.alpha : 1
+    e.a = reducedMotion ? target : e.a + (target - e.a) * Math.min(1, dt * F.rate)
+    if (Math.abs(e.a - target) < 0.004) e.a = target
+    alpha[e.slot] = e.a
+  }
+}
 // Per-frame effects: selling-stall lamps breathe (1 s), steam rises (per source; a stall's steam can be switched off by
-// phase B with setMarketStallSteam). Reduced motion: lamps steady, steam hidden.
+// phase B with setMarketStallSteam), roofs fade when Rosari is behind them. Reduced motion: lamps steady, steam hidden, roof
+// fade instant. Nothing here allocates.
 export function animateMarketProps(group, time, reducedMotion = false) {
   const lamps = group?.userData.lampMesh, steam = group?.userData.steamMesh
+  if (group?.userData.roofFade) stepRoofFade(group.userData.roofFade, time, reducedMotion)
   if (lamps) {
     const k = reducedMotion ? 1 : 0.75 + 0.25 * Math.sin(time * Math.PI * 2)
-    lamps.userData.entries.forEach((e, i) => {
-      if (!e.breathe) return
-      lamps.setColorAt(i, _c.set(e.off ? '#3A3430' : e.color).multiplyScalar(e.off ? 1 : k * (e.bright ? 2 : 1)))
-    })
+    const entries = lamps.userData.entries
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i]
+      if (!e.breathe) continue
+      lamps.setColorAt(i, e.off ? _c.copy(LAMP_OFF) : _c.copy(e.rgb).multiplyScalar(k * (e.bright ? 2 : 1)))
+    }
     if (lamps.instanceColor) lamps.instanceColor.needsUpdate = true
   }
   if (steam) {
     steam.visible = !reducedMotion
     if (reducedMotion) return
     let k = 0
-    for (const src of steam.userData.sources) {
+    const sources = steam.userData.sources
+    for (let si = 0; si < sources.length; si++) {
+      const src = sources[si]
       for (let i = 0; i < STEAM_PER_SOURCE; i++) {
         const u = ((time * src.speed) + i / STEAM_PER_SOURCE + src.phase) % 1
         const sway = Math.sin(time * 1.7 + i * 2.1 + src.phase * 6) * 0.06
@@ -456,6 +534,7 @@ export function disposeMarketProps(group) {
     if (node.isSkinnedMesh) node.skeleton?.dispose?.()
   })
   group?.userData.lampMesh?.material.dispose()
+  marketRoofAlpha().fill(1) // the shell material is shared: no roof stays faded for the next board
   group?.userData.steamMesh?.material.dispose()
   group?.userData.marketProps?.popMachine?.userData.popDrum?.userData.popDrumMaterial?.dispose()
 }

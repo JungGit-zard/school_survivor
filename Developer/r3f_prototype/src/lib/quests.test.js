@@ -166,8 +166,11 @@ describe('stage quest definitions', () => {
     const bounds = getPlayerMovementBounds('stage8')
     const obstacles = getStageObjectSightObstacles('stage8')
     expect(obstacles.some(({ id }) => String(id).startsWith('stage8-student'))).toBe(false)
-    // 상자 밖으로 떨어진 거리(0 = 안쪽).
-    const gapToBox = (x, z, o) => Math.hypot(Math.max(0, Math.abs(x - o.x) - o.halfX), Math.max(0, Math.abs(z - o.z) - o.halfZ))
+    // 상자 밖으로 떨어진 거리(0 = 안쪽). 2026-12-09 배치 A2: 돈 노점은 회전 상자 — 상자 로컬로 잰다.
+    const gapToBox = (x, z, o) => {
+      const dx = x - o.x, dz = z - o.z, c = o.cosY ?? 1, sn = o.sinY ?? 0
+      return Math.hypot(Math.max(0, Math.abs(dx * c - dz * sn) - o.halfX), Math.max(0, Math.abs(dx * sn + dz * c) - o.halfZ))
+    }
     const clearOfColliders = (x, z, margin) => obstacles.every((o) => gapToBox(x, z, o) >= margin)
     // 보스 셔터 후보 줄은 패턴 행의 구역(②·④) 안에서만 나온다 — 그 띠(상호작용 반경 포함) 밖이어야 한다.
     const SHUTTER = EXPANSION_BOSSES.B12.patterns.find((p) => p.id === 'b12_shutter')
@@ -188,9 +191,10 @@ describe('stage quest definitions', () => {
     const basket = getQuestTargetPosition('stage8', 'stage8-lost-basket', getQuestDefinition('stage8-lost-basket').itemTarget, placements)
     expect(medicine.sourceId).toBe('exp_s8_rack_w2')
     expect(basket.sourceId).toBe('exp_s8_rack_e4')
-    // 기획 §10 자리: 약봉지 = 새싹약국 매대 앞, 장바구니 = (6.2, 15.0).
+    // 기획 §10 자리: 약봉지 = JY약국 매대 앞 (−7.0, 0). 장바구니 = 남문 가까운 동쪽 (3.4, 15.6)
+    // (2026-12-09 배치 A2 §4-3 — 옛 (6.2, 15.0)은 남문 앞 닭꼬치 노점 지붕 뒤라 안 보였다).
     expect(medicine.position[0]).toBeCloseTo(-7.0); expect(medicine.position[2]).toBeCloseTo(0)
-    expect(basket.position[0]).toBeCloseTo(6.2); expect(basket.position[2]).toBeCloseTo(15.0)
+    expect(basket.position[0]).toBeCloseTo(3.4); expect(basket.position[2]).toBeCloseTo(15.6)
     const pharmacy = getStageShopSeller('stage8', 'pharmacy')
     expect(Math.hypot(medicine.position[0] - pharmacy.position.x, medicine.position[2] - pharmacy.position.z)).toBeLessThanOrEqual(pharmacy.interactionRadiusUnits)
     for (const target of [medicine, basket]) {

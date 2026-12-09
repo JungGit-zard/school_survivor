@@ -1,16 +1,19 @@
-// Stage 8 「새싹 상점가」 stalls and their vendors (2026-12-05 threemini, phase A; plan §4-1·§4-2·§4-4·§5-7·§11).
+// Stage 8 「JY상점가」 stalls and their vendors (2026-12-05 threemini, phase A; plan §4-1·§4-2·§4-4·§5-7·§11).
+// 2026-12-09 layout A2 (Planner/stage8_market_layout_replan_20261206.md, Terry "스테이지 8 적용해"): every stall faces the camera
+// from its zigzag spot, each turned by its own small angle (stage data yawDeg 170–190); vendors stand 0.4 u off a side end
+// facing the same way; the unattended stalls' 「잠깐 자리 비움」 cloth is rolled up on the roof; roofs fade when Rosari is behind.
 //
 // Same recipe as the Stage 7 붕어빵 stall (bungeoppangStallModel.js): vertex-colour toon body (merged) + inverted-hull outline
 // (merged). Every stall here is built in ONE local frame: origin = floor centre of its collider rectangle, local x = the long
-// side (world z after the yaw), local +z = the counter / customer side (faces the central aisle after the yaw).
+// side, local +z = the counter / customer side (the way the stall faces: the camera, give or take its yaw).
 //
 // Two kinds (plan §4-4 "a vendor standing at a stall = it breaks and he rages"):
 //   selling stalls (4: 왕붕어빵 = design 3, 빨간포차 · 따순손 · 꿀단지 호떡 = kit) — SkinnedMesh body + outline on the SAME bone
 //     layout as the S7 stall (MASCOT_STALL_BONES: 0 root · 1 base · 2 awning · 3 sign · 4 signPost), so phase B can reuse the
 //     S7 wear/break pose (VillageBungeoppangStall.jsx poseStall) unchanged; their lettering is a SkinnedMesh on the same skeleton
-//     (name board on the sign bone, menu + price tag on the base bone). A vendor (S7 rig, new clothes) stands behind each.
-//   unattended stalls (8 = 3 × design 1, 1 × design 2, 3 kit, + their 「잠깐 자리 비움」 boards) — static, no vendor, never break:
-//     merged into one board-wide body + outline by marketProps.js. Half the awning is covered by a tarp.
+//     (name board on the sign bone, menu + price tag on the base bone). A vendor (S7 rig, new clothes) stands beside each.
+//   unattended stalls (7 = 3 × design 1, 1 × design 2, 3 kit, + their 「잠깐 자리 비움」 boards) — static, no vendor, never break:
+//     merged into one board-wide body + outline by marketProps.js. The cloth is rolled up and tied on the roof.
 // Steam, lamps and glass are not part of the stalls: steam is one board-wide instanced mesh, lamps one instanced emissive mesh
 // (no outline), and the warmer-case glass is left out (the steel frame reads at gameplay zoom).
 import * as THREE from 'three'
@@ -20,6 +23,8 @@ import {
   stripedAwning, triCount,
 } from './bungeoppangStallModel.js'
 import { createMarketSignQuadBuilder } from './marketSigns.js'
+import { getSchoolyardPropMaterial } from './schoolyardProps.js'
+import { expansionObstacleRotationY } from '../../lib/expansionContent.js'
 
 const P = STALL_PALETTE
 export const MARKET_STALL_BONES = MASCOT_STALL_BONES
@@ -57,26 +62,89 @@ export const MARKET_STALL_SPECS = Object.freeze({
   exp_s8_stall_eb2: { model: 'tent', sell: false },
   exp_s8_stall_eb3: { model: 'kit', sell: false, kit: { chassis: K.chassisRed, roof: 'parasol', roofColor: K.cottonPink, food: 'cotton', nameId: 'stallCotton', menuId: 'menuCotton' } },
 })
-// Vendor home spots (plan §5-7, behind each selling stall on the sidewalk side) — the vendor faces the aisle.
-export const MARKET_VENDOR_HOMES = Object.freeze({
-  // 2026-12-05 lane study: centre lane ±1.8 (stall rows at |x| 2.6) → vendors 0.9 u further in than the first plan (±4.6/4.65)
-  exp_s8_stall_wa3: [-3.7, -5.2], exp_s8_stall_ea1: [3.75, -12.95], exp_s8_stall_wb1: [-3.75, 5.35], exp_s8_stall_eb1: [3.75, 5.35],
-})
+// Vendor spots come from the stage data (layout.marketStalls[].vendorUnits / vendorYawDeg — 2026-12-09 layout A2: 0.4 u off the
+// stall's side end, facing the stall's own heading so the face shows to the camera). Without data the vendor stands 0.4 u off
+// the stall's +x end (marketVendorDefaultHome) — never a second hand-written copy of the table.
+export const MARKET_VENDOR_END_GAP = 0.4
 // Model offset inside the collider (local x, z of the model origin) so the model's footprint is centred on the rectangle.
 const MODEL_OFFSET = Object.freeze({ classic: [0.13, 0.165], tent: [-0.01, 0.28], mascot: [-0.11, 0.11], kit: [0, 0] })
 export const MARKET_KIT_TOP = 0.9
-// Display shelf (aisle side) of the kit stalls, local: x −1.0…1.0, z 0.30…0.62 at y 0.90 (pack food goes here on unattended kits).
+// Display shelf (camera side) of the kit stalls, local: x −1.0…1.0, z 0.30…0.62 at y 0.90 (pack food goes here on unattended kits).
 export const MARKET_KIT_SHELF = Object.freeze({ x: [-1.0, 1.0], z: [0.3, 0.62], y: 0.9 })
 export const MARKET_KIT_AWNING_PIVOT = Object.freeze([0, 2.02, -0.7])
 export const MARKET_KIT_SIGN_PIVOT = Object.freeze([0, 2.12, 0.42])
 
-// Yaw: west row (x < 0) faces +x, east row faces −x.
-export const marketStallYaw = (o) => (o.xUnits < 0 ? Math.PI / 2 : -Math.PI / 2)
+// 2026-12-09 layout A2 (Planner/stage8_market_layout_replan_20261206.md §4): every stall reads its heading from the stage data
+// (obstacle yawDeg: 180 = faces south = the camera; game rotation.y = (180 − yawDeg)°, expansionObstacleRotationY). No yawDeg →
+// rotation 0. The model's local frame is the collider's: x = long side (halfXUnits), +z = counter side (the way the stall faces).
+export const marketStallYaw = (o) => expansionObstacleRotationY(o)
+export const marketYawFromDeg = (deg) => (Number.isFinite(deg) ? (180 - deg) * Math.PI / 180 : 0)
 // Local (x, z) of a stall → world.
 export function marketStallLocalToWorld(o, lx, lz, out = { x: 0, z: 0 }) {
   const yaw = marketStallYaw(o), c = Math.cos(yaw), s = Math.sin(yaw)
   out.x = o.xUnits + lx * c + lz * s; out.z = o.zUnits - lx * s + lz * c
   return out
+}
+// Fallback vendor spot (no stage data): 0.4 u off the stall's +x end, on the collider's centre line.
+export function marketVendorDefaultHome(o) {
+  const w = marketStallLocalToWorld(o, (o.halfXUnits ?? 1.2) + MARKET_VENDOR_END_GAP, 0)
+  return [w.x, w.z]
+}
+
+// ── Roof fade (plan §10-4): when Rosari stands behind a stall, its roof / awning (and the 왕붕어빵 fish sign) dithers out so she
+// stays visible. Every stall shell vertex carries `marketRoofSlot` (the stall's slot 0…10, or MARKET_ROOF_OPAQUE for everything
+// that never fades); the shared shell material reads one alpha per slot from a uniform array and discards a Bayer 4×4 share of
+// the fragments below it. It stays in the opaque pass (no sorting, no extra draw call, no new mesh per stall). ──
+export const MARKET_ROOF_SLOTS = 16
+export const MARKET_ROOF_OPAQUE = MARKET_ROOF_SLOTS - 1
+export const MARKET_ROOF_SLOT = Object.freeze(Object.fromEntries(Object.keys(MARKET_STALL_SPECS).map((id, i) => [id, i])))
+const ROOF_ALPHA = { value: new Float32Array(MARKET_ROOF_SLOTS).fill(1) }
+export const marketRoofAlpha = () => ROOF_ALPHA.value
+let _shellMat = null
+export function getMarketStallShellMaterial() {
+  if (_shellMat) return _shellMat
+  const m = getSchoolyardPropMaterial().clone() // keeps the vertex-colour emissive patch (and its clone keeps ours)
+  const base = m.onBeforeCompile
+  m.onBeforeCompile = (shader, renderer) => {
+    base?.call(m, shader, renderer)
+    shader.uniforms.uMarketRoofAlpha = ROOF_ALPHA
+    shader.vertexShader = `attribute float marketRoofSlot;\nuniform float uMarketRoofAlpha[${MARKET_ROOF_SLOTS}];\nvarying float vMarketRoofAlpha;\n${shader.vertexShader}`
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vMarketRoofAlpha = uMarketRoofAlpha[int(marketRoofSlot + 0.5)];')
+    shader.fragmentShader = `varying float vMarketRoofAlpha;\nfloat marketBayer2(vec2 a) { a = floor(a); return fract(a.x / 2.0 + a.y * a.y * 0.75); }\n${shader.fragmentShader}`
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+  if (vMarketRoofAlpha < 0.999) {
+    float marketDither = marketBayer2(0.5 * gl_FragCoord.xy) * 0.25 + marketBayer2(gl_FragCoord.xy);
+    if (vMarketRoofAlpha <= marketDither) discard;
+  }`)
+  }
+  m.customProgramCacheKey = () => 'market-stall-shell-v1'
+  m.name = 'market-stall-shell'
+  _shellMat = m
+  return m
+}
+// Writes marketRoofSlot on a stall body geometry from its skinIndex (bone ids in `fadeBones` → slot, the rest → opaque).
+export function tagMarketRoofVertices(geometry, slot, fadeBones) {
+  const n = geometry.attributes.position.count, skin = geometry.attributes.skinIndex
+  const a = new Float32Array(n).fill(MARKET_ROOF_OPAQUE)
+  if (skin && slot != null) for (let i = 0; i < n; i++) if (fadeBones.includes(skin.getX(i))) a[i] = slot
+  geometry.setAttribute('marketRoofSlot', new THREE.BufferAttribute(a, 1))
+  return geometry
+}
+// Screen band of the faded part, for the per-frame test: x range and s = z − y range (the 45° camera looks north: a point at
+// height y covers the ground s = z − y; Rosari covers s ∈ [z − 0.95, z]). matrix = stall → world.
+// Only the part above MARKET_ROOF_BAND_MIN_Y counts: the poles reach the ground at the stall's front edge, and in front of the
+// stall Rosari is never hidden.
+export const MARKET_ROOF_BAND_MIN_Y = 1.3
+export function marketRoofBand(geometry, slot, matrix) {
+  const pos = geometry.attributes.position, tag = geometry.attributes.marketRoofSlot, v = new THREE.Vector3()
+  const band = { x0: Infinity, x1: -Infinity, s0: Infinity, s1: -Infinity }
+  for (let i = 0; i < pos.count; i++) {
+    if (tag.getX(i) !== slot || pos.getY(i) < MARKET_ROOF_BAND_MIN_Y) continue
+    v.fromBufferAttribute(pos, i).applyMatrix4(matrix)
+    band.x0 = Math.min(band.x0, v.x); band.x1 = Math.max(band.x1, v.x)
+    band.s0 = Math.min(band.s0, v.z - v.y); band.s1 = Math.max(band.s1, v.z - v.y)
+  }
+  return Number.isFinite(band.x0) ? band : null
 }
 
 // ── design 1: red-striped wooden cart (from BungeoppangCartDesigns.jsx buildClassic, without the canvas board/glass) ──
@@ -97,12 +165,15 @@ function buildClassicBody(b, { tarp }) {
   warmerCase(b, glass, { x0: 0.12, x1: 0.8, z0: -0.12, z1: 0.36, y: top, frame: P.steel })
   paperBags(b, [-0.55, top, -0.3], 0.1)
   b.outlines(false)
+  b.bone(MARKET_STALL_BONES.awning) // roof = poles + awning (+ the rolled tarp): the part that fades when Rosari is behind
   for (const x of [-1.02, 1.02]) for (const z of [-0.72, 0.5]) b.cyl(0.025, 0.025, z > 0 ? 1.72 : 1.86, [x, (z > 0 ? 1.72 : 1.86) / 2, z], P.pole, { seg: 6, t: 0.02 })
-  stripedAwning(b, { x0: -1.12, x1: 1.12, z0: -0.86, z1: 0.6, yBack: 1.88, yFront: 1.74, colors: [P.red, P.cream], stripes: 7 })
+  const roof = { z0: -0.86, z1: 0.6, yBack: 1.88, yFront: 1.74 }
+  stripedAwning(b, { x0: -1.12, x1: 1.12, ...roof, colors: [P.red, P.cream], stripes: 7 })
+  if (tarp) rolledTarp(b, { x0: -0.98, x1: 0.98, ...roof, z: -0.6 })
+  b.bone(MARKET_STALL_BONES.base)
   b.outlines(true); stool(b, [-0.2, -0.78]); b.outlines(false)
   b.box([0.88, 0.36, 0.02], [-0.3, 0.64, 0.445], P.kraft, { r: [0, 0, 0.03], t: 0.015 })
   glass.forEach((g) => g.dispose())
-  if (tarp) halfTarp(b, { x0: 0, x1: 1.14, z0: -0.88, z1: 0.62, yBack: 1.9, yFront: 1.76, counterY: top + 0.42 })
   return { menu: { id: 'stallBungeoClassic', p: [-0.3, 0.64, 0.457], w: 0.8 }, away: [-0.56, 1.5, 0.63], steam: [[-0.58, top + 0.26, 0.16], [-0.2, top + 0.26, 0.16]] }
 }
 
@@ -118,6 +189,7 @@ function buildTentBody(b, { tarp }) {
     b.cyl(0.08, 0.08, 0.1, [x, 0.3, -0.6], P.hub, { axis: [1, 0, 0], seg: 8, outline: false })
   }
   for (const x of [-0.9, 0.9]) b.box([0.06, 0.36, 0.06], [x, 0.18, zF - 0.1], P.steelDark)
+  b.bone(MARKET_STALL_BONES.awning) // tent walls + roof fade together when Rosari is behind the booth
   const wallH = eave - 0.44
   b.box([X * 2, wallH, 0.04], [0, 0.44 + wallH / 2, zB], P.orange)
   for (const side of [-1, 1]) {
@@ -139,6 +211,12 @@ function buildTentBody(b, { tarp }) {
     const g = new THREE.ExtrudeGeometry(shape, { depth: 0.04, bevelEnabled: false }).rotateY(-Math.PI / 2).translate(side * X + 0.02, 0, 0)
     b.geo(g, null, new THREE.Matrix4(), P.orangeDark)
   }
+  // unattended: the front curtain is rolled up under the eave (plan §10-5), the window stays open
+  if (tarp) {
+    b.cyl(0.075, 0.075, X * 2 - 0.3, [0, eave - 0.2, zF + 0.12], K.tarp, { axis: [1, 0, 0], seg: 10 })
+    for (const x of [-0.7, 0, 0.7]) b.cyl(0.085, 0.085, 0.05, [x, eave - 0.2, zF + 0.12], K.tarpDark, { axis: [1, 0, 0], seg: 10 })
+  }
+  b.bone(MARKET_STALL_BONES.base)
   b.box([X * 2 - 0.4, top - 0.44, 0.04], [0, 0.44 + (top - 0.44) / 2, zF + 0.01], P.white)
   b.box([X * 2 - 0.36, 0.05, 0.22], [0, top - 0.025, zF + 0.08], P.steel)
   b.box([X * 2 - 0.4, 0.04, 0.6], [0, top - 0.02, -0.28], P.steel, { outline: false })
@@ -149,8 +227,6 @@ function buildTentBody(b, { tarp }) {
   lpgTank(b, [X + 0.2, -0.95], [X + 0.02, 0.8, -0.9])
   glass.forEach((g) => g.dispose())
   b.outlines(false)
-  // unattended: the rolled front curtain is let down over half the window
-  if (tarp) b.box([X - 0.1, eave - top - 0.1, 0.03], [X / 2 - 0.05, top + (eave - top) / 2, zF + 0.1], K.tarp, { t: 0.02 })
   const alpha = Math.atan2(front.y1 - front.y0, front.z0 - front.z1)
   return {
     menu: { id: 'stallBungeoTent', p: [0, (front.y0 + front.y1) / 2 + Math.cos(alpha) * 0.04, (front.z0 + front.z1) / 2 + Math.sin(alpha) * 0.04], w: 1.9, pitch: -(Math.PI / 2 - alpha) },
@@ -158,17 +234,19 @@ function buildTentBody(b, { tarp }) {
   }
 }
 
-// A tarp thrown over half the awning and down its front (unattended stalls, plan §4-4).
-function halfTarp(b, { x0, x1, z0, z1, yBack, yFront, counterY }) {
-  const depth = Math.hypot(z1 - z0, yBack - yFront), tilt = Math.atan2(yBack - yFront, z1 - z0)
-  b.box([x1 - x0, 0.035, depth + 0.06], [(x0 + x1) / 2, (yBack + yFront) / 2 + 0.05, (z0 + z1) / 2], K.tarp, { r: [tilt, 0, 0], t: 0.02 })
-  b.box([x1 - x0, yFront - counterY, 0.03], [(x0 + x1) / 2, (yFront + counterY) / 2, z1 + 0.03], K.tarpDark, { r: [0.06, 0, 0], t: 0.02 })
+// 「잠깐 자리 비움」 cloth of an unattended stall, rolled up and tied on top of its sloped roof near the back edge (2026-12-09,
+// plan §10-5: the stall front stays open; the hanging notice board still says the stall is closed). Shell part: no outline.
+// Roof surface: z0 (back, yBack) → z1 (front, yFront); the roll lies along x at depth z.
+function rolledTarp(b, { x0, x1, z0, z1, yBack, yFront, z, r = 0.075, thick = 0.05 }) {
+  const y = yBack + (yFront - yBack) * (z - z0) / (z1 - z0) + thick / 2 + r
+  b.cyl(r, r, x1 - x0, [(x0 + x1) / 2, y, z], K.tarp, { axis: [1, 0, 0], seg: 10 })
+  for (const k of [0.2, 0.8]) b.cyl(r + 0.012, r + 0.012, 0.045, [x0 + (x1 - x0) * k, y, z], K.tarpDark, { axis: [1, 0, 0], seg: 10 })
 }
 
 // ── kit stall (plan §4-2): shared chassis + roof module + food module ──
 // Bones (skinned): base = chassis + food + menu/price boards, awning = roof module + poles, signPost = posts, sign = name board.
-function buildKitBody(b, spec, { tarp, skinned }) {
-  const top = MARKET_KIT_TOP, bone = (i) => { if (skinned) b.bone(i) }
+function buildKitBody(b, spec, { tarp }) {
+  const top = MARKET_KIT_TOP, bone = (i) => b.bone(i) // bone ids also mark the roof for the fade on the static (unattended) build
   bone(MARKET_STALL_BONES.base)
   b.outlines(false) // stall shell (chassis, roof, tarp, name board): no outline (Terry 12-06); the food keeps its own
   // chassis 2.2 × 1.2 (+ slab 2.3 × 1.34), wheels on both long sides, legs at the handle end
@@ -192,10 +270,14 @@ function buildKitBody(b, spec, { tarp, skinned }) {
     b.cyl(0, 1.1, 0.42, [0, 2.22, -0.12], spec.roofColor, { seg: 10 })
     b.ball(0.06, [0, 2.46, -0.12], P.white, { t: 0.015 })
     roofTop = 2.43
+    // cone surface 0.45 u behind the pole: y = 2.43 − 0.42·0.45/1.1 (short roll so its ends stay on the slope)
+    if (tarp) rolledTarp(b, { x0: -0.42, x1: 0.42, z0: -0.57, z1: -0.56, yBack: 2.26, yFront: 2.26, z: -0.57, thick: 0, r: 0.065 })
   } else {
     for (const x of [-1.1, 1.1]) for (const z of [-0.62, 0.6]) b.cyl(0.025, 0.025, z > 0 ? 1.9 : 2.02, [x, (z > 0 ? 1.9 : 2.02) / 2, z], P.pole, { seg: 6, t: 0.02 })
     if (spec.roof === 'stripes') {
-      stripedAwning(b, { x0: -1.2, x1: 1.2, z0: -0.74, z1: 0.72, yBack: 2.04, yFront: 1.9, colors: [spec.roofColor, spec.roofColor2 ?? P.white], stripes: 8 })
+      const roof = { z0: -0.74, z1: 0.72, yBack: 2.04, yFront: 1.9 }
+      stripedAwning(b, { x0: -1.2, x1: 1.2, ...roof, colors: [spec.roofColor, spec.roofColor2 ?? P.white], stripes: 8 })
+      if (tarp) rolledTarp(b, { x0: -1.05, x1: 1.05, ...roof, z: -0.5 })
       roofTop = 2.05
     } else {
       // vinyl tent: flat sloped roof + front/side valances + rolled side curtains
@@ -205,10 +287,10 @@ function buildKitBody(b, spec, { tarp, skinned }) {
       for (const s of [-1, 1]) b.box([0.03, 0.26, 1.44], [s * 1.165, 1.88, -0.01], spec.roofColor)
       for (const s of [-1, 1]) b.cyl(0.07, 0.07, 1.36, [s * 1.1, 1.68, -0.02], spec.roofDark, { axis: [0, 0, 1], seg: 8 })
       b.box([2.38, 0.04, 0.035], [0, 1.71, 0.725], P.white, { outline: false })
+      if (tarp) rolledTarp(b, { x0: -1.0, x1: 1.0, z0: -0.74, z1: 0.72, yBack: 2.09, yFront: 1.95, z: -0.5, thick: 0.06 })
       roofTop = 2.1
     }
   }
-  if (tarp) halfTarp(b, { x0: 0, x1: 1.22, z0: -0.76, z1: 0.74, yBack: roofTop - 0.02, yFront: roofTop - 0.17, counterY: top + 0.45 })
   // name board on two posts, tilted back towards the camera
   bone(MARKET_STALL_BONES.signPost)
   const signY = roofTop + 0.28, signZ = 0.42
@@ -288,9 +370,15 @@ function buildKitFood(b, food, top) {
   return []
 }
 
+// Bones that fade with the roof (plan §10-4): the awning everywhere; on the 왕붕어빵 cart also the big fish sign (it stands on
+// the roof and is the tallest thing there). The kit name boards stay: their lettering quad (atlas, opaque cell) is as big as
+// the board, so fading the board alone would leave the text hanging.
+const ROOF_FADE_BONES = Object.freeze({ mascot: [MARKET_STALL_BONES.awning, MARKET_STALL_BONES.sign, MARKET_STALL_BONES.signPost], other: [MARKET_STALL_BONES.awning] })
+
 // ── selling stall: skinned body + skinned lettering + vendor ──
-// home = [x, z] vendor spot from the stage data (layout.marketStalls[].vendorUnits); falls back to the plan's §5-7 spot.
-export function createMarketSellingStall(o, { home = null } = {}) {
+// home = [x, z] vendor spot from the stage data (layout.marketStalls[].vendorUnits), vendorYaw = rotation.y of the vendor
+// (from vendorYawDeg); without data: 0.4 u off the stall's +x end, facing the stall's own heading.
+export function createMarketSellingStall(o, { home = null, vendorYaw = null } = {}) {
   const spec = MARKET_STALL_SPECS[o.id]
   const root = new THREE.Group(); root.name = `market-stall-${o.id}`
   let body, info
@@ -307,7 +395,7 @@ export function createMarketSellingStall(o, { home = null } = {}) {
   } else {
     const b = createStallBuilder()
     const kit = spec.kit
-    info = buildKitBody(b, kit, { tarp: false, skinned: true })
+    info = buildKitBody(b, kit, { tarp: false })
     const bones = makeStallBones(info.awningPivot, info.signPivot)
     body = b.build(`market-stall-${o.id}-body`, { bones })
     signs.bone(MARKET_STALL_BONES.base).add(info.menu.id, info.menu.p, [1, 0, 0], [0, 1, 0], info.menu.w)
@@ -316,6 +404,10 @@ export function createMarketSellingStall(o, { home = null } = {}) {
   }
   const [ox, oz] = MODEL_OFFSET[spec.model]
   const skeleton = body.userData.skeleton
+  // shell material with the per-stall roof fade (same program for all stalls; the hit flash clones it, keeping the patch)
+  const solid = body.userData.solidMesh, slot = MARKET_ROOF_SLOT[o.id]
+  tagMarketRoofVertices(solid.geometry, slot, spec.model === 'mascot' ? ROOF_FADE_BONES.mascot : ROOF_FADE_BONES.other)
+  solid.material = getMarketStallShellMaterial()
   // lettering on the same skeleton (bound while the body is still at the origin)
   body.updateMatrixWorld(true)
   const lettering = signs.build(`market-stall-${o.id}-lettering`, { skeleton })
@@ -327,19 +419,22 @@ export function createMarketSellingStall(o, { home = null } = {}) {
   const origin = marketStallLocalToWorld(o, ox, oz)
   stall.position.set(origin.x, 0, origin.z); stall.rotation.y = yaw
   root.add(stall)
-  // vendor
+  stall.updateMatrix()
+  const roofBand = marketRoofBand(solid.geometry, slot, stall.matrix)
+  // vendor: beside the stall's end, facing the way the stall faces (face to the camera)
   const look = MARKET_VENDOR_LOOKS[spec.look]
   const vendor = buildVendorParts(look)
   vendor.name = `market-vendor-${o.id}`
-  const [hx, hz] = home ?? MARKET_VENDOR_HOMES[o.id]
-  vendor.position.set(hx, 0, hz); vendor.rotation.y = yaw
+  const [hx, hz] = home ?? marketVendorDefaultHome(o)
+  const vYaw = Number.isFinite(vendorYaw) ? vendorYaw : yaw
+  vendor.position.set(hx, 0, hz); vendor.rotation.y = vYaw
   root.add(vendor)
   // world spots for the shared lamp / steam meshes
   const w = (p) => { const v = marketStallLocalToWorld(o, ox + p[0], oz + p[2]); return [v.x, p[1], v.z] }
   Object.assign(root.userData, {
     obstacleId: o.id, sell: true, model: spec.model, yaw, origin, stall, body, lettering, vendor, look: spec.look,
-    bones: skeleton.bones, home: { x: hx, z: hz }, awningPivot: info.awningPivot, signPivot: info.signPivot,
-    lampWorld: w(info.lamp), steamWorld: (info.steam ?? []).map(w),
+    bones: skeleton.bones, home: { x: hx, z: hz }, vendorYaw: vYaw, awningPivot: info.awningPivot, signPivot: info.signPivot,
+    lampWorld: w(info.lamp), steamWorld: (info.steam ?? []).map(w), roofSlot: slot, roofBand,
     triangles: { body: body.userData.stallTriangles, vendor: vendor.userData.stallTriangles, lettering: lettering ? triCount(lettering.geometry) : 0 },
   })
   return root
@@ -357,24 +452,59 @@ function makeStallBones(awningPivot, signPivot) {
 
 // ── unattended stall: static body (local frame) + lettering/steam spots for the board-wide meshes ──
 // Returns { group (static, local frame), letters: [{ id, p, w, pitch }], away: p, steam: [p] } — the caller places the group
-// at stall.matrix and merges it with the others.
+// at stall.matrix and merges it with the others. The solid carries marketRoofSlot (roof parts = this stall's slot) and no skin:
+// it is built on throw-away bones only to learn which vertices are roof, then the skin attributes are dropped.
 export function buildMarketUnattendedStall(o) {
   const spec = MARKET_STALL_SPECS[o.id]
   const b = createStallBuilder()
   let info
   if (spec.model === 'classic') info = buildClassicBody(b, { tarp: true })
   else if (spec.model === 'tent') info = buildTentBody(b, { tarp: true })
-  else info = buildKitBody(b, spec.kit, { tarp: true, skinned: false })
-  // 「잠깐 자리 비움」 board (white, dark rim) hanging at the front of the covered half
+  else info = buildKitBody(b, spec.kit, { tarp: true })
+  // 「잠깐 자리 비움」 board (white, dark rim) hanging at the front — it stays opaque (base bone) so a vendor-less stall always
+  // reads as closed (plan §10-5)
   const [ax, ay, az] = info.away
+  b.bone(MARKET_STALL_BONES.base)
   b.outlines(false) // the board hangs on the shell
   b.box([0.98, 0.3, 0.025], [ax, ay, az], K.boardRim, { t: 0.015 })
   b.bar([ax - 0.4, ay + 0.15, az], [ax - 0.4, ay + 0.3, az - 0.02], 0.012, P.black, { outline: false })
   b.bar([ax + 0.4, ay + 0.15, az], [ax + 0.4, ay + 0.3, az - 0.02], 0.012, P.black, { outline: false })
-  const group = b.build(`market-stall-${o.id}-body`)
+  // String lights along the stall's long side, over its roof (2026-12-09: the strings follow the new rows — they sit on the
+  // roofs, so from the 45° camera the lamps read on the roof, never over a lane). Masts + wire: sign-post bone = never faded.
+  const lights = []
+  const S = MARKET_STRING_SPOTS[spec.model === 'kit' ? spec.kit.roof : spec.model]
+  if (S) {
+    b.bone(MARKET_STALL_BONES.signPost)
+    for (const x of [-S.x, S.x]) b.cyl(0.028, 0.034, S.top - S.roof, [x, (S.top + S.roof) / 2, S.z], P.steelDark, { seg: 6 })
+    const px = (t) => -S.x + 2 * S.x * t, py = (t) => S.top - 0.16 * 4 * t * (1 - t)
+    for (let i = 0; i < S.n; i++) {
+      const t0 = i / S.n, t1 = (i + 1) / S.n
+      b.bar([px(t0), py(t0), S.z], [px(t1), py(t1), S.z], 0.016, P.black, { outline: false })
+      if (i > 0) lights.push([px(t0), py(t0), S.z])
+    }
+  }
+  const skinned = b.build(`market-stall-${o.id}-body`, { bones: makeStallBones([0, 2, -0.7], [0, 2.1, 0.4]) })
+  const group = new THREE.Group(); group.name = skinned.name
+  const slot = MARKET_ROOF_SLOT[o.id]
+  for (const m of [...skinned.children]) {
+    if (!m.isMesh) continue
+    const g = m.geometry
+    if (m === skinned.userData.solidMesh) tagMarketRoofVertices(g, slot, ROOF_FADE_BONES.other)
+    g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight')
+    const plain = new THREE.Mesh(g, m.material); plain.name = m.name; plain.renderOrder = m.renderOrder
+    group.add(plain)
+  }
+  skinned.userData.skeleton?.dispose()
   const [ox, oz] = MODEL_OFFSET[spec.model]
   const letters = [{ id: 'away', p: [ax, ay, az + 0.016], w: 0.94 }]
   if (info.name) letters.push(info.name)
   if (info.menu) letters.push(info.menu)
-  return { group, offset: [ox, oz], letters, steam: info.steam ?? [] }
+  return { group, offset: [ox, oz], letters, steam: info.steam ?? [], roofSlot: slot, lights }
 }
+// String-light masts per roof kind (model local): mast x = ±x, depth z, roof height there, wire top, segments. Parasols carry none.
+export const MARKET_STRING_SPOTS = Object.freeze({
+  classic: Object.freeze({ x: 1.02, z: -0.25, roof: 1.82, top: 2.55, n: 8 }),
+  tent: Object.freeze({ x: 1.22, z: -0.6, roof: 2.12, top: 2.7, n: 9 }),
+  stripes: Object.freeze({ x: 1.1, z: -0.1, roof: 1.98, top: 2.7, n: 8 }),
+  vinyl: Object.freeze({ x: 1.1, z: -0.1, roof: 2.06, top: 2.75, n: 8 }),
+})

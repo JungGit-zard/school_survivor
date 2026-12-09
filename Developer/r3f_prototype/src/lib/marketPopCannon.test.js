@@ -1,5 +1,5 @@
 // Stage 8 뻥튀기 기계 「뻥이요!」(H08) — 단계 C 규칙(기획 Planner/stage8_market_street_plan_20261205.md §6-2).
-// 못박는 것: 자리 (−2.6, 12.15) · 40·100·160·220초 · 예고 1.5초 · 반경 2.5u · 좀비 40 + 1.5u(피해 6마리까지, 그 뒤 밀기만) ·
+// 못박는 것: 자리 (4.0, 12.0)(2026-12-09 배치 A2 — 예전 (−2.6, 12.15), Planner/stage8_market_layout_replan_20261206.md §4-3) · 40·100·160·220초 · 예고 1.5초 · 반경 2.5u · 좀비 40 + 1.5u(피해 6마리까지, 그 뒤 밀기만) ·
 // 치프·보스 10, 밀지 않음, 셈 밖 · 로사리 피해 0 + 1.0u · 마틸다 영향 없음 · 스8에만 있음 · 기계 콜라이더가 보드에 있음.
 import { describe, expect, it } from 'vitest'
 import { EXPANSION_STAGES } from './expansionContent.js'
@@ -27,7 +27,7 @@ describe('뻥튀기 H08(데이터)', () => {
     expect(isPopCannonStage('stage8')).toBe(true)
     for (const id of ['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6', 'stage7']) expect(isPopCannonStage(id)).toBe(false)
     expect(cfg).toMatchObject({
-      id: 'H08', originUnits: [-2.6, 12.15], times: [40, 100, 160, 220], warningMs: 1500, radiusUnits: 2.5, radiusBlocks: 0.625,
+      id: 'H08', originUnits: [4, 12], originBlocks: [1, 3], times: [40, 100, 160, 220], warningMs: 1500, radiusUnits: 2.5, radiusBlocks: 0.625,
       zombieDamage: 40, zombiePushUnits: 1.5, killCapPerPop: 6, bossChiefDamage: 10, playerDamage: 0, playerPushUnits: 1.0, affectsMatilda: false,
     })
     // 기계는 보드 콜라이더(부서지지 않는 쇠통)로 이미 있다.
@@ -91,7 +91,7 @@ describe('뻥튀기 H08(판정)', () => {
     const state = createPopCannonState()
     expect(claimPopCannonPlayerHit(state, cfg, {})).toEqual({ damage: 0, push: 1.0 })
     expect(claimPopCannonPlayerHit(state, cfg, {})).toBeNull()
-    const dir = getPopCannonPushDir(cfg, -2.6 + 3, 12.15 + 4, {})
+    const dir = getPopCannonPushDir(cfg, 4 + 3, 12 + 4, {})
     expect(dir.x).toBeCloseTo(0.6, 6)
     expect(dir.z).toBeCloseTo(0.8, 6)
     // 다음 회차에는 다시 밀린다.
@@ -100,7 +100,7 @@ describe('뻥튀기 H08(판정)', () => {
   })
 
   it('원 판정: 반경 2.5u + 몸 여유', () => {
-    expect(isInsidePopCannonBlast(cfg, -2.6 + 2.7, 12.15, 0.3)).toBe(true)
-    expect(isInsidePopCannonBlast(cfg, -2.6 + 2.9, 12.15, 0.3)).toBe(false)
+    expect(isInsidePopCannonBlast(cfg, 4 - 2.7, 12, 0.3)).toBe(true)
+    expect(isInsidePopCannonBlast(cfg, 4 - 2.9, 12, 0.3)).toBe(false)
   })
 })

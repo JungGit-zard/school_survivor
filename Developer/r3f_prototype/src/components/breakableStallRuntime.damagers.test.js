@@ -3,7 +3,7 @@
 // 실제 런타임(breakableStallRuntime.js)과 실제 풀(refs.enemyPool)로 1초마다 닿음 검사를 돌린다.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { enemyPool, playerPos } from '../lib/refs.js'
-import { EXPANSION_STAGES } from '../lib/expansionContent.js'
+import { EXPANSION_STAGES, expansionObstacleRotationY } from '../lib/expansionContent.js'
 import { retargetSaleCrowd, saleCrowdTagFor } from '../lib/expansionSpawns.js'
 import { BUNGEOPPANG_STALL_RULES, MARKET_STALL_RULES, STALL_DAMAGERS, STALL_STAGE_RULES } from '../lib/bungeoppangStall.js'
 import { getMarketBreakableStallDefs } from './MarketBreakableStalls.jsx'
@@ -46,8 +46,14 @@ describe('노점 깎는 몸 — 규칙 데이터', () => {
 })
 
 describe('스8 노점(빨간포차 ea1): 떨이 손님만 깎는다', () => {
-  // ea1: x 2.6 ± 0.75, z −12.95 ± 1.2. 보도 쪽 면 x 3.35에 몸 가장자리가 닿게 붙인다.
-  const FACE_X = 3.35
+  // ea1(2026-12-09 배치 A2): (0.3, −13.31) 183°, 노점 로컬 반가로 1.2 × 반깊이 0.75 — 돈 상자 그대로 잰다.
+  // 손님 문이 있는 동쪽 옆 끝 면(로컬 x 1.2)에 몸 가장자리가 닿게 붙인다. at(lx, lz) = 노점 로컬 → 월드 [x, z].
+  const EA1 = EXPANSION_STAGES.stage8.layout.obstacles.find((o) => o.id === 'exp_s8_stall_ea1')
+  const at = (lx, lz) => {
+    const t = expansionObstacleRotationY(EA1), c = Math.cos(t), sn = Math.sin(t)
+    return [EA1.xUnits + lx * c + lz * sn, EA1.zUnits - lx * sn + lz * c]
+  }
+  const FACE = 1.2
   const setup = () => {
     const rt = createBreakableStallRuntime('stage8', getMarketBreakableStallDefs('stage8'))
     return { rt, stall: rt.set.byId.get('exp_s8_stall_ea1').stall }
@@ -55,8 +61,8 @@ describe('스8 노점(빨간포차 ea1): 떨이 손님만 깎는다', () => {
 
   it('보통 좀비가 10초 붙어 있어도 0', () => {
     const { rt, stall } = setup()
-    spawnBody(FACE_X + E113_RADIUS, -12.5)
-    spawnBody(FACE_X + E113_RADIUS, -13.4)
+    spawnBody(...at(FACE + E113_RADIUS, 0.4))
+    spawnBody(...at(FACE + E113_RADIUS, -0.4))
     rub(rt, 10)
     expect(stall.hp).toBe(46)
     expect(stall.hits).toBe(0)
@@ -64,7 +70,8 @@ describe('스8 노점(빨간포차 ea1): 떨이 손님만 깎는다', () => {
 
   it('로사리가 노점에 10초 비벼도 0', () => {
     const { rt, stall } = setup()
-    playerPos.set(FACE_X + 0.1, 0, -12.95)
+    const [px, pz] = at(FACE + 0.1, 0)
+    playerPos.set(px, 0, pz)
     rub(rt, 10)
     expect(stall.hp).toBe(46)
   })
@@ -72,18 +79,19 @@ describe('스8 노점(빨간포차 ea1): 떨이 손님만 깎는다', () => {
   it('이 노점 세일 손님 2마리 × 10초 = 20 깎인다(몸마다 1/초)', () => {
     const { rt, stall } = setup()
     const tag = saleCrowdTagFor('stage8', 'redPocha', 'redPocha', 25)
-    spawnBody(FACE_X + E113_RADIUS, -12.5, tag)
-    spawnBody(FACE_X + E113_RADIUS, -13.4, tag)
-    spawnBody(FACE_X + E113_RADIUS, -12.0) // 보통 좀비 하나는 섞여도 0
-    playerPos.set(FACE_X + 0.1, 0, -13.9) // 로사리도 붙어 있지만 0
+    spawnBody(...at(FACE + E113_RADIUS, 0.4), tag)
+    spawnBody(...at(FACE + E113_RADIUS, -0.4), tag)
+    spawnBody(...at(0, 0.75 + E113_RADIUS)) // 보통 좀비 하나(앞면)는 섞여도 0
+    const [px, pz] = at(FACE + 0.1, -0.7) // 로사리도 붙어 있지만 0
+    playerPos.set(px, 0, pz)
     rub(rt, 10)
     expect(stall.hp).toBe(26)
   })
 
   it('다른 판매처 세일 손님, 놓여난 손님(세일 창 끝·추격 전환)은 0', () => {
     const { rt, stall } = setup()
-    spawnBody(FACE_X + E113_RADIUS, -12.5, saleCrowdTagFor('stage8', 'honeyHotteok', 'honeyHotteok', 55))
-    spawnBody(FACE_X + E113_RADIUS, -13.4, saleCrowdTagFor('stage8', 'redPocha', 'redPocha', 25))
+    spawnBody(...at(FACE + E113_RADIUS, 0.4), saleCrowdTagFor('stage8', 'honeyHotteok', 'honeyHotteok', 55))
+    spawnBody(...at(FACE + E113_RADIUS, -0.4), saleCrowdTagFor('stage8', 'redPocha', 'redPocha', 25))
     retargetSaleCrowd(enemyPool, 'stage8', null, { fromShopId: 'redPocha' })
     rub(rt, 10)
     expect(stall.hp).toBe(46)

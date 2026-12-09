@@ -283,8 +283,10 @@ export const QUEST_DEFINITIONS = Object.freeze([
   //   생긴다(lib/marketShutter.js). 그래서 광장(|z| < 4)과 남문 구역(z > 14)에만 둔다.
   // 물건 자리에 기준 소품이 없어서(약국 매대는 경계 밖 건물, 남문 보도는 빈 땅) 같은 보도의 가게 앞 진열대를 기준으로 surface 좌표를 쓴다.
   //   '?' 표시는 진열대가 아니라 물건 바로 위에 뜬다(noticeAtItem — 이 필드가 없는 스1~7 표시는 그대로).
-  // ① 할머니 약봉지: 서쪽 보도 JY약국 매대 앞 (−7.0, 0) — 진열대 w2(−7.1, −5.3) 기준. 이동 한계 x −7.36 안, 약국 상호작용 원(반경 1.6) 안.
-  // ② 잃어버린 장바구니: 남문 가까운 동쪽 보도 (6.2, 15.0) — 진열대 e4(7.1, 16.4) 기준. 탈출구(0, 14.5)와 6.2u, 진열대 e4 상자와 0.85u.
+  // ① 할머니 약봉지: 서쪽 보도 JY약국 매대 앞 (−7.0, 0) — 진열대 w2(−7.1, −2.8) 기준. 이동 한계 x −7.36 안, 약국 상호작용 원(반경 1.6) 안.
+  // ② 잃어버린 장바구니: 남문 가까운 동쪽 (3.4, 15.6) — 진열대 e4(4.66, 16.4) 기준. 탈출구(0, 14.5)와 3.57u, 진열대 e4 상자와 0.96u.
+  //   2026-12-09 배치 A2(Planner/stage8_market_layout_replan_20261206.md §4-3): 옛 자리 (6.2, 15.0)는 남문 앞 닭꼬치 노점 지붕 뒤라 안 보여 옮겼다.
+  //   진열대 w2·e4도 옮겨서 기준 좌표(localPosition)를 같이 바꿨다(약봉지 자리는 그대로).
   {
     id: 'stage8-prescription',
     stageId: 'stage8',
@@ -301,7 +303,7 @@ export const QUEST_DEFINITIONS = Object.freeze([
     itemTarget: {
       placementId: 'exp_s8_rack_w2',
       type: 'expansionObstacle',
-      surface: { localPosition: [0.1, 0.12, 5.3] },
+      surface: { localPosition: [0.1, 0.12, 2.8] },
       noticeAtItem: true,
     },
     completion: { kind: 'return', placementId: 'stage8-student-errand-east', name: '심부름 온 아이' },
@@ -324,7 +326,7 @@ export const QUEST_DEFINITIONS = Object.freeze([
     itemTarget: {
       placementId: 'exp_s8_rack_e4',
       type: 'expansionObstacle',
-      surface: { localPosition: [-0.9, 0.12, -1.4] },
+      surface: { localPosition: [-1.26, 0.12, -0.8] },
       noticeAtItem: true,
     },
     completion: { kind: 'return', placementId: 'stage8-student-basket-west', name: '장 보러 온 아이' },

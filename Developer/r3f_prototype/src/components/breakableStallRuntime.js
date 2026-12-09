@@ -12,6 +12,7 @@ import { getStageBounds } from '../lib/stageConfig.js'
 import { createWeaponTargetScratch, scanOrientedBoxEnemiesInto } from '../lib/weaponTargeting.js'
 import { collidesEnemyObstacle } from '../lib/enemySimulation.js'
 import { getStageObjectSightObstacles, retireBreakableStageObstacle } from './StageObjects/stageObjectColliders.js'
+import { getExpansionObstacleRotationY } from '../lib/expansionContent.js'
 import { cueStallBump, cueStallShout, cueStallSmash, cueVendorEvents, resetStallSfx, vendorVoiceKind } from '../lib/stallSfx.js'
 import {
   STALL_DAMAGERS, VENDOR_PHASE, breakStallVendor, cancelStallSetAttacks, claimStallContact, createStallSet, isAnyStallVendorAttacking, isNearRect,
@@ -22,14 +23,30 @@ export const BUNGEOPPANG_VENDOR_DAMAGE_SOURCE = 'bungeoppangVendor'
 export const STALL_SCAN_MS = 100
 const PRUNE_MS = 3000
 
-/** defs: [{ id, rect: { x, z, halfX, halfZ }, home: { x, z, yaw }, seat: { x, z } }] — 순서 = 주인 스텝 순서. */
+// 2026-12-09 스8 배치 A2: 돈 노점(장애물 yawDeg)은 닿음 검사도 회전 상자로 한다. 회전 = rect.rotationY(있으면) 아니면 장애물 데이터
+// (getExpansionObstacleRotationY — yawDeg가 없으면 0: 스7 노점·스3/6 리어카는 예전 사각형 그대로). halfX/halfZ는 노점 로컬 반크기.
+export function orientStallRect(id, rect) {
+  const rotationY = Number.isFinite(rect?.rotationY) ? rect.rotationY : getExpansionObstacleRotationY(id)
+  return Object.freeze({ x: rect.x, z: rect.z, halfX: rect.halfX, halfZ: rect.halfZ, rotationY, cosY: rotationY === 0 ? 1 : Math.cos(rotationY), sinY: rotationY === 0 ? 0 : Math.sin(rotationY) })
+}
+
+// 회전 사각형(rect.cosY/sinY — 없으면 회전 0)과 점 사이 거리 ≤ pad. 회전 0이면 bungeoppangStall.isNearRect와 같은 식 그대로.
+export function isNearStallRect(rect, x, z, pad) {
+  if (!rect.sinY) return isNearRect(rect, x, z, pad)
+  const dx = x - rect.x, dz = z - rect.z
+  const gx = Math.max(0, Math.abs(dx * rect.cosY - dz * rect.sinY) - rect.halfX)
+  const gz = Math.max(0, Math.abs(dx * rect.sinY + dz * rect.cosY) - rect.halfZ)
+  return gx * gx + gz * gz <= pad * pad
+}
+
+/** defs: [{ id, rect: { x, z, halfX, halfZ, rotationY? }, home: { x, z, yaw }, seat: { x, z } }] — 순서 = 주인 스텝 순서. */
 export function createBreakableStallRuntime(stageId, defs) {
   const set = createStallSet(stageId, defs)
   const obstacles = getStageObjectSightObstacles(stageId)
   resetStallSfx()
   for (const e of set.entries) initStallHitRecord(e)
   return {
-    set, rects: defs.map((d) => d.rect), scratch: createWeaponTargetScratch(), lastScanMs: -Infinity, lastPruneMs: 0,
+    set, rects: defs.map((d) => orientStallRect(d.id, d.rect)), scratch: createWeaponTargetScratch(), lastScanMs: -Infinity, lastPruneMs: 0,
     // 소리(lib/stallSfx.js): 주인 목소리 종류(노점 순서)와 33% 외침을 이미 냈는지.
     voices: defs.map(vendorVoiceKind), shouted: new Uint8Array(defs.length),
     bounds: getStageBounds(stageId), obstacles,
@@ -67,7 +84,7 @@ export function scanBreakableStallContacts(rt, nowMs) {
     const hpBefore = e.stall.hp
     // 이번 검사에서 깎은 몸 수·위치 합(맞음 연출용 — breakableStallHitFx.js). 숫자만, 할당 없음.
     let n = 0; let sumX = 0; let sumZ = 0
-    const count = scanOrientedBoxEnemiesInto(rt.scratch, rect.x, rect.z, 0, rect.halfX + pad, rect.halfZ + pad)
+    const count = scanOrientedBoxEnemiesInto(rt.scratch, rect.x, rect.z, rect.rotationY, rect.halfX + pad, rect.halfZ + pad)
     for (let i = 0; i < count && !e.stall.broken; i += 1) {
       const special = rt.scratch.special[i]
       const index = rt.scratch.indices[i]
@@ -75,7 +92,7 @@ export function scanBreakableStallContacts(rt, nowMs) {
       if (rt.crowdOnly && (special != null || index < 0 || rt.crowdShopIndex[s] < 0
         || enemyPool.saleShop[index] !== rt.crowdShopIndex[s] || !(enemyPool.saleUntilSec[index] > 0))) continue
       if (slack !== null && special == null && index >= 0
-        && !isNearRect(rect, enemyPool.posX[index], enemyPool.posZ[index], 0.28 * (enemyPool.visualScale[index] || 4 / 3) + slack)) continue
+        && !isNearStallRect(rect, enemyPool.posX[index], enemyPool.posZ[index], 0.28 * (enemyPool.visualScale[index] || 4 / 3) + slack)) continue
       const key = special ?? (index * 65536 + rt.scratch.generations[i])
       const r = claimStallContact(e.stall, key, nowMs, rules.stall)
       if (r) {
@@ -89,7 +106,7 @@ export function scanBreakableStallContacts(rt, nowMs) {
       }
     }
     let rosari = false
-    if (!rt.crowdOnly && !e.stall.broken && isNearRect(rect, playerPos.x, playerPos.z, rules.stall.playerContactPadUnits)) {
+    if (!rt.crowdOnly && !e.stall.broken && isNearStallRect(rect, playerPos.x, playerPos.z, rules.stall.playerContactPadUnits)) {
       const r = claimStallContact(e.stall, 'player', nowMs, rules.stall)
       if (r) { e.contact = r; n += 1; sumX += playerPos.x; sumZ += playerPos.z; rosari = true }
     }
@@ -122,7 +139,21 @@ export function recordStallHit(e, rect, n, fromX, fromZ, rosari) {
   let dx = rect.x - fromX; let dz = rect.z - fromZ
   const len = Math.hypot(dx, dz)
   if (len > 1e-4) { dx /= len; dz /= len } else { dx = 0; dz = 1 }
-  // 접촉점: 사각형 안으로 자른다. 사각형 안쪽 점이면 가장 가까운 변으로 밀어낸다.
+  // 접촉점: 사각형 안으로 자른다. 사각형 안쪽 점이면 가장 가까운 변으로 밀어낸다. 돈 사각형(sinY ≠ 0)은 노점 로컬에서 같은 일을 한다.
+  if (rect.sinY) {
+    const c = rect.cosY, sn = rect.sinY, fx = fromX - rect.x, fz = fromZ - rect.z
+    let lx = Math.min(rect.halfX, Math.max(-rect.halfX, fx * c - fz * sn))
+    let lz = Math.min(rect.halfZ, Math.max(-rect.halfZ, fx * sn + fz * c))
+    const ix = rect.halfX - Math.abs(lx); const iz = rect.halfZ - Math.abs(lz)
+    if (ix > 0 && iz > 0) {
+      if (ix <= iz) lx = lx >= 0 ? rect.halfX : -rect.halfX
+      else lz = lz >= 0 ? rect.halfZ : -rect.halfZ
+    }
+    e.hitSeq = (e.hitSeq | 0) + 1
+    e.hitN = n; e.hitRosari = rosari === true
+    e.hitDirX = dx; e.hitDirZ = dz; e.hitX = rect.x + lx * c + lz * sn; e.hitZ = rect.z - lx * sn + lz * c
+    return e
+  }
   let cx = Math.min(rect.x + rect.halfX, Math.max(rect.x - rect.halfX, fromX))
   let cz = Math.min(rect.z + rect.halfZ, Math.max(rect.z - rect.halfZ, fromZ))
   const inX = rect.halfX - Math.abs(cx - rect.x); const inZ = rect.halfZ - Math.abs(cz - rect.z)

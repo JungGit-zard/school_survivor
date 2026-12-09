@@ -1,4 +1,4 @@
-import { EXPANSION_STAGES, EXPANSION_BOSSES, getExpansionStats } from './expansionContent.js'
+import { EXPANSION_STAGES, EXPANSION_BOSSES, expansionObstacleRotationY, getExpansionStats } from './expansionContent.js'
 import { isChiefType } from './stageChiefContent.js'
 // 단위: 월드 유닛(u), 1블록 = 4u.
 
@@ -155,7 +155,7 @@ export function expansionShopDoorPositions(type,stageId,player,bounds,count,obst
 // ── Stage 8 'sale_crowd'(2026-12-05) — 반짝 세일 「떨이 손님」(기획 Planner/stage8_market_street_plan_20261205.md §6-1) ──
 // 세일 판매처(layout.marketStalls 주인 있는 노점 4 + marketShops 건물 2)마다 가게 문 2개(saleCrowdDoorsUnits, x ±7.8 — 경기장 안·플레이어
 // 이동 한계 ±7.36 밖의 가장자리 띠)가 있다. 6마리를 문마다 3마리씩, 문 자리에서 z로 SALE_CROWD_SLOT_SPACING씩 벌려 세운다.
-// 세일 창(flashSale.windowMs) 동안 손님은 그 판매처를 향해 ×crowdSpeedMultiplier로 걷고(목표 = 노점 몸 중심 → 노점 뒤 보도 쪽 면에 붙어 민다,
+// 세일 창(flashSale.windowMs) 동안 손님은 그 판매처를 향해 ×crowdSpeedMultiplier로 걷고(목표 = 노점 몸 중심 → 노점 면(돈 노점은 돈 면)에 붙어 민다,
 // 건물 판매처는 매대 앞 = 막기만 함), 로사리가 crowdChasePlayerWithinUnits 안에 오면 그때부터 보통 좀비(추격)가 된다. 창이 끝나도 보통 좀비.
 // 205·235초 줄(saleTarget 'nearest' — 셔터 뒤, 세일 없음)은 가장 가까운 가게 문에 나와 처음부터 보통 좀비다.
 // 이동은 lib/enemySimulation.js(saleUntilSec 슬롯), 노점 피해·세일 일정·값은 다른 담당(bungeoppangStall·stageShops)이 아래 함수로 읽는다.
@@ -303,11 +303,14 @@ export function countSaleCrowdPushingShop(pool,stageId,shopId,nowSec,reach=SALE_
  const index=getSaleCrowdShopIndex(stageId,shopId)
  if(!pool?.saleShop || !goal?.pushes || index<0)return 0
  const o=EXPANSION_STAGES[stageId].layout.obstacles.find(ob=>ob.id===goal.obstacleId)
+ // 2026-12-09 스8 배치 A2: 돈 노점(yawDeg)은 노점 로컬 좌표로 잰다(회전 0이면 예전 식과 같다).
+ const rot=expansionObstacleRotationY(o),c=Math.cos(rot),sn=Math.sin(rot)
  let n=0
  for(let i=0;i<=pool.highestActive;i++){
   if(pool.active[i]!==1 || pool.saleShop[i]!==index || !(pool.saleUntilSec[i]>nowSec))continue
   const r=enemyBodyRadiusOfScale(pool.visualScale[i])
-  const gx=Math.max(0,Math.abs(pool.posX[i]-o.xUnits)-o.halfXUnits),gz=Math.max(0,Math.abs(pool.posZ[i]-o.zUnits)-o.halfZUnits)
+  const dx=pool.posX[i]-o.xUnits,dz=pool.posZ[i]-o.zUnits
+  const gx=Math.max(0,Math.abs(dx*c-dz*sn)-o.halfXUnits),gz=Math.max(0,Math.abs(dx*sn+dz*c)-o.halfZUnits)
   if(Math.hypot(gx,gz)<=r+reach)n++
  }
  return n
