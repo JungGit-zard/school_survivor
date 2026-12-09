@@ -818,7 +818,8 @@ const DATA = {
     // ── Stage 8 「JY상점가」(2026-12-05 Terry "스테이지 8 구현진행", 기획 정본 Planner/stage8_market_street_plan_20261205.md) ──
     // 옛 「월광 유리온실」 초안은 lib/expansionStage8GreenhouseArchive.js로 보관(E25~E27·B07 행은 typeCode 때문에 아래 DATA에 그대로 있다).
     // id·기록 키(stage8Clears·stage8BestSurvivalSec)·order 8·기존 종 HP 배율 3.5832(1.2^7)·마일스톤 8/10/14/26·점수 보너스 420은 초안 값 그대로.
-    // 개발용 초안: VISIBLE_STAGE_IDS에 없다(공개·해금은 Terry 결정, 기획 §16-2). 해금 키(unlockClearsKey stage7Clears)도 초안 그대로.
+    // 2026-12-09 Terry "스테이지 8 적용하고 배포해": 공개(VISIBLE_STAGE_IDS). 스5~스7처럼 잠긴 카드로 보이고 스7 보스 처치(stage7BossDefeats)로 열린다.
+    // unlockClearsKey(stage7Clears)는 데이터일 뿐 해금에 쓰지 않는다. 배치는 A2(Planner/stage8_market_layout_replan_20261206.md): 노점마다 yawDeg(180 = 카메라 정면).
     // 좌표: 맵 가운데 (0, 0), −Z = 화면 위(북문), 1블록 = 4u. 구역(위→아래): ① 북문 −18~−14(걷지 못함) · ② 먹자골목 −14~−4(시작점 (0, −11)) ·
     //   ③ 시계탑 광장 −4~+4(보스 앵커) · ④ 잡화골목 +4~+14 · ⑤ 남문 +14~+18(탈출구 (0, 14.5)).
     // 단계 A(데이터): 시장 신규 종 E113~E119는 lib/marketZombieContent.js에 행과 번호만 있고 런타임 배선 전이다(스폰되면 거둬진다).
