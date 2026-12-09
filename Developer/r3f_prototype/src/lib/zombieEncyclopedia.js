@@ -5,6 +5,7 @@ import { isFirebaseProgressHydrated, peekFirebaseProgress, readFirebasePlayerPro
 import { noteStageSlotEncounter } from './stageSlot.js'
 import { t } from './i18n.js'
 import { isQaSandboxRunActive } from './qaSandbox.js'
+import { noteTitleBossMet } from './titleBossLineup.js'
 import { VILLAGE_LABELS_KO } from './villageZombieContent.js'
 import { MARKET_LABELS_KO } from './marketZombieContent.js'
 
@@ -180,10 +181,14 @@ export function buildZombieEncyclopediaEntries() {
 
 // Called on every spawn: an already-seen type costs one property read. A first encounter is
 // kept in memory and in the device stage slot; it reaches the cloud with the stage-end save.
-export function recordZombieEncounter(type) {
+// matilda: 마틸다는 B01 몸으로 나오지만 타이틀 보스 "만남"에는 세지 않는다(도감 조우 기록은 지금까지처럼 남는다).
+export function recordZombieEncounter(type, matilda = false) {
   // QA 샌드박스 런(DEV 전용 Stage 7 등)은 조우 기록을 남기지 않는다(lib/qaSandbox.js).
   if (isQaSandboxRunActive()) return false
-  if (!isKnownZombieType(type) || !isFirebaseProgressHydrated()) return false
+  if (!isKnownZombieType(type)) return false
+  // 타이틀 배경 보스 최근 만남(lib/titleBossLineup.js) — 보스가 아니면 글자 비교 한 번으로 끝난다.
+  noteTitleBossMet(type, { matilda })
+  if (!isFirebaseProgressHydrated()) return false
   if (peekFirebaseProgress('encounteredZombieTypes', type) === 1) return false
   updateFirebasePlayerProgress((progress) => {
     progress.encounteredZombieTypes = { ...normalizeZombieEncounterMap(progress.encounteredZombieTypes), [type]: 1 }

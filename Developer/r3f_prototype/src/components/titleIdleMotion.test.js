@@ -125,6 +125,12 @@ describe('title idle motion', () => {
     const driver = source.slice(source.indexOf('function TitleIdleDriver'), source.indexOf('function TitleCameraRig'))
     expect(driver.match(/useFrame\(/g)).toHaveLength(1)
     expect(source).toContain("prefers-reduced-motion: reduce")
-    expect(source).toContain('<group ref={idleRef}>\n        <PlayerMesh groupRef={meshGroup} movingRef={movingRef} outfit={outfit} idleRig={idleRig} />')
+    // 2026-12-08: 타이틀 로자리는 표준(PlayerV9Model). 대기 래퍼 안에서 모델은 바깥 맞춤 그룹에만 싸이고, 머리 갸웃은
+    // 타이틀 쪽에서 grp_head에 idleRig 규칙(되돌리기 → 다시 얹기)으로만 덧얹는다. 모델 파일은 그대로다.
+    expect(source).toContain('<group ref={idleRef}>\n        <ErrorBoundary fallback={<TitlePlayerFallback')
+    expect(source).toContain('<PlayerV9Model groupRef={meshGroup} movingRef={movingRef} outfit={outfit} />')
+    expect(source).toContain("const TITLE_V9_HEAD_NODE = 'grp_head'")
+    expect(source).toContain('runWithTitleIdleRig(idleRig, parts, noTitleStep, state, delta)')
+    expect(source).toContain('<PlayerMesh groupRef={meshGroup} movingRef={movingRef} outfit={outfit} idleRig={idleRig} />')
   })
 })

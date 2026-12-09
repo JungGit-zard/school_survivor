@@ -156,6 +156,8 @@ let pendingStageRows = new Map()
 // closed tab left on this device). Saves wait for it; sign-in does not.
 let deviceRecovery = Promise.resolve()
 let lastTopLevelFingerprint = ''
+// Title bosses met in the stage now being played (noteFirebaseRunBossMet). Memory only.
+const runBossesMet = new Map()
 
 const SUM_RECORD_KEYS = RECORD_KEYS.filter(key => !/best/i.test(key))
 const SUM_RECORD_KEY_SET = new Set(SUM_RECORD_KEYS)
@@ -183,6 +185,10 @@ const MAX_SAVE_REPEATS = 3
 // given up: its device copy goes, the save warning stops and sign-out is no longer held. Only a server
 // refusal (PERMISSION_DENIED) counts; an offline write just waits in the SDK and never counts.
 const MAX_STAGE_ROW_REJECTS = 3
+// 타이틀 배경 보스 "최근에 만난 순서"(Terry 2026-12-07). progress.bossLastMetAt/{보스 id} = 그 보스를 만난 스테이지
+// 결과의 at(ms, runLedger 행의 at과 같은 값). 판 끝 결과 쓰기(다중 경로 update) 한 번에만 실리고, 진행도
+// 트랜잭션은 이 값을 바꾸지 않는다. 보스 id당 키 하나라 크기가 고정이다. database.rules.json progress.bossLastMetAt과 같이 바꾼다.
+const BOSS_MET_ID_PATTERN = /^B(0[1-9]|1[0-9])$/
 
 function createEmptyContribution() {
   return { gold: 0, buttons: 0, records: {}, missionCounters: {} }
@@ -265,6 +271,9 @@ export function commitFirebaseStageResult(result, user = cloudUser, { followSave
   const priorRejects = clampInt(result.rejects, MAX_STAGE_ROW_REJECTS)
   if (savePendingStageResult({ ...stage, uid, ...(priorRejects > 0 ? { rejects: priorRejects } : {}) })) clearStoredStageSlot(uid, stage.runKey)
   holdRunLock(stage.runKey)
+  // Title bosses met in this stage: memory only (never in the device slot or the pending copy), so it is
+  // attached after the device copy above was stored. A result recovered after a reload carries none.
+  stage.bossesMet = takeRunBossesMet(stage.runKey)
 
   // Totals close to a rule ceiling go through the clamping progress transaction instead, so the
   // atomic increment can never be rejected by a max-value rule.
@@ -294,8 +303,10 @@ export function commitFirebaseStageResult(result, user = cloudUser, { followSave
     }
     progress.missions = reconcileMissionProgress(progress.missions)
     progress.bossPassiveUnlocks = { ...progress.bossPassiveUnlocks, ...stage.bossPassiveUnlocks }
+    for (const id of Object.keys(stage.bossesMet)) progress.bossLastMetAt[id] = Math.max(progress.bossLastMetAt[id] ?? 0, stage.at)
     progress.encounteredZombieTypes = { ...progress.encounteredZombieTypes, ...stage.encounteredZombieTypes }
   })
+  notifyRuntimeListeners()
   // The stage's start is the account's latest play activity; it travels with the result (no write at
   // run start).
   const startedAt = new Date(stage.at).toISOString()
@@ -365,6 +376,11 @@ function writeStageRow(entry) {
     const counters = Object.entries(contribution.missionCounters)
     let missionsTouched = counters.length > 0
     for (const [key, value] of counters) values[`progress/missions/counters/${encodeCounterKey(key)}`] = client.increment(value)
+    // Title bosses met in this stage ride in this same write, on every attempt (no read). A result older
+    // than what this session already knows for a boss does not lower it.
+    for (const id of Object.keys(stage.bossesMet ?? {})) {
+      if (stage.at >= (runtime.progress?.bossLastMetAt?.[id] ?? 0)) values[`progress/bossLastMetAt/${id}`] = stage.at
+    }
     const full = entry.full
     entry.full = false
     let leaves = []
@@ -425,6 +441,7 @@ function writeStageRow(entry) {
     // What the server now holds, in this session's local terms.
     const nextBase = cloneProgress(persistenceBase.progress)
     addContribution(nextBase, contribution, 1)
+    mergeBossMetInto(nextBase, stage)
     for (const leaf of entry.writtenLeaves ?? []) leaf.apply?.(nextBase)
     persistenceBase = { ...persistenceBase, progress: nextBase }
     if (entry.writtenTopLevel) lastTopLevelFingerprint = entry.writtenTopLevel
@@ -453,6 +470,10 @@ function giveUpStageRow(entry) {
   addContribution(progress, contribution, -1)
   runtime = { ...runtime, progress }
   if (bossKey && ledgerBossCounts?.[bossKey] > 0) ledgerBossCounts[bossKey]--
+  // Its boss-met times stay on this session's title only; marking them as already held keeps a later
+  // progress transaction from sending them.
+  if (persistenceBase?.progress) mergeBossMetInto(persistenceBase.progress, stage)
+  notifyRuntimeListeners()
   clearStoredStageSlot(uid, stage.runKey)
   removePendingStageResult(uid, stage.runKey)
   releaseRunLock(stage.runKey)
@@ -483,6 +504,61 @@ function addContribution(target, contribution, sign) {
   target.buttons = (target.buttons ?? 0) + sign * (contribution.buttons ?? 0)
   for (const [key, value] of Object.entries(contribution.records)) target.records[key] = (target.records[key] ?? 0) + sign * value
   for (const [key, value] of Object.entries(contribution.missionCounters)) target.missionCounters[key] = (target.missionCounters[key] ?? 0) + sign * value
+}
+
+function mergeBossMetInto(progress, stage) {
+  const ids = Object.keys(stage.bossesMet ?? {})
+  if (ids.length === 0) return
+  progress.bossLastMetAt = { ...progress.bossLastMetAt }
+  for (const id of ids) progress.bossLastMetAt[id] = Math.max(progress.bossLastMetAt[id] ?? 0, stage.at)
+}
+
+// Title bosses met in the stage now being played (runKey -> Set). Memory only, this tab only.
+function takeRunBossesMet(runKey) {
+  const met = runBossesMet.get(runKey)
+  runBossesMet.delete(runKey)
+  return met ? Object.fromEntries([...met].map(id => [id, 1])) : {}
+}
+
+// Called by the title lineup when a title boss spawns while signed in (the same event that records an
+// encounter). Nothing is written: it rides in this stage's single result write.
+export function noteFirebaseRunBossMet(type) {
+  if (!isBossMetId(type) || !isRuntimeHydrated()) return false
+  const runKey = getLiveStageRunKey()
+  if (!runKey) return false
+  let met = runBossesMet.get(runKey)
+  if (!met) {
+    // Only the stage in play is kept; an earlier stage that never ended has nothing left to carry it.
+    runBossesMet.clear()
+    met = new Set()
+    runBossesMet.set(runKey, met)
+  }
+  if (met.has(type)) return false
+  met.add(type)
+  return true
+}
+
+export function isBossMetId(id) {
+  return typeof id === 'string' && BOSS_MET_ID_PATTERN.test(id) && ZOMBIE_ENCOUNTER_TYPES.has(id)
+}
+
+// Tells the title (titleBossLineup.js) that what it draws may have changed: account switch, hydration,
+// a stage result folded in, account deletion. Listeners only read; they never save.
+const runtimeListeners = new Set()
+export function subscribeFirebaseProgressRuntime(listener) {
+  if (typeof listener !== 'function') return () => {}
+  runtimeListeners.add(listener)
+  return () => runtimeListeners.delete(listener)
+}
+
+function notifyRuntimeListeners() {
+  for (const listener of [...runtimeListeners]) {
+    try {
+      listener()
+    } catch (error) {
+      console.warn('Progress runtime listener failed.', error?.message ?? error)
+    }
+  }
 }
 
 function hasInflightFold() {
@@ -713,8 +789,15 @@ export function setCloudProgressUser(user) {
   if (!nextUid || nextUid !== currentUid) {
     pendingProgressSaveWarning = null
     resetSessionState()
+    runBossesMet.clear()
     runtime = createEmptyRuntime(nextUid)
+    if (nextUid !== currentUid) notifyRuntimeListeners()
   }
+}
+
+// True while an account is signed in to the progress runtime (hydrated or not). Reads nothing.
+export function isFirebaseProgressSignedIn() {
+  return !!readUserId(cloudUser)
 }
 
 export function isFirebaseProgressHydrated(user = cloudUser) {
@@ -907,6 +990,7 @@ export function applyCloudProgressSnapshot(snapshot, user = cloudUser, { keepClo
     consent: normalized.consent,
   }
   lastTopLevelFingerprint = fingerprint(buildTopLevelFields())
+  notifyRuntimeListeners()
   return true
 }
 
@@ -1169,6 +1253,8 @@ export async function deleteFirebaseProgressDocument(user = cloudUser) {
   // 이미 실행 중인 저장은 큐를 흘려보낸 뒤 삭제한다.
   runtime = createEmptyRuntime()
   cloudUser = null
+  runBossesMet.clear()
+  notifyRuntimeListeners()
   removeAllStageData(readUserId(user))
   await writeQueue.catch(() => {})
   await client.remove(path)
@@ -1243,6 +1329,9 @@ async function performCloudProgressSave(user, repeat = 0) {
       const wireKey = encodeCounterKey(key)
       expected.missions.counters[wireKey] = (expected.missions.counters[wireKey] ?? 0) + value
     }
+    // Boss-met times of stage rows not yet on the server travel with those rows, never with this
+    // transaction: count them as expected so they are neither a change nor sent here.
+    for (const entry of pendingStageRows.values()) mergeBossMetInto(expected, entry.stage)
     const progressChanged = purchasesAtSave.length > 0 || fingerprint(expected) !== fingerprint(payload)
     const topLevelChanged = topLevelFingerprint !== lastTopLevelFingerprint
     if (!progressChanged && !topLevelChanged) return { saved: true, shouldWarn: false }
@@ -1456,6 +1545,7 @@ export function _resetFirebaseProgressForTests() {
   persistenceSession = ''
   persistenceBase = null
   resetSessionState()
+  runBossesMet.clear()
   _resetStageSlotForTests()
 }
 
@@ -1577,6 +1667,8 @@ function createEmptyProgress() {
     weaponPermanentUpgrades: {},
     passiveUpgrades: {},
     bossPassiveUnlocks: {},
+    // 타이틀 배경 보스 최근 만남(보스 id → ms). 판 끝 결과 쓰기에만 실린다.
+    bossLastMetAt: {},
     encounteredZombieTypes: {},
     storyFlags: {},
     missions: createEmptyMissionProgress(),
@@ -1600,6 +1692,7 @@ function normalizeProgress(progress) {
   out.weaponPermanentUpgrades = normalizeNumberMap(progress.weaponPermanentUpgrades)
   out.passiveUpgrades = normalizeNumberMap(progress.passiveUpgrades)
   out.bossPassiveUnlocks = normalizeBossPassiveUnlocks(progress.bossPassiveUnlocks)
+  out.bossLastMetAt = normalizeBossLastMetAt(progress.bossLastMetAt)
   out.encounteredZombieTypes = normalizeZombieEncounterMap(progress.encounteredZombieTypes)
   out.storyFlags = normalizeStoryFlagMap(progress.storyFlags)
   out.missions = normalizeMissionProgress(progress.missions)
@@ -1800,6 +1893,16 @@ function migrateLegacyWeaponUnlockEntitlements() {
   return true
 }
 
+// Only boss ids the rule accepts, with a positive whole-ms time (progress/bossLastMetAt/$bossId).
+function normalizeBossLastMetAt(value) {
+  const out = {}
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return out
+  for (const [key, raw] of Object.entries(value)) {
+    if (isBossMetId(key) && Number.isSafeInteger(raw) && raw > 0) out[key] = raw
+  }
+  return out
+}
+
 function normalizeZombieEncounterMap(value) {
   const out = {}
   if (!value || typeof value !== 'object' || Array.isArray(value)) return out
@@ -1891,6 +1994,7 @@ function cloneProgress(progress) {
     weaponPermanentUpgrades: { ...progress.weaponPermanentUpgrades },
     passiveUpgrades: { ...progress.passiveUpgrades },
     bossPassiveUnlocks: { ...progress.bossPassiveUnlocks },
+    bossLastMetAt: { ...progress.bossLastMetAt },
     encounteredZombieTypes: { ...progress.encounteredZombieTypes },
     storyFlags: { ...progress.storyFlags },
     missions: cloneMissionProgress(progress.missions),

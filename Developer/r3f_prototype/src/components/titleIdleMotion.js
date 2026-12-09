@@ -47,17 +47,17 @@ const TITLE_IDLE_ACTOR_DEFS = [
   { id: 'chibiko', kind: 'critter' },
 ]
 
-function buildActors() {
-  const rand = seededRandom(0x5c4001)
-  const count = TITLE_IDLE_ACTOR_DEFS.length
+function buildActors(defs = TITLE_IDLE_ACTOR_DEFS, seed = 0x5c4001) {
+  const rand = seededRandom(seed)
+  const count = defs.length
   // 주기는 범위를 고르게 나눈 칸에서 하나씩 뽑아 서로 겹치지 않게 하고, 순서는 섞는다.
-  const slots = TITLE_IDLE_ACTOR_DEFS.map((_, i) => i)
+  const slots = defs.map((_, i) => i)
   for (let i = slots.length - 1; i > 0; i -= 1) {
     const j = Math.floor(rand() * (i + 1))
     ;[slots[i], slots[j]] = [slots[j], slots[i]]
   }
   const span = (TITLE_IDLE_PERIOD_MAX - TITLE_IDLE_PERIOD_MIN) / count
-  return TITLE_IDLE_ACTOR_DEFS.map((def, i) => {
+  return defs.map((def, i) => {
     const period = TITLE_IDLE_PERIOD_MIN + span * (slots[i] + 0.15 + rand() * 0.7)
     return {
       ...def,
@@ -75,7 +75,14 @@ function buildActors() {
   })
 }
 
-export const TITLE_IDLE_ACTORS = buildActors()
+// 2026-12-07 Terry: 타이틀 보스 자리가 5개(만난 보스 최근 5마리)로 늘었다. 새 두 자리(bossSlot4·5)는 별도 시드로 만든다 —
+// 위 기존 출연진의 주기·위상은 한 비트도 바뀌지 않는다(기존 셔플을 건드리지 않음). 기존 세 보스 자리는 'bossB01'·'bossB03'·'bossB02'
+// 배우를 자리 기준으로 그대로 쓴다(TitleScene3D TITLE_BOSS_SLOTS).
+const TITLE_IDLE_EXTRA_ACTOR_DEFS = [
+  { id: 'bossSlot4', kind: 'boss' },
+  { id: 'bossSlot5', kind: 'boss' },
+]
+export const TITLE_IDLE_ACTORS = [...buildActors(), ...buildActors(TITLE_IDLE_EXTRA_ACTOR_DEFS, 0x7b05e5)]
 // critter 쪼기 포락선용 재사용 객체 — 프레임마다 객체를 만들지 않는다.
 const PECK_SCRATCH = { eventCycle: 1, eventOffset: 0, eventHold: 0.12 }
 export const TITLE_IDLE_ACTOR_BY_ID = Object.fromEntries(TITLE_IDLE_ACTORS.map((actor) => [actor.id, actor]))

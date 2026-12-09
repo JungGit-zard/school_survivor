@@ -29,11 +29,16 @@ describe('Player graphics rollback with comparison-only Image2 GLB', () => {
     expect(playerMesh).toContain('getCachedChamferedBoxGeo(...size, PLAYER_CHARACTER_CHAMFER_STEPS)')
   })
 
-  it('leaves the title player call site on the same default PlayerMesh path', () => {
+  // 2026-12-08 Terry "로자리는 표준으로 가고": the title draws the 표준 model (PlayerV9Model); the old PlayerMesh
+  // stays only as the GLB-failure fallback. The comparison-only Image2 GLB still never reaches the title.
+  it('keeps the comparison-only Image2 GLB off the title player call site', () => {
     const title = read('./TitleScene3D.jsx')
-    const titlePlayer = title.match(/function TitlePlayer[\s\S]*?<\/group>\s*\)/)?.[0] ?? ''
+    const titlePlayer = title.match(/function TitlePlayer\(\{[\s\S]*?<\/group>\s*\)/)?.[0] ?? ''
+    const fallback = title.match(/function TitlePlayerFallback[\s\S]*?\n\}/)?.[0] ?? ''
 
-    expect(titlePlayer).toContain('<PlayerMesh groupRef={meshGroup} movingRef={movingRef} outfit={outfit} idleRig={idleRig} />')
+    expect(titlePlayer).toContain('<PlayerV9Model groupRef={meshGroup} movingRef={movingRef} outfit={outfit} />')
+    expect(fallback).toContain('<PlayerMesh groupRef={meshGroup} movingRef={movingRef} outfit={outfit} idleRig={idleRig} />')
     expect(titlePlayer).not.toContain('modelVariant="image2"')
+    expect(fallback).not.toContain('modelVariant="image2"')
   })
 })

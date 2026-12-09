@@ -4,10 +4,11 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Rosari wardrobe outfit (titleSettings.playerOutfit) on the title-screen player.
-// The title must dress the same PlayerMesh the '단순' in-game player uses, recolored from the
-// shared wardrobe palette (rosariOutfits.js), and stay untouched for the default outfit.
+// Since 2026-12-08 the title draws the 표준 Rosari (PlayerV9Model, Terry "로자리는 표준으로 가고") in the
+// outfit the user last wore, and re-reads it when the account progress arrives or the account changes.
+// PlayerMesh is only the fallback when the GLB cannot load; its shared-palette tests stay below.
 
-const captured = vi.hoisted(() => ({ playerMeshProps: [] }))
+const captured = vi.hoisted(() => ({ playerMeshProps: [], v9Props: [] }))
 
 vi.mock('@react-three/fiber', () => ({ useFrame: () => {}, useThree: () => ({ camera: { position: { set() {} }, lookAt() {} } }) }))
 vi.mock('../lib/toon.js', async (importOriginal) => ({ ...(await importOriginal()), toonMat: () => ({ dispose() {} }) }))
@@ -32,6 +33,19 @@ vi.mock('./StudioTunedGroup.jsx', () => {
     StudioTuningSnapshotProvider: Pass,
   }
 })
+vi.mock('./PlayerV9Model.jsx', () => ({
+  default: (props) => {
+    captured.v9Props.push(props)
+    return <div data-testid="title-player-mesh" data-model="v9" data-outfit={props.outfit} />
+  },
+}))
+vi.mock('./NikuoBike.jsx', () => ({ default: () => null, nikuoBikeLean: () => 0, sampleNikuoBikeTailTrail: () => {} }))
+vi.mock('./SlteraTailTrail.jsx', () => ({ default: () => null }))
+vi.mock('../lib/titleBossLineup.js', () => ({
+  TITLE_BOSS_LINEUP_MAX: 5,
+  loadTitleBossLineup: () => ({ bosses: [], isDefault: true }),
+  subscribeTitleBossLineup: () => () => {},
+}))
 vi.mock('./PlayerMesh.jsx', () => ({
   default: (props) => {
     captured.playerMeshProps.push(props)
@@ -40,7 +54,8 @@ vi.mock('./PlayerMesh.jsx', () => ({
 }))
 
 import TitleScene3D from './TitleScene3D.jsx'
-import { _resetFirebaseProgressForTests, _seedHydratedFirebaseProgressForTests } from '../lib/firebaseProgress.js'
+import { _resetFirebaseProgressForTests, _seedHydratedFirebaseProgressForTests, setCloudProgressUser } from '../lib/firebaseProgress.js'
+import { useAuthStore } from '../store/useAuthStore.js'
 import { _resetGuestSessionSettingsForTests, saveGuestSessionSettings, saveTitleSettings } from '../lib/titleSettings.js'
 import { resolvePlayerMeshGarmentColor } from '../lib/playerMeshOutfits.js'
 import { resolveRosariOutfit } from '../lib/rosariOutfits.js'
@@ -52,6 +67,8 @@ beforeEach(() => {
   _resetFirebaseProgressForTests()
   _resetGuestSessionSettingsForTests()
   captured.playerMeshProps.length = 0
+  captured.v9Props.length = 0
+  useAuthStore.setState({ user: null, progressStatus: 'idle' })
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -91,6 +108,39 @@ describe('title player wears the Rosari wardrobe outfit', () => {
     saveGuestSessionSettings({ playerOutfit: 'winter' })
     act(() => root.render(<TitleScene3D studioTuning={{}} />))
     expect(titlePlayerOutfit()).toBe('default')
+  })
+})
+
+describe('title Rosari follows the account as it arrives (read only)', () => {
+  it('draws the 표준 model', () => {
+    act(() => root.render(<TitleScene3D />))
+    expect(container.querySelector('[data-testid="title-player-mesh"]')?.getAttribute('data-model')).toBe('v9')
+  })
+
+  it('re-reads the outfit when the signed-in account progress hydrates after the title is up, and again on sign-out', () => {
+    // Signed in, progress not here yet: loadPlayerOutfit's rule gives the default uniform.
+    setCloudProgressUser({ uid: 'u1' })
+    useAuthStore.setState({ user: { uid: 'u1' }, progressStatus: 'loading' })
+    act(() => root.render(<TitleScene3D />))
+    expect(titlePlayerOutfit()).toBe('default')
+
+    // The account progress arrives with 검도부 도복 as the last worn outfit.
+    _seedHydratedFirebaseProgressForTests({ uid: 'u1' })
+    saveTitleSettings({ playerOutfit: 'kendo' })
+    act(() => useAuthStore.setState({ progressStatus: 'ready' }))
+    expect(titlePlayerOutfit()).toBe('kendo')
+
+    // Sign out: back to this tab's guest choice.
+    saveGuestSessionSettings({ playerOutfit: 'library' })
+    setCloudProgressUser(null)
+    act(() => useAuthStore.setState({ user: null, progressStatus: 'idle' }))
+    expect(titlePlayerOutfit()).toBe('library')
+  })
+
+  it.each(['kendo', 'baseball', 'marchingBand', 'library', 'labcoat', 'pajama'])('passes the %s outfit to the 표준 model', (outfit) => {
+    saveGuestSessionSettings({ playerOutfit: outfit })
+    act(() => root.render(<TitleScene3D />))
+    expect(captured.v9Props.at(-1).outfit).toBe(outfit)
   })
 })
 

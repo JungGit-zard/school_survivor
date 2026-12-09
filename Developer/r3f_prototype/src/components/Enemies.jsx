@@ -2030,7 +2030,7 @@ export default function Enemies() {
         // pooled numeric generation-id와 legacy special body key가 충돌하지 않도록 namespace를 분리한다.
         if (enemiesRef.current.length < MAX_SPECIAL_ENEMIES) {
           enemiesRef.current.push({ ...entry, id: `special-${entry.id}` })
-          recordZombieEncounter(entry.type)
+          recordZombieEncounter(entry.type, entry.isMatilda === true)
           if (entry.waveRole) announceWaveSpecialSpawn(entry.type, entry.waveRole)
           specialAdded = true
         }

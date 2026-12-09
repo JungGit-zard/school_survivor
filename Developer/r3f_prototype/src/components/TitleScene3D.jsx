@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { GRAPHICS_STUDIO_TUNING_EVENT } from '../lib/graphicsStudioConfig.js'
@@ -20,9 +20,16 @@ import { CompassBladeModel } from './Weapons/CompassBlade.jsx'
 import { ChibikoModel } from './Weapons/Chibiko.jsx'
 import { StarlinkSatelliteModel, ZomlonbiskModel } from './Weapons/StarlinkSatellite.jsx'
 import PlayerMesh from './PlayerMesh.jsx'
+import PlayerV9Model from './PlayerV9Model.jsx'
+import NikuoBike, { nikuoBikeLean, sampleNikuoBikeTailTrail } from './NikuoBike.jsx'
+import SlteraTailTrail from './SlteraTailTrail.jsx'
+import { loadTitleBossLineup, subscribeTitleBossLineup, TITLE_BOSS_LINEUP_MAX } from '../lib/titleBossLineup.js'
+import { readTitleQaOverrides } from '../lib/titleQaOverrides.js'
+import { useAuthStore } from '../store/useAuthStore.js'
 import MiniHumanLayer from './MiniHumanLayer.jsx'
 import { getMiniHumanPlacements } from '../lib/miniHumanRoster.js'
 import { FROZEN_STUDIO_SNAPSHOT } from '../title/frozenStudio.js'
+import { runWithTitleIdleRig } from '../lib/titleIdleRig.js'
 import { loadPlayerOutfit } from '../lib/titleSettings.js'
 import { sunnyPalette } from '../lib/uiStyle.js'
 import { isChristmasNightTitle } from '../lib/christmasSeason.js'
@@ -42,9 +49,13 @@ import {
 const TITLE_CHASE_TARGET = [0.48, 0.08]
 export const TITLE_PLAYER_RUN_BASE_POSITION = [0.48, 0.88, 0.38]
 export const TITLE_PLAYER_RUN_BASE_ROTATION = [-0.08, 0.48, 0.05]
-export const TITLE_PLAYER_RUN_BOUNCE_Y = 0.13
+// 2026-12-07 Terry: 정밀 로자리의 가장 좋은 점은 걸음마다 몸이 오르내리는 것 — 타이틀 깡충이 그것을 덮거나 엇박으로 싸우면 안 된다.
+// 예전 깡충은 8.4 rad/s(모델 걸음은 8.0)라 약 7.9초마다 같은 박자(두 배로 겹침)와 엇박(모델이 내려갈 때 깡충은 올라감)을
+// 오갔다. 이제 깡충을 모델 걸음과 같은 시계(performance.now)·같은 박자(8.0)로 묶어 늘 걸음과 함께 오르내리게 하고,
+// 높이는 0.13 → 0.07로 줄여 모델 자체 걸음(다리 흔들기·머리 오르내림)이 묻히지 않게 한다.
+export const TITLE_PLAYER_RUN_BOUNCE_Y = 0.07
 export const TITLE_PLAYER_RUN_SWAY_X = 0.035
-export const TITLE_PLAYER_RUN_SPEED = 8.4
+export const TITLE_PLAYER_RUN_SPEED = 8.0
 export const TITLE_BOARD_BACK_LIMIT_Z = -4.62
 export const TITLE_ZOMBIE_GROUND_LIFT_Y = 0.16
 export const TITLE_SCENE_BASE_POSITION = [0, -1.15, 0]
@@ -301,9 +312,13 @@ export const TITLE_SCENE_DIRECTION = {
     exitGlow: true,
     infectionStreaks: 2,
     zombieStudents: 5,
+    // 2026-12-07 Terry: 배경 보스 = 이 플레이어가 만난 보스(최근 순, 최대 5). 기록이 없으면 오늘의 세 보스 그대로.
     bossZombies: 3,
+    bossZombiesMax: 5,
     matildaPursuers: 1,
     dancingDoges: 2,
+    // 2026-12-07 Terry: "뒤에서 니쿠오가 오토바이를 타고 휙휙 지나가게"
+    nikuoPassBy: 1,
     realForegroundResources: [
       'ZombieMesh',
       'MatildaMesh',
@@ -416,26 +431,69 @@ export function applyTitlePlayerRunFrame(node, elapsedTime, reducedEffects = fal
   node.rotation.z = TITLE_PLAYER_RUN_BASE_ROTATION[2] + lean * 0.07
 }
 
+// 2026-12-08 Terry: "로자리는 표준으로 가고" — 타이틀 로자리는 게임의 표준 외형과 같은 PlayerV9Model이다.
+// 단순 모델(PlayerMesh)은 GLB를 못 읽었을 때만 그린다(숨기지 않는다).
+// 예전 타이틀 로자리(PlayerMesh)와 화면 키·발 위치를 같게 맞추는 모델 바깥 맞춤(정지 자세, 외곽선 헐 제외 측정):
+// PlayerMesh y −0.3237..0.4945(키 0.8182). 표준 v9는 게임 크기(×0.9)에서 −0.3262..0.4836으로 쟀고, 타이틀은 비게임 크기(×1)라
+// 바닥 −0.32 기준으로 ÷0.9 한 −0.3269..0.5729(키 0.8998)이다. scale = 0.8182 / 0.8998, lift = −0.3237 − scale × (−0.3269).
+// 바깥 연출 계층이라 Studio 값은 그대로 곱해질 뿐이다.
+export const TITLE_PLAYER_FIT = Object.freeze({ scale: 0.9093, lift: -0.0264 })
+const TITLE_V9_HEAD_NODE = 'grp_head'
+
+// 타이틀 대기 동작의 머리 갸웃을 표준 모델 머리(grp_head)에 덧얹는다 — 모델 파일은 건드리지 않고 타이틀 쪽에서만.
+// lib/titleIdleRig.js의 되돌리기 → 다시 얹기 규칙을 그대로 쓴다(그 사이 모델·Studio가 값을 새로 썼으면 되돌리지 않는다).
+// 표준 모델의 걷기 프레임은 grp_head의 position.y(걸음 오르내림)만 쓰고 rotation.z는 쓰지 않으므로 서로 겹치지 않는다.
+// 눈 깜빡임 채널은 표준 모델에 눈 파츠가 없어(얼굴 텍스처) 건너뛴다. 프레임당 할당 없음.
+const noTitleStep = () => {}
+function useTitleV9HeadTilt(idleRig, meshGroup, outfit) {
+  const parts = useMemo(() => ({ head: null }), [])
+  useEffect(() => {
+    parts.head = null // 옷이 바뀌면 모델이 새로 복제된다 — 머리를 다시 찾는다.
+  }, [parts, outfit])
+  useFrame((state, delta) => {
+    if (!idleRig) return
+    if (!parts.head) parts.head = meshGroup.current?.getObjectByName?.(TITLE_V9_HEAD_NODE) ?? null
+    if (!parts.head) return
+    runWithTitleIdleRig(idleRig, parts, noTitleStep, state, delta)
+  })
+}
+
 function TitlePlayer({ reducedEffects, outfit = 'default' }) {
   const runnerRef = useRef(null)
   const meshGroup = useRef(null)
   const movingRef = useRef(!reducedEffects)
   const { ref: idleRef, rig: idleRig } = useTitleIdle('player')
+  const [modelFailed, setModelFailed] = useState(false)
+  useTitleV9HeadTilt(modelFailed ? null : idleRig, meshGroup, outfit)
 
   // STUDIO_OUTER_MOTION_ONLY — 이 useFrame은 StudioTunedGroup의 바깥 그룹만 움직인다.
   // 스튜디오 파츠는 건드리지 않으므로 튜닝을 덮어쓰지 않고 부모 변형으로 곱해질 뿐이다.
-  useFrame((state) => {
+  // 깡충 시계는 모델 걸음과 같은 performance.now()라 걸음과 박자가 어긋나지 않는다.
+  useFrame(() => {
     movingRef.current = !reducedEffects
-    applyTitlePlayerRunFrame(runnerRef.current, state.clock.elapsedTime, reducedEffects)
+    applyTitlePlayerRunFrame(runnerRef.current, performance.now() * 0.001, reducedEffects)
   })
 
+  // GLB를 읽는 동안 이 로자리 자리만 비고(타이틀 나머지는 그대로), 읽기에 실패하면 단순 모델로 그린다(숨기지 않는다).
   return (
     <group ref={runnerRef} position={TITLE_PLAYER_RUN_BASE_POSITION} rotation={TITLE_PLAYER_RUN_BASE_ROTATION} scale={2}>
       <group ref={idleRef}>
-        <PlayerMesh groupRef={meshGroup} movingRef={movingRef} outfit={outfit} idleRig={idleRig} />
+        <ErrorBoundary fallback={<TitlePlayerFallback onShow={setModelFailed} movingRef={movingRef} outfit={outfit} idleRig={idleRig} meshGroup={meshGroup} />}>
+          <Suspense fallback={null}>
+            <group position={[0, TITLE_PLAYER_FIT.lift, 0]} scale={TITLE_PLAYER_FIT.scale}>
+              <PlayerV9Model groupRef={meshGroup} movingRef={movingRef} outfit={outfit} />
+            </group>
+          </Suspense>
+        </ErrorBoundary>
       </group>
     </group>
   )
+}
+
+// GLB 실패 때의 단순 모델. 머리 갸웃은 PlayerMesh 자신의 idleRig 경로로 받는다(표준용 덧얹기는 끈다).
+function TitlePlayerFallback({ onShow, movingRef, outfit, idleRig, meshGroup }) {
+  useEffect(() => { onShow(true) }, [onShow])
+  return <PlayerMesh groupRef={meshGroup} movingRef={movingRef} outfit={outfit} idleRig={idleRig} />
 }
 
 function TitleCompanions() {
@@ -551,9 +609,9 @@ function TitleMatildaPursuer({ position, delay = 0, scale = 1 }) {
   )
 }
 
-function TitleBossZombie({ type = 'B01', position, scale = 1.25, delay = 0 }) {
+function TitleBossZombie({ type = 'B01', position, scale = 1.25, delay = 0, idleId = 'boss' + type }) {
   const ref = useRef()
-  const { ref: idleRef, rig: idleRig } = useTitleIdle('boss' + type)
+  const { ref: idleRef, rig: idleRig } = useTitleIdle(idleId)
   const yaw = faceTitleTargetYaw(position)
   const liftedPosition = [position[0], position[1] + TITLE_ZOMBIE_GROUND_LIFT_Y, position[2]]
   // STUDIO_OUTER_MOTION_ONLY — 이 useFrame은 StudioTunedGroup의 바깥 그룹만 움직인다.
@@ -573,6 +631,162 @@ function TitleBossZombie({ type = 'B01', position, scale = 1.25, delay = 0 }) {
           ? <ZombieMesh type={type} animPhase="charge" titleRunPose idleRig={idleRig} />
           : <ZombieMesh type={type} animPhase="charge" idleRig={idleRig} />}
       </group>
+    </group>
+  )
+}
+
+// ── 배경 보스 진열(2026-12-07 Terry: "배경의 보스들도 유저가 마주친 보스가 진열되도록", "5마리를 넘어가면 가장 최근 만난 보스 5마리") ──
+// 자리 5개. 앞의 셋은 오늘의 B01·B03·B02 자리 그대로(대기 동작 배우도 자리에 붙어 있다), 뒤의 둘은 출연진 사이 빈 바닥.
+// 가장 최근에 만난 보스가 1번(가장 잘 보이는 앞 가운데) 자리에 선다.
+export const TITLE_BOSS_SLOTS = Object.freeze([
+  Object.freeze({ x: -0.35, z: -1.01, delay: 0, idleId: 'bossB01' }), // 1: 앞 가운데(오늘 B01)
+  Object.freeze({ x: 0.3, z: -3.3, delay: 1.35, idleId: 'bossB03' }), // 2: 출구 앞 가운데(오늘 B03)
+  Object.freeze({ x: -1.56, z: -2.23, delay: 0.9, idleId: 'bossB02' }), // 3: 왼쪽(오늘 B02)
+  Object.freeze({ x: 1.35, z: -4.2, delay: 0.55, idleId: 'bossSlot4' }), // 4: 오른쪽 뒤 — 마틸다 머리 위로 보이는 자리, 출구 문 오른쪽·눈사람 왼쪽
+  Object.freeze({ x: -1.05, z: -3.65, delay: 1.75, idleId: 'bossSlot5' }), // 5: 왼쪽 뒤 — B02 자리와 트리 사이
+])
+// 그리는 순서: 오늘 JSX 순서(B02 → B03 → B01)를 지켜 기본 세 보스가 지금과 똑같이 그려지게 한다.
+const TITLE_BOSS_RENDER_ORDER = Object.freeze([2, 1, 0, 3, 4])
+
+// 타이틀이 그릴 수 있는 보스(각자 ZombieMesh 보스 분기·절차 얼굴·charge 자세 확인)와 타이틀 크기·바닥 높이.
+// B01·B02·B03은 오늘 값 그대로다. 나머지는 실측 높이(scale 1: B04 2.62 모자 포함, B10 2.04, B05 1.85, B11 1.83, B01 1.93)로
+// 서로 어울리게 맞추고, 발이 오늘 보스들과 같은 바닥선에 오도록 y를 정했다. B12(Stage 8)는 아직 초안 스테이지라 뺀다.
+export const TITLE_BOSS_LOOKS = Object.freeze({
+  B01: Object.freeze({ scale: 1.02, y: 0.34 }),
+  B02: Object.freeze({ scale: 0.93, y: 0.18 }),
+  B03: Object.freeze({ scale: 1.344, y: 0.4 }),
+  B04: Object.freeze({ scale: 0.86, y: 0.435 }),
+  B10: Object.freeze({ scale: 1.0, y: 0.475 }),
+  B05: Object.freeze({ scale: 1.05, y: 0.338 }),
+  B11: Object.freeze({ scale: 1.05, y: 0.41 }),
+})
+export const TITLE_DISPLAYABLE_BOSSES = Object.freeze(Object.keys(TITLE_BOSS_LOOKS))
+// 기록이 없는 플레이어: 오늘의 세 보스(최근 순서로 읽으면 B01 → B03 → B02)가 오늘 자리 그대로.
+export const TITLE_DEFAULT_BOSS_LINEUP = Object.freeze(['B01', 'B03', 'B02'])
+
+// 순수 함수: 보스 id 목록(최근 순) → 그릴 보스들(그리기 순서). 빈 목록이면 오늘의 세 보스.
+export function resolveTitleBossCast(lineup) {
+  const ids = (Array.isArray(lineup) ? lineup : [])
+    .filter((id, i, all) => TITLE_BOSS_LOOKS[id] && all.indexOf(id) === i)
+    .slice(0, TITLE_BOSS_SLOTS.length)
+  const bosses = ids.length > 0 ? ids : TITLE_DEFAULT_BOSS_LINEUP
+  const cast = []
+  for (const slotIndex of TITLE_BOSS_RENDER_ORDER) {
+    const type = bosses[slotIndex]
+    if (!type) continue
+    const slot = TITLE_BOSS_SLOTS[slotIndex]
+    const look = TITLE_BOSS_LOOKS[type]
+    cast.push({ key: `title-boss-${slotIndex}-${type}`, type, position: [slot.x, look.y, slot.z], scale: look.scale, delay: slot.delay, idleId: slot.idleId })
+  }
+  return cast
+}
+
+function sameBossLineup(a, b) {
+  return a.length === b.length && a.every((id, i) => id === b[i])
+}
+
+// 계정 기록에서 보스 진열을 읽는다(읽기 전용). 어떤 이유로든 읽기가 실패하면 오늘의 세 보스를 그린다 — 숨기지 않는다.
+function readTitleBossLineup() {
+  try {
+    const result = loadTitleBossLineup({ displayable: TITLE_DISPLAYABLE_BOSSES })
+    return !result || result.isDefault ? [] : (result.bosses ?? []).slice(0, TITLE_BOSS_LINEUP_MAX)
+  } catch {
+    return []
+  }
+}
+
+// enabled=false(Studio 미리보기) → 늘 오늘의 세 보스. qaBosses(DEV) → 그 목록 고정.
+function useTitleBossLineup(enabled, qaBosses) {
+  const [lineup, setLineup] = useState(() => (qaBosses ?? (enabled ? readTitleBossLineup() : [])))
+  useEffect(() => {
+    if (!enabled || qaBosses) return undefined
+    const refresh = () => setLineup((prev) => {
+      const next = readTitleBossLineup()
+      return sameBossLineup(prev, next) ? prev : next
+    })
+    refresh()
+    let unsubscribe = null
+    try { unsubscribe = subscribeTitleBossLineup(refresh) } catch { unsubscribe = null }
+    return () => { if (typeof unsubscribe === 'function') unsubscribe() }
+  }, [enabled, qaBosses])
+  return lineup
+}
+
+// ── 니쿠오 바이크 통과(2026-12-07 Terry: "뒤에서 니쿠오가 오토바이를 타고 휙휙 지나가게") ───────────────────────
+// 11-28의 니쿠오+CBR 바이크(NikuoBike — 바이크·니쿠오 외곽선 그대로)를 그대로 쓴다. 뒷자리 로자리 없음, 말풍선·글자·소리 없음.
+// 출연진 뒤(출구 문 z −4.62보다 뒤, 서 있는 학생·위성·좀론비스크보다 앞) 한 줄을 빠르게 가로지르고, 쉬었다가 반대 방향으로 다시 온다.
+// 살짝 S자로 흔들며 달려 그때마다 코너 기울기(nikuoBikeLean)가 생긴다. 꼬리등 잔상(SlteraTailTrail)은 외곽선이 없는 효과다.
+export const TITLE_NIKUO_PASS = Object.freeze({
+  firstDelay: 1.2, // 타이틀이 뜨고 첫 통과까지(초)
+  period: 4.4, // 한 번 지나가고 다시 올 때까지(초)
+  duration: 2.0, // 화면 밖에서 화면 밖까지 한 번 지나가는 시간(초)
+  halfSpan: 12, // x −12 → +12(타이틀 장면 단위). 가로 화면에서도 화면 밖에서 시작해 화면 밖으로 나간다
+  laneZ: -5.7,
+  weaveAmp: 0.12,
+  weaveWave: 12,
+  scale: 1.3,
+})
+
+// 순수 함수: 시각 t(초)의 니쿠오 위치·방향·기울기·속도를 out에 쓴다(할당 없음). 쉬는 동안 visible=false.
+export function getTitleNikuoPass(t, out) {
+  const P = TITLE_NIKUO_PASS
+  const local = t - P.firstDelay
+  out.visible = false
+  out.speed = 0
+  if (!(local >= 0)) return out
+  const cycle = Math.floor(local / P.period)
+  const u = (local - cycle * P.period) / P.duration
+  out.cycle = cycle
+  if (u >= 1) return out
+  const dir = cycle % 2 === 0 ? 1 : -1
+  const speed = (2 * P.halfSpan) / P.duration
+  const k = (Math.PI * 2) / P.weaveWave
+  const x = dir * (-P.halfSpan + 2 * P.halfSpan * u)
+  const vx = dir * speed
+  const vz = P.weaveAmp * k * Math.cos(k * x) * vx
+  const az = -P.weaveAmp * k * k * Math.sin(k * x) * vx * vx
+  out.visible = true
+  out.x = x
+  out.z = P.laneZ + P.weaveAmp * Math.sin(k * x)
+  out.heading = Math.atan2(vx, vz) // 바이크 로컬 +Z(앞)가 진행 방향
+  out.speed = Math.hypot(vx, vz)
+  out.lean = nikuoBikeLean(out.speed, (-vx * az) / (vx * vx + vz * vz))
+  out.u = u
+  return out
+}
+
+// qaTitleNikuoAt(DEV): "몇 번째 통과 + 진행 비율" → 그 순간의 시각.
+function titleNikuoTimeAt(at) {
+  const cycle = Math.floor(at)
+  return TITLE_NIKUO_PASS.firstDelay + cycle * TITLE_NIKUO_PASS.period + (at - cycle) * TITLE_NIKUO_PASS.duration
+}
+
+function TitleNikuoPassBy({ frozenAt = null }) {
+  const bikeRef = useRef(null)
+  const trailRef = useRef(null)
+  const speedRef = useRef(0)
+  const leanRef = useRef(0)
+  const pass = useMemo(() => ({ visible: false, x: 0, z: 0, heading: 0, lean: 0, speed: 0, cycle: 0, u: 0 }), [])
+  useFrame((state) => {
+    const bike = bikeRef.current
+    if (!bike) return
+    const t = frozenAt == null ? state.clock.elapsedTime : titleNikuoTimeAt(frozenAt)
+    getTitleNikuoPass(t, pass)
+    bike.visible = pass.visible
+    if (pass.visible) {
+      bike.position.set(pass.x, 0, pass.z)
+      bike.rotation.y = pass.heading
+      leanRef.current = pass.lean
+      speedRef.current = frozenAt == null ? pass.speed / TITLE_NIKUO_PASS.scale : 0
+    }
+    sampleNikuoBikeTailTrail(trailRef.current, pass.x, 0, pass.z, pass.heading, leanRef.current, TITLE_NIKUO_PASS.scale, pass.visible && frozenAt == null, state.clock.elapsedTime)
+  })
+  return (
+    <group name="title-nikuo-pass">
+      <group ref={bikeRef} visible={false} scale={TITLE_NIKUO_PASS.scale}>
+        <NikuoBike speedRef={speedRef} leanRef={leanRef} />
+      </group>
+      <SlteraTailTrail ref={trailRef} />
     </group>
   )
 }
@@ -744,9 +958,18 @@ export default function TitleScene3D({
   const doorMat = useMemo(() => toonMat(0x805947, 0.05), [])
   const studioMode = studioTuning != null
   const idleRegistry = useMemo(() => [], [])
-  // 로자리 옷장에서 고른 의상(동복 등)을 게임과 같은 플레이어 모델에 입힌다. 표시 조건이 아니라 색만 고른다.
-  // 타이틀은 로자리의 방에서 돌아올 때 다시 마운트되므로 마운트 시점 값이면 충분하다.
-  const [playerOutfit] = useState(loadPlayerOutfit)
+  // DEV 전용 미리보기 덮어쓰기(?qaTitleBosses·?qaTitleOutfit·?qaTitleNikuoAt). 프로덕션에서는 null.
+  const [qa] = useState(() => readTitleQaOverrides({ displayableBosses: TITLE_DISPLAYABLE_BOSSES, maxBosses: TITLE_BOSS_LINEUP_MAX }))
+  // 로자리 옷장에서 마지막으로 입은 옷(Terry 12-07 "유저가 마지막으로 착용한 옷이 적용되도록"). 표시 조건이 아니라 옷만 고른다.
+  // loadPlayerOutfit은 로그인 직후 계정 진행도가 오기 전에는 기본 교복을 돌려주므로, 계정 진행도가 도착하거나(progressStatus)
+  // 로그인·로그아웃(uid)할 때 다시 읽는다. 로자리의 방에서 돌아오면 타이틀이 다시 마운트되어 새로 읽는다. 읽기만 한다.
+  const authUid = useAuthStore((state) => state.user?.uid ?? null)
+  const progressStatus = useAuthStore((state) => state.progressStatus)
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- authUid·progressStatus는 다시 읽을 시점 신호다.
+  const playerOutfit = useMemo(() => qa?.outfit ?? loadPlayerOutfit(), [qa, authUid, progressStatus])
+  // Studio 미리보기는 계정과 무관하게 오늘의 세 보스로 고정한다.
+  const bossLineup = useTitleBossLineup(!studioMode, studioMode ? null : (qa?.bosses ?? null))
+  const bossCast = useMemo(() => resolveTitleBossCast(bossLineup), [bossLineup])
   const studioTransform = studioMode ? getStudioTransformProps(studioTuning) : getStudioTransformProps()
   const titleSceneRootPosition = getTitleSceneRootPosition(studioTransform)
 
@@ -777,9 +1000,9 @@ export default function TitleScene3D({
 
       <TitleCharacterOutlineGroup>
         <TitleFarBackgroundStory reducedEffects={reducedEffects} />
-        <TitleBossZombie type="B02" position={[-1.56, 0.18, -2.23]} scale={0.93} delay={0.9} />
-        <TitleBossZombie type="B03" position={[0.3, 0.4, -3.3]} scale={1.344} delay={1.35} />
-        <TitleBossZombie type="B01" position={[-0.35, 0.34, -1.01]} scale={1.02} />
+        {bossCast.map(({ key, type, position, scale, delay, idleId }) => (
+          <TitleBossZombie key={key} type={type} position={position} scale={scale} delay={delay} idleId={idleId} />
+        ))}
         <TitleZombie idleId="zombieE03Far" position={[-2.45, 0.22, -1.38]} delay={0.4} scale={0.58} type="E03" />
         <TitleZombie idleId="zombieE02Far" position={[1.52, 0.2, -1.9]} delay={1.6} scale={0.52} type="E02" />
         <TitleZombie idleId="zombieE01" position={[-1.5, 0.22, -0.83]} delay={0.2} scale={0.7} type="E01" />
@@ -790,6 +1013,8 @@ export default function TitleScene3D({
         <TitleIdleDoge idleId="dogeDisco" position={[1.74, 0.0, 1.18]} dance="disco" delay={1.15} scale={0.92} yaw={-0.5} paused={reducedEffects} />
         <TitleCompanions />
       </TitleCharacterOutlineGroup>
+      {/* 니쿠오는 캐릭터 외곽선 그룹 밖: 바이크·니쿠오는 자기 외곽선 헐을 쓰고, 잔상 효과에는 외곽선이 없다. 움직임 줄이기에서는 없다. */}
+      {!reducedEffects && <TitleNikuoPassBy frozenAt={qa?.nikuoAt ?? null} />}
       {/* 감염 안 된 사람 구경꾼(Kenney Mini 원래 색). 목록이 비어 있으면 null — 지금은 구조만 있다(lib/miniHumanRoster.js). */}
       <MiniHumanLayer placements={getMiniHumanPlacements('title')} stencilRef={TITLE_CHARACTER_STENCIL_REF} />
     </group>

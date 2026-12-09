@@ -72,3 +72,34 @@ describe('Firebase encounter save contract', () => {
     }
   })
 })
+
+// 타이틀 배경 보스 최근 만남(Terry 2026-12-07): progress.bossLastMetAt/{보스 id} = 판 끝 결과의 at(ms).
+describe('Firebase title boss last-met save contract', () => {
+  const rule = rules.rules.users.$uid.progress.bossLastMetAt?.$bossId?.['.validate']
+  const NOW = 1_765_000_000_000
+  const validate = (bossId, value) => {
+    if (!String.prototype.matches) {
+      // RTDB string.matches(regex) — same meaning as RegExp.test for these anchored patterns.
+      Object.defineProperty(String.prototype, 'matches', { value(regex) { return regex.test(this) }, configurable: true })
+    }
+    return new Function('$bossId', 'newData', 'now', `return (${rule})`)(bossId, { val: () => value, isNumber: () => typeof value === 'number' }, NOW)
+  }
+
+  it('exists as a progress child (progress $other would otherwise reject the whole result write)', () => {
+    expect(rule).toBeTruthy()
+    expect(rules.rules.users.$uid.progress.$other['.validate']).toBe(false)
+  })
+
+  it('accepts every title stage boss with a whole positive ms time up to a year ahead', () => {
+    for (const id of ['B01', 'B02', 'B03', 'B04', 'B05', 'B10', 'B11', 'B12', 'B19']) {
+      expect(validate(id, NOW - 1000), id).toBe(true)
+    }
+    expect(validate('B05', 1)).toBe(true)
+    expect(validate('B05', NOW + 31536000000)).toBe(true)
+  })
+
+  it('rejects other keys and invalid values', () => {
+    for (const id of ['B00', 'B20', 'B1', 'E01', 'b05', 'B05x', '']) expect(validate(id, NOW), id).toBe(false)
+    for (const value of [0, -1, 1.5, '1765000000000', true, null, NOW + 31536000001]) expect(validate('B05', value), String(value)).toBe(false)
+  })
+})

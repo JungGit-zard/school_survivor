@@ -23,6 +23,7 @@ import {
   disposeTitleCharacterOutlines,
   getTitleSceneRootPosition,
   prepareTitleCharactersForStudioUpdate,
+  resolveTitleBossCast,
   TITLE_KAYKIT_EXTRA_PROPS,
 } from './TitleScene3D.jsx'
 import { applyStudioTuning } from './StudioTunedGroup.jsx'
@@ -62,7 +63,10 @@ describe('TitleScene3D direction', () => {
       infectionStreaks: 2,
       zombieStudents: 5,
       bossZombies: 3,
+      bossZombiesMax: 5,
       matildaPursuers: 1,
+      dancingDoges: 2,
+      nikuoPassBy: 1,
       realForegroundResources: [
         'ZombieMesh',
         'MatildaMesh',
@@ -172,9 +176,13 @@ describe('TitleScene3D direction', () => {
     expect(source).toContain("import UnconsciousStudent from './StageObjects/UnconsciousStudent.jsx'")
     expect(source).not.toContain("from './StageObjects/index.js'")
     expect(source).toContain('<ZombieMesh type={type} animPhase="charge" idleRig={idleRig} />')
-    expect(source).toContain('<TitleBossZombie type="B02" position={[-1.56, 0.18, -2.23]} scale={0.93} delay={0.9} />')
-    expect(source).toContain('<TitleBossZombie type="B03" position={[0.3, 0.4, -3.3]} scale={1.344} delay={1.35} />')
-    expect(source).toContain('<TitleBossZombie type="B01" position={[-0.35, 0.34, -1.01]} scale={1.02} />')
+    // 2026-12-07: 배경 보스는 만난 보스 진열(resolveTitleBossCast). 기록이 없으면 오늘의 세 보스가 오늘 값 그대로다.
+    expect(resolveTitleBossCast([]).map(({ type, position, scale, delay }) => ({ type, position, scale, delay }))).toEqual([
+      { type: 'B02', position: [-1.56, 0.18, -2.23], scale: 0.93, delay: 0.9 },
+      { type: 'B03', position: [0.3, 0.4, -3.3], scale: 1.344, delay: 1.35 },
+      { type: 'B01', position: [-0.35, 0.34, -1.01], scale: 1.02, delay: 0 },
+    ])
+    expect(source).toContain('<TitleBossZombie key={key} type={type} position={position} scale={scale} delay={delay} idleId={idleId} />')
     expect(source).toContain('<TitleZombie idleId="zombieE03" position={[-0.5, 0.18, -1.9]} delay={2.1} scale={0.52} type="E03" />')
     expect(source).toContain('<ClassroomDesk variant="overturned" />')
     expect(source).toContain('<ClassroomDesk variant="abandoned" />')
@@ -323,12 +331,22 @@ describe('TitleScene3D direction', () => {
     const titlePlayerIndex = source.indexOf('<TitlePlayer reducedEffects={reducedEffects} />')
 
     expect(source).toContain("import PlayerMesh from './PlayerMesh.jsx'")
+    // 2026-12-08 Terry "로자리는 표준으로 가고": 타이틀 로자리 = 표준(PlayerV9Model, 게임 표준 외형과 같은 모델) 하나뿐.
+    // 단순 모델(PlayerMesh)은 GLB 실패 때만. 정밀 모델 분기·모델 전환 스위치는 없다.
+    expect(source).toContain("import PlayerV9Model from './PlayerV9Model.jsx'")
+    expect(source).toContain('<PlayerV9Model groupRef={meshGroup} movingRef={movingRef} outfit={outfit} />')
+    expect(source).not.toContain('PlayerRosariModel')
+    expect(source).not.toContain('TITLE_PLAYER_MODEL')
+    expect(source).not.toContain('qaTitlePlayerModel')
+    expect(source).toContain('<ErrorBoundary fallback={<TitlePlayerFallback')
+    expect(source).toContain('<Suspense fallback={null}>')
     expect(source).toContain('StudioTuningSnapshotProvider')
     expect(source).toContain('StudioTuningPreviewProvider')
     expect(source).not.toContain("from './Player.jsx'")
     expect(source).toContain("function TitlePlayer({ reducedEffects, outfit = 'default' })")
     expect(source).toContain('useFrame((state) => {')
-    expect(source).toContain('applyTitlePlayerRunFrame(runnerRef.current, state.clock.elapsedTime, reducedEffects)')
+    // 깡충은 모델 걸음과 같은 시계(performance.now)로 돈다.
+    expect(source).toContain('applyTitlePlayerRunFrame(runnerRef.current, performance.now() * 0.001, reducedEffects)')
     expect(source).toContain('<PlayerMesh groupRef={meshGroup} movingRef={movingRef} outfit={outfit} idleRig={idleRig} />')
     expect(source).toContain('movingRef.current = !reducedEffects')
     expect(source).not.toContain('function TitlePlayerRunner')
@@ -552,7 +570,12 @@ describe('TitleScene3D direction', () => {
     expect(wrapperStart).toBeGreaterThan(-1)
     expect(wrapperEnd).toBeGreaterThan(wrapperStart)
     expect(characterSource).toContain('<TitleFarBackgroundStory reducedEffects={reducedEffects} />')
-    expect(characterSource.match(/<TitleBossZombie/g)).toHaveLength(3)
+    // 보스는 진열 목록을 하나의 map으로 그린다(기록 없음 = 3마리, 최대 5마리 — resolveTitleBossCast 테스트 참고).
+    expect(characterSource.match(/<TitleBossZombie/g)).toHaveLength(1)
+    expect(characterSource).toContain('{bossCast.map(')
+    // 니쿠오(바이크·잔상)는 캐릭터 외곽선 패스 밖이다(바이크는 자기 외곽선, 잔상 효과는 외곽선 없음).
+    expect(characterSource).not.toContain('TitleNikuoPassBy')
+    expect(source).toContain('{!reducedEffects && <TitleNikuoPassBy frozenAt={qa?.nikuoAt ?? null} />}')
     expect(characterSource.match(/<TitleZombie/g)).toHaveLength(5)
     expect(characterSource).toContain('<TitleMatildaPursuer')
     expect(characterSource.match(/<TitleIdleDoge /g)).toHaveLength(2)
