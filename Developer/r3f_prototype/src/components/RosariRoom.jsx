@@ -4,6 +4,7 @@ import { Html, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import {
   ROSARI_BED_SEAT,
+  ROSARI_RADIUS,
   ROSARI_ROOM_FURNITURE,
   capRosariFrameDelta,
   getRosariNearbyProp,
@@ -69,6 +70,13 @@ export { getRosariCameraLayout }
 export const ROSARI_VIEW_ANGLES = Object.freeze({ front: 0, threeQuarter: Math.PI / 4, side: Math.PI / 2, back: Math.PI })
 export const ROSARI_VIEW_KEY_STEP = Math.PI / 12
 export const ROSARI_VIEW_DRAG_RAD_PER_PX = 0.012
+// Vanity mirror split view (Terry 2026-12-09): the top half is the mirror close-up as before, the bottom
+// half a viewer where Rosari turns freely. The viewer pass draws only this three.js layer: her meshes,
+// the two room lights and her contact blob. Cameras default to layer 0, so the room never sees the bit.
+export const ROSARI_MIRROR_VIEWER_LAYER = 7
+const ROSARI_MIRROR_FRAME_COLOR = '#f3d3e3'
+const ROSARI_MIRROR_VIEWER_BG = '#f1e8ff'
+const enableMirrorViewerLayer = (object) => { object?.layers.enable(ROSARI_MIRROR_VIEWER_LAYER) }
 // Vanity ribbon box (리본 상자): look-only swatches. Nothing is saved and Rosari's model is not changed.
 export const ROSARI_RIBBON_COLORS = Object.freeze([
   Object.freeze({ id: 'red', color: '#e2334b' }),
@@ -214,6 +222,16 @@ export default function RosariRoom({ onBack }) {
     }
     wasWardrobeOpen.current = wardrobeOpen
   }, [wardrobeOpen])
+  // The mirror viewer shares the view yaw: every mirror opening also starts from the front.
+  const wasMirrorOpen = useRef(false)
+  useEffect(() => {
+    if (wasMirrorOpen.current && !mirrorOpen) {
+      viewYawRef.current = 0
+      viewDragRef.current = null
+      setViewAngle('front')
+    }
+    wasMirrorOpen.current = mirrorOpen
+  }, [mirrorOpen])
 
   const closeFeatureTable = useCallback(() => {
     setFeatureTableOpen(false)
@@ -234,7 +252,7 @@ export default function RosariRoom({ onBack }) {
     const rect = stageRef.current?.getBoundingClientRect()
     if (!rect) return
     setStageSize((prev) => (prev.width === rect.width && prev.height === rect.height ? prev : { width: rect.width, height: rect.height }))
-  }, [roomSize.width, roomSize.height, wardrobeOpen])
+  }, [roomSize.width, roomSize.height, wardrobeOpen, mirrorOpen])
 
   useEffect(() => {
     const clearAllKeys = () => {
@@ -281,8 +299,8 @@ export default function RosariRoom({ onBack }) {
         event.preventDefault()
         return
       }
-      // While the wardrobe is open, the left/right arrows turn Rosari instead of walking her.
-      const viewStep = wardrobeOpen && !featureTableOpen ? rosariViewKeyStep(event) : 0
+      // While the wardrobe or the mirror viewer is open, the left/right arrows turn Rosari instead of walking her.
+      const viewStep = (wardrobeOpen && !featureTableOpen) || mirrorOpen ? rosariViewKeyStep(event) : 0
       if (viewStep) {
         rotateView(viewStep)
         event.preventDefault()
@@ -361,12 +379,34 @@ export default function RosariRoom({ onBack }) {
   }, [clearMobileKeys, refreshMobileKeys, viewOpen, pressedKeys])
   const canUseWardrobeButton = canRosariWardrobeToggle({ wardrobeOpen, nearWardrobe })
   const bottomSheet = layout.wardrobeSheet === 'bottom'
-  const hudCollapsed = wardrobeOpen && bottomSheet
+  // The move pad is inert in both view modes, so portrait collapses the HUD for the wardrobe and the mirror.
+  const hudCollapsed = viewOpen && bottomSheet
+  // Mirror split regions in stage overlay pixels (the canvas is the stage minus its 3px border).
+  const mirrorSplit = mirrorOpen ? getRosariMirrorSplitLayout({ width: stageSize.width - 6, height: stageSize.height - 6 }) : null
   const statSide = wardrobeOpen ? getRosariWardrobeStatPanelLayout(stageSize, layout.wardrobeSheet) : null
   const endViewDrag = (event) => {
     if (viewDragRef.current?.id !== event.pointerId) return
     viewDragRef.current = null
     if (event.currentTarget.hasPointerCapture?.(event.pointerId)) event.currentTarget.releasePointerCapture?.(event.pointerId)
+  }
+  // Drag/swipe to turn Rosari: the wardrobe scene and the mirror viewer use the same handlers.
+  const rotateSurfaceHandlers = {
+    onPointerDown: (event) => {
+      if (event.button !== 0 || viewDragRef.current) return
+      event.preventDefault()
+      viewDragRef.current = { id: event.pointerId, x: event.clientX }
+      event.currentTarget.setPointerCapture?.(event.pointerId)
+    },
+    onPointerMove: (event) => {
+      const drag = viewDragRef.current
+      if (!drag || drag.id !== event.pointerId) return
+      const dx = event.clientX - drag.x
+      drag.x = event.clientX
+      if (dx !== 0) rotateView(dx * ROSARI_VIEW_DRAG_RAD_PER_PX)
+    },
+    onPointerUp: endViewDrag,
+    onPointerCancel: endViewDrag,
+    onLostPointerCapture: endViewDrag,
   }
 
   return (
@@ -416,27 +456,16 @@ export default function RosariRoom({ onBack }) {
         {wardrobeOpen && (
           // Drag/swipe anywhere on the scene to turn Rosari. Pointer-only; the angle buttons and the
           // arrow keys are the keyboard/screen-reader route, so this layer stays out of the a11y tree.
-          <div
-            aria-hidden="true"
-            data-wardrobe-rotate-surface
-            style={styles.rotateSurface}
-            onPointerDown={(event) => {
-              if (event.button !== 0 || viewDragRef.current) return
-              event.preventDefault()
-              viewDragRef.current = { id: event.pointerId, x: event.clientX }
-              event.currentTarget.setPointerCapture?.(event.pointerId)
-            }}
-            onPointerMove={(event) => {
-              const drag = viewDragRef.current
-              if (!drag || drag.id !== event.pointerId) return
-              const dx = event.clientX - drag.x
-              drag.x = event.clientX
-              if (dx !== 0) rotateView(dx * ROSARI_VIEW_DRAG_RAD_PER_PX)
-            }}
-            onPointerUp={endViewDrag}
-            onPointerCancel={endViewDrag}
-            onLostPointerCapture={endViewDrag}
-          />
+          <div aria-hidden="true" data-wardrobe-rotate-surface style={styles.rotateSurface} {...rotateSurfaceHandlers} />
+        )}
+        {mirrorSplit && (
+          <>
+            {/* Top: the mirror (frame drawn over the scissored room pass). */}
+            <div aria-hidden="true" data-room-mirror-frame style={{ ...styles.mirrorFrame, left: mirrorSplit.mirror.x, top: mirrorSplit.mirror.y, width: mirrorSplit.mirror.width, height: mirrorSplit.mirror.height }} />
+            {/* Bottom: the free-turn viewer. Dragging here turns her; the angle buttons and ←/→ do the same. */}
+            <div aria-hidden="true" data-room-mirror-viewer style={{ ...styles.mirrorViewer, left: mirrorSplit.viewer.x, top: mirrorSplit.viewer.y, width: mirrorSplit.viewer.width, height: mirrorSplit.viewer.height }} {...rotateSurfaceHandlers} />
+            <WardrobeAngleControls active={viewAngle} onChoose={chooseViewAngle} touch={touchInput} style={{ ...styles.mirrorAngleBar, top: mirrorSplit.viewer.y + 8 }} />
+          </>
         )}
         <RosariRadioPanel open={radioOpen} onClose={() => { setRadioOpen(false); radioButtonRef.current?.focus() }} sheet={layout.wardrobeSheet} />
         <RosariRecordPanel open={recordOpen} records={roomRecords} sheet={layout.wardrobeSheet} onClose={() => { setRecordOpen(false); recordButtonRef.current?.focus() }} />
@@ -667,13 +696,125 @@ export function getRosariWardrobeSheetHeight(size) {
 }
 export function getRosariWardrobeViewInsets(size, sheet) {
   const { width, height } = getRosariOutlineViewport(size)
+  // 'mirror' (vanity mirror, top half of the split) and 'viewer' (its bottom half; `size` is that region).
+  if (sheet === 'mirror') {
+    const { mirror } = getRosariMirrorSplitLayout(size)
+    return { top: ROSARI_MIRROR_PAD_PX, right: width - mirror.x - mirror.width, bottom: height - mirror.height + ROSARI_MIRROR_PAD_PX, left: mirror.x }
+  }
+  if (sheet === 'viewer') return { top: Math.min(ROSARI_VIEW_ANGLE_BAR_PX, height * 0.3), right: 0, bottom: ROSARI_MIRROR_PAD_PX, left: 0 }
   return {
     top: Math.min(ROSARI_VIEW_ANGLE_BAR_PX, height * 0.2),
     right: sheet === 'side' ? Math.min(292, width - 8) + 8 : 0,
-    // 'mirror' (vanity mirror view) keeps only its caption strip at the bottom.
-    bottom: sheet === 'bottom' ? getRosariWardrobeSheetHeight(size) + 8 : sheet === 'mirror' ? Math.min(64, height * 0.2) : 0,
+    bottom: sheet === 'bottom' ? getRosariWardrobeSheetHeight(size) + 8 : 0,
     left: 0,
   }
+}
+
+// Mirror split in canvas pixels (= stage overlay pixels): mirror on top, viewer below, the caption strip
+// (×) under both. The viewer gets the angle bar's height extra, so Rosari is about the same size in both.
+// The mirror is at most ROSARI_MIRROR_MAX_ASPECT wide (centred): on a wide PC stage a full-width mirror
+// looked past the room's side walls.
+export const ROSARI_MIRROR_CAPTION_PX = 64
+export const ROSARI_MIRROR_GAP_PX = 6
+const ROSARI_MIRROR_PAD_PX = 6
+export const ROSARI_MIRROR_MAX_ASPECT = 1.4
+// Mirror frame drawn over the top region: 5px border + 2px inner line (styles.mirrorFrame).
+export const ROSARI_MIRROR_FRAME_PX = 7
+// Mirror near plane depth in front of her centre: just inside her collider front (furniture never
+// overlaps it), well in front of her body (~0.15).
+export const ROSARI_MIRROR_CUT_DEPTH = ROSARI_RADIUS - 0.01
+export function getRosariMirrorSplitLayout(size) {
+  const { width, height } = getRosariOutlineViewport(size)
+  const caption = Math.min(ROSARI_MIRROR_CAPTION_PX, height * 0.2)
+  const free = Math.max(2, height - caption - ROSARI_MIRROR_GAP_PX)
+  const mirrorHeight = Math.max(1, Math.floor(Math.max(free * 0.35, (free - ROSARI_VIEW_ANGLE_BAR_PX + ROSARI_MIRROR_PAD_PX) / 2)))
+  const mirrorWidth = Math.min(width, Math.round(mirrorHeight * ROSARI_MIRROR_MAX_ASPECT))
+  return {
+    width,
+    height,
+    caption,
+    mirror: { x: Math.floor((width - mirrorWidth) / 2), y: 0, width: mirrorWidth, height: mirrorHeight },
+    viewer: { x: 0, y: mirrorHeight + ROSARI_MIRROR_GAP_PX, width, height: Math.max(1, free - mirrorHeight) },
+  }
+}
+
+// Points the viewer camera at Rosari's spot, framed in its own region (below the angle bar).
+export function aimRosariMirrorViewerCamera(camera, region, position) {
+  const layout = getRosariWardrobeViewLayout(region, { position, sheet: 'viewer' })
+  camera.aspect = region.width / region.height
+  enterRosariWardrobeView(camera, layout)
+  return layout
+}
+
+// One canvas, two scissored passes per frame (no second model, no second WebGL context):
+// 1. the room through the mirror close-up camera, top region only (Rosari faces it, as before);
+// 2. Rosari alone (viewer layer) through the viewer camera, bottom region, turned to the viewer yaw for
+//    that pass only. Her room facing, outline viewport, background and the GL state are put back after.
+export function renderRosariMirrorFrame(gl, { scene, camera, root, viewer, targetYaw = 0, delta = 0, size }) {
+  const key = `${size?.width}x${size?.height}`
+  if (viewer.key !== key || !viewer.split) {
+    viewer.key = key
+    viewer.split = getRosariMirrorSplitLayout(size)
+    viewer.aimed = false
+  }
+  const split = viewer.split
+  if (!viewer.aimed && root) {
+    aimRosariMirrorViewerCamera(viewer.camera, split.viewer, { x: root.position.x, z: root.position.z })
+    viewer.aimed = true
+  }
+  viewer.yaw += (targetYaw - viewer.yaw) * (1 - Math.exp(-delta * 10))
+  if (Math.abs(targetYaw - viewer.yaw) < 1e-4) viewer.yaw = targetYaw
+  const { width, height, mirror, viewer: region } = split
+  const clearColor = gl.getClearColor(viewer.savedClear)
+  const clearAlpha = gl.getClearAlpha()
+  gl.setScissorTest(false)
+  gl.setViewport(0, 0, width, height)
+  gl.setClearColor(ROSARI_MIRROR_FRAME_COLOR, 1)
+  gl.clear()
+  gl.setScissorTest(true)
+  gl.setScissor(mirror.x, height - mirror.y - mirror.height, mirror.width, mirror.height)
+  gl.render(scene, camera)
+  if (root) {
+    const roomYaw = root.rotation.y
+    const background = scene.background
+    root.rotation.y = viewer.yaw
+    scene.background = viewer.background
+    updateOutlineUniforms(root, region)
+    const bottom = height - region.y - region.height
+    gl.setViewport(region.x, bottom, region.width, region.height)
+    gl.setScissor(region.x, bottom, region.width, region.height)
+    gl.render(scene, viewer.camera)
+    root.rotation.y = roomYaw
+    scene.background = background
+    updateOutlineUniforms(root, split)
+  }
+  gl.setScissorTest(false)
+  gl.setViewport(0, 0, width, height)
+  gl.setClearColor(clearColor, clearAlpha)
+}
+
+export function createRosariMirrorViewer() {
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 50)
+  camera.layers.set(ROSARI_MIRROR_VIEWER_LAYER)
+  return { camera, yaw: 0, key: null, split: null, aimed: false, background: new THREE.Color(ROSARI_MIRROR_VIEWER_BG), savedClear: new THREE.Color() }
+}
+
+// Mounted only while the mirror is open. A priority-1 frame callback takes over the render, so the
+// room's normal single pass comes back by itself on close (unmount).
+function RosariMirrorSplitRenderer({ characterRef, viewYawRef }) {
+  const [viewer] = useState(createRosariMirrorViewer)
+  useFrame((state, rawDelta) => {
+    renderRosariMirrorFrame(state.gl, {
+      scene: state.scene,
+      camera: state.camera,
+      root: characterRef.current,
+      viewer,
+      targetYaw: viewYawRef?.current ?? 0,
+      delta: capRosariFrameDelta(rawDelta),
+      size: state.size,
+    })
+  }, 1)
+  return null
 }
 
 // Close-up full-body framing of Rosari, centred in the part of the stage the wardrobe UI leaves free.
@@ -691,15 +832,23 @@ export function getRosariWardrobeViewLayout(size, { position = { x: 0, z: 0.65 }
   const byHeight = (1.6 / 0.88) * height / (visibleHeight * 2 * tanY)
   const byWidth = (1.0 / 0.85) * width / (visibleWidth * 2 * tanY * (width / height))
   const distance = Math.max(1.6, Math.min(12, Math.max(byHeight, byWidth)))
-  const target = new THREE.Vector3(position.x, 0.72, position.z)
-  const direction = new THREE.Vector3(0, 0.2, 1).normalize()
+  // The mirror looks at her straight on (eye level, like a reflection), so its near plane is a wall
+  // standing at her collider front: the vanity desk and its round mirror, which are always beyond her
+  // collider when she stands at them, are cut away instead of covering her (HEAD showed only the vanity).
+  // The cut also takes the floor strip in front of her, so the eye rises just enough that the mirror
+  // frame's inner bottom edge meets the floor at the cut: the frame border hides the cut floor edge and
+  // she stands at the bottom of a full-length mirror, fully framed.
+  const mirror = sheet === 'mirror'
+  const nearHalfWorld = (visibleHeight / 2 + ROSARI_MIRROR_PAD_PX - ROSARI_MIRROR_FRAME_PX) * 2 * (distance - ROSARI_MIRROR_CUT_DEPTH) * tanY / height
+  const target = new THREE.Vector3(position.x, mirror ? Math.max(0.72, ROSARI_FLOOR_Y + 0.006 + nearHalfWorld) : 0.72, position.z)
+  const direction = new THREE.Vector3(0, mirror ? 0 : 0.2, 1).normalize()
   const centerX = insets.left + visibleWidth / 2
   const centerY = insets.top + visibleHeight / 2
   return {
     position: target.clone().addScaledVector(direction, distance).toArray(),
     target: target.toArray(),
     fov,
-    near: Math.max(0.1, distance - 0.9),
+    near: Math.max(0.1, distance - (mirror ? ROSARI_MIRROR_CUT_DEPTH : 0.9)),
     viewOffset: { fullWidth: width, fullHeight: height, x: width / 2 - centerX, y: height / 2 - centerY, width, height },
   }
 }
@@ -790,6 +939,7 @@ function RoomScene({ keyboardKeysRef, mobileKeysRef, wardrobeOpen, mirrorOpen = 
   const lastNearWardrobeRef = useRef(false)
   const lastNearRadioRef = useRef(false)
   const blobRef = useRef(null)
+  const setBlobRef = useCallback((mesh) => { blobRef.current = mesh; enableMirrorViewerLayer(mesh) }, [])
   const followRef = useRef(null)
   const followAimRef = useRef({ x: NaN, z: NaN })
   const followScratch = useRef({ x: 0, z: 0 })
@@ -905,13 +1055,15 @@ function RoomScene({ keyboardKeysRef, mobileKeysRef, wardrobeOpen, mirrorOpen = 
       <color attach="background" args={[viewOpen ? '#ffe7ef' : '#f4e2ef']} />
       {/* Same key light direction and fill Rosari always had; the warm point light (floor banding) is
           gone. The room itself is unlit / vertex-coloured toon and not tone-mapped, so it keeps its colours. */}
-      <ambientLight intensity={1.2} />
-      <directionalLight position={[-2.5, 5.5, 3.5]} intensity={2.15} />
+      {/* Both lights also light the mirror viewer pass (its layer). */}
+      <ambientLight ref={enableMirrorViewerLayer} intensity={1.2} />
+      <directionalLight ref={enableMirrorViewerLayer} position={[-2.5, 5.5, 3.5]} intensity={2.15} />
       <RosariBedroom wardrobeOpen={wardrobeOpen} canToggleWardrobeRef={canToggleWardrobeRef} onWardrobeToggle={onWardrobeToggle} records={records} />
       <RoomWindowDecor bestScore={records?.bestScore ?? 0} label={scoreLabel} />
       <PetHearts trigger={petCount} />
-      {/* Fake contact shadow under Rosari (no shadow map). */}
-      <mesh ref={blobRef} position={[0, 0.021, 0.65]} rotation={[-Math.PI / 2, 0, 0]} scale={[1, 0.8, 1]} renderOrder={2}>
+      {mirrorOpen && <RosariMirrorSplitRenderer characterRef={characterRef} viewYawRef={viewYawRef} />}
+      {/* Fake contact shadow under Rosari (no shadow map); also grounds her in the mirror viewer. */}
+      <mesh ref={setBlobRef} position={[0, 0.021, 0.65]} rotation={[-Math.PI / 2, 0, 0]} scale={[1, 0.8, 1]} renderOrder={2}>
         <circleGeometry args={[0.3, 20]} />
         <meshBasicMaterial color="#4a2142" transparent opacity={0.26} depthWrite={false} toneMapped={false} />
       </mesh>
@@ -951,6 +1103,8 @@ export function mountRosariModel(parent, source, limbs, gl, outfitId = DEFAULT_R
     markSurfaceMaterial(accessory)
   }
   applyPixelOutlines(cloned, () => gl.getSize(new THREE.Vector2()))
+  // Surfaces, accessories and hulls all join the mirror viewer layer (layers are per object, not inherited).
+  cloned.traverse(enableMirrorViewerLayer)
   collectLimbRefs(cloned, limbs)
   const bounds = measureRosariBodyBounds(cloned)
   const size = bounds.getSize(new THREE.Vector3())
@@ -1533,6 +1687,9 @@ const styles = {
   // (stage border 3px top + bottom: the canvas, which the camera insets use, is 6px shorter than the stage box.)
   wardrobeSheet: { ...panel, position: 'absolute', zIndex: 4, left: 4, right: 4, bottom: 4, maxHeight: `${ROSARI_WARDROBE_SHEET_RATIO * 100}%`, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', overflow: 'hidden', padding: 6, touchAction: 'pan-y' },
   rotateSurface: { position: 'absolute', inset: 0, zIndex: 1, cursor: 'grab', touchAction: 'none', userSelect: 'none' },
+  mirrorFrame: { position: 'absolute', zIndex: 1, boxSizing: 'border-box', border: '5px solid #e5b866', borderRadius: 10, boxShadow: 'inset 0 0 0 2px #8a4a73, 0 0 0 2px #8a4a73', pointerEvents: 'none' },
+  mirrorViewer: { position: 'absolute', zIndex: 1, boxSizing: 'border-box', border: '3px solid #b48ad0', borderRadius: 10, cursor: 'grab', touchAction: 'none', userSelect: 'none' },
+  mirrorAngleBar: { position: 'absolute', zIndex: 3, left: 8, right: 8 },
   angleBarTop: { position: 'absolute', zIndex: 3, top: 6, left: 6, right: 6 },
   angleBarSide: { position: 'absolute', zIndex: 3, top: 6, left: 6, right: 'calc(min(292px, 100% - 8px) + 12px)' },
   wardrobeBody: { minHeight: 0, overflowY: 'auto', touchAction: 'pan-y', overscrollBehavior: 'contain', overflowWrap: 'anywhere' },
