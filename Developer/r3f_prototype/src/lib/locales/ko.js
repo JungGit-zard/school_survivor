@@ -668,6 +668,7 @@ export default {
   'hud.confirmLobbyHeading': '정말 로비로 돌아갈까요?',
   'hud.confirmTitleHeading': '타이틀로 돌아갈까요?',
   'hud.confirmLobbyBody': '지금까지의 생존 점수는 랭킹에 기록돼요.',
+  'hud.confirmResultExitBody': '결과 화면을 닫고 나가요. 점수는 랭킹에 기록돼요.',
   'hud.goBack': '돌아가기',
   'hud.awayTitle': '자리를 비우셨네요',
   'hud.pausedTitle': '일시정지',

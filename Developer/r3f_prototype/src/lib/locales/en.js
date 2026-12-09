@@ -691,6 +691,7 @@ export default {
   'hud.confirmLobbyHeading': 'Return to the lobby?',
   'hud.confirmTitleHeading': 'Return to the title screen?',
   'hud.confirmLobbyBody': 'Your current survival score will be recorded on the ranking.',
+  'hud.confirmResultExitBody': 'This closes the result screen. Your score stays on the ranking.',
   'hud.goBack': 'Return',
   'hud.awayTitle': 'You stepped away',
   'hud.pausedTitle': 'Paused',

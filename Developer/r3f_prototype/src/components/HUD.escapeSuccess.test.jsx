@@ -90,11 +90,17 @@ describe('escape success choices', () => {
     expect(useGameStore.getState()).toMatchObject({ phase: 'playing', currentStageId: expectedNext, bossDefeated: false })
   })
 
-  it.each(['다른 스테이지 선택', '로비에서 쉬기'])('returns through the existing lobby callback for %s', (label) => {
+  // 2026-12-09 Terry: 타이틀 버튼이 있는 결과창의 로비/타이틀 출구는 한 번 더 확인받는다.
+  it.each(['다른 스테이지 선택', '로비에서 쉬기'])('returns through the existing lobby callback for %s after the confirm', (label) => {
     const onGoToLobby = vi.fn()
     renderSuccess({ onGoToLobby })
     const button = [...container.querySelector('[data-testid="result-primary-actions"]').querySelectorAll('button')].find((item) => item.textContent === label)
     act(() => button.click())
+    expect(onGoToLobby).not.toHaveBeenCalled()
+    const confirm = container.querySelector('[data-testid="result-exit-confirm"]')
+    expect(confirm.getAttribute('role')).toBe('dialog')
+    expect(confirm.textContent).toContain('정말 로비로 돌아갈까요?')
+    act(() => container.querySelector('[data-testid="result-exit-go"]').click())
     expect(onGoToLobby).toHaveBeenCalledOnce()
     useGameStore.getState().resetGame('stage1')
     expect(useGameStore.getState().continuousScoreBase).toBe(0)
@@ -110,8 +116,33 @@ describe('escape success choices', () => {
       '다른 스테이지 선택', '로비에서 쉬기', '타이틀로 돌아가기',
     ])
     act(() => actions.querySelector('[data-testid="escape-to-title"]').click())
+    expect(onGoToTitle).not.toHaveBeenCalled()
+    expect(container.querySelector('[data-testid="result-exit-confirm"]').textContent).toContain('타이틀로 돌아갈까요?')
+    act(() => container.querySelector('[data-testid="result-exit-go"]').click())
     expect(onGoToTitle).toHaveBeenCalledOnce()
     expect(onGoToLobby).not.toHaveBeenCalled()
+  })
+
+  it('cancel (button or Escape) closes the exit confirm and keeps the escape result screen as it was', () => {
+    const onGoToLobby = vi.fn()
+    const onGoToTitle = vi.fn()
+    renderSuccess({ onGoToLobby, onGoToTitle })
+    const scoreBefore = container.querySelector('[data-testid="escape-total-score"]').textContent
+    act(() => container.querySelector('[data-testid="escape-rest-in-lobby"]').click())
+    expect(container.querySelector('[data-testid="escape-success-screen"]').getAttribute('aria-hidden')).toBe('true')
+    // 취소 버튼이 먼저 포커스를 받는다(실수로 Enter를 눌러도 나가지 않게).
+    expect(document.activeElement).toBe(container.querySelector('[data-testid="result-exit-cancel"]'))
+    act(() => container.querySelector('[data-testid="result-exit-cancel"]').click())
+    expect(container.querySelector('[data-testid="result-exit-confirm"]')).toBeNull()
+    expect(container.querySelector('[data-testid="escape-success-screen"]').getAttribute('aria-hidden')).toBeNull()
+    expect(container.querySelector('[data-testid="escape-total-score"]').textContent).toBe(scoreBefore)
+
+    act(() => container.querySelector('[data-testid="escape-to-title"]').click())
+    act(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })))
+    expect(container.querySelector('[data-testid="result-exit-confirm"]')).toBeNull()
+    expect(useGameStore.getState().phase).toBe('cleared')
+    expect(onGoToLobby).not.toHaveBeenCalled()
+    expect(onGoToTitle).not.toHaveBeenCalled()
   })
 
   itWhenStage5Released('continues Stage4 into the explicitly approved Stage5 and preserves cumulative score', async () => {

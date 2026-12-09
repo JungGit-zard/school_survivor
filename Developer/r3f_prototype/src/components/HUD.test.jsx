@@ -1783,13 +1783,66 @@ describe('pause lobby return', () => {
       const actions = container.querySelector('[data-testid="gameover-result-overlay"] [data-testid="result-primary-actions"]')
       const labels = [...actions.querySelectorAll('button')].map((button) => button.textContent.trim())
       expect(labels.slice(0, 3)).toEqual(['다시시작', '로비로', '타이틀로'])
+      // 2026-12-09 Terry: 결과창의 타이틀/로비 출구는 한 번 더 확인받는다.
       act(() => actions.querySelector('[data-testid="result-to-title"]').click())
+      expect(onGoToTitle).not.toHaveBeenCalled()
+      expect(container.querySelector('[data-testid="result-exit-confirm"]').textContent).toContain('타이틀로 돌아갈까요?')
+      act(() => container.querySelector('[data-testid="result-exit-go"]').click())
       expect(onGoToTitle).toHaveBeenCalledTimes(1)
       expect(onGoToLobby).not.toHaveBeenCalled()
     } finally {
       act(() => {
         root.unmount()
       })
+      vi.useRealTimers()
+    }
+  })
+
+  // 2026-12-09 Terry: "타이틀로 돌아가기 버튼이 있는 모달에서는 타이틀로/로비로 돌아가기에 한 번 더 확인받는다".
+  it.each([
+    ['lobby', 'result-to-lobby', '정말 로비로 돌아갈까요?'],
+    ['title', 'result-to-title', '타이틀로 돌아갈까요?'],
+  ])('game-over result %s exit asks once more; cancel keeps the result, confirm leaves', (target, testId, heading) => {
+    vi.useFakeTimers()
+    useGameStore.getState().resetGame()
+    useGameStore.setState({ phase: 'gameover', elapsedMs: 65_000 })
+    const onGoToLobby = vi.fn()
+    const onGoToTitle = vi.fn()
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = createRoot(container)
+    try {
+      act(() => {
+        root.render(<HUD onOpenCoinShop={() => {}} onGoToTitle={onGoToTitle} onGoToLobby={onGoToLobby} showGameoverResultImmediately />)
+      })
+      const scoreBefore = container.querySelector('[data-testid="gameover-final-score"]').textContent
+      act(() => container.querySelector(`[data-testid="${testId}"]`).click())
+      const confirm = container.querySelector('[data-testid="result-exit-confirm"]')
+      expect(confirm.getAttribute('role')).toBe('dialog')
+      expect(confirm.getAttribute('aria-modal')).toBe('true')
+      expect(confirm.textContent).toContain(heading)
+      expect(confirm.textContent).toContain('결과 화면을 닫고 나가요. 점수는 랭킹에 기록돼요.')
+      expect(document.activeElement).toBe(container.querySelector('[data-testid="result-exit-cancel"]'))
+      expect(onGoToLobby).not.toHaveBeenCalled()
+      expect(onGoToTitle).not.toHaveBeenCalled()
+
+      act(() => container.querySelector('[data-testid="result-exit-cancel"]').click())
+      expect(container.querySelector('[data-testid="result-exit-confirm"]')).toBeNull()
+      expect(container.querySelector('[data-testid="gameover-result-overlay"]')).not.toBeNull()
+      expect(container.querySelector('[data-testid="gameover-final-score"]').textContent).toBe(scoreBefore)
+      expect(useGameStore.getState().phase).toBe('gameover')
+      expect(onGoToLobby).not.toHaveBeenCalled()
+      expect(onGoToTitle).not.toHaveBeenCalled()
+
+      act(() => container.querySelector(`[data-testid="${testId}"]`).click())
+      act(() => container.querySelector('[data-testid="result-exit-go"]').click())
+      expect(target === 'title' ? onGoToTitle : onGoToLobby).toHaveBeenCalledTimes(1)
+      expect(target === 'title' ? onGoToLobby : onGoToTitle).not.toHaveBeenCalled()
+    } finally {
+      act(() => {
+        root.unmount()
+      })
+      container.remove()
       vi.useRealTimers()
     }
   })

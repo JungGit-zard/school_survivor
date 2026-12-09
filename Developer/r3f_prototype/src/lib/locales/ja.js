@@ -691,6 +691,7 @@ export default {
   'hud.confirmLobbyHeading': '本当にロビーへ戻りますか？',
   'hud.confirmTitleHeading': '本当にタイトルへ戻りますか？',
   'hud.confirmLobbyBody': '現在の生存スコアはランキングに記録されます。',
+  'hud.confirmResultExitBody': '結果画面を閉じて戻ります。スコアはランキングに記録されます。',
   'hud.goBack': '戻る',
   'hud.awayTitle': '席を外していましたね',
   'hud.pausedTitle': '一時停止',

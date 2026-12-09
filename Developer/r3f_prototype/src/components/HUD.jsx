@@ -1186,6 +1186,9 @@ export default function HUD({
   const [isTitleReturnConfirmOpen, setIsTitleReturnConfirmOpen] = useState(false)
   // 일시정지 확인창이 어디로 나가는지: 'lobby'(로비로 돌아가기) 또는 'title'(타이틀로 돌아가기).
   const [exitConfirmTarget, setExitConfirmTarget] = useState('lobby')
+  // 2026-12-09 Terry: 타이틀로 돌아가기 버튼이 있는 결과창(게임오버·탈출 성공)에서도 로비/타이틀로 나가기 전에
+  // 한 번 더 묻는다. null | 'lobby' | 'title'. 확인창은 결과창 위에 겹쳐 띄우므로 취소하면 결과창이 그대로 남는다.
+  const [resultExitConfirm, setResultExitConfirm] = useState(null)
   // Pause-screen settings (music/SFX volume etc.). Reuses the lobby settings modal.
   const [isPauseSettingsOpen, setIsPauseSettingsOpen] = useState(false)
   const [weaponCheatOpen, setWeaponCheatOpen] = useState(false)
@@ -1399,6 +1402,7 @@ export default function HUD({
       setIsTitleReturnConfirmOpen(false)
       setIsPauseSettingsOpen(false)
     }
+    if (phase !== 'gameover' && phase !== 'cleared') setResultExitConfirm(null)
   }, [phase])
 
   useEffect(() => {
@@ -1446,7 +1450,16 @@ export default function HUD({
   // (확인창·quitPausedRun·앱의 leaveGameplay 저장/랭킹 처리)를 그대로 타고 도착지만 타이틀이다.
   // onGoToLobby가 없으면 로비 버튼이 이미 onGoToTitle로 떨어지므로 중복 버튼을 만들지 않는다.
   const titleExitAvailable = typeof onGoToLobby === 'function' && typeof onGoToTitle === 'function'
-  const goToTitleFromResult = () => onGoToTitle()
+  // 결과창의 로비/타이틀 버튼은 바로 나가지 않고 확인창을 연다. 실제로 나가는 길(onGoToLobby/onGoToTitle →
+  // 앱의 leaveGameplay 랭킹 마감·저장)은 예전 그대로다.
+  const openResultExitConfirm = (target) => setResultExitConfirm(target === 'title' && titleExitAvailable ? 'title' : 'lobby')
+  const confirmResultExit = () => {
+    const target = resultExitConfirm
+    setResultExitConfirm(null)
+    if (target === 'title' && titleExitAvailable) onGoToTitle()
+    else if (onGoToLobby) onGoToLobby()
+    else onGoToTitle?.()
+  }
   const openExitConfirm = (target) => {
     setExitConfirmTarget(target)
     setIsTitleReturnConfirmOpen(true)
@@ -1559,6 +1572,11 @@ export default function HUD({
 
   useEffect(() => {
     const onKeyDown = (event) => {
+      // 결과창 나가기 확인창이 열려 있으면 Escape는 확인창만 닫는다(결과창은 그대로).
+      if (resultExitConfirm) {
+        if (event.key === 'Escape' && !event.repeat) setResultExitConfirm(null)
+        return
+      }
       // 스8 상점 카드가 열려 있으면 ESC/P는 카드를 닫는다(일시정지 메뉴를 열지 않는다).
       const live = useGameStore.getState()
       if (live.phase === 'paused' && live.pauseSource === 'shop') {
@@ -1576,7 +1594,7 @@ export default function HUD({
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [closeQuestInventory, isPauseSettingsOpen, questInventoryOpen, togglePause])
+  }, [closeQuestInventory, isPauseSettingsOpen, questInventoryOpen, resultExitConfirm, togglePause])
 
   return (
     <div style={styles.root}>
@@ -1939,7 +1957,7 @@ export default function HUD({
       )}
 
       {isGameover && gameoverModalReady && (
-        <div data-testid="gameover-result-overlay" style={styles.overlay}>
+        <div data-testid="gameover-result-overlay" style={styles.overlay} aria-hidden={resultExitConfirm ? 'true' : undefined}>
           <div style={styles.modal}>
             {/* 최종 점수 한 줄이 늘어난 만큼 제목 아래 여백을 줄여, 세로로 이미 긴 모달이
                 작은 뷰포트에서 더 밀려나지 않게 한다(사망 대사 여백도 같이 맞춰 간격 유지). */}
@@ -1972,8 +1990,8 @@ export default function HUD({
             )}
             <div data-testid="result-primary-actions" style={styles.resultButtons}>
               <button data-ui-sfx="confirm" style={{ ...styles.restartBtn, ...styles.resultActionBtn }} onClick={() => resetGame(currentStageId)}>{t('hud.restart')}</button>
-              <button data-ui-sfx="close" style={{ ...styles.titleBtn, ...styles.resultActionBtn }} onClick={onGoToLobby ?? onGoToTitle}>{t('hud.toLobby')}</button>
-              {titleExitAvailable && <button type="button" data-testid="result-to-title" data-ui-sfx="close" style={{ ...styles.titleBtn, ...styles.resultActionBtn, ...styles.toTitleBtn }} onClick={goToTitleFromResult}>{t('hud.toTitle')}</button>}
+              <button type="button" data-testid="result-to-lobby" data-ui-sfx="open" style={{ ...styles.titleBtn, ...styles.resultActionBtn }} onClick={() => openResultExitConfirm('lobby')}>{t('hud.toLobby')}</button>
+              {titleExitAvailable && <button type="button" data-testid="result-to-title" data-ui-sfx="open" style={{ ...styles.titleBtn, ...styles.resultActionBtn, ...styles.toTitleBtn }} onClick={() => openResultExitConfirm('title')}>{t('hud.toTitle')}</button>}
               <button data-ui-sfx="open" style={{ ...styles.shopBtn, ...styles.resultActionBtn }} onClick={onOpenCoinShop}>{t('hud.coinShop')}</button>
               {onGoToRanking && <button data-ui-sfx="open" style={{ ...styles.rankingBtn, ...styles.resultActionBtn }} onClick={onGoToRanking}>{t('hud.ranking')}</button>}
             </div>
@@ -2167,7 +2185,7 @@ export default function HUD({
       )}
 
       {phase === 'cleared' && !clearPanelHeld && !stage6StoryOpen && (
-        <div data-testid="escape-success-screen" style={{ ...styles.overlay, ...styles.escapeOverlay, ...(isNikuoCutStage ? { visibility: 'hidden' } : null) }} aria-hidden={part1EndingOpen || isNikuoCutStage ? 'true' : undefined}>
+        <div data-testid="escape-success-screen" style={{ ...styles.overlay, ...styles.escapeOverlay, ...(isNikuoCutStage ? { visibility: 'hidden' } : null) }} aria-hidden={part1EndingOpen || isNikuoCutStage || resultExitConfirm ? 'true' : undefined}>
           <section style={styles.escapePanel} aria-labelledby="escape-success-title">
             <img src={escapeSuccessSrc} alt="" style={styles.escapeImage} />
             <div style={styles.escapeContent}>
@@ -2188,9 +2206,9 @@ export default function HUD({
                     {t('hud.continueNextStage')}
                   </button>
                 )}
-                <button type="button" style={styles.escapeChoiceBtn} onClick={onGoToLobby ?? onGoToTitle}>{t('hud.chooseOtherStage')}</button>
-                <button type="button" style={styles.escapeChoiceBtn} onClick={onGoToLobby ?? onGoToTitle}>{t('hud.restInLobby')}</button>
-                {titleExitAvailable && <button type="button" data-testid="escape-to-title" style={{ ...styles.escapeChoiceBtn, ...styles.escapeToTitleBtn }} onClick={goToTitleFromResult}>{t('back.toTitle')}</button>}
+                <button type="button" data-testid="escape-choose-other-stage" style={styles.escapeChoiceBtn} onClick={() => openResultExitConfirm('lobby')}>{t('hud.chooseOtherStage')}</button>
+                <button type="button" data-testid="escape-rest-in-lobby" style={styles.escapeChoiceBtn} onClick={() => openResultExitConfirm('lobby')}>{t('hud.restInLobby')}</button>
+                {titleExitAvailable && <button type="button" data-testid="escape-to-title" style={{ ...styles.escapeChoiceBtn, ...styles.escapeToTitleBtn }} onClick={() => openResultExitConfirm('title')}>{t('back.toTitle')}</button>}
               </div>
               {onGoToRanking && <button type="button" data-ui-sfx="open" style={styles.escapeRankingBtn} onClick={onGoToRanking}>{t('hud.rankingTrophy')}</button>}
               <details style={styles.escapeDetails}>
@@ -2240,6 +2258,32 @@ export default function HUD({
             </div>
           </section>
           {resultDevTools}
+        </div>
+      )}
+
+      {/* 2026-12-09 Terry: 결과창(게임오버·탈출 성공)의 로비/타이틀 나가기 확인창. 일시정지 확인창과 같은 모양·문구를
+          결과창 위에 겹쳐 띄운다 — 취소하면 아래 결과창(점수·보상·펼친 목록)이 손대지 않은 그대로 남는다. */}
+      {resultExitConfirm && (isGameover || phase === 'cleared') && (
+        <div data-testid="result-exit-confirm-overlay" style={{ ...styles.overlay, ...styles.resultExitConfirmOverlay }}>
+          <div
+            className="hud-pause-panel"
+            data-testid="result-exit-confirm"
+            style={styles.pausePanel}
+            role="dialog"
+            aria-modal="true"
+            aria-label={t(resultExitConfirm === 'title' ? 'hud.confirmTitleAria' : 'hud.confirmLobbyAria')}
+          >
+            <h2 style={styles.modalTitle}><PopupMascotTitle popup="exitConfirm">{t(resultExitConfirm === 'title' ? 'hud.confirmTitleHeading' : 'hud.confirmLobbyHeading')}</PopupMascotTitle></h2>
+            <p style={{ ...styles.pauseMessage, ...styles.resultExitConfirmBody }}>{t('hud.confirmResultExitBody')}</p>
+            <div style={styles.modalButtons}>
+              <button type="button" data-testid="result-exit-cancel" data-ui-sfx="close" style={styles.pauseCancelBtn} autoFocus onClick={() => setResultExitConfirm(null)}>
+                {t('common.cancel')}
+              </button>
+              <button type="button" data-testid="result-exit-go" data-ui-sfx="confirm" style={styles.pauseTitleReturnBtn} onClick={confirmResultExit}>
+                {t('hud.goBack')}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -3224,6 +3268,16 @@ const styles = {
     // 2026-12-05 폰 QA: 명조(세리프)가 얇게 떠 게임 글꼴과 달라 보였다 → 게임 기본 글꼴.
     fontFamily: uiType.family,
     fontSize: 'clamp(13px, 3.6cqw, 15px)',
+  },
+  // 탈출 성공 결과창(zIndex 50)보다 위.
+  resultExitConfirmOverlay: {
+    zIndex: 60,
+    background: 'rgba(5,2,9,0.72)',
+  },
+  // 일시정지 확인창 문구(왼쪽에 붙은 220px 블록)와 달리 가운데 정렬하고, 한국어 낱말이 줄 끝에서 쪼개지지 않게 한다.
+  resultExitConfirmBody: {
+    margin: '-12px auto 20px',
+    wordBreak: 'keep-all',
   },
   escapeOverlay: {
     padding: 'max(12px, env(safe-area-inset-top, 0px)) 12px max(12px, env(safe-area-inset-bottom, 0px))',
