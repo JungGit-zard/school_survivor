@@ -10,7 +10,7 @@
 //   6) leave   — 뛰어서 화면 밖으로 사라진다(자동).
 //   7) thought — 로자리가 그가 간 쪽을 보며 고개를 갸웃, 머리 위에 「?」. (저 학생은 누구지?) 탭하면 끝.
 // 1~4는 자동으로 흐르고, 그 사이 탭하면 싸움을 건너뛰고 바로 「괜찮아?」로 간다. 건너뛰기는 언제나 컷 전체를 끝낸다.
-// 플레이어마다 한 번만(Terry "한 번만 나오게 저장해"): 로그인 계정은 progress.storyFlags.stage6Stranger = 1을
+// 플레이어마다 한 번만(Terry "한 번만 나오게 저장해"): 로그인 계정은 progress.storyFlags.stage6Rescue = 1을
 // 메모리 진행도에 켜 두고, 클라우드에는 다음 정상 저장(로비 이동·판 끝)에 실린다. 이 파일은 저장을 직접 부르지 않는다.
 // 3D 장면(components/expansion/Stage6StoryScene.jsx)·대사(components/Stage6StoryCut.jsx)·카메라(Game.jsx)·
 // 로자리 자세(Player.jsx)는 아래 공유 상태로 박자를 맞춘다(React 리렌더 없이 매 프레임 읽는다).
@@ -20,9 +20,12 @@ import {
   peekFirebaseProgress,
   updateFirebasePlayerProgress,
 } from './firebaseProgress.js'
+import { isProjectMaster } from './projectAdmin.js'
 
 export const STAGE6_STORY_STAGE_ID = 'stage6'
-export const STAGE6_STORY_FLAG_ID = 'stage6Stranger'
+// 12-09 구출 장면으로 바뀌며 새 id(Terry "보여줘"): 12-07 장면을 본 계정(stage6Stranger = 1)도 새 장면을 한 번 본다.
+// 옛 id는 firebaseProgress STORY_FLAG_IDS·규칙에 남아 옛 저장이 그대로 읽히고 다시 저장되지만, 여기서는 아무것도 막지 않는다.
+export const STAGE6_STORY_FLAG_ID = 'stage6Rescue'
 export const STAGE6_STORY_LINES = Object.freeze({
   scream: Object.freeze({ id: 'story.stage6.rosari.scream', speaker: 'rosari' }),
   stranger: Object.freeze({ id: 'story.stage6.stranger.001', speaker: 'stranger' }),
@@ -262,9 +265,15 @@ export function markStage6StorySeen() {
   return true
 }
 
-/** Stage 6 클리어(phase 'cleared')이고 아직 이 컷을 보지 않았으면 true. */
-export function shouldPlayStage6Story({ stageId, phase }) {
-  return stageId === STAGE6_STORY_STAGE_ID && phase === 'cleared' && !hasSeenStage6Story()
+/**
+ * Stage 6 클리어(phase 'cleared')이고 아직 이 컷을 보지 않았으면 true.
+ * 최고관리자(projectAdmin.isProjectMaster — Terry 계정)는 한 번만 규칙을 건너뛰고 클리어마다 본다
+ * (Terry 2026-12-09 "무조건 나는 계속 봐야돼"). 봤음 표시는 그대로 켜져도 된다. 건너뛰기는 언제나 컷을 끝낸다.
+ */
+export function shouldPlayStage6Story({ stageId, phase, user = null }) {
+  if (stageId !== STAGE6_STORY_STAGE_ID || phase !== 'cleared') return false
+  if (isProjectMaster(user)) return true
+  return !hasSeenStage6Story()
 }
 
 export function _resetStage6StoryForTests() {

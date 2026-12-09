@@ -974,12 +974,13 @@ export default function HUD({
   const isPart1Finale = phase === 'cleared' && currentStageId === PART1_FINAL_STAGE_ID
   // Stage 6 탈출구 클리어: 결승 테이프가 끊기는 동안(~0.7초) 결과창·엔딩 컷을 미룬다(useStage6ClearPanelHold.js).
   const clearPanelHeld = useStage6ClearPanelHold({ stageId: currentStageId, phase, escapePortalActive, gameKey })
-  // Stage 6 스토리 컷(Terry 2026-12-07, Stage6StoryCut.jsx): 결승 테이프 뒤 · 1부 엔딩 컷 앞. 플레이어마다 한 번만.
+  // Stage 6 스토리 컷(Terry 2026-12-07, Stage6StoryCut.jsx): 결승 테이프 뒤 · 1부 엔딩 컷 앞. 플레이어마다 한 번만
+  // (최고관리자는 클리어마다 — Terry 12-09 "무조건 나는 계속 봐야돼").
   // 볼지 말지는 판(gameKey)마다 클리어 순간 한 번 정한다 — 컷 끝에 '봤음'이 켜져도 이번 판의 흐름은 흔들리지 않는다.
   const stage6StoryDecisionRef = useRef({ key: null, play: false })
   if (!isPart1Finale) stage6StoryDecisionRef.current = { key: null, play: false }
   else if (stage6StoryDecisionRef.current.key !== gameKey) {
-    stage6StoryDecisionRef.current = { key: gameKey, play: shouldPlayStage6Story({ stageId: currentStageId, phase }) }
+    stage6StoryDecisionRef.current = { key: gameKey, play: shouldPlayStage6Story({ stageId: currentStageId, phase, user: authUser }) }
   }
   const [stage6StoryDoneKey, setStage6StoryDoneKey] = useState(null)
   const stage6StoryOpen = isPart1Finale && !clearPanelHeld && stage6StoryDecisionRef.current.play && stage6StoryDoneKey !== gameKey

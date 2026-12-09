@@ -103,3 +103,23 @@ describe('Firebase title boss last-met save contract', () => {
     for (const value of [0, -1, 1.5, '1765000000000', true, null, NOW + 31536000001]) expect(validate('B05', value), String(value)).toBe(false)
   })
 })
+
+// 한 번만 보는 스토리 장면(Terry 2026-12-07, 12-09 장면 교체 "보여줘"): progress.storyFlags/{id} = 1.
+// stage6Rescue = 새 구출 장면, stage6Stranger = 12-07 옛 장면 표시(옛 저장이 다시 저장될 때 거부되지 않게 남긴다).
+describe('Firebase story flag save contract', () => {
+  const rule = rules.rules.users.$uid.progress.storyFlags?.$storyId?.['.validate']
+  const validate = (storyId, value) => new Function('$storyId', 'newData', `return (${rule})`)(storyId, { val: () => value })
+
+  it('accepts 1 for the new and the legacy Stage 6 flag', () => {
+    expect(validate('stage6Rescue', 1)).toBe(true)
+    expect(validate('stage6Stranger', 1)).toBe(true)
+  })
+
+  it('rejects other ids and other values', () => {
+    for (const id of ['stage6', 'stage6rescue', 'stage7Rescue', 'somethingElse', '']) expect(validate(id, 1), id).toBe(false)
+    for (const value of [0, 2, true, '1', null]) {
+      expect(validate('stage6Rescue', value), String(value)).toBe(false)
+      expect(validate('stage6Stranger', value), String(value)).toBe(false)
+    }
+  })
+})

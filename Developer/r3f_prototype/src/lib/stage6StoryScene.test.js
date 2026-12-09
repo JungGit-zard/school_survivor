@@ -1,4 +1,4 @@
-// Stage 6 탈출 뒤 스토리 컷(Terry 2026-12-07): 언제 뜨는지, 대사, 한 번만 보기 표시(progress.storyFlags.stage6Stranger).
+// Stage 6 탈출 뒤 스토리 컷(Terry 2026-12-07): 언제 뜨는지, 대사, 한 번만 보기 표시(progress.storyFlags.stage6Rescue — 12-09 새 id, 옛 stage6Stranger는 막지 않는다).
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -42,6 +42,7 @@ import {
   readFirebasePlayerProgress,
   setCloudProgressUser,
 } from './firebaseProgress.js'
+import { PROJECT_MASTER_EMAIL } from './projectAdmin.js'
 import { getDialogueText } from '../dialogues/dialogueStore.js'
 
 const user = { uid: 'story-user', displayName: 'Tester' }
@@ -237,19 +238,19 @@ describe('rescue timeline', () => {
   })
 })
 
-describe('plays once per player (progress.storyFlags.stage6Stranger)', () => {
+describe('plays once per player (progress.storyFlags.stage6Rescue)', () => {
   it('plays when the flag is unset, and the flag is set in progress after the scene', () => {
     _seedHydratedFirebaseProgressForTests(user)
     expect(readFirebasePlayerProgress().storyFlags).toEqual({})
     expect(hasSeenStage6Story()).toBe(false)
     expect(markStage6StorySeen()).toBe(true)
-    expect(readFirebasePlayerProgress().storyFlags).toEqual({ stage6Stranger: 1 })
+    expect(readFirebasePlayerProgress().storyFlags).toEqual({ stage6Rescue: 1 })
     expect(shouldPlayStage6Story({ stageId: 'stage6', phase: 'cleared' })).toBe(false)
   })
 
   it('does not play when the saved flag is already set', () => {
     const empty = buildEmptySnapshot()
-    empty.progress.storyFlags = { stage6Stranger: 1 }
+    empty.progress.storyFlags = { stage6Rescue: 1 }
     applyCloudProgressSnapshot(empty, user)
     expect(hasSeenStage6Story()).toBe(true)
     expect(shouldPlayStage6Story({ stageId: 'stage6', phase: 'cleared' })).toBe(false)
@@ -259,14 +260,14 @@ describe('plays once per player (progress.storyFlags.stage6Stranger)', () => {
     _seedHydratedFirebaseProgressForTests(user)
     markStage6StorySeen()
     const saved = buildCloudProgressSnapshot()
-    expect(saved.progress.storyFlags).toEqual({ stage6Stranger: 1 })
+    expect(saved.progress.storyFlags).toEqual({ stage6Rescue: 1 })
 
     _resetFirebaseProgressForTests()
     _resetStage6StoryForTests()
     const remote = JSON.parse(JSON.stringify(saved))
     remote.progress.storyFlags.somethingElse = 1
     expect(applyCloudProgressSnapshot(remote, user)).toBe(true)
-    expect(readFirebasePlayerProgress().storyFlags).toEqual({ stage6Stranger: 1 })
+    expect(readFirebasePlayerProgress().storyFlags).toEqual({ stage6Rescue: 1 })
     expect(hasSeenStage6Story()).toBe(true)
   })
 
@@ -286,13 +287,75 @@ describe('plays once per player (progress.storyFlags.stage6Stranger)', () => {
     expect(hasSeenStage6Story()).toBe(false)
   })
 
-  it('the client allow-list and database.rules.json agree on the flag id', () => {
-    expect(STORY_FLAG_IDS).toEqual([STAGE6_STORY_FLAG_ID])
+  it('the client allow-list and database.rules.json agree on the flag ids (new + legacy)', () => {
+    expect(STAGE6_STORY_FLAG_ID).toBe('stage6Rescue')
+    expect([...STORY_FLAG_IDS].sort()).toEqual(['stage6Rescue', 'stage6Stranger'])
     const rules = JSON.parse(readFileSync(resolve('database.rules.json'), 'utf8'))
     const progressRules = rules.rules.users.$uid.progress
     const storyRule = progressRules.storyFlags.$storyId['.validate']
+    const ruleIds = [...storyRule.matchAll(/\$storyId === '([^']*)'/g)].map((m) => m[1])
+    expect(ruleIds.sort()).toEqual([...STORY_FLAG_IDS].sort())
     expect(storyRule).toContain("newData.val() === 1")
-    expect(storyRule).toContain(`$storyId === '${STAGE6_STORY_FLAG_ID}'`)
+  })
+})
+
+// 2026-12-09 장면 교체(Terry "보여줘"): 옛 장면(stage6Stranger)을 본 계정도 새 구출 장면을 한 번 본다.
+describe('legacy stage6Stranger flag (saw the 12-07 scene)', () => {
+  function hydrateWith(storyFlags) {
+    const snapshot = buildEmptySnapshot()
+    snapshot.progress.storyFlags = storyFlags
+    expect(applyCloudProgressSnapshot(snapshot, user)).toBe(true)
+  }
+
+  it('old flag only → the new scene still plays once, then not again', () => {
+    hydrateWith({ stage6Stranger: 1 })
+    expect(readFirebasePlayerProgress().storyFlags).toEqual({ stage6Stranger: 1 })
+    expect(shouldPlayStage6Story({ stageId: 'stage6', phase: 'cleared' })).toBe(true)
+    expect(markStage6StorySeen()).toBe(true)
+    expect(readFirebasePlayerProgress().storyFlags).toEqual({ stage6Stranger: 1, stage6Rescue: 1 })
+    expect(shouldPlayStage6Story({ stageId: 'stage6', phase: 'cleared' })).toBe(false)
+  })
+
+  it('new flag set → does not play', () => {
+    hydrateWith({ stage6Rescue: 1 })
+    expect(shouldPlayStage6Story({ stageId: 'stage6', phase: 'cleared' })).toBe(false)
+  })
+
+  it('old flag survives load → save round trip alongside the new one', () => {
+    hydrateWith({ stage6Stranger: 1 })
+    markStage6StorySeen()
+    const saved = buildCloudProgressSnapshot()
+    expect(saved.progress.storyFlags).toEqual({ stage6Stranger: 1, stage6Rescue: 1 })
+  })
+})
+
+// Terry 2026-12-09 "무조건 나는 계속 봐야돼": 최고관리자(projectAdmin.isProjectMaster)는 클리어마다 본다.
+describe('project master sees it on every clear', () => {
+  const master = { uid: user.uid, email: PROJECT_MASTER_EMAIL, emailVerified: true, providerIds: ['google.com'] }
+
+  it('admin with the flag already set → plays', () => {
+    const snapshot = buildEmptySnapshot()
+    snapshot.progress.storyFlags = { stage6Rescue: 1 }
+    applyCloudProgressSnapshot(snapshot, user)
+    expect(hasSeenStage6Story()).toBe(true)
+    expect(shouldPlayStage6Story({ stageId: 'stage6', phase: 'cleared', user: master })).toBe(true)
+    markStage6StorySeen() // also the session memory
+    expect(shouldPlayStage6Story({ stageId: 'stage6', phase: 'cleared', user: master })).toBe(true)
+  })
+
+  it('non-admin with the flag set → does not play', () => {
+    const snapshot = buildEmptySnapshot()
+    snapshot.progress.storyFlags = { stage6Rescue: 1 }
+    applyCloudProgressSnapshot(snapshot, user)
+    const plain = { ...master, email: 'someone@example.com' }
+    expect(shouldPlayStage6Story({ stageId: 'stage6', phase: 'cleared', user: plain })).toBe(false)
+    expect(shouldPlayStage6Story({ stageId: 'stage6', phase: 'cleared', user: { ...master, emailVerified: false } })).toBe(false)
+    expect(shouldPlayStage6Story({ stageId: 'stage6', phase: 'cleared', user: null })).toBe(false)
+  })
+
+  it('admin still only on a Stage 6 clear', () => {
+    expect(shouldPlayStage6Story({ stageId: 'stage5', phase: 'cleared', user: master })).toBe(false)
+    expect(shouldPlayStage6Story({ stageId: 'stage6', phase: 'gameover', user: master })).toBe(false)
   })
 })
 

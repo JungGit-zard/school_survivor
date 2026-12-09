@@ -10,6 +10,7 @@ import { useGameStore } from '../store/useGameStore.js'
 import { useAuthStore } from '../store/useAuthStore.js'
 import { _resetFirebaseProgressForTests, _seedHydratedFirebaseProgressForTests, readFirebasePlayerProgress, setCloudProgressUser } from '../lib/firebaseProgress.js'
 import { getLocale, setLocale } from '../lib/i18n.js'
+import { PROJECT_MASTER_EMAIL } from '../lib/projectAdmin.js'
 import { resetRuntimeTime, setRuntimeElapsedMs } from '../lib/gameRuntimeTime.js'
 import { STAGE6_CLEAR_PANEL_HOLD_MS, resetStage6ClearPanelHoldLedger } from './useStage6ClearPanelHold.js'
 import { STAGE6_STORY_BEAT_START_MS as B, STAGE6_STORY_LEAVE_MS, _resetStage6StoryForTests, stage6StoryCamera, stage6StoryState } from '../lib/stage6StoryScene.js'
@@ -154,7 +155,7 @@ describe('Stage 6 story cut', () => {
     expect(q('part1-ending-catcher')).not.toBeNull()
   })
 
-  it('signed in: the scene sets progress.storyFlags.stage6Stranger (no save call of its own)', () => {
+  it('signed in: the scene sets progress.storyFlags.stage6Rescue (no save call of its own)', () => {
     _seedHydratedFirebaseProgressForTests({ uid: 'story-hud-user' })
     expect(readFirebasePlayerProgress().storyFlags).toEqual({})
     clearStage('stage6', 805)
@@ -164,7 +165,41 @@ describe('Stage 6 story cut', () => {
     tap()
     advance(STAGE6_STORY_LEAVE_MS)
     tap()
-    expect(readFirebasePlayerProgress().storyFlags).toEqual({ stage6Stranger: 1 })
+    expect(readFirebasePlayerProgress().storyFlags).toEqual({ stage6Rescue: 1 })
+  })
+
+  // Terry 12-09 "무조건 나는 계속 봐야돼": 최고관리자는 클리어마다 보고, 건너뛰기로 언제든 끝낼 수 있다.
+  it('project master: plays on every Stage 6 clear even with the flag set, and skip still ends it', () => {
+    const master = { uid: 'story-hud-master', email: PROJECT_MASTER_EMAIL, emailVerified: true, providerIds: ['google.com'] }
+    _seedHydratedFirebaseProgressForTests({ uid: master.uid })
+    useAuthStore.setState({ user: master, status: 'signedIn' })
+    for (const gameKey of [811, 812]) {
+      resetStage6ClearPanelHoldLedger()
+      clearStage('stage6', gameKey)
+      advance(STAGE6_CLEAR_PANEL_HOLD_MS)
+      expect(q('stage6-story-catcher'), `clear ${gameKey}`).not.toBeNull()
+      act(() => q('stage6-story-skip').click())
+      expect(q('stage6-story-catcher')).toBeNull()
+      expect(q('part1-ending-catcher')).not.toBeNull()
+      act(() => root.unmount())
+      root = createRoot(container)
+    }
+    expect(readFirebasePlayerProgress().storyFlags).toEqual({ stage6Rescue: 1 })
+  })
+
+  it('a non-master signed-in player with the flag set does not see it again', () => {
+    _seedHydratedFirebaseProgressForTests({ uid: 'story-hud-plain' })
+    useAuthStore.setState({ user: { uid: 'story-hud-plain', email: 'someone@example.com', emailVerified: true, providerIds: ['google.com'] }, status: 'signedIn' })
+    clearStage('stage6', 821)
+    advance(STAGE6_CLEAR_PANEL_HOLD_MS)
+    act(() => q('stage6-story-skip').click())
+    act(() => root.unmount())
+    root = createRoot(container)
+    resetStage6ClearPanelHoldLedger()
+    clearStage('stage6', 822)
+    advance(STAGE6_CLEAR_PANEL_HOLD_MS)
+    expect(q('stage6-story-catcher')).toBeNull()
+    expect(q('part1-ending-catcher')).not.toBeNull()
   })
 
   it.each(['stage3', 'stage5'])('never plays on %s', (stageId) => {

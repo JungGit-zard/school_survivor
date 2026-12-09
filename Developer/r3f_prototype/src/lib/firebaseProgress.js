@@ -90,7 +90,9 @@ const ZOMBIE_ENCOUNTER_TYPES = new Set(['E01', 'E02', 'E03', 'E04', 'E05', 'E06'
 // 한 번만 보는 스토리 장면 표시(Terry 2026-12-07 "한 번만 나오게 저장해"). progress.storyFlags/{id} = 1.
 // 켜지기만 하는 표시라 encounteredZombieTypes와 같은 길(판 끝·로비 이동 저장의 바뀐 잎)로만 클라우드에 간다.
 // database.rules.json progress.storyFlags 허용 목록과 반드시 같이 바꾼다.
-export const STORY_FLAG_IDS = Object.freeze(['stage6Stranger'])
+// stage6Stranger = 12-07 첫 장면을 본 표시(옛 데이터, 더는 아무것도 막지 않지만 지우지 않는다 — 옛 저장이 그대로 읽히고
+// 다시 저장돼야 한다). stage6Rescue = 12-09 구출 장면(Terry "보여줘": 옛 장면을 본 계정도 새 장면을 한 번 본다).
+export const STORY_FLAG_IDS = Object.freeze(['stage6Stranger', 'stage6Rescue'])
 const MISSION_PROGRESS_SCHEMA_VERSION = 1
 const DEFAULT_MISSION_CATALOG_VERSION = 'missions_2026_08_15_v1'
 const MISSION_ID_PATTERN = /^[a-z0-9_]{1,64}$/
