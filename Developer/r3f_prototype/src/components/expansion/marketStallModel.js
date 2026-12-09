@@ -23,7 +23,7 @@ import {
   stripedAwning, triCount,
 } from './bungeoppangStallModel.js'
 import { createMarketSignQuadBuilder } from './marketSigns.js'
-import { getSchoolyardPropMaterial } from './schoolyardProps.js'
+import { getSchoolyardPropMaterial, reseatClonedMaterialColors } from './schoolyardProps.js'
 import { expansionObstacleRotationY } from '../../lib/expansionContent.js'
 
 const P = STALL_PALETTE
@@ -103,7 +103,12 @@ export const marketRoofAlpha = () => ROOF_ALPHA.value
 let _shellMat = null
 export function getMarketStallShellMaterial() {
   if (_shellMat) return _shellMat
-  const m = getSchoolyardPropMaterial().clone() // keeps the vertex-colour emissive patch (and its clone keeps ours)
+  // keeps the vertex-colour emissive patch (and its clone keeps ours). The shared material may already carry an earlier
+  // stage's Studio bookkeeping (studioBaseColor = a THREE.Color): clone() turns it into a number → NaN colour → black stalls
+  // (Stage 7 → 8 in one page load), so the Colors are re-seated and no ownership mark is inherited.
+  const src = getSchoolyardPropMaterial()
+  const m = reseatClonedMaterialColors(src, src.clone())
+  delete m.userData.studioMaterialOwner; delete m.userData.studioMaterialDisposed
   const base = m.onBeforeCompile
   m.onBeforeCompile = (shader, renderer) => {
     base?.call(m, shader, renderer)

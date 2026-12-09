@@ -17,6 +17,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { COMMON_ENEMY_HIT_SPARK } from '../lib/enemyHitVfx.js'
 import { MINI_HEALTH_BAR_STYLE as BAR } from '../lib/miniHealthBarStyle.js'
 import { isVendorCalmAtStall, vendorStallMood, VENDOR_FLINCH_SEC } from './breakableStallVendorPose.js'
+import { reseatClonedMaterialColors } from './expansion/schoolyardProps.js'
 
 export const STALL_HIT_FX = Object.freeze({
   flashSec: 0.09, flashGain: 2.6,
@@ -154,7 +155,9 @@ export function attachStallHitSlot(fx, i, { visual, yaw = 0, solidMesh = null, o
   if (solidMesh?.material && !Array.isArray(solidMesh.material)) {
     slot.restoreMesh = solidMesh; slot.restoreMat = solidMesh.material
     // 공용 재질의 clone은 셰이더 패치(onBeforeCompile·캐시 키)를 함께 옮긴다(schoolyardProps keepShaderOnClone) — 같은 프로그램을 쓴다.
-    slot.ownMat = solidMesh.material.clone()
+    // clone()이 userData를 JSON으로 복사해 Studio의 studioBaseColor(THREE.Color)가 숫자가 되면 튜닝 색이 NaN(검정)이 된다 — 색은 다시 앉힌다.
+    slot.ownMat = reseatClonedMaterialColors(solidMesh.material, solidMesh.material.clone())
+    delete slot.ownMat.userData.studioMaterialOwner; delete slot.ownMat.userData.studioMaterialDisposed
     solidMesh.material = slot.ownMat
     slot.flashMats.push(slot.ownMat)
   }

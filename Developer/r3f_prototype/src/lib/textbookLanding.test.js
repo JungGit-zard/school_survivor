@@ -58,7 +58,13 @@ describe('computeTextbookLanding — 서 있는 부서지는 노점', () => {
     stage7: ['exp_s7_bungeoppang_stall'],
     stage8: ['exp_s8_stall_wa3', 'exp_s8_stall_ea1', 'exp_s8_stall_wb1', 'exp_s8_stall_eb1'],
   }
-  const inside = (o, x, z) => Math.abs(x - o.x) < o.halfX && Math.abs(z - o.z) < o.halfZ
+  // 2026-12-09 스8 배치 A2: 노점은 돈 상자다(rotationY / cosY·sinY) — 판정과 가장자리 거리는 노점 로컬에서 잰다.
+  const local = (o, x, z) => {
+    const c = o.cosY ?? Math.cos(o.rotationY ?? 0); const s = o.sinY ?? Math.sin(o.rotationY ?? 0)
+    const dx = x - o.x; const dz = z - o.z
+    return [dx * c - dz * s, dx * s + dz * c]
+  }
+  const inside = (o, x, z) => { const [lx, lz] = local(o, x, z); return Math.abs(lx) < o.halfX && Math.abs(lz) < o.halfZ }
   function landingPair(stageId, ids, pos, seed) {
     for (const id of ids) retireBreakableStageObstacle(id)
     let before
@@ -86,7 +92,8 @@ describe('computeTextbookLanding — 서 있는 부서지는 노점', () => {
         for (const s of stalls) expect(inside(s, after.x, after.z), `#${i} ${hit.id}`).toBe(false)
         expect(after.x).toBeGreaterThanOrEqual(bounds.minX); expect(after.x).toBeLessThanOrEqual(bounds.maxX)
         expect(after.z).toBeGreaterThanOrEqual(bounds.minZ); expect(after.z).toBeLessThanOrEqual(bounds.maxZ)
-        const gap = Math.hypot(Math.max(0, Math.abs(after.x - hit.x) - hit.halfX), Math.max(0, Math.abs(after.z - hit.z) - hit.halfZ))
+        const [glx, glz] = local(hit, after.x, after.z)
+        const gap = Math.hypot(Math.max(0, Math.abs(glx) - hit.halfX), Math.max(0, Math.abs(glz) - hit.halfZ))
         expect(gap, `#${i}`).toBeCloseTo(0.3, 5)
       }
       expect(changed).toBeGreaterThan(0) // 노점 둘레 사망은 실제로 노점 안에 떨어지기도 한다

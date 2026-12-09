@@ -19,12 +19,23 @@ const _up = new THREE.Vector3(0,1,0), _dir = new THREE.Vector3(), _c = new THREE
 
 const triCount = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3
 
+// Material.clone() deep-copies userData through JSON: a THREE.Color kept there (Studio's studioBaseColor, the untuned
+// original applyStudioTuning recomputes from) comes back as a plain number, and tuning that number gives NaN = a pitch-black
+// prop (2026-12-09: Stage 7 → Stage 8 in one page load, the Stage 8 stall shells cloned the already-tuned shared material).
+// Re-seat every Color the source holds, like StudioTunedGroup's own isolate step does.
+export function reseatClonedMaterialColors(source, copy) {
+ const ud = source?.userData
+ if (!ud || !copy?.userData) return copy
+ for (const key of Object.keys(ud)) if (ud[key]?.isColor) copy.userData[key] = ud[key].clone()
+ return copy
+}
 // Studio isolates materials with clone(), which drops onBeforeCompile; keep the shader patch on clones.
 function keepShaderOnClone(material) {
  material.clone = function cloneWithShaderPatch() {
   const copy = Object.getPrototypeOf(this).clone.call(this)
   copy.onBeforeCompile = this.onBeforeCompile
   copy.customProgramCacheKey = this.customProgramCacheKey
+  reseatClonedMaterialColors(this, copy)
   keepShaderOnClone(copy)
   return copy
  }
