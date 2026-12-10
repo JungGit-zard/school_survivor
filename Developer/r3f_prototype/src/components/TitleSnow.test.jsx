@@ -184,7 +184,7 @@ describe('gameplay snow variant (2026-12-05 audit)', () => {
   })
 
   it('halves the flake size from the same random layout and makes flakes slightly translucent', async () => {
-    const { GAMEPLAY_SNOW_SIZE_SCALE, GAMEPLAY_SNOW_OPACITY } = await import('./TitleSnow.jsx')
+    const { GAMEPLAY_SNOW_SIZE_SCALE, GAMEPLAY_SNOW_OPACITY, GAMEPLAY_SNOW_ATLAS_PAD } = await import('./TitleSnow.jsx')
     const title = createTitleSnow({ count: 26, createCanvas: noCanvas })
     const game = createTitleSnow({ count: 26, createCanvas: noCanvas, gameplay: true })
     expect(GAMEPLAY_SNOW_SIZE_SCALE).toBe(0.5)
@@ -193,7 +193,8 @@ describe('gameplay snow variant (2026-12-05 audit)', () => {
     const tm = title.geometry.getAttribute('aMotion').array, gm = game.geometry.getAttribute('aMotion').array
     const ts = title.geometry.getAttribute('aSeed').array, gs = game.geometry.getAttribute('aSeed').array
     for (let i = 0; i < 26; i += 1) {
-      expect(gm[i * 4 + 1]).toBeCloseTo(tm[i * 4 + 1] * 0.5, 5) // size
+      // 게임 화면 아틀라스 칸이 PAD배(그림자 번짐 자리)라 사각형도 PAD배 — 보이는 결정 크기는 타이틀의 절반 그대로.
+      expect(gm[i * 4 + 1]).toBeCloseTo(tm[i * 4 + 1] * 0.5 * GAMEPLAY_SNOW_ATLAS_PAD, 5) // size
       expect(gm[i * 4]).toBe(tm[i * 4]) // fall speed unchanged
       expect(gm[i * 4 + 2]).toBe(tm[i * 4 + 2]) // screen-plane spin only (front-facing, Terry 12-02)
       expect(gs[i * 4]).toBe(ts[i * 4])
@@ -218,25 +219,53 @@ describe('gameplay snow variant (2026-12-05 audit)', () => {
   })
 
   // 2026-12-11 Terry "눈송이는 희게 테두리 없어": one pure-white stroke per crystal, no coloured edge, no tint.
-  it('draws pure white flakes with no outline on both title and gameplay atlases', () => {
+  // 게임 화면만 결정 뒤에 아주 옅은 회색 번짐(그림자)을 깐다 — S4 급식실 흰 바닥에서 묻히지 않게. 또렷한 테두리는 없다.
+  it('draws pure white flakes with no outline; gameplay adds only a soft, low-alpha blurred shadow', async () => {
+    const { GAMEPLAY_SNOW_SHADOW } = await import('./TitleSnow.jsx')
     const record = () => {
       const strokes = []
-      const ctx = new Proxy({}, {
-        get: (target, key) => {
-          if (key in target) return target[key]
-          if (key === 'stroke') return () => { strokes.push([target.strokeStyle, target.lineWidth]) }
+      const stack = []
+      const target = { shadowColor: 'rgba(0, 0, 0, 0)', shadowBlur: 0, shadowOffsetX: 0 }
+      const ctx = new Proxy(target, {
+        get: (t, key) => {
+          if (key in t) return t[key]
+          if (key === 'save') return () => { stack.push({ ...t }) }
+          if (key === 'restore') return () => { Object.assign(t, stack.pop() ?? {}) }
+          if (key === 'stroke') return () => { strokes.push({ color: t.strokeStyle, shadowColor: t.shadowColor, blur: t.shadowBlur, offset: t.shadowOffsetX }) }
           return () => {}
         },
-        set: (target, key, value) => { target[key] = value; return true },
+        set: (t, key, value) => { t[key] = value; return true },
       })
-      return { canvas: { getContext: () => ctx }, strokes }
+      const canvas = { getContext: () => ctx }
+      return { canvas, strokes }
     }
     const title = record(); drawSnowflakeAtlas(title.canvas)
+    expect(title.canvas.width).toBe(256)
+    expect(title.strokes).toHaveLength(4) // one stroke per crystal variant — no edge pass underneath
+    for (const stroke of title.strokes) {
+      expect(stroke.color).toBe('#ffffff')
+      expect(stroke.offset).toBe(0)
+    }
+
     const game = record()
     const snow = createTitleSnow({ count: 4, createCanvas: () => game.canvas, gameplay: true })
-    for (const { strokes } of [title, game]) {
-      expect(strokes).toHaveLength(4) // one stroke per crystal variant — no edge pass underneath
-      for (const [color] of strokes) expect(color).toBe('#ffffff')
+    expect(game.canvas.width).toBe(512)
+    // 보이는 붓질: 결정마다 순백 한 번, 그림자 없음(번짐은 따로 깐다).
+    const visible = game.strokes.filter((stroke) => stroke.offset === 0)
+    expect(visible).toHaveLength(4)
+    for (const stroke of visible) {
+      expect(stroke.color).toBe('#ffffff')
+      expect(stroke.blur).toBe(0)
+    }
+    // 번짐 붓질: 붓은 캔버스 밖(오프셋 ≥ 캔버스 폭)이라 그림자만 찍힌다. 큰 blur + 낮은 알파 회색 = 또렷한 가장자리 없음.
+    const shadows = game.strokes.filter((stroke) => stroke.offset !== 0)
+    expect(shadows).toHaveLength(4 * GAMEPLAY_SNOW_SHADOW.passes)
+    for (const stroke of shadows) {
+      expect(stroke.offset).toBeGreaterThanOrEqual(game.canvas.width)
+      expect(stroke.blur).toBeGreaterThanOrEqual(12)
+      const [r, g, b, a] = stroke.shadowColor.match(/[\d.]+/g).map(Number)
+      expect(a).toBeLessThanOrEqual(0.6)
+      expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThanOrEqual(40) // 회색 계열(남색·색 테두리 아님)
     }
     expect(snow.material.fragmentShader).not.toMatch(/gl_FragColor\.rgb\s*\*=/)
     snow.dispose()

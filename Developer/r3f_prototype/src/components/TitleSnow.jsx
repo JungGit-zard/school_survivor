@@ -118,9 +118,18 @@ function traceCrystal(ctx, r, variant) {
 export const SNOWFLAKE_FILL = '#ffffff'
 export const SNOWFLAKE_LINE_WIDTH = 8
 export const SNOWFLAKE_GLOW = Object.freeze({ color: 'rgba(255, 255, 255, 0.55)', blur: 6 })
+const SNOWFLAKE_RADIUS = ATLAS_CELL * 0.4
 
-export function drawSnowflakeAtlas(canvas) {
-  const size = ATLAS_CELL * 2
+// 게임 화면 눈의 그림자(2026-12-11): 순백 결정이 S4 급식실 흰 바닥에 묻혀 안 보였다(예전 남색 테두리가 하던 일).
+// 테두리 대신 결정 뒤에 아주 옅은 회색 번짐만 깐다 — 큰 blur라 또렷한 가장자리가 없고, 결정 자체는 순백 그대로다.
+// 번짐이 칸 밖으로 잘리지 않게 게임 화면 아틀라스는 칸을 2배(256px)로 넓히고 결정은 같은 크기(r 51px)로 그린 뒤,
+// 사각형을 2배로 키워 화면에 보이는 결정 크기는 그대로 둔다(createTitleSnow). 타이틀 눈은 바뀌지 않는다.
+export const GAMEPLAY_SNOW_SHADOW = Object.freeze({ color: 'rgba(40, 50, 70, 0.6)', blur: 18, passes: 3 })
+export const GAMEPLAY_SNOW_ATLAS_PAD = 2
+
+export function drawSnowflakeAtlas(canvas, { gameplay = false } = {}) {
+  const cell = gameplay ? ATLAS_CELL * GAMEPLAY_SNOW_ATLAS_PAD : ATLAS_CELL
+  const size = cell * 2
   canvas.width = size
   canvas.height = size
   const ctx = canvas.getContext?.('2d')
@@ -129,16 +138,30 @@ export function drawSnowflakeAtlas(canvas) {
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
   for (let variant = 0; variant < TITLE_SNOW_VARIANTS; variant += 1) {
-    const cx = (variant % 2) * ATLAS_CELL + ATLAS_CELL / 2
-    const cy = Math.floor(variant / 2) * ATLAS_CELL + ATLAS_CELL / 2
-    const r = ATLAS_CELL * 0.4
+    const cx = (variant % 2) * cell + cell / 2
+    const cy = Math.floor(variant / 2) * cell + cell / 2
     ctx.save()
     ctx.translate(cx, cy)
-    traceCrystal(ctx, r, variant)
-    ctx.shadowColor = SNOWFLAKE_GLOW.color
-    ctx.shadowBlur = SNOWFLAKE_GLOW.blur
-    ctx.strokeStyle = SNOWFLAKE_FILL
+    traceCrystal(ctx, SNOWFLAKE_RADIUS, variant)
     ctx.lineWidth = SNOWFLAKE_LINE_WIDTH
+    if (gameplay) {
+      // 그림자만 남기고 붓은 칸 밖(멀리)에 둔다: 같은 경로를 shadowOffset으로 되돌려 번짐만 결정 자리에 찍는다.
+      ctx.save()
+      ctx.shadowColor = GAMEPLAY_SNOW_SHADOW.color
+      ctx.shadowBlur = GAMEPLAY_SNOW_SHADOW.blur
+      ctx.shadowOffsetX = size * 4
+      ctx.translate(-size * 4, 0)
+      ctx.strokeStyle = '#000000'
+      // 경로는 translate 전에 만들어졌으므로 변환을 따라가지 않는다 — 다시 그린다.
+      traceCrystal(ctx, SNOWFLAKE_RADIUS, variant)
+      for (let pass = 0; pass < GAMEPLAY_SNOW_SHADOW.passes; pass += 1) ctx.stroke()
+      ctx.restore()
+      traceCrystal(ctx, SNOWFLAKE_RADIUS, variant)
+    } else {
+      ctx.shadowColor = SNOWFLAKE_GLOW.color
+      ctx.shadowBlur = SNOWFLAKE_GLOW.blur
+    }
+    ctx.strokeStyle = SNOWFLAKE_FILL
     ctx.stroke()
     ctx.restore()
   }
@@ -244,7 +267,7 @@ export function createTitleSnow({
   gameplay = false,
 } = {}) {
   const canvas = createCanvas()
-  if (canvas) drawSnowflakeAtlas(canvas)
+  if (canvas) drawSnowflakeAtlas(canvas, { gameplay })
   const texture = new CanvasTexture(canvas)
   texture.generateMipmaps = true
   texture.minFilter = LinearMipmapLinearFilter
@@ -260,7 +283,8 @@ export function createTitleSnow({
   const { seed, motion, sway } = buildInstanceAttributes(count, random)
   if (gameplay) {
     for (let i = 0; i < count; i += 1) {
-      motion[i * 4 + 1] *= GAMEPLAY_SNOW_SIZE_SCALE
+      // 아틀라스 칸이 GAMEPLAY_SNOW_ATLAS_PAD배라 사각형도 그만큼 키워 결정 크기는 그대로 보인다.
+      motion[i * 4 + 1] *= GAMEPLAY_SNOW_SIZE_SCALE * GAMEPLAY_SNOW_ATLAS_PAD
       sway[i * 3 + 2] = GAMEPLAY_SNOW_OPACITY
     }
   }

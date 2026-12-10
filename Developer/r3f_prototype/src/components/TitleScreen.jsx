@@ -146,6 +146,14 @@ const TITLE_INTRO_CSS = `
     .title-main-stack { gap: 2px !important; }
     .title-start-tag { min-height: 48px !important; font-size: 16px !important; letter-spacing: 0 !important; white-space: nowrap; padding: 0 10px 0 22px !important; }
   }
+  /* 가로 폰 + 로그인(2026-12-11, 844x390): 프레임이 ~220px라 카드가 문의하기 옆에서 32px로 찌그러져 로그아웃만 보였다.
+     카드가 첫 줄 전체(GoogleAccountPanel 한 줄 카드, 14 → 68px)를 쓰고, 문의하기·언어 버튼은 둘째 줄(74 → 118px)에
+     세로 화면과 같은 순서(언어 왼쪽, 문의하기 오른쪽)로 나란히 내려간다. 칠판은 그 아래로 8px 내린다(116 → 124). */
+  @media (max-height: 480px) {
+    [data-title-account] [data-title-language] { top: max(74px, calc(env(safe-area-inset-top, 0px) + 68px)) !important; right: max(92px, calc(env(safe-area-inset-right, 0px) + 88px)) !important; }
+    [data-title-account] [data-title-contact] { top: max(74px, calc(env(safe-area-inset-top, 0px) + 68px)) !important; }
+    .title-content.title-content--account { top: calc(env(safe-area-inset-top, 0px) + 124px) !important; }
+  }
   @media (prefers-reduced-motion: reduce) {
     .title-intro-letter, .title-intro-scene, .title-chalk-underline path { animation: none; }
     .title-start-tag, .title-sticker { transition: none; }
@@ -382,7 +390,7 @@ export default function TitleScreen({
   }
 
   return (
-    <div style={styles.root}>
+    <div style={styles.root} data-title-account={authUser?.uid ? '' : undefined}>
       <style data-title-intro-css>{TITLE_INTRO_CSS}</style>
       <ChalkFilterDefs />
       <TitleBackdrop />
@@ -392,7 +400,7 @@ export default function TitleScreen({
       />
 
       <GoogleAccountPanel compact />
-      <a href={`/landing?lang=${encodeURIComponent(locale || 'ko')}#inquiry`} className="title-main-action title-sticker" style={{
+      <a href={`/landing?lang=${encodeURIComponent(locale || 'ko')}#inquiry`} data-title-contact className="title-main-action title-sticker" style={{
         ...styles.contactLink,
         ...(cheatMenuButtonVisible ? { top: 'max(66px, calc(env(safe-area-inset-top, 0px) + 60px))' } : {}),
       }}>{(ZOMBIE_BOARD_COPY[locale] || ZOMBIE_BOARD_COPY.ko).contact}</a>

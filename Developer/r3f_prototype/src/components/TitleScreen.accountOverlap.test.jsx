@@ -5,7 +5,7 @@ import React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import TitleScreen from './TitleScreen.jsx'
-import { GoogleAccountPanelView, TITLE_ACCOUNT_CARD_NARROW_WIDTH, TITLE_ACCOUNT_CARD_WIDTH } from './GoogleAccountPanel.jsx'
+import { GoogleAccountPanelView, TITLE_ACCOUNT_CARD_LANDSCAPE_WIDTH, TITLE_ACCOUNT_CARD_NARROW_WIDTH, TITLE_ACCOUNT_CARD_WIDTH } from './GoogleAccountPanel.jsx'
 import { useLocaleStore } from '../lib/i18n.js'
 
 vi.mock('./TitleSceneCanvas.jsx', () => ({ default: () => null }))
@@ -72,7 +72,7 @@ describe('signed-in title account card vs the KO language button', () => {
   it.each([360, 384, 390, 430])('at %ipx the one-line card ends above the chalkboard name ribbon', () => {
     const doc = renderTitle()
     const css = doc.querySelector('style[data-google-account-accessibility-css]').textContent
-    const phone = mediaBlock(css, '@media (max-width: 480px) {', /google-account-detail \{ display: none/)
+    const phone = mediaBlock(css, '@media (max-width: 480px), (max-height: 480px) {', /google-account-detail \{ display: none/)
     expect(phone).toMatch(/\.google-account-avatar \{ width: 22px !important; height: 22px !important;/)
     expect(phone).toMatch(/grid-template-columns: minmax\(0, 1fr\) auto !important;/)
     const padding = phone.match(/padding: (\d+)px \d+px (\d+)px \d+px !important;/)
@@ -93,13 +93,46 @@ describe('signed-in title account card vs the KO language button', () => {
     expect(cssPx(shift[1], 384)).toBeGreaterThanOrEqual(cardBottom + 6)
   })
 
+  // 2026-12-11 가로 폰(844x390): 9:16 프레임이 ~220px라 카드가 문의하기 옆에서 32px로 찌그러져 로그아웃만 보였다.
+  // 가로 폰에서는 카드가 첫 줄 전체를 쓰고, 언어·문의하기는 둘째 줄로, 칠판은 그 아래로 내려간다.
+  it.each([202, 220, 242])('landscape frame %ipx: one-line card spans row 1, language + contact sit on row 2 above the board', (frameWidth) => {
+    const doc = renderTitle()
+    const root = doc.querySelector('[data-title-account]')
+    expect(root).not.toBeNull()
+    expect(root.querySelector('[data-title-contact]')).not.toBeNull()
+    const accountCss = doc.querySelector('style[data-google-account-accessibility-css]').textContent
+    const landscape = mediaBlock(accountCss, '@media (max-height: 480px) {', /google-account-panel--title \{ width:/)
+    expect(landscape).toContain(`width: ${TITLE_ACCOUNT_CARD_LANDSCAPE_WIDTH} !important;`)
+    // 한 줄 카드 규칙이 가로 폰에도 걸린다.
+    mediaBlock(accountCss, '@media (max-width: 480px), (max-height: 480px) {', /google-account-detail \{ display: none/)
+
+    const cardWidth = cssPx(TITLE_ACCOUNT_CARD_LANDSCAPE_WIDTH, frameWidth)
+    const logout = Array.from(doc.querySelectorAll('[data-account-title-card] button')).find((button) => button.textContent.trim() === '로그아웃')
+    // 이름 칸 = 카드 − 테두리·패딩 13 − 아바타 22 − 간격 4 − 간격 6 − 로그아웃(min 58). 이름이 몇 글자는 보여야 한다.
+    expect(cardWidth - 13 - 22 - 4 - 6 - cssPx(inlineStyle(logout)['min-width'], frameWidth)).toBeGreaterThanOrEqual(70)
+
+    const titleCss = doc.querySelector('style[data-title-intro-css]').textContent
+    const block = titleCss.slice(titleCss.indexOf('[data-title-account] [data-title-language]') - 200)
+    const rowTwoTop = block.match(/\[data-title-account\] \[data-title-language\] \{ top: (max\([^;]+\)) !important; right: (max\([^;]+\)) !important; \}/)
+    expect(rowTwoTop).not.toBeNull()
+    expect(block).toMatch(/\[data-title-account\] \[data-title-contact\] \{ top: max\(74px/)
+    const cardBottom = 14 + 44 + 3 + 3 + 4
+    const rowTop = cssPx(rowTwoTop[1], frameWidth)
+    expect(rowTop).toBeGreaterThanOrEqual(cardBottom + 4)
+    // 언어 버튼(폭 72)이 문의하기(오른쪽 12 + 폭 72) 왼쪽에 겹치지 않고 앉는다.
+    expect(cssPx(rowTwoTop[2], frameWidth)).toBeGreaterThanOrEqual(12 + 72 + 6)
+    const boardTop = block.match(/\.title-content\.title-content--account \{ top: (calc\([^;]+\)) !important; \}/)
+    expect(boardTop).not.toBeNull()
+    expect(cssPx(boardTop[1], frameWidth)).toBeGreaterThanOrEqual(rowTop + 44 + 4)
+  })
+
   it('uses the shared width constants and one-line ellipsis rules for the title card', () => {
     const doc = renderTitle()
     const card = doc.querySelector('[data-account-title-card]')
     expect(inlineStyle(card).width).toBe(TITLE_ACCOUNT_CARD_WIDTH)
     expect(narrowTitleCardWidth(doc)).toBe(TITLE_ACCOUNT_CARD_NARROW_WIDTH)
     const css = doc.querySelector('style[data-google-account-accessibility-css]').textContent
-    expect(css).toMatch(/@media \(max-width: 480px\) \{\s*\.google-account-panel\.google-account-panel--title strong,[\s\S]*?-webkit-line-clamp: 1 !important;/)
+    expect(css).toMatch(/@media \(max-width: 480px\), \(max-height: 480px\) \{\s*\.google-account-panel\.google-account-panel--title strong,[\s\S]*?-webkit-line-clamp: 1 !important;/)
     // 데스크톱 프레임(≈506px)은 300px 상한 그대로라 모습이 같다.
     expect(cssPx(TITLE_ACCOUNT_CARD_WIDTH, 506)).toBe(300)
   })

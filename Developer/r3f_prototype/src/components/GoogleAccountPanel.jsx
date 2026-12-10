@@ -13,6 +13,10 @@ import { t, useT } from '../lib/i18n.js'
 export const TITLE_ACCOUNT_CARD_WIDTH = 'min(300px, calc(100% - 188px))'
 // 화면 폭 360px 이하에서 카드가 한 열(이름 위, 로그아웃 아래)로 접힐 때의 폭.
 export const TITLE_ACCOUNT_CARD_NARROW_WIDTH = 'min(218px, calc(100% - 188px))'
+// 가로 폰(높이 <= 480px)의 타이틀 카드 폭. 9:16 프레임이 ~220px뿐이라 위 식(100% − 188px)으로는 32px로 찌그러져
+// 로그아웃만 보였다(2026-12-11, 844x390). 가로 폰에서는 문의하기·언어 버튼이 둘째 줄로 내려가고(TitleScreen
+// TITLE_INTRO_CSS) 카드가 첫 줄을 좌우 14px 여백만 두고 다 쓴다.
+export const TITLE_ACCOUNT_CARD_LANDSCAPE_WIDTH = 'min(300px, calc(100% - 28px))'
 
 export default function GoogleAccountPanel({ compact = false }) {
   const status = useAuthStore((s) => s.status)
@@ -125,8 +129,8 @@ const GOOGLE_ACCOUNT_ACCESSIBILITY_CSS = `
       width: ${TITLE_ACCOUNT_CARD_NARROW_WIDTH} !important;
     }
   }
-  /* 타이틀 카드는 폰에서 폭이 좁아지므로 이름·이메일을 한 줄 말줄임으로 묶어 칠판을 덜 가린다. */
-  @media (max-width: 480px) {
+  /* 타이틀 카드는 폰에서 폭이 좁아지므로 이름·이메일을 한 줄 말줄임으로 묶어 칠판을 덜 가린다. 가로 폰(높이 <= 480)도 같다. */
+  @media (max-width: 480px), (max-height: 480px) {
     .google-account-panel.google-account-panel--title strong,
     .google-account-panel.google-account-panel--title .google-account-detail {
       overflow: hidden !important;
@@ -136,8 +140,9 @@ const GOOGLE_ACCOUNT_ACCESSIBILITY_CSS = `
   /* 2026-11-30 실폰(384x700) QA: 3줄 카드(이름·이메일·배지)가 y=77까지 내려와 칠판 이름표 리본(y=64~)을 덮었다.
      폰 폭에서는 한 줄 카드로 줄인다 — 이메일은 숨기고(전체 주소는 로비 계정 설정에 있다), 배지는 이름 옆에,
      아바타는 22px. 카드 높이 = 로그아웃 44 + 패딩 3*2 + 테두리 2*2 = 54px → 위 14px에서 68px에 끝난다.
-     좁은 폭(<=360)에서도 한 열로 접지 않는다(접으면 카드가 두 배로 길어져 리본을 다시 덮는다). */
-  @media (max-width: 480px) {
+     좁은 폭(<=360)에서도 한 열로 접지 않는다(접으면 카드가 두 배로 길어져 리본을 다시 덮는다).
+     가로 폰(높이 <= 480, 프레임 폭 ~220px)도 같은 한 줄 카드다 — 2026-12-11 844x390에서 두 줄 카드가 32px로 찌그러졌다. */
+  @media (max-width: 480px), (max-height: 480px) {
     .google-account-panel.google-account-panel--title {
       grid-template-columns: minmax(0, 1fr) auto !important;
       gap: 6px !important;
@@ -153,6 +158,10 @@ const GOOGLE_ACCOUNT_ACCESSIBILITY_CSS = `
     .google-account-panel.google-account-panel--title .google-account-copy { display: flex !important; align-items: center; gap: 4px; min-width: 0; }
     .google-account-panel.google-account-panel--title strong { min-width: 0; white-space: nowrap !important; text-overflow: ellipsis !important; display: block !important; }
     .google-account-panel.google-account-panel--title .google-account-badge { flex: 0 0 auto; margin-top: 0 !important; }
+  }
+  /* 가로 폰: 카드가 첫 줄 전체를 쓴다(문의하기·언어 버튼은 둘째 줄 — TitleScreen TITLE_INTRO_CSS). */
+  @media (max-height: 480px) {
+    .google-account-panel.google-account-panel--title { width: ${TITLE_ACCOUNT_CARD_LANDSCAPE_WIDTH} !important; }
   }
   @media (max-width: 360px) and (max-height: 600px) {
     .google-account-panel {
