@@ -125,11 +125,12 @@
   ],
   "output": {
     "file": "mini_zombies_kenney.glb",
-    "bytes": 94976,
-    "sha256": "736b00e2877367c9160415fdd68e85500c8ca06ff9ccc5adfd947c8677b3439e",
+    "bytes": 94896,
+    "sha256": "0eda3d6d9ad575ee50ee22dd4dbf74637c3b9b47852c627b2793a1dd45212b05",
     "parts": 109,
     "triangles": 13382,
-    "atlas": "512x512 PNG 8697 bytes, embedded once",
+    "atlas": "512x512 PNG 8624 bytes, embedded once",
+    "patch20261211": "Palette slots 8 (eyeRed -> eyeWhite) and 10 (eyeOrange -> eyeWhiteSpare) repainted flat #FFFFFF in the embedded atlas only (no red eyes, Terry 2026-12-11); every other atlas pixel and all mesh bytes unchanged. Previous file: bytes 94976, sha256 736b00e2877367c9160415fdd68e85500c8ca06ff9ccc5adfd947c8677b3439e.",
     "toolchain": {
       "gltfTransform": "4.5.1",
       "functions": "4.5.1",

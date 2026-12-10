@@ -89,7 +89,8 @@ for (let s = 0; s < MINI_PALETTE_SLOTS.length; s += 1) {
   const base = [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255]
   for (let y = 0; y < r.height; y += 1) {
     const t = y / (r.height - 1)
-    const k = 1.07 - 0.25 * t
+    // Pure-white slots (eyeWhite, eyeWhiteSpare) stay flat 255 — a gradient would grey the eyes (2026-12-11 "완전한 흰색").
+    const k = hex === 0xffffff ? 1 : 1.07 - 0.25 * t
     for (let x = 0; x < r.width; x += 1) {
       const i = ((r.y + y) * W + r.x + x) * 4
       for (let c = 0; c < 3; c += 1) px[i + c] = Math.max(0, Math.min(255, Math.round(base[c] * k)))

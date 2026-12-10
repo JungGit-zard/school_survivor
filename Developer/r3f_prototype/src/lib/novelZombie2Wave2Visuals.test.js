@@ -218,7 +218,7 @@ describe('E91 교과서 미믹', () => {
     expect(keys.has('armRed')).toBe(true)
     expect(keys.has('bookBlue')).toBe(true) // 표지는 진짜 교과서처럼 파랑
     expect(keys.has('eyeCream')).toBe(true)
-    expect(keys.has('eyeRed')).toBe(false)
+    expect(keys.has('eyeWhite')).toBe(false)
   })
 
   it('깡충 추격 포즈(stun = 깨어남): 행동과 같은 박자(0.5초 중 0.3초 뜀), 뛸 때 뚜껑이 벌어지고 쉴 때 바닥', () => {

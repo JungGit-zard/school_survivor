@@ -3,7 +3,7 @@
 // 한 InstancedMesh(평면 1장 × 인스턴스)가 시장 좀비 전원의 얼굴을 그린다 → 스테이지 8 전체 드로콜 +1.
 // 얼굴 판은 머리 파트 행렬에 붙는다(Mini 보스 얼굴 판과 같은 배치: 눈 중심 = Kenney 눈 조각 중심 x ±0.0721, y 0.1417).
 // Kenney 눈·입 조각은 몸 빌드에서 피부색 채널로 지운다(lib/marketZombieVisuals.js chan eye/mouth → skin).
-// 피부는 그리지 않는다(feature-only alpha, 이미지·텍스처 없음). 예고 중 눈 = 공통 경고색 #FF7A1A. 맞으면 하얗게.
+// 피부는 그리지 않는다(feature-only alpha, 이미지·텍스처 없음). 예고 중 눈 = 공통 경고색 밝은 노랑 #FFDB1A. 맞으면 하얗게.
 // 효과 규칙대로 외곽선 없음.
 //
 // 인스턴스 속성: aFace = (얼굴 번호, 개체 씨앗 0..1, 예고 0/1, 모습 번호), aFaceAux = (피격 플래시 0/1, 예비).
@@ -51,7 +51,7 @@ uniform float uTime;
 varying vec2 vUv;
 varying vec4 vFace;
 varying vec2 vAux;
-const vec3 WARN = vec3(1.0, 0.478, 0.102);
+const vec3 WARN = vec3(1.0, 0.86, 0.1); // telegraph eyes: bright yellow #FFDB1A (was orange #FF7A1A; 2026-12-11 no red eyes)
 float gT; float gWarn; float gSeed;
 float cov(float d) { float a = max(fwidth(d), 1e-5) * 0.75; return 1.0 - smoothstep(-a, a, d); }
 float strokeCov(float d, float w) { return cov(d - max(w, 0.75 * fwidth(d))); }
@@ -69,8 +69,7 @@ void lay(inout vec4 acc, vec3 c, float a) {
 const vec3 CREAM = vec3(1.0, 0.95, 0.74);
 const vec3 INK = vec3(0.07, 0.04, 0.05);
 const vec3 MOUTH = vec3(0.26, 0.05, 0.06);
-const vec3 ZRED = vec3(0.95, 0.12, 0.1);
-// 좀비 눈 한 쌍: 크림 흰자 + 작은 검은(또는 빨간) 동공, 깜박임.
+// 좀비 눈 한 쌍: 크림 흰자 + 작은 검은 동공, 깜박임. 빨간 동공은 쓰지 않는다(2026-12-11).
 void eyes(inout vec4 acc, vec2 p, vec2 r, vec2 pupil, vec3 pupilColor, float lid) {
   float sy = mix(1.0, 0.12, max(blink(3.6), lid));
   vec3 white = gWarn > 0.5 ? WARN : CREAM;
@@ -106,7 +105,7 @@ void face3(vec2 p, inout vec4 acc) {
 }
 // 4 짐꾼(화남): V자 눈썹, 이를 악문 입.
 void face4(vec2 p, inout vec4 acc) {
-  eyes(acc, p, vec2(0.052, 0.046), vec2(0.022, 0.022), ZRED, 0.0);
+  eyes(acc, p, vec2(0.052, 0.046), vec2(0.022, 0.022), INK, 0.0);
   lay(acc, INK, strokeCov(sdSeg(p, vec2(-0.26, 0.15), vec2(-0.08, 0.095)), 0.026));
   lay(acc, INK, strokeCov(sdSeg(p, vec2(0.08, 0.095), vec2(0.26, 0.15)), 0.026));
   lay(acc, INK, cov(sdBox(p, vec2(0.0, -0.19), vec2(0.13, 0.05))));
@@ -123,9 +122,9 @@ void face5(vec2 p, inout vec4 acc) {
   lay(acc, eye, strokeCov(sdArcUp(p, vec2(0.165, 0.01), 0.065), w));
   lay(acc, MOUTH, cov(sdEll(p, vec2(0.0, -0.17), vec2(0.11, 0.06))) * (1.0 - cov(sdEll(p, vec2(0.0, -0.13), vec2(0.13, 0.06)))));
 }
-// 6 마네킹: 깨어나면 빨갛게 빛나는 가는 눈 + 꿰맨 입(진열 중에는 그리지 않는다 — 인스턴스를 넣지 않는다).
+// 6 마네킹: 깨어나면 하얗게 빛나는 가는 눈(2026-12-11 빨강→흰색) + 꿰맨 입(진열 중에는 그리지 않는다 — 인스턴스를 넣지 않는다).
 void face6(vec2 p, inout vec4 acc) {
-  vec3 glow = gWarn > 0.5 ? WARN : vec3(1.0, 0.15, 0.12);
+  vec3 glow = gWarn > 0.5 ? WARN : vec3(1.0);
   float pulse = 0.85 + 0.15 * sin(gT * 9.0 + gSeed * 6.0);
   for (int i = 0; i < 2; i++) {
     vec2 c = vec2(i == 0 ? -0.165 : 0.165, 0.035);
@@ -157,9 +156,9 @@ void face8(vec2 p, inout vec4 acc) {
   lay(acc, MOUTH, cov(sdEll(p, vec2(0.0, -0.19), vec2(0.09, open))));
   lay(acc, vec3(0.95, 0.45, 0.5), cov(sdEll(p, vec2(0.0, -0.19 - open * 0.55), vec2(0.05, open * 0.4))));
 }
-// 9 떡메 치프: 굵은 일자 눈썹, 빨간 눈, 크게 찡그린 입, 볼 흉터.
+// 9 떡메 치프: 굵은 일자 눈썹, 흰 눈(검은 동공), 크게 찡그린 입, 볼 흉터.
 void face9(vec2 p, inout vec4 acc) {
-  eyes(acc, p, vec2(0.056, 0.05), vec2(0.026, 0.026), ZRED, 0.0);
+  eyes(acc, p, vec2(0.056, 0.05), vec2(0.026, 0.026), INK, 0.0);
   lay(acc, INK, strokeCov(sdSeg(p, vec2(-0.27, 0.12), vec2(-0.07, 0.085)), 0.034));
   lay(acc, INK, strokeCov(sdSeg(p, vec2(0.07, 0.085), vec2(0.27, 0.12)), 0.034));
   lay(acc, MOUTH, cov(sdEll(p, vec2(0.0, -0.21), vec2(0.13, 0.05))) * (1.0 - cov(sdEll(p, vec2(0.0, -0.25), vec2(0.15, 0.05)))));

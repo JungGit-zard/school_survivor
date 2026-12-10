@@ -133,7 +133,9 @@ describe('projectile zombie procedural faces', () => {
     }
     expect(PROJECTILE_FACE_FRAGMENT_SHADER).not.toMatch(/texture2D|texture\(/)
     expect(PROJECTILE_FACE_FRAGMENT_SHADER).toContain('fwidth')
-    expect(PROJECTILE_FACE_FRAGMENT_SHADER).toContain('vec3(1.0, 0.478, 0.102)') // #FF7A1A
+    // 2026-12-11 Terry "붉은 눈은 하지 마라": telegraph eyes are bright yellow #FFDB1A, never the old orange #FF7A1A.
+    expect(PROJECTILE_FACE_FRAGMENT_SHADER).toContain('vec3(1.0, 0.86, 0.1)') // #FFDB1A
+    expect(PROJECTILE_FACE_FRAGMENT_SHADER).not.toContain('vec3(1.0, 0.478, 0.102)')
   })
 
   it('applies the requested E52/E53 fixes (no goggle strap, no E53 eye outline, yellow/blue eyes)', () => {

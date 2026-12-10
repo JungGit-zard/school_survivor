@@ -111,8 +111,8 @@ describe('RDZ road zombie look (cheap instanced path)', () => {
     expect(rdz.palette).toBe(ROAD_ZOMBIE_PALETTE)
   })
 
-  it('uses the racer colours: green skin, red eyes, school uniform, dark trousers', () => {
-    expect(ZOMBIE_PALETTE.RDZ).toEqual({ body: 0x2c3a66, skin: 0x7fae5a, eye: 0xd8353a, bottom: 0x2a2a36 })
+  it('uses the racer colours: green skin, white eyes (no red eyes, 2026-12-11), school uniform, dark trousers', () => {
+    expect(ZOMBIE_PALETTE.RDZ).toEqual({ body: 0x2c3a66, skin: 0x7fae5a, eye: 0xffffff, bottom: 0x2a2a36 })
   })
 
   // 2026-11-29: Stage 7 밥줄이 되며 6벌 → 16벌(MAX_ZOMBIE_LOOKS). 새 10벌은 레이서 실루엣 위에 하굣길 소품 하나씩.

@@ -131,7 +131,7 @@ describe('팔레트 슬롯', () => {
     expect(miniPaletteKeyAt(nu, nv)).toBe('zGreen')
     const r = miniPaletteSlotRect('zGreen')
     expect(nv * 512 - r.y).toBeCloseTo(100, 0)
-    expect(miniVariantRemap({ skin: 'zGreen', eye: 'eyeRed', recolor: { r1c1: 'teamBlue' } }, 'r2c5')).toEqual({ r2c5: 'zGreen', eye: 'eyeRed', r1c1: 'teamBlue' })
+    expect(miniVariantRemap({ skin: 'zGreen', eye: 'eyeWhite', recolor: { r1c1: 'teamBlue' } }, 'r2c5')).toEqual({ r2c5: 'zGreen', eye: 'eyeWhite', r1c1: 'teamBlue' })
   })
 })
 

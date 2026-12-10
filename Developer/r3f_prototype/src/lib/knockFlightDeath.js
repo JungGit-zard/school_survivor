@@ -39,7 +39,7 @@ export const KNOCK_FLIGHT_PUFF_COLORS = Object.freeze([0xfff6dc, 0xffffff, 0xffe
 
 const DEFAULT_BODY = 0x4a7a2c
 const DEFAULT_SKIN = 0x8ab060
-const DEFAULT_EYE = 0xff2020
+const DEFAULT_EYE = 0xffffff // 붉은 눈 없음(2026-12-11 Terry)
 
 // Deterministic per-spawn noise (no Math.random): visual only, but stable for tests and replays.
 function noise(seq, k) {

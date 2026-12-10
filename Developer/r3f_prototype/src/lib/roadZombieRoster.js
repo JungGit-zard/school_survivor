@@ -26,7 +26,7 @@ export const ROAD_ZOMBIE_STATS = Object.freeze({ hp: 8, speed: 0.5225, damage: 8
 export const ROAD_ZOMBIE_COLORS = Object.freeze({
   skins: Object.freeze([0x7fae5a, 0x8fa680, 0x6b9a58, 0x93b86a]),
   uniforms: Object.freeze([0x2c3a66, 0x7a2a3a, 0x2f5a44, 0x5a5f6e, 0xe6e6dc, 0x27345a]),
-  eye: 0xd8353a,
+  eye: 0xffffff, // 2026-12-11 Terry "붉은 눈은 하지 마라": 레이서의 빨간 눈 대신 흰 눈
   mouth: 0x3a1210,
   hair: 0x46603a,
   collar: 0xf0f0ea,

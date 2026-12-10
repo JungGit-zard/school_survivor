@@ -27,8 +27,9 @@ export const MINI_PALETTE_SLOTS = Object.freeze([
   ['eye', 0x44444d], ['mouth', 0x44444d],
   // 좀비 피부
   ['zGreen', 0x8ab060], ['zOlive', 0x7e9a5c], ['zPale', 0x9bb26a], ['zMoss', 0x85a85a], ['zShadow', 0x5a4a7a], ['mochiWhite', 0xf6f0e8],
-  // 눈
-  ['eyeRed', 0xff2020], ['eyeViolet', 0xb98cff], ['eyeOrange', 0xff6a2a], ['eyeCream', 0xffe3a0], ['eyeDark', 0x2a2418], ['eyeAmber', 0xffb02a], ['eyeGreen', 0x7cf27c],
+  // 눈. 8·10번 칸은 예전 빨강(eyeRed)·주황(eyeOrange) 눈 칸이었다 — 2026-12-11 Terry "붉은 눈은 하지 마라",
+  // "게임화면 안의 눈은 완전한 흰색"으로 둘 다 순백(그라디언트 없이 칠함)으로 바꿨다. 칸 순서 때문에 10번은 예비 흰 칸으로 남긴다.
+  ['eyeWhite', 0xffffff], ['eyeViolet', 0xb98cff], ['eyeWhiteSpare', 0xffffff], ['eyeCream', 0xffe3a0], ['eyeDark', 0x2a2418], ['eyeAmber', 0xffb02a], ['eyeGreen', 0x7cf27c],
   // 옷·소품
   ['shirtGreen', 0x2f7d3a], ['armRed', 0xd62828], ['shadowCloth', 0x2a1f3d], ['shadowBlack', 0x1a1a1f], ['workBlue', 0x3d6fa8],
   ['capYellow', 0xe8c34a], ['jerseyOrange', 0xe07a1f], ['gymBlue', 0x2d5fd0], ['chefWhite', 0xf0eee6], ['lidGrey', 0x8a8a92],
@@ -120,11 +121,11 @@ export const MINI_MIMIC_SIZE_TELL = 1.15
 // pick   = 같은 typeCode 안에서 몸 고르기: 'single' | 'pair'(짝 2몸) | 'formation'(기수 1 + 말 3)
 export const MINI_ZOMBIE_VISUALS = Object.freeze({
   'n2-class-president': { id: 'E89', stage: 1, chief: true, style: 'command', scale: 1.5, pick: 'single', variants: [
-    { body: 'male-a', skin: 'zGreen', eye: 'eyeRed', recolor: { r2c9: 'shirtGreen' },
+    { body: 'male-a', skin: 'zGreen', eye: 'eyeWhite', recolor: { r2c9: 'shirtGreen' },
       props: [{ prop: 'armband', part: 'armL', anchor: 'upperArm' }] },
   ] },
   'n2-homework-collector': { id: 'E90', stage: 1, style: 'carry', fast: true, scale: 0.95, pick: 'single', variants: [
-    { body: 'female-b', skin: 'zOlive', eye: 'eyeRed', recolor: { r3c1: 'bagMustard', r1c1: 'bagBrown' },
+    { body: 'female-b', skin: 'zOlive', eye: 'eyeWhite', recolor: { r3c1: 'bagMustard', r1c1: 'bagBrown' },
       loose: [{ prop: 'luggage', anchor: 'hipRight', offset: [0, 0, 0.02], scale: 0.62, hook: 'bagScale' }] },
   ] },
   // 미믹 단서 2개(설계): ① 진짜 교과서보다 15% 크다 — 몸 크기를 pool 배율 대신 worldWidth(월드 가로)로 고정한다
@@ -135,7 +136,7 @@ export const MINI_ZOMBIE_VISUALS = Object.freeze({
       { body: 'textbook', eye: 'eyeCream', recolor: { pagesWhite: 'armRed' } },
     ] },
   'n2-train-conductor': { id: 'E92', stage: 2, chief: true, style: 'whistle', scale: 1.5, pick: 'single', variants: [
-    { body: 'male-c', skin: 'zGreen', eye: 'eyeRed', recolor: { r1c1: 'conductorNavy', r3c1: 'conductorGold' },
+    { body: 'male-c', skin: 'zGreen', eye: 'eyeWhite', recolor: { r1c1: 'conductorNavy', r3c1: 'conductorGold' },
       props: [{ prop: 'whistle', part: 'armR', anchor: 'hand', offset: [0, 0.02, 0.05] }] },
   ] },
   'n2-shadow-stepper': { id: 'E93', stage: 2, style: 'stalk', fast: true, scale: 0.95, pick: 'single', variants: [
@@ -143,7 +144,7 @@ export const MINI_ZOMBIE_VISUALS = Object.freeze({
       props: [{ prop: 'sunglasses', part: 'head', anchor: 'eyes' }] },
   ] },
   'n2-mop-pusher': { id: 'E94', stage: 2, style: 'mop', scale: 1.0, pick: 'single', variants: [
-    { body: 'worker', skin: 'zOlive', eye: 'eyeRed', recolor: { r1c1: 'workBlue', r3c1: 'capYellow', r3c0: 'capYellow', r3c5: 'white' },
+    { body: 'worker', skin: 'zOlive', eye: 'eyeWhite', recolor: { r1c1: 'workBlue', r3c1: 'capYellow', r3c0: 'capYellow', r3c5: 'white' },
       props: [{ prop: 'mop', part: 'torso', anchor: 'chest' }] },
   ] },
   'n2-long-rope-duo': { id: 'E95', stage: 3, chief: true, style: 'rope', scale: 1.4, pick: 'pair', variants: [
@@ -153,20 +154,20 @@ export const MINI_ZOMBIE_VISUALS = Object.freeze({
       props: [{ prop: 'headband', part: 'head', anchor: 'brow', recolor: { white: 'teamRed' } }, { prop: 'ropeHandle', part: 'armL', anchor: 'hand' }] },
   ] },
   'n2-dribbler': { id: 'E96', stage: 3, style: 'dribble', scale: 1.0, pick: 'single', variants: [
-    { body: 'male-f', skin: 'zGreen', eye: 'eyeOrange', recolor: { r2c9: 'jerseyOrange' },
+    { body: 'male-f', skin: 'zGreen', eye: 'eyeWhite', recolor: { r2c9: 'jerseyOrange' },
       loose: [{ prop: 'basketball', anchor: 'root', offset: [-0.14, 0, 0.2], lift: true, spin: true }] },
   ] },
   'n2-vaulter': { id: 'E97', stage: 3, style: 'vault', scale: 0.95, pick: 'single', variants: [
     { body: 'female-f', skin: 'zMoss', eye: 'eyeCream', recolor: { r3c1: 'gymBlue', r1c1: 'gymBlue', r1c5: 'white' } },
   ] },
   'n2-big-eater': { id: 'E98', stage: 4, chief: true, style: 'eat', scale: 1.6, pick: 'single', variants: [
-    { body: 'male-b', skin: 'zPale', eye: 'eyeRed', recolor: { r2c15: 'chefWhite' },
+    { body: 'male-b', skin: 'zPale', eye: 'eyeWhite', recolor: { r2c15: 'chefWhite' },
       props: [{ prop: 'bib', part: 'torso', anchor: 'chest' }, { prop: 'spoon', part: 'armR', anchor: 'hand' }],
       // 쩍 벌린 큰 입(코드 프리미티브 — miniZombieGeometry MINI_CODE_PROPS). 예고 때 고개를 젖히면 카메라 쪽으로 입 안이 보인다.
       codeProps: [{ prop: 'gapingMouth', part: 'head', anchor: 'mouth' }] },
   ] },
   'n2-pressure-cooker': { id: 'E99', stage: 4, style: 'rattle', scale: 1.3, pick: 'single', variants: [
-    { body: 'male-e', skin: 'zPale', eye: 'eyeOrange', recolor: { r3c1: 'chefWhite' },
+    { body: 'male-e', skin: 'zPale', eye: 'eyeWhite', recolor: { r3c1: 'chefWhite' },
       props: [{ prop: 'potLid', part: 'head', anchor: 'headTop' }] },
   ] },
   // 2026-11-17: 머리카락(female-a r3c7, 높이 올린 머리)도 떡 흰색 — 위 카메라에서 하얀 찹쌀떡 덩어리로 읽힌다.
@@ -178,7 +179,7 @@ export const MINI_ZOMBIE_VISUALS = Object.freeze({
       props: [{ prop: 'copierHead', part: 'head', anchor: 'headCentre' }] },
   ] },
   'n2-swivel-chair': { id: 'E102', stage: 5, style: 'swivel', scale: 1.0, pick: 'single', variants: [
-    { body: 'female-d', skin: 'zOlive', eye: 'eyeRed', recolor: { r3c3: 'officeGrey' },
+    { body: 'female-d', skin: 'zOlive', eye: 'eyeWhite', recolor: { r3c3: 'officeGrey' },
       // 2026-11-17: 의자를 1.45배로 — 바퀴 5개 다리(별 모양)가 몸 밖으로 나와 위 카메라에서 사무용 회전의자로 읽힌다(등받이도 머리 뒤로 보인다).
       // 좌석이 높아진 만큼 몸을 MINI_SWIVEL_SEAT_LIFT만큼 띄우고(포즈), 의자는 그만큼 내려 바닥에 둔다(offset y).
       loose: [{ prop: 'officeChair', anchor: 'root', offset: [0, -0.05, -0.03], scale: 1.45 }] },
@@ -188,7 +189,7 @@ export const MINI_ZOMBIE_VISUALS = Object.freeze({
       props: [{ prop: 'coffeePot', part: 'armR', anchor: 'hand' }] },
   ] },
   'n2-ball-roll-captain': { id: 'E104', stage: 6, chief: true, style: 'roll', scale: 1.55, pick: 'single', variants: [
-    { body: 'male-g', skin: 'zGreen', eye: 'eyeRed', recolor: { r3c5: 'teamBlue', r2c1: 'white' },
+    { body: 'male-g', skin: 'zGreen', eye: 'eyeWhite', recolor: { r3c5: 'teamBlue', r2c1: 'white' },
       props: [{ prop: 'headband', part: 'head', anchor: 'brow', recolor: { white: 'teamBlue' } }],
       // worldSize 소품은 크기·offset을 월드 단위로 쓴다(공 지름 1.8u, 대장 앞 1.2u). 몸 배율과 무관하게 설계값 그대로.
       // drawnBy: 'rollingBall' = 몸 레이어(MiniZombieLayer)가 그리지 않고 RollingBallLayer가 든 공·굴러가는 공·바닥의 공을
@@ -196,9 +197,9 @@ export const MINI_ZOMBIE_VISUALS = Object.freeze({
       loose: [{ prop: 'giantBall', anchor: 'root', offset: [0, 0, 1.2], worldSize: 1.8, hook: 'ballHeld', drawnBy: 'rollingBall' }] },
   ] },
   'n2-three-legged': { id: 'E105', stage: 6, style: 'threeLegged', scale: 0.95, pick: 'pair', variants: [
-    { body: 'female-c', skin: 'zGreen', eye: 'eyeRed', recolor: { r1c1: 'teamBlue', r2c15: 'white' },
+    { body: 'female-c', skin: 'zGreen', eye: 'eyeWhite', recolor: { r1c1: 'teamBlue', r2c15: 'white' },
       props: [{ prop: 'ankleBand', part: 'legR', anchor: 'ankle' }] },
-    { body: 'male-f', skin: 'zGreen', eye: 'eyeRed', recolor: { r2c9: 'teamBlue' },
+    { body: 'male-f', skin: 'zGreen', eye: 'eyeWhite', recolor: { r2c9: 'teamBlue' },
       props: [{ prop: 'ankleBand', part: 'legL', anchor: 'ankle' }] },
   ] },
   // 2026-11-17 wave 3 둘째 묶음: 네 몸(기수 1 + 말 3)이 한 변형을 나눠 쓴다 — 드로콜이 몸 수만큼 늘지 않는다(몸 12 + 모자 2).
@@ -206,7 +207,7 @@ export const MINI_ZOMBIE_VISUALS = Object.freeze({
   // horse·horseFront·horseLoose). 기수 = 들려서 앉은 몸 + 빨간 운동회 모자(머리 loose, hook riderCap — 말은 0으로 숨김).
   // 모두 파란 머리띠(청군). 몸 male-e(안경) — 같은 스테이지 E104 male-g · E105 female-c/male-f와 겹치지 않는다.
   'n2-cavalry': { id: 'E106', stage: 6, style: 'horse', scale: 1.0, pick: 'formation', variants: [
-    { body: 'male-e', skin: 'zOlive', eye: 'eyeRed', recolor: { r3c1: 'white', r3c15: 'white' },
+    { body: 'male-e', skin: 'zOlive', eye: 'eyeWhite', recolor: { r3c1: 'white', r3c15: 'white' },
       props: [{ prop: 'headband', part: 'head', anchor: 'brow', recolor: { white: 'teamBlue' } }],
       loose: [{ prop: 'cap', part: 'head', anchor: 'headTop', hook: 'riderCap' }] },
   ] },

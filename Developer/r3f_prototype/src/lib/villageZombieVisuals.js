@@ -11,22 +11,22 @@
 export const VILLAGE_MINI_VISUALS = Object.freeze({
   // E107 전동킥보드: 발밑 검은 발판 + 은색 손잡이 기둥(loose, 몸 바닥 기준). 파란 바람막이.
   'v7-kickboard': { id: 'E107', stage: 7, style: 'vault', fast: true, scale: 1.0, pick: 'single', variants: [
-    { body: 'male-f', skin: 'zGreen', eye: 'eyeRed', recolor: { r2c9: 'gymBlue' },
+    { body: 'male-f', skin: 'zGreen', eye: 'eyeWhite', recolor: { r2c9: 'gymBlue' },
       loose: [{ prop: 'v7KickDeck', anchor: 'root', offset: [0, 0, 0.02] }] },
   ] },
   // E108 떡볶이: 빨간 앞치마(가슴) + 오른손에 떡볶이 그릇(흰 그릇·빨간 국물).
   'v7-tteokbokki': { id: 'E108', stage: 7, style: 'serve', scale: 1.1, pick: 'single', variants: [
-    { body: 'female-d', skin: 'zOlive', eye: 'eyeOrange', recolor: { r3c3: 'jerseyOrange' },
+    { body: 'female-d', skin: 'zOlive', eye: 'eyeWhite', recolor: { r3c3: 'jerseyOrange' },
       codeProps: [{ prop: 'v7Apron', part: 'torso', anchor: 'chest' }, { prop: 'v7TteokBowl', part: 'armR', anchor: 'hand' }] },
   ] },
   // E109 편의점 알바: 파란 조끼 몸(셔츠 칸) + 가슴 초록 띠(편의점 조끼 줄무늬) + 노란 명찰.
   'v7-store-clerk': { id: 'E109', stage: 7, style: 'stalk', scale: 1.0, pick: 'single', variants: [
-    { body: 'female-e', skin: 'zMoss', eye: 'eyeRed', recolor: { r3c15: 'workBlue', r1c1: 'shadowCloth' },
+    { body: 'female-e', skin: 'zMoss', eye: 'eyeWhite', recolor: { r3c15: 'workBlue', r1c1: 'shadowCloth' },
       codeProps: [{ prop: 'v7ClerkStripe', part: 'torso', anchor: 'chest' }] },
   ] },
   // E110 택배 상자: 몸 앞에 큰 갈색 상자(노란 테이프)를 안고 걷는다.
   'v7-parcel-box': { id: 'E110', stage: 7, style: 'carry', scale: 1.35, pick: 'single', variants: [
-    { body: 'worker', skin: 'zPale', eye: 'eyeRed', recolor: { r1c1: 'apronBrown', r3c1: 'capYellow', r3c0: 'capYellow' },
+    { body: 'worker', skin: 'zPale', eye: 'eyeWhite', recolor: { r1c1: 'apronBrown', r3c1: 'capYellow', r3c0: 'capYellow' },
       codeProps: [{ prop: 'v7Parcel', part: 'torso', anchor: 'chest' }] },
   ] },
   // E111 전단지 알바: 오른손에 흰 전단지 뭉치(맨 위 노란 장), 노란 모자 칸.
@@ -37,7 +37,7 @@ export const VILLAGE_MINI_VISUALS = Object.freeze({
   // E112 붕어빵 리어카(치프): 리어카(나무 몸통·바퀴 2·줄무늬 차양·붕어빵 판)는 든 동안·밀어 낸 뒤·바닥에 놓인 뒤 모두
   // RollingBallLayer가 한 모양으로 그린다(2026-12-05 threemini — drawnBy: 몸 레이어는 메시를 만들지 않는다, 드로콜 0).
   'v7-bungeoppang-cart': { id: 'E112', stage: 7, chief: true, style: 'roll', scale: 1.55, pick: 'single', variants: [
-    { body: 'male-g', skin: 'zGreen', eye: 'eyeRed', recolor: { r3c5: 'chefWhite', r2c1: 'white' },
+    { body: 'male-g', skin: 'zGreen', eye: 'eyeWhite', recolor: { r3c5: 'chefWhite', r2c1: 'white' },
       loose: [{ prop: 'v7Cart', anchor: 'root', offset: [0, 0, 0.32], hook: 'ballHeld', drawnBy: 'rollingBall' }] },
   ] },
 })

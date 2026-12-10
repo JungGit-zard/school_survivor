@@ -478,3 +478,56 @@ describe('hit flash keeps Studio-owned materials', () => {
     expect(source).toContain('node.material=node.userData.expansionFlashRestore')
   })
 })
+
+// 2026-12-11 Terry "붉은 눈은 하지 마라", "게임화면 안의 눈은 완전한 흰색": no zombie anywhere has red / orange-red eyes.
+describe('no red eyes', () => {
+  const isRedOrOrange = (hex) => {
+    const r = ((hex >> 16) & 255) / 255; const g = ((hex >> 8) & 255) / 255; const b = (hex & 255) / 255
+    const max = Math.max(r, g, b); const min = Math.min(r, g, b); const d = max - min
+    if (max === 0 || d / max < 0.45 || max < 0.35) return false
+    let h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4
+    h *= 60; if (h < 0) h += 360
+    // red (any brightness) or bright orange-red; dark tan/brown eyes (E73 0x8a5a2a, E84 0xb87a50) are natural, not red.
+    return h <= 20 || h >= 335 || (h <= 32 && max > 0.85)
+  }
+
+  it('every ZOMBIE_PALETTE eye (pooled bodies, death debris, knock-flight) is not red or orange-red', () => {
+    const red = Object.entries(ZOMBIE_PALETTE).filter(([, pal]) => Number.isFinite(pal?.eye) && isRedOrOrange(pal.eye)).map(([type]) => type)
+    expect(red).toEqual([])
+    for (const type of ['E01', 'E02', 'E03', 'E05', 'E06', 'B01', 'B03', 'RZG', 'E34', 'E35', 'E36', 'E40', 'E41', 'E42', 'E71', 'E74', 'E79', 'E80', 'RDZ', 'XSL']) {
+      expect(ZOMBIE_PALETTE[type].eye, type).toBe(0xffffff)
+    }
+    expect(B03_PE_TEACHER_PALETTE.eye).toBe(0xffffff)
+  })
+
+  it('the title and the game share the same white eye (no title-only eye colour branch)', () => {
+    expect(zombieMeshSource).not.toContain('TITLE_CALM_EYE_COLOR')
+    expect(zombieMeshSource).not.toMatch(/calmFace \? [A-Z_]+ : pal\.eye/)
+  })
+
+  it('Kenney Mini eye slots used by zombies are never red or orange', async () => {
+    const { MINI_PALETTE_SLOTS, MINI_ZOMBIE_VISUALS } = await import('../lib/miniZombieRoster.js')
+    const { VILLAGE_MINI_VISUALS } = await import('../lib/villageZombieVisuals.js')
+    const slotHex = Object.fromEntries(MINI_PALETTE_SLOTS)
+    expect(slotHex.eyeWhite).toBe(0xffffff)
+    expect(slotHex.eyeWhiteSpare).toBe(0xffffff)
+    for (const [name, hex] of MINI_PALETTE_SLOTS) if (name.startsWith('eye')) expect(isRedOrOrange(hex), name).toBe(false)
+    const tables = [MINI_ZOMBIE_VISUALS, VILLAGE_MINI_VISUALS]
+    for (const table of tables) for (const visual of Object.values(table)) for (const variant of visual.variants ?? []) {
+      if (variant.eye) expect(isRedOrOrange(slotHex[variant.eye]), `${visual.id ?? ''} ${variant.eye}`).toBe(false)
+    }
+  })
+
+  it('face shaders draw no red pupils and telegraph eyes are yellow, not orange-red', async () => {
+    const shaderFiles = ['../lib/marketZombieFace.js', '../lib/projectileZombieFace.js', './MiniBossMesh.jsx', './B10ViceBossMesh.jsx', './SantaZombieMeshes.jsx']
+    for (const file of shaderFiles) {
+      const src = readFileSync(new URL(file, import.meta.url), 'utf8')
+      expect(src, file).not.toContain('vec3(1.0, 0.478, 0.102)')
+      expect(src, file).not.toContain('ZRED')
+      expect(src, file).not.toContain('vec3(0.7, 0.04, 0.05)')
+      expect(src, file).not.toContain('vec3(1.0, 0.15, 0.12)')
+    }
+    const { FACE_WARN_COLOR } = await import('../lib/projectileZombieFace.js')
+    expect(isRedOrOrange(FACE_WARN_COLOR)).toBe(false)
+  })
+})

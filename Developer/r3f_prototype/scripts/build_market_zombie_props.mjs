@@ -57,7 +57,7 @@ const MODELS = [
 const srgbToLinear = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
 const SLOT_LIN = MINI_PALETTE_SLOTS.map(([name, hex]) => [name, [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255].map((v) => srgbToLinear(v / 255))])
 // Slots that are only for faces/teeth/special effects — never pick them for a prop colour.
-const SKIP_SLOTS = new Set(['eye', 'mouth', 'eyeRed', 'eyeViolet', 'eyeOrange', 'eyeCream', 'eyeDark', 'eyeAmber', 'eyeGreen', 'teeth', 'zGreen', 'zOlive', 'zPale', 'zMoss', 'zShadow'])
+const SKIP_SLOTS = new Set(['eye', 'mouth', 'eyeWhite', 'eyeViolet', 'eyeWhiteSpare', 'eyeCream', 'eyeDark', 'eyeAmber', 'eyeGreen', 'teeth', 'zGreen', 'zOlive', 'zPale', 'zMoss', 'zShadow'])
 function nearestSlot(rgb) {
   const lin = rgb.map((v) => srgbToLinear(v / 255))
   let best = null; let bestD = Infinity

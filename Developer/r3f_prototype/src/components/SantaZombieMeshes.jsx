@@ -71,7 +71,7 @@ const C = SANTA_ZOMBIE_COLORS
 // Death-debris / palette lookups (EnemyDeathCollapse reads ZOMBIE_PALETTE[type]).
 export const SANTA_ZOMBIE_PALETTE_ENTRIES = Object.freeze({
   XSG: Object.freeze({ body: C.coat, skin: C.skin, eye: C.zombieEye, mark: C.fur }),
-  XSL: Object.freeze({ body: C.sleighRed, skin: C.deerFur, eye: C.rudolphNose, mark: C.sleighGold }),
+  XSL: Object.freeze({ body: C.sleighRed, skin: C.deerFur, eye: 0xffffff, mark: C.sleighGold }), // 눈 파편 = 흰색(붉은 눈 없음, 2026-12-11)
 })
 
 // ── Block tables ────────────────────────────────────────────────────────────
@@ -399,8 +399,9 @@ export const SANTA_FACE_FRAGMENT_SHADER = `
     float scarMask = clamp(scar, 0.0, 1.0);
     vec3 color = vec3(0.16, 0.08, 0.16);
     color = mix(color, vec3(0.86, 0.36, 0.40), cheekMask);
-    color = mix(color, vec3(1.0, 0.88, 0.34), eyeMask);
-    color = mix(color, vec3(0.7, 0.04, 0.05), clamp(pupils, 0.0, 1.0));
+    // white eyes + dark pupils (2026-12-11 no red eyes; were yellow eyes with red pupils)
+    color = mix(color, vec3(1.0), eyeMask);
+    color = mix(color, vec3(0.05, 0.03, 0.04), clamp(pupils, 0.0, 1.0));
     color = mix(color, vec3(0.97, 0.96, 0.92), browMask);
     color = mix(color, vec3(0.45, 0.07, 0.10), scarMask);
     float alpha = max(max(socketMask * 0.55, eyeMask), max(max(browMask, cheekMask), scarMask));

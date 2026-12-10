@@ -37,7 +37,7 @@ export function getMiniBossMaterials(atlas) {
   return entry
 }
 
-// B05 엄한 얼굴: 동그란 눈(안경 고리 안), 치켜뜬 눈썹, 훈화하듯 동그랗게 벌린 입. 경고(warn) 때 눈이 공통 경고색(#FF7A1A).
+// B05 엄한 얼굴: 동그란 눈(안경 고리 안), 치켜뜬 눈썹, 훈화하듯 동그랗게 벌린 입. 경고(warn) 때 눈이 공통 경고색(밝은 노랑 #FFDB1A — 2026-12-11 Terry "붉은 눈은 하지 마라", 주황이었다).
 // B10 얼굴 셰이더와 같은 좌표 규약(p.x × 1.27, 눈 ±0.165) — 그래서 같은 얼굴 판 배치를 쓴다. 텍스처 없음.
 export const B05_FACE_FRAGMENT_SHADER = /* glsl */`
 uniform float uTime;
@@ -57,7 +57,7 @@ void main() {
   float brows = max(stroke(sdSeg(p, vec2(-0.24, 0.13), vec2(-0.1, 0.15)), 0.018), stroke(sdSeg(p, vec2(0.1, 0.15), vec2(0.24, 0.13)), 0.018));
   float talk = 0.5 + 0.5 * sin(uTime * 9.0);
   float mouth = cov(sdEll(p, vec2(0.0, -0.2), vec2(0.05, mix(0.018, 0.04, talk * (0.4 + 0.6 * uWarn)))));
-  vec3 eyeColor = mix(vec3(1.0, 0.95, 0.78), vec3(1.0, 0.478, 0.102), uWarn);
+  vec3 eyeColor = mix(vec3(1.0, 0.95, 0.78), vec3(1.0, 0.86, 0.1), uWarn);
   vec3 color = vec3(0.0);
   float alpha = 0.0;
   color = mix(color, eyeColor, eyes); alpha = max(alpha, eyes);
@@ -88,7 +88,7 @@ void main() {
   float smile = max(stroke(sdArcUp(p, vec2(-0.165, 0.015), 0.06), 0.018), stroke(sdArcUp(p, vec2(0.165, 0.015), 0.06), 0.018));
   float wide = max(cov(sdEll(p, vec2(-0.165, 0.035), vec2(0.055))), cov(sdEll(p, vec2(0.165, 0.035), vec2(0.055))));
   float eyes = mix(smile, wide, uWarn);
-  vec3 eyeColor = mix(vec3(0.07, 0.04, 0.05), vec3(1.0, 0.478, 0.102), uWarn);
+  vec3 eyeColor = mix(vec3(0.07, 0.04, 0.05), vec3(1.0, 0.86, 0.1), uWarn);
   color = mix(color, eyeColor, eyes); alpha = max(alpha, eyes);
   float talk = 0.5 + 0.5 * sin(uTime * 6.0);
   float mouth = cov(sdEll(p, vec2(0.0, -0.19), vec2(0.12, mix(0.035, 0.055, talk * (0.4 + 0.6 * uWarn))))) * (1.0 - cov(sdEll(p, vec2(0.0, -0.15), vec2(0.14, 0.045))));

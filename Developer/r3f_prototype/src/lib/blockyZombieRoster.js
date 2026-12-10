@@ -77,17 +77,18 @@ export function blockyZombieTelegraphMs(typeCode) {
 export const BLOCKY_ZOMBIE_TYPE_NAME_SLOTS = BLOCKY_ZOMBIE_TYPES
 
 // 사망 파편(EnemyDeathCollapse)과 팔레트 조회용 대표색. 아틀라스에서 읽은 옷·피부 근사색이다.
+// 눈 파편은 붉은색을 쓰지 않는다(2026-12-11 Terry "붉은 눈은 하지 마라") — 붉던 E71·E74·E79·E80은 흰색.
 export const BLOCKY_ZOMBIE_PALETTE_ENTRIES = Object.freeze({
-  E71: Object.freeze({ body: 0x2c2f45, skin: 0x7f9a6a, eye: 0xd8353a }),
+  E71: Object.freeze({ body: 0x2c2f45, skin: 0x7f9a6a, eye: 0xffffff }),
   E72: Object.freeze({ body: 0x27345a, skin: 0x7f9a6a, eye: 0xe0c040 }),
   E73: Object.freeze({ body: 0x3e57a0, skin: 0x7f9a6a, eye: 0x8a5a2a }),
-  E74: Object.freeze({ body: 0xa3868c, skin: 0x9a9eaa, eye: 0xd8353a }),
+  E74: Object.freeze({ body: 0xa3868c, skin: 0x9a9eaa, eye: 0xffffff }),
   E75: Object.freeze({ body: 0x9a7fb0, skin: 0x9a9eaa, eye: 0x9a5ad0 }),
   E76: Object.freeze({ body: 0x2f9a80, skin: 0x3fae8c, eye: 0x6b4a2e }),
   E77: Object.freeze({ body: 0xe0b030, skin: 0xe0b030, eye: 0x202020 }),
   E78: Object.freeze({ body: 0xb8cfe0, skin: 0x8fa680, eye: 0x9aa0a8 }),
-  E79: Object.freeze({ body: 0x23252c, skin: 0x6b7a58, eye: 0xc0303a }),
-  E80: Object.freeze({ body: 0x2aa080, skin: 0xe8ece0, eye: 0xc03040 }),
+  E79: Object.freeze({ body: 0x23252c, skin: 0x6b7a58, eye: 0xffffff }),
+  E80: Object.freeze({ body: 0x2aa080, skin: 0xe8ece0, eye: 0xffffff }),
   E81: Object.freeze({ body: 0x3a9a5a, skin: 0x8fa680, eye: 0xf0f0f0 }),
   E82: Object.freeze({ body: 0x7f9a6a, skin: 0x7f9a6a, eye: 0x3a9a6a }),
   E83: Object.freeze({ body: 0xb03a3a, skin: 0x6b7a58, eye: 0x3a5aa0 }),

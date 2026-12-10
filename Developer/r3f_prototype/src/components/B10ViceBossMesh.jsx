@@ -90,7 +90,7 @@ function ViceBlock({ name, size, position, rotation, color, emissive = 0.08, out
 }
 
 // 절차적 얼굴: 반쯤 감긴 피곤한 눈, 찌푸린 눈썹, 처진 입, 팔자 주름. 예고(warn) 중에는 눈이
-// 공통 경고색(#FF7A1A, 투사체 좀비 얼굴과 같은 값)으로 빛난다. 피부는 그리지 않는다(feature-only alpha).
+// 공통 경고색(밝은 노랑 #FFDB1A, 투사체 좀비 얼굴과 같은 값 — 2026-12-11 주황→노랑)으로 빛난다. 피부는 그리지 않는다(feature-only alpha).
 export const B10_FACE_FRAGMENT_SHADER = /* glsl */`
 uniform float uTime;
 uniform float uWarn;
@@ -109,7 +109,7 @@ void main() {
   float brows = max(stroke(sdSeg(p, vec2(-0.25, 0.135), vec2(-0.08, 0.1)), 0.02), stroke(sdSeg(p, vec2(0.08, 0.1), vec2(0.25, 0.135)), 0.02));
   float mouth = max(stroke(sdSeg(p, vec2(-0.12, -0.2), vec2(0.0, -0.17)), 0.016), stroke(sdSeg(p, vec2(0.0, -0.17), vec2(0.12, -0.2)), 0.016));
   float folds = max(stroke(sdSeg(p, vec2(-0.13, -0.06), vec2(-0.17, -0.16)), 0.01), stroke(sdSeg(p, vec2(0.13, -0.06), vec2(0.17, -0.16)), 0.01));
-  vec3 eyeColor = mix(vec3(1.0, 0.95, 0.78), vec3(1.0, 0.478, 0.102), uWarn);
+  vec3 eyeColor = mix(vec3(1.0, 0.95, 0.78), vec3(1.0, 0.86, 0.1), uWarn);
   vec3 color = vec3(0.0);
   float alpha = 0.0;
   color = mix(color, eyeColor, eyes); alpha = max(alpha, eyes);

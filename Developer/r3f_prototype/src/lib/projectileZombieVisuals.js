@@ -412,7 +412,8 @@ export function getProjectileZombieSlotColors(type) {
 }
 
 // ZOMBIE_PALETTE 항목(사망 파편 EnemyDeathCollapse 등이 직접 조회한다).
+// 눈 파편은 흰색(2026-12-11 Terry "붉은 눈은 하지 마라" — 예전엔 대표 소품색이라 빨간 소품 종은 빨간 눈 조각이 튀었다).
 export const PROJECTILE_ZOMBIE_PALETTE_ENTRIES = Object.freeze(Object.fromEntries(PROJECTILE_ZOMBIE_TYPES.map((type) => {
   const pal = PROJECTILE_ZOMBIE_VISUALS[type].palette
-  return [type, Object.freeze({ body: pal.top, skin: pal.skin, eye: pal.accent, bottom: pal.bottom })]
+  return [type, Object.freeze({ body: pal.top, skin: pal.skin, eye: 0xffffff, bottom: pal.bottom })]
 })))

@@ -27,20 +27,21 @@ const disableRaycast = () => null
 export const ZOMBIE_CHARACTER_CHAMFER_STEPS = 1
 
 // 타입별 색상 팔레트
+// 눈(eye): 붉은·주황 눈은 쓰지 않는다 — 전부 순백 0xffffff(2026-12-11 Terry "붉은 눈은 하지 마라", "게임화면 안의 눈은 완전한 흰색").
 export const ZOMBIE_PALETTE = {
-  E01: { body: 0x4a7a2c, skin: 0x8ab060, eye: 0xff2020 },
-  E02: { body: 0x7a28b8, skin: 0xb870d8, eye: 0xff8020 },
-  E03: { body: 0x253e18, skin: 0x425e30, eye: 0xff2020 },
+  E01: { body: 0x4a7a2c, skin: 0x8ab060, eye: 0xffffff },
+  E02: { body: 0x7a28b8, skin: 0xb870d8, eye: 0xffffff },
+  E03: { body: 0x253e18, skin: 0x425e30, eye: 0xffffff },
   E04: { body: 0xb05010, skin: 0xd08840, eye: 0xffcc00 },
-  E05: { body: 0x9a1818, skin: 0xc84030, eye: 0xff0000 },
-  E06: { body: 0x520808, skin: 0x801818, eye: 0xff4400 },
-  B01: { body: 0x100808, skin: 0x281010, eye: 0xff0000 },
+  E05: { body: 0x9a1818, skin: 0xc84030, eye: 0xffffff },
+  E06: { body: 0x520808, skin: 0x801818, eye: 0xffffff },
+  B01: { body: 0x100808, skin: 0x281010, eye: 0xffffff },
   B02: { body: 0x111923, skin: 0x8fb0d8, eye: 0x111111 },
-  B03: { body: 0x18324a, skin: 0x91ad68, eye: 0xff493d },
+  B03: { body: 0x18324a, skin: 0x91ad68, eye: 0xffffff },
   RZL: { body: 0x5a2484, skin: 0x8fa85e, eye: 0x101010 },
   RZC: { body: 0x1671a6, skin: 0x8fa85e, eye: 0x101010 },
   RZT: { body: 0xa87843, skin: 0x8fa85e, eye: 0xffd45c },
-  RZG: { body: 0x173a5e, skin: 0x88a75f, eye: 0xff573d },
+  RZG: { body: 0x173a5e, skin: 0x88a75f, eye: 0xffffff },
   E08: { body: 0x5a3b16, skin: 0x9bb66a, eye: 0xffd23a, coin: 0xf6c844, coinDark: 0xb97316, coinBag: 0x8a5a24 },
   // E07/B04는 전용 메시 분기(ProceduralFaceTestZombie / B04ChefBossMesh)를 쓰지만
   // EnemyDeathCollapse가 ZOMBIE_PALETTE[type]을 직접 조회한다. 항목이 없어 E01 녹색으로
@@ -50,15 +51,15 @@ export const ZOMBIE_PALETTE = {
   // B10 교감 좀비(Stage 5 보스, B10ViceBossMesh 전용 분기). 사망 파편 색 조회용.
   B10: { body: 0x4b5d7a, skin: 0x9dbf8a, eye: 0x101010 },
   // 신규 일반 좀비 12종. 제한된 평면 색만 쓰고 mark는 표식 박스 하나의 색이다.
-  E34: { body: 0x4f5a22, skin: 0x8a9452, eye: 0xff2020, mark: 0xd8dca0 },
-  E35: { body: 0x1d3a38, skin: 0x5c7b72, eye: 0xff2020, mark: 0x9fc4b4 },
-  E36: { body: 0x9a7a3c, skin: 0xc2a86a, eye: 0xff2020, mark: 0xe8d9a8 },
+  E34: { body: 0x4f5a22, skin: 0x8a9452, eye: 0xffffff, mark: 0xd8dca0 },
+  E35: { body: 0x1d3a38, skin: 0x5c7b72, eye: 0xffffff, mark: 0x9fc4b4 },
+  E36: { body: 0x9a7a3c, skin: 0xc2a86a, eye: 0xffffff, mark: 0xe8d9a8 },
   E37: { body: 0x44607a, skin: 0x7e99ad, eye: 0xffb02a, mark: 0xd4e2ea },
   E38: { body: 0x1f3356, skin: 0x6fa8a0, eye: 0xffb02a, mark: 0xbfe3dc },
   E39: { body: 0x173430, skin: 0x4e716a, eye: 0xffb02a, mark: 0xf0e6c6 },
-  E40: { body: 0x5b3a86, skin: 0x9a7ec0, eye: 0xff6a2a, mark: 0xe8812e },
-  E41: { body: 0x1c6a6a, skin: 0x62a3a0, eye: 0xff6a2a, mark: 0xcfe8e4 },
-  E42: { body: 0x6b2a4a, skin: 0xa06b86, eye: 0xff6a2a, mark: 0xe0b8cc },
+  E40: { body: 0x5b3a86, skin: 0x9a7ec0, eye: 0xffffff, mark: 0xe8812e },
+  E41: { body: 0x1c6a6a, skin: 0x62a3a0, eye: 0xffffff, mark: 0xcfe8e4 },
+  E42: { body: 0x6b2a4a, skin: 0xa06b86, eye: 0xffffff, mark: 0xe0b8cc },
   E43: { body: 0xd8cfa8, skin: 0xb6ad86, eye: 0x2a2418, mark: 0x2f8f8a },
   E44: { body: 0x322a62, skin: 0x6d659c, eye: 0xffe3a0, mark: 0xcdc7e6 },
   E45: { body: 0x1b3d44, skin: 0x567f85, eye: 0xffe3a0, mark: 0xf2e8cc },
@@ -159,7 +160,7 @@ export const B03_PE_TEACHER_PALETTE = {
   shoe: 0xe9e7dd,
   sole: 0x25282d,
   hair: 0x27231f,
-  eye: 0xff493d,
+  eye: 0xffffff,
   mouth: 0x3a1210,
   teeth: 0xefe8c9,
 }
@@ -1226,9 +1227,6 @@ function setZombieScale(object, multiplier) {
 
 // animPhase: 'normal' | 'warn' | 'charge' | 'stun' | 'retreat'
 // staticPose: 로비 보스 카드처럼 상호작용 없는 프리뷰에서 내부 파트 애니메이션 계산을 완전히 건너뛰는 정적 포즈 게이트.
-// 타이틀 진열(calmFace)의 기본 블록 좀비 눈 색: 흰색(붉은·주황 눈 대신). 게임 좀비는 pal.eye 그대로다.
-export const TITLE_CALM_EYE_COLOR = 0xffffff
-
 export default function ZombieMesh({ type = 'E01', animPhase = 'normal', hitFlash = false, isMatilda = false, staticPose = false, titleRunPose = false, bossFaceRecipe, idleRig = null, attackStateRef = null, calmFace = false }) {
   const p    = useRef({})
   const pal  = ZOMBIE_PALETTE[type] ?? ZOMBIE_PALETTE.E01
@@ -1723,9 +1721,9 @@ export default function ZombieMesh({ type = 'E01', animPhase = 'normal', hitFlas
       {/* ── 머리 ── */}
       <group ref={reg('head')} position={[0, 0.82, 0]}>
         <ZBlock size={[0.52, 0.48, 0.46]} position={[0, 0, 0]}       color={pal.skin} emissive={0.08} outlineScale={1.08} flash={hitFlash} />
-        {/* 눈 (빨갛게 빛남). calmFace(타이틀 전용)면 흰 눈 — 2026-12-11 Terry "붉은 눈은 하지 마라", "타이틀에서 눈도 흰색" */}
-        <ZBlock size={[0.10, 0.09, 0.06]} position={[-0.12, 0.04, 0.24]} color={calmFace ? TITLE_CALM_EYE_COLOR : pal.eye} emissive={0.9} outlineScale={1.0} flash={hitFlash} />
-        <ZBlock size={[0.10, 0.09, 0.06]} position={[ 0.12, 0.04, 0.24]} color={calmFace ? TITLE_CALM_EYE_COLOR : pal.eye} emissive={0.9} outlineScale={1.0} flash={hitFlash} />
+        {/* 눈 (빛나는 흰 눈) — 2026-12-11 Terry "붉은 눈은 하지 마라", "게임화면 안의 눈은 완전한 흰색": 게임·타이틀 공통 pal.eye */}
+        <ZBlock size={[0.10, 0.09, 0.06]} position={[-0.12, 0.04, 0.24]} color={pal.eye} emissive={0.9} outlineScale={1.0} flash={hitFlash} />
+        <ZBlock size={[0.10, 0.09, 0.06]} position={[ 0.12, 0.04, 0.24]} color={pal.eye} emissive={0.9} outlineScale={1.0} flash={hitFlash} />
       </group>
 
       {/* ── 몸통 ── */}

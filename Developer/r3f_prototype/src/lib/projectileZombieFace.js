@@ -4,13 +4,13 @@
 // 설계: zombie_15_design_20261031.md §3, threemini 리뷰 §2(Q1/Q2/Q6)·§4.
 // - UV 실거리 SDF + fwidth AA + 최소 획 클램프 max(w, 0.75·fwidth)
 // - 얼굴 어휘 = 눈 쌍 1 + 입 1 + 큰 색 영역 1, 얼굴당 SDF 프리미티브 12개 이하
-// - 예고 중 눈은 공통 경고색 #FF7A1A
+// - 예고 중 눈은 공통 경고색 밝은 노랑 #FFDB1A(2026-12-11 Terry "붉은 눈은 하지 마라": 주황 #FF7A1A였다)
 // - 피부는 그리지 않는다(feature-only alpha). 머리 박스 앞면 위에 소프트 알파로 얹는다.
 // E07(웃는얼굴)은 이 모듈에 넣지 않는다(Studio 절대법칙, 리뷰 Q4).
 import * as THREE from 'three'
 import { PROJECTILE_ZOMBIE_TYPES, projectileZombieTypeCodeAt } from './projectileZombieVisuals.js'
 
-export const FACE_WARN_COLOR = 0xff7a1a
+export const FACE_WARN_COLOR = 0xffdb1a
 // 얼굴 쿼드: 머리 박스 앞면(0.52 x 0.48, z = +0.23) 바로 앞, 머리 로컬 ε.
 export const FACE_HEAD_BASE = Object.freeze([0.52, 0.48, 0.46])
 export const FACE_SURFACE_EPSILON = 0.006
@@ -62,7 +62,7 @@ export const PROJECTILE_FACE_FRAGMENT_SHADER = /* glsl */`
 varying vec2 vUv;
 varying vec4 vFace;   // x faceId, y time(s), z telegraph on, w telegraph progress
 varying vec2 vAux;    // x aspect, y hit flash
-const vec3 WARN = vec3(1.0, 0.478, 0.102);
+const vec3 WARN = vec3(1.0, 0.86, 0.1);
 const float TAU = 6.2831853;
 float gTime; float gTele; bool gTel;
 
