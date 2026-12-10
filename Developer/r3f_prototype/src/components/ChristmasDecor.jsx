@@ -22,6 +22,7 @@ import { useFrame } from '@react-three/fiber'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { getCachedChamferedBoxGeo, getSharedOutlineMat, inflateScale } from '../lib/toon.js'
 import { getSantaToonMaterial } from './SantaZombieMeshes.jsx'
+import { backgroundOutline } from '../lib/backgroundOutline.js'
 
 const disableRaycast = () => null
 
@@ -206,7 +207,19 @@ const _s = new THREE.Vector3()
 const _c = new THREE.Color()
 
 // 행 목록 → 몸(위치·법선·색·aGlow) 1개 + 외곽선 헐(위치만) 1개.
-export function buildChristmasDecorGeometry(rows) {
+// background(게임 스테이지 세트, 2026-12-10 Terry 「배경 외곽선 30% 얇게 + 로자리보다 굵지 않게」): 헐을 비율(inflateScale)로 키우면
+// 큰 트리 선이 두꺼워진다 → 축마다 절대 두께로 민다(예전 두께의 0.7배, 로자리 선 상한; placeScale = 세트 배율). 타이틀은 그대로.
+const _hullSize = new THREE.Vector3()
+function backgroundHullScale(hull, os, placeScale) {
+  hull.computeBoundingBox()
+  hull.boundingBox.getSize(_hullSize)
+  const axis = (size) => {
+    const half = size / 2
+    return half > 1e-6 ? 1 + backgroundOutline(half * (os - 1), placeScale) / half : 1
+  }
+  return _s.set(axis(_hullSize.x), axis(_hullSize.y), axis(_hullSize.z))
+}
+export function buildChristmasDecorGeometry(rows, { background = false, placeScale = 1 } = {}) {
   const bodies = []
   const hulls = []
   for (const r of rows) {
@@ -231,7 +244,7 @@ export function buildChristmasDecorGeometry(rows) {
     const hull = shapeGeometry(r)
     hull.deleteAttribute('normal')
     const os = inflateScale(r.outline)
-    _m.compose(_p, _q, _s.set(os, os, os))
+    _m.compose(_p, _q, background ? backgroundHullScale(hull, os, placeScale) : _s.set(os, os, os))
     hull.applyMatrix4(_m)
     hulls.push(hull)
   }
@@ -275,8 +288,10 @@ export function getChristmasStarMaterial() {
 }
 
 // 모듈 단위 캐시(타이틀·스테이지가 같은 지오메트리를 공유한다. 앱이 살아 있는 동안 한 번만 만든다).
+// background = 스테이지용 얇은 외곽선 판(배율마다 하나, 별 몸은 공유).
 let _cache = null
-export function getChristmasDecorGeometries() {
+const _backgroundCache = new Map()
+export function getChristmasDecorGeometries({ background = false, placeScale = 1 } = {}) {
   if (!_cache) {
     _cache = {
       treeAndGifts: buildChristmasDecorGeometry([...treeRows(), ...giftRows()]),
@@ -284,7 +299,18 @@ export function getChristmasDecorGeometries() {
       snowman: buildChristmasDecorGeometry(snowmanRows()),
     }
   }
-  return _cache
+  if (!background) return _cache
+  let geos = _backgroundCache.get(placeScale)
+  if (!geos) {
+    const opts = { background: true, placeScale }
+    geos = {
+      treeAndGifts: buildChristmasDecorGeometry([...treeRows(), ...giftRows()], opts),
+      star: _cache.star,
+      snowman: buildChristmasDecorGeometry(snowmanRows(), opts),
+    }
+    _backgroundCache.set(placeScale, geos)
+  }
+  return geos
 }
 
 function DecorPart({ name, geometry }) {
@@ -334,8 +360,8 @@ function StarHalo({ animate }) {
 }
 
 // 트리(+선물·별)와 눈사람을 각자 원하는 자리에 둘 수 있게 나눠 내보낸다.
-export function ChristmasTree({ position = [0, 0, 0], rotationY = 0, scale = 1, animate = true }) {
-  const geos = getChristmasDecorGeometries()
+export function ChristmasTree({ position = [0, 0, 0], rotationY = 0, scale = 1, animate = true, background = false }) {
+  const geos = getChristmasDecorGeometries({ background, placeScale: scale })
   return (
     <group name="christmas-tree" position={position} rotation={[0, rotationY, 0]} scale={scale}>
       <DecorPart name="christmas-tree" geometry={geos.treeAndGifts} />
@@ -347,8 +373,8 @@ export function ChristmasTree({ position = [0, 0, 0], rotationY = 0, scale = 1, 
   )
 }
 
-export function ChristmasSnowman({ position = [0, 0, 0], rotationY = 0, scale = 1 }) {
-  const geos = getChristmasDecorGeometries()
+export function ChristmasSnowman({ position = [0, 0, 0], rotationY = 0, scale = 1, background = false }) {
+  const geos = getChristmasDecorGeometries({ background, placeScale: scale })
   return (
     <group name="christmas-snowman" position={position} rotation={[0, rotationY, 0]} scale={scale}>
       <DecorPart name="christmas-snowman" geometry={geos.snowman} />
@@ -356,14 +382,14 @@ export function ChristmasSnowman({ position = [0, 0, 0], rotationY = 0, scale = 
   )
 }
 
-// 스테이지용 한 세트: 트리 중심 (x,z), 눈사람은 트리 기준 snowman = [dx, dz](모델 단위 — scale을 곱한다).
+// 스테이지용 한 세트: 트리 중심 (x,z), 눈사람은 트리 기준 snowman = [dx, dz](모델 단위 — scale을 곱한다). 배경이라 얇은 외곽선.
 export function ChristmasDecorSet({ x, z, snowman = [-1.75, 0.45], scale = 1, animate = true }) {
   const sx = x + snowman[0] * scale
   const sz = z + snowman[1] * scale
   return (
     <group name="christmas-decor-set">
-      <ChristmasTree position={[x, 0, z]} scale={scale} animate={animate} />
-      <ChristmasSnowman position={[sx, 0, sz]} rotationY={snowman[0] < 0 ? 0.25 : 0} scale={scale} />
+      <ChristmasTree position={[x, 0, z]} scale={scale} animate={animate} background />
+      <ChristmasSnowman position={[sx, 0, sz]} rotationY={snowman[0] < 0 ? 0.25 : 0} scale={scale} background />
     </group>
   )
 }

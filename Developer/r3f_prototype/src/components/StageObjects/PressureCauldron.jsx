@@ -9,6 +9,7 @@ import {
   STAGE_PROP_UNIT_BOX_GEOMETRY,
 } from './propRendering.js'
 import { getCachedCylinderGeo } from '../../lib/toon.js'
+import { backgroundOutline } from '../../lib/backgroundOutline.js'
 import { getRuntimeElapsedMs } from '../../lib/gameRuntimeTime.js'
 import {
   PRESSURE_CAULDRON_BOIL_LEAD_MS,
@@ -28,6 +29,14 @@ import Stage4CauldronGroundWarning from './Stage4CauldronGroundWarning.jsx'
 
 const OUTLINE_SCALE = 1.035
 export const PRESSURE_CAULDRON_BASE_SCALE = 0.4
+
+// Background hull (Terry 12-10 "배경 외곽선 30% 얇게, 로자리보다 굵지 않게"): the old hull was the part scaled by 1.035, so
+// the 3.3-radius vessel got a ~0.05 u line. Now every axis is pushed out by an absolute width — 0.7x the old push, capped at
+// Rosari's line (model units under the 0.4 base scale).
+function backgroundHullAxis(half) {
+  if (!(half > 1e-6)) return 1
+  return 1 + backgroundOutline(half * (OUTLINE_SCALE - 1), PRESSURE_CAULDRON_BASE_SCALE) / half
+}
 
 const BOILING_SMOKE_PUFFS = [
   [0, 4.10, 0],
@@ -75,7 +84,7 @@ function Box({ position = [0, 0, 0], rotation = [0, 0, 0], scale, material, outl
     <group ref={groupRef} position={position} rotation={rotation}>
       <mesh {...STAGE_PROP_SURFACE_RENDERING} geometry={STAGE_PROP_UNIT_BOX_GEOMETRY} material={material} scale={scale} />
       {outline && (
-        <mesh {...STAGE_PROP_OUTLINE_RENDERING} userData={getStagePropOutlineUserData()} geometry={STAGE_PROP_UNIT_BOX_GEOMETRY} material={outline} scale={scale.map((value) => value * OUTLINE_SCALE)} />
+        <mesh {...STAGE_PROP_OUTLINE_RENDERING} userData={getStagePropOutlineUserData()} geometry={STAGE_PROP_UNIT_BOX_GEOMETRY} material={outline} scale={scale.map((value) => value * backgroundHullAxis(Math.abs(value) / 2))} />
       )}
     </group>
   )
@@ -83,11 +92,13 @@ function Box({ position = [0, 0, 0], rotation = [0, 0, 0], scale, material, outl
 
 function Cylinder({ position = [0, 0, 0], rotation = [0, 0, 0], args, material, outlined = false, meshRef }) {
   const geometry = getCachedCylinderGeo(...args)
+  const radial = backgroundHullAxis(Math.max(args[0], args[1]))
+  const vertical = backgroundHullAxis(args[2] / 2)
   const outline = outlined ? getStagePropOutlineMaterial(0.96, 0x050209) : null
   return (
     <mesh ref={meshRef} {...STAGE_PROP_SURFACE_RENDERING} position={position} rotation={rotation} geometry={geometry} material={material}>
       {outline && (
-        <mesh {...STAGE_PROP_OUTLINE_RENDERING} userData={getStagePropOutlineUserData()} geometry={geometry} material={outline} scale={[OUTLINE_SCALE, OUTLINE_SCALE, OUTLINE_SCALE]} />
+        <mesh {...STAGE_PROP_OUTLINE_RENDERING} userData={getStagePropOutlineUserData()} geometry={geometry} material={outline} scale={[radial, vertical, radial]} />
       )}
     </mesh>
   )

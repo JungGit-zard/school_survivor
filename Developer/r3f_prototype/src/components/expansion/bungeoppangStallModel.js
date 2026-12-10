@@ -11,6 +11,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { getToonGradient } from '../../lib/toon.js'
 import { getSchoolyardPropMaterial, getSchoolyardOutlineMaterial } from './schoolyardProps.js'
+import { backgroundOutline } from '../../lib/backgroundOutline.js'
 
 const OUTLINE = 0.03
 const FONT = '"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif'
@@ -57,9 +58,13 @@ function addSkin(g, bone) {
 /**
  * builder.bone(i): 이후 조각은 뼈 i에 붙는다(build에 skeleton을 넘길 때만 의미). builder.mark(name)/end(name): 몸 정점 범위 기록
  * (아저씨 얼굴 붉힘처럼 정점 색을 한 번 바꿀 때). build(name, { bones }) — bones가 있으면 SkinnedMesh 2개(몸·외곽선)가 같은 뼈대를 쓴다.
+ * 외곽선 두께(2026-12-10 Terry 「배경 외곽선 30% 얇게 + 로자리보다 굵지 않게」): 기본 = 배경(노점·시장 건물·소품) → 모든 껍질 두께 t가
+ * backgroundOutline(t)(0.7배, 로자리 선 상한)로 줄어든다. 사람(노점 아저씨) = createStallBuilder({ character: true }) → 원래 두께 그대로.
+ * b.geo()로 직접 만든 껍질은 b.outlineWidth(t)로 두께를 받아 만든다.
  */
-export function createStallBuilder() {
+export function createStallBuilder({ character = false } = {}) {
   const solids = []; const hulls = []; const marks = {}
+  const ow = (t) => (character ? t : backgroundOutline(t))
   let bone = 0
   // outlines(false) … outlines(true): 그 사이 조각은 껍질 없이(옵트아웃, 기본 = 켜짐 — 스7 노점은 그대로). 스8 시장 건물·노점 뼈대용.
   let outlined = true
@@ -82,16 +87,17 @@ export function createStallBuilder() {
     outlines(on) { outlined = on !== false; return api },
     mark(name) { marks[name] = { from: solids.length, to: solids.length } },
     end(name) { if (marks[name]) marks[name].to = solids.length },
-    box(size, p, color, { r = [0, 0, 0], axis = null, t = OUTLINE, outline = true, hullOnly = false } = {}) {
-      const M = matrixOf(p, r, axis)
+    outlineWidth: ow,
+    box(size, p, color, { r = [0, 0, 0], axis = null, t: t0 = OUTLINE, outline = true, hullOnly = false } = {}) {
+      const M = matrixOf(p, r, axis); const t = ow(t0)
       add(new THREE.BoxGeometry(...size), outline || hullOnly ? new THREE.BoxGeometry(size[0] + t * 2, size[1] + t * 2, size[2] + t * 2) : null, M, color, { hullOnly })
     },
-    cyl(rTop, rBottom, h, p, color, { r = [0, 0, 0], axis = null, seg = 8, t = OUTLINE, outline = true } = {}) {
-      const M = matrixOf(p, r, axis)
+    cyl(rTop, rBottom, h, p, color, { r = [0, 0, 0], axis = null, seg = 8, t: t0 = OUTLINE, outline = true } = {}) {
+      const M = matrixOf(p, r, axis); const t = ow(t0)
       add(new THREE.CylinderGeometry(rTop, rBottom, h, seg), outline ? new THREE.CylinderGeometry(rTop + t, rBottom + t, h + t * 2, seg) : null, M, color)
     },
-    ball(radius, p, color, { scale = [1, 1, 1], detail = 0, t = OUTLINE, outline = true, r = [0, 0, 0] } = {}) {
-      const M = matrixOf(p, r, null)
+    ball(radius, p, color, { scale = [1, 1, 1], detail = 0, t: t0 = OUTLINE, outline = true, r = [0, 0, 0] } = {}) {
+      const M = matrixOf(p, r, null); const t = ow(t0)
       const solid = new THREE.IcosahedronGeometry(radius, detail).scale(...scale)
       const hull = outline ? new THREE.IcosahedronGeometry(radius, detail).scale(scale[0] + t / radius, scale[1] + t / radius, scale[2] + t / radius) : null
       add(solid, hull, M, color)
@@ -155,7 +161,7 @@ export function fishMatrix(x, y, z, { yaw = 0, roll = 0, pitch = 0 } = {}) {
   return _m.compose(_p.set(x, y, z), _q, _s).clone()
 }
 export function addFish(b, len, pos, color, { yaw = 0, roll = 0, pitch = 0, thick = 0.3, outline = false, detail = 0 } = {}) {
-  const { solid, hull } = fishGeometries(len, thick, detail, outline ? 0.02 : 0)
+  const { solid, hull } = fishGeometries(len, thick, detail, outline ? b.outlineWidth(0.02) : 0)
   b.geo(solid, hull, fishMatrix(pos[0], pos[1], pos[2], { yaw, roll, pitch }), color)
 }
 
@@ -398,10 +404,10 @@ export function buildMascotStallParts({ skinned = false, withStool = true, shell
   b.bone(MASCOT_STALL_BONES.sign)
   const len = 1.5
   const fm = fishMatrix(0, fy, fz, { pitch: Math.PI / 2 + tiltX, yaw: 0 })
-  const big = fishGeometries(len, 0.3, 2, 0.035)
+  const big = fishGeometries(len, 0.3, 2, b.outlineWidth(0.035))
   b.geo(big.solid, big.hull, fm, P.fishGold)
-  const local = (geo, color, outline = false, t = 0.02) => {
-    let hull = null
+  const local = (geo, color, outline = false, t0 = 0.02) => {
+    let hull = null; const t = b.outlineWidth(t0)
     if (outline) { geo.computeBoundingBox(); const c = geo.boundingBox.getCenter(new THREE.Vector3()); const sz = geo.boundingBox.getSize(new THREE.Vector3()); hull = geo.clone().translate(-c.x, -c.y, -c.z).scale((sz.x + 2 * t) / Math.max(sz.x, 1e-4), (sz.y + 2 * t) / Math.max(sz.y, 1e-4), (sz.z + 2 * t) / Math.max(sz.z, 1e-4)).translate(c.x, c.y, c.z) }
     b.geo(geo, hull, fm, color)
   }
@@ -426,7 +432,8 @@ export function buildMascotStallParts({ skinned = false, withStool = true, shell
     { text: '붕어빵 3개 2천원', size: 70, color: '#1E1B22', y: 0.38, rot: -0.025 },
     { text: '팥 · 슈크림', size: 58, color: '#C0281E', y: 0.74, rot: 0.03 },
   ] })
-  const sign = new THREE.Mesh(planeAt(0.88, 0.3, [0.25, 0.68, 0.439], [0, 0, 0]), boardMaterial(tex)); sign.name = 'stall-sign'
+  // 가격 글씨판은 나무판 앞면(0.4375)에서 0.0065 앞 — 0.0015였을 때 판·글씨가 번갈아 번쩍였다(입간판 깜빡임 정리 12-11)
+  const sign = new THREE.Mesh(planeAt(0.88, 0.3, [0.25, 0.68, 0.444], [0, 0, 0]), boardMaterial(tex)); sign.name = 'stall-sign'
   shell(false)
   if (withStool) stool(b, [-0.25, -0.72], P.stoolRed)
   let bones = null
@@ -465,7 +472,7 @@ const HIP_Y = 0.6; const NECK_Y = 1.13; const SHOULDER_Y = 1.04; const SHOULDER_
 // mustache = false면 콧수염 없음. 인자 없이 부르면 S7 아저씨와 정점 하나까지 같다(뼈 배치도 같음).
 export function buildVendorParts({ palette = null, hat = 'beanie', tool = 'tongs', mustache = true } = {}) {
   const V = palette ? { ...VENDOR_PALETTE, ...palette } : VENDOR_PALETTE
-  const b = createStallBuilder()
+  const b = createStallBuilder({ character: true }) // 사람: 외곽선 원래 두께
   // 다리(바지 + 신발): 엉덩이 관절에서 매단다
   for (const [bone, x] of [[VENDOR_BONES.legL, -LEG_X], [VENDOR_BONES.legR, LEG_X]]) {
     b.bone(bone)

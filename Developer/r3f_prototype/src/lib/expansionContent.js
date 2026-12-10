@@ -1137,14 +1137,19 @@ const DATA = {
         //   서로 2.4u 이상 떨어지고, 약국·문방구 매대(광장)·떨이 손님 문(x ±7.8)·마네킹 앵커·자판기 앞은 비운다.
         //   2026-12-09 A2: w2·e2·w3·e3은 약국·문방구 매대 양옆(z ∓2.8), w4는 남문 앞 리어카 wa1 뒤에 틈 없이(z 14.8),
         //   e4는 닭꼬치 ea3 서쪽 끝에 틈 없이 (4.66, 16.4)(남쪽 이동 한계에도 붙음). w1·e1은 그대로.
-          { "id": "exp_s8_rack_w1", "xUnits": -7.1, "xBlocks": -1.775, "zUnits": -13.0, "zBlocks": -3.25, "halfXUnits": 0.3, "halfXBlocks": 0.075, "halfZUnits": 0.8, "halfZBlocks": 0.2, "kind": "displayRack" },
-          { "id": "exp_s8_rack_w2", "xUnits": -7.1, "xBlocks": -1.775, "zUnits": -2.8, "zBlocks": -0.7, "halfXUnits": 0.3, "halfXBlocks": 0.075, "halfZUnits": 0.8, "halfZBlocks": 0.2, "kind": "displayRack" },
-          { "id": "exp_s8_rack_w3", "xUnits": -7.1, "xBlocks": -1.775, "zUnits": 2.8, "zBlocks": 0.7, "halfXUnits": 0.3, "halfXBlocks": 0.075, "halfZUnits": 0.8, "halfZBlocks": 0.2, "kind": "displayRack" },
-          { "id": "exp_s8_rack_w4", "xUnits": -7.1, "xBlocks": -1.775, "zUnits": 14.8, "zBlocks": 3.7, "halfXUnits": 0.3, "halfXBlocks": 0.075, "halfZUnits": 0.8, "halfZBlocks": 0.2, "kind": "displayRack" },
-          { "id": "exp_s8_rack_e1", "xUnits": 7.1, "xBlocks": 1.775, "zUnits": -13.0, "zBlocks": -3.25, "halfXUnits": 0.3, "halfXBlocks": 0.075, "halfZUnits": 0.8, "halfZBlocks": 0.2, "kind": "displayRack" },
-          { "id": "exp_s8_rack_e2", "xUnits": 7.1, "xBlocks": 1.775, "zUnits": -2.8, "zBlocks": -0.7, "halfXUnits": 0.3, "halfXBlocks": 0.075, "halfZUnits": 0.8, "halfZBlocks": 0.2, "kind": "displayRack" },
-          { "id": "exp_s8_rack_e3", "xUnits": 7.1, "xBlocks": 1.775, "zUnits": 2.8, "zBlocks": 0.7, "halfXUnits": 0.3, "halfXBlocks": 0.075, "halfZUnits": 0.8, "halfZBlocks": 0.2, "kind": "displayRack" },
-          { "id": "exp_s8_rack_e4", "xUnits": 4.66, "xBlocks": 1.165, "zUnits": 16.4, "zBlocks": 4.1, "halfXUnits": 0.3, "halfXBlocks": 0.075, "halfZUnits": 0.8, "halfZBlocks": 0.2, "kind": "displayRack" }
+        //   2026-12-10 콜라이더만 보도 쪽으로 0.12u 넓힘(그림·자리 그대로 — 그림 중심 = drawXUnits, 옛 xUnits): 진열대 틀은 반폭 0.27u인데
+        //   로사리 몸 상자는 반폭 0.136u이고 그려진 몸(팔·어깨)은 걸을 때 옆으로 0.24~0.26u까지 나와서, 보도 쪽에서 붙으면 어깨가
+        //   진열대 안으로 7cm쯤 파묻혔다(QA _crop_s8_tr). 벽 쪽 면(|x| 7.4, e4는 닭꼬치 ea3에 붙은 동쪽 면)은 그대로 —
+        //   건물 문 세일 손님(x ±7.8) 자리가 그 면에 붙어 있다. 상자 = 중심 xUnits(그림 중심에서 보도 쪽으로 0.06) · 반폭 0.36.
+        //   몸 중심은 틀 면에서 0.29u 떨어진 데서 멈춘다. 틀 반폭은 marketProps buildRackFrame이 min(halfX, 0.3)으로 고정.
+          { "id": "exp_s8_rack_w1", "xUnits": -7.04, "xBlocks": -1.76, "zUnits": -13.0, "zBlocks": -3.25, "halfXUnits": 0.36, "halfXBlocks": 0.09, "halfZUnits": 0.8, "halfZBlocks": 0.2, "drawXUnits": -7.1, "drawXBlocks": -1.775, "kind": "displayRack" },
+          { "id": "exp_s8_rack_w2", "xUnits": -7.04, "xBlocks": -1.76, "zUnits": -2.8, "zBlocks": -0.7, "halfXUnits": 0.36, "halfXBlocks": 0.09, "halfZUnits": 0.8, "halfZBlocks": 0.2, "drawXUnits": -7.1, "drawXBlocks": -1.775, "kind": "displayRack" },
+          { "id": "exp_s8_rack_w3", "xUnits": -7.04, "xBlocks": -1.76, "zUnits": 2.8, "zBlocks": 0.7, "halfXUnits": 0.36, "halfXBlocks": 0.09, "halfZUnits": 0.8, "halfZBlocks": 0.2, "drawXUnits": -7.1, "drawXBlocks": -1.775, "kind": "displayRack" },
+          { "id": "exp_s8_rack_w4", "xUnits": -7.04, "xBlocks": -1.76, "zUnits": 14.8, "zBlocks": 3.7, "halfXUnits": 0.36, "halfXBlocks": 0.09, "halfZUnits": 0.8, "halfZBlocks": 0.2, "drawXUnits": -7.1, "drawXBlocks": -1.775, "kind": "displayRack" },
+          { "id": "exp_s8_rack_e1", "xUnits": 7.04, "xBlocks": 1.76, "zUnits": -13.0, "zBlocks": -3.25, "halfXUnits": 0.36, "halfXBlocks": 0.09, "halfZUnits": 0.8, "halfZBlocks": 0.2, "drawXUnits": 7.1, "drawXBlocks": 1.775, "kind": "displayRack" },
+          { "id": "exp_s8_rack_e2", "xUnits": 7.04, "xBlocks": 1.76, "zUnits": -2.8, "zBlocks": -0.7, "halfXUnits": 0.36, "halfXBlocks": 0.09, "halfZUnits": 0.8, "halfZBlocks": 0.2, "drawXUnits": 7.1, "drawXBlocks": 1.775, "kind": "displayRack" },
+          { "id": "exp_s8_rack_e3", "xUnits": 7.04, "xBlocks": 1.76, "zUnits": 2.8, "zBlocks": 0.7, "halfXUnits": 0.36, "halfXBlocks": 0.09, "halfZUnits": 0.8, "halfZBlocks": 0.2, "drawXUnits": 7.1, "drawXBlocks": 1.775, "kind": "displayRack" },
+          { "id": "exp_s8_rack_e4", "xUnits": 4.6, "xBlocks": 1.15, "zUnits": 16.4, "zBlocks": 4.1, "halfXUnits": 0.36, "halfXBlocks": 0.09, "halfZUnits": 0.8, "halfZBlocks": 0.2, "drawXUnits": 4.66, "drawXBlocks": 1.165, "kind": "displayRack" }
         ],
         // 주인 있는 노점 4개 = 판매 노점(기획 §5-2·§5-7). Terry 결정 12-05 "노점 주인은 모두 격노한다": 부서지면 주인이 격노(상한 없음).
         // 노점 HP는 여기 두지 않는다 — 정본은 lib/bungeoppangStall.js MARKET_STALL_RULES.maxHp(28 — 2026-12-09 배치 A2 뒤 balanceqa HP 쓸기, 판당 격노 1.34. 12-06 46, 12-05 52). 카운터 지점 = 상호작용 원 중심(반경 1.0u, 건물 매대는 1.6u), 떨이 손님 문 = 건물 판매처는 매대 z ±2.5의 x ±7.8(노점 판매처는 아래 D60).

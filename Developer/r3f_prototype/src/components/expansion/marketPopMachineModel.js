@@ -55,7 +55,7 @@ const _xAxis = new THREE.Vector3(1, 0, 0); const _zAxis = new THREE.Vector3(0, 0
 function hoop(b, center, radius, tube, color, t = 0.008) {
   _q.setFromUnitVectors(_zAxis, _xAxis)
   const M = _m.compose(_p.fromArray(center), _q, _one).clone()
-  b.geo(new THREE.TorusGeometry(radius, tube, 3, 10), t > 0 ? new THREE.TorusGeometry(radius, tube + t, 3, 10) : null, M, color)
+  b.geo(new THREE.TorusGeometry(radius, tube, 3, 10), t > 0 ? new THREE.TorusGeometry(radius, tube + b.outlineWidth(t), 3, 10) : null, M, color)
 }
 
 /** Static part (stand, burner, cage, sack, grains) into an existing builder b (world coords). */

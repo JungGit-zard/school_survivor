@@ -113,10 +113,15 @@ const OUR_BATCH_COMPONENTS = {
   staffroomDeskIsland: StaffroomDeskIslandBatch,
 }
 
-function renderOurPlacement(Component, { id, position, rotation = [0, 0, 0], scale = 1, props = {} }) {
+// In-stage desks/chairs draw the background outline (Terry 12-10); the title scene renders them without the flag.
+const BACKGROUND_OUTLINE_TYPES = new Set(['classroomDesk', 'classroomChair'])
+const backgroundOutlineProps = (type) => (BACKGROUND_OUTLINE_TYPES.has(type) ? { background: true } : null)
+
+function renderOurPlacement(Component, { id, type, position, rotation = [0, 0, 0], scale = 1, props = {} }) {
   return (
     <Component
       key={id}
+      {...backgroundOutlineProps(type)}
       position={position}
       rotation={Array.isArray(rotation) ? rotation : [0, rotation, 0]}
       scale={Array.isArray(scale) ? scale : [scale, scale, scale]}
@@ -182,6 +187,7 @@ export default function StageObjectLayer({ stageId = 'stage1' }) {
         return (
           <Component
             key={id}
+            {...backgroundOutlineProps(type)}
             position={position}
             rotation={normalizedRotation}
             scale={normalizedScale}

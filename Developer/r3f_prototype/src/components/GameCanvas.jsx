@@ -92,7 +92,10 @@ export default function GameCanvas({ gameKey, phase }) {
       // 살짝 원근(perspective) — 좁은 화각(fov)으로 직교에 가깝되,
       // 상단(먼 쪽)으로 갈수록 아주 미세하게 멀어지는 3D 깊이감을 준다.
       // 화각이 좁을수록 원근감이 약해지고(직교에 가까움), 넓을수록 강해진다.
-      camera={{ fov: 30, position: [0, 17, 17], near: 0.1, far: 500 }}
+      // near 1 (2026-12-11, 깜빡임 정리): 깊이 정밀도는 near에 비례한다. 0.1이면 바닥 24u 거리에서 깊이 한 칸이
+      // ≈0.0003u라 0.001~0.006u 차이로 겹친 바닥 칠·간판 글씨·외곽선이 폰에서 번쩍였다. 1이면 10배 정밀하다.
+      // 화면 구도(x·y 투영)는 fov·aspect·zoom만 쓰므로 그대로이고, 카메라에서 1u 안에 들어오는 물체는 없다(높이 17).
+      camera={{ fov: 30, position: [0, 17, 17], near: 1, far: 500 }}
       dpr={[1, 1.5]}
       shadows
       gl={{ stencil: true }}

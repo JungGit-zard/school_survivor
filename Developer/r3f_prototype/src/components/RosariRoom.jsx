@@ -24,6 +24,7 @@ import { load as loadPlayerRecords } from '../lib/playerRecords.js'
 import { buildLocalPlayerRankingEntry } from '../lib/userRanking.js'
 import { useAuthStore } from '../store/useAuthStore.js'
 import { ROSARI_FOLLOW_TARGET_Y, clampRosariFollowTarget, getRosariCameraLayout } from '../lib/rosariRoomCamera.js'
+import { BACKGROUND_OUTLINE_SCALE } from '../lib/backgroundOutline.js'
 import RosariRadioPanel, { RosariRadioButton } from './RosariRadioPanel.jsx'
 import { roomRadio } from '../lib/roomRadio.js'
 import { DEFAULT_ROSARI_OUTFIT_ID, applyRosariOutfit, resolveRosariOutfit } from '../lib/rosariOutfits.js'
@@ -59,6 +60,9 @@ const ROSARI_GLB_URL = '/assets/rosari-room/PLAYER_wholebody_refined_t_efe49b7c.
 const rosariLoadErrors = new WeakSet()
 const OUTLINE_STENCIL_REF = 3
 const OUTLINE_WIDTH_PX = 2
+// Room furniture / walls (background): 0.7× Rosari's 2 px line, so the room never reads heavier than her (Terry 2026-12-10,
+// lib/backgroundOutline.js).
+export const ROSARI_ROOM_OUTLINE_WIDTH_PX = OUTLINE_WIDTH_PX * BACKGROUND_OUTLINE_SCALE
 const OUTLINE_COLOR = 0x050209
 const MOVE_SPEED = 1.85
 const EMPTY_KEYS = Object.freeze({ up: false, down: false, left: false, right: false })
@@ -723,6 +727,40 @@ export const ROSARI_MIRROR_FRAME_PX = 7
 // Mirror near plane depth in front of her centre: just inside her collider front (furniture never
 // overlaps it), well in front of her body (~0.15).
 export const ROSARI_MIRROR_CUT_DEPTH = ROSARI_RADIUS - 0.01
+// Which way the vanity mirror looks (2026-12-10 QA): the vanity stands in the front-left corner and its mirror looks out across
+// the room, so what it shows behind Rosari is the far side opposite it — the window and the bed in the back-right corner — not
+// the wardrobe and shelf straight behind her (the old camera looked due north from wherever she stood). A mirror shows the room
+// along its own axis whatever spot she uses it from, so the mirror camera always looks along this one direction (xz, unit),
+// from the vanity's side of her; she turns to face it (ROSARI_VANITY_MIRROR_YAW).
+const VANITY_MIRROR_XZ = [ROSARI_ROOM_FURNITURE.vanity.x, ROSARI_ROOM_FURNITURE.vanity.z - 0.12] // glass centre on the desk
+const VANITY_MIRROR_LOOKS_AT_XZ = [ROSARI_ROOM_FURNITURE.window.x, ROSARI_ROOM_FURNITURE.bed.z - ROSARI_ROOM_FURNITURE.bed.depth / 2] // window over the bed head
+export const ROSARI_VANITY_MIRROR_DIRECTION = Object.freeze((() => {
+  const dx = VANITY_MIRROR_LOOKS_AT_XZ[0] - VANITY_MIRROR_XZ[0], dz = VANITY_MIRROR_LOOKS_AT_XZ[1] - VANITY_MIRROR_XZ[1], l = Math.hypot(dx, dz)
+  return [dx / l, dz / l]
+})())
+// Room yaw that turns Rosari's front (+z at yaw 0) to the mirror camera, i.e. against the mirror's view direction.
+export const ROSARI_VANITY_MIRROR_YAW = Math.atan2(-ROSARI_VANITY_MIRROR_DIRECTION[0], -ROSARI_VANITY_MIRROR_DIRECTION[1])
+// Looking that way, part of the desk she stands at (she uses it from its back edge) is beside her rather than in front of the
+// near plane, so the mirror pass also clips the desk's own box (above the floor) out of the room meshes: material clipping,
+// intersection of the planes, so the floor, the walls and every other prop stay whole. Points inside the box are on the
+// negative side of every plane.
+export const ROSARI_VANITY_MIRROR_CLIP_PLANES = Object.freeze((() => {
+  const v = ROSARI_ROOM_FURNITURE.vanity, pad = 0.06
+  const x0 = v.x - v.width / 2 - pad, x1 = v.x + v.width / 2 + pad, z0 = v.z - v.depth / 2 - pad, z1 = v.z + v.depth / 2 + pad
+  return [
+    new THREE.Plane(new THREE.Vector3(-1, 0, 0), x0), new THREE.Plane(new THREE.Vector3(1, 0, 0), -x1),
+    new THREE.Plane(new THREE.Vector3(0, 0, -1), z0), new THREE.Plane(new THREE.Vector3(0, 0, 1), -z1),
+    new THREE.Plane(new THREE.Vector3(0, -1, 0), 0.02),
+  ]
+})())
+const ROOM_MESH_NAME = /^rosari_bedroom_/
+function setRosariVanityMirrorClip(scene, viewer, on) {
+  if (!viewer.roomMaterials) {
+    viewer.roomMaterials = []
+    scene?.traverse?.((node) => { if (node.isMesh && ROOM_MESH_NAME.test(node.name)) for (const m of [node.material].flat()) if (m && !viewer.roomMaterials.includes(m)) viewer.roomMaterials.push(m) })
+  }
+  for (const m of viewer.roomMaterials) { m.clippingPlanes = on ? ROSARI_VANITY_MIRROR_CLIP_PLANES : null; m.clipIntersection = on }
+}
 export function getRosariMirrorSplitLayout(size) {
   const { width, height } = getRosariOutlineViewport(size)
   const caption = Math.min(ROSARI_MIRROR_CAPTION_PX, height * 0.2)
@@ -773,7 +811,12 @@ export function renderRosariMirrorFrame(gl, { scene, camera, root, viewer, targe
   gl.clear()
   gl.setScissorTest(true)
   gl.setScissor(mirror.x, height - mirror.y - mirror.height, mirror.width, mirror.height)
+  const localClipping = gl.localClippingEnabled
+  gl.localClippingEnabled = true
+  setRosariVanityMirrorClip(scene, viewer, true)
   gl.render(scene, camera)
+  setRosariVanityMirrorClip(scene, viewer, false)
+  gl.localClippingEnabled = localClipping
   if (root) {
     const roomYaw = root.rotation.y
     const background = scene.background
@@ -796,7 +839,7 @@ export function renderRosariMirrorFrame(gl, { scene, camera, root, viewer, targe
 export function createRosariMirrorViewer() {
   const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 50)
   camera.layers.set(ROSARI_MIRROR_VIEWER_LAYER)
-  return { camera, yaw: 0, key: null, split: null, aimed: false, background: new THREE.Color(ROSARI_MIRROR_VIEWER_BG), savedClear: new THREE.Color() }
+  return { camera, yaw: 0, key: null, split: null, aimed: false, background: new THREE.Color(ROSARI_MIRROR_VIEWER_BG), savedClear: new THREE.Color(), roomMaterials: null }
 }
 
 // Mounted only while the mirror is open. A priority-1 frame callback takes over the render, so the
@@ -832,16 +875,18 @@ export function getRosariWardrobeViewLayout(size, { position = { x: 0, z: 0.65 }
   const byHeight = (1.6 / 0.88) * height / (visibleHeight * 2 * tanY)
   const byWidth = (1.0 / 0.85) * width / (visibleWidth * 2 * tanY * (width / height))
   const distance = Math.max(1.6, Math.min(12, Math.max(byHeight, byWidth)))
-  // The mirror looks at her straight on (eye level, like a reflection), so its near plane is a wall
-  // standing at her collider front: the vanity desk and its round mirror, which are always beyond her
-  // collider when she stands at them, are cut away instead of covering her (HEAD showed only the vanity).
+  // The mirror looks at her straight on (eye level, like a reflection) along ROSARI_VANITY_MIRROR_DIRECTION, from the vanity's
+  // side, so its near plane is a wall standing at her collider front: the vanity desk and its round mirror (and the side wall
+  // behind them), which are always beyond her collider, are cut away instead of covering her (HEAD showed only the vanity).
   // The cut also takes the floor strip in front of her, so the eye rises just enough that the mirror
   // frame's inner bottom edge meets the floor at the cut: the frame border hides the cut floor edge and
   // she stands at the bottom of a full-length mirror, fully framed.
   const mirror = sheet === 'mirror'
   const nearHalfWorld = (visibleHeight / 2 + ROSARI_MIRROR_PAD_PX - ROSARI_MIRROR_FRAME_PX) * 2 * (distance - ROSARI_MIRROR_CUT_DEPTH) * tanY / height
   const target = new THREE.Vector3(position.x, mirror ? Math.max(0.72, ROSARI_FLOOR_Y + 0.006 + nearHalfWorld) : 0.72, position.z)
-  const direction = new THREE.Vector3(0, mirror ? 0 : 0.2, 1).normalize()
+  const direction = mirror
+    ? new THREE.Vector3(-ROSARI_VANITY_MIRROR_DIRECTION[0], 0, -ROSARI_VANITY_MIRROR_DIRECTION[1])
+    : new THREE.Vector3(0, 0.2, 1).normalize()
   const centerX = insets.left + visibleWidth / 2
   const centerY = insets.top + visibleHeight / 2
   return {
@@ -1030,7 +1075,7 @@ function RoomScene({ keyboardKeysRef, mobileKeysRef, wardrobeOpen, mirrorOpen = 
       if (moving) root.rotation.y = Math.atan2(vector.x, vector.z)
       animateNamedLimbs(limbRefs.current, moving ? walkTimeRef.current : 0, moving)
     }
-    updateRosariViewFacing(root, viewFacingRef.current, { wardrobeOpen: viewOpen, targetYaw: mirrorOpen ? 0 : viewYawRef?.current ?? 0, delta })
+    updateRosariViewFacing(root, viewFacingRef.current, { wardrobeOpen: viewOpen, targetYaw: mirrorOpen ? ROSARI_VANITY_MIRROR_YAW : viewYawRef?.current ?? 0, delta })
     updateOutlineUniforms(root, size)
     const nearRadio = isNearRosariRadio(positionRef.current)
     if (nearRadio !== lastNearRadioRef.current) {
@@ -1333,7 +1378,7 @@ export function applyRosariSitPose(limbs) {
 }
 
 export function makeRoomOutlineMaterial(getSize) {
-  const material = makeOutlineMaterial(getSize)
+  const material = makeOutlineMaterial(getSize, ROSARI_ROOM_OUTLINE_WIDTH_PX)
   material.name = 'rosari_bedroom_outline'
   material.stencilWrite = false
   return material
@@ -1534,7 +1579,7 @@ export function updateOutlineUniforms(root, size) {
     if (!node.userData?.isOutline) return
     const uniforms = node.material?.userData?.outlineUniforms
     if (!uniforms) return
-    uniforms.outlineWidthPx.value = OUTLINE_WIDTH_PX
+    uniforms.outlineWidthPx.value = node.material.userData.outlineWidthPx ?? OUTLINE_WIDTH_PX
     const viewport = getRosariOutlineViewport(size)
     uniforms.outlineViewport.value.set(viewport.width, viewport.height)
   })
@@ -1557,7 +1602,7 @@ export function calculateRosariOutlineClipOffset({ direction, outlineWidthPx, vi
   }
 }
 
-export function makeOutlineMaterial(getSize = () => null) {
+export function makeOutlineMaterial(getSize = () => null, widthPx = OUTLINE_WIDTH_PX) {
   const material = new THREE.MeshBasicMaterial({
     color: OUTLINE_COLOR,
     side: THREE.BackSide,
@@ -1572,10 +1617,11 @@ export function makeOutlineMaterial(getSize = () => null) {
   material.stencilFail = THREE.KeepStencilOp
   material.stencilZFail = THREE.KeepStencilOp
   material.stencilZPass = THREE.KeepStencilOp
+  material.userData.outlineWidthPx = widthPx
   material.onBeforeCompile = (shader) => {
     const rawSize = getSize()
     const viewport = getRosariOutlineViewport(rawSize?.isVector2 ? { width: rawSize.x, height: rawSize.y } : rawSize)
-    shader.uniforms.outlineWidthPx = { value: OUTLINE_WIDTH_PX }
+    shader.uniforms.outlineWidthPx = { value: widthPx }
     shader.uniforms.outlineViewport = { value: new THREE.Vector2(viewport.width, viewport.height) }
     material.userData.outlineUniforms = shader.uniforms
     shader.vertexShader = shader.vertexShader

@@ -1,5 +1,6 @@
 import {
-  getPropOutlineScale,
+  BackgroundPropOutlineContext,
+  usePropOutlineScale,
   getStagePropOutlineUserData,
   getStagePropOutlineMaterial,
   getStagePropToonMaterial,
@@ -35,7 +36,7 @@ function ChairBox({
   material,
   outline,
 }) {
-  const outlineScale = getPropOutlineScale(scale)
+  const outlineScale = usePropOutlineScale(scale)
 
   return (
     <group position={position} rotation={rotation}>
@@ -45,7 +46,8 @@ function ChairBox({
   )
 }
 
-export default function ClassroomChair({ variant = 'upright', ...props }) {
+// background: in-stage copy (StageObjectLayer) — thinner background outline (Terry 12-10); the title keeps the original.
+export default function ClassroomChair({ variant = 'upright', background = false, ...props }) {
   const variantConfig = CLASSROOM_CHAIR_VARIANTS[variant] ?? CLASSROOM_CHAIR_VARIANTS.upright
   const woodMat = getStagePropToonMaterial(0xd9b27a, 0.08)
   const woodHighlightMat = getStagePropToonMaterial(0xe6c697, 0.12)
@@ -55,6 +57,7 @@ export default function ClassroomChair({ variant = 'upright', ...props }) {
   const outline = getStagePropOutlineMaterial(0.9, 0x24170f)
 
   return (
+    <BackgroundPropOutlineContext.Provider value={background}>
     <group {...props}>
       <StudioTunedGroup itemId="stage-object-chair">
         <group position={variantConfig.modelPosition} rotation={variantConfig.modelRotation}>
@@ -91,5 +94,6 @@ export default function ClassroomChair({ variant = 'upright', ...props }) {
         </group>
       </StudioTunedGroup>
     </group>
+    </BackgroundPropOutlineContext.Provider>
   )
 }

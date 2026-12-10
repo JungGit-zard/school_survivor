@@ -1,5 +1,6 @@
 import {
-  getPropOutlineScale,
+  BackgroundPropOutlineContext,
+  usePropOutlineScale,
   getStagePropOutlineUserData,
   getStagePropOutlineMaterial,
   getStagePropDepthWritingToonMaterial,
@@ -35,7 +36,7 @@ function DeskBox({
   material,
   outline,
 }) {
-  const outlineScale = getPropOutlineScale(scale)
+  const outlineScale = usePropOutlineScale(scale)
 
   return (
     <group position={position} rotation={rotation}>
@@ -45,7 +46,8 @@ function DeskBox({
   )
 }
 
-export default function ClassroomDesk({ variant = 'upright', ...props }) {
+// background: in-stage copy (StageObjectLayer) — thinner background outline (Terry 12-10); the title keeps the original.
+export default function ClassroomDesk({ variant = 'upright', background = false, ...props }) {
   const variantConfig = CLASSROOM_DESK_VARIANTS[variant] ?? CLASSROOM_DESK_VARIANTS.upright
   const topMat = getStagePropDepthWritingToonMaterial(0xd9b27a, 0.08)
   const topHighlightMat = getStagePropDepthWritingToonMaterial(0xe6c697, 0.12)
@@ -55,6 +57,7 @@ export default function ClassroomDesk({ variant = 'upright', ...props }) {
   const outline = getStagePropOutlineMaterial(0.9, 0x24170f)
 
   return (
+    <BackgroundPropOutlineContext.Provider value={background}>
     <group {...props}>
       <StudioTunedGroup itemId="stage-object-desk">
         <group position={variantConfig.modelPosition} rotation={variantConfig.modelRotation}>
@@ -79,5 +82,6 @@ export default function ClassroomDesk({ variant = 'upright', ...props }) {
         </group>
       </StudioTunedGroup>
     </group>
+    </BackgroundPropOutlineContext.Provider>
   )
 }

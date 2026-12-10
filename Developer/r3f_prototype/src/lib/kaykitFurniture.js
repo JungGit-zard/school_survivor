@@ -4,6 +4,7 @@ import { useGLTF } from '@react-three/drei'
 import kaykitFurnitureUrl from '../assets/models/kaykit/furniture_kaykit.glb?url'
 import { toonMat } from './toon.js'
 import { createOutlineGeometry } from './projectileZombieShotGeometry.js'
+import { backgroundOutline } from './backgroundOutline.js'
 
 // KayKit Furniture Bits (CC0, Kay Lousberg; provenance: Developer/agent_room/3d_asset_provenance_manifest_2026-11-14.json).
 // One GLB, 22 named root nodes, one material, one 1024 PNG atlas. Built with gltf-transform
@@ -21,6 +22,11 @@ export const KAYKIT_NODE_NAMES = Object.freeze([
 // Inverted-hull push (prop-local units, before the placement scale). The old box props padded each
 // axis by 0.045 in total, i.e. 0.0225 per side; this keeps the same line weight.
 export const KAYKIT_OUTLINE_THICKNESS = 0.0225
+// In-stage furniture (S1-S5 desks, chairs, kitchen, staffroom) is background (Terry 12-10 "배경 외곽선 30% 얇게, 로자리보다
+// 굵지 않게"): 0.7x and capped at Rosari's line. The push is in prop-local units, so the cap is divided by the biggest
+// placement scale these props get (1.2). The title scene and Studio preview keep KAYKIT_OUTLINE_THICKNESS.
+export const KAYKIT_MAX_PLACEMENT_SCALE = 1.2
+export const KAYKIT_BACKGROUND_OUTLINE_THICKNESS = backgroundOutline(KAYKIT_OUTLINE_THICKNESS, KAYKIT_MAX_PLACEMENT_SCALE)
 // Same lift every other stage prop gets from toonMat (emissive = colour x 0.08), here colour = atlas.
 export const KAYKIT_EMISSIVE_INTENSITY = 0.08
 
@@ -119,7 +125,12 @@ export function getKaykitFurnitureAssets(scene) {
       const entry = baked
         ? (() => {
           const geometry = fitKaykitGeometry(baked, fit)
-          return { geometry, outlineGeometry: createOutlineGeometry(geometry, KAYKIT_OUTLINE_THICKNESS) }
+          let backgroundHull = null // built on first in-stage use only
+          return {
+            geometry,
+            outlineGeometry: createOutlineGeometry(geometry, KAYKIT_OUTLINE_THICKNESS),
+            get backgroundOutlineGeometry() { return (backgroundHull ??= createOutlineGeometry(geometry, KAYKIT_BACKGROUND_OUTLINE_THICKNESS)) },
+          }
         })()
         : null
       geometries.set(key, entry)

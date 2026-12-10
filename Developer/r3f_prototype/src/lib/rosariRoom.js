@@ -2,18 +2,6 @@ import { ROOM_RECORD_STAGE_IDS, getStageBossType } from './stageConfig.js'
 import { isTitleSnowActive } from './seasonalSnow.js'
 import { isSantaEventActive } from './santaEvent.js'
 
-export const ROSARI_ROOM_BOUNDS = Object.freeze({
-  minX: -3.6,
-  maxX: 3.6,
-  minZ: -2.8,
-  maxZ: 2.8,
-})
-
-export const ROSARI_RADIUS = 0.28
-export const ROSARI_MAX_FRAME_DELTA = 1 / 30
-export const ROSARI_MAX_MOVE_STEP = ROSARI_RADIUS * 0.5
-export const WARDROBE_INTERACT_MARGIN = 0.5
-
 // Room shell (world units). Walls are 0.12 thick boxes; these are their inner faces.
 // The floor slab runs past the side walls' front ends to a lip at frontZ so the follow camera has floor
 // under its bottom edge when Rosari stands at the front.
@@ -24,6 +12,29 @@ export const ROSARI_ROOM_SHELL = Object.freeze({
   wallTop: 3.025,
   frontZ: 3.75,
 })
+
+// Rosari's drawn body, measured on the room GLB at its room scale (1.32 tall) over the whole walk cycle
+// (2026-12-10): mittens reach 0.353 to her side and 0.383 from her centre at the worst yaw; shoes 0.33.
+// ROSARI_RADIUS is her furniture footprint (side reach + outline): with 0.28 her hands sank 6-7 cm into
+// the bed, wardrobe and shelf when she walked along them.
+export const ROSARI_RADIUS = 0.37
+// Walls: she can turn any way while pressed against one, so they keep her full reach plus the pixel
+// outline and a little air. With the old ±3.6 / -2.8 limits her arm went into the side walls' wainscot
+// and 17 cm into the back wall.
+export const ROSARI_BODY_REACH = 0.39
+export const ROSARI_WALL_GAP = 0.04
+const WALL_CLEARANCE = ROSARI_BODY_REACH + ROSARI_WALL_GAP
+export const ROSARI_ROOM_BOUNDS = Object.freeze({
+  minX: -(ROSARI_ROOM_SHELL.sideX - WALL_CLEARANCE),
+  maxX: ROSARI_ROOM_SHELL.sideX - WALL_CLEARANCE,
+  minZ: ROSARI_ROOM_SHELL.backZ + WALL_CLEARANCE,
+  // The front is open (camera side, no wall).
+  maxZ: 2.8,
+})
+
+export const ROSARI_MAX_FRAME_DELTA = 1 / 30
+export const ROSARI_MAX_MOVE_STEP = ROSARI_RADIUS * 0.5
+export const WARDROBE_INTERACT_MARGIN = 0.5
 
 // Furniture placement, shared by the meshes (RosariRoom.jsx / rosariBedroomMesh.js) and the colliders
 // below so a collider can never drift away from what is drawn. Floor props stand on the floor; the

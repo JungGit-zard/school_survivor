@@ -181,7 +181,8 @@ export function buildClassicCartParts({ skinned = true, withStool = true } = {})
     { text: '3개 2천원', size: 64, color: '#1E1B22', y: 0.74, rot: 0.03, dx: -0.12 },
     { text: '팥·슈크림', size: 38, color: '#6B3D22', y: 0.78, rot: -0.06, dx: 0.33 },
   ] })
-  const letterGeo = planeAt(BOARD.w - 0.04, BOARD.h - 0.04, [BOARD.p[0], BOARD.p[1], BOARD.p[2] + 0.014], [0, 0, BOARD.rz])
+  // 글씨 평면은 골판지 앞면(+0.01)에서 0.007 앞(+0.017) — 0.004였을 때 판과 번갈아 깜빡였다(12-11)
+  const letterGeo = planeAt(BOARD.w - 0.04, BOARD.h - 0.04, [BOARD.p[0], BOARD.p[1], BOARD.p[2] + 0.017], [0, 0, BOARD.rz])
   let lettering
   if (skinned) {
     const n = letterGeo.attributes.position.count

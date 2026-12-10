@@ -251,7 +251,8 @@ export function TrainingCones({ ...props }) {
       <StudioTunedGroup itemId="stage-object-gym-training-cones">
         {conePositions.map(([x, y, z], index) => (
           <group key={index} position={[x, y, z]}>
-            <PropBox position={[0, 0.04, 0]} size={[0.34, 0.08, 0.34]} material={orange} />
+            {/* 받침 밑면을 바닥(0)에서 0.004 띄운다: 깊이 미기록 재질이라 밑면이 바닥과 같은 높이면 번쩍였다 */}
+            <PropBox position={[0, 0.044, 0]} size={[0.34, 0.08, 0.34]} material={orange} />
             <PropCylinder position={[0, 0.24, 0]} args={[0.08, 0.18, 0.38, 4]} material={orange} />
             <PropBox position={[0, 0.26, 0]} size={[0.22, 0.04, 0.22]} material={white} />
           </group>
@@ -393,7 +394,8 @@ export function GymEquipmentSpill({ ...props }) {
           [0.94, 0, 0.08],
         ].map(([x, y, z], index) => (
           <group key={`${x}-${z}`} name="gym-equipment-cone" position={[x, y, z]}>
-            <PropBox position={[0, 0.04, 0]} size={[0.30, 0.08, 0.30]} material={orange} />
+            {/* 받침 밑면 0.004 띄움(바닥과 같은 높이면 번쩍임) */}
+            <PropBox position={[0, 0.044, 0]} size={[0.30, 0.08, 0.30]} material={orange} />
             <PropCylinder position={[0, 0.22, 0]} args={[0.07, 0.15, 0.34, 4]} material={orange} />
             <PropBox position={[0, 0.25, 0]} size={[0.19, 0.04, 0.19]} material={white} />
           </group>

@@ -1,12 +1,11 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { getSchoolyardOutlineMaterial } from './schoolyardProps.js'
 import { createStallBuilder, buildVendorParts, createSteamMesh, STEAM_PER_SOURCE, triCount } from './bungeoppangStallModel.js'
 import { createMarketSignQuadBuilder, MARKET_SHOP_SIGNS } from './marketSigns.js'
 import { MARKET_RACK_KINDS } from './marketDressing.js'
 import {
   MARKET_STALL_SPECS, MARKET_ROOF_OPAQUE, createMarketSellingStall, buildMarketUnattendedStall, marketStallYaw, marketStallLocalToWorld,
-  marketYawFromDeg, getMarketStallShellMaterial, marketRoofAlpha, marketRoofBand,
+  marketYawFromDeg, getMarketStallShellMaterial, getMarketStallOutlineMaterial, marketRoofAlpha, marketRoofBand, marketBodyBand,
 } from './marketStallModel.js'
 import { addPopMachineStatic, createPopMachineDrum } from './marketPopMachineModel.js'
 import { playerPos } from '../../lib/refs.js'
@@ -78,8 +77,10 @@ function buildNorthArch(halfX, halfZ, signs, lamps) {
     b.bar([x0, y0, z], [x1, y1, z], 0.3, C.archRed)
   }
   b.box([2 * px, 0.12, 0.16], [0, H - 0.4, z], C.archRedDark)
-  // name board hanging under the beam (gold frame, red face)
-  const by = 3.05
+  // name board hanging under the beam (gold frame, red face). by 2.95 (was 3.05, 2026-12-11 깜빡임): at 3.05 the frame's
+  // top (3.63) and the red face's top (3.55) ran into the lower rail (3.54–3.66), and the crease where they met the rail's
+  // front face shimmered along the whole board width; now the frame top (3.53) stays just under the rail.
+  const by = 2.95
   b.box([4.5, 1.16, 0.14], [0, by, z + 0.02], C.archGold)
   b.box([4.3, 1.0, 0.05], [0, by, z + 0.1], C.archRed, { outline: false })
   for (const x of [-1.9, 1.9]) b.bar([x, by + 0.58, z], [x, H - 0.46, z], 0.05, C.archRedDark)
@@ -95,22 +96,35 @@ function buildNorthArch(halfX, halfZ, signs, lamps) {
 
 // ── ⑤ South gate: blue arch 「새싹상점가 남문」 past the bottom edge. Seen from behind (the camera is south of it) at the
 // bottom of the screen near the exit; everything on it projects onto ground z ≥ 18 from the bottom-clamped camera, so it
-// never hides the exit or the walkable strip. ──
+// never hides the exit or the walkable strip.
+// 2026-12-10 QA: the old straight 0.36 × 0.4 box beam read from the top-down camera as one flat blue band across the whole
+// phone screen (as if the screen were cut). Now it is built like the north gate: a shallow arched beam (curved, two-tone: blue
+// beam + gold cap line), a dark lower rail with gold lattice posts between them (the street shows through the gaps) and the
+// name board hanging under the rail, so any stretch of it on screen reads as a gate. Shell: still no outline (Terry 12-06). ──
 function buildSouthArch(halfX, halfZ, signs, lamps) {
   const b = createStallBuilder().outlines(false), z = halfZ + MARKET_SOUTH_ARCH_DZ, px = halfX + 0.3, H = 4.2 // gate: no outline (Terry 12-06)
   for (const s of [-1, 1]) {
-    b.box([0.46, H, 0.46], [s * px, H / 2, z], C.archBlue)
+    b.box([0.46, H + 0.3, 0.46], [s * px, (H + 0.3) / 2, z], C.archBlue)
     b.box([0.66, 0.3, 0.66], [s * px, 0.15, z], C.archBlueDark)
+    for (let y = 0.8; y < H - 0.3; y += 0.9) b.box([0.5, 0.06, 0.5], [s * px, y, z], C.archBlueDark)
   }
-  b.box([2 * px + 0.5, 0.36, 0.4], [0, H + 0.1, z], C.archBlue)
-  const by = 3.45
+  // shallow arched beam (12 segments) with a gold cap line on top, dark straight rail below, gold lattice posts between
+  const seg = 12, rise = 0.45, rail = H - 0.42, beamY = (x) => H + rise * Math.cos((Math.PI / 2) * (x / px))
+  for (let i = 0; i < seg; i++) {
+    const x0 = -px + (2 * px * i) / seg, x1 = -px + (2 * px * (i + 1)) / seg
+    b.bar([x0, beamY(x0), z], [x1, beamY(x1), z], 0.24, C.archBlue)
+    b.bar([x0, beamY(x0) + 0.15, z], [x1, beamY(x1) + 0.15, z], 0.05, C.archGold)
+  }
+  b.box([2 * px, 0.1, 0.14], [0, rail, z], C.archBlueDark)
+  for (let x = -px + 0.9; x < px - 0.5; x += 0.9) b.bar([x, rail + 0.05, z], [x, beamY(x) - 0.12, z], 0.05, C.archGold)
+  // name board hanging under the rail (gold frame, blue face), lettering on both faces (the camera reads the south face)
+  const by = rail - 0.62
   b.box([5.0, 0.98, 0.14], [0, by, z], C.archGold)
-  b.box([4.8, 0.84, 0.18], [0, by, z], C.archBlue, { outline: false })
-  for (const x of [-2.1, 2.1]) b.bar([x, by + 0.49, z], [x, H - 0.08, z], 0.05, C.archBlueDark)
-  // lettering on both faces (the camera reads the south face)
+  b.box([4.8, 0.84, 0.18], [0, by, z], C.archBlue)
+  for (const x of [-2.1, 2.1]) b.bar([x, by + 0.49, z], [x, rail - 0.05, z], 0.05, C.archBlueDark)
   signs.facingCamera('archSouth', 0, by, z + 0.1, 3.3)
   signs.add('archSouth', [0, by, z - 0.1], [-1, 0, 0], [0, 1, 0], 3.3)
-  for (let i = 0; i < 8; i++) { const k = i < 4 ? i : i + 3; lamps.push({ p: [-px + 1.0 + k * ((2 * px - 2.0) / 10), H - 0.35, z], s: [0.14, 0.19, 0.14], color: i % 2 ? LAMP.red : LAMP.blue }) }
+  for (let i = 0; i < 8; i++) { const k = i < 4 ? i : i + 3; lamps.push({ p: [-px + 1.0 + k * ((2 * px - 2.0) / 10), rail - 0.22, z], s: [0.14, 0.19, 0.14], color: i % 2 ? LAMP.red : LAMP.blue }) }
   // parking sign on a pole beyond the arch (east) — a sign prop, keeps its outline
   b.outlines(true)
   b.cyl(0.06, 0.06, 2.6, [4.2, 1.3, z + 1.6], C.steel, { seg: 6 })
@@ -303,7 +317,7 @@ function buildShopRow(side, halfX, halfZ, signs, lamps, face = halfX + 0.3) {
 const RACK_C = Object.freeze({ wood: '#B8743E', woodDark: '#7A4626', steel: '#8C9399', rail: '#6E747A', shirts: ['#E04B4B', '#F2C94C', '#3D7BD9', '#F29CC2', '#5DAA4F', '#FFFFFF'], pan: '#3A3A40', pot: '#C9CDD1', basin: '#D2452F' })
 function buildRackFrame(b, o) {
   const k = MARKET_RACK_KINDS[o.id]; if (!k) return
-  const { xUnits: x, zUnits: z } = o, hx = Math.min(o.halfXUnits, 0.3) - 0.03, hz = o.halfZUnits - 0.03, C2 = RACK_C
+  const x = o.drawXUnits ?? o.xUnits, z = o.zUnits, hx = Math.min(o.halfXUnits, 0.3) - 0.03, hz = o.halfZUnits - 0.03, C2 = RACK_C // drawXUnits: the collider is wider on the aisle side (2026-12-10)
   if (k.frame === 'pallet' || k.frame === 'steps') {
     for (const dz of [-hz + 0.05, 0, hz - 0.05]) b.box([hx * 2, 0.08, 0.1], [x, 0.04, z + dz], C2.woodDark)
     for (let i = 0; i < 4; i++) b.box([hx * 2 / 4 - 0.02, 0.05, hz * 2], [x - hx + (i + 0.5) * (hx * 2 / 4), 0.115, z], C2.wood, { t: 0.015 })
@@ -382,7 +396,7 @@ export function createMarketProps({ halfX, halfZ, layout }) {
         if (!mesh.isMesh) continue
         const g = mesh.geometry.clone().applyMatrix4(matrix)
         const hull = /-outline$/.test(mesh.name)
-        if (!hull && !g.attributes.marketRoofSlot) g.setAttribute('marketRoofSlot', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(MARKET_ROOF_OPAQUE), 1))
+        if (!g.attributes.marketRoofSlot) g.setAttribute('marketRoofSlot', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(MARKET_ROOF_OPAQUE), 1))
         ;(hull ? hulls : solids).push(g)
         mesh.geometry.dispose()
       }
@@ -396,7 +410,8 @@ export function createMarketProps({ halfX, halfZ, layout }) {
       M.compose(new THREE.Vector3(origin.x, 0, origin.z), q.setFromEuler(new THREE.Euler(0, yaw, 0)), one)
       const solidMesh = u.group.children.find((m) => m.isMesh && !/-outline$/.test(m.name))
       const band = solidMesh ? marketRoofBand(solidMesh.geometry, u.roofSlot, M) : null
-      if (band) roofFade.push({ id, slot: u.roofSlot, band, a: 1, on: false })
+      const bodyBand = solidMesh ? marketBodyBand(solidMesh.geometry, u.bodySlot, M) : null
+      if (band) roofFade.push(fadeEntry(id, u.roofSlot, band, u.bodySlot, bodyBand))
       take(u.group, M)
       const w = (p) => new THREE.Vector3(...p).applyMatrix4(M)
       for (const L of u.letters) { const v = w(L.p); signs.yawed(L.id, v.x, v.y, v.z, L.w, yaw, L.pitch ?? 0) }
@@ -410,7 +425,7 @@ export function createMarketProps({ halfX, halfZ, layout }) {
     const unattended = new THREE.Group(); unattended.name = 'market-prop-unattendedStalls'
     if (solids.length) {
       const solid = new THREE.Mesh(mergeGeometries(solids, false), getMarketStallShellMaterial()); solid.name = 'market-prop-unattendedStalls-solid'
-      const hull = new THREE.Mesh(mergeGeometries(hulls, false), getSchoolyardOutlineMaterial()); hull.name = 'market-prop-unattendedStalls-outline'; hull.renderOrder = 1
+      const hull = new THREE.Mesh(mergeGeometries(hulls, false), getMarketStallOutlineMaterial()); hull.name = 'market-prop-unattendedStalls-outline'; hull.renderOrder = 1
       for (const m of [solid, hull]) m.userData.schoolyardOwnedGeometry = true
       unattended.add(solid, hull)
       solids.forEach((g) => g.dispose()); hulls.forEach((g) => g.dispose())
@@ -425,7 +440,7 @@ export function createMarketProps({ halfX, halfZ, layout }) {
     const o = obstacles.get(id); if (!o) continue
     const s = stallData.get(id)
     const stall = createMarketSellingStall(o, { home: s?.vendorUnits ?? null, vendorYaw: Number.isFinite(s?.vendorYawDeg) ? marketYawFromDeg(s.vendorYawDeg) : null })
-    if (stall.userData.roofBand) roofFade.push({ id, slot: stall.userData.roofSlot, band: stall.userData.roofBand, a: 1, on: false })
+    if (stall.userData.roofBand) roofFade.push(fadeEntry(id, stall.userData.roofSlot, stall.userData.roofBand, stall.userData.bodySlot, stall.userData.bodyBand))
     stall.userData.lampIndex = lamps.length
     lamps.push({ p: stall.userData.lampWorld, s: [0.09, 0.09, 0.09], color: LAMP.warm, breathe: true })
     stall.userData.steamFirst = steam.length
@@ -457,7 +472,17 @@ const LAMP_OFF = new THREE.Color('#3A3430')
 // Roof fade (plan §10-4): Rosari's screen band (the 45° camera looks north, so a point at height y covers ground s = z − y) is
 // [z − ROSARI_SCREEN_H, z] × [x ± ROSARI_SCREEN_HALF_W]. A roof whose band covers more than FADE_ON of it dithers down to
 // FADE_ALPHA, back up when the cover drops under FADE_OFF (hysteresis: no flicker at the edge); alpha eases at FADE_RATE / s.
-export const MARKET_ROOF_FADE = Object.freeze({ alpha: 0.4, on: 0.25, off: 0.12, rate: 7, rosariH: 0.95, rosariHalfW: 0.22 })
+// The cart body (2026-12-10) uses the same rule on its own band and slot, but only while Rosari's feet are north of the body's
+// front (bodyBand.zMax − bodyFrontGap): standing on the apron in front of a stall she is drawn over it, so nothing fades.
+export const MARKET_ROOF_FADE = Object.freeze({ alpha: 0.4, on: 0.25, off: 0.12, rate: 7, rosariH: 0.95, rosariHalfW: 0.22, bodyFrontGap: 0.1 })
+function fadeEntry(id, slot, band, bodySlot, bodyBand) {
+  return { id, slot, band, a: 1, on: false, ...(bodyBand ? { bodySlot, bodyBand, ba: 1, bon: false } : {}) }
+}
+function stepFadeAlpha(a, on, reducedMotion, dt) {
+  const F = MARKET_ROOF_FADE, target = on ? F.alpha : 1
+  const next = reducedMotion ? target : a + (target - a) * Math.min(1, dt * F.rate)
+  return Math.abs(next - target) < 0.004 ? target : next
+}
 function stepRoofFade(fade, time, reducedMotion) {
   const F = MARKET_ROOF_FADE, list = fade.entries, alpha = marketRoofAlpha()
   const dt = Number.isFinite(fade.lastT) ? Math.min(0.1, Math.max(0, time - fade.lastT)) : 0
@@ -467,10 +492,15 @@ function stepRoofFade(fade, time, reducedMotion) {
     const e = list[i], b = e.band
     const cover = px + F.rosariHalfW > b.x0 && px - F.rosariHalfW < b.x1 ? Math.min(pz, b.s1) - Math.max(pz - F.rosariH, b.s0) : 0
     if (e.on) { if (cover < F.off) e.on = false } else if (cover > F.on) e.on = true
-    const target = e.on ? F.alpha : 1
-    e.a = reducedMotion ? target : e.a + (target - e.a) * Math.min(1, dt * F.rate)
-    if (Math.abs(e.a - target) < 0.004) e.a = target
+    e.a = stepFadeAlpha(e.a, e.on, reducedMotion, dt)
     alpha[e.slot] = e.a
+    const bb = e.bodyBand
+    if (!bb) continue
+    const behind = pz < bb.zMax - F.bodyFrontGap && px + F.rosariHalfW > bb.x0 && px - F.rosariHalfW < bb.x1
+    const bodyCover = behind ? Math.min(pz, bb.s1) - Math.max(pz - F.rosariH, bb.s0) : 0
+    if (e.bon) { if (bodyCover < F.off) e.bon = false } else if (bodyCover > F.on) e.bon = true
+    e.ba = stepFadeAlpha(e.ba, e.bon, reducedMotion, dt)
+    alpha[e.bodySlot] = e.ba
   }
 }
 // Per-frame effects: selling-stall lamps breathe (1 s), steam rises (per source; a stall's steam can be switched off by

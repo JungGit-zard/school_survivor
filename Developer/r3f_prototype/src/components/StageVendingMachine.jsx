@@ -41,7 +41,8 @@ export default function StageVendingMachine({ position = [0, 0, 0], rotation = [
         <boxGeometry args={[0.98, 0.16, 0.02]} />
         <meshStandardMaterial color={accentColor} roughness={0.4} />
       </mesh>
-      <mesh position={[0, 1.83, 0.285]}>
+      {/* 물결 띠 윗부분(1.84~1.8475)이 헤더 띠와 겹친다 — 같은 앞면(0.295)이면 번쩍여서 0.004 앞으로 뺀다 */}
+      <mesh position={[0, 1.83, 0.289]}>
         <boxGeometry args={[0.98, 0.035, 0.02]} />
         <meshStandardMaterial color={waveColor} roughness={0.4} />
       </mesh>

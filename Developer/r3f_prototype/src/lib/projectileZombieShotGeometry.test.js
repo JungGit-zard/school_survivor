@@ -83,6 +83,24 @@ describe('projectile zombie shot geometry', () => {
     expect(outline.attributes.color).toBeUndefined()
   })
 
+  // 2026-12-10 S8 뚝딱철물: pack goods made of two-faced zero-thickness sheets (bucket walls, shovel blades) welded to a zero
+  // normal, so the hull stayed on the solid and drew over it (pitch-black props). splitOpposed pushes such vertices along their
+  // own normals; the default keeps every existing caller's hull unchanged.
+  it('splitOpposed pushes the two faces of a zero-thickness sheet apart instead of leaving the hull on the solid', () => {
+    const front = new THREE.PlaneGeometry(1, 1)
+    const back = new THREE.PlaneGeometry(1, 1).rotateY(Math.PI)
+    const sheet = new THREE.BufferGeometry()
+    const pos = [...front.toNonIndexed().attributes.position.array, ...back.toNonIndexed().attributes.position.array]
+    const nor = [...front.toNonIndexed().attributes.normal.array, ...back.toNonIndexed().attributes.normal.array]
+    sheet.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+    sheet.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3))
+    const zs = (g) => [...new Set(Array.from({ length: g.attributes.position.count }, (_, i) => +g.attributes.position.getZ(i).toFixed(4)))].sort()
+    expect(zs(createOutlineGeometry(sheet, 0.03, { splitOpposed: true }))).toEqual([-0.03, 0.03])
+    // a closed box is untouched by the option
+    const box = new THREE.BoxGeometry(1, 1, 1)
+    expect(Array.from(createOutlineGeometry(box, 0.02, { splitOpposed: true }).attributes.position.array)).toEqual(Array.from(createOutlineGeometry(box, 0.02).attributes.position.array))
+  })
+
   it('keeps decals flat on the floor and ambush props low with a dark centre hole', () => {
     for (const g of createDecalGeometries()) {
       g.computeBoundingBox()

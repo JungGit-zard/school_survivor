@@ -45,14 +45,14 @@ const OBSTACLE_TABLE = [
   ['exp_s8_stall_eb1', 1.34, 6.8, 1.2, 0.75, 190],
   ['exp_s8_stall_eb2', -2.42, -12.91, 1.6, 1.15, 178],
   ['exp_s8_stall_eb3', 3.64, 7.1, 1.2, 0.75, 184],
-  ['exp_s8_rack_w1', -7.1, -13, 0.3, 0.8, undefined],
-  ['exp_s8_rack_w2', -7.1, -2.8, 0.3, 0.8, undefined],
-  ['exp_s8_rack_w3', -7.1, 2.8, 0.3, 0.8, undefined],
-  ['exp_s8_rack_w4', -7.1, 14.8, 0.3, 0.8, undefined],
-  ['exp_s8_rack_e1', 7.1, -13, 0.3, 0.8, undefined],
-  ['exp_s8_rack_e2', 7.1, -2.8, 0.3, 0.8, undefined],
-  ['exp_s8_rack_e3', 7.1, 2.8, 0.3, 0.8, undefined],
-  ['exp_s8_rack_e4', 4.66, 16.4, 0.3, 0.8, undefined],
+  ['exp_s8_rack_w1', -7.04, -13, 0.36, 0.8, undefined],
+  ['exp_s8_rack_w2', -7.04, -2.8, 0.36, 0.8, undefined],
+  ['exp_s8_rack_w3', -7.04, 2.8, 0.36, 0.8, undefined],
+  ['exp_s8_rack_w4', -7.04, 14.8, 0.36, 0.8, undefined],
+  ['exp_s8_rack_e1', 7.04, -13, 0.36, 0.8, undefined],
+  ['exp_s8_rack_e2', 7.04, -2.8, 0.36, 0.8, undefined],
+  ['exp_s8_rack_e3', 7.04, 2.8, 0.36, 0.8, undefined],
+  ['exp_s8_rack_e4', 4.6, 16.4, 0.36, 0.8, undefined],
 ]
 
 // ── 회전 상자 기하(테스트 전용) — 게임과 같은 회전: rotation.y = (180 − yawDeg)°, 로컬 (lx, lz) → 월드 (x + lx·c + lz·s, z − lx·s + lz·c). ──
@@ -296,8 +296,9 @@ describe('stage8 맵 — 배치 A2 「각을 섞은 배치」 콜라이더·통�
       expect(Math.max(-x0, x1), o.id).toBeLessThanOrEqual(S8.mapHalfXUnits)
       expect(Math.max(-z0, z1), o.id).toBeLessThanOrEqual(S8.mapHalfZUnits)
     }
-    // 소품은 하나도 지우거나 크기를 바꾸지 않았다(자리·각만 옮김): 바닥 넓이 합 = 노점 11 + 기계 + 시계탑 + 진열대 8.
-    expect(obs.reduce((n, o) => n + 4 * o.halfXUnits * o.halfZUnits, 0)).toBeCloseTo(57.2, 9)
+    // 소품은 하나도 지우지 않았다(자리·각만 옮김): 바닥 넓이 합 = 노점 11 + 기계 + 시계탑 + 진열대 8.
+    // 2026-12-10 진열대 콜라이더만 보도 쪽으로 0.12u(반폭 0.3 → 0.36, 중심 0.06 보도 쪽, 그림 중심 drawXUnits 그대로): 57.2 + 8 × 4 × 0.06 × 0.8.
+    expect(obs.reduce((n, o) => n + 4 * o.halfXUnits * o.halfZUnits, 0)).toBeCloseTo(58.736, 9)
     // 게임 회전 = (180 − yawDeg)°. 정면(180)과 각 없는 장애물은 0.
     expect(expansionObstacleRotationY(byId('exp_s8_stall_wb1'))).toBeCloseTo(10 * Math.PI / 180, 12)
     expect(expansionObstacleRotationY(byId('exp_s8_stall_eb1'))).toBeCloseTo(-10 * Math.PI / 180, 12)

@@ -8,7 +8,7 @@ import {
   setMarketStallLamp, setMarketStallSteam, marketPropTriangles,
 } from './marketProps.js'
 import {
-  MARKET_STALL_BONES, MARKET_VENDOR_LOOKS, MARKET_STALL_SPECS, MARKET_STALL_COLORS, MARKET_ROOF_SLOT, MARKET_ROOF_OPAQUE, marketRoofAlpha,
+  MARKET_STALL_BONES, MARKET_VENDOR_LOOKS, MARKET_STALL_SPECS, MARKET_STALL_COLORS, MARKET_ROOF_SLOT, MARKET_ROOF_OPAQUE, MARKET_BODY_SLOT, marketRoofAlpha,
 } from './marketStallModel.js'
 import { MARKET_SHOP_SAW_DEG, MARKET_ROOF_FADE, animateMarketProps } from './marketProps.js'
 import { playerPos } from '../../lib/refs.js'
@@ -38,8 +38,8 @@ const PLAN_COLLIDERS = Object.freeze([
   ['exp_s8_clock_tower', 0, 0, 0.9, 0.9, null],
   ['exp_s8_stall_wb1', -1.34, 11.3, 1.2, 0.75, 170], ['exp_s8_stall_wb2', -3.63, 11.55, 1.25, 0.8, 181], ['exp_s8_pop_machine', 4.0, 12.0, 0.7, 0.7, 180],
   ['exp_s8_stall_eb1', 1.34, 6.8, 1.2, 0.75, 190], ['exp_s8_stall_eb2', -2.42, -12.91, 1.6, 1.15, 178], ['exp_s8_stall_eb3', 3.64, 7.1, 1.2, 0.75, 184],
-  ['exp_s8_rack_w1', -7.1, -13.0, 0.3, 0.8, null], ['exp_s8_rack_w2', -7.1, -2.8, 0.3, 0.8, null], ['exp_s8_rack_w3', -7.1, 2.8, 0.3, 0.8, null], ['exp_s8_rack_w4', -7.1, 14.8, 0.3, 0.8, null],
-  ['exp_s8_rack_e1', 7.1, -13.0, 0.3, 0.8, null], ['exp_s8_rack_e2', 7.1, -2.8, 0.3, 0.8, null], ['exp_s8_rack_e3', 7.1, 2.8, 0.3, 0.8, null], ['exp_s8_rack_e4', 4.66, 16.4, 0.3, 0.8, null],
+  ['exp_s8_rack_w1', -7.04, -13.0, 0.36, 0.8, null], ['exp_s8_rack_w2', -7.04, -2.8, 0.36, 0.8, null], ['exp_s8_rack_w3', -7.04, 2.8, 0.36, 0.8, null], ['exp_s8_rack_w4', -7.04, 14.8, 0.36, 0.8, null],
+  ['exp_s8_rack_e1', 7.04, -13.0, 0.36, 0.8, null], ['exp_s8_rack_e2', 7.04, -2.8, 0.36, 0.8, null], ['exp_s8_rack_e3', 7.04, 2.8, 0.36, 0.8, null], ['exp_s8_rack_e4', 4.6, 16.4, 0.36, 0.8, null],
 ])
 const fixtureObstacles = PLAN_COLLIDERS.map(([id, xUnits, zUnits, halfXUnits, halfZUnits, yawDeg]) => ({ id, xUnits, zUnits, halfXUnits, halfZUnits, ...(yawDeg != null ? { yawDeg } : {}) }))
 const halfX = 9.36, halfZ = 18
@@ -238,7 +238,10 @@ describe('Stage 8 「JY상점가」 board (plan acceptance A 6–8)', () => {
     expect(racks).toHaveLength(8)
     const verts = worldVertices(prop('unattendedStalls'), (m) => !isOutline(m))
     for (const r of racks) {
-      const inside = verts.filter((v) => inRect(v.x, v.z, r, -0.02)) // shrunk: the rack e4 touches the 닭꼬치 stall's awning edge
+      // the drawn frame (centre drawXUnits, half width ≤ 0.3 — marketProps buildRackFrame), shrunk: the rack e4 touches the 닭꼬치
+      // stall's awning edge. 2026-12-10 the collider is 0.12 wider on the aisle side only (Rosari's shoulder stops at the frame).
+      const drawX = obstacles.find((o) => o.id === r.id)?.drawXUnits ?? r.x
+      const inside = verts.filter((v) => inRect(v.x, v.z, { ...r, x: drawX, hx: Math.min(r.hx, 0.3) }, -0.02))
       expect(inside.length, r.id).toBeGreaterThan(40)
       expect(Math.max(...inside.map((v) => v.y)), r.id).toBeLessThanOrEqual(MARKET_RACK_MAX_HEIGHT)
     }
@@ -332,15 +335,26 @@ describe('Stage 8 「JY상점가」 board (plan acceptance A 6–8)', () => {
   it('A2 · roofs fade while Rosari stands behind a stall and come back when she leaves (smooth, per stall, shared material)', () => {
     const fade = props.userData.roofFade
     expect(fade.entries.map((e) => e.id).sort()).toEqual(Object.keys(MARKET_ROOF_SLOT).sort()) // all 11 stalls
-    // every stall shell uses the one shell material and carries a slot per vertex (roof = its slot, the rest = opaque)
-    const shells = [props.userData.marketProps.unattendedStalls.children.find((m) => /-solid$/.test(m.name))]
+    // every stall shell uses the one shell material and carries a slot per vertex (roof = its slot, cart body = its body slot,
+    // the rest — racks, kit name boards, string-light masts — opaque); the goods' hulls fade the same way
+    const unattended = props.userData.marketProps.unattendedStalls
+    const shells = [unattended.children.find((m) => /-solid$/.test(m.name))]
     for (const id of MARKET_SELLING_STALL_IDS) shells.push(props.userData.sellingStalls[id].userData.body.userData.solidMesh)
     for (const m of shells) {
       expect(m.material.name).toBe('market-stall-shell')
-      const slots = new Set(m.geometry.attributes.marketRoofSlot.array)
-      expect(slots.has(MARKET_ROOF_OPAQUE)).toBe(true)
-      expect(slots.size).toBeGreaterThan(1)
+      expect(new Set(m.geometry.attributes.marketRoofSlot.array).size).toBeGreaterThan(1)
     }
+    const unattendedSlots = new Set(shells[0].geometry.attributes.marketRoofSlot.array)
+    expect(unattendedSlots.has(MARKET_ROOF_OPAQUE)).toBe(true) // racks
+    expect(unattendedSlots.has(MARKET_BODY_SLOT.exp_s8_stall_eb3)).toBe(true) // 솜사탕 cart body
+    for (const id of MARKET_SELLING_STALL_IDS) {
+      const slots = new Set(props.userData.sellingStalls[id].userData.body.userData.solidMesh.geometry.attributes.marketRoofSlot.array)
+      expect(slots.has(MARKET_ROOF_SLOT[id]), id).toBe(true)
+      expect(slots.has(MARKET_BODY_SLOT[id]), id).toBe(true)
+    }
+    const unattendedHull = unattended.children.find((m) => /-outline$/.test(m.name))
+    expect(unattendedHull.material.name).toBe('market-stall-outline')
+    expect(new Set(unattendedHull.geometry.attributes.marketRoofSlot.array).has(MARKET_BODY_SLOT.exp_s8_stall_eb3)).toBe(true)
     const alpha = marketRoofAlpha()
     const run = (x, z, seconds, t0) => { playerPos.set(x, 0, z); let t = t0; for (let k = 0; k < seconds * 60; k++) { t += 1 / 60; animateMarketProps(props, t, false) } return t }
     let t = run(0, -11, 0.5, 10) // start spot: in front of every stall
@@ -356,9 +370,22 @@ describe('Stage 8 「JY상점가」 board (plan acceptance A 6–8)', () => {
     for (const [id, s] of Object.entries(MARKET_ROOF_SLOT)) if (id !== 'exp_s8_stall_wa3' && id !== 'exp_s8_stall_ea2') expect(alpha[s], id).toBe(1)
     t = run(0, -11, 1, t)
     expect(alpha[slot]).toBe(1)
-    // right in front of the stall (on its apron) nothing fades: the poles reaching the ground do not count
+    // 2026-12-10: right behind the cart (feet just north of its back edge) the cart body fades with the roof, so she is not hidden
+    const bodySlot = MARKET_BODY_SLOT.exp_s8_stall_wa3
+    t = run(wa3.x, wa3.z - wa3.hz - 0.25, 1, t)
+    expect(alpha[bodySlot]).toBeCloseTo(MARKET_ROOF_FADE.alpha, 3)
+    expect(alpha[slot]).toBeCloseTo(MARKET_ROOF_FADE.alpha, 3)
+    // same behind the unattended 솜사탕 cart (merged static body)
+    const eb3 = rects.find((r) => r.id === 'exp_s8_stall_eb3')
+    t = run(eb3.x, eb3.z - eb3.hz - 0.25, 1, t)
+    expect(alpha[MARKET_BODY_SLOT.exp_s8_stall_eb3]).toBeCloseTo(MARKET_ROOF_FADE.alpha, 3)
+    t = run(0, -11, 1, t)
+    expect(Object.values(MARKET_BODY_SLOT).every((s) => alpha[s] === 1)).toBe(true)
+    // right in front of the stall (on its apron) nothing fades: the poles reaching the ground do not count, and she is drawn
+    // over the cart body there
     t = run(wa3.x, wa3.z + wa3.hz + 0.3, 1, t)
     expect([...alpha.slice(0, 11)].every((a) => a === 1)).toBe(true)
+    expect(Object.values(MARKET_BODY_SLOT).every((s) => alpha[s] === 1)).toBe(true)
     playerPos.set(0, 0, 0)
   })
 

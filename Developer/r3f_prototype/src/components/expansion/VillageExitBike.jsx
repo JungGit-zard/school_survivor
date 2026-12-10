@@ -10,7 +10,7 @@ export default function VillageExitBike({ bike }) {
   const { position, scale, yaw, lean } = bike
   return (
     <group name="stage7-exit-bike" position={position} rotation={[0, yaw, 0]} scale={scale} userData={{ studioNonFocusable: true }}>
-      <NikuoBike headlight={false} lean={lean} />
+      <NikuoBike headlight={false} lean={lean} rider={false} />
     </group>
   )
 }

@@ -154,7 +154,9 @@ function shopBody(b, side, { z0, z1, h, wall, trim, halfX }) {
   const face = halfX + 0.54, depth = 5.2, cx = side * (face + depth / 2), cz = (z0 + z1) / 2, len = z1 - z0
   b.box([depth, h, len], [cx, h / 2, cz], wall)
   b.box([depth + 0.2, 0.2, len + 0.2], [cx, h + 0.1, cz], C_PARAPET)
-  b.box([0.1, 0.22, len], [side * (face + 0.03), 0.11, cz], trim, { outline: false }) // plinth stripe
+  // plinth stripe: 0.01 longer than the wall at each end (its end faces were coplanar with the shop's end walls) and
+  // its arena face 0.015 in front of the doors / shop glass (all three sat at face − 0.02 and flickered at the door foot)
+  b.box([0.1, 0.22, len + 0.02], [side * (face + 0.015), 0.11, cz], trim, { outline: false })
   return { face, cx, cz, len }
 }
 const C_PARAPET = '#B5A99C'
@@ -182,12 +184,15 @@ function verticalBanner(b, signs, id, side, halfX, z, y, color, face) {
 function buildStationery(halfX, signs, C) {
   const b = trackedBuilder(), side = -1, z0 = -8.4, z1 = -1.6
   const { face, cx } = shopBody(b, side, { z0, z1, h: 3.3, wall: C.stationeryWall, trim: C.stationeryTrim, halfX })
-  for (const z of [-6.7, -3.3]) { b.box([0.08, 1.35, 2.1], [side * (face + 0.02), 1.15, z], C.glass); b.box([0.1, 0.1, 2.2], [side * (face + 0.03), 1.86, z], C.stationeryTrim) }
+  // window head trim 0.005 in front of the glass (both faces sat at face − 0.02 where they overlap)
+  for (const z of [-6.7, -3.3]) { b.box([0.08, 1.35, 2.1], [side * (face + 0.02), 1.15, z], C.glass); b.box([0.1, 0.1, 2.2], [side * (face + 0.025), 1.86, z], C.stationeryTrim) }
   b.box([0.08, 1.95, 0.95], [side * (face + 0.02), 0.98, -5], C.door)
   awning(b, side, face, z0 + 0.3, z1 - 0.3, [C.awningA, C.awningB], C.awningA)
-  // facade sign above the awning (reads from the arena / desktop camera)
-  b.box([0.1, 0.92, 3.7], [side * (face - 0.04), 2.98, -5], C.stationeryTrim)
-  signs.facingSide('stationery', -side, side * (face - 0.1), 2.98, -5, 3.6)
+  // facade sign above the awning (reads from the arena / desktop camera). Its letters reach the parapet band
+  // (y ≥ 3.3), whose front face is at face − 0.1: board and letters sit 0.03 further out so the letters are not
+  // coplanar with the parapet (they flickered there).
+  b.box([0.1, 0.92, 3.7], [side * (face - 0.07), 2.98, -5], C.stationeryTrim)
+  signs.facingSide('stationery', -side, side * (face - 0.13), 2.98, -5, 3.6)
   // end wall facing the camera: big sign
   b.box([4.6, 1.2, 0.1], [cx, 2.45, z1 + 0.05], '#F2C94C')
   signs.facingCamera('stationery', cx, 2.45, z1 + 0.11, 4.5)
@@ -196,7 +201,9 @@ function buildStationery(halfX, signs, C) {
   for (let i = 0; i < 8; i++) b.box([0.22, 0.2, 0.22], [side * (halfX + 0.05), 1.05 + (i % 2) * 0.02, -4.05 + i * 0.27], C.goods[i % C.goods.length], { t: 0.015 })
   signs.facingCamera('stationerySub', cx, 3.55, z1 + 0.11, 3.0)
   b.box([3.1, 0.78, 0.08], [cx, 3.55, z1 + 0.05], '#FFE27A')
-  verticalBanner(b, signs, 'stationeryV', side, halfX, z1 - 0.25, 2.45, C.stationeryTrim, face)
+  // banners 0.03 nearer the camera than before: at z1 − 0.25 the banner's outline hull back sat 0.004 in front of the last
+  // awning slat's end face and the seam where banner meets awning flickered (phone, 12-11)
+  verticalBanner(b, signs, 'stationeryV', side, halfX, z1 - 0.22, 2.45, C.stationeryTrim, face)
   return b.build('village-prop-stationeryShop')
 }
 
@@ -204,7 +211,8 @@ function buildStationery(halfX, signs, C) {
 function buildSnackBar(halfX, signs, C) {
   const b = trackedBuilder(), side = 1, z0 = -8.4, z1 = -1.6
   const { face, cx } = shopBody(b, side, { z0, z1, h: 5.6, wall: C.snackWall, trim: C.snackTrim, halfX })
-  b.box([5.22, 2.4, 6.82], [cx, 4.4, (z0 + z1) / 2], C.academyWall)
+  // 2nd-floor box tops out 0.02 under the wall top (5.6): equal tops were coplanar under the parapet
+  b.box([5.22, 2.38, 6.82], [cx, 4.39, (z0 + z1) / 2], C.academyWall)
   for (const z of [-6.9, -3.1]) b.box([0.08, 1.3, 1.9], [side * (face + 0.02), 1.15, z], C.warmGlass)
   b.box([0.08, 1.95, 1.0], [side * (face + 0.02), 0.98, -5], C.door)
   for (const z of [-7.2, -5.6, -4.0, -2.4]) b.box([0.08, 0.8, 0.9], [side * (face + 0.02), 4.3, z], C.glass)
@@ -217,7 +225,7 @@ function buildSnackBar(halfX, signs, C) {
   signs.facingCamera('snackSub', cx, 2.45, z1 + 0.11, 4.5)
   b.box([4.0, 1.04, 0.1], [cx, 4.4, z1 + 0.05], '#1F3557')
   signs.facingCamera('academy', cx, 4.4, z1 + 0.11, 3.9)
-  verticalBanner(b, signs, 'snackV', side, halfX, z1 - 0.25, 2.45, C.snackTrim, face)
+  verticalBanner(b, signs, 'snackV', side, halfX, z1 - 0.22, 2.45, C.snackTrim, face)
   verticalBanner(b, signs, 'academyV', side, halfX, z0 + 0.25, 2.9, '#1F3557', face)
   return b.build('village-prop-snackBar')
 }
@@ -226,7 +234,7 @@ function buildSnackBar(halfX, signs, C) {
 function buildConvenienceStore(halfX, signs, C) {
   const b = trackedBuilder(), side = 1, z0 = 8.2, z1 = 15.2
   const { face, cx } = shopBody(b, side, { z0, z1, h: 3.3, wall: C.storeWall, trim: C.storeBand, halfX })
-  b.box([0.1, 0.5, z1 - z0], [side * (face - 0.02), 2.75, (z0 + z1) / 2], C.storeBand)
+  b.box([0.1, 0.5, z1 - z0 + 0.02], [side * (face - 0.02), 2.75, (z0 + z1) / 2], C.storeBand) // ends 0.01 past the end walls
   for (const z of [9.6, 11.4, 13.2]) b.box([0.08, 1.7, 1.6], [side * (face + 0.02), 1.1, z], C.glass)
   b.box([0.08, 1.95, 0.95], [side * (face + 0.02), 0.98, 14.5], C.door)
   b.box([0.1, 0.92, 3.7], [side * (face - 0.08), 2.75, 12.1], C.storeBand)
@@ -300,15 +308,17 @@ function buildGacha(o, color, C) {
   b.ball(hx - 0.07, [x, 1.03, z], C.dome, { scale: [1, 0.92, 1] })
   for (let i = 0; i < 5; i++) b.ball(0.07, [x + Math.cos(i * 1.3) * 0.12, 0.86 + (i % 2) * 0.08, z + Math.sin(i * 1.3) * 0.12 + 0.02], C.goods[i], { t: 0.012 })
   b.cyl(0.13, 0.13, 0.08, [x, 1.36, z], color, { seg: 8 })
-  b.box([0.04, 0.22, 0.3], [x + face * (hx - 0.04), 0.48, z], C.coin, { t: 0.015 })
-  b.cyl(0.07, 0.07, 0.06, [x + face * (hx - 0.05), 0.3, z], '#2B2B2B', { axis: [face, 0, 0], seg: 8, t: 0.015 })
+  // coin plate and knob stand 0.01 proud of the body side (hx − 0.02); flush, they flickered against it
+  b.box([0.04, 0.22, 0.3], [x + face * (hx - 0.03), 0.48, z], C.coin, { t: 0.015 })
+  b.cyl(0.07, 0.07, 0.06, [x + face * (hx - 0.04), 0.3, z], '#2B2B2B', { axis: [face, 0, 0], seg: 8, t: 0.015 })
   return b.build(`village-prop-gacha-${z < -5 ? 'north' : 'south'}`)
 }
 function buildSlide(o, C) {
   const b = trackedBuilder(), { xUnits: x, zUnits: z, halfXUnits: hx, halfZUnits: hz } = o
   const zN = z - hz, deck0 = zN + 0.45, deck1 = deck0 + 0.8, H = 1.3, px = hx - 0.1
   for (const dx of [-px, px]) for (const dz of [deck0, deck1]) b.box([0.12, H + 0.6, 0.12], [x + dx, (H + 0.6) / 2, dz], C.slideFrame)
-  b.box([px * 2 + 0.12, 0.1, deck1 - deck0 + 0.12], [x, H, (deck0 + deck1) / 2], C.slideDeck)
+  // deck 0.01 proud of the posts' outer faces on every side (same size, the blue deck and red posts flickered)
+  b.box([px * 2 + 0.14, 0.1, deck1 - deck0 + 0.14], [x, H, (deck0 + deck1) / 2], C.slideDeck)
   for (const dx of [-px, px]) b.box([0.06, 0.06, deck1 - deck0], [x + dx, H + 0.55, (deck0 + deck1) / 2], C.slideFrame, { t: 0.02 })
   b.box([px * 2 + 0.1, 0.12, deck1 - deck0 + 0.3], [x, H + 0.66, (deck0 + deck1) / 2], C.slideDeck) // little roof
   // ladder on the north side
@@ -348,7 +358,8 @@ function buildJungleGym({ x, z, hx }, C) {
   for (const dx of [-s, s]) for (const dz of [-s, s]) b.box([0.09, H, 0.09], [x + dx, H / 2, z + dz], C.gymPost)
   for (const y of [0.55, 1.05, H]) {
     for (const dz of [-s, s]) b.box([s * 2, 0.06, 0.06], [x, y, z + dz], C.gymX, { t: 0.02 })
-    for (const dx of [-s, s]) b.box([0.06, 0.06, s * 2], [x + dx, y, z], C.gymZ, { t: 0.02 })
+    // z bars 0.066 tall: at each corner they cross the x bars, and equal 0.06 bars shared their top/bottom faces
+    for (const dx of [-s, s]) b.box([0.06, 0.066, s * 2], [x + dx, y, z], C.gymZ, { t: 0.02 })
   }
   for (let i = -1; i <= 1; i++) b.box([0.05, 0.05, s * 2], [x + i * s * 0.5, H, z], C.gymZ, { t: 0.02 })
   return b.build('village-prop-jungleGym')
@@ -358,7 +369,8 @@ function buildSandwichBoards(list, signs, C) {
   list.forEach(({ x, z }, i) => {
     const [id, rim] = i === 0 ? ['aboardStationery', C.stationeryTrim] : ['aboardSnack', C.snackTrim]
     for (const s of [-1, 1]) b.box([0.92, 0.82, 0.04], [x, 0.42, z + s * 0.12], rim, { r: [-s * 0.28, 0, 0], t: 0.02 })
-    b.box([0.84, 0.72, 0.01], [x, 0.43, z + 0.133], '#FFFFFF', { r: [-0.28, 0, 0], outline: false })
+    // white face 0.009 proud of the rim board along its tilted normal (at z + 0.133 it sat 0.0003 off and flickered)
+    b.box([0.84, 0.72, 0.01], [x, 0.43, z + 0.142], '#FFFFFF', { r: [-0.28, 0, 0], outline: false })
     // text on the camera-facing (+z) panel, along its tilt
     signs.add(id, [x, 0.46, z + 0.155], [1, 0, 0], [0, Math.cos(0.28), -Math.sin(0.28)], 0.82)
   })

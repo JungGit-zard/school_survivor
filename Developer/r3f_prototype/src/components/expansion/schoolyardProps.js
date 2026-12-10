@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { toonMat, outlineMat } from '../../lib/toon.js'
+import { backgroundOutline } from '../../lib/backgroundOutline.js'
 
 // Stage 6 「운동장」 hand-built props: football goals, assembly podium, flagpoles, PA horn poles,
 // jungle gym and bleachers. Each prop is ONE merged vertex-coloured toon mesh + ONE merged
@@ -80,6 +81,8 @@ export function getSchoolyardOutlineMaterial() {
  return _propOutlineMat
 }
 
+// Hull width t (world units, props are built in place): background scenery, so every hull is backgroundOutline(t)
+// = 0.7x and never wider than Rosari's line (Terry 12-10).
 export function createPropBuilder() {
  const solids = [], hulls = []
  const orient = (r, axis) => axis ? _q.setFromUnitVectors(_up, _dir.fromArray(axis).normalize()) : _q.setFromEuler(_e.set(r[0], r[1], r[2]))
@@ -103,18 +106,21 @@ export function createPropBuilder() {
   if (hull) { hull.applyMatrix4(_m); hull.deleteAttribute('normal'); hulls.push(hull) }
  }
  const api = {
-  box(size, p, color, { r = [0,0,0], axis = null, t = OUTLINE, outline = true } = {}) {
+  box(size, p, color, { r = [0,0,0], axis = null, t: t0 = OUTLINE, outline = true } = {}) {
+   const t = backgroundOutline(t0)
    const solid = place(new THREE.BoxGeometry(...size), p, r, axis)
    const hull = outline ? place(new THREE.BoxGeometry(size[0] + t * 2, size[1] + t * 2, size[2] + t * 2), p, r, axis) : null
    finish(solid, hull, p, r, axis, color)
   },
   // Cylinder/cone along local +y (or along `axis`); capColor paints the -y cap (horn mouths, pot soil).
-  cyl(rTop, rBottom, h, p, color, { r = [0,0,0], axis = null, seg = 6, t = OUTLINE, outline = true, capColor = null } = {}) {
+  cyl(rTop, rBottom, h, p, color, { r = [0,0,0], axis = null, seg = 6, t: t0 = OUTLINE, outline = true, capColor = null } = {}) {
+   const t = backgroundOutline(t0)
    const solid = place(new THREE.CylinderGeometry(rTop, rBottom, h, seg), p, r, axis)
    const hull = outline ? place(new THREE.CylinderGeometry(rTop + t, rBottom + t, h + t * 2, seg), p, r, axis) : null
    finish(solid, hull, p, r, axis, color, capColor)
   },
-  ball(radius, p, color, { t = OUTLINE, outline = true, scale = [1,1,1] } = {}) {
+  ball(radius, p, color, { t: t0 = OUTLINE, outline = true, scale = [1,1,1] } = {}) {
+   const t = backgroundOutline(t0)
    const solid = place(new THREE.IcosahedronGeometry(radius, 0).scale(...scale), p, [0,0,0])
    const hull = outline ? place(new THREE.IcosahedronGeometry(radius + t, 0).scale(...scale), p, [0,0,0]) : null
    finish(solid, hull, p, [0,0,0], null, color)
@@ -366,8 +372,10 @@ function buildJungleGym(gx, gz, C) {
  const b = createPropBuilder(), nodes = [-.72, -.24, .24, .72], levels = [.56, 1.1, 1.64], T = .065
  for (const dx of nodes) for (const dz of nodes) b.box([T, 1.66, T], [gx + dx, .83, gz + dz], C.gymPost, { t: .022 })
  for (const y of levels) for (const n of nodes) {
-  b.box([1.5, T, T], [gx, y, gz + n], C.gymX, { t: .022 })
-  b.box([T, T, 1.5], [gx + n, y + .001, gz], C.gymZ, { t: .022 })
+  // bars 8 % thinner than the posts and the z bars 0.004 above the x bars: equal T made bar and post side faces coplanar
+  // at every node and the two bar sets' tops sat 0.001 apart (red / yellow / blue flicker, 12-11)
+  b.box([1.5, T * .92, T * .92], [gx, y, gz + n], C.gymX, { t: .022 })
+  b.box([T * .92, T * .92, 1.5], [gx + n, y + .004, gz], C.gymZ, { t: .022 })
  }
  return b.build('schoolyard-prop-jungle-gym')
 }

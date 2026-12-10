@@ -336,7 +336,11 @@ export function getAmbushPropIndex(typeCode) {
 // 균등 스케일 헐은 원점에서 떨어진 파트(줄 꼬리, 뚜껑)를 밀어내 어긋난다. 대신 같은 위치의 정점을 한 묶음으로
 // 보고 묶음 평균 법선 방향으로 부풀린다(묶음 전체가 같은 점으로 가 헐에 틈이 없다). 상자 모서리처럼 법선이
 // 갈라지는 곳은 평균 법선이 면과 이루는 각만큼 더 밀어 면 기준 두께가 일정하게 한다.
-export function createOutlineGeometry(geometry, thickness = 0.012) {
+// splitOpposed(옵션, 기본 false): 두께 0인 양면 판(무료 팩의 양동이 벽·삽날처럼 같은 위치에 반대 법선 면이 겹친 것)은
+// 묶음 평균 법선이 0으로 상쇄돼 헐이 본체와 같은 자리에 남고, 깊이가 같아 나중에 그려지는 검은 헐이 본체를 덮는다
+// (2026-12-10 S8 뚝딱철물 양동이·삽·괭이가 새까맣게 보인 원인). 켜면 상쇄된 묶음의 정점은 자기 법선으로 밀어 판의
+// 양면이 각자 바깥으로 떨어진다. 기본값이 꺼져 있어 기존 호출(캐릭터·탄)은 결과가 그대로다.
+export function createOutlineGeometry(geometry, thickness = 0.012, { splitOpposed = false } = {}) {
   const g = geometry.clone()
   g.deleteAttribute('color')
   const pos = g.attributes.position
@@ -353,8 +357,13 @@ export function createOutlineGeometry(geometry, thickness = 0.012) {
   }
   const count = sums.length / 3
   const minDot = new Float32Array(count).fill(1)
+  const members = splitOpposed ? new Uint16Array(count) : null
+  if (members) for (let i = 0; i < pos.count; i += 1) members[groupOf[i]] += 1
+  const opposed = splitOpposed ? new Uint8Array(count) : null
   for (let id = 0; id < count; id += 1) {
-    const len = Math.hypot(sums[id * 3], sums[id * 3 + 1], sums[id * 3 + 2]) || 1
+    const raw = Math.hypot(sums[id * 3], sums[id * 3 + 1], sums[id * 3 + 2])
+    if (opposed && raw < 0.3 * members[id]) opposed[id] = 1 // normals (nearly) cancel
+    const len = raw || 1
     sums[id * 3] /= len; sums[id * 3 + 1] /= len; sums[id * 3 + 2] /= len
   }
   for (let i = 0; i < pos.count; i += 1) {
@@ -362,8 +371,13 @@ export function createOutlineGeometry(geometry, thickness = 0.012) {
     const dot = sums[id * 3] * nor.getX(i) + sums[id * 3 + 1] * nor.getY(i) + sums[id * 3 + 2] * nor.getZ(i)
     if (dot < minDot[id]) minDot[id] = dot
   }
+  if (opposed) for (let id = 0; id < count; id += 1) if (minDot[id] < -0.5) opposed[id] = 1 // a face pointing back against the rest
   for (let i = 0; i < pos.count; i += 1) {
     const id = groupOf[i]
+    if (opposed?.[id]) {
+      pos.setXYZ(i, pos.getX(i) + nor.getX(i) * thickness, pos.getY(i) + nor.getY(i) * thickness, pos.getZ(i) + nor.getZ(i) * thickness)
+      continue
+    }
     const push = thickness / Math.max(0.45, minDot[id])
     pos.setXYZ(i, pos.getX(i) + sums[id * 3] * push, pos.getY(i) + sums[id * 3 + 1] * push, pos.getZ(i) + sums[id * 3 + 2] * push)
   }

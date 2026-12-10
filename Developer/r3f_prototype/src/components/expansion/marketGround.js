@@ -26,7 +26,10 @@ export const MARKET_GROUND_COLORS = Object.freeze({
   patchesEast: ['#A09078', '#86949A', '#7F8C9E', '#A0889A', '#A08A90', '#8C9096'],
 })
 const TILE = Object.freeze({ path: 1.05, tile: 0.9, sidewalk: 1.6, plaza: 3.2, asphalt: 1.6, kerb: 1.4, outer: 2.2 })
-const Y = Object.freeze({ outer: -0.03, asphalt: -0.026, sidewalk: -0.024, plaza: -0.022, patch: -0.02, path: -0.018, tile: -0.012, details: -0.006 })
+// details −0.009 (was −0.006, 2026-12-11 깜빡임): background/character outline hulls reach ≈0.006 below the floor line
+// (Rosari's line ≈ 0.0061 world), so their bottoms sat exactly on the details paint and flickered around shoes and stalls.
+// The stall tiles move down with them (−0.012 → −0.015) so the details stay ≥ 6 mm above every other ground piece.
+const Y = Object.freeze({ outer: -0.03, asphalt: -0.026, sidewalk: -0.024, plaza: -0.022, patch: -0.02, path: -0.018, tile: -0.015, details: -0.009 })
 const FAR = 48
 // The stall tiles overlap at the paired stalls' seams and the coplanar details overlap each other: both draw after every other
 // opaque ground piece without writing depth (later paints cover earlier ones by build order, never z-fight), see createMarketGround.
@@ -262,7 +265,7 @@ export function createMarketGround({ halfX, halfZ, obstacles = [], start, exit }
     // drain slots over their frames, cardboard over shade…). With depth writes on they z-fought each other: any
     // sub-pixel camera move flipped which paint won, so the edges flickered (Terry 12-06 「바닥이 깜빡거린다」).
     // Drawn after the other ground pieces without writing depth, each paint is tested only against the ground below
-    // (6 mm down) and props/characters in front, and later paints cover earlier ones in build order.
+    // (3 mm down) and props/characters in front, and later paints cover earlier ones in build order.
     const details = add('details', P, I, { y: Y.details, tile: TILE.kerb, material: mat('details', 'kerb', '#ffffff', true), colors })
     details.renderOrder = MARKET_GROUND_DETAILS_RENDER_ORDER
     details.material.depthWrite = false

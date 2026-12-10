@@ -23,7 +23,7 @@ import {
   stripedAwning, triCount,
 } from './bungeoppangStallModel.js'
 import { createMarketSignQuadBuilder } from './marketSigns.js'
-import { getSchoolyardPropMaterial, reseatClonedMaterialColors } from './schoolyardProps.js'
+import { getSchoolyardPropMaterial, getSchoolyardOutlineMaterial, reseatClonedMaterialColors } from './schoolyardProps.js'
 import { expansionObstacleRotationY } from '../../lib/expansionContent.js'
 
 const P = STALL_PALETTE
@@ -95,9 +95,14 @@ export function marketVendorDefaultHome(o) {
 // stays visible. Every stall shell vertex carries `marketRoofSlot` (the stall's slot 0…10, or MARKET_ROOF_OPAQUE for everything
 // that never fades); the shared shell material reads one alpha per slot from a uniform array and discards a Bayer 4×4 share of
 // the fragments below it. It stays in the opaque pass (no sorting, no extra draw call, no new mesh per stall). ──
-export const MARKET_ROOF_SLOTS = 16
+// 2026-12-10: the cart body (counter, wheels, goods, base-bone boards) fades too, on its own slot (roof slot + MARKET_BODY_SLOT_OFFSET)
+// and its own test (marketBodyBand: only while Rosari's feet are north of the body's front), so a stall standing between her
+// and the camera never hides her; the roof alone still fades when only the roof covers her.
+export const MARKET_ROOF_SLOTS = 32
 export const MARKET_ROOF_OPAQUE = MARKET_ROOF_SLOTS - 1
+export const MARKET_BODY_SLOT_OFFSET = 16
 export const MARKET_ROOF_SLOT = Object.freeze(Object.fromEntries(Object.keys(MARKET_STALL_SPECS).map((id, i) => [id, i])))
+export const MARKET_BODY_SLOT = Object.freeze(Object.fromEntries(Object.keys(MARKET_STALL_SPECS).map((id, i) => [id, i + MARKET_BODY_SLOT_OFFSET])))
 const ROOF_ALPHA = { value: new Float32Array(MARKET_ROOF_SLOTS).fill(1) }
 export const marketRoofAlpha = () => ROOF_ALPHA.value
 let _shellMat = null
@@ -109,6 +114,27 @@ export function getMarketStallShellMaterial() {
   const src = getSchoolyardPropMaterial()
   const m = reseatClonedMaterialColors(src, src.clone())
   delete m.userData.studioMaterialOwner; delete m.userData.studioMaterialDisposed
+  addMarketRoofFade(m)
+  m.customProgramCacheKey = () => 'market-stall-shell-v1'
+  m.name = 'market-stall-shell'
+  _shellMat = m
+  return m
+}
+// The stall goods' outline hulls fade with the body they sit on (same slot attribute, same dither), so no black rim is left
+// hanging over a faded cart. Same no-stencil black hull as getSchoolyardOutlineMaterial.
+let _outlineMat = null
+export function getMarketStallOutlineMaterial() {
+  if (_outlineMat) return _outlineMat
+  const src = getSchoolyardOutlineMaterial()
+  const m = reseatClonedMaterialColors(src, src.clone()) // same Studio-bookkeeping guard as the shell (5fc11197)
+  delete m.userData.studioMaterialOwner; delete m.userData.studioMaterialDisposed
+  addMarketRoofFade(m)
+  m.customProgramCacheKey = () => 'market-stall-outline-v1'
+  m.name = 'market-stall-outline'
+  _outlineMat = m
+  return m
+}
+function addMarketRoofFade(m) {
   const base = m.onBeforeCompile
   m.onBeforeCompile = (shader, renderer) => {
     base?.call(m, shader, renderer)
@@ -122,16 +148,17 @@ export function getMarketStallShellMaterial() {
     if (vMarketRoofAlpha <= marketDither) discard;
   }`)
   }
-  m.customProgramCacheKey = () => 'market-stall-shell-v1'
-  m.name = 'market-stall-shell'
-  _shellMat = m
-  return m
 }
-// Writes marketRoofSlot on a stall body geometry from its skinIndex (bone ids in `fadeBones` → slot, the rest → opaque).
-export function tagMarketRoofVertices(geometry, slot, fadeBones) {
+// Writes marketRoofSlot on a stall body geometry from its skinIndex: bone ids in `fadeBones` → slot (roof), in `bodyBones` →
+// slot + MARKET_BODY_SLOT_OFFSET (cart body), the rest → opaque.
+export function tagMarketRoofVertices(geometry, slot, fadeBones, bodyBones = []) {
   const n = geometry.attributes.position.count, skin = geometry.attributes.skinIndex
   const a = new Float32Array(n).fill(MARKET_ROOF_OPAQUE)
-  if (skin && slot != null) for (let i = 0; i < n; i++) if (fadeBones.includes(skin.getX(i))) a[i] = slot
+  if (skin && slot != null) for (let i = 0; i < n; i++) {
+    const bone = skin.getX(i)
+    if (fadeBones.includes(bone)) a[i] = slot
+    else if (bodyBones.includes(bone)) a[i] = slot + MARKET_BODY_SLOT_OFFSET
+  }
   geometry.setAttribute('marketRoofSlot', new THREE.BufferAttribute(a, 1))
   return geometry
 }
@@ -148,6 +175,19 @@ export function marketRoofBand(geometry, slot, matrix) {
     v.fromBufferAttribute(pos, i).applyMatrix4(matrix)
     band.x0 = Math.min(band.x0, v.x); band.x1 = Math.max(band.x1, v.x)
     band.s0 = Math.min(band.s0, v.z - v.y); band.s1 = Math.max(band.s1, v.z - v.y)
+  }
+  return Number.isFinite(band.x0) ? band : null
+}
+// Screen band of the cart body (all heights) + zMax, the world z of its front: the body hides Rosari only while her feet are
+// north of that (in front of it she is drawn over it).
+export function marketBodyBand(geometry, bodySlot, matrix) {
+  const pos = geometry.attributes.position, tag = geometry.attributes.marketRoofSlot, v = new THREE.Vector3()
+  const band = { x0: Infinity, x1: -Infinity, s0: Infinity, s1: -Infinity, zMax: -Infinity }
+  for (let i = 0; i < pos.count; i++) {
+    if (tag.getX(i) !== bodySlot) continue
+    v.fromBufferAttribute(pos, i).applyMatrix4(matrix)
+    band.x0 = Math.min(band.x0, v.x); band.x1 = Math.max(band.x1, v.x)
+    band.s0 = Math.min(band.s0, v.z - v.y); band.s1 = Math.max(band.s1, v.z - v.y); band.zMax = Math.max(band.zMax, v.z)
   }
   return Number.isFinite(band.x0) ? band : null
 }
@@ -179,7 +219,7 @@ function buildClassicBody(b, { tarp }) {
   b.outlines(true); stool(b, [-0.2, -0.78]); b.outlines(false)
   b.box([0.88, 0.36, 0.02], [-0.3, 0.64, 0.445], P.kraft, { r: [0, 0, 0.03], t: 0.015 })
   glass.forEach((g) => g.dispose())
-  return { menu: { id: 'stallBungeoClassic', p: [-0.3, 0.64, 0.457], w: 0.8 }, away: [-0.56, 1.5, 0.63], steam: [[-0.58, top + 0.26, 0.16], [-0.2, top + 0.26, 0.16]] }
+  return { menu: { id: 'stallBungeoClassic', p: [-0.3, 0.64, 0.462], w: 0.8 }, away: [-0.56, 1.5, 0.63], steam: [[-0.58, top + 0.26, 0.16], [-0.2, top + 0.26, 0.16]] }
 }
 
 // ── design 2: orange tent booth (from buildTentBooth, without canvas boards/glass) ──
@@ -379,6 +419,9 @@ function buildKitFood(b, food, top) {
 // the roof and is the tallest thing there). The kit name boards stay: their lettering quad (atlas, opaque cell) is as big as
 // the board, so fading the board alone would leave the text hanging.
 const ROOF_FADE_BONES = Object.freeze({ mascot: [MARKET_STALL_BONES.awning, MARKET_STALL_BONES.sign, MARKET_STALL_BONES.signPost], other: [MARKET_STALL_BONES.awning] })
+// Bones of the cart body (counter, wheels, goods, hanging boards) that fade with their own body test. The kit name board
+// (sign bone) and the string-light masts (sign-post bone) stay opaque, as above.
+const BODY_FADE_BONES = Object.freeze([MARKET_STALL_BONES.root, MARKET_STALL_BONES.base])
 
 // ── selling stall: skinned body + skinned lettering + vendor ──
 // home = [x, z] vendor spot from the stage data (layout.marketStalls[].vendorUnits), vendorYaw = rotation.y of the vendor
@@ -394,7 +437,8 @@ export function createMarketSellingStall(o, { home = null, vendorYaw = null } = 
     parts.sign.geometry.dispose(); parts.sign.material.map?.dispose(); parts.sign.material.dispose()
     body = parts.body
     info = { lamp: [0, 1.43, 0.4], steam: parts.steam.map((s) => s.p), signPivot: [...MASCOT_SIGN_PIVOT], awningPivot: [...MASCOT_AWNING_PIVOT] }
-    signs.bone(MARKET_STALL_BONES.base).add(spec.menuId, [0.25, 0.68, 0.44], [1, 0, 0], [0, 1, 0], 0.86)
+    // menu letters 0.0085 in front of the mascot board face (0.4375); at 0.44 they flickered against it (12-11)
+    signs.bone(MARKET_STALL_BONES.base).add(spec.menuId, [0.25, 0.68, 0.446], [1, 0, 0], [0, 1, 0], 0.86)
     signs.add(spec.price, [-0.5, 0.62, 0.43], [1, 0, 0], [0, 1, 0], 0.5)
     signs.bone(MARKET_STALL_BONES.awning).add(spec.nameId, [-0.5, 1.53, 0.58], [1, 0, 0], [0, 1, 0], 0.9)
   } else {
@@ -411,8 +455,10 @@ export function createMarketSellingStall(o, { home = null, vendorYaw = null } = 
   const skeleton = body.userData.skeleton
   // shell material with the per-stall roof fade (same program for all stalls; the hit flash clones it, keeping the patch)
   const solid = body.userData.solidMesh, slot = MARKET_ROOF_SLOT[o.id]
-  tagMarketRoofVertices(solid.geometry, slot, spec.model === 'mascot' ? ROOF_FADE_BONES.mascot : ROOF_FADE_BONES.other)
+  tagMarketRoofVertices(solid.geometry, slot, spec.model === 'mascot' ? ROOF_FADE_BONES.mascot : ROOF_FADE_BONES.other, BODY_FADE_BONES)
   solid.material = getMarketStallShellMaterial()
+  const hull = body.children.find((c) => c.isMesh && /-outline$/.test(c.name))
+  if (hull) { tagMarketRoofVertices(hull.geometry, slot, spec.model === 'mascot' ? ROOF_FADE_BONES.mascot : ROOF_FADE_BONES.other, BODY_FADE_BONES); hull.material = getMarketStallOutlineMaterial() }
   // lettering on the same skeleton (bound while the body is still at the origin)
   body.updateMatrixWorld(true)
   const lettering = signs.build(`market-stall-${o.id}-lettering`, { skeleton })
@@ -426,6 +472,7 @@ export function createMarketSellingStall(o, { home = null, vendorYaw = null } = 
   root.add(stall)
   stall.updateMatrix()
   const roofBand = marketRoofBand(solid.geometry, slot, stall.matrix)
+  const bodySlot = slot + MARKET_BODY_SLOT_OFFSET, bodyBand = marketBodyBand(solid.geometry, bodySlot, stall.matrix)
   // vendor: beside the stall's end, facing the way the stall faces (face to the camera)
   const look = MARKET_VENDOR_LOOKS[spec.look]
   const vendor = buildVendorParts(look)
@@ -439,7 +486,7 @@ export function createMarketSellingStall(o, { home = null, vendorYaw = null } = 
   Object.assign(root.userData, {
     obstacleId: o.id, sell: true, model: spec.model, yaw, origin, stall, body, lettering, vendor, look: spec.look,
     bones: skeleton.bones, home: { x: hx, z: hz }, vendorYaw: vYaw, awningPivot: info.awningPivot, signPivot: info.signPivot,
-    lampWorld: w(info.lamp), steamWorld: (info.steam ?? []).map(w), roofSlot: slot, roofBand,
+    lampWorld: w(info.lamp), steamWorld: (info.steam ?? []).map(w), roofSlot: slot, roofBand, bodySlot, bodyBand,
     triangles: { body: body.userData.stallTriangles, vendor: vendor.userData.stallTriangles, lettering: lettering ? triCount(lettering.geometry) : 0 },
   })
   return root
@@ -466,8 +513,8 @@ export function buildMarketUnattendedStall(o) {
   if (spec.model === 'classic') info = buildClassicBody(b, { tarp: true })
   else if (spec.model === 'tent') info = buildTentBody(b, { tarp: true })
   else info = buildKitBody(b, spec.kit, { tarp: true })
-  // 「잠깐 자리 비움」 board (white, dark rim) hanging at the front — it stays opaque (base bone) so a vendor-less stall always
-  // reads as closed (plan §10-5)
+  // 「잠깐 자리 비움」 board (white, dark rim) hanging at the front — base bone: it never fades with the roof, so a vendor-less
+  // stall always reads as closed (plan §10-5); it fades only with the whole cart body while Rosari stands behind it
   const [ax, ay, az] = info.away
   b.bone(MARKET_STALL_BONES.base)
   b.outlines(false) // the board hangs on the shell
@@ -494,7 +541,7 @@ export function buildMarketUnattendedStall(o) {
   for (const m of [...skinned.children]) {
     if (!m.isMesh) continue
     const g = m.geometry
-    if (m === skinned.userData.solidMesh) tagMarketRoofVertices(g, slot, ROOF_FADE_BONES.other)
+    if (m === skinned.userData.solidMesh || /-outline$/.test(m.name)) tagMarketRoofVertices(g, slot, ROOF_FADE_BONES.other, BODY_FADE_BONES)
     g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight')
     const plain = new THREE.Mesh(g, m.material); plain.name = m.name; plain.renderOrder = m.renderOrder
     group.add(plain)
@@ -504,7 +551,7 @@ export function buildMarketUnattendedStall(o) {
   const letters = [{ id: 'away', p: [ax, ay, az + 0.016], w: 0.94 }]
   if (info.name) letters.push(info.name)
   if (info.menu) letters.push(info.menu)
-  return { group, offset: [ox, oz], letters, steam: info.steam ?? [], roofSlot: slot, lights }
+  return { group, offset: [ox, oz], letters, steam: info.steam ?? [], roofSlot: slot, bodySlot: slot + MARKET_BODY_SLOT_OFFSET, lights }
 }
 // String-light masts per roof kind (model local): mast x = ±x, depth z, roof height there, wire top, segments. Parasols carry none.
 export const MARKET_STRING_SPOTS = Object.freeze({

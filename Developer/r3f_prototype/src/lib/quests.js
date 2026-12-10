@@ -303,7 +303,7 @@ export const QUEST_DEFINITIONS = Object.freeze([
     itemTarget: {
       placementId: 'exp_s8_rack_w2',
       type: 'expansionObstacle',
-      surface: { localPosition: [0.1, 0.12, 2.8] },
+      surface: { localPosition: [0.04, 0.12, 2.8] }, // 2026-12-10: rack collider centre moved 0.06 to the aisle; same world spot
       noticeAtItem: true,
     },
     completion: { kind: 'return', placementId: 'stage8-student-errand-east', name: '심부름 온 아이' },
@@ -326,7 +326,7 @@ export const QUEST_DEFINITIONS = Object.freeze([
     itemTarget: {
       placementId: 'exp_s8_rack_e4',
       type: 'expansionObstacle',
-      surface: { localPosition: [-1.26, 0.12, -0.8] },
+      surface: { localPosition: [-1.2, 0.12, -0.8] }, // 2026-12-10: rack collider centre moved 0.06 to the aisle; same world spot
       noticeAtItem: true,
     },
     completion: { kind: 'return', placementId: 'stage8-student-basket-west', name: '장 보러 온 아이' },

@@ -3,12 +3,28 @@ import { EXPANSION_STAGE_VISUALS } from '../../lib/expansionVisuals.js'
 import { EXPANSION_STAGES } from '../../lib/expansionContent.js'
 import { getCachedToonMat, getCachedOutlineMat, inflateScale } from '../../lib/toon.js'
 import { getExpansionGeometry } from './expansionRig.js'
+import { backgroundOutline } from '../../lib/backgroundOutline.js'
 import { captureStudioPartBaseTransforms, composeStudioPartPosition, composeStudioPartRotation, disposeStudioOwnedMaterials } from '../StudioTunedGroup.jsx'
 import { createSchoolyardProps, animateSchoolyardProps, disposeSchoolyardProps, getSchoolyardStandHalf, getSchoolyardJungleGymAnchor, getSchoolyardGateHalf, getSchoolyardFenceSpan, SCHOOLYARD_FENCE } from './schoolyardProps.js'
 import { getSchoolyardDressingLayout, schoolyardDressingFootprint, disposeSchoolyardDressing } from './schoolyardDressing.js'
 import { createSchoolyardGround, disposeSchoolyardGround } from './schoolyardGround.js'
 import { createVillageEnvironment } from './villageEnvironment.js'
 import { createMarketEnvironment } from './marketEnvironment.js'
+
+// Background hull scale (Terry 12-10 "배경 외곽선 30% 얇게, 로자리보다 굵지 않게"): the old hulls were relative
+// (mesh scale x inflateScale(k)), so big pieces got thick lines. Now each axis is pushed out by an absolute width:
+// 0.7x the old push, capped at Rosari's line (backgroundOutline). Writes into `out` (may be `scale` itself).
+const _hullSize=new THREE.Vector3()
+function backgroundHullScale(geometry,scale,k,out) {
+ if(!geometry.boundingBox)geometry.computeBoundingBox()
+ geometry.boundingBox.getSize(_hullSize)
+ const grow=inflateScale(k)-1
+ for(const axis of ['x','y','z']) {
+   const s=scale[axis],half=_hullSize[axis]/2*Math.abs(s)
+   out[axis]=half>1e-6?s*(1+backgroundOutline(half*grow)/half):s
+ }
+ return out
+}
 
 // Static scenery is geometry/material batched. It is decoration, not a second
 // collider registry: every raised prop footprint is outside the playable bounds.
@@ -196,14 +212,14 @@ export function createExpansionEnvironment(stageId,{halfX=7.5,halfZ=19.2}={}) {
    const shape=stageId==='stage7'?'orb':stageId==='stage8'?'cone':stageId==='stage9'?'cone':'ring'
    const mesh=new THREE.Mesh(getExpansionGeometry(shape),getCachedToonMat(i%2?art.accent:art.light,.22))
    mesh.name=`${art.theme}-spectacle-solid`;mesh.scale.set(.22,.35,.26)
-   const hull=new THREE.Mesh(mesh.geometry,getCachedOutlineMat());hull.scale.copy(mesh.scale).multiplyScalar(inflateScale(1.035));hull.renderOrder=1
+   const hull=new THREE.Mesh(mesh.geometry,getCachedOutlineMat());backgroundHullScale(mesh.geometry,mesh.scale,1.035,hull.scale);hull.renderOrder=1
    moving.add(mesh,hull)
    if(stageId==='stage10'&&i<2) {
      moving.clear();moving.position.set(side*(halfX+2),6.5,-halfZ-2.8);moving.userData.expansionTurbine=true
      for(let blade=0;blade<3;blade++) {
        const a=blade*Math.PI*2/3,part=new THREE.Mesh(getExpansionGeometry('box'),getCachedToonMat(art.light,.1))
        part.position.set(Math.sin(a)*1.45,Math.cos(a)*1.45,0);part.rotation.z=-a;part.scale.set(.32,3.1,.18)
-       const outline=new THREE.Mesh(part.geometry,getCachedOutlineMat());outline.position.copy(part.position);outline.rotation.copy(part.rotation);outline.scale.copy(part.scale).multiplyScalar(inflateScale(1.035));outline.renderOrder=1
+       const outline=new THREE.Mesh(part.geometry,getCachedOutlineMat());outline.position.copy(part.position);outline.rotation.copy(part.rotation);backgroundHullScale(part.geometry,part.scale,1.035,outline.scale);outline.renderOrder=1
        moving.add(part,outline)
      }
    } else if(stageId==='stage7') {
@@ -249,7 +265,7 @@ function bakeStaticRecords(root,records,theme,keyOrder=[]) {
    for(let i=0;i<items.length;i++) {
      const item=items[i];p.fromArray(item.p);q.setFromEuler(e.fromArray(item.r));s.fromArray(item.size)
      matrix.compose(p,q,s);solid.setMatrixAt(i,matrix)
-     if(hull){s.multiplyScalar(inflateScale(1.025));matrix.compose(p,q,s);hull.setMatrixAt(i,matrix)}
+     if(hull){backgroundHullScale(geometry,s,1.025,s);matrix.compose(p,q,s);hull.setMatrixAt(i,matrix)}
    }
    staticRoot.add(solid);if(hull)staticRoot.add(hull)
  }
@@ -338,7 +354,7 @@ function createSchoolyardEnvironment(stageId,art,{halfX,halfZ}) {
    const parts=[...Array.from({length:6},(_,i)=>[[.06,1.8,.06],[side*(.25+i*.5),.95,0]]),[[3,.08,.08],[side*1.5,1.75,0]],[[3,.08,.08],[side*1.5,.25,0]]]
    for(const [size,pos] of parts) {
      const mesh=new THREE.Mesh(getExpansionGeometry('box'),leafMat);mesh.scale.fromArray(size);mesh.position.fromArray(pos)
-     const hull=new THREE.Mesh(mesh.geometry,getCachedOutlineMat());hull.scale.copy(mesh.scale).multiplyScalar(inflateScale(1.035));hull.position.copy(mesh.position);hull.renderOrder=1
+     const hull=new THREE.Mesh(mesh.geometry,getCachedOutlineMat());backgroundHullScale(mesh.geometry,mesh.scale,1.035,hull.scale);hull.position.copy(mesh.position);hull.renderOrder=1
      leaf.add(mesh,hull)
    }
    leaf.userData.gateSide=side
@@ -356,7 +372,7 @@ function createSchoolyardEnvironment(stageId,art,{halfX,halfZ}) {
    moving.userData.expansionPhase=i*1.71
    const mesh=new THREE.Mesh(getExpansionGeometry('cone'),getCachedToonMat(i%4<2?art.accent:art.light,.22))
    mesh.name=`${art.theme}-spectacle-solid`;mesh.scale.set(.22,.30,.03);mesh.rotation.z=Math.PI
-   const hull=new THREE.Mesh(mesh.geometry,getCachedOutlineMat());hull.scale.copy(mesh.scale).multiplyScalar(inflateScale(1.035));hull.rotation.copy(mesh.rotation);hull.renderOrder=1
+   const hull=new THREE.Mesh(mesh.geometry,getCachedOutlineMat());backgroundHullScale(mesh.geometry,mesh.scale,1.035,hull.scale);hull.rotation.copy(mesh.rotation);hull.renderOrder=1
    moving.add(mesh,hull);spectacle.add(moving)
  }
 

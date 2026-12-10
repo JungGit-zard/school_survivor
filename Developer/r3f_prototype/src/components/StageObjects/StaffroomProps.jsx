@@ -16,7 +16,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import {
-  getPropOutlineScale,
+  getBackgroundPropOutlineScale,
   getStagePropDepthWritingToonMaterial,
   getStagePropOutlineMaterial,
   getStagePropOutlineUserData,
@@ -109,7 +109,7 @@ function PropBox({ name, position = [0, 0, 0], rotation = [0, 0, 0], scale = [1,
           userData={getStagePropOutlineUserData()}
           geometry={STAGE_PROP_UNIT_BOX_GEOMETRY}
           material={outlineMaterial()}
-          scale={getPropOutlineScale(scale)}
+          scale={getBackgroundPropOutlineScale(scale)}
         />
       )}
     </group>
@@ -147,10 +147,11 @@ export function buildStaffroomDeskIslandParts(variant = 'long') {
       // 모니터(화면은 바깥 교사 쪽을 본다) + 받침
       add('monitor', [cx - s * 0.3, 0.99, cz - deskDepth * 0.12], [0.05, 0.28, 0.42], true)
       add('monitor', [cx - s * 0.33, 0.82, cz - deskDepth * 0.12], [0.04, 0.12, 0.05])
-      add('monitor', [cx - s * 0.31, 0.77, cz - deskDepth * 0.12], [0.14, 0.02, 0.16])
+      // 받침·키보드·서류는 상판 윗면(0.76)에서 0.002 띄운다 — 밑면이 상판과 같은 높이면 앞쪽 접선이 번쩍였다
+      add('monitor', [cx - s * 0.31, 0.772, cz - deskDepth * 0.12], [0.14, 0.02, 0.16])
       // 키보드 + 서류 더미
-      add('monitor', [cx + s * 0.06, 0.768, cz - deskDepth * 0.12], [0.14, 0.016, 0.36])
-      add('paper', [cx + s * 0.16, 0.8, cz + deskDepth * 0.2], [0.3, 0.08, 0.22])
+      add('monitor', [cx + s * 0.06, 0.770, cz - deskDepth * 0.12], [0.14, 0.016, 0.36])
+      add('paper', [cx + s * 0.16, 0.802, cz + deskDepth * 0.2], [0.3, 0.08, 0.22])
     }
   }
   // 가운데 파란 칸막이(상판 위 0.35).
@@ -208,7 +209,7 @@ export function buildStaffroomDeskIslandInstances(placements = [], tuning = null
       part.compose(position.set(...item.position), identity, scale.set(...item.size))
       surface[item.material].push(root.clone().multiply(part))
       if (item.outline) {
-        part.compose(position.set(...item.position), identity, scale.set(...getPropOutlineScale(item.size)))
+        part.compose(position.set(...item.position), identity, scale.set(...getBackgroundPropOutlineScale(item.size)))
         outline.push(root.clone().multiply(part))
       }
     }

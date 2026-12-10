@@ -376,7 +376,7 @@ export function describeRosariBedroomParts(records = null) {
   add('radioBody', box(0.38, 0.2, 0.16), [0, 0.1, 0])
   add('cream', box(0.4, 0.03, 0.17), [0, 0.205, 0])
   add('cream', new THREE.TorusGeometry(0.066, 0.012, 6, 16), [-0.09, 0.095, 0.081])
-  decal('grille', disc(0.058, 16), [-0.09, 0.095, 0.0815])
+  decal('grille', disc(0.058, 16), [-0.09, 0.095, 0.084]) // 0.004 off the radio face (0.08), was 0.0015
   decal('dial', box(0.13, 0.06, 0.01), [0.09, 0.135, 0.082])
   decal('needle', box(0.006, 0.05, 0.004), [0.07, 0.135, 0.089])
   add('plum', cylinder(0.022, 0.022, 0.025, 10), [0.05, 0.055, 0.088], { r: [Math.PI / 2, 0, 0] })
@@ -400,7 +400,7 @@ export function describeRosariBedroomParts(records = null) {
   add('mirrorFrame', box(0.36, 0.05, 0.16), [0, 0.648, -0.12])
   add('mirrorFrame', new THREE.TorusGeometry(0.36, 0.035, 8, 24), [0, 1.02, -0.12])
   decal('mirrorGlass', disc(0.335, 24), [0, 1.02, -0.116])
-  decal('shine', box(0.05, 0.3, 0.002), [-0.1, 1.08, -0.113], { r: [0, 0, -0.6] })
+  decal('shine', box(0.05, 0.3, 0.002), [-0.1, 1.08, -0.111], { r: [0, 0, -0.6] }) // back face 0.004 off the glass
   flat('mirrorFrame', disc(0.34, 20), [0, 1.02, -0.124], { r: [0, Math.PI, 0] })
   // books stacked on the desk top (y 0.625), inside its depth
   add('bookBlue', box(0.28, 0.06, 0.2), [-0.42, 0.652, 0.12], { r: [0, 0.25, 0] })
@@ -492,9 +492,10 @@ export function describeRosariBedroomParts(records = null) {
   at = [F.art.x, F.art.y, 0]
   add('artFrame', box(0.92, 0.66, 0.05), [0, 0, wz + 0.03])
   flat('canvas', box(0.76, 0.5, 0.02), [0, 0, wz + 0.06])
-  decal('dotYellow', disc(0.07, 14), [0.24, 0.13, wz + 0.0705])
-  decal('dotPink', disc(0.12, 16), [-0.16, -0.05, wz + 0.0705])
-  decal('dotBlue', disc(0.15, 16), [0.12, -0.08, wz + 0.071])
+  // dots 0.004 in front of the canvas face (wz + 0.07); at +0.0005 / +0.001 they flickered in the room overview
+  decal('dotYellow', disc(0.07, 14), [0.24, 0.13, wz + 0.074])
+  decal('dotPink', disc(0.12, 16), [-0.16, -0.05, wz + 0.074])
+  decal('dotBlue', disc(0.15, 16), [0.12, -0.08, wz + 0.074])
 
   describeRecordShelf(add, decal, flat, shadowRect, (p, a) => { prop = p; at = a }, records)
 

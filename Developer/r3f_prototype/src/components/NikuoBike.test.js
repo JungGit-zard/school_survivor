@@ -120,6 +120,13 @@ describe('Nikuo supersport bike', () => {
   it('stays within a low polygon and draw-call budget and builds geometry once', () => {
     const geos = getNikuoBikeGeometries()
     expect(getNikuoBikeGeometries()).toBe(geos)
+    // rider=false (Stage 7 exit bike, parked): same bike, no rider parts; built once too, the ridden one stays the default
+    const empty = getNikuoBikeGeometries({ rider: false })
+    expect(getNikuoBikeGeometries({ rider: false })).toBe(empty)
+    expect(getNikuoBikeGeometries({ rider: true })).toBe(geos)
+    expect(tris(empty.body)).toBeLessThan(tris(geos.body))
+    empty.body.computeBoundingBox(); geos.body.computeBoundingBox()
+    expect(empty.body.boundingBox.max.y).toBeLessThan(geos.body.boundingBox.max.y - 0.2) // no head above the tank
     const model = tris(geos.body) + tris(geos.frontWheel) + tris(geos.rearWheel) + tris(geos.head) + tris(geos.tail)
     const hulls = tris(geos.bodyHull) + tris(geos.frontWheelHull) + tris(geos.rearWheelHull)
     expect(model).toBeLessThan(4500)

@@ -30,7 +30,12 @@ export const VILLAGE_GROUND_COLORS = Object.freeze({
 const MAP = Object.freeze({ paver: 'paving', road: 'track', kerb: 'kerb', sand: 'sand', grass: 'grass' })
 const TILE = Object.freeze({ paver: 2.2, road: 1.6, kerb: 1.6, sand: 2.4, grass: 4, urethane: 2.2 })
 // Top faces (all below the telegraphs and the bus warning).
-const Y = Object.freeze({ outer: -0.03, grass: -0.026, paver: -0.02, patch: -0.016, road: -0.012, roadPatch: -0.009, kerb: -0.006, urethane: -0.012, sand: -0.006, crack: -0.005, paint: 0.0015, letters: 0.002 })
+// Overlapping layers keep ≥ 0.003 apart (2026-12-11 깜빡임): white stop lines cross the yellow centre lines and the
+// 「어린이 보호구역」 letters cross the white zigzags, so white / yellow / letters each get their own height
+// (they used to share 0.0015 / sit 0.0005 apart and flickered).
+// Every surface a prop stands on sits ≥ 0.003 below −0.006: background outline hulls reach ≈0.0061 under the floor line
+// (backgroundOutline cap = Rosari's line), and kerbs / sand / cracks at −0.005…−0.006 tied with those hull bottoms.
+const Y = Object.freeze({ outer: -0.03, grass: -0.026, paver: -0.022, patch: -0.019, road: -0.016, roadPatch: -0.013, kerb: -0.01, urethane: -0.016, sand: -0.01, crack: -0.0095, paint: 0.0015, paintYellow: 0.005, letters: 0.009 })
 const FAR = 48 // ground half-extent past the arena (the camera never frames past ±15 x / ±22 z)
 
 // Ground surfaces in build order (child order = Studio part order; append only).
@@ -146,7 +151,7 @@ export function createVillageGround({ halfX, halfZ, zones }) {
     // Yellow double centre lines on both roads.
     for (const d of [-0.09, 0.09]) { lineX(yellow, -FAR, FAR, midA + d, 0.08, gapA); lineX(yellow, -FAR, FAR, midB + d, 0.08, gapB) }
     fill('paint-white', white, { y: Y.paint, tile: TILE.kerb, material: mat('paint-white', MAP.kerb, C.line) })
-    fill('paint-yellow', yellow, { y: Y.paint, tile: TILE.kerb, material: mat('paint-yellow', MAP.kerb, C.yellow) })
+    fill('paint-yellow', yellow, { y: Y.paintYellow, tile: TILE.kerb, material: mat('paint-yellow', MAP.kerb, C.yellow) })
   }
   // Big white 「어린이 보호구역」 lettering in both lanes of road A (+ 「천천히」), from the sign atlas.
   {

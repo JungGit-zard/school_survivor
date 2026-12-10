@@ -4,6 +4,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import dressingUrl from '../../assets/models/schoolyard/schoolyard_dressing.glb?url'
 import { createOutlineGeometry } from '../../lib/projectileZombieShotGeometry.js'
+import { backgroundOutline } from '../../lib/backgroundOutline.js'
 import { getSchoolyardPropMaterial, getSchoolyardOutlineMaterial, getSchoolyardStandHalf, getSchoolyardJungleGymAnchor, getSchoolyardGateHalf, getSchoolyardFenceSpan, SCHOOLYARD_FENCE } from './schoolyardProps.js'
 
 // Stage 6 「운동장」 free-pack dressing (2026-11-17): school block, trees, bushes, hedges, flower beds, lamps,
@@ -17,7 +18,8 @@ import { getSchoolyardPropMaterial, getSchoolyardOutlineMaterial, getSchoolyardS
 // per region chunk (SCHOOLYARD_DRESSING_CHUNKS): one solid + one outline mesh each, frustum-culled, so the
 // game camera only draws the one to three chunks next to the player.
 export const SCHOOLYARD_DRESSING_URL = dressingUrl
-export const SCHOOLYARD_DRESSING_OUTLINE = 0.03
+// Hull width in world units (applied after placement). Background: 0.7x the old 0.03, capped at Rosari's line (Terry 12-10).
+export const SCHOOLYARD_DRESSING_OUTLINE = backgroundOutline(0.03)
 
 // Node -> model size [w, h, d] in GLB units (centred on x/z, standing on y = 0). Must match the GLB.
 export const SCHOOLYARD_DRESSING_NODES = Object.freeze({
@@ -197,7 +199,7 @@ export function buildDressingChunks(slot, scene, items, chunks, { jointHullChunk
     bucket.solids.push(solid)
     if (item.outline === false) continue // per-item opt-out (Stage 8 market stalls/booths: big shells have no outline)
     if (jointHullChunks.has(item.chunk)) continue // one hull for the whole merged chunk (below)
-    const hull = createOutlineGeometry(solid, SCHOOLYARD_DRESSING_OUTLINE)
+    const hull = createOutlineGeometry(solid, SCHOOLYARD_DRESSING_OUTLINE, { splitOpposed: true }) // pack sheets (bucket walls, shovel blades) are two-faced: see createOutlineGeometry
     hull.deleteAttribute('normal')
     bucket.hulls.push(hull)
   }

@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { cueStage6Celebration } from '../../lib/stage6ProgrammeSfx.js'
 import { STAGE6_CELEBRATION_MOMENTS, STAGE6_PROGRAMME_STAGE_ID } from '../../lib/stage6Programme.js'
 import { getSchoolyardOutlineMaterial, getSchoolyardPropMaterial } from './schoolyardProps.js'
+import { backgroundOutline } from '../../lib/backgroundOutline.js'
 
 // Stage 6 「운동장」 결승 테이프(2026-11-19, 지루함 해결 기획서 5번 — STAGE6_CELEBRATION_MOMENTS.finishTape).
 // 탈출구(EscapePortal) 위에 건다: 탈출구 링 바깥 양옆에 짧은 기둥 두 개, 그 사이로 흰 테이프(가운데 빨간 줄)가
@@ -45,7 +46,7 @@ export function getStage6FinishTapeLayout() {
     ribbonY: 0.5, ribbonH: 0.1, ribbonD: 0.02,
     stripeH: 0.035, stripeD: 0.03,
     restY: 0.035,                  // 떨어진 뒤 테이프 중심 높이(눕힌 줄·외곽선 두께가 바닥에 안 묻힘)
-    outline: 0.02,
+    outline: backgroundOutline(0.02), // 배경 외곽선(Terry 12-10): 0.7배, 로자리 선보다 굵지 않게
   })
 }
 

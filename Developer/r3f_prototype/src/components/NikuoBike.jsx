@@ -11,6 +11,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { getToonGradient, outlineMat } from '../lib/toon.js'
+import { backgroundOutline } from '../lib/backgroundOutline.js'
 import {
   SLTERA_COLORS, SLTERA_DRIVER_BASE_PARTS, SLTERA_DRIVER_SCALE, SLTERA_DRIVER_OUTLINE_THICKNESS, SLTERA_OUTLINE_THICKNESS,
   buildHull, darkPartGeometry, getHaloTexture, mergeAndDispose, placed, positionsOnly, weld, withColor,
@@ -313,12 +314,12 @@ function annulusDisc(rOut, rIn, thickness, segments = 14) {
 }
 
 // 바퀴 한 짝(축 = 원점, 축 방향 X): 둥근 타이어(토러스) + 어두운 림 면 + 빨간 5스포크 + 허브 + 디스크.
-function buildWheel({ radius, width }, discXs, discOut, discIn) {
+function buildWheel({ radius, width }, discXs, discOut, discIn, hullThickness = NIKUO_BIKE_OUTLINE_THICKNESS) {
   const pieces = []
   const hullPieces = []
   const tire = new THREE.TorusGeometry(radius - width / 2, width / 2, 6, 18)
   tire.rotateY(Math.PI / 2)
-  hullPieces.push(buildHull(tire, NIKUO_BIKE_OUTLINE_THICKNESS))
+  hullPieces.push(buildHull(tire, hullThickness))
   pieces.push(withColor(tire, NIKUO_BIKE_COLORS.tire))
   const rimR = radius - width * 0.92
   const rimW = width * 0.7
@@ -349,13 +350,17 @@ function buildFender() {
   return profileSolid(pts, halfWidth, 0.008)
 }
 
-let _geometries = null
-export function getNikuoBikeGeometries() {
-  if (_geometries) return _geometries
+const _geometries = {} // { rider, empty }: built once each, shared by every NikuoBike
+// rider=false: the parked bike alone (Stage 7 exit bike 「정지, 라이더 없음」) — same bike parts, no head / body parts.
+export function getNikuoBikeGeometries({ rider = true } = {}) {
+  const key = rider ? 'rider' : 'empty'
+  if (_geometries[key]) return _geometries[key]
   const pieces = []
   const hullPieces = []
+  // The parked bike (rider=false) is scenery: background outline width (0.7×, never over Rosari's line — lib/backgroundOutline.js).
+  const hullT = (t) => (rider ? t : backgroundOutline(t))
   const push = (geometry, colorKey, outlined, thickness = NIKUO_BIKE_OUTLINE_THICKNESS) => {
-    if (outlined) hullPieces.push(buildHull(geometry, thickness))
+    if (outlined) hullPieces.push(buildHull(geometry, hullT(thickness)))
     pieces.push(withColor(geometry, NIKUO_BIKE_COLORS[colorKey]))
   }
   // 흰 카울 + 도색 판(살짝 부풀려 겹침 깜빡임 없이 얹는다; 외곽선은 카울 헐이 감싼다)
@@ -366,21 +371,23 @@ export function getNikuoBikeGeometries() {
     push(placed(darkPartGeometry(shape, size), position, rotation), colorKey, outlined)
   }
   // 라이더 머리 묶음: Sltera 원본 파츠를 원본 좌표에 만든 뒤 한 행렬로 통째로 옮긴다(모양·비율 그대로).
-  const headMatrix = nikuoRiderHeadMatrix()
-  for (const [key, shape, size, position, rotation, colorKey, outlined] of SLTERA_DRIVER_BASE_PARTS) {
-    if (RIDER_POSE_ONLY_KEYS.has(key)) continue
-    const g = placed(darkPartGeometry(shape, size), position, rotation).applyMatrix4(headMatrix)
-    if (outlined) hullPieces.push(buildHull(g, SLTERA_DRIVER_OUTLINE_THICKNESS))
-    pieces.push(withColor(g, SLTERA_COLORS[colorKey]))
-  }
-  for (const [, shape, size, position, rotation, colorKey, outlined] of NIKUO_RIDER_BODY_PARTS) {
-    push(placed(darkPartGeometry(shape, size), position, rotation), colorKey, outlined, SLTERA_DRIVER_OUTLINE_THICKNESS)
+  if (rider) {
+    const headMatrix = nikuoRiderHeadMatrix()
+    for (const [partKey, shape, size, position, rotation, colorKey, outlined] of SLTERA_DRIVER_BASE_PARTS) {
+      if (RIDER_POSE_ONLY_KEYS.has(partKey)) continue
+      const g = placed(darkPartGeometry(shape, size), position, rotation).applyMatrix4(headMatrix)
+      if (outlined) hullPieces.push(buildHull(g, SLTERA_DRIVER_OUTLINE_THICKNESS))
+      pieces.push(withColor(g, SLTERA_COLORS[colorKey]))
+    }
+    for (const [, shape, size, position, rotation, colorKey, outlined] of NIKUO_RIDER_BODY_PARTS) {
+      push(placed(darkPartGeometry(shape, size), position, rotation), colorKey, outlined, SLTERA_DRIVER_OUTLINE_THICKNESS)
+    }
   }
   const body = mergeAndDispose(pieces)
   const bodyHull = mergeAndDispose(hullPieces)
 
-  const front = buildWheel(FW, [0.075, -0.075], 0.205, 0.155)
-  const rear = buildWheel(RW, [-0.098], 0.165, 0.125)
+  const front = buildWheel(FW, [0.075, -0.075], 0.205, 0.155, hullT(NIKUO_BIKE_OUTLINE_THICKNESS))
+  const rear = buildWheel(RW, [-0.098], 0.165, 0.125, hullT(NIKUO_BIKE_OUTLINE_THICKNESS))
 
   const glowGeo = (list) => {
     const g = mergeAndDispose(list.map(([, , size, position, rotation]) => positionsOnly(placed(new THREE.BoxGeometry(...size), position, rotation))))
@@ -389,10 +396,10 @@ export function getNikuoBikeGeometries() {
   }
   const head = glowGeo(NIKUO_BIKE_GLOW.filter((p) => p[6] === 'head'))
   const tail = glowGeo(NIKUO_BIKE_GLOW.filter((p) => p[6] === 'tail'))
-  _geometries = Object.freeze({
+  _geometries[key] = Object.freeze({
     body, bodyHull, frontWheel: front.mesh, frontWheelHull: front.hull, rearWheel: rear.mesh, rearWheelHull: rear.hull, head, tail,
   })
-  return _geometries
+  return _geometries[key]
 }
 
 // 바퀴 회전: 앞으로(+Z) 달리면 바퀴 윗부분이 앞으로 간다 = X축 양(+) 회전. 각속도 = 속도 / 반지름.
@@ -415,8 +422,9 @@ function glowMaterial(color, base) {
 // props: speed(단위/초) 또는 speedRef.current로 바퀴가 돈다. headlight=false면 헤드램프·후광이 꺼진다.
 // lean(라디안) 또는 leanRef.current로 바이크 전체(라이더 포함)가 바닥 접지선을 축으로 옆으로 눕는다(nikuoBikeLean 참고).
 // passenger(선택): 뒷자리에 태울 노드. 기울기 그룹 안 NIKUO_BIKE_PILLION.seat 위치의 슬롯 그룹에 들어가 바이크와 같이 눕는다.
-export default function NikuoBike({ speed = 0, speedRef = null, lean = 0, leanRef = null, headlight = true, passenger = null, ...props }) {
-  const geo = getNikuoBikeGeometries()
+// rider(기본 true): false면 라이더(머리·몸) 없이 세워 둔 바이크만 그린다(Stage 7 탈출구 바이크).
+export default function NikuoBike({ speed = 0, speedRef = null, lean = 0, leanRef = null, headlight = true, passenger = null, rider = true, ...props }) {
+  const geo = getNikuoBikeGeometries({ rider })
   const materials = useMemo(() => ({
     body: toonVertexMaterial(),
     head: glowMaterial(NIKUO_BIKE_COLORS.headlight, 0.6),

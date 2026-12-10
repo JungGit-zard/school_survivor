@@ -14,7 +14,7 @@
 // 노브·자석·병뚜껑까지 전부 외곽선을 두면 드로우콜이 과도해진다. 실루엣을 만드는
 // 주 몸통 박스(상판·바디·후드 등)에만 적용한다.
 import {
-  getPropOutlineScale,
+  getBackgroundPropOutlineScale,
   getStagePropOutlineUserData,
   getStagePropOutlineMaterial,
   getStagePropDepthWritingToonMaterial,
@@ -50,7 +50,7 @@ function stageOutline() {
 }
 
 // 공유 유닛 박스(STAGE_PROP_UNIT_BOX_GEOMETRY)를 scale로 늘려 쓰는 기본 박스 헬퍼.
-// outline을 넘기면 getPropOutlineScale로 부풀린 두 번째 메쉬를 함께 그린다.
+// outline을 넘기면 getBackgroundPropOutlineScale(배경 두께, Terry 12-10)로 부풀린 두 번째 메쉬를 함께 그린다.
 function PropBox({ position = [0, 0, 0], rotation = [0, 0, 0], scale = [1, 1, 1], material, outline: outlineMaterial }) {
   return (
     <group position={position} rotation={rotation}>
@@ -66,7 +66,7 @@ function PropBox({ position = [0, 0, 0], rotation = [0, 0, 0], scale = [1, 1, 1]
           userData={getStagePropOutlineUserData()}
           geometry={STAGE_PROP_UNIT_BOX_GEOMETRY}
           material={outlineMaterial}
-          scale={getPropOutlineScale(scale)}
+          scale={getBackgroundPropOutlineScale(scale)}
         />
       )}
     </group>
@@ -82,7 +82,7 @@ function PropCylinder({ position = [0, 0, 0], rotation = [0, 0, 0], args, materi
 
 // 외곽선이 필요한 육각 실린더(원형 쓰레기통 본체 전용) — PropCylinder에 outline을 더한 변형.
 function OutlinedCylinder({ position = [0, 0, 0], rotation = [0, 0, 0], args, material, outline: outlineMaterial }) {
-  const s = getPropOutlineScale(1)
+  const s = getBackgroundPropOutlineScale(1)
   return (
     <group position={position} rotation={rotation}>
       <mesh {...STAGE_PROP_SHARED_SURFACE_RENDERING} geometry={getCachedCylinderGeo(...args)} material={material} />
@@ -492,11 +492,12 @@ export function KitchenRefrigerator({ open = false, ...props }) {
             <PropBox position={[0, 1.20, 0]} scale={[1.0, 0.03, 0.7]} material={stainless.panel} />
             <PropBox position={[0, 0.90, 0]} scale={[0.5, 0.18, 0.5]} material={red} />
 
-            <PropBox position={[-0.30, 0.96, 0.485]} scale={[0.58, 1.86, 0.05]} material={stainless.panel} />
+            {/* 열린 문 높이 1.85(윗면 1.885): 1.86이면 윗면이 상단 어두운 띠 윗면(1.89)과 같은 높이라 경계가 번쩍였다 */}
+            <PropBox position={[-0.30, 0.96, 0.485]} scale={[0.58, 1.85, 0.05]} material={stainless.panel} />
             <PropBox position={[-0.16, 0.96, 0.53]} scale={[0.05, 0.85, 0.05]} material={stainless.dark} />
 
             <group position={[0.60, 0.96, 0.46]} rotation={[0, -1.65, 0]}>
-              <PropBox position={[0.29, 0, 0]} scale={[0.58, 1.86, 0.05]} material={stainless.panel} />
+              <PropBox position={[0.29, 0, 0]} scale={[0.58, 1.85, 0.05]} material={stainless.panel} />
               <PropBox position={[0.14, 0, 0.02]} scale={[0.05, 0.85, 0.05]} material={stainless.dark} />
             </group>
           </>

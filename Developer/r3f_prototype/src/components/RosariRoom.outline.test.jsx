@@ -134,6 +134,9 @@ describe('RosariRoom bedroom props: toon ramp and outlines', () => {
     try {
       const meshes = room.group.children
       expect(meshes.map((m) => m.name)).toEqual(['rosari_bedroom_toon', 'rosari_bedroom_unlit', 'rosari_bedroom_shadows', 'rosari_bedroom_outline', 'rosari_bedroom_floor'])
+      // 2026-12-10 Terry: the room's lines are background — 0.7× Rosari's 2 px, never heavier than hers
+      expect(room.hullMaterial.userData.outlineWidthPx).toBeCloseTo(Room.ROSARI_OUTLINE_WIDTH_CSS_PX * 0.7, 6)
+      expect(room.hullMaterial.userData.outlineWidthPx).toBeLessThan(Room.ROSARI_OUTLINE_WIDTH_CSS_PX)
       for (const prop of OUTLINED_PROPS) {
         expect(room.parts.some((part) => part.prop === prop && part.outline), prop).toBe(true)
       }

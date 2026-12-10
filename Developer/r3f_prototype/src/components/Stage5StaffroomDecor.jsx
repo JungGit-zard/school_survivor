@@ -11,7 +11,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { getStageBounds } from '../lib/stageConfig.js'
 import {
-  getPropOutlineScale,
+  getBackgroundPropOutlineScale,
   getStagePropDepthWritingToonMaterial,
   getStagePropOutlineMaterial,
   getStagePropOutlineUserData,
@@ -50,7 +50,7 @@ function Box({ position, scale, material, outline = false, rotation = [0, 0, 0] 
           userData={getStagePropOutlineUserData()}
           geometry={STAGE_PROP_UNIT_BOX_GEOMETRY}
           material={getStagePropOutlineMaterial(0.96, 0x050209)}
-          scale={getPropOutlineScale(scale)}
+          scale={getBackgroundPropOutlineScale(scale)}
         />
       )}
     </group>
@@ -153,7 +153,7 @@ export default function Stage5StaffroomDecor() {
       {/* 2026-11-15 Terry 혼용: 각 게시판 옆(+Z, 빈 서벽 구간)에 KayKit 대형 액자를 덧붙인다. 비주얼만. */}
       {D.westBoardZs.map((z) => (
         <group key={`west-kaykit-board:${z}`} name="stage5-west-kaykit-board" position={[-halfX + 0.03, 1.0, z + D.westKaykitBoardOffsetZ]}>
-          <KaykitPropModel kind="staffroomBoard" />
+          <KaykitPropModel kind="staffroomBoard" background />
         </group>
       ))}
 

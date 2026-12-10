@@ -5,6 +5,7 @@ import {
   WINDOW_SKIES,
   ROSARI_MAX_FRAME_DELTA,
   ROSARI_RADIO_POSITION,
+  ROSARI_BODY_REACH,
   ROSARI_RADIUS,
   ROSARI_ROOM_BOUNDS,
   ROSARI_ROOM_COLLIDERS,
@@ -82,6 +83,20 @@ describe('rosari room movement helpers', () => {
       x: ROSARI_ROOM_BOUNDS.minX,
       z: ROSARI_ROOM_BOUNDS.maxZ,
     })
+  })
+
+  it('keeps her whole drawn reach (arms at any yaw, mid-stride) off the side and back walls', () => {
+    // 2026-12-10 QA: at ±3.6 her arm touched the side wainscot (inner face sideX - 0.004) and at -2.8 it
+    // went 17 cm into the back wall. Reach 0.383 measured on the room GLB over the walk cycle.
+    expect(ROSARI_BODY_REACH).toBeGreaterThanOrEqual(0.383)
+    expect(ROSARI_ROOM_BOUNDS.maxX + ROSARI_BODY_REACH).toBeLessThanOrEqual(ROSARI_ROOM_SHELL.sideX - 0.004 - 0.03)
+    expect(-ROSARI_ROOM_BOUNDS.minX + ROSARI_BODY_REACH).toBeLessThanOrEqual(ROSARI_ROOM_SHELL.sideX - 0.004 - 0.03)
+    expect(ROSARI_ROOM_BOUNDS.minZ - ROSARI_BODY_REACH).toBeGreaterThanOrEqual(ROSARI_ROOM_SHELL.backZ + 0.004 + 0.03)
+    // Her furniture footprint covers her side reach (mittens 0.353 mid-stride) plus the outline.
+    expect(ROSARI_RADIUS).toBeGreaterThanOrEqual(0.36)
+    // ...without giving away more floor than that.
+    expect(ROSARI_ROOM_BOUNDS.maxX).toBeGreaterThanOrEqual(3.55)
+    expect(ROSARI_ROOM_BOUNDS.minZ).toBeLessThanOrEqual(-2.55)
   })
 
   it('blocks furniture but leaves the room centre walkable', () => {
@@ -188,9 +203,9 @@ describe('rosari room colliders match the drawn furniture', () => {
 describe('rosari wardrobe opening side', () => {
   it('keeps the wardrobe reachable and openable from the front', () => {
     const wardrobe = collider('wardrobe')
-    const walkableFront = { x: wardrobe.x, z: wardrobe.z + wardrobe.halfZ + 0.32 }
+    const walkableFront = { x: wardrobe.x, z: wardrobe.z + wardrobe.halfZ + ROSARI_RADIUS + 0.04 }
     expect(isRosariRoomPositionBlocked(walkableFront)).toBe(false)
-    expect(getRosariWardrobeProximity(walkableFront)).toBeLessThanOrEqual(0.32)
+    expect(getRosariWardrobeProximity(walkableFront)).toBeLessThanOrEqual(ROSARI_RADIUS + 0.04 + 1e-9)
     expect(isRosariNearWardrobe(walkableFront)).toBe(true)
     // walking up to it from the room centre ends near enough to open it
     const end = walkToward({ x: 0, z: 0.65 }, { x: wardrobe.x, z: wardrobe.z })
@@ -201,11 +216,11 @@ describe('rosari wardrobe opening side', () => {
 
   it('refuses to open from beside its back half', () => {
     const wardrobe = collider('wardrobe')
-    const besideBack = { x: wardrobe.x + wardrobe.halfX + 0.3, z: WARDROBE_OPEN_MIN_Z - 0.1 }
+    const besideBack = { x: wardrobe.x + wardrobe.halfX + ROSARI_RADIUS + 0.02, z: WARDROBE_OPEN_MIN_Z - 0.1 }
     expect(isRosariRoomPositionBlocked(besideBack)).toBe(false)
     expect(getRosariWardrobeProximity(besideBack)).toBeLessThanOrEqual(0.5)
     expect(isRosariNearWardrobe(besideBack)).toBe(false)
-    const besideFront = { x: wardrobe.x + wardrobe.halfX + 0.3, z: WARDROBE_OPEN_MIN_Z + 0.2 }
+    const besideFront = { x: wardrobe.x + wardrobe.halfX + ROSARI_RADIUS + 0.02, z: WARDROBE_OPEN_MIN_Z + 0.2 }
     expect(isRosariRoomPositionBlocked(besideFront)).toBe(false)
     expect(isRosariNearWardrobe(besideFront)).toBe(true)
   })

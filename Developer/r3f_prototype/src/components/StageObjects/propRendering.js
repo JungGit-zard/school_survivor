@@ -1,7 +1,15 @@
 import * as THREE from 'three'
+import { createContext, useContext } from 'react'
 import { getCachedBoxGeo, getCachedOutlineMat, getCachedToonMat } from '../../lib/toon.js'
+import { backgroundOutline } from '../../lib/backgroundOutline.js'
 
+// Unit-box hull padding (total per axis, half on each face). The 0.045 original stays the default: the title scene
+// (desks, chairs, students) and the students keep it. In-stage desks, chairs, kitchen and staffroom props are background
+// (Terry 12-10 "배경 외곽선 30% 얇게, 로자리보다 굵지 않게"): getBackgroundPropOutlineScale = 0.7x per face, capped at
+// Rosari's line, the cap divided by the biggest placement scale these props get (1.2).
 const PROP_OUTLINE_PADDING = 0.045
+export const STAGE_PROP_MAX_PLACEMENT_SCALE = 1.2
+export const BACKGROUND_PROP_OUTLINE_PADDING = 2 * backgroundOutline(PROP_OUTLINE_PADDING / 2, STAGE_PROP_MAX_PLACEMENT_SCALE)
 
 // 플레이어가 어느 방향에서 접근해도 소품 표면이 외곽선 뒤로 컬링되지 않게 한다.
 // 외곽선 재질은 별도로 BackSide를 유지하므로 inverted-hull 실루엣은 변하지 않는다.
@@ -64,7 +72,18 @@ export function getStagePropOutlineMaterial(opacity = 0.96, color = 0x050209) {
   return material
 }
 
-export function getPropOutlineScale(scale) {
-  if (Array.isArray(scale)) return scale.map(getPropOutlineScale)
-  return Math.max(0.01, scale + PROP_OUTLINE_PADDING)
+export function getPropOutlineScale(scale, padding = PROP_OUTLINE_PADDING) {
+  if (Array.isArray(scale)) return scale.map((value) => getPropOutlineScale(value, padding))
+  return Math.max(0.01, scale + padding)
+}
+
+export function getBackgroundPropOutlineScale(scale) {
+  return getPropOutlineScale(scale, BACKGROUND_PROP_OUTLINE_PADDING)
+}
+
+// Desks and chairs are shared by the title scene (original line) and the stages (background line): StageObjectLayer
+// renders them with `background`, which sets this context for their boxes.
+export const BackgroundPropOutlineContext = createContext(false)
+export function usePropOutlineScale(scale) {
+  return useContext(BackgroundPropOutlineContext) ? getBackgroundPropOutlineScale(scale) : getPropOutlineScale(scale)
 }

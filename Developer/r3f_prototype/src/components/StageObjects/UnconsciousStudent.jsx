@@ -96,8 +96,9 @@ export function UnconsciousStudentVisual({ variant = 'faceUp', uniformColor = SC
 
           <StudentBox position={[-0.56, 0.48, 0]} rotation={[0, 0, -0.72]} scale={[0.18, 0.68, 0.2]} material={uniformMat} outline={outline} />
           <StudentBox position={[0.56, 0.48, 0]} rotation={[0, 0, 0.72]} scale={[0.18, 0.68, 0.2]} material={uniformMat} outline={outline} />
-          <StudentBox position={[-0.86, 0.22, 0]} scale={[0.22, 0.22, 0.2]} material={skinMat} outline={outline} />
-          <StudentBox position={[0.86, 0.22, 0]} scale={[0.22, 0.22, 0.2]} material={skinMat} outline={outline} />
+          {/* 손은 팔(앞면 z 0.1)보다 0.005 두껍게 — 같은 앞면이면 소매·손이 번갈아 깜빡였다 */}
+          <StudentBox position={[-0.86, 0.22, 0]} scale={[0.22, 0.22, 0.21]} material={skinMat} outline={outline} />
+          <StudentBox position={[0.86, 0.22, 0]} scale={[0.22, 0.22, 0.21]} material={skinMat} outline={outline} />
 
           <StudentBox position={[-0.2, -0.26, 0]} rotation={[0, 0, 0.16]} scale={[0.24, 0.82, 0.22]} material={pantsMat} outline={outline} />
           <StudentBox position={[0.24, -0.28, 0]} rotation={[0, 0, -0.14]} scale={[0.24, 0.86, 0.22]} material={pantsMat} outline={outline} />
@@ -105,7 +106,8 @@ export function UnconsciousStudentVisual({ variant = 'faceUp', uniformColor = SC
           <StudentBox position={[0.32, -0.8, 0]} scale={[0.3, 0.2, 0.24]} material={shoeMat} outline={outline} />
 
           <StudentBox position={[0, 1.22, 0.02]} scale={[0.5, 0.42, 0.38]} material={skinMat} outline={outline} />
-          <HairBlock position={[0, 1.44, 0]} scale={[0.54, 0.18, 0.42]} material={hairMat} outline={outline} />
+          {/* 윗머리 앞면을 얼굴 앞면(z 0.21)보다 0.006 뒤로 — 같은 면이면 누운 학생 이마가 머리색·살색으로 깜빡였다 */}
+          <HairBlock position={[0, 1.44, -0.006]} scale={[0.54, 0.18, 0.42]} material={hairMat} outline={outline} />
           <HairBlock position={[-0.28, 1.28, 0.04]} rotation={[0, 0, -0.1]} scale={[0.18, 0.32, 0.18]} material={hairMat} outline={outline} />
           <HairBlock position={[0.28, 1.28, 0.04]} rotation={[0, 0, 0.1]} scale={[0.18, 0.3, 0.18]} material={hairMat} outline={outline} />
 

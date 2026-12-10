@@ -49,7 +49,7 @@ export function createMarketEnvironment(stageId, art, { halfX, halfZ }, { layout
   // 2 · CC0 pack dressing slot (filled once the market GLB is loaded — ExpansionStageEnvironment)
   // the counter food sits on the stalls' shelves (centre + angle from the data); the edge stands may be pulled in (layout.marketEdgeInset)
   const dressing = new THREE.Group(); dressing.name = 'market-pack-dressing'; root.add(dressing)
-  const racks = (layout.obstacles ?? []).filter((o) => /^exp_s8_rack_/.test(o.id)).map((o) => ({ id: o.id, x: o.xUnits, z: o.zUnits }))
+  const racks = (layout.obstacles ?? []).filter((o) => /^exp_s8_rack_/.test(o.id)).map((o) => ({ id: o.id, x: o.drawXUnits ?? o.xUnits, z: o.zUnits })) // drawing centre (the collider leans to the aisle)
   const stalls = (layout.obstacles ?? []).filter((o) => /^exp_s8_stall_/.test(o.id)).map(({ id, xUnits, zUnits, yawDeg }) => ({ id, xUnits, zUnits, yawDeg }))
   dressing.userData.bounds = { halfX, halfZ, stalls, racks, ...(layout.marketEdgeInset != null ? { edgeInset: layout.marketEdgeInset } : {}) }
   // only the pack pieces wholly beyond the arena are decoration claims (edge-strip and counter pieces are inside it)

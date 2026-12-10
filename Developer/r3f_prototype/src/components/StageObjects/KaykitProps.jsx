@@ -41,7 +41,8 @@ function halfWidthGetter(assets) {
   }
 }
 
-function KaykitPartMeshes({ entry, material, outlineMaterial }) {
+// background: in-stage furniture uses the thinner background hull (Terry 12-10); title / Studio preview keep the old one.
+function KaykitPartMeshes({ entry, material, outlineMaterial, background = false }) {
   return (
     <>
       <mesh
@@ -55,7 +56,7 @@ function KaykitPartMeshes({ entry, material, outlineMaterial }) {
       />
       <mesh
         name="kaykit-outline"
-        geometry={entry.outlineGeometry}
+        geometry={background ? entry.backgroundOutlineGeometry : entry.outlineGeometry}
         material={outlineMaterial}
         userData={getStagePropOutlineUserData()}
         castShadow={false}
@@ -104,7 +105,7 @@ function KaykitInstancedPart({ itemId, partIndex, partCount, entry, material, ou
             <group key={index} name={`kaykit-part-${index}`}>
               {index === partIndex && (
                 <group name="kaykit-slot-0">
-                  <KaykitPartMeshes entry={entry} material={material} outlineMaterial={outlineMaterial} />
+                  <KaykitPartMeshes entry={entry} material={material} outlineMaterial={outlineMaterial} background />
                 </group>
               )}
             </group>
@@ -155,7 +156,7 @@ export function KaykitStagePropBatch({ type, placements = [] }) {
   )
 }
 
-function KaykitPropModelInner({ kind, variant }) {
+function KaykitPropModelInner({ kind, variant, background }) {
   const assets = useKaykitFurniture()
   const recipe = KAYKIT_PROP_RECIPES[kind]
   const parts = useMemo(
@@ -178,7 +179,7 @@ function KaykitPropModelInner({ kind, variant }) {
               matrix.decompose(position, quaternion, scale)
               return (
                 <group key={slot} name={`kaykit-slot-${slot}`} position={position} quaternion={quaternion} scale={scale}>
-                  <KaykitPartMeshes entry={entry} material={assets.material} outlineMaterial={outlineMaterial} />
+                  <KaykitPartMeshes entry={entry} material={assets.material} outlineMaterial={outlineMaterial} background={background} />
                 </group>
               )
             })}
@@ -190,11 +191,12 @@ function KaykitPropModelInner({ kind, variant }) {
 }
 
 // One KayKit prop (title scene, Studio preview). Group props (position/rotation/scale) go on the outer group.
-export function KaykitPropModel({ kind, variant, ...props }) {
+// `background`: an in-stage prop (Stage5StaffroomDecor) — thinner background outline.
+export function KaykitPropModel({ kind, variant, background = false, ...props }) {
   return (
     <group {...props}>
       <KaykitBoundary>
-        <KaykitPropModelInner kind={kind} variant={variant} />
+        <KaykitPropModelInner kind={kind} variant={variant} background={background} />
       </KaykitBoundary>
     </group>
   )

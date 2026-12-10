@@ -6,7 +6,7 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as THREE from 'three'
-import { ROSARI_RADIUS } from '../lib/rosariRoom.js'
+import { ROSARI_RADIUS, ROSARI_ROOM_FURNITURE } from '../lib/rosariRoom.js'
 
 const scene = vi.hoisted(() => ({ props: null, resize: null }))
 vi.mock('@react-three/fiber', () => ({
@@ -21,6 +21,9 @@ import RosariRoom, {
   ROSARI_VIEW_ANGLES,
   ROSARI_VIEW_DRAG_RAD_PER_PX,
   ROSARI_VIEW_KEY_STEP,
+  ROSARI_VANITY_MIRROR_CLIP_PLANES,
+  ROSARI_VANITY_MIRROR_DIRECTION,
+  ROSARI_VANITY_MIRROR_YAW,
   createRosariMirrorViewer,
   enterRosariWardrobeView,
   getRosariMirrorSplitLayout,
@@ -163,13 +166,16 @@ describe('mirror split view in the room', () => {
 
 // Projects Rosari's silhouette corners through a camera (incl. view offset) into region pixels.
 // front: how far in front of her centre a drawn point can be (the mirror cuts everything past its near plane).
+// Her body box in her own frame (x = her right/left, z = her front), turned the way she faces the camera.
 function projectRosari(size, layout, position, front = 0.3) {
   const camera = new THREE.PerspectiveCamera(50, size.width / size.height, 0.1, 1000)
   enterRosariWardrobeView(camera, layout)
   camera.updateMatrixWorld()
+  const yaw = Math.atan2(layout.position[0] - layout.target[0], layout.position[2] - layout.target[2])
+  const c = Math.cos(yaw), sn = Math.sin(yaw)
   const points = []
   for (const x of [-0.5, 0.5]) for (const y of [0, 1.55]) for (const z of [-0.3, front]) {
-    const ndc = new THREE.Vector3(position.x + x, y, position.z + z).project(camera)
+    const ndc = new THREE.Vector3(position.x + x * c + z * sn, y, position.z - x * sn + z * c).project(camera)
     points.push({ x: (ndc.x + 1) / 2 * size.width, y: (1 - ndc.y) / 2 * size.height })
   }
   return points
@@ -225,18 +231,58 @@ describe('mirror camera cuts the vanity away', () => {
   // at her collider front, which the vanity (or any furniture) can never cross.
   it('keeps her body and the room behind her, and clips everything past her collider front', () => {
     const size = { width: 390, height: 740 }
-    const position = { x: -2.68, z: 0.89 }
+    const position = { x: -2.68, z: 1.1725 - ROSARI_RADIUS } // where she stops in front of the vanity collider (front face z 1.1725)
     const layout = getRosariWardrobeViewLayout(size, { position, sheet: 'mirror' })
     expect(layout.position[1]).toBeCloseTo(layout.target[1])
     const camera = new THREE.PerspectiveCamera(50, size.width / size.height, 0.1, 1000)
     enterRosariWardrobeView(camera, layout)
     camera.updateMatrixWorld()
-    const depth = (dz, y = 0.72) => new THREE.Vector3(position.x, y, position.z + dz).project(camera).z
+    // dz = distance from her centre towards the mirror camera
+    const [vx, vz] = ROSARI_VANITY_MIRROR_DIRECTION
+    const depth = (dz, y = 0.72) => new THREE.Vector3(position.x - vx * dz, y, position.z - vz * dz).project(camera).z
     for (const y of [0.05, 0.72, 1.3]) {
       expect(depth(0.15, y)).toBeGreaterThan(-1) // her chest / knees / face: drawn
       expect(depth(-1.5, y)).toBeGreaterThan(-1) // the room behind her: drawn
       expect(depth(ROSARI_RADIUS + 0.001, y)).toBeLessThan(-1) // the vanity back face and beyond: cut
     }
+    // the vanity itself (desk corners, mirror ring, flower) is clipped out of the mirror pass by its own box; the floor under it,
+    // the side wall and the other furniture are not
+    const vanity = ROSARI_ROOM_FURNITURE.vanity
+    const clipped = (x, y, z) => ROSARI_VANITY_MIRROR_CLIP_PLANES.every((p) => p.distanceToPoint(new THREE.Vector3(x, y, z)) < 0)
+    for (const dx of [-0.64, 0, 0.64]) for (const dz of [-0.275, 0.275]) for (const y of [0.05, 0.45, 0.66]) expect(clipped(vanity.x + dx, y, vanity.z + dz)).toBe(true)
+    expect(clipped(vanity.x, 1.02 + 0.39, vanity.z - 0.12)).toBe(true) // top of the mirror ring
+    expect(clipped(vanity.x, 0.005, vanity.z)).toBe(false) // floor
+    expect(clipped(-3.66, 1.0, vanity.z)).toBe(false) // left wall
+    expect(clipped(position.x, 0.72, position.z)).toBe(false) // where she stands
+  })
+
+  // 2026-12-10 QA: the mirror showed the wardrobe and shelf straight behind her. The vanity stands in the front-left corner and
+  // its mirror looks out across the room, so behind her it must show the far side opposite the vanity: the window and the bed.
+  it('looks from the vanity across the room: the window and the bed are behind her in the mirror, the wardrobe is not', () => {
+    const size = { width: 390, height: 740 }
+    const split = getRosariMirrorSplitLayout(size)
+    const position = { x: -2.68, z: 0.89 }
+    const layout = getRosariWardrobeViewLayout(size, { position, sheet: 'mirror' })
+    const camera = new THREE.PerspectiveCamera(50, size.width / size.height, 0.1, 1000)
+    enterRosariWardrobeView(camera, layout)
+    camera.updateMatrixWorld()
+    // camera on the vanity side of her, looking along the mirror direction (towards the back-right corner)
+    const look = new THREE.Vector3(...layout.target).sub(new THREE.Vector3(...layout.position)).setY(0).normalize()
+    expect(look.x).toBeCloseTo(ROSARI_VANITY_MIRROR_DIRECTION[0], 5)
+    expect(look.z).toBeCloseTo(ROSARI_VANITY_MIRROR_DIRECTION[1], 5)
+    expect(look.x).toBeGreaterThan(0.5); expect(look.z).toBeLessThan(-0.3)
+    // she turns to face that camera
+    expect(Math.sin(ROSARI_VANITY_MIRROR_YAW)).toBeCloseTo(-look.x, 5)
+    expect(Math.cos(ROSARI_VANITY_MIRROR_YAW)).toBeCloseTo(-look.z, 5)
+    const onMirror = (x, y, z) => {
+      const ndc = new THREE.Vector3(x, y, z).project(camera)
+      const px = (ndc.x + 1) / 2 * size.width, py = (1 - ndc.y) / 2 * size.height
+      return ndc.z < 1 && ndc.z > -1 && px > split.mirror.x && px < split.mirror.x + split.mirror.width && py > 0 && py < split.mirror.height
+    }
+    const { window: win, bed, wardrobe } = ROSARI_ROOM_FURNITURE
+    expect(onMirror(win.x, win.y, bed.z - bed.depth / 2)).toBe(true) // window over the bed head
+    expect(onMirror(bed.x, 0.5, bed.z)).toBe(true)
+    expect(onMirror(wardrobe.x, 1.0, wardrobe.z)).toBe(false)
   })
 })
 
