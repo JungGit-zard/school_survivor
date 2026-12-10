@@ -4,7 +4,6 @@ import { ZOMBIE_BOARD_COPY } from './zombieBoardCopy.js'
 import TitleSceneCanvas from './TitleSceneCanvas.jsx'
 import TitleBackdrop from './TitleBackdrop.jsx'
 import { isFirebaseProgressHydrated, requestCloudProgressSave } from '../lib/firebaseProgress.js'
-import { getAdminOperationsConfig } from '../lib/adminConfig.js'
 import {
   applyHitCameraShake,
   applyLanguage,
@@ -220,8 +219,7 @@ export default function TitleScreen({
   ))
   const [cheatRevealMessage, setCheatRevealMessage] = useState(false)
   const cheatBufferRef = useRef([])
-  const adminOperations = getAdminOperationsConfig()
-  const cheatMenuButtonVisible = DEV_CHEATS_ENABLED && devCheatsVisible && adminOperations.cheatMenuButtonVisible
+  const cheatMenuButtonVisible = DEV_CHEATS_ENABLED && devCheatsVisible
   const titleWords = getTitleWords(t)
   const titleLetterTotal = titleWords.accent.length + titleWords.school.length
   const mainActionBusy = !authUser?.uid && authSigningIn

@@ -11,7 +11,6 @@ vi.mock('../store/useGameStore.js', () => ({ useGameStore: selector => selector(
 vi.mock('../lib/firebaseProgress.js', () => ({ isFirebaseProgressHydrated: () => false }))
 vi.mock('../lib/userNickname.js', () => ({ getSavedNickname: () => '', displayNickname: (value) => value }))
 vi.mock('../lib/playerRecords.js', () => ({ load: () => ({}) }))
-vi.mock('../lib/adminConfig.js', () => ({ getAdminBalanceConfig: () => ({}), getAdminRankingSeasonConfig: () => ({ rewardTiers: [], seasonName: 'Synthetic' }) }))
 vi.mock('../lib/firebaseRanking.js', () => ({
   isFirebaseRankingConfigured: () => true,
   fetchMyRankingEntry: async () => null,

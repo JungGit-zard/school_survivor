@@ -2,7 +2,6 @@
 // 게스트는 users/{uid} 진행도가 없으므로 playerRecords로는 절대 기록을 볼 수 없다(2026-10-26 실측 버그).
 // 정책(Terry): 0점이라도 랭킹에 등록하고, 0점 기록은 '기록 없음'이 아니라 0으로 보인다.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-vi.mock('./adminConfig.js', () => ({ getAdminRankingSeasonConfig: () => ({}) }))
 import { fetchMyRankingEntry, fetchMyStageBests, submitRun, _setFirebaseRankingClientForTests } from './firebaseRanking.js'
 
 const STAGE1_ALL_TIME = 'rankingService/v1/public/all-time/stage/stage1/allTime/all-time/entries'

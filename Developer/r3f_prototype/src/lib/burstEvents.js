@@ -567,11 +567,6 @@ export function getBossSpawnSec(stageId) {
   return bossSecs.length > 0 ? Math.min(...bossSecs) : Infinity
 }
 
-export function getBossPhaseStatus(startSec, stageId) {
-  if (startSec < getBossSpawnSec(stageId)) return 'before'
-  return 'after'
-}
-
 // 웨이브 시작 시각이 보스 등장 이후면 보스 구간. (하드코딩 시간 없음 — 순수 파생)
 export function isBossPhase(startSec, stageId) {
   return startSec >= getBossSpawnSec(stageId)

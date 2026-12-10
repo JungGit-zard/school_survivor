@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // 게스트 → 이미 있던 Google 계정(merge): 보드마다 더 좋은 기록 하나만 계정 uid로, 그 뒤에만 게스트 엔트리 삭제.
-vi.mock('./adminConfig.js', () => ({ getAdminRankingSeasonConfig: () => ({}) }))
 vi.mock('./guestRankingIdentity.js', () => ({ getGuestRankingClient: vi.fn(), getGuestRankingNicknameForUid: () => '' }))
 
 import {

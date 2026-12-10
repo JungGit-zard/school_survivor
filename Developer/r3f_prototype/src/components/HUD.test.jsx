@@ -21,7 +21,6 @@ import { useGameStore } from '../store/useGameStore.js'
 import { _resetForTests as resetWeaponUnlocks, setUnlocked } from '../lib/weaponUnlocks.js'
 import { load as loadPlayerRecords } from '../lib/playerRecords.js'
 import { buildLocalPlayerRankingEntry } from '../lib/userRanking.js'
-import { resetAdminConfig, saveAdminConfig } from '../lib/adminConfig.js'
 import { DEFAULT_STAGE_BOSS_PREVIEW, saveStudioTunings } from '../lib/graphicsStudioConfig.js'
 import { getStageConfig } from '../lib/stageConfig.js'
 import { STAGE4_SPAWN_TELEGRAPHS } from '../lib/waveTimelines.js'
@@ -71,7 +70,6 @@ afterEach(() => {
   _seedHydratedFirebaseProgressForTests()
   useGameStore.getState().resetGame()
   resetWeaponUnlocks()
-  resetAdminConfig()
   setLocale('ko')
   setFirebaseStudioUser(null)
   blockFirebaseStudioRuntime()
@@ -1978,34 +1976,6 @@ describe('stage clear presentation', () => {
       expect(container.querySelector('[data-testid="result-dev-tools"]').textContent).toContain('개발 로그 전송됨')
     } finally {
       globalThis.fetch = originalFetch
-      act(() => {
-        root.unmount()
-      })
-    }
-  })
-
-  it('hides the development log send tool when cheat UI is hidden by admin operations', () => {
-    saveAdminConfig({
-      operations: { cheatMenuButtonVisible: false },
-    })
-    useGameStore.getState().resetGame('stage1')
-    useGameStore.setState({
-      phase: 'cleared',
-      elapsedMs: 240_000,
-      goldSession: 12,
-      goldTotal: 40,
-    })
-    const container = document.createElement('div')
-    const root = createRoot(container)
-
-    try {
-      act(() => {
-        root.render(<HUD onOpenCoinShop={() => {}} onGoToTitle={() => {}} devCheatsVisible />)
-      })
-
-      expect(container.querySelector('[data-testid="result-dev-tools"]')).toBeNull()
-      expect(container.textContent).not.toContain('로그 전송')
-    } finally {
       act(() => {
         root.unmount()
       })

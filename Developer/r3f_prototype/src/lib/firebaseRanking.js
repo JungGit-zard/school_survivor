@@ -1,5 +1,4 @@
 import { getFirebaseConfig } from './firebaseAuth.js'
-import { getAdminRankingSeasonConfig } from './adminConfig.js'
 import { getSavedNickname, validateNickname } from './userNickname.js'
 import { t } from './i18n.js'
 import { isPlayerOutfitId } from './playerOutfitIds.js'
@@ -15,8 +14,10 @@ const DATABASE_URL_KEY = 'VITE_FIREBASE_DATABASE_URL'
 const DEFAULT_SEASON_ID = 'season-001'
 const DEFAULT_SEASON_NAME = '상시 시즌'
 const defaultSeasonName = () => t('ranking.defaultSeason', null, DEFAULT_SEASON_NAME)
-// adminConfig 기본 시즌명. 운영자가 이름을 바꾸지 않았으면 현재 로케일 문구로 보여 준다.
+// 기본(상시) 시즌의 이름. 이 이름이면 현재 로케일 문구로 보여 준다.
 const BUILT_IN_SEASON_NAME = '첫 생존 시즌'
+// 지금 운영 중인 유일한 시즌. 시작·종료일이 없어 항상 활성이다.
+const DEFAULT_SEASON_CONFIG = Object.freeze({ seasonId: DEFAULT_SEASON_ID, seasonName: BUILT_IN_SEASON_NAME })
 
 export function displaySeasonName(name) {
   const trimmed = typeof name === 'string' ? name.trim() : ''
@@ -110,7 +111,7 @@ async function createClient() {
 
 // 활성 시즌 판정. 활성 = now ∈ [startAt, endAt](KST 달력일 경계). 미설정 시 always-on.
 // 반환: { seasonId, name, endsAt(ms|null), active }
-export function getActiveSeason(nowMs = Date.now(), config = getAdminRankingSeasonConfig()) {
+export function getActiveSeason(nowMs = Date.now(), config = DEFAULT_SEASON_CONFIG) {
   const seasonId = readSeasonId(config?.seasonId) || DEFAULT_SEASON_ID
   const name = displaySeasonName(config?.seasonName)
   const startMs = kstDateStartMs(config?.startsAt) // null = 하한 없음

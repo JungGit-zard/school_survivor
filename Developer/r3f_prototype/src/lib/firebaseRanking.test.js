@@ -3,10 +3,9 @@ import { getSavedNickname } from './userNickname.js'
 import { t } from './i18n.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-// season/E2E 게이트를 결정적으로 제어하기 위한 훅(hoisted — 팩토리가 참조해도 TDZ 안전).
-const gates = vi.hoisted(() => ({ seasonConfig: {} }))
 const guest = vi.hoisted(() => ({ getClient: vi.fn(), nickname: '' }))
-vi.mock('./adminConfig.js', () => ({ getAdminRankingSeasonConfig: () => gates.seasonConfig }))
+// 제출 순간 캡처된 랭킹 기간이 비활성 시즌인 런(prepareRankingSubmission이 만드는 rankingPeriod 형태).
+const INACTIVE_PERIOD = { seasonId: 'season-001', active: false, dailyKey: '2000-01-01', weeklyKey: '2000-W01' }
 vi.mock('./guestRankingIdentity.js', () => ({ getGuestRankingClient: guest.getClient, getGuestRankingNicknameForUid: () => guest.nickname }))
 
 import {
@@ -50,7 +49,6 @@ function makeFakeClient({ existingScore = null } = {}) {
 
 describe('firebaseRanking submitRun — direct RTDB write (Spark, no Cloud Function)', () => {
   beforeEach(() => {
-    gates.seasonConfig = {}
     guest.nickname = ''
     guest.getClient.mockReset()
     vi.stubEnv('VITE_FIREBASE_DATABASE_URL', 'https://x-default-rtdb.firebaseio.com')
@@ -164,13 +162,12 @@ describe('firebaseRanking submitRun — direct RTDB write (Spark, no Cloud Funct
     expect(Object.values(writes).every((entry) => entry.displayName === '좀비학생' && entry.uid === 'guest-uid' && entry.score === 0)).toBe(true)
   })
 
-  it('keeps one permanent high-score path across day, week, and season changes', async () => {
+  it('keeps one permanent high-score path across day and week changes', async () => {
     const { client, writes } = makeFakeClient()
     _setFirebaseRankingClientForTests(client)
     const now = vi.spyOn(Date, 'now')
     now.mockReturnValue(Date.parse('2026-10-01T12:00:00Z'))
     await submitRun({ uid: 'me' }, { stageId: 'stage2', score: 999999999, stageScore: 888888888, timeMs: 200000, globalTimeMs: 400000 })
-    gates.seasonConfig = { seasonId: 'new-season' }
     now.mockReturnValue(Date.parse('2026-11-01T12:00:00Z'))
     await submitRun({ uid: 'me' }, { stageId: 'stage2', score: 999999999, stageScore: 888888888, timeMs: 200000, globalTimeMs: 400000 })
     const permanent = Object.entries(writes).filter(([path]) => path.includes('/allTime/'))
@@ -372,12 +369,11 @@ describe('firebaseRanking submitRun — direct RTDB write (Spark, no Cloud Funct
     expect(mod.set).not.toHaveBeenCalled()
   })
 
-  it('records only permanent boards outside an active season window', async () => {
-    gates.seasonConfig = { endsAt: '2000-01-01' } // 과거 종료 → 비활성 시즌
+  it('records only permanent boards when the captured ranking period is outside an active season', async () => {
     const { client, mod } = makeFakeClient()
     _setFirebaseRankingClientForTests(client)
 
-    await submitRun({ uid: 'me' }, { stageId: 'stage1', score: 10, timeMs: 1000 })
+    await submitRun({ uid: 'me' }, { stageId: 'stage1', score: 10, timeMs: 1000, rankingPeriod: INACTIVE_PERIOD })
 
     expect(mod.set).toHaveBeenCalledTimes(2)
   })
@@ -453,7 +449,6 @@ describe('describeSubmission — 제출 결과를 화면이 읽을 단일 상태
 
 describe('submitRun failureKind — 재시도가 의미 있는 실패인지 구분한다', () => {
   beforeEach(() => {
-    gates.seasonConfig = {}
     vi.stubEnv('VITE_FIREBASE_DATABASE_URL', 'https://x-default-rtdb.firebaseio.com')
     vi.spyOn(console, 'warn').mockImplementation(() => {})
   })
@@ -486,11 +481,10 @@ describe('submitRun failureKind — 재시도가 의미 있는 실패인지 구�
   })
 
   it('시즌 밖에도 영구 기록은 제출되고 기간 기록은 만들지 않는다', async () => {
-    gates.seasonConfig = { endsAt: '2000-01-01' }
     const { client } = makeFakeClient()
     _setFirebaseRankingClientForTests(client)
 
-    const outcome = await submitRun({ uid: 'me' }, { stageId: 'stage1', score: 500, timeMs: 400000, cleared: true })
+    const outcome = await submitRun({ uid: 'me' }, { stageId: 'stage1', score: 500, timeMs: 400000, cleared: true, rankingPeriod: INACTIVE_PERIOD })
 
     expect(outcome.written).toHaveLength(2)
     expect(outcome.written.every((path) => path.includes('/allTime/all-time/'))).toBe(true)
@@ -501,7 +495,6 @@ describe('submitRun failureKind — 재시도가 의미 있는 실패인지 구�
 // 절대 갱신되지 않는다. onValue 구독이어야 서버 쓰기가 곧 화면 갱신이 된다.
 describe('subscribeStageRanking — 1회성 조회가 아니라 실시간 구독이다', () => {
   beforeEach(() => {
-    gates.seasonConfig = {}
     vi.stubEnv('VITE_FIREBASE_DATABASE_URL', 'https://x-default-rtdb.firebaseio.com')
   })
   afterEach(() => {
@@ -548,8 +541,7 @@ describe('subscribeStageRanking — 1회성 조회가 아니라 실시간 구독
     unsubscribe()
   })
 
-  it('reads and subscribes to permanent boards outside seasons without rollover timers', async () => {
-    gates.seasonConfig = { endsAt: '2000-01-01', seasonId: 'expired' }
+  it('reads and subscribes to permanent boards on the season-free path without rollover timers', async () => {
     const snapshot = makeSnapshot([{ uid: 'me', score: 999999999, timeMs: 400000 }])
     const mod = { ref: (_db, path) => ({ path }), query: (ref) => ref,
       orderByChild: () => 'score', limitToLast: () => 100,

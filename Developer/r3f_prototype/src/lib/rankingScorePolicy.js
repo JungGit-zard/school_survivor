@@ -1,4 +1,3 @@
-import { getAdminRankingSeasonConfig } from './adminConfig.js'
 import { EXPANSION_STAGES } from './expansionContent.js'
 
 export const SCORE_TYPE = 'survival_v1'
@@ -63,22 +62,10 @@ export function getRankingScore({ stageId = 'stage1', survivalSeconds = 0, clear
   return readNonNegativeInt(carriedScore) + stageRunning + (cleared === true ? getEscapeBonus(stageRunning) : 0)
 }
 
-export function getRankingScorePolicy(seasonConfig = getAdminRankingSeasonConfig()) {
-  const scorePolicy = seasonConfig?.scorePolicy ?? {}
-  return {
-    stageBonus: {
-      stage1: readNonNegativeInt(scorePolicy.stageBonus?.stage1 ?? STAGE_BONUS.stage1),
-      stage2: readNonNegativeInt(scorePolicy.stageBonus?.stage2 ?? STAGE_BONUS.stage2),
-      stage3: readNonNegativeInt(scorePolicy.stageBonus?.stage3 ?? STAGE_BONUS.stage3),
-      stage4: readNonNegativeInt(scorePolicy.stageBonus?.stage4 ?? STAGE_BONUS.stage4),
-      stage5: readNonNegativeInt(scorePolicy.stageBonus?.stage5 ?? STAGE_BONUS.stage5),
-      stage6: readNonNegativeInt(scorePolicy.stageBonus?.stage6 ?? STAGE_BONUS.stage6),
-      stage7: readNonNegativeInt(scorePolicy.stageBonus?.stage7 ?? STAGE_BONUS.stage7),
-      stage8: readNonNegativeInt(scorePolicy.stageBonus?.stage8 ?? STAGE_BONUS.stage8),
-      stage9: readNonNegativeInt(scorePolicy.stageBonus?.stage9 ?? STAGE_BONUS.stage9),
-      stage10: readNonNegativeInt(scorePolicy.stageBonus?.stage10 ?? STAGE_BONUS.stage10),
-    },
-  }
+// 점수 정책은 STAGE_BONUS 고정 표 하나다(서버 SERVER_STAGE_BONUS와 같다). 예전 운영 콘솔의
+// 시즌별 보너스 덮어쓰기는 088ed2d8에서 탭째 삭제됐고, 그전에도 플레이어·서버에 닿지 않았다.
+export function getRankingScorePolicy() {
+  return { stageBonus: { ...STAGE_BONUS } }
 }
 
 export function getStagePriority(stageId = 'stage1') {

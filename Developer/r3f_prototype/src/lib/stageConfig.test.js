@@ -20,7 +20,6 @@ import {
   isStageVisible,
   rollBossSpawnSec,
 } from './stageConfig.js'
-import { saveAdminConfig } from './adminConfig.js'
 
 describe('stage configuration registry', () => {
   beforeEach(() => {
@@ -244,21 +243,6 @@ describe('stage configuration registry', () => {
       halfX: 7.5,
       halfZ: 19.2,
     })
-  })
-
-  it('applies admin balance duration and gold reward overrides', () => {
-    saveAdminConfig({
-      balance: {
-        stageDurationSec: { stage1: 180 },
-        rewards: { goldMultiplier: 2 },
-      },
-    })
-
-    const stage = getStageConfig('stage1')
-
-    expect(getStageDurationSec('stage1')).toBe(180)
-    expect(stage.durationSec).toBe(180)
-    expect(stage.survivalMilestones.map((milestone) => milestone.gold)).toEqual([2, 6, 8, 16])
   })
 
   it('Stage 6 운동장: 1부 마지막이라 getNextStageId는 항상 null, 해금 증거는 stage5 보스 처치뿐', () => {

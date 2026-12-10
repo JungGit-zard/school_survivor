@@ -27,7 +27,6 @@ import {
   getRuntimeBurstEventsForStage,
   getRuntimeSpawnEventsForStage,
   getBossSpawnSec,
-  getBossPhaseStatus,
   isBossPhase,
 } from './burstEvents.js'
 import { STAGE5_SPAWN_TELEGRAPHS } from './waveTimelines.js'
@@ -301,12 +300,6 @@ describe('Stage 1 40초 녹색좀비·웃는좀비 추가 스폰', () => {
 })
 
 describe('burstEvents 보스 등장 시각 파생', () => {
-  it('classifies the fixed boss center threshold without claiming a variable phase', () => {
-    expect(getBossPhaseStatus(149)).toBe('before')
-    expect(getBossPhaseStatus(150)).toBe('after')
-    expect(getBossPhaseStatus(149, 'stage2')).toBe('before')
-    expect(getBossPhaseStatus(150, 'stage2')).toBe('after')
-  })
   it('getBurstEventsForStage: stage2는 STAGE2, 그 외 stage1 기본', () => {
     expect(getBurstEventsForStage('stage2')).toBe(STAGE2_BURST_EVENTS)
     expect(getBurstEventsForStage('stage1')).toBe(BURST_EVENTS)

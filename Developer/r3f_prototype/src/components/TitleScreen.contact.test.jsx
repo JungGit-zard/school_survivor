@@ -14,7 +14,6 @@ vi.mock('./GoogleAccountPanel.jsx', () => ({ default: () => <div className="goog
 vi.mock('./TitleSceneCanvas.jsx', () => ({ default: () => <div data-testid="original-title-scene" /> }))
 vi.mock('howler', () => ({ Howl: vi.fn(function () { return { load: vi.fn(), play: () => 1, pause: vi.fn(), unload: vi.fn() } }) }))
 vi.mock('../lib/firebaseProgress.js', () => ({ isFirebaseProgressHydrated: () => false, requestCloudProgressSave: vi.fn() }))
-vi.mock('../lib/adminConfig.js', () => ({ getAdminOperationsConfig: () => ({ cheatMenuButtonVisible: true }) }))
 let root, container
 afterEach(() => { if (root) act(() => root.unmount()); root = null; container?.remove(); state.locale = 'ko' })
 

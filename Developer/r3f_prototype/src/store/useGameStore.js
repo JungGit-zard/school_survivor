@@ -31,7 +31,6 @@ import { DEFAULT_OUTFIT_ID, ENEMY_PROJECTILE_DAMAGE_MULTIPLIER, ENEMY_PROJECTILE
 import { grantOutfitUnlocksFromRecords, resolveRunOutfitId, syncOutfitUnlocksFromRecords } from '../lib/outfitUnlocks.js'
 import { DEFAULT_STAGE_ID, getClearContinuationStageId, getNextStageId, getStageConfig, isStageUnlocked, isStageVisible } from '../lib/stageConfig.js'
 import { getBossSpawnSec } from '../lib/burstEvents.js'
-import { getAdminBalanceConfig } from '../lib/adminConfig.js'
 import { vibrateFeedback } from '../lib/titleSettings.js'
 import {
   claimFirebaseMissionReward,
@@ -316,10 +315,9 @@ const BASE_PLAYER = {
 export function buildInitialPlayer(levels, outfitId) {
   if (typeof outfitId !== 'string') throw new Error('buildInitialPlayer requires the run outfit id')
   const outfit = getOutfitStats(outfitId)
-  const adminBalance = getAdminBalanceConfig()
-  const maxHp = Math.max(1, BASE_PLAYER.maxHp + getPassiveEffect(levels, 'maxHp') + adminBalance.player.maxHpBonus + outfit.maxHpDelta)
+  const maxHp = Math.max(1, BASE_PLAYER.maxHp + getPassiveEffect(levels, 'maxHp') + outfit.maxHpDelta)
   const moveSpeedPassiveMult = 1 + getPassiveEffect(levels, 'moveSpeed') / 100
-  const speed = BASE_PLAYER.speed * moveSpeedPassiveMult * adminBalance.player.speedMultiplier * outfit.speedMult
+  const speed = BASE_PLAYER.speed * moveSpeedPassiveMult * outfit.speedMult
   return {
     ...BASE_PLAYER,
     hp: maxHp,

@@ -16,11 +16,6 @@ vi.mock('./Enemy.jsx', () => ({ ENEMY_SIZE_MULTIPLIER: 1, ENEMY_STATS: {} }))
 vi.mock('./Weapons/Starlink.jsx', () => ({ dispatchStarlinkCheatCrash: vi.fn() }))
 vi.mock('./MissionCompleteToast.jsx', () => ({ default: () => null }))
 vi.mock('../lib/weaponUnlocks.js', () => ({ isUnlocked: () => false }))
-vi.mock('../lib/adminConfig.js', () => ({
-  getAdminOperationsConfig: () => ({ cheatMenuButtonVisible: false }),
-  getAdminRankingSeasonConfig: () => ({}),
-  getAdminBalanceConfig: () => ({}),
-}))
 vi.mock('../lib/graphicsStudioConfig.js', () => ({
   DEFAULT_STUDIO_TUNING: {}, GRAPHICS_STUDIO_TUNING_EVENT: 'offline-studio-tuning',
   loadStudioTunings: () => ({}),

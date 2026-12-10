@@ -1,5 +1,4 @@
 // Stage timing and progression rules live in one place so future modes can reuse them.
-import { getAdminBalanceConfig } from './adminConfig.js'
 import { EXPANSION_STAGES, getExpansionStageConfig } from './expansionContent.js'
 
 export const DEFAULT_STAGE_ID = 'stage1'
@@ -188,8 +187,7 @@ export function isSolidPropStage(stageId) {
 }
 
 export function getStageConfig(stageId = DEFAULT_STAGE_ID) {
-  const base = STAGE_CONFIGS[stageId] ?? STAGE_CONFIGS[DEFAULT_STAGE_ID]
-  return applyAdminStageOverrides(base)
+  return STAGE_CONFIGS[stageId] ?? STAGE_CONFIGS[DEFAULT_STAGE_ID]
 }
 
 export function getNextStageId(stageId = DEFAULT_STAGE_ID) {
@@ -249,18 +247,4 @@ export function isStageUnlocked(stageId, records = {}) {
   const clearKey = CLEAR_UNLOCKS_NEXT_STAGE[stageId]
   const clears = clearKey ? records[clearKey] : undefined
   return Number.isSafeInteger(clears) && clears >= 1
-}
-
-function applyAdminStageOverrides(base) {
-  const balance = getAdminBalanceConfig()
-  const durationSec = balance.stageDurationSec?.[base.id] ?? base.durationSec
-  const goldMultiplier = balance.rewards?.goldMultiplier ?? 1
-  return {
-    ...base,
-    durationSec,
-    survivalMilestones: base.survivalMilestones.map((milestone) => ({
-      ...milestone,
-      gold: Math.max(0, Math.round(milestone.gold * goldMultiplier)),
-    })),
-  }
 }

@@ -9,7 +9,6 @@ import { WEAPON_CATALOG, isStarter, isAccountUnlockable } from '../lib/weaponCat
 import { getAllUnlocked, _resetForTests as resetWeaponUnlocks } from '../lib/weaponUnlocks.js'
 import { purchase as purchasePassiveStorage } from '../lib/passiveUpgrades.js'
 import { getSavedNickname, saveNicknameForUser } from '../lib/userNickname.js'
-import { resetAdminConfig, saveAdminConfig } from '../lib/adminConfig.js'
 import { loadTitleSettings, saveTitleSettings, unlockAllStagesForDevCheat } from '../lib/titleSettings.js'
 import { _seedHydratedFirebaseProgressForTests, _resetFirebaseProgressForTests, _setFirebaseProgressClientForTests } from '../lib/firebaseProgress.js'
 import { TERMS_VERSION, PRIVACY_VERSION } from '../lib/legalDocuments.js'
@@ -65,7 +64,6 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  resetAdminConfig()
   resetWeaponUnlocks()
   _resetAuthStoreForTests()
   useGameStore.getState().resetPassiveUpgrades()
@@ -374,20 +372,6 @@ describe('TitleScreen lobby entry', () => {
 
     expect(onEnterLobby).toHaveBeenCalledTimes(1)
     expect(window.sessionStorage.getItem('eszs:pending-start-after-google-login')).toBeNull()
-
-    cleanup()
-  })
-
-  it('hides the top cheat menu button when admin operations disable it', () => {
-    saveAdminConfig({
-      operations: {
-        cheatMenuButtonVisible: false,
-      },
-    })
-
-    const { container, cleanup } = renderTitleScreen()
-
-    expect(container.querySelector('[aria-label="치트 메뉴 열기"]')).toBeNull()
 
     cleanup()
   })

@@ -26,7 +26,6 @@ import { playDialogueVoice, stopDialogueVoice } from '../lib/dialogueVoice.js'
 import { PART1_FINAL_STAGE_ID, getClearContinuationStageId, getNextStageId, getStageConfig } from '../lib/stageConfig.js'
 import { STAGE2_SPAWN_TELEGRAPHS, STAGE3_SPAWN_TELEGRAPHS, STAGE4_SPAWN_TELEGRAPHS, STAGE5_SPAWN_TELEGRAPHS, STAGE6_SPAWN_TELEGRAPHS } from '../lib/waveTimelines.js'
 import { getE04IntroSec } from '../lib/stage2ProjectileRules.js'
-import { getAdminOperationsConfig } from '../lib/adminConfig.js'
 import { getRankingScore } from '../lib/rankingScorePolicy.js'
 import { formatRunClock, useGameNumber } from '../lib/numberFormat.js'
 import { emitCriticalHitScreenShake, isCriticalScreenShakeReduced } from '../lib/criticalScreenShake.js'
@@ -1022,7 +1021,7 @@ export default function HUD({
     bossBonus,
   })
   const clearTotalScore = escapeResult?.totalScore ?? continuousScoreBase + stageClearScore
-  const showResultDevTools = devToolsVisible && getAdminOperationsConfig().cheatMenuButtonVisible && (phase === 'gameover' || phase === 'cleared')
+  const showResultDevTools = devToolsVisible && (phase === 'gameover' || phase === 'cleared')
   const questInventoryOpen = phase === 'paused' && pauseSource === 'quest'
   const stageQuests = useMemo(() => getStageQuestDefinitions(currentStageId), [currentStageId])
   const bossPassiveSlots = useMemo(() => {

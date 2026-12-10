@@ -17,7 +17,6 @@ vi.mock('./TitleSceneCanvas.jsx', () => ({ default: () => <div data-testid="orig
 vi.mock('./TitleBackdrop.jsx', () => ({ default: () => null }))
 vi.mock('howler', () => ({ Howl: vi.fn(function () { return { load: vi.fn(), play: () => 1, pause: vi.fn(), unload: vi.fn() } }) }))
 vi.mock('../lib/firebaseProgress.js', () => ({ isFirebaseProgressHydrated: () => false, requestCloudProgressSave: vi.fn() }))
-vi.mock('../lib/adminConfig.js', () => ({ getAdminOperationsConfig: () => ({ cheatMenuButtonVisible: false }) }))
 
 describe('update notes data', () => {
   it('lists batches newest first, with ko and en text on every batch and line', () => {

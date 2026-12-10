@@ -6,7 +6,6 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { createRoot } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
 import UserRanking from './UserRanking.jsx'
-import { saveAdminConfig } from '../lib/adminConfig.js'
 import { _resetFirebaseProgressForTests, _seedHydratedFirebaseProgressForTests } from '../lib/firebaseProgress.js'
 import { useAuthStore } from '../store/useAuthStore.js'
 import { useGameStore } from '../store/useGameStore.js'
@@ -83,20 +82,28 @@ describe('UserRanking', () => {
     expect(html).toContain('기록 없음')
   })
 
-  it('renders the configured ranking season and reward summary', () => {
-    saveAdminConfig({
-      rankingSeason: {
-        seasonName: '방학 생존 시즌',
-        rewardTiers: [
-          { rankTo: 1, label: '1위', gold: 777, badge: '방학왕' },
-        ],
-      },
+  it('shows the season name on period boards without promising gold rewards nobody grants', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = createRoot(container)
+
+    act(() => {
+      root.render(<UserRanking onBack={() => {}} entries={{ allTime: [], daily: [], weekly: [] }} />)
+    })
+    expect(container.querySelector('[data-panel-state="special"]')).toBeNull()
+
+    act(() => {
+      Array.from(container.querySelectorAll('button'))
+        .find((button) => button.textContent.includes('주간 랭킹'))
+        .dispatchEvent(new MouseEvent('click', { bubbles: true }))
     })
 
-    const html = renderToStaticMarkup(<UserRanking onBack={() => {}} entries={[]} />)
+    const seasonPanel = container.querySelector('[data-panel-state="special"]')
+    expect(seasonPanel.textContent).toBe('시즌첫 생존 시즌')
+    expect(container.textContent).not.toContain('100G')
 
-    expect(html).not.toContain('방학 생존 시즌')
-    expect(html).not.toContain('1위 777G')
+    act(() => root.unmount())
+    container.remove()
   })
 
   it('shows cumulative play and season best at the top of the ranking screen', () => {

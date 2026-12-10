@@ -33,8 +33,6 @@ import { dogeEscapeDirection } from '../lib/dogeEscape.js'
 import { getDefaultWavePhases } from '../lib/waveTimelines.js'
 import { RUN_ZOMBIE_CREW_FORMATION, STAGE2_GUARD_CHASE_FORMATION, STAGE5_CALL_LANE_FORMATION, shouldRetryRewardBurst, getBurstEventsForStage, getRuntimeBurstEventsForStage, getRuntimeSpawnEventsForStage, isBossType, isRepeatingBurstEvent, postExitRepeatWaveIndex, postExitWaveCount, repeatingBurstSecAtTick, repeatingBurstTickAt } from '../lib/burstEvents.js'
 import { deathSfxId } from '../lib/enemyDeathSfx.js'
-import { buildWavePhasesFromEntries } from '../lib/waveControl.js'
-import { getAdminWaveControlConfig } from '../lib/adminConfig.js'
 import { enemyTypeToCode, enemyTypeFromCode, createEnemyEntityPool, MAX_ENEMIES } from '../lib/enemyEntityPool.js'
 import { ENEMY_EVENT_CONTACT, ENEMY_EVENT_RANGED_FIRE, ENEMY_EVENT_DEATH, ENEMY_EVENT_DESPAWN, ENEMY_EVENT_ERROR, ENEMY_EVENT_PROJECTILE_ZOMBIE_FIRE, ENEMY_EVENT_PROJECTILE_ZOMBIE_TELEGRAPH, collidesEnemyObstacle, createEnemySimulationRuntime } from '../lib/enemySimulation.js'
 import { createEnemyProjectilePool, MAX_ENEMY_PROJECTILES } from '../lib/enemyProjectilePool.js'
@@ -736,9 +734,6 @@ export { BURST_EVENTS, STAGE2_BURST_EVENTS } from '../lib/burstEvents.js'
 export { getBurstEventsForStage }
 
 export function getWavePhasesForStage(stageId) {
-  // 어드민 '스테이지별 웨이브 컨트롤' 커스텀 타임라인이 있으면 우선 적용.
-  const custom = buildWavePhasesFromEntries(getAdminWaveControlConfig()?.[stageId])
-  if (custom) return custom
   return getDefaultWavePhases(stageId)
 }
 

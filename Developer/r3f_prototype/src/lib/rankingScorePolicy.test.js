@@ -125,14 +125,12 @@ describe('ranking score policy', () => {
     expect(rows.map((row) => row.displayName)).toEqual(['지안', '하린', '민수'])
   })
 
-  it('can score runs with an admin-configured ranking season policy', () => {
-    const policy = getRankingScorePolicy({
-      scorePolicy: {
-        stageBonus: { stage1: 0, stage2: 90 },
-      },
-    })
+  it('uses the fixed STAGE_BONUS table as the score policy', () => {
+    expect(getRankingScorePolicy().stageBonus).toEqual(STAGE_BONUS)
+  })
 
-    expect(policy.stageBonus.stage2).toBe(90)
+  it('scores with an explicitly passed policy object', () => {
+    const policy = { stageBonus: { stage1: 0, stage2: 90 } }
     // 240 + 90 = 330, 탈출 보너스 15% = 49
     expect(getRankingScore({ stageId: 'stage2', survivalSeconds: 240, cleared: true }, policy)).toBe(379)
   })

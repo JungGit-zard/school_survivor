@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-vi.mock('./adminConfig.js', () => ({ getAdminRankingSeasonConfig: () => ({}) }))
 import { submitRun, describeSubmission, _setFirebaseRankingClientForTests } from './firebaseRanking.js'
 
 beforeEach(() => vi.stubEnv('VITE_FIREBASE_DATABASE_URL', 'https://qa.invalid'))

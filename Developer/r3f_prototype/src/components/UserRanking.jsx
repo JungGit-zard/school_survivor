@@ -14,7 +14,6 @@ import {
 import { displaySeasonName, fetchMyRankingEntry, isFirebaseRankingConfigured, subscribeGlobalRanking } from '../lib/firebaseRanking.js'
 import { getRankingUser } from '../lib/guestRankingIdentity.js'
 import { displayNickname } from '../lib/userNickname.js'
-import { getAdminRankingSeasonConfig } from '../lib/adminConfig.js'
 import { load as loadPlayerRecords } from '../lib/playerRecords.js'
 import { isFirebaseProgressHydrated } from '../lib/firebaseProgress.js'
 import { t as translate, useT } from '../lib/i18n.js'
@@ -121,11 +120,7 @@ export default function UserRanking({ onBack, entries }) {
     const row = entry && createRankingRows([entry], 1)[0]
     return row && !row.empty ? { ...row, rankLabel: t('ranking.thisRun') } : null
   }, [ownSubmission, activeWindow, myEntry, user?.displayName, t])
-  const season = useMemo(() => getAdminRankingSeasonConfig(), [])
   const activeCopy = RANKING_WINDOWS.find((window) => window.id === activeWindow) ?? RANKING_WINDOWS[0]
-  const rewardSummary = useMemo(() => (
-    season.rewardTiers.map((tier) => `${tier.label} ${tier.gold}G`).join(' · ')
-  ), [season.rewardTiers])
 
   return (
     <div style={styles.root}>
@@ -174,8 +169,7 @@ export default function UserRanking({ onBack, entries }) {
 
       {activeWindow !== 'allTime' && <section data-panel-state="special" style={styles.seasonPanel}>
         <span style={styles.seasonLabel}>{t('lobby.season')}</span>
-        <strong style={styles.seasonName}>{displaySeasonName(season.seasonName)}</strong>
-        <span style={styles.seasonReward}>{rewardSummary}</span>
+        <strong style={styles.seasonName}>{displaySeasonName('첫 생존 시즌')}</strong>
       </section>}
 
       {reading && <div role="status">{t('loading.ranking')}</div>}
@@ -372,7 +366,6 @@ const styles = {
     boxShadow: '0 3px 0 #050209',
   },
   seasonLabel: {
-    gridRow: '1 / span 2',
     alignSelf: 'center',
     fontSize: 11,
     lineHeight: 1,
@@ -384,16 +377,6 @@ const styles = {
     fontSize: 13,
     lineHeight: 1.1,
     fontWeight: 1000,
-    whiteSpace: 'nowrap',
-    textOverflow: 'ellipsis',
-  },
-  seasonReward: {
-    minWidth: 0,
-    overflow: 'hidden',
-    color: 'rgba(5,2,9,0.7)',
-    fontSize: 10,
-    lineHeight: 1,
-    fontWeight: 900,
     whiteSpace: 'nowrap',
     textOverflow: 'ellipsis',
   },

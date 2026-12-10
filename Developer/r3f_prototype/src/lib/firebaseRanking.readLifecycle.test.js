@@ -1,6 +1,4 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-const settings = vi.hoisted(() => ({ seasonId: 'synthetic-first' }))
-vi.mock('./adminConfig.js', () => ({ getAdminRankingSeasonConfig: () => ({ seasonId: settings.seasonId }) }))
 vi.mock('./userNickname.js', () => ({ getSavedNickname: () => '' }))
 vi.mock('firebase/app', () => { throw Error('Real SDK forbidden') })
 vi.mock('firebase/database', () => { throw Error('Real SDK forbidden') })
@@ -10,18 +8,17 @@ const snapshot = name => ({ exists: () => true, forEach: fn => fn({ key: name, v
 beforeEach(() => {
   vi.useFakeTimers(); vi.setSystemTime(new Date('2026-10-21T14:59:59Z'))
   vi.stubEnv('VITE_FIREBASE_DATABASE_URL', 'https://synthetic.invalid')
-  settings.seasonId = 'synthetic-first'; listeners = []; stop = vi.fn()
+  listeners = []; stop = vi.fn()
   mod = { ref: (_, path) => path, query: path => path, orderByChild: () => null, limitToLast: () => null,
     onValue: vi.fn((path, rows, error) => { listeners.push({ path, rows, error }); return stop }) }
   _setFirebaseRankingClientForTests({ db: {}, mod })
 })
 afterEach(() => { close?.(); close = null; _setFirebaseRankingClientForTests(null); vi.useRealTimers(); vi.unstubAllEnvs() })
-it('resolves pending client initialization into the current season and KST day', async () => {
+it('resolves pending client initialization into the current KST day', async () => {
   close = subscribeStageRanking('stage1', 'daily', vi.fn())
-  settings.seasonId = 'synthetic-next'
   vi.setSystemTime(new Date('2026-10-21T15:00:01Z'))
   await Promise.resolve(); await Promise.resolve()
-  expect(listeners[0].path).toContain('/synthetic-next/stage/stage1/daily/2026-10-22/')
+  expect(listeners[0].path).toContain('/season-001/stage/stage1/daily/2026-10-22/')
 })
 it('ignores old transport callbacks after a daily boundary replaces the subscription', async () => {
   const rows = vi.fn(), errors = vi.fn()

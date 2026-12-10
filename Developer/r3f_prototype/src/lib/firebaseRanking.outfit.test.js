@@ -7,8 +7,6 @@ import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SAVABLE_PLAYER_OUTFIT_IDS as PLAYER_OUTFIT_IDS } from './playerOutfitIds.js'
 
-const gates = vi.hoisted(() => ({ seasonConfig: {} }))
-vi.mock('./adminConfig.js', () => ({ getAdminRankingSeasonConfig: () => gates.seasonConfig }))
 vi.mock('./guestRankingIdentity.js', () => ({ getGuestRankingClient: vi.fn(), getGuestRankingNicknameForUid: () => '' }))
 
 import { submitRun, _setFirebaseRankingClientForTests } from './firebaseRanking.js'
@@ -70,7 +68,6 @@ function makeFakeClient() {
 
 describe('ranking outfitId (A-9)', () => {
   beforeEach(() => {
-    gates.seasonConfig = {}
     vi.stubEnv('VITE_FIREBASE_DATABASE_URL', 'https://x-default-rtdb.firebaseio.com')
   })
   afterEach(() => {

@@ -1,5 +1,4 @@
 ﻿import {beforeEach,afterEach,it,expect,vi} from 'vitest'
-vi.mock('./adminConfig.js',()=>({getAdminRankingSeasonConfig:()=>({})}))
 vi.mock('./guestRankingIdentity.js',()=>({getRankingUser:async user=>user,getGuestRankingClient:vi.fn(),getGuestRankingNicknameForUid:()=>''}))
 const api=await import(process.env.RANKING_USE_BASELINE ? './.ranking-delete-baseline.js' : './firebaseRanking.js')
 let rows,mod,offline

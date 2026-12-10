@@ -3,7 +3,7 @@ import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRoot } from 'react-dom/client'
 import { act, Simulate } from 'react-dom/test-utils'
-import AdminPage from './AdminPage.jsx'
+import AdminPage, { summarizeVisitors } from './AdminPage.jsx'
 
 const inspectionMocks = vi.hoisted(() => ({
   start: vi.fn(),
@@ -42,6 +42,8 @@ describe('AdminPage', () => {
     act(() => root.unmount())
     container.remove()
   })
+
+  const buttonByText = (text) => [...container.querySelectorAll('button')].find((button) => button.textContent === text)
 
   it('opens on the inspection tab and no longer offers the in-memory-only settings tabs', () => {
     act(() => {
@@ -158,8 +160,12 @@ describe('AdminPage', () => {
     setValue('inspectionEndsAt', '2026-08-08T11:00')
     setValue('inspectionMessage', '점검 안내')
 
+    act(() => buttonByText('점검 시작').click())
+    expect(inspectionMocks.start).not.toHaveBeenCalled()
+    expect(container.querySelector('[aria-label="점검 시작 확인"]').textContent).toContain('모든 플레이어가 즉시 점검 화면으로 바뀝니다')
+
     await act(async () => {
-      [...container.querySelectorAll('button')].find((button) => button.textContent === '점검 시작').click()
+      buttonByText('확인').click()
       await Promise.resolve()
     })
 
@@ -178,12 +184,110 @@ describe('AdminPage', () => {
     act(() => root.render(<AdminPage user={user} />))
     act(() => [...container.querySelectorAll('button')].find((button) => button.textContent === '점검 모드').click())
 
+    act(() => buttonByText('즉시 종료').click())
+    expect(inspectionMocks.stop).not.toHaveBeenCalled()
+    expect(container.querySelector('[aria-label="즉시 종료 확인"]')).not.toBeNull()
+
     await act(async () => {
-      [...container.querySelectorAll('button')].find((button) => button.textContent === '즉시 종료').click()
+      buttonByText('확인').click()
       await Promise.resolve()
     })
 
     expect(inspectionMocks.stop).toHaveBeenCalledWith({ user })
     expect(container.textContent).toContain('점검을 즉시 종료했습니다.')
+  })
+
+  it('cancelling either confirm row writes nothing and brings the original buttons back', async () => {
+    act(() => root.render(<AdminPage user={{ uid: 'master' }} />))
+    act(() => buttonByText('점검 시작').click())
+    act(() => buttonByText('취소').click())
+    expect(buttonByText('점검 시작')).toBeDefined()
+    act(() => buttonByText('즉시 종료').click())
+    act(() => buttonByText('취소').click())
+    expect(buttonByText('즉시 종료')).toBeDefined()
+    expect(buttonByText('확인')).toBeUndefined()
+    expect(inspectionMocks.start).not.toHaveBeenCalled()
+    expect(inspectionMocks.stop).not.toHaveBeenCalled()
+  })
+
+  it('shows validation errors on the first tap instead of the confirm row', () => {
+    act(() => root.render(<AdminPage user={{ uid: 'master' }} />))
+    act(() => Simulate.change(container.querySelector('[name="inspectionMessage"]'), { target: { value: '   ' } }))
+    act(() => buttonByText('점검 시작').click())
+    expect(container.textContent).toContain('점검 안내문을 입력해 주세요.')
+    expect(buttonByText('확인')).toBeUndefined()
+    expect(inspectionMocks.start).not.toHaveBeenCalled()
+  })
+
+  it('shows the operation state to everyone but the visitor summary only to the master', async () => {
+    const now = Date.now()
+    inspectionMocks.subscribe.mockImplementation(({ onState }) => {
+      onState({ enabled: true, startsAt: now - 60_000, endsAt: now + 60 * 60_000, message: '점검' })
+      return vi.fn()
+    })
+    await act(async () => root.render(<AdminPage user={{ uid: 'someone' }} />))
+    const strip = () => container.querySelector('[aria-label="운영 현황"]')
+    expect(strip().querySelector('[data-stat="operation"]').textContent).toMatch(/^운영 상태점검 중 · .+ 종료$/)
+    expect(strip().querySelector('[data-stat="total"]')).toBeNull()
+    expect(visitorMocks.fetch).not.toHaveBeenCalled()
+
+    visitorMocks.fetch.mockResolvedValueOnce([
+      { uid: 'g', authType: 'google.com', firstVisitedAt: now, lastVisitedAt: now },
+      { uid: 'a', authType: 'anonymous', firstVisitedAt: now - 30 * 86_400_000, lastVisitedAt: now - 3 * 86_400_000 },
+      { uid: 'b', authType: 'anonymous' },
+    ])
+    await act(async () => root.render(<AdminPage user={master} />))
+    const stat = (key) => strip().querySelector(`[data-stat="${key}"] strong`).textContent
+    expect(visitorMocks.fetch).toHaveBeenCalledTimes(1)
+    expect([stat('total'), stat('google'), stat('guest'), stat('today'), stat('last7Days'), stat('newToday')]).toEqual(['3', '1', '2', '1', '2', '1'])
+
+    // 탭을 열어도 다시 부르지 않는다 — 현황과 탭이 같은 명부를 쓴다.
+    await act(async () => buttonByText('접속자').click())
+    expect(visitorMocks.fetch).toHaveBeenCalledTimes(1)
+    expect(container.querySelector('caption').textContent).toContain('계정 3개')
+
+    // 새로고침은 탭과 현황을 함께 갱신한다.
+    visitorMocks.fetch.mockResolvedValueOnce([{ uid: 'only', authType: 'google.com', firstVisitedAt: now, lastVisitedAt: now }])
+    await act(async () => buttonByText('새로고침').click())
+    expect(visitorMocks.fetch).toHaveBeenCalledTimes(2)
+    expect(stat('total')).toBe('1')
+    expect(container.querySelector('caption').textContent).toContain('계정 1개')
+  })
+
+  it('labels scheduled and normal operation in the strip', async () => {
+    const now = Date.now()
+    inspectionMocks.subscribe.mockImplementation(({ onState }) => {
+      onState({ enabled: true, startsAt: now + 60 * 60_000, endsAt: now + 2 * 60 * 60_000, message: '점검' })
+      return vi.fn()
+    })
+    await act(async () => root.render(<AdminPage />))
+    const operation = () => container.querySelector('[data-stat="operation"] strong').textContent
+    expect(operation()).toMatch(/^점검 예약 · .+ 시작$/)
+
+    act(() => root.unmount())
+    root = createRoot(container)
+    inspectionMocks.subscribe.mockImplementation(({ onState }) => {
+      onState({ enabled: false, startsAt: 0, endsAt: 0, message: '' })
+      return vi.fn()
+    })
+    await act(async () => root.render(<AdminPage />))
+    expect(operation()).toBe('정상 운영')
+  })
+})
+
+describe('summarizeVisitors', () => {
+  it('counts accounts by auth type and by KST day boundaries', () => {
+    const nowMs = Date.parse('2026-12-10T03:00:00Z') // KST 12-10 12:00
+    const rows = [
+      { uid: 'new-today', authType: 'google.com', firstVisitedAt: Date.parse('2026-12-09T15:00:00Z'), lastVisitedAt: Date.parse('2026-12-10T02:00:00Z') },
+      { uid: 'yesterday-kst', authType: 'anonymous', firstVisitedAt: Date.parse('2026-12-01T00:00:00Z'), lastVisitedAt: Date.parse('2026-12-09T14:59:59Z') },
+      { uid: 'six-days-back', authType: 'google.com', firstVisitedAt: Date.parse('2026-11-01T00:00:00Z'), lastVisitedAt: Date.parse('2026-12-03T15:00:00Z') },
+      { uid: 'seven-days-back', authType: 'anonymous', lastVisitedAt: Date.parse('2026-12-03T14:59:59Z') },
+      { uid: 'no-times', authType: 'unknown' },
+    ]
+    expect(summarizeVisitors(rows, nowMs)).toEqual({
+      total: 5, google: 2, guest: 2, unknown: 1, today: 1, last7Days: 3, newToday: 1,
+    })
+    expect(summarizeVisitors([], nowMs)).toEqual({ total: 0, google: 0, guest: 0, unknown: 0, today: 0, last7Days: 0, newToday: 0 })
   })
 })
