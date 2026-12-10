@@ -68,15 +68,19 @@ function getTitleWords(translate) {
 
 // 제목 글자 크기는 게임 프레임(=TitleScreen 루트, container-type) 폭 기준이다. 로케일 문자열의 vw는
 // 창 폭이라, 짧은 가로 화면(915x412 → 프레임 232px)에서 "MBIE SCHOO"처럼 잘렸다(2026-11-03).
-// 가장 긴 줄의 대략적 em 폭으로 프레임 안에 들어가는 상한을 함께 건다.
+// 2026-12-11 Terry "탈출! 좀비학교 를 크기 줄이고 가로로 써": 두 단어를 한 줄로 쓴다.
+// 한 줄 전체(두 단어 + 사이 간격)의 대략적 em 폭으로 프레임 안에 들어가는 상한을 함께 건다 — 줄바꿈·잘림 없이 줄어든다.
 // 여백 = 좌우 content 22px*2 + 칠판 안쪽 여백 12px*2 + 테두리 3px*2 + 여유 6px.
 const TITLE_SIDE_GUTTER_PX = 80
+// 두 단어 사이 간격(em). styles.title의 columnGap과 같은 값.
+const TITLE_WORD_GAP_EM = 0.28
 function estimateTitleLineEm(letters) {
   let em = 0
   for (const { char } of letters) {
-    if (char === ' ') em += 0.3
+    if (char === ' ' || char === '\u00a0') em += 0.3
     else if (/[　-鿿가-힯＀-￯]/.test(char)) em += 1
-    else em += 0.74
+    // 라틴 대문자 굵은 글꼴 실측 평균 ≈ 0.62em(ESCAPE! ZOMBIE SCHOOL 262px @ 20.56px, 2026-12-11) + 여유.
+    else em += 0.66
   }
   return em
 }
@@ -84,8 +88,9 @@ function estimateTitleLineEm(letters) {
 export function fitTitleFontSize(base, words) {
   if (!/\d/.test(String(base))) return base
   const frameBase = String(base).replace(/(\d)vw\b/g, '$1cqw')
-  const lineEm = Math.max(estimateTitleLineEm(words.accent), estimateTitleLineEm(words.school))
-  return `min(${frameBase}, calc((100cqw - ${TITLE_SIDE_GUTTER_PX}px) / ${lineEm.toFixed(2)}))`
+  const lineEm = estimateTitleLineEm(words.accent) + TITLE_WORD_GAP_EM + estimateTitleLineEm(words.school)
+  // 짧은 가로 화면은 칠판 좌우 여백을 줄이고 --title-side-gutter로 알린다(TITLE_INTRO_CSS max-height: 480px).
+  return `min(${frameBase}, calc((100cqw - var(--title-side-gutter, ${TITLE_SIDE_GUTTER_PX}px)) / ${lineEm.toFixed(2)}))`
 }
 
 // 짧은 가로 화면(높이 390)에서는 높이로도 상한을 걸어 칠판이 START 이름표까지 내려오지 않게 한다.
@@ -127,9 +132,14 @@ const TITLE_INTRO_CSS = `
   @media (max-width: 480px) and (min-height: 481px) {
     .title-content.title-content--account { top: calc(env(safe-area-inset-top, 0px) + 78px) !important; }
   }
+  /* 넓은 화면(PC)의 로그인 카드는 두 줄(이름+이메일)이라 아래 끝이 74~82px — 리본(칠판 위 -2px)이 가려졌다(2026-12-11). 칠판만 22px 내린다. 3D 카메라는 그대로. */
+  @media (min-width: 481px) and (min-height: 481px) {
+    .title-content.title-content--account { top: calc(env(safe-area-inset-top, 0px) + 88px) !important; }
+  }
   @media (max-height: 480px) {
     [data-title-language] { top: max(66px, calc(env(safe-area-inset-top, 0px) + 60px)) !important; right: max(12px, calc(env(safe-area-inset-right, 0px) + 8px)) !important; }
-    .title-content { top: calc(env(safe-area-inset-top, 0px) + 116px) !important; }
+    /* 프레임 폭이 ~220px뿐이라 한 줄 제목이 읽히게 칠판 좌우 여백을 22 → 6px로 줄인다. 여백 = 6*2 + 칠판 안쪽 12*2 + 테두리 3*2 + 여유 6. */
+    .title-content { top: calc(env(safe-area-inset-top, 0px) + 116px) !important; left: 6px !important; right: 6px !important; --title-side-gutter: 48px; }
     .title-content [data-title-service-name], .title-content .title-subtitle { display: none; }
     .title-content [data-title-board] { padding: 8px 12px 9px !important; }
     .title-chalk-underline { display: none !important; }
@@ -798,12 +808,15 @@ const styles = {
   title: {
     margin: 0,
     display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
+    // 한 줄 가로쓰기(2026-12-11). 두 단어는 절대 줄바꿈하지 않고, 넘칠 땐 fitTitleFontSize가 글자를 줄인다.
+    flexDirection: 'row',
+    flexWrap: 'nowrap',
+    alignItems: 'baseline',
     justifyContent: 'center',
-    gap: 2,
+    columnGap: `${TITLE_WORD_GAP_EM}em`,
+    whiteSpace: 'nowrap',
     color: P.cream,
-    fontSize: 'clamp(46.8px, 14.04vw, 65px)',
+    fontSize: 'clamp(28px, 9.2vw, 42px)',
     lineHeight: 1,
     fontWeight: uiType.weightHeavy,
     letterSpacing: 0,

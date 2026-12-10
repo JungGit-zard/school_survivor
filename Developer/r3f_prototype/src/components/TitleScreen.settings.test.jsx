@@ -179,7 +179,8 @@ describe('TitleScreen lobby entry', () => {
     expect(document.documentElement.dataset.reducedEffects).toBe('true')
   })
 
-  it('keeps the hero title larger without the thin black stroke line', () => {
+  // 2026-12-11 Terry "탈출! 좀비학교 를 크기 줄이고 가로로 써": 두 단어를 한 줄(가로)로, 더 작게.
+  it('writes the hero title on one horizontal line, smaller, without the thin black stroke line', () => {
     const { container, cleanup } = renderTitleScreen()
 
     const title = Array.from(container.querySelectorAll('h1'))
@@ -189,8 +190,13 @@ describe('TitleScreen lobby entry', () => {
     expect(title.style.getPropertyValue('-webkit-text-fill-color')).toBe('rgb(251, 241, 218)')
     expect(accent.style.getPropertyValue('-webkit-text-fill-color')).toBe('rgb(255, 138, 55)')
     expect(title.style.getPropertyValue('-webkit-text-stroke')).toBe('')
+    expect(title.style.flexDirection).toBe('row')
+    expect(title.style.flexWrap).toBe('nowrap')
+    expect(title.style.whiteSpace).toBe('nowrap')
     expect(readFileSync('src/components/TitleScreen.jsx', 'utf8'))
-      .toContain("fontSize: 'clamp(46.8px, 14.04vw, 65px)'")
+      .toContain("fontSize: 'clamp(28px, 9.2vw, 42px)'")
+    expect(readFileSync('src/lib/locales/ko.js', 'utf8'))
+      .toContain("'title.fontSize': 'clamp(28px, 9.2vw, 42px)'")
 
     cleanup()
   })

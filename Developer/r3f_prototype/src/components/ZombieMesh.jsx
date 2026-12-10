@@ -1226,7 +1226,10 @@ function setZombieScale(object, multiplier) {
 
 // animPhase: 'normal' | 'warn' | 'charge' | 'stun' | 'retreat'
 // staticPose: 로비 보스 카드처럼 상호작용 없는 프리뷰에서 내부 파트 애니메이션 계산을 완전히 건너뛰는 정적 포즈 게이트.
-export default function ZombieMesh({ type = 'E01', animPhase = 'normal', hitFlash = false, isMatilda = false, staticPose = false, titleRunPose = false, bossFaceRecipe, idleRig = null, attackStateRef = null }) {
+// 타이틀 진열(calmFace)의 기본 블록 좀비 눈 색: 흰색(붉은·주황 눈 대신). 게임 좀비는 pal.eye 그대로다.
+export const TITLE_CALM_EYE_COLOR = 0xffffff
+
+export default function ZombieMesh({ type = 'E01', animPhase = 'normal', hitFlash = false, isMatilda = false, staticPose = false, titleRunPose = false, bossFaceRecipe, idleRig = null, attackStateRef = null, calmFace = false }) {
   const p    = useRef({})
   const pal  = ZOMBIE_PALETTE[type] ?? ZOMBIE_PALETTE.E01
   // 포즈형 12종은 공유 보행 애니메이션을 그대로 쓰되, 각 파츠의 휴지 포즈를 0이 아니라
@@ -1597,15 +1600,16 @@ export default function ZombieMesh({ type = 'E01', animPhase = 'normal', hitFlas
 
   // Stage 5 B10 · Stage 6 B05 보스: Kenney Mini 몸 개조 모델(Terry 2026-11-21 "둘 다 안 A", MiniBossMesh).
   // 예전 모델(B10ViceBossMesh · 확장 리그 B05)은 지우지 않고, Mini GLB를 읽는 동안·읽기 실패 시 대신 그린다.
+  // calmFace(타이틀 전용, 기본 false): 자세가 charge여도 얼굴은 평소 흰 눈(MiniBossModel 주석). 게임은 넘기지 않는다.
   if (!isMatilda && getMiniBossVisual(type)) {
     const legacy = type === 'B10'
-      ? <StudioTunedGroup itemId={getStudioZombieItemId('B10')}><B10ViceBossMesh animPhase={animPhase} hitFlash={hitFlash} staticPose={staticPose} /></StudioTunedGroup>
+      ? <StudioTunedGroup itemId={getStudioZombieItemId('B10')}><B10ViceBossMesh animPhase={animPhase} hitFlash={hitFlash} staticPose={staticPose} calmFace={calmFace} /></StudioTunedGroup>
       : <ExpansionZombieMesh type={type} animPhase={animPhase} hitFlash={hitFlash} staticPose={staticPose} />
     return (
       <ErrorBoundary fallback={legacy}>
         <Suspense fallback={legacy}>
           <StudioTunedGroup itemId={getMiniBossVisual(type).studioItemId}>
-            <MiniBossMesh type={type} animPhase={animPhase} hitFlash={hitFlash} staticPose={staticPose} attackStateRef={attackStateRef} />
+            <MiniBossMesh type={type} animPhase={animPhase} hitFlash={hitFlash} staticPose={staticPose} attackStateRef={attackStateRef} calmFace={calmFace} />
           </StudioTunedGroup>
         </Suspense>
       </ErrorBoundary>
@@ -1719,9 +1723,9 @@ export default function ZombieMesh({ type = 'E01', animPhase = 'normal', hitFlas
       {/* ── 머리 ── */}
       <group ref={reg('head')} position={[0, 0.82, 0]}>
         <ZBlock size={[0.52, 0.48, 0.46]} position={[0, 0, 0]}       color={pal.skin} emissive={0.08} outlineScale={1.08} flash={hitFlash} />
-        {/* 눈 (빨갛게 빛남) */}
-        <ZBlock size={[0.10, 0.09, 0.06]} position={[-0.12, 0.04, 0.24]} color={pal.eye} emissive={0.9} outlineScale={1.0} flash={hitFlash} />
-        <ZBlock size={[0.10, 0.09, 0.06]} position={[ 0.12, 0.04, 0.24]} color={pal.eye} emissive={0.9} outlineScale={1.0} flash={hitFlash} />
+        {/* 눈 (빨갛게 빛남). calmFace(타이틀 전용)면 흰 눈 — 2026-12-11 Terry "붉은 눈은 하지 마라", "타이틀에서 눈도 흰색" */}
+        <ZBlock size={[0.10, 0.09, 0.06]} position={[-0.12, 0.04, 0.24]} color={calmFace ? TITLE_CALM_EYE_COLOR : pal.eye} emissive={0.9} outlineScale={1.0} flash={hitFlash} />
+        <ZBlock size={[0.10, 0.09, 0.06]} position={[ 0.12, 0.04, 0.24]} color={calmFace ? TITLE_CALM_EYE_COLOR : pal.eye} emissive={0.9} outlineScale={1.0} flash={hitFlash} />
       </group>
 
       {/* ── 몸통 ── */}

@@ -50,7 +50,7 @@ export default {
   'title.serviceName': 'Escape! Zombie School',
   'title.wordAccent': 'ESCAPE!',
   'title.wordSchool': 'ZOMBIE SCHOOL',
-  'title.fontSize': 'clamp(25px, 7.6vw, 38px)',
+  'title.fontSize': 'clamp(17px, 5.6vw, 27px)',
     'title.subtitle': 'Escape through the exit that opens after 3:30',
     'title.gameplayGuide': 'Auto-attack · Drag to move · Pick a card on level up',
     'title.start': 'START GAME',

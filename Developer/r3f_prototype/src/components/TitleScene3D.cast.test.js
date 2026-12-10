@@ -18,6 +18,7 @@ import {
 import { TITLE_IDLE_ACTOR_BY_ID, createTitleActorRig, resetTitleIdleRig } from './titleIdleMotion.js'
 import { runWithTitleIdleRig } from '../lib/titleIdleRig.js'
 import { NIKUO_BIKE_LEAN } from './NikuoBike.jsx'
+import { NIKUO_BIKE_SIZE_SCALE, SLTERA_JUMP_AIR_SEC, SLTERA_SIZE_SCALE, SLTERA_VEHICLE, getSlteraJumpRoll, getSlteraJumpSpinInto } from '../lib/slteraEvent.js'
 import { TITLE_BOSS_LINEUP_MAX } from '../lib/titleBossLineup.js'
 import { readTitleQaOverrides } from '../lib/titleQaOverrides.js'
 import { PLAYER_OUTFIT_IDS } from '../lib/playerOutfitIds.js'
@@ -108,8 +109,48 @@ describe('Nikuo zips past behind the cast (pure function of time)', () => {
     const second = at(P.firstDelay + P.period + P.duration * 0.1)
     expect(second.visible).toBe(true)
     expect(second.x).toBeGreaterThan(0) // right → left
-    expect(first.speed).toBeGreaterThan(10) // "휙휙": crosses the 24-unit lane in 2 s
-    expect(P.period - P.duration).toBeGreaterThan(1.5) // a real pause between passes
+    // 2026-12-11 Terry "지나가는 속도 절반으로": the 24-unit lane now takes 4 s (was 2 s), the rest between passes is unchanged.
+    expect(P.duration).toBe(4)
+    expect(first.speed).toBeCloseTo((2 * P.halfSpan) / 4, 1) // ≈6 u/s, half the old 12 u/s
+    expect(first.speed).toBeLessThan(6.5)
+    expect(P.period - P.duration).toBeCloseTo(2.4, 9) // same pause between passes as before
+  })
+
+  // 2026-12-11 Terry "오토바이와 슬테라를 번갈아 가면서 등장", "게임 내에서처럼 공중 1회전".
+  it('alternates bike → Sltera → bike, one pass each', () => {
+    const P = TITLE_NIKUO_PASS
+    const mid = (cycle) => at(P.firstDelay + cycle * P.period + P.duration * 0.5)
+    expect([0, 1, 2, 3].map((c) => mid(c).vehicle)).toEqual([SLTERA_VEHICLE.BIKE, SLTERA_VEHICLE.CAR, SLTERA_VEHICLE.BIKE, SLTERA_VEHICLE.CAR])
+    expect(TITLE_NIKUO_PASS.carScale / TITLE_NIKUO_PASS.scale).toBeCloseTo(SLTERA_SIZE_SCALE / NIKUO_BIKE_SIZE_SCALE, 9) // in-game car:bike ratio
+  })
+
+  it('jumps once per pass with the in-game one-turn arc, peaking mid-pass (screen centre)', () => {
+    const P = TITLE_NIKUO_PASS
+    for (const cycle of [0, 1]) {
+      const base = P.firstDelay + cycle * P.period
+      const peak = at(base + P.duration * 0.5)
+      expect(peak.airborne).toBe(true)
+      expect(Math.abs(peak.x)).toBeLessThan(0.01)
+      expect(peak.jumpHeight).toBeCloseTo(P.jumpHeight, 6)
+      expect(peak.jumpRoll).toBeCloseTo(getSlteraJumpRoll(0.5), 9) // same smoothstep turn as the game
+      expect(peak.lean).toBe(0) // no corner lean in the air, as in the game
+      const takeoff = base + P.duration * 0.5 - SLTERA_JUMP_AIR_SEC / 2
+      expect(at(takeoff - 0.01).airborne).toBe(false)
+      expect(at(takeoff - 0.01).jumpRoll).toBe(0)
+      const landed = at(takeoff + SLTERA_JUMP_AIR_SEC + 0.01)
+      expect(landed.airborne).toBe(false)
+      expect(landed.jumpHeight).toBe(0)
+      expect(landed.jumpRoll).toBeCloseTo(Math.PI * 2, 9) // exactly one full turn → upright
+      let airTime = 0
+      for (let t = base; t < base + P.duration; t += 0.01) if (at(t).airborne) airTime += 0.01
+      expect(airTime).toBeCloseTo(SLTERA_JUMP_AIR_SEC, 1)
+    }
+    // Same axes as the game: bike = front flip about its left-right axis, Sltera = side roll about its length.
+    const spin = {}
+    getSlteraJumpSpinInto(at(P.firstDelay + P.duration * 0.5), spin)
+    expect(spin.x).toBeGreaterThan(0); expect(spin.z).toBe(0)
+    getSlteraJumpSpinInto(at(P.firstDelay + P.period + P.duration * 0.5), spin)
+    expect(spin.x).toBe(0); expect(Math.abs(spin.z)).toBeGreaterThan(0)
   })
 
   it('starts and ends off screen and stays behind the cast, in front of the far props', () => {

@@ -171,7 +171,7 @@ function approach(current, target, delta, rate) {
   return current + (target - current) * Math.min(1, delta * rate)
 }
 
-export default function B10ViceBossMesh({ animPhase = 'normal', hitFlash = false, staticPose = false }) {
+export default function B10ViceBossMesh({ animPhase = 'normal', hitFlash = false, staticPose = false, calmFace = false }) {
   const parts = useRef({})
   const state = useRef({ armRX: B10_VICE_POSES.normal.armRX, armRZ: B10_VICE_POSES.normal.armRZ, armLX: B10_VICE_POSES.normal.armLX, armLZ: B10_VICE_POSES.normal.armLZ, bodyX: 0 })
   const reg = (key) => (node) => { if (node) parts.current[key] = node }
@@ -220,7 +220,7 @@ export default function B10ViceBossMesh({ animPhase = 'normal', hitFlash = false
       {/* ── 머리: 벗겨진 정수리 + 빗어 넘긴 옆머리 + 뿔테 안경 + SDF 얼굴 ── */}
       <group name="b10ViceHeadRig" ref={reg('head')} position={[0, 0.93, 0]}>
         <ViceBlock name="b10ViceHead" size={[0.62, 0.5, 0.52]} position={[0, 0, 0]} color={pal.skin} emissive={0.07} outlineScale={1.08} flash={hitFlash} />
-        <B10ViceFace warn={animPhase === 'warn' || animPhase === 'charge'} />
+        <B10ViceFace warn={!calmFace && (animPhase === 'warn' || animPhase === 'charge')} />
         <ViceBlock name="b10ViceEarL" size={[0.1, 0.18, 0.14]} position={[-0.36, -0.02, 0]} color={pal.skinShadow} emissive={0.05} outlineScale={1.04} flash={hitFlash} />
         <ViceBlock name="b10ViceEarR" size={[0.1, 0.18, 0.14]} position={[0.36, -0.02, 0]} color={pal.skinShadow} emissive={0.05} outlineScale={1.04} flash={hitFlash} />
         <ViceBlock name="b10ViceHairSideL" size={[0.08, 0.24, 0.46]} position={[-0.33, 0.02, -0.03]} color={pal.hair} emissive={0.03} outlineScale={1.04} flash={hitFlash} />

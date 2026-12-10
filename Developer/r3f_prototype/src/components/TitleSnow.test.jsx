@@ -39,14 +39,12 @@ describe('title snow (2026-11-24, spinning six-armed crystals)', () => {
     vi.restoreAllMocks()
   })
 
-  it('keeps phone flake count in the 60-120 budget and fewer for reduced motion', () => {
+  // 2026-12-11 Terry "타이틀 화면 떨어지는 눈송이의 양 절반": 80/110/36 → 40/55/18.
+  it('halves the title flake count (phone 40, wide 55) and keeps fewer for reduced motion', () => {
     expect(titleSnowCount({ width: 390, height: 844 })).toBe(TITLE_SNOW_COUNT_PHONE)
     expect(titleSnowCount({ width: 1280, height: 800 })).toBe(TITLE_SNOW_COUNT_WIDE)
     expect(titleSnowCount({ width: 390, height: 844, reducedMotion: true })).toBe(TITLE_SNOW_COUNT_REDUCED)
-    for (const count of [TITLE_SNOW_COUNT_PHONE, TITLE_SNOW_COUNT_WIDE]) {
-      expect(count).toBeGreaterThanOrEqual(60)
-      expect(count).toBeLessThanOrEqual(120)
-    }
+    expect([TITLE_SNOW_COUNT_PHONE, TITLE_SNOW_COUNT_WIDE, TITLE_SNOW_COUNT_REDUCED]).toEqual([40, 55, 18])
     expect(TITLE_SNOW_COUNT_REDUCED).toBeLessThan(TITLE_SNOW_COUNT_PHONE)
   })
 
@@ -123,10 +121,11 @@ describe('title snow (2026-11-24, spinning six-armed crystals)', () => {
     expect(drawSnowflakeAtlas(canvas)).toBe(true)
     expect(canvas.width).toBe(256)
     expect(canvas.height).toBe(256)
-    // 결정 4종 × (외곽선 + 흰 선) = 8번 긋고, 6갈래라 종류마다 회전이 6의 배수만큼 일어난다.
-    expect(calls.stroke).toBe(8)
+    // 결정 4종 × 흰 선 한 번 = 4번 긋는다(2026-12-11 Terry "테두리 없어" — 외곽선 패스 없음).
+    // 6갈래라 종류마다 회전이 6의 배수만큼 일어난다.
+    expect(calls.stroke).toBe(4)
     expect(calls.rotate % 6).toBe(0)
-    expect(calls.rotate).toBeGreaterThanOrEqual(48)
+    expect(calls.rotate).toBeGreaterThanOrEqual(24)
     expect(drawSnowflakeAtlas({ getContext: () => null })).toBe(false)
   })
 
@@ -168,7 +167,7 @@ describe('title snow (2026-11-24, spinning six-armed crystals)', () => {
 })
 
 // 2026-12-05 graphics audit: gameplay snow only — half size, slightly translucent, masked behind every
-// toon-stencil (characters/props) pixel, darker edge + blue tint. The title snow must stay exactly as is.
+// toon-stencil (characters/props) pixel. Since 2026-12-11 both title and gameplay flakes are pure white with no edge.
 describe('gameplay snow variant (2026-12-05 audit)', () => {
   it('leaves the title snow untouched: same sizes, opaque, no stencil, no define, title name', () => {
     const title = createTitleSnow({ count: 80, createCanvas: noCanvas })
@@ -211,13 +210,15 @@ describe('gameplay snow variant (2026-12-05 audit)', () => {
     expect(game.material.stencilFunc).toBe(NotEqualStencilFunc)
     expect([game.material.stencilFail, game.material.stencilZFail, game.material.stencilZPass]).toEqual([KeepStencilOp, KeepStencilOp, KeepStencilOp])
     expect(game.material.defines.GAMEPLAY_SNOW).toBe(1)
-    expect(game.material.fragmentShader).toContain('#ifdef GAMEPLAY_SNOW')
+    // 12-11부터 게임 화면 눈도 순백 — 셰이더에 게임 전용 색조 분기가 없다.
+    expect(game.material.fragmentShader).not.toContain('#ifdef GAMEPLAY_SNOW')
     expect(game.mesh.name).toBe('GameplaySnow')
     expect(game.geometry.instanceCount).toBe(18)
     game.dispose()
   })
 
-  it('draws the gameplay atlas with a darker, thicker edge than the title atlas', () => {
+  // 2026-12-11 Terry "눈송이는 희게 테두리 없어": one pure-white stroke per crystal, no coloured edge, no tint.
+  it('draws pure white flakes with no outline on both title and gameplay atlases', () => {
     const record = () => {
       const strokes = []
       const ctx = new Proxy({}, {
@@ -231,13 +232,13 @@ describe('gameplay snow variant (2026-12-05 audit)', () => {
       return { canvas: { getContext: () => ctx }, strokes }
     }
     const title = record(); drawSnowflakeAtlas(title.canvas)
-    expect(title.strokes[0]).toEqual(['rgb(70, 112, 160)', 11])
     const game = record()
-    createTitleSnow({ count: 4, createCanvas: () => game.canvas, gameplay: true }).dispose()
-    const [edgeColor, edgeWidth] = game.strokes[0]
-    expect(edgeWidth).toBeGreaterThan(11)
-    const [r, g, b] = edgeColor.match(/\d+/g).map(Number)
-    expect(r + g + b).toBeLessThan(70 + 112 + 160)
-    expect(game.strokes[1]).toEqual(['#ffffff', 6])
+    const snow = createTitleSnow({ count: 4, createCanvas: () => game.canvas, gameplay: true })
+    for (const { strokes } of [title, game]) {
+      expect(strokes).toHaveLength(4) // one stroke per crystal variant — no edge pass underneath
+      for (const [color] of strokes) expect(color).toBe('#ffffff')
+    }
+    expect(snow.material.fragmentShader).not.toMatch(/gl_FragColor\.rgb\s*\*=/)
+    snow.dispose()
   })
 })

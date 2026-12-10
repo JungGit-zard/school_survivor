@@ -19,7 +19,7 @@ export function isChristmasNightTitle(date = new Date()) {
   return isChristmasSeason(date)
 }
 
-// 게임 화면 눈: 타이틀(폰 80개)보다 훨씬 적게 — 좀비·투사체가 가려지지 않게. 메시 1개 = 드로콜 1회.
+// 게임 화면 눈: 타이틀(폰 40개, 12-11 절반)보다 적게 — 좀비·투사체가 가려지지 않게. 메시 1개 = 드로콜 1회.
 export const GAMEPLAY_SNOW_COUNT_PHONE = 18
 export const GAMEPLAY_SNOW_COUNT_WIDE = 26
 export function gameplaySnowCount({ width = 0, height = 0 } = {}) {

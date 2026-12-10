@@ -182,8 +182,12 @@ const CHANT_KEYS = Object.freeze(['armL', 'armR', 'torso'])
  * GLB 장면을 이미 가진 쪽(테스트·미리보기)이 바로 쓰는 본체.
  * attackStateRef(선택): Enemy.jsx의 확장 공격 상태 ref. B05 교가 제창(b05_p2) 스냅샷이 있으면 그 elapsedMs로 타격 몸 연출을
  * 그린다(읽기만 한다 — 공격 타이밍·피해·범위는 건드리지 않는다). 없으면(미리보기·스튜디오) 예전 그대로.
+ * calmFace(선택, 기본 false = 예전 그대로): true면 자세가 warn/charge/special이어도 얼굴은 평소 얼굴(게임에서 걸어 다닐 때의
+ * 흰 눈 + 검은 눈동자)이다. 타이틀 진열용(2026-12-11 Terry "타이틀 교장 교감 좀비 눈이 너무 무섭다. 붉은 눈은 하지 마라",
+ * "게임화면안의 눈은 완전한 흰색 … 타이틀에서 눈도 흰색") — 타이틀은 자세 때문에 animPhase="charge"를 넘기는데, 그게 얼굴까지
+ * 경고색(주황) 눈으로 바꿨다. 게임 보스는 이 값을 넘기지 않으므로 경고 얼굴이 그대로다.
  */
-export function MiniBossModel({ type, scene, animPhase = 'normal', hitFlash = false, staticPose = false, attackStateRef = null }) {
+export function MiniBossModel({ type, scene, animPhase = 'normal', hitFlash = false, staticPose = false, attackStateRef = null, calmFace = false }) {
   const visual = getMiniBossVisual(type)
   const assets = useMemo(() => getMiniBossAssets(scene, type, createOutlineGeometry), [scene, type])
   const materials = useMemo(() => getMiniBossMaterials(assets?.map), [assets])
@@ -298,7 +302,7 @@ export function MiniBossModel({ type, scene, animPhase = 'normal', hitFlash = fa
       {part('torso', <>
         {part('armL')}
         {part('armR')}
-        {part('head', <MiniBossFace type={type} warn={animPhase === 'warn' || animPhase === 'charge' || animPhase === 'special'} />)}
+        {part('head', <MiniBossFace type={type} warn={!calmFace && (animPhase === 'warn' || animPhase === 'charge' || animPhase === 'special')} />)}
       </>)}
     </group>
   )

@@ -22,6 +22,11 @@ import { StarlinkSatelliteModel, ZomlonbiskModel } from './Weapons/StarlinkSatel
 import PlayerMesh from './PlayerMesh.jsx'
 import PlayerV9Model from './PlayerV9Model.jsx'
 import NikuoBike, { nikuoBikeLean, sampleNikuoBikeTailTrail } from './NikuoBike.jsx'
+import SlteraCar, { SLTERA_GLOW_PARTS } from './SlteraCar.jsx'
+import {
+  NIKUO_BIKE_FLIP_PIVOT_Y, NIKUO_BIKE_SIZE_SCALE, SLTERA_JUMP_AIR_SEC, SLTERA_JUMP_HEIGHT, SLTERA_LANDING_SQUASH, SLTERA_ROLL_PIVOT_Y,
+  SLTERA_SIZE_SCALE, SLTERA_VEHICLE, getSlteraJumpHeight, getSlteraJumpRoll, getSlteraJumpSpinInto, getSlteraLandingSquash,
+} from '../lib/slteraEvent.js'
 import SlteraTailTrail from './SlteraTailTrail.jsx'
 import { loadTitleBossLineup, subscribeTitleBossLineup, TITLE_BOSS_LINEUP_MAX } from '../lib/titleBossLineup.js'
 import { readTitleQaOverrides } from '../lib/titleQaOverrides.js'
@@ -578,7 +583,7 @@ function TitleZombie({ idleId, position, delay = 0, scale = 1, type = 'E01' }) {
   return (
     <group ref={ref} position={liftedPosition} rotation={[0.14, yaw, 0]} scale={scale}>
       <group ref={idleRef}>
-        <ZombieMesh type={type} animPhase="charge" idleRig={idleRig} />
+        <ZombieMesh type={type} animPhase="charge" idleRig={idleRig} calmFace />
       </group>
     </group>
   )
@@ -628,8 +633,8 @@ function TitleBossZombie({ type = 'B01', position, scale = 1.25, delay = 0, idle
     <group ref={ref} position={liftedPosition} rotation={[0, yaw, 0]} scale={scale}>
       <group ref={idleRef}>
         {type === 'B03'
-          ? <ZombieMesh type={type} animPhase="charge" titleRunPose idleRig={idleRig} />
-          : <ZombieMesh type={type} animPhase="charge" idleRig={idleRig} />}
+          ? <ZombieMesh type={type} animPhase="charge" titleRunPose idleRig={idleRig} calmFace />
+          : <ZombieMesh type={type} animPhase="charge" idleRig={idleRig} calmFace />}
       </group>
     </group>
   )
@@ -712,31 +717,54 @@ function useTitleBossLineup(enabled, qaBosses) {
   return lineup
 }
 
-// ── 니쿠오 바이크 통과(2026-12-07 Terry: "뒤에서 니쿠오가 오토바이를 타고 휙휙 지나가게") ───────────────────────
+// ── 니쿠오 통과(2026-12-07 Terry: "뒤에서 니쿠오가 오토바이를 타고 휙휙 지나가게") ───────────────────────
 // 11-28의 니쿠오+CBR 바이크(NikuoBike — 바이크·니쿠오 외곽선 그대로)를 그대로 쓴다. 뒷자리 로자리 없음, 말풍선·글자·소리 없음.
-// 출연진 뒤(출구 문 z −4.62보다 뒤, 서 있는 학생·위성·좀론비스크보다 앞) 한 줄을 빠르게 가로지르고, 쉬었다가 반대 방향으로 다시 온다.
+// 출연진 뒤(출구 문 z −4.62보다 뒤, 서 있는 학생·위성·좀론비스크보다 앞) 한 줄을 가로지르고, 쉬었다가 반대 방향으로 다시 온다.
 // 살짝 S자로 흔들며 달려 그때마다 코너 기울기(nikuoBikeLean)가 생긴다. 꼬리등 잔상(SlteraTailTrail)은 외곽선이 없는 효과다.
+// 2026-12-11 Terry: "지나가는 속도 절반으로 줄이고 게임 내에서처럼 공중 1회전 시켜", "오토바이와 슬테라를 번갈아 가면서 등장".
+//   - 속도 절반: 한 번 지나가는 시간 2.0 → 4.0초. 통과 사이 쉬는 시간(2.4초)은 그대로 → 주기 4.4 → 6.4초.
+//   - 탈것: 짝수 번째 통과(첫 통과 포함) = 바이크, 홀수 번째 = 슬테라(게임과 같은 SlteraCar, 운전석 니쿠오). 방향은 예전처럼 번갈아
+//     (바이크는 왼→오, 슬테라는 오→왼).
+//   - 점프: 게임 질주의 등장 점프를 그대로 쓴다(lib/slteraEvent.js) — 체공 SLTERA_JUMP_AIR_SEC, 포물선 getSlteraJumpHeight,
+//     smoothstep 1회전 getSlteraJumpRoll, 회전축 getSlteraJumpSpinInto(바이크 = 좌우축 정면 1회전, 차 = 진행축 옆 1회전),
+//     착지 눌림 getSlteraLandingSquash, 회전축 높이 NIKUO_BIKE_FLIP_PIVOT_Y·SLTERA_ROLL_PIVOT_Y. 체공 중 기울기 0(게임과 같다).
+//     통과 한가운데(u 0.5 = 화면 가운데)가 꼭대기다. 높이만 타이틀 값(jumpHeight) — 게임 높이(차 길이 1.25배)를 그대로 쓰면
+//     세로 화면에서 로고판 뒤로 숨어 1회전이 안 보인다. 니쿠오는 출연진 뒤라 출연진 얼굴을 가리지 않고, 로고·계정 버튼은
+//     캔버스 위 화면 요소라 니쿠오가 가릴 수 없다.
+const TITLE_NIKUO_DURATION = 4.0
+const TITLE_NIKUO_GAP = 2.4
 export const TITLE_NIKUO_PASS = Object.freeze({
   firstDelay: 1.2, // 타이틀이 뜨고 첫 통과까지(초)
-  period: 4.4, // 한 번 지나가고 다시 올 때까지(초)
-  duration: 2.0, // 화면 밖에서 화면 밖까지 한 번 지나가는 시간(초)
+  duration: TITLE_NIKUO_DURATION, // 화면 밖에서 화면 밖까지 한 번 지나가는 시간(초) — 12-11 절반 속도
+  gap: TITLE_NIKUO_GAP, // 통과 사이 쉬는 시간(초)
+  period: TITLE_NIKUO_DURATION + TITLE_NIKUO_GAP, // 한 번 지나가고 다시 올 때까지(초)
   halfSpan: 12, // x −12 → +12(타이틀 장면 단위). 가로 화면에서도 화면 밖에서 시작해 화면 밖으로 나간다
   laneZ: -5.7,
   weaveAmp: 0.12,
   weaveWave: 12,
-  scale: 1.3,
+  scale: 1.3, // 바이크(게임 NIKUO_BIKE_SIZE_SCALE 자리)
+  carScale: 1.3 * (SLTERA_SIZE_SCALE / NIKUO_BIKE_SIZE_SCALE), // 슬테라 = 바이크의 1/1.3(게임과 같은 비율)
+  jumpHeight: 1.0, // 점프 꼭대기 바닥 높이(타이틀 장면 단위)
 })
+export const TITLE_NIKUO_VEHICLES = Object.freeze([SLTERA_VEHICLE.BIKE, SLTERA_VEHICLE.CAR])
+const TITLE_NIKUO_LEAN_SMOOTH_SEC = 0.12 // 게임 바이크 기울기 거르기와 같은 값
+const TITLE_NIKUO_LEAN_REF_DURATION = 2.0 // 코너 기울기를 재는 예전 통과 시간(아래 getTitleNikuoPass 주석)
 
-// 순수 함수: 시각 t(초)의 니쿠오 위치·방향·기울기·속도를 out에 쓴다(할당 없음). 쉬는 동안 visible=false.
+// 순수 함수: 시각 t(초)의 니쿠오 탈것·위치·방향·기울기·속도·점프를 out에 쓴다(할당 없음). 쉬는 동안 visible=false.
+// out은 게임 질주 상태(pass)와 같은 필드(vehicle·jumpRoll·jumpRollSign·elapsedMs·landedMs)를 가져 게임 점프 함수에 그대로 넘긴다.
 export function getTitleNikuoPass(t, out) {
   const P = TITLE_NIKUO_PASS
   const local = t - P.firstDelay
   out.visible = false
   out.speed = 0
+  out.airborne = false
+  out.jumpHeight = 0
+  out.jumpRoll = 0
   if (!(local >= 0)) return out
   const cycle = Math.floor(local / P.period)
   const u = (local - cycle * P.period) / P.duration
   out.cycle = cycle
+  out.vehicle = TITLE_NIKUO_VEHICLES[cycle % 2]
   if (u >= 1) return out
   const dir = cycle % 2 === 0 ? 1 : -1
   const speed = (2 * P.halfSpan) / P.duration
@@ -744,14 +772,28 @@ export function getTitleNikuoPass(t, out) {
   const x = dir * (-P.halfSpan + 2 * P.halfSpan * u)
   const vx = dir * speed
   const vz = P.weaveAmp * k * Math.cos(k * x) * vx
-  const az = -P.weaveAmp * k * k * Math.sin(k * x) * vx * vx
   out.visible = true
   out.x = x
   out.z = P.laneZ + P.weaveAmp * Math.sin(k * x)
-  out.heading = Math.atan2(vx, vz) // 바이크 로컬 +Z(앞)가 진행 방향
+  out.heading = Math.atan2(vx, vz) // 탈것 로컬 +Z(앞)가 진행 방향
   out.speed = Math.hypot(vx, vz)
-  out.lean = nikuoBikeLean(out.speed, (-vx * az) / (vx * vx + vz * vz))
   out.u = u
+  // 등장 점프: 통과 한가운데를 꼭대기로 SLTERA_JUMP_AIR_SEC 동안 뜬다.
+  const takeoffSec = P.duration * 0.5 - SLTERA_JUMP_AIR_SEC * 0.5
+  const sinceTakeoff = u * P.duration - takeoffSec
+  const p = sinceTakeoff / SLTERA_JUMP_AIR_SEC
+  out.airborne = p > 0 && p < 1
+  out.jumpHeight = (getSlteraJumpHeight(p) / SLTERA_JUMP_HEIGHT) * P.jumpHeight
+  out.jumpRoll = getSlteraJumpRoll(p) // 0 → 2π, 착지 뒤 2π = 똑바로
+  out.jumpRollSign = Math.floor(cycle / 2) % 2 === 0 ? 1 : -1 // 슬테라 옆 1회전 방향은 통과마다 번갈아
+  out.landedMs = 0
+  out.elapsedMs = (sinceTakeoff - SLTERA_JUMP_AIR_SEC) * 1000 // 착지 뒤 흐른 시간(음수 = 아직 착지 전)
+  // 코너 기울기는 예전(2.0초 통과) 속도로 잰다 — 같은 S자 길에서 속도만 절반이면 기울기가 0.45 → 0.12 rad로 거의 사라져
+  // 바이크가 꼿꼿이 서 버린다. 12-11 요청은 속도만 절반이므로 지나가는 모습(기울기)은 예전 그대로 둔다.
+  const leanVx = dir * ((2 * P.halfSpan) / TITLE_NIKUO_LEAN_REF_DURATION)
+  const leanVz = P.weaveAmp * k * Math.cos(k * x) * leanVx
+  const leanAz = -P.weaveAmp * k * k * Math.sin(k * x) * leanVx * leanVx
+  out.lean = out.airborne ? 0 : nikuoBikeLean(Math.hypot(leanVx, leanVz), (-leanVx * leanAz) / (leanVx * leanVx + leanVz * leanVz))
   return out
 }
 
@@ -761,32 +803,77 @@ function titleNikuoTimeAt(at) {
   return TITLE_NIKUO_PASS.firstDelay + cycle * TITLE_NIKUO_PASS.period + (at - cycle) * TITLE_NIKUO_PASS.duration
 }
 
+const TITLE_SLTERA_TAIL_BAR = SLTERA_GLOW_PARTS.find((part) => part[0] === 'tailBar')
+
 function TitleNikuoPassBy({ frozenAt = null }) {
   const bikeRef = useRef(null)
+  const bikeFlipRef = useRef(null)
+  const carRef = useRef(null)
+  const carRollRef = useRef(null)
   const trailRef = useRef(null)
+  const carTrailRef = useRef(null)
   const speedRef = useRef(0)
   const leanRef = useRef(0)
-  const pass = useMemo(() => ({ visible: false, x: 0, z: 0, heading: 0, lean: 0, speed: 0, cycle: 0, u: 0 }), [])
-  useFrame((state) => {
+  const pass = useMemo(() => ({
+    visible: false, vehicle: SLTERA_VEHICLE.BIKE, x: 0, z: 0, heading: 0, lean: 0, speed: 0, cycle: 0, u: 0,
+    airborne: false, jumpHeight: 0, jumpRoll: 0, jumpRollSign: 1, elapsedMs: -1, landedMs: 0,
+  }), [])
+  const spin = useMemo(() => ({ x: 0, z: 0 }), [])
+  useFrame((state, delta) => {
     const bike = bikeRef.current
-    if (!bike) return
-    const t = frozenAt == null ? state.clock.elapsedTime : titleNikuoTimeAt(frozenAt)
+    const car = carRef.current
+    if (!bike || !car) return
+    const frozen = frozenAt != null
+    const t = frozen ? titleNikuoTimeAt(frozenAt) : state.clock.elapsedTime
     getTitleNikuoPass(t, pass)
-    bike.visible = pass.visible
-    if (pass.visible) {
-      bike.position.set(pass.x, 0, pass.z)
+    const isBike = pass.vehicle === SLTERA_VEHICLE.BIKE
+    bike.visible = pass.visible && isBike
+    car.visible = pass.visible && !isBike
+    const squash = getSlteraLandingSquash(pass) * SLTERA_LANDING_SQUASH
+    getSlteraJumpSpinInto(pass, spin)
+    const P = TITLE_NIKUO_PASS
+    if (bike.visible) {
+      bike.position.set(pass.x, pass.jumpHeight, pass.z)
       bike.rotation.y = pass.heading
-      leanRef.current = pass.lean
-      speedRef.current = frozenAt == null ? pass.speed / TITLE_NIKUO_PASS.scale : 0
+      bike.scale.set(P.scale * (1 + squash * 0.5), P.scale * (1 - squash), P.scale * (1 + squash * 0.5))
+      if (bikeFlipRef.current) bikeFlipRef.current.rotation.x = spin.x
+      leanRef.current = frozen ? pass.lean : leanRef.current + (pass.lean - leanRef.current) * (1 - Math.exp(-delta / TITLE_NIKUO_LEAN_SMOOTH_SEC))
+      speedRef.current = frozen ? 0 : pass.speed / P.scale
     }
-    sampleNikuoBikeTailTrail(trailRef.current, pass.x, 0, pass.z, pass.heading, leanRef.current, TITLE_NIKUO_PASS.scale, pass.visible && frozenAt == null, state.clock.elapsedTime)
+    if (car.visible) {
+      car.position.set(pass.x, pass.jumpHeight, pass.z)
+      car.rotation.y = pass.heading
+      car.scale.set(P.carScale * (1 + squash * 0.5), P.carScale * (1 - squash), P.carScale * (1 + squash * 0.5))
+      if (carRollRef.current) carRollRef.current.rotation.z = spin.z
+    }
+    const live = !frozen && pass.visible
+    sampleNikuoBikeTailTrail(trailRef.current, pass.x, pass.jumpHeight, pass.z, pass.heading, leanRef.current, P.scale, live && isBike, state.clock.elapsedTime)
+    // 슬테라 꼬리 라이트바 잔상(게임 SlteraEvent와 같은 자리: 차 로컬 tailBar 파츠의 월드 위치).
+    const carTrail = carTrailRef.current
+    if (carTrail) {
+      const s = P.carScale
+      const back = TITLE_SLTERA_TAIL_BAR[2][2] * s
+      carTrail.sample(pass.x + Math.sin(pass.heading) * back, pass.jumpHeight + TITLE_SLTERA_TAIL_BAR[2][1] * s, pass.z + Math.cos(pass.heading) * back, pass.heading, (TITLE_SLTERA_TAIL_BAR[1][0] / 2) * s, live && !isBike, state.clock.elapsedTime)
+    }
   })
   return (
     <group name="title-nikuo-pass">
       <group ref={bikeRef} visible={false} scale={TITLE_NIKUO_PASS.scale}>
-        <NikuoBike speedRef={speedRef} leanRef={leanRef} />
+        <group ref={bikeFlipRef} position={[0, NIKUO_BIKE_FLIP_PIVOT_Y, 0]}>
+          <group position={[0, -NIKUO_BIKE_FLIP_PIVOT_Y, 0]}>
+            <NikuoBike speedRef={speedRef} leanRef={leanRef} />
+          </group>
+        </group>
       </group>
       <SlteraTailTrail ref={trailRef} />
+      <group ref={carRef} visible={false} scale={TITLE_NIKUO_PASS.carScale}>
+        <group ref={carRollRef} position={[0, SLTERA_ROLL_PIVOT_Y, 0]}>
+          <group position={[0, -SLTERA_ROLL_PIVOT_Y, 0]}>
+            <SlteraCar />
+          </group>
+        </group>
+      </group>
+      <SlteraTailTrail ref={carTrailRef} />
     </group>
   )
 }

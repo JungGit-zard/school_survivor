@@ -234,6 +234,10 @@ export const SLTERA_JUMP_TOP = 1.1 * SLTERA_SIZE_SCALE // 차 지붕(운전자 �
 export const SLTERA_LANDING_SQUASH = 0.25 // 착지 눌림: 세로 최대 25% 눌리고 가로는 그 절반만큼 퍼진다
 export const SLTERA_LANDING_SQUASH_SEC = 0.22
 export const SLTERA_JUMP_STATE = Object.freeze({ READY: 0, AIR: 1, LANDED: 2 })
+// 점프 회전축 높이(탈것 로컬 단위). 바깥 회전축 그룹만 돌린다 — 게임(SlteraEvent)과 타이틀 통과(TitleScene3D)가 같이 쓴다.
+//   차: 옆 1회전 축 = 차체 몸통 가운데(바닥 0.2 ~ 지붕 0.77). 바이크: 정면 1회전 축 = 바닥 0 ~ 라이더 머리 1.7의 몸통 가운데.
+export const SLTERA_ROLL_PIVOT_Y = 0.45
+export const NIKUO_BIKE_FLIP_PIVOT_Y = 0.7
 // 급가속 직선 퇴장(11-15, 파일 머리 주석 '퇴장' 절). 속도는 평소(4.2u/s)의 배수, 가속은 짧은 ease-in.
 export const SLTERA_EXIT_DASH_SPEED_MULT = 4.5
 export const SLTERA_EXIT_DASH_SPEED = SLTERA_SPEED * SLTERA_EXIT_DASH_SPEED_MULT // ≈18.9u/s

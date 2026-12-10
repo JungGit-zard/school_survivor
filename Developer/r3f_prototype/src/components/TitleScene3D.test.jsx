@@ -175,7 +175,8 @@ describe('TitleScene3D direction', () => {
     expect(source).toContain("import { KaykitPropModel } from './StageObjects/KaykitProps.jsx'")
     expect(source).toContain("import UnconsciousStudent from './StageObjects/UnconsciousStudent.jsx'")
     expect(source).not.toContain("from './StageObjects/index.js'")
-    expect(source).toContain('<ZombieMesh type={type} animPhase="charge" idleRig={idleRig} />')
+    // 2026-12-11 Terry "붉은 눈은 하지 마라" / "타이틀에서 눈도 흰색": title zombies and bosses keep the charge pose but a calm white-eyed face.
+    expect(source).toContain('<ZombieMesh type={type} animPhase="charge" idleRig={idleRig} calmFace />')
     // 2026-12-07: 배경 보스는 만난 보스 진열(resolveTitleBossCast). 기록이 없으면 오늘의 세 보스가 오늘 값 그대로다.
     expect(resolveTitleBossCast([]).map(({ type, position, scale, delay }) => ({ type, position, scale, delay }))).toEqual([
       { type: 'B02', position: [-1.56, 0.18, -2.23], scale: 0.93, delay: 0.9 },

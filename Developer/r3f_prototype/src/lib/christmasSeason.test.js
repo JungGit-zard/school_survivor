@@ -80,9 +80,12 @@ describe('stage decor list', () => {
     }
   })
 
-  it('keeps gameplay snow far below the title snow count', () => {
+  // 2026-12-11: 타이틀 눈만 절반(80 → 40). 게임 화면 눈 개수는 그대로 18/26이고 여전히 타이틀보다 적다.
+  it('keeps gameplay snow below the title snow count and unchanged by the title halving', () => {
     expect(gameplaySnowCount({ width: 390, height: 844 })).toBe(GAMEPLAY_SNOW_COUNT_PHONE)
-    expect(GAMEPLAY_SNOW_COUNT_PHONE).toBeLessThan(TITLE_SNOW_COUNT_PHONE / 3)
+    expect(GAMEPLAY_SNOW_COUNT_PHONE).toBe(18)
+    expect(gameplaySnowCount({ width: 1280, height: 800 })).toBe(26)
+    expect(GAMEPLAY_SNOW_COUNT_PHONE).toBeLessThan(TITLE_SNOW_COUNT_PHONE / 2)
   })
 })
 

@@ -62,7 +62,10 @@ describe('guest sign-in collapses on the title', () => {
       accent: [...'ESCAPE!'].map((char) => ({ char })),
       school: [...'ZOMBIE SCHOOL'].map((char) => ({ char })),
     })
-    expect(size).toMatch(/^min\(clamp\(40px, 12cqw, 64px\), calc\(\(100cqw - 80px\) \/ [\d.]+\)\)$/)
+    expect(size).toMatch(/^min\(clamp\(40px, 12cqw, 64px\), calc\(\(100cqw - var\(--title-side-gutter, 80px\)\) \/ [\d.]+\)\)$/)
+    // 2026-12-11 한 줄 가로쓰기: 상한은 두 단어 + 사이 간격(0.28em)을 합친 한 줄 폭으로 계산한다.
+    const lineEm = Number(size.match(/\/ ([\d.]+)\)\)$/)[1])
+    expect(lineEm).toBeCloseTo(19 * 0.66 + 0.3 + 0.28, 1)
   })
 })
 

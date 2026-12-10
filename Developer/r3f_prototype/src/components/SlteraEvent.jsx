@@ -37,7 +37,7 @@ import {
   getSlteraLandingSquash, getSlteraSweepBox,
   hasSlteraRolled, isSlteraBodySolid, isSlteraPointOnScreen, planSlteraLaunchInto, pushOutOfSlteraBody, pushOutOfSlteraBodyWithin,
   removeSlteraLaunchAt, requestSlteraInstantPassOn, rollSlteraRunOver, slteraPlayerLaunch, startSlteraPlayerLaunch,
-  stepSlteraLaunchTable, stepSlteraPass,
+  stepSlteraLaunchTable, stepSlteraPass, SLTERA_ROLL_PIVOT_Y, NIKUO_BIKE_FLIP_PIVOT_Y,
 } from '../lib/slteraEvent.js'
 import { registerSlteraInstantSpawnTarget } from '../lib/slteraInstantSpawn.js'
 import { KNOCK_FLIGHT_DEATH_STYLE } from '../lib/knockFlightDeath.js'
@@ -45,10 +45,8 @@ import SlteraCar, { SLTERA_GLOW_PARTS } from './SlteraCar.jsx'
 import SlteraTailTrail from './SlteraTailTrail.jsx'
 import NikuoBike, { nikuoBikeLean, sampleNikuoBikeTailTrail } from './NikuoBike.jsx'
 
-// 등장 점프의 옆 1회전 축 높이(차량 로컬 단위 — 차체 몸통 가운데, 바닥 0.2 ~ 지붕 0.77). 바깥 그룹만 돌린다.
-const SLTERA_ROLL_PIVOT_Y = 0.45
-// 바이크 정면 1회전 축 높이(바이크 로컬 — 바닥 0 ~ 라이더 머리 1.7의 몸통 가운데). 축은 좌우(X), 앞뒤 가운데(z 0).
-const NIKUO_BIKE_FLIP_PIVOT_Y = 0.7
+// 등장 점프 회전축 높이(차 옆 1회전 SLTERA_ROLL_PIVOT_Y · 바이크 정면 1회전 NIKUO_BIKE_FLIP_PIVOT_Y)는 lib 정본 —
+// 타이틀 니쿠오 통과도 같은 값을 쓴다.
 // 코너 기울기 부드럽게(초): 핸들 떨림(≈3~4Hz)까지 그대로 따라가면 바이크가 덜덜 떤다 — 지그재그 꺾임만 크게 보이게 거른다.
 const NIKUO_BIKE_LEAN_SMOOTH_SEC = 0.12
 // 급가속 squat: 가속 순간 차체 앞이 들리며(뒤로 눕기) 진행 방향으로 살짝 늘어난다 — 바깥 회전축 그룹만, SlteraCar 안쪽은 그대로.

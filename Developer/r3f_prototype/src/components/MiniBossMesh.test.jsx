@@ -156,6 +156,17 @@ describe('Mini boss geometry from the real GLB', () => {
 })
 
 describe('Mini boss mesh render', () => {
+  // 2026-12-11 Terry "타이틀 교장 교감 좀비 눈이 너무 무섭다. 붉은 눈은 하지 마라" / "타이틀에서 눈도 흰색".
+  // The title passes animPhase="charge" for the pose; calmFace keeps the everyday white-eyed face. Gameplay omits it.
+  it.each(MINI_BOSS_TYPES)('%s: charge turns the face to warning eyes in game, calmFace keeps the white everyday eyes', async (type) => {
+    const game = await mount(<MiniBossModel type={type} scene={gltf.scene} animPhase="charge" />)
+    await act(async () => { for (let i = 0; i < 20; i += 1) game.state.advance(1000 + i * 50) })
+    expect(game.state.scene.getObjectByName(`miniBoss${type}ProceduralFace`).material.uniforms.uWarn.value).toBeGreaterThan(0.9)
+    const title = await mount(<MiniBossModel type={type} scene={gltf.scene} animPhase="charge" calmFace />)
+    await act(async () => { for (let i = 0; i < 20; i += 1) title.state.advance(1000 + i * 50) })
+    expect(title.state.scene.getObjectByName(`miniBoss${type}ProceduralFace`).material.uniforms.uWarn.value).toBe(0)
+  })
+
   it.each(MINI_BOSS_TYPES)('%s renders toon parts, outlines, an SDF face and hides stun-only props until stun', async (type) => {
     const { state } = await mount(<MiniBossModel type={type} scene={gltf.scene} />)
     const root = state.scene.getObjectByName(`miniBoss${type}Root`)

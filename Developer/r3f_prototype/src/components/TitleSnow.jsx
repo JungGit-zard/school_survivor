@@ -25,9 +25,11 @@ import {
 // 화면 밖(아래)으로 나간 결정은 셰이더의 fract()로 위에서 다시 떨어진다(재활용).
 // 카메라는 건드리지 않는다: 결정은 클립 공간에 직접 그려 장면 카메라와 무관하다.
 
-export const TITLE_SNOW_COUNT_PHONE = 80
-export const TITLE_SNOW_COUNT_WIDE = 110
-export const TITLE_SNOW_COUNT_REDUCED = 36
+// 2026-12-11 Terry "타이틀 화면 떨어지는 눈송이의 양 절반": 타이틀 개수만 절반(80/110/36 → 40/55/18).
+// 게임 화면 눈 개수(lib/christmasSeason.js GAMEPLAY_SNOW_COUNT_*)는 그대로다.
+export const TITLE_SNOW_COUNT_PHONE = 40
+export const TITLE_SNOW_COUNT_WIDE = 55
+export const TITLE_SNOW_COUNT_REDUCED = 18
 export const TITLE_SNOW_VARIANTS = 4
 const ATLAS_CELL = 128
 
@@ -111,12 +113,13 @@ function traceCrystal(ctx, r, variant) {
   }
 }
 
-// 게임 화면 눈 전용(2026-12-05 그래픽 전수 검토): 흰 S4 급식실 바닥에서도 읽히게 더 진하고 두꺼운 남색 테두리.
-// 타이틀 눈은 아래 기본값(옅은 푸른 테두리 11px) 그대로다.
-const TITLE_ATLAS_EDGE = Object.freeze({ color: 'rgb(70, 112, 160)', width: 11 })
-const GAMEPLAY_ATLAS_EDGE = Object.freeze({ color: 'rgb(30, 54, 98)', width: 16 })
+// 2026-12-11 Terry "눈송이는 희게 테두리 없어": 타이틀·게임 화면 모두 순백(#fff) 한 겹, 테두리(푸른/남색) 없음.
+// 밝은 배경에서 묻히지 않게 아주 옅은 흰 번짐(shadowBlur)만 둔다 — 어둡거나 색 있는 가장자리는 절대 없다.
+export const SNOWFLAKE_FILL = '#ffffff'
+export const SNOWFLAKE_LINE_WIDTH = 8
+export const SNOWFLAKE_GLOW = Object.freeze({ color: 'rgba(255, 255, 255, 0.55)', blur: 6 })
 
-export function drawSnowflakeAtlas(canvas, edge = TITLE_ATLAS_EDGE) {
+export function drawSnowflakeAtlas(canvas) {
   const size = ATLAS_CELL * 2
   canvas.width = size
   canvas.height = size
@@ -131,14 +134,11 @@ export function drawSnowflakeAtlas(canvas, edge = TITLE_ATLAS_EDGE) {
     const r = ATLAS_CELL * 0.4
     ctx.save()
     ctx.translate(cx, cy)
-    // 밝은 하늘 배경에서도 보이게 옅은 푸른 테두리를 먼저 깔고 그 위에 흰 선을 긋는다.
     traceCrystal(ctx, r, variant)
-    ctx.strokeStyle = edge.color
-    ctx.lineWidth = edge.width
-    ctx.stroke()
-    traceCrystal(ctx, r, variant)
-    ctx.strokeStyle = '#ffffff'
-    ctx.lineWidth = 6
+    ctx.shadowColor = SNOWFLAKE_GLOW.color
+    ctx.shadowBlur = SNOWFLAKE_GLOW.blur
+    ctx.strokeStyle = SNOWFLAKE_FILL
+    ctx.lineWidth = SNOWFLAKE_LINE_WIDTH
     ctx.stroke()
     ctx.restore()
   }
@@ -197,11 +197,8 @@ const FRAGMENT_SHADER = /* glsl */ `
     float a = tex.a * vAlpha;
     if (a < 0.02) discard;
     // 텍스처는 premultiplied alpha로 올려 가장자리 검은 테두리(fringe)를 막는다.
+    // 순백 그대로(2026-12-11 Terry "눈송이는 희게") — 게임 화면 눈도 색조를 입히지 않는다.
     gl_FragColor = tex * vAlpha;
-  #ifdef GAMEPLAY_SNOW
-    // 게임 화면 눈: 살짝 푸른 기(흰 바닥 위에서 구분된다). 타이틀 셰이더에는 이 줄이 없다.
-    gl_FragColor.rgb *= vec3(0.84, 0.92, 1.0);
-  #endif
   }
 `
 
@@ -235,7 +232,7 @@ function buildInstanceAttributes(count, random) {
 //  - 살짝 반투명(게임 화면만; 타이틀은 Terry 지시로 불투명).
 //  - 캐릭터 뒤로 지나간다: 툰 재질(로사리·좀비·소품)이 픽셀에 적는 외곽선 스텐실(ref 1)이 있는 곳에는 그리지 않는다.
 //    깊이와 무관한 스텐실 비교뿐이라 드로콜·패스 추가 없음. 바닥은 스텐실을 쓰지 않아 바닥 위에는 그대로 보인다.
-//  - 진한 남색 테두리 + 살짝 푸른 기(흰 바닥에서도 읽힌다). 정면 유지(화면 평면 자전만 — Terry 12-02)는 그대로.
+//  - (2026-12-11부터 테두리·푸른 기 없음 — 타이틀과 같은 순백 결정.) 정면 유지(화면 평면 자전만 — Terry 12-02)는 그대로.
 export const GAMEPLAY_SNOW_SIZE_SCALE = 0.5
 export const GAMEPLAY_SNOW_OPACITY = 0.85
 const OUTLINE_STENCIL_REF = 1
@@ -247,7 +244,7 @@ export function createTitleSnow({
   gameplay = false,
 } = {}) {
   const canvas = createCanvas()
-  if (canvas) drawSnowflakeAtlas(canvas, gameplay ? GAMEPLAY_ATLAS_EDGE : TITLE_ATLAS_EDGE)
+  if (canvas) drawSnowflakeAtlas(canvas)
   const texture = new CanvasTexture(canvas)
   texture.generateMipmaps = true
   texture.minFilter = LinearMipmapLinearFilter

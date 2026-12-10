@@ -41,6 +41,7 @@ vi.mock('./PlayerV9Model.jsx', () => ({
 }))
 vi.mock('./NikuoBike.jsx', () => ({ default: () => null, nikuoBikeLean: () => 0, sampleNikuoBikeTailTrail: () => {} }))
 vi.mock('./SlteraTailTrail.jsx', () => ({ default: () => null }))
+vi.mock('./SlteraCar.jsx', async (importOriginal) => ({ ...(await importOriginal()), default: () => null }))
 vi.mock('../lib/titleBossLineup.js', () => ({
   TITLE_BOSS_LINEUP_MAX: 5,
   loadTitleBossLineup: () => ({ bosses: [], isDefault: true }),

@@ -47,7 +47,7 @@ export default {
   'title.serviceName': '탈출! 좀비학교',
   'title.wordAccent': '탈출!',
   'title.wordSchool': '좀비학교',
-  'title.fontSize': 'clamp(46.8px, 14.04vw, 65px)',
+  'title.fontSize': 'clamp(28px, 9.2vw, 42px)',
     'title.subtitle': '3분 30초 후 열리는 탈출구로 탈출하라',
     'title.gameplayGuide': '자동 공격 · 화면을 드래그해 이동 · 레벨업 때 카드 선택',
     'title.start': '게임 시작',
