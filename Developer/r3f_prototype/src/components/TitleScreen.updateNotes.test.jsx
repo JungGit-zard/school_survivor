@@ -37,9 +37,10 @@ describe('update notes data', () => {
     expect(countUpdateNoteItems()).toBe(UPDATE_NOTES.reduce((sum, batch) => sum + batch.items.length, 0))
   })
 
-  it('never advertises the unreleased draft stages 8-10', () => {
+  // Stage 8 「JY상점가」는 2026-12-09에 잠긴 카드로 공개됐다(Stage 7 보스 처치 시 열림). 9·10만 초안으로 남는다.
+  it('never advertises the unreleased draft stages 9-10', () => {
     const text = JSON.stringify(UPDATE_NOTES)
-    expect(text).not.toMatch(/Stage ?(8|9|10)\b/)
+    expect(text).not.toMatch(/Stage ?(9|10)\b/)
   })
 })
 
