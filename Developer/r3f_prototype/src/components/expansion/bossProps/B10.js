@@ -7,6 +7,8 @@
 // 결재판 휘두르기(b10_p2): 예고 끝 150ms(850~1000ms = s.windupMs − 150 ~ s.windupMs) 동안 보스 중심 반지름 3.2u(s.rangeUnits),
 //   ±60°(s.angleDeg / 2) 쓸기 자국(서류색 띠 + 안쪽 가는 줄, 외곽선 없음)이 결재판 쪽(+60°)에서 −60°로 그려져 1000ms에 다 그려진다.
 //   active(250ms) 동안 꼬리부터 걷힌다. 서류 8장이 쓸기를 따라 850~1000ms에 날아올라 반지름 ≤ 2.9u 안에 떨어지고, recovery 끝 250ms에 줄어 사라진다.
+//   2026-12-13 QA: 서류가 보스 중심 0.6u · 높이 1.0u(+0.6 포물선)에서 나와 타격 프레임 ~100ms 동안 얼굴 앞에 뭉쳤다 →
+//   결재판 끝(보스 중심 1.05u, 머리 발자국 밖) · 낮은 높이(0.5u)에서 나와 바깥으로만 낮게(+0.2u) 날아간다 — 머리(높이 ≈ 0.95u 위)를 지나지 않는다.
 // 시각은 전부 스냅샷 값(elapsedMs·hits·windupMs·activeMs·recoveryMs)에서만 읽는다(별도 타이머 없음 — 일시정지·레벨업 때 같이 멈춘다).
 // 규칙 파일(lib/stage5ViceBoss.js·lib/bossSpecials.js)은 읽기만 한다. 충돌·판정·투사체 풀과 무관하다.
 import * as THREE from 'three'
@@ -55,8 +57,9 @@ export const B10_PROP_SPEC = Object.freeze({
     paperShrinkMs: 250,
     paperMinRadiusUnits: 1.3,
     paperMaxRadiusUnits: 2.9,
-    paperHandRadiusUnits: 0.6,
-    paperHandHeightUnits: 1.0,
+    paperHandRadiusUnits: 1.05,  // 결재판 끝(휘두르는 팔 + 판) — 머리 발자국(반지름 ≈ 0.4u) + 종이 반대각선(0.25u) 밖
+    paperHandHeightUnits: 0.5,   // 결재판 높이(허리) — 머리 아래끝(≈ 0.95u)보다 낮다
+    paperArcUnits: 0.2,          // 낮은 포물선(최고 ≈ 0.6u)
     paperFloorY: 0.06,
     paperSize: Object.freeze([0.3, 0.4]),
     maxPapers: ATTACK_CAPACITY * 8,
@@ -266,7 +269,7 @@ function drawLedgerSweep(state, slot, s, t, seed) {
     const v = clamp01((t - launch) / SW.paperFlightMs)
     const ease = 1 - (1 - v) * (1 - v)
     const along = SW.paperHandRadiusUnits + (dist - SW.paperHandRadiusUnits) * ease
-    const y = SW.paperHandHeightUnits + (SW.paperFloorY - SW.paperHandHeightUnits) * v + 0.6 * Math.sin(Math.PI * v)
+    const y = SW.paperHandHeightUnits + (SW.paperFloorY - SW.paperHandHeightUnits) * v + SW.paperArcUnits * Math.sin(Math.PI * v)
     const tumble = (1 - v) * (2.5 + 3 * h3)
     _e.set(Math.sin(tumble * 3.1) * tumble * 0.35, phi + h3 * 2, Math.cos(tumble * 2.3) * tumble * 0.3)
     const size = Math.max(0.0001, shrink)

@@ -6,6 +6,7 @@
 import * as THREE from 'three'
 import { TELEGRAPH_FEATHER, TELEGRAPH_PALETTE, addOpaqueVertexAlpha, buildTelegraphFeatherGeometry, telegraphBoundaryEdges, telegraphOpacity } from '../../lib/telegraphStyle.js'
 import { abacusBeadAlong, waveRingEmitMs, waveRingGapCenter, waveRingTravelMs } from '../../lib/bossSpecials.js'
+import { b11GridOrder, b11GridStrikeMs, b11OPopScale, b11PenPlan, b11SafeCellPopMs, b11XCellDoneMs, createB11GridOrder } from './bossProps/b11PenSchedule.js'
 
 export const BOSS_SPECIAL_VISUAL = Object.freeze({
   windupOpacity: telegraphOpacity(0.36),
@@ -175,17 +176,25 @@ function buildTestGrid(root, d) {
   const area = polygonsMesh(d.safetyPolygons ?? [], d.originXZ[0], d.originXZ[1], fill)
   area.name = 'b11-test-x-cells'
   root.add(area)
+  // X·O 글자(2026-12-13 QA): 칸마다 재질 하나 — 불투명도를 B11 빨간 펜 일정(bossProps/b11PenSchedule.js, 소품과 같은 함수)이 정한다.
+  // X는 펜이 그 칸의 두 획을 다 그은 순간 켜지고(그 전엔 소품 잉크 획이 긋는 중), O는 같은 일정에서 톡 튀어나온다. 모든 X는 타격 150ms 전에 다 보인다.
   const xTex = getXTexture()
   const oTex = getOTexture()
-  const xMat = xTex ? decalMaterial(xTex, 0) : null
-  const oMat = oTex ? decalMaterial(oTex, 0) : null
+  const order = b11GridOrder(d, createB11GridOrder())
+  const glyphs = []
   for (let i = 0; i < 9; i += 1) {
     const x = ((i % 3) - 1) * cell
     const z = (Math.floor(i / 3) - 1) * cell
-    const mat = d.gridXCells.includes(i) ? xMat : oMat
-    if (mat) root.add(flatDecal(mat, cell * 0.78, x, z))
+    const isX = d.gridXCells.includes(i)
+    const tex = isX ? xTex : oTex
+    if (!tex) continue
+    const mat = decalMaterial(tex, 0)
+    const mesh = flatDecal(mat, cell * 0.78, x, z)
+    mesh.name = isX ? `b11-test-x-glyph-${i}` : `b11-test-o-glyph-${i}`
+    root.add(mesh)
+    glyphs.push({ cell: i, isX, mat, mesh, slot: isX ? order.penSlot[i] : order.safeSlot[i] })
   }
-  root.userData.parts = { paperMat, lineMat, fill, area, xMat, oMat }
+  root.userData.parts = { paperMat, lineMat, fill, area, glyphs, penCount: order.penCount, safeCount: order.safeCount, plan: { startMs: 0, endMs: 0 } }
 }
 function updateTestGrid(root, d) {
   const t = d.elapsedMs
@@ -197,17 +206,26 @@ function updateTestGrid(root, d) {
   const fade = t < end ? 1 : 1 - smooth01((t - end) / V.fadeOutMs)
   part.paperMat.opacity = 0.78 * appear * fade
   part.lineMat.opacity = 0.7 * appear * fade
-  if (part.oMat) part.oMat.opacity = 0.9 * appear * fade
+  const plan = b11PenPlan(b11GridStrikeMs(d), part.plan)
+  for (let g = 0; g < part.glyphs.length; g += 1) {
+    const glyph = part.glyphs[g]
+    if (glyph.isX) {
+      glyph.mat.opacity = t >= b11XCellDoneMs(plan, glyph.slot, part.penCount) ? 0.95 * fade : 0
+    } else {
+      const s = b11OPopScale(t, b11SafeCellPopMs(plan, glyph.slot, part.safeCount))
+      glyph.mat.opacity = s > 0 || t >= plan.endMs ? 0.9 * fade : 0
+      const k = s > 0 ? s : 1
+      glyph.mesh.scale.set(k, k, 1)
+    }
+  }
   if (t < h.strikeAtMs) {
     const p = clamp01(t / h.strikeAtMs)
     part.fill.color.set(TELEGRAPH_PALETTE.danger)
     part.fill.opacity = (V.windupOpacity + V.windupGain * p) * appear
-    if (part.xMat) part.xMat.opacity = 0.95 * appear
     part.area.scale.set(1, 1, 1)
   } else {
     part.fill.color.set(TELEGRAPH_PALETTE.dangerStrike)
     part.fill.opacity = V.strikeOpacity * fade
-    if (part.xMat) part.xMat.opacity = 0.95 * fade
   }
 }
 

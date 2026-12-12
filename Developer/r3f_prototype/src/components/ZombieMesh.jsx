@@ -26,7 +26,7 @@ import { BossPropRefsContext } from './bossProps/bossPropRefs.js'
 import { B01HeldProps, B01_SWING_HALF_RAD, getB01DrawScale, getB01SwingMs, getB01SwingYawOffset } from './bossProps/B01Props.jsx'
 import { B02HeldProps } from './bossProps/B02Props.jsx'
 import { B03HeldProps, B03_DODGEBALL_HUG_POSE, B03_DODGEBALL_SCATTER_MS, B03_DODGEBALL_SCATTER_POSE, getB03DodgePoseMs } from './bossProps/B03Props.jsx'
-import { B04HeldProps, B04_KNIFE_AIM_POSE, isB04KnifeAimActive } from './bossProps/B04Props.jsx'
+import { B04HeldProps, B04_INGREDIENT_HOLD_POSE, B04_KNIFE_AIM_POSE, isB04IngredientHoldActive, isB04KnifeAimActive } from './bossProps/B04Props.jsx'
 
 const disableRaycast = () => null
 export const ZOMBIE_CHARACTER_CHAMFER_STEPS = 1
@@ -1245,6 +1245,11 @@ function aimB04ChefKnife(armR) {
   armR.rotation.x = composeZombieRotation(armR, 'x', B04_KNIFE_AIM_POSE.armX)
   armR.rotation.z = composeZombieRotation(armR, 'z', B04_KNIFE_AIM_POSE.armZ)
 }
+// 2026-12-13 B04 포격 재료 들기(QA): 오른 주먹을 배 앞 발사 지점 재료 옆으로(B04Props B04_INGREDIENT_HOLD_POSE). Phase 1(팬 내려찍기 제외)에서만 부른다.
+function holdB04ChefIngredient(armR) {
+  armR.rotation.x = composeZombieRotation(armR, 'x', B04_INGREDIENT_HOLD_POSE.armX)
+  armR.rotation.z = composeZombieRotation(armR, 'z', B04_INGREDIENT_HOLD_POSE.armZ)
+}
 
 function setZombieScale(object, multiplier) {
   if (!object) return
@@ -1321,6 +1326,8 @@ export default function ZombieMesh({ type = 'E01', animPhase = 'normal', hitFlas
     const panFlipActive = type === 'B04' && animPhase === 'panFlip'
     // 2026-12-13 B04 격노 식칼 겨누기(plan_v2 W2): 격노 전환·격노 돌진 동안 오른팔을 정면으로 뻗는다(칼은 B04HeldProps가 같은 조건으로 든다).
     const chefKnifeAim = type === 'B04' && heldPropsOn && isB04KnifeAimActive(bossPropRefs, animPhase)
+    // 2026-12-13 B04 포격(Phase 1): 오른손 재료를 배 앞 발사 지점에 든다(재료 위치는 B04HeldProps가 같은 조건으로 정한다).
+    const chefIngredientHold = type === 'B04' && heldPropsOn && !chefKnifeAim && isB04IngredientHoldActive(bossPropRefs, animPhase)
     if (pt.mathSetSquare) pt.mathSetSquare.visible = specialActive
     // B01 돌진 창 자세(게임 보스만 — 타이틀 calmFace·titleRunPose·Studio는 heldPropsOn=false라 그대로).
     const b01SpearCharge = type === 'B01' && heldPropsOn && animPhase === 'charge'
@@ -1582,6 +1589,7 @@ export default function ZombieMesh({ type = 'E01', animPhase = 'normal', hitFlas
       a.armRRotZ += (0 - a.armRRotZ) * Math.min(1, delta * 8)
       pt.armR.rotation.z = composeZombieRotation(pt.armR, 'z', a.armRRotZ)
       if (chefKnifeAim) aimB04ChefKnife(pt.armR)
+      else if (chefIngredientHold) holdB04ChefIngredient(pt.armR)
       return
     }
     if (pt.body) setZombieScale(pt.body, 1)
@@ -1608,6 +1616,7 @@ export default function ZombieMesh({ type = 'E01', animPhase = 'normal', hitFlas
 
     // stun: 멈춤
     if (animPhase === 'stun') {
+      if (chefIngredientHold) holdB04ChefIngredient(pt.armR)
       a.legLRotX *= 0.85
       pt.legL.rotation.x = composeZombieRotation(pt.legL, 'x', a.legLRotX)
       a.legRRotX *= 0.85
@@ -1683,6 +1692,7 @@ export default function ZombieMesh({ type = 'E01', animPhase = 'normal', hitFlas
       b01SquareCarryRef.current = draw >= 1
     }
     if (chefKnifeAim) aimB04ChefKnife(pt.armR)
+    else if (chefIngredientHold) holdB04ChefIngredient(pt.armR)
 
     // 머리 흔들림
     if (pt.head) pt.head.rotation.z = composeZombieRotation(pt.head, 'z', restHeadZ + Math.sin(t * 1.6) * (type === 'B02' ? 0.045 : 0.07))

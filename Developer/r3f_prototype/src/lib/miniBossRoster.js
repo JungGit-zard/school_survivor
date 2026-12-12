@@ -26,7 +26,12 @@ const BOSS_PART_SCALE = Object.freeze({
 // 포즈 = 팔·몸통의 추가 회전(three XYZ, 라디안). 팔은 이미 쉬는 자세(MINI_ARM_REST_TILT)로 내려 둔 상태 기준이다.
 // 값은 Blender 미리보기(스크립트 scripts/mini_boss/)와 같은 숫자다.
 // B12 주판알 예고 자세(아래 MINI_BOSS_POSES.B12.abacusChest = .warn). 값은 Kenney male-e 피벗 + B12 몸통 비율로 잰 숫자다.
-const B12_ABACUS_CHEST_POSE = Object.freeze({ armL: [0, -1.6, 1.1], armR: [-1.45, 0, 0.75], torso: [-0.06, 0, 0] })
+// 2026-12-13 QA(threemini): MiniBossMesh는 팔의 x·z 회전만 쓴다(y는 쉬는 자세 0 그대로) — 예전 값(왼팔 y −1.6 · z 1.1)은 y가 빠져
+// 주판이 몸 옆으로 뻗고, 오른손(x −1.45 · z 0.75)이 얼굴 앞을 가렸다. 지금 값(보스 모델 좌표, fit 적용, 카메라 쪽을 볼 때): 왼손 ≈ (0.41, 0.00, 0.63)에서
+// 주판 왼쪽 레일을 쥐어 주판 가운데가 배 앞 (0.12, 0.00, 0.63) · 턱 아래에 오고, 오른손 ≈ (−0.27, −0.21, 0.54)이 주판 오른쪽 끝 아래를 받친다
+// (오른팔 앞부분이 화면에서 턱선 아래에 머문다 — 얼굴이 가려지지 않는다).
+// 주판 면 기울기(카메라 쪽 40°)는 lib/marketBossProps.js B12_ABACUS_FRAME이 이 자세에 맞춰 정한다.
+const B12_ABACUS_CHEST_POSE = Object.freeze({ armL: [-1.06, 0, -0.21], armR: [-0.72, 0, 0.42], torso: [-0.06, 0, 0] })
 
 export const MINI_BOSS_POSES = Object.freeze({
   B10: Object.freeze({
@@ -71,9 +76,8 @@ export const MINI_BOSS_POSES = Object.freeze({
   // 아래 shutterPull·shutterSlam·summonCall은 다음 작업(셔터 벽·주판알 7개 탄·호출 전용 예고)이 쓸 자리다 — patternPose 표로 연결한다.
   B12: Object.freeze({
     normal: Object.freeze({ armL: [-0.95, 0, 0.12], armR: [-0.3, 0, 0], torso: [0.02, 0, 0] }),
-    // 주판알 예고(2026-12-13 보스 공격 소품 plan_v2 W4): 주판을 가슴 한가운데 앞으로 들어 판이 위를 보게 눕힌다(위 카메라에서 알 줄이 보인다).
-    // 왼팔 = 옆으로 들어(z +1.1) 앞으로 돌린다(y −1.6) → 주판 가운데 ≈ 몸통 기준 (0.08, 0.13, 0.40), 팔이 배 안으로 파고들지 않는다.
-    // 오른손 검지는 예전 예고처럼 주판 쪽으로 겨눈다(튕길 손). 'warn'은 같은 자세 객체다(패턴 없는 'warn' 폴백도 같다 — 테스트가 동일성을 본다).
+    // 주판알 예고(2026-12-13 보스 공격 소품 plan_v2 W4, QA 수정): 주판을 배 앞 · 턱 아래로 두 손에 들고 알 면을 카메라 쪽으로 40° 기울인다
+    // (위 B12_ABACUS_CHEST_POSE 주석). 'warn'은 같은 자세 객체다(패턴 없는 'warn' 폴백도 같다 — 테스트가 동일성을 본다).
     abacusChest: B12_ABACUS_CHEST_POSE,
     warn: B12_ABACUS_CHEST_POSE,
     lean: Object.freeze({ armL: [-1.3, 0, 0.25], armR: [-1.75, 0, -0.35], torso: [0.16, 0, 0] }),

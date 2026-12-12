@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // S5~S7 보스 특수기(2026-12-05) 바닥 그림 — 그림 = 실제 피격 조각(하위 타격별), 한 root로 windup → active → recovery, 고리 셰이더 = 판정 수식.
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as THREE from 'three'
 import { clearExpansionAttacks, createExpansionAttackState, expansionAttackSnapshots, stepExpansionAttack } from '../../lib/expansionAttackRuntime.js'
 import { bossSpecialHitContains, waveRingGapCenter, waveRingOuterRadius } from '../../lib/bossSpecials.js'
@@ -121,6 +121,50 @@ describe('레벨테스트 시험지(B11)', () => {
     expect(root.getObjectByName('b11-test-paper')).toBeTruthy()
     oracle(s, s.hits[0], root.getObjectByName('b11-test-x-cells'))
     disposeExpansionTelegraphVisual(root)
+  })
+
+  // 2026-12-13 QA: X/O 글자가 예고 시작부터 다 보여 빨간 펜이 칸마다 채점하는 게 안 보였다 → 글자 불투명도 = 소품과 같은 펜 일정.
+  it('X 글자는 펜이 그 칸의 두 획을 다 그은 순간 켜지고(모두 타격 150ms 전), O 글자는 펜 일정에 맞춰 하나씩 튀어나온다 — 빨간 칸 채움은 그대로', async () => {
+    const { s } = cast('B11', 0, { x: 0, z: 10, playerX: 0, playerZ: 0, hpRatio: 0.5 })
+    // 글자 텍스처는 캔버스가 필요하다(jsdom에는 2d 컨텍스트가 없다) → 그리기 호출만 받는 가짜 컨텍스트 + 새 모듈(글자 캐시 비움).
+    const ctx = { clearRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, arc() {}, fillText() {} }
+    const spy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => ctx)
+    vi.resetModules()
+    const view = await import('./bossSpecialTelegraphs.js')
+    const sched = await import('./bossProps/b11PenSchedule.js')
+    try {
+      const root = view.createBossSpecialVisual(s)
+      const { glyphs, fill } = root.userData.parts
+      expect(glyphs).toHaveLength(9)
+      const xs = glyphs.filter((g) => g.isX)
+      expect(xs.map((g) => g.cell).sort()).toEqual([...s.gridXCells].sort())
+      const plan = sched.b11PenPlan(s.hits[0].strikeAtMs)
+      const order = sched.b11GridOrder(s, sched.createB11GridOrder())
+      const at = (t) => { s.elapsedMs = t; view.updateBossSpecialVisual(root, s) }
+      at(plan.startMs)
+      for (const g of glyphs) expect(g.mat.opacity, `cell ${g.cell} at pen start`).toBe(0)
+      expect(fill.opacity).toBeGreaterThan(0) // 빨간 칸 채움은 예고 시작부터(그대로)
+      for (const g of xs) {
+        const done = sched.b11XCellDoneMs(plan, order.penSlot[g.cell], order.penCount)
+        at(done - 1)
+        expect(g.mat.opacity).toBe(0)
+        at(done)
+        expect(g.mat.opacity).toBeCloseTo(0.95, 6)
+        expect(done).toBeLessThanOrEqual(s.hits[0].strikeAtMs - 150)
+      }
+      at(s.hits[0].strikeAtMs - 1)
+      for (const g of glyphs) expect(g.mat.opacity, `cell ${g.cell} before the hit`).toBeGreaterThan(0.85) // 모든 X·O가 타격 전에 다 보인다
+      // O: 순번 시각 전엔 0, 그 뒤 팝(배율 1.15 넘었다가 1).
+      const o = glyphs.find((g) => !g.isX)
+      const pop = sched.b11SafeCellPopMs(plan, order.safeSlot[o.cell], order.safeCount)
+      at(pop - 1); expect(o.mat.opacity).toBe(0)
+      at(pop + 0.6 * sched.B11_PEN_SCHEDULE.oPopMs); expect(o.mat.opacity).toBeCloseTo(0.9, 6); expect(o.mesh.scale.x).toBeCloseTo(1.15, 6)
+      at(pop + sched.B11_PEN_SCHEDULE.oPopMs); expect(o.mesh.scale.x).toBeCloseTo(1, 9)
+      view.disposeBossSpecialVisual(root)
+    } finally {
+      spy.mockRestore()
+      vi.resetModules()
+    }
   })
 })
 

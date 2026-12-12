@@ -12,6 +12,9 @@
 // ① 포격(Phase 1): 오른손에 "다음 재료"(b04NextIngredientRef.kind — 카운터를 ++ 없이 읽은 값)를 든다(월드 크기 = 던진 재료 3배, 외곽선 1.08).
 //    fireCount가 바뀐 프레임에 손 재료가 사라진다 = 그 발사체가 PooledEnemyProjectileLayer에 처음 그려지는 프레임
 //    (둘 다 Enemy 판정 useFrame보다 먼저 돈다 — 월드 소품이 표본을 떠 두고 손 소품이 읽는다). 220ms 뒤 다음 재료가 260ms 동안 커진다.
+//    2026-12-13 QA: 손 재료가 팔 끝(앞·위 약 0.5u)에 있어 발사체가 몸 가운데에서 나타나며 튀어 보였다. Enemy.jsx 발사 지점 = 보스 RigidBody 원점
+//    (= refs.groupRef 원점, 높이 t.y)이므로 손 재료를 그 높이의 배 바로 앞(B04_HELD_LAUNCH_FORWARD)에 세워 든다(오른팔은 B04_INGREDIENT_HOLD_POSE).
+//    방향 = 보스 정면 yaw로 똑바로 세움 — 발사체 첫 프레임(lib/chefIngredientSpin applyChefIngredientLaunchSpin)과 같은 자세라 손 → 발사체가 이어진다.
 // ② 격노 전환(CHEF_TELEGRAPH)·격노 돌진(Phase 2 warn/charge): 오른손에 식칼(재료 식칼 지오메트리, 월드 2.4배, 외곽선 1.08)을 앞으로 겨눈다.
 //    칼끝은 보스 중심에서 약 0.98u(외곽선 포함 약 1.0u) — 돌진 판정 거리 0.72u + 0.3u 한도 안.
 //    팔 자세는 ZombieMesh가 같은 조건(isB04KnifeAimActive)으로 B04_KNIFE_AIM_POSE를 쓴다.
@@ -47,6 +50,11 @@ export const B04_HELD_REGROW_DELAY_MS = 220
 export const B04_HELD_REGROW_MS = 260
 // 격노 식칼 겨누기: 오른팔을 정면 수평(−π/2 근처)으로, 살짝 안쪽.
 export const B04_KNIFE_AIM_POSE = Object.freeze({ armX: -1.52, armZ: -0.06 })
+// 포격 손 재료 = 발사 지점 바로 앞: 보스 원점(발사 높이 t.y) 기준 정면 0.30u(앞치마 앞면 ≈ 0.30u — 재료 절반이 배 앞으로 보인다).
+// 발사체는 원점(몸 안)에서 나와 이 자리를 지나 날아가므로 손에서 사라진 재료가 같은 자리에서 다시 나온다(옆·위로 튀지 않는다).
+export const B04_HELD_LAUNCH_FORWARD = 0.3
+// 포격 중 오른팔: 주먹이 배 앞 재료 오른쪽 옆에 오게(어깨 (0.53, 0.61, 0) → 주먹 ≈ (0.31, 0.12, 0.38) chefRoot 단위).
+export const B04_INGREDIENT_HOLD_POSE = Object.freeze({ armX: -0.66, armZ: -0.34 })
 // chefFistR(팔 로컬 y −0.66, 높이 0.23). 재료 지오메트리 반지름 약 0.085, 식칼 손잡이 중심 y −0.048(뒤집으면 +0.048).
 const B04_FIST_Y = -0.66
 const B04_FIST_HALF = 0.115
@@ -370,12 +378,39 @@ export function getB04HeldIngredientGrow(sample) {
   return Math.min(1, (since - B04_HELD_REGROW_DELAY_MS) / B04_HELD_REGROW_MS)
 }
 
+/** 포격 재료 들기 = Phase 1(팬 내려찍기 제외). ZombieMesh 오른팔 B04_INGREDIENT_HOLD_POSE와 같은 조건. */
+export function isB04IngredientHoldActive(refs, animPhase) {
+  return refs?.chefPhaseRef?.current === CHEF_PHASE1 && animPhase !== 'panFlip'
+}
+
 /** 식칼 겨누기 = 격노 전환 1000ms(팬 내려찍기 제외) 또는 격노 돌진(Phase 2의 warn 예고·charge 돌진). ZombieMesh 팔 자세와 같은 조건. */
 export function isB04KnifeAimActive(refs, animPhase) {
   const phase = refs?.chefPhaseRef?.current
   if (phase === CHEF_TELEGRAPH) return animPhase !== 'panFlip'
   if (phase === CHEF_PHASE2) return animPhase === 'warn' || animPhase === 'charge'
   return false
+}
+
+const _launch = new THREE.Vector3()
+const _inv = new THREE.Matrix4()
+const _pq = new THREE.Quaternion()
+const _yawQ = new THREE.Quaternion()
+const _yAxis = new THREE.Vector3(0, 1, 0)
+const _scaleTmp = new THREE.Vector3()
+
+/**
+ * 발사 지점 앞(월드): 보스 원점(anchor = refs.groupRef, 발사 높이) + 정면(anchor 로컬 +z의 수평 성분) × B04_HELD_LAUNCH_FORWARD.
+ * outQ = 보스 정면 yaw로 똑바로 선 자세(월드). 할당 없음. 앵커 행렬이 없으면 false.
+ */
+export function writeB04LaunchHoldWorld(outP, outQ, anchorMatrixWorld) {
+  const e = anchorMatrixWorld?.elements
+  if (!e) return false
+  let fx = e[8]; let fz = e[10]
+  const len = Math.hypot(fx, fz)
+  if (len < 1e-6) { fx = 0; fz = 1 } else { fx /= len; fz /= len }
+  outP.set(e[12] + fx * B04_HELD_LAUNCH_FORWARD, e[13], e[14] + fz * B04_HELD_LAUNCH_FORWARD)
+  outQ.setFromAxisAngle(_yAxis, Math.atan2(fx, fz))
+  return true
 }
 
 function getParentWorldScale(object) {
@@ -432,8 +467,19 @@ export function writeB04HeldFrame(kit, refs, sample, animPhase) {
     body.rotation.set(0, 0, Math.PI)
     body.position.set(0, B04_FIST_Y - KNIFE_GRIP_GEO_Y * s, 0)
   } else {
-    body.rotation.set(0.3, 0, 0.2)
-    body.position.set(0, B04_FIST_Y - B04_FIST_HALF - INGREDIENT_GEO_RADIUS * s * 0.8, 0.04)
+    // 발사 지점 앞에 세워 든다: 월드 목표(보스 원점 앞 · 발사 높이 · 똑바로)를 부모(팔) 좌표로 옮긴다. 앵커가 없으면(단독 렌더) 예전처럼 주먹 아래.
+    const parent = body.parent
+    const anchor = refs?.groupRef?.current
+    if (parent && anchor) parent.updateWorldMatrix(true, false)
+    if (parent && anchor && writeB04LaunchHoldWorld(_launch, _yawQ, anchor.matrixWorld)) {
+      _inv.copy(parent.matrixWorld).invert()
+      body.position.copy(_launch.applyMatrix4(_inv))
+      parent.matrixWorld.decompose(_launch, _pq, _scaleTmp)
+      body.quaternion.copy(_pq.invert().multiply(_yawQ))
+    } else {
+      body.rotation.set(0.3, 0, 0.2)
+      body.position.set(0, B04_FIST_Y - B04_FIST_HALF - INGREDIENT_GEO_RADIUS * s * 0.8, 0.04)
+    }
   }
   body.scale.setScalar(s)
   outline.position.copy(body.position)

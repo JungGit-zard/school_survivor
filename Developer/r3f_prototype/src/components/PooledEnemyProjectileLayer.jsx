@@ -23,7 +23,7 @@ import { telegraphOpacity } from '../lib/telegraphPalette.js'
 import { ENEMY_PROJECTILE_KIND_COUNT, MAX_ENEMY_PROJECTILES } from '../lib/enemyProjectilePool.js'
 import { createChefIngredientGeometries } from '../lib/chefIngredientGeometry.js'
 import { getChefIngredientMaterials, provideChefIngredientMaterials } from '../lib/chefIngredientMaterials.js'
-import { applyChefIngredientSpin } from '../lib/chefIngredientSpin.js'
+import { applyChefIngredientLaunchSpin } from '../lib/chefIngredientSpin.js'
 import { getToonGradient } from '../lib/toon.js'
 import { PROJECTILE_DECAL_PULSE_RAD_PER_MS } from '../lib/warningPulse.js'
 import { getFirebaseStudioRuntimeState } from '../lib/studioRuntimeState.js'
@@ -279,7 +279,8 @@ export default function PooledEnemyProjectileLayer({ resetKey }) {
       const kind = enemyProjectilePool.kind[i] < bodies.length ? enemyProjectilePool.kind[i] : 0
       position.set(enemyProjectilePool.posX[i], enemyProjectilePool.posY[i], enemyProjectilePool.posZ[i])
       if (kind === 0) quaternion.identity()
-      else applyChefIngredientSpin(quaternion, i, enemyProjectilePool.ageMs[i])
+      // B04 재료: 발사 직후엔 손에 들려 있던 자세(똑바로) → 날아가며 회전(그림만 — 위치·판정 그대로, lib/chefIngredientSpin.js).
+      else applyChefIngredientLaunchSpin(quaternion, i, enemyProjectilePool.ageMs[i], enemyProjectilePool.velX[i], enemyProjectilePool.velZ[i])
       const slot = counts[kind]
       if (kind === 0) {
         // StudioTunedGroup 순서: 월드 위치 → Studio 루트(T·R·S) → 자식(몸통 1, 외곽선 1.22).

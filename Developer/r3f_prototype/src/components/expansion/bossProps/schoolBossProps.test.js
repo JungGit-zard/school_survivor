@@ -166,6 +166,31 @@ describe('B10 결재판 휘두르기 — sweep + 8 papers', () => {
     expect(state.pools.papers.capacity).toBe(16)
     disposeBossProps(runtime)
   })
+
+  // 2026-12-13 QA: 타격 프레임 ~100ms 동안 서류 8장이 보스 얼굴 앞(중심 0.6u · 높이 1.0~1.6u)에 뭉쳤다.
+  it('papers leave from the clipboard tip (outside the head footprint), fly only outward and stay low — never across the head', () => {
+    const SW = B10_PROP_SPEC.sweep
+    const HEAD_CLEAR_RADIUS = 0.4 + Math.hypot(SW.paperSize[0], SW.paperSize[1]) / 2 // 머리 발자국 + 종이 반대각선
+    const HEAD_BOTTOM_Y = 0.95 // Mini B10 머리 아래끝(키 ≈ 1.86u의 약 절반)
+    expect(SW.paperHandRadiusUnits).toBeGreaterThanOrEqual(HEAD_CLEAR_RADIUS)
+    expect(SW.paperHandHeightUnits + SW.paperArcUnits).toBeLessThan(HEAD_BOTTOM_Y)
+    expect(SW.paperMinRadiusUnits).toBeGreaterThan(SW.paperHandRadiusUnits) // 바깥으로만
+    const { runtime, state } = stageRuntime('stage5')
+    const s = snapshot(SWEEP)
+    const last = new Map()
+    for (let t = s.windupMs - SW.leadMs; t <= s.windupMs + 200; t += 5) {
+      frame(runtime, at(s, t))
+      for (let i = 0; i < state.pools.papers.mesh.count; i += 1) {
+        const { p } = instance(state.pools.papers.mesh, i)
+        const r = Math.hypot(p.x - s.originXZ[0], p.z - s.originXZ[1])
+        expect(r, `t ${t} paper ${i}`).toBeGreaterThanOrEqual(SW.paperHandRadiusUnits - 1e-6)
+        expect(p.y, `t ${t} paper ${i}`).toBeLessThanOrEqual(SW.paperHandHeightUnits + SW.paperArcUnits + 1e-6)
+        if (last.has(i)) expect(r).toBeGreaterThanOrEqual(last.get(i) - 1e-6)
+        last.set(i, r)
+      }
+    }
+    disposeBossProps(runtime)
+  })
 })
 
 describe('B05 끝나지 않는 훈화 — 3D notes + "…" bubble', () => {

@@ -19,6 +19,9 @@ import {
   b11Hash01, b11LeafletHeight, b11LeafletTarget, b11LeafletTimes, b11PenPlan, b11PenState, b11Seed,
 } from './B11.js'
 import { B12_BOSS_PROPS, B12_SNAP, b12SnapAlong, b12SnapScale } from './B12.js'
+import { B11_PEN_SCHEDULE, b11GridOrder, b11OPopScale, b11SafeCellPopMs, b11XCellDoneMs, createB11GridOrder } from './b11PenSchedule.js'
+import { B12_ABACUS_BEAD_ROWS, B12_ABACUS_FRAME, B12_ABACUS_SIZE, MARKET_BOSS_PROPS } from '../../../lib/marketBossProps.js'
+import { MINI_PALETTE_SLOTS } from '../../../lib/miniZombieRoster.js'
 import { bossPropModulesForStage, createBossPropRuntime, disposeBossProps, resetBossProps, syncBossProps } from '../ExpansionBossPropLayer.jsx'
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
@@ -165,16 +168,30 @@ describe('B11 레벨테스트 — 빨간 펜 X · 연필 O', () => {
     }
   })
 
-  it('실제 소품: X 칸마다 두 획(피해 칸 = cellOffsetsUnits)이 타격 전에 다 그어지고, 펜은 타격 순간 사라지며, 외곽선은 1.08', () => {
+  it('실제 소품: 펜이 X 칸(피해 칸 = cellOffsetsUnits)을 차례로 두 획씩 긋고(긋는 칸만 잉크), 펜은 타격 순간 사라지며, 외곽선은 1.08', () => {
     const { runtime, state } = stage('stage7')
     const px = -4; const pz = 6
     const s = gridSnapshot({ px, pz })
-    const { ink, pen, penOutline, ring } = state.meshes
+    const { ink, pen, penOutline } = state.meshes
     const strike = s.hits[0].strikeAtMs
+    const plan = b11PenPlan(strike)
+    const n = s.gridXCells.length
     const run = (t) => { s.elapsedMs = t; s.phase = phaseAt(s, t); frame(runtime, [s]) }
     let sawPen = false
     for (let t = 0; t < strike; t += 8) {
       run(t)
+      // 잉크는 지금 긋는 칸(펜 상태 cell)에만 — 다 그은 칸은 바닥 글자 X가 이어받는다(겹쳐 그리지 않는다).
+      const pstate = b11PenState(t, plan, n, {})
+      for (let k = 0; k < n; k += 1) {
+        for (let stroke = 0; stroke < 2; stroke += 1) {
+          const drawn = k === pstate.cell ? (stroke === 0 ? pstate.drawn1 : pstate.drawn2) : 0
+          const it = instanceAt(ink, k * 2 + stroke)
+          expect(it.hidden, `t ${t} cell ${k} stroke ${stroke}`).toBe(!(drawn > 0))
+          if (drawn > 0) expect(it.s.z).toBeCloseTo(B11_PEN_STROKE_LENGTH * Math.min(1, drawn), 6)
+        }
+        // 다 그은 칸(글자 X 켜짐) = 잉크 숨김.
+        if (t >= b11XCellDoneMs(plan, k, n)) { expect(instanceAt(ink, k * 2).hidden).toBe(true); expect(instanceAt(ink, k * 2 + 1).hidden).toBe(true) }
+      }
       if (!pen.visible) continue
       sawPen = true
       const body = instanceAt(pen, 0)
@@ -189,38 +206,64 @@ describe('B11 레벨테스트 — 빨간 펜 X · 연필 O', () => {
       }
     }
     expect(sawPen).toBe(true)
-    // 타격 직전: 모든 X 칸 두 획이 다 그어져 있다(길이 = X 무늬 대각선), 획 시작점 = 칸 가운데 ± 0.351u.
-    run(strike - 1)
+    // 각 칸의 두 번째 획 거의 끝: 두 획 길이 = X 무늬 대각선, 획 시작점 = 칸 가운데 ± 0.351u(글자 X와 같은 자리).
     s.cellOffsetsUnits.forEach(([dx, dz], k) => {
+      run(b11XCellDoneMs(plan, k, n) - 0.5)
+      const first = instanceAt(ink, k * 2)
+      expect(first.hidden).toBe(false)
+      expect(first.s.z).toBeCloseTo(B11_PEN_STROKE_LENGTH, 6)
       for (let stroke = 0; stroke < 2; stroke += 1) {
         const it = instanceAt(ink, k * 2 + stroke)
-        expect(it.hidden).toBe(false)
-        expect(it.s.z).toBeCloseTo(B11_PEN_STROKE_LENGTH, 6)
         expect(Math.abs(it.p.x - (px + dx))).toBeCloseTo(B11_PEN.inkHalfUnits, 6)
         expect(Math.abs(it.p.z - (pz + dz))).toBeCloseTo(B11_PEN.inkHalfUnits, 6)
       }
     })
-    // 안전 칸 = 9 − X 칸, 전부 O.
-    const safe = 9 - s.gridXCells.length
-    for (let j = 0; j < safe; j += 1) expect(instanceAt(ring, j).hidden).toBe(false)
-    for (let j = safe; j < B11_PEN.maxSafeCells; j += 1) expect(instanceAt(ring, j).hidden).toBe(true)
-    const safeCells = [0, 1, 2, 3, 4, 5, 6, 7, 8].filter((i) => !s.gridXCells.includes(i))
-    safeCells.forEach((i, j) => {
-      const [dx, dz] = testGridCellOffset(i, GRID.cellUnits)
-      const it = instanceAt(ring, j)
-      expect(it.p.x).toBeCloseTo(px + dx, 6)
-      expect(it.p.z).toBeCloseTo(pz + dz, 6)
-    })
     run(strike)
     expect(pen.visible).toBe(false)
-    expect(ink.visible).toBe(true)
     run(strike + GRID.activeMs)
     expect(ink.visible).toBe(false)
-    expect(ring.visible).toBe(false)
     disposeBossProps(runtime)
   })
 
-  it('잉크 X는 칸을 조금만 가린다(획 폭 0.1u — 빨간 채움 70% 이상 보임), 펜 바닥 자리 ≤ 한 칸', () => {
+  it('펜 일정(소품·바닥 글자 공용): 펜 순번 = 피해 칸 순서, 모든 X는 타격 150ms 전에 다 그어지고, O는 그 사이에 하나씩 튀어나온다', () => {
+    for (const enraged of [false, true]) {
+      const s = gridSnapshot({ px: 2, pz: -3, enraged })
+      const order = b11GridOrder(s, createB11GridOrder())
+      const n = s.gridXCells.length
+      expect(order.penCount).toBe(n)
+      s.gridXCells.forEach((cell, k) => expect(order.penSlot[cell]).toBe(k))
+      const safe = [0, 1, 2, 3, 4, 5, 6, 7, 8].filter((i) => !s.gridXCells.includes(i))
+      expect(order.safeCount).toBe(safe.length)
+      safe.forEach((cell, j) => expect(order.safeSlot[cell]).toBe(j))
+      const strike = s.hits[0].strikeAtMs
+      const plan = b11PenPlan(strike)
+      let prev = plan.startMs
+      for (let k = 0; k < n; k += 1) {
+        const done = b11XCellDoneMs(plan, k, n)
+        expect(done).toBeGreaterThan(prev) // 칸마다 차례로(한꺼번에 보이지 않는다)
+        prev = done
+        // 펜 상태와 같은 경계: 그 시각에 펜은 다음 칸으로 넘어가 있다.
+        expect(b11PenState(done + 0.01, plan, n, {}).cell).toBeGreaterThan(k)
+        expect(b11PenState(done - 0.01, plan, n, {}).cell).toBe(k)
+      }
+      expect(prev).toBeCloseTo(strike - B11_PEN_SCHEDULE.finishLeadMs, 9)
+      // 펜이 안 긋는 칸(맵 끝으로 잘림)도 타격 전에 보인다.
+      expect(b11XCellDoneMs(plan, -1, n)).toBe(plan.endMs)
+      for (let j = 0; j < safe.length; j += 1) {
+        const pop = b11SafeCellPopMs(plan, j, safe.length)
+        expect(pop).toBeGreaterThan(plan.startMs)
+        expect(pop + B11_PEN_SCHEDULE.oPopMs).toBeLessThan(strike) // 다 튀어나온 뒤에 타격
+        expect(b11OPopScale(pop - 1, pop)).toBe(0)
+        expect(b11OPopScale(pop + B11_PEN_SCHEDULE.oPopMs, pop)).toBeCloseTo(1, 9)
+      }
+    }
+  })
+
+  it('잉크 X는 칸을 조금만 가린다(획 폭 = 글자 X 선 굵기 0.156u — 빨간 채움 70% 이상 보임), 펜 바닥 자리 ≤ 한 칸', () => {
+    // 잉크 획 = 글자 X(128px 텍스처 · 선 16px · 칸 1.6u × 0.78 판)와 같은 굵기·자리 → 잉크 → 글자로 바뀌어도 그림이 그대로다.
+    expect(B11_PEN.inkWidthUnits).toBeCloseTo((16 / 128) * GRID.cellUnits * 0.78, 3)
+    expect(B11_PEN.inkHalfUnits).toBeCloseTo((36 / 128) * GRID.cellUnits * 0.78, 3)
+    expect(B11_PEN.inkColor).toBe(0xc81e32)
     const cellArea = GRID.cellUnits ** 2
     const inkArea = 2 * B11_PEN_STROKE_LENGTH * B11_PEN.inkWidthUnits
     expect(inkArea / cellArea).toBeLessThan(0.3)
@@ -308,7 +351,7 @@ describe('B12 주판알 — 딱 이펙트 · 가슴 앞 주판 자세', () => {
     expect(b12SnapAlong(s, 3)).toBe(0.5)
   })
 
-  it('예고 자세 = 주판을 가슴 가운데 앞으로(abacusChest, warn과 같은 객체), 실행은 그대로 lean', () => {
+  it('예고 자세 = 주판을 배 앞 · 턱 아래로(abacusChest, warn과 같은 객체), 실행은 그대로 lean', () => {
     const P = MINI_BOSS_POSES.B12
     expect(B12_PATTERN_POSES.b12_p1.warn).toBe('abacusChest')
     expect(B12_PATTERN_POSES.b12_p2.warn).toBe('abacusChest')
@@ -317,8 +360,105 @@ describe('B12 주판알 — 딱 이펙트 · 가슴 앞 주판 자세', () => {
     expect(visual.poseFor('warn', 'b12_p1')).toBe(P.abacusChest)
     expect(visual.poseFor('charge', 'b12_p2')).toBe(P.lean)
     expect(visual.poseFor('warn', 'b12_shutter')).toBe(P.shutterPull)
-    expect(P.abacusChest).toEqual({ armL: [0, -1.6, 1.1], armR: [-1.45, 0, 0.75], torso: [-0.06, 0, 0] })
+    // MiniBossMesh는 팔 x·z만 쓴다 → y는 0(예전 y −1.6은 적용되지 않아 주판이 몸 옆으로 뻗었다).
+    expect(P.abacusChest).toEqual({ armL: [-1.06, 0, -0.21], armR: [-0.72, 0, 0.42], torso: [-0.06, 0, 0] })
     expect(MINI_BOSS_POSE_PROPS.B12).toEqual([])
+  })
+
+  // 2026-12-13 QA: 가슴 앞 주판이 게임 카메라에서 짙은 갈색 덩어리로 보이고 얼굴 아래를 가렸다(qa/sheets/B12_close.png).
+  it('주판 = 속이 빈 밝은 틀 + 짙은 판 + 밝은 알(대비), 기존 팔레트 칸만', () => {
+    const parts = MARKET_BOSS_PROPS.B12.props.filter((p) => p.name.startsWith('abacus') || p.name.startsWith('bead'))
+    const color = (slot) => MINI_PALETTE_SLOTS.find(([name]) => name === slot)[1]
+    const lum = (hex) => 0.2126 * ((hex >> 16) & 255) + 0.7152 * ((hex >> 8) & 255) + 0.0722 * (hex & 255)
+    const frame = parts.filter((p) => p.name.startsWith('abacusFrame'))
+    const board = parts.find((p) => p.name === 'abacusBoard')
+    const beads = parts.filter((p) => p.name.startsWith('bead'))
+    expect(frame).toHaveLength(4) // 레일 4개(상자 하나가 알을 감싸던 예전 틀 아님)
+    expect(beads).toHaveLength(15)
+    for (const p of parts) expect(MINI_PALETTE_SLOT_INDEX[p.slot], p.slot).toBeGreaterThanOrEqual(0)
+    for (const f of frame) expect(lum(color(f.slot))).toBeGreaterThan(lum(color('woodBrown'))) // 예전 틀보다 밝은 나무
+    const lightBeads = beads.filter((b) => lum(color(b.slot)) > 200)
+    expect(lightBeads.length).toBeGreaterThanOrEqual(12)
+    expect(lum(color('pagesWhite')) - lum(color(board.slot))).toBeGreaterThan(150) // 밝은 알 ↔ 짙은 판
+    // 주판 로컬로 되돌려 본다: 알은 판 위로 솟고(레일보다 앞), 레일은 알 자리(u·v)를 덮지 않는다.
+    const { origin, u, v, w } = B12_ABACUS_FRAME
+    const local = (p) => {
+      const out = { u: [Infinity, -Infinity], v: [Infinity, -Infinity], w: [Infinity, -Infinity] }
+      for (let i = 0; i < p.position.length; i += 3) {
+        const d = [p.position[i] - origin[0], p.position[i + 1] - origin[1], p.position[i + 2] - origin[2]]
+        for (const [key, axis] of [['u', u], ['v', v], ['w', w]]) {
+          const x = d[0] * axis[0] + d[1] * axis[1] + d[2] * axis[2]
+          out[key][0] = Math.min(out[key][0], x); out[key][1] = Math.max(out[key][1], x)
+        }
+      }
+      return out
+    }
+    const railTop = Math.max(...frame.map((f) => local(f).w[1]))
+    for (const b of beads) {
+      const lb = local(b)
+      expect(lb.w[1]).toBeGreaterThan(railTop)
+      expect(lb.w[0]).toBeGreaterThanOrEqual(local(board).w[1] - 1e-3)
+      expect(Math.abs(lb.u[0]) <= B12_ABACUS_SIZE.halfU && Math.abs(lb.u[1]) <= B12_ABACUS_SIZE.halfU).toBe(true)
+      for (const f of frame) {
+        const lf = local(f)
+        const overlap = lf.u[0] < lb.u[1] - 1e-4 && lb.u[0] < lf.u[1] - 1e-4 && lf.v[0] < lb.v[1] - 1e-4 && lb.v[0] < lf.v[1] - 1e-4
+        expect(overlap, `${f.name} × ${b.name}`).toBe(false)
+      }
+    }
+    expect(B12_ABACUS_BEAD_ROWS).toHaveLength(3)
+    // 틀 축은 직교 단위(강체) — 상자 감김(BOX_INDEX) 그대로 바깥을 향한다.
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+    for (const a of [u, v, w]) expect(dot(a, a)).toBeCloseTo(1, 3)
+    expect(dot(u, v)).toBeCloseTo(0, 3); expect(dot(v, w)).toBeCloseTo(0, 3); expect(dot(u, w)).toBeCloseTo(0, 3)
+    const cross = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+    expect(dot(cross, w)).toBeCloseTo(1, 3)
+  })
+
+  it('예고 자세(실제 GLB 몸): 알 면이 카메라 쪽으로 ~40° 기울고, 주판은 배 앞 · 턱 아래, 두 손 모두 얼굴을 가리지 않는다', async () => {
+    const bytes = readFileSync(resolve(process.cwd(), 'src/assets/models/kenney_mini/mini_zombies_kenney.glb'))
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+    loader.register(() => ({ name: 'test_stub_textures', loadTexture: () => Promise.resolve(new THREE.Texture()) }))
+    await MeshoptDecoder.ready
+    const ab = new ArrayBuffer(bytes.byteLength)
+    new Uint8Array(ab).set(bytes)
+    const gltf = await new Promise((done, fail) => loader.parse(ab, '', done, fail))
+    const built = buildMiniBoss(readMiniZombieScene(gltf.scene), 'B12', null)
+    const visual = getMiniBossVisual('B12')
+    const P = MINI_BOSS_POSES.B12.abacusChest
+    const by = Object.fromEntries(built.parts.map((p) => [p.key, p]))
+    // MiniBossModel과 같은 나무: 루트(fit) → 몸통(피벗, x 자세) → 팔(피벗, x·z 자세 — MiniBossMesh는 y를 쓰지 않는다)·머리.
+    const root = new THREE.Group(); root.scale.setScalar(visual.fit); root.position.y = visual.legacyFootY - visual.fit * built.footY
+    const mk = (key, parent, x, z) => { const g = new THREE.Group(); g.position.fromArray(by[key].pivot); g.rotation.set(x, 0, z); parent.add(g); return g }
+    const torso = mk('torso', root, P.torso[0], 0)
+    const armL = mk('armL', torso, P.armL[0], P.armL[2])
+    const armR = mk('armR', torso, P.armR[0], P.armR[2])
+    const head = mk('head', torso, 0, 0)
+    root.updateMatrixWorld(true)
+    const box = (part, group) => new THREE.Box3().setFromBufferAttribute(by[part].geometry.attributes.position).applyMatrix4(group.matrixWorld)
+    const headBox = box('head', head)
+    const torsoBox = box('torso', torso)
+    // 게임 카메라: 높이 17 · 뒤 17(45°). 보스가 카메라 쪽(+z)을 볼 때 화면 세로 = (y − z)/√2.
+    const cam = new THREE.Vector3(0, 1, 1).normalize()
+    const screenY = (p) => (p.y - p.z) / Math.SQRT2
+    const chin = screenY(new THREE.Vector3(0, headBox.min.y, headBox.max.z))
+    const normal = new THREE.Vector3(...B12_ABACUS_FRAME.w).transformDirection(armL.matrixWorld)
+    expect(Math.acos(normal.y) * 180 / Math.PI).toBeCloseTo(40, 0) // 위에서 40° 기움
+    expect(normal.z).toBeGreaterThan(0.6) // 카메라(앞) 쪽으로
+    expect(Math.acos(normal.dot(cam)) * 180 / Math.PI).toBeLessThan(10)
+    const pts = []
+    for (const p of MARKET_BOSS_PROPS.B12.props) if (p.part === 'armL' && (p.name.startsWith('abacus') || p.name.startsWith('bead'))) {
+      for (let i = 0; i < p.position.length; i += 3) pts.push(new THREE.Vector3(p.position[i], p.position[i + 1], p.position[i + 2]).applyMatrix4(armL.matrixWorld))
+    }
+    const abacus = new THREE.Box3().setFromPoints(pts)
+    expect(abacus.min.z).toBeGreaterThanOrEqual(torsoBox.max.z) // 배 앞(몸통 안으로 파고들지 않는다)
+    expect(Math.abs((abacus.min.x + abacus.max.x) / 2)).toBeLessThan(0.2) // 가운데
+    expect(Math.max(...pts.map(screenY))).toBeLessThan(chin) // 턱 아래 — 얼굴이 다 보인다
+    // 오른팔 앞부분(얼굴 앞 가로 범위)도 턱 아래에 머문다(예전 오른손이 입 앞을 가렸다).
+    const pr = by.armR.geometry.attributes.position
+    const v = new THREE.Vector3()
+    let top = -Infinity
+    for (let i = 0; i < pr.count; i += 1) { v.fromBufferAttribute(pr, i).applyMatrix4(armR.matrixWorld); if (Math.abs(v.x) < 0.45 && v.z > 0.3) top = Math.max(top, screenY(v)) }
+    expect(top).toBeLessThan(chin)
   })
 })
 
@@ -326,7 +466,8 @@ describe('공통: 풀 상한 · 외곽선 · 셰이더 · Math.random', () => {
   it('풀은 마운트 때 고정 크기로 만들고, 공격 3개가 겹쳐도 슬롯 2개만 쓴다', () => {
     const { runtime, state } = stage('stage7')
     const m = state.meshes
-    expect([m.paper.count, m.stripe.count, m.pen.count, m.penOutline.count, m.ink.count, m.ring.count]).toEqual([48, 48, 2, 2, 20, 18])
+    expect([m.paper.count, m.stripe.count, m.pen.count, m.penOutline.count, m.ink.count]).toEqual([48, 48, 2, 2, 20])
+    expect(m.ring).toBeUndefined() // 연필 O 고리는 바닥 글자 O와 겹쳐 지웠다(2026-12-13 QA)
     const snaps = [flyerSnapshot({ attackId: 'a', elapsedMs: 800 }), flyerSnapshot({ attackId: 'b', elapsedMs: 800 }), flyerSnapshot({ attackId: 'c', elapsedMs: 800 })]
     frame(runtime, snaps)
     expect(state.slots.slots.map((sl) => sl.attackId).sort()).toEqual(['a', 'b'])
@@ -339,11 +480,11 @@ describe('공통: 풀 상한 · 외곽선 · 셰이더 · Math.random', () => {
     disposeBossProps(s8.runtime)
   })
 
-  it('외곽선은 펜만(1.08 BackSide 헐) — 전단지·잉크·O·딱에는 없다. 모두 불투명이고 마운트 뒤 재질·인스턴스 색 구성이 바뀌지 않는다', () => {
+  it('외곽선은 펜만(1.08 BackSide 헐) — 전단지·잉크·딱에는 없다. 모두 불투명이고 마운트 뒤 재질·인스턴스 색 구성이 바뀌지 않는다', () => {
     const { runtime, state, parent } = stage('stage7')
     const meshesOf = (root) => { const out = []; root.traverse((n) => { if (n.isInstancedMesh) out.push(n) }); return out }
     const before = meshesOf(parent).map((n) => [n.name, n.material.uuid, Boolean(n.instanceColor), n.material.transparent])
-    expect(before.map((r) => r[0]).sort()).toEqual(['b11-leaflet-paper', 'b11-leaflet-stripe', 'b11-pencil-o', 'b11-red-ink-x', 'b11-red-pen', 'b11-red-pen-outline'])
+    expect(before.map((r) => r[0]).sort()).toEqual(['b11-leaflet-paper', 'b11-leaflet-stripe', 'b11-red-ink-x', 'b11-red-pen', 'b11-red-pen-outline'])
     for (const n of meshesOf(parent)) {
       expect(n.frustumCulled).toBe(false)
       expect(n.userData.studioNonTunable).toBe(true)

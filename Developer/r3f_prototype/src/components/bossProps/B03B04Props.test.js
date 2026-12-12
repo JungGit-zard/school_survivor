@@ -362,6 +362,79 @@ describe('B04 손 소품 (다음 재료 · 격노 식칼)', () => {
     expect(meshSource.match(/if \(chefKnifeAim\) aimB04ChefKnife\(pt\.armR\)/g)).toHaveLength(2)
     expect(Math.abs(B04.B04_KNIFE_AIM_POSE.armX + Math.PI / 2)).toBeLessThan(0.2)
   })
+
+  // 2026-12-13 QA: 발사체가 몸 가운데(RigidBody 원점)에서 나와 팔 끝 손 재료에서 ~0.5u 튀었다 → 손 재료를 발사 지점 바로 앞에 세워 든다.
+  it('holds the next ingredient upright right in front of the launch point (boss origin, spawn height), not at the arm tip', () => {
+    // 장면: RigidBody(발사 지점 = 원점, t.y) → EnemyVisual 그룹(groupRef, 보스 배율 · yaw) → … → 오른팔(포격 자세) → 손 소품 그룹.
+    const rigid = new THREE.Group(); rigid.position.set(3, 0.75, -2)
+    const visual = new THREE.Group(); visual.scale.setScalar(BOSS_VISUAL_SCALE); visual.rotation.y = 0.9
+    const arm = new THREE.Group(); arm.position.set(0.53, 0.61, 0); arm.rotation.set(B04.B04_INGREDIENT_HOLD_POSE.armX, 0, B04.B04_INGREDIENT_HOLD_POSE.armZ)
+    const slot = new THREE.Group()
+    rigid.add(visual); visual.add(arm); arm.add(slot)
+    const k = heldKit()
+    slot.add(k.outline, k.body)
+    rigid.updateMatrixWorld(true)
+    const refs = { ...makeRefs(), groupRef: { current: visual } }
+    const sample = B04.getB04PropFrameSample(refs)
+    B04.sampleB04Frame(sample, refs)
+    B04.writeB04HeldFrame(k, refs, sample, 'normal')
+    expect(k.body.visible).toBe(true)
+    rigid.updateMatrixWorld(true)
+    const p = new THREE.Vector3(); const q = new THREE.Quaternion(); const s = new THREE.Vector3()
+    k.body.matrixWorld.decompose(p, q, s)
+    // 높이 = 발사 높이(RigidBody y), 자리 = 원점에서 보스 정면으로 0.30u.
+    expect(p.y).toBeCloseTo(0.75, 5)
+    expect(p.x).toBeCloseTo(3 + Math.sin(0.9) * B04.B04_HELD_LAUNCH_FORWARD, 5)
+    expect(p.z).toBeCloseTo(-2 + Math.cos(0.9) * B04.B04_HELD_LAUNCH_FORWARD, 5)
+    expect(Math.hypot(p.x - 3, p.z + 2)).toBeLessThanOrEqual(0.32)
+    // 월드 크기 = 던진 재료와 같은 3배, 자세 = 보스 정면 yaw로 똑바로(발사체 첫 프레임과 같다).
+    expect(s.x).toBeCloseTo(B04.B04_HELD_INGREDIENT_SCALE, 4)
+    expect(new THREE.Vector3(0, 1, 0).applyQuaternion(q).y).toBeCloseTo(1, 5)
+    const want = new THREE.Quaternion(); B04.writeB04LaunchHoldWorld(new THREE.Vector3(), want, visual.matrixWorld)
+    expect(Math.abs(q.dot(want))).toBeCloseTo(1, 5)
+    expect(k.outline.position.equals(k.body.position)).toBe(true)
+    // 앵커가 없으면(단독 렌더) 예전 팔 끝 자리로 돌아간다(예외 없음).
+    const k2 = heldKit()
+    B04.writeB04HeldFrame(k2, makeRefs(), sample, 'normal')
+    expect(k2.body.visible).toBe(true)
+  })
+
+  it('the phase-1 right arm holds its fist next to that launch point; the hold pose shares the held-prop condition', () => {
+    expect(B04.isB04IngredientHoldActive(makeRefs(CHEF_PHASE1), 'normal')).toBe(true)
+    expect(B04.isB04IngredientHoldActive(makeRefs(CHEF_PHASE1), 'warn')).toBe(true)
+    expect(B04.isB04IngredientHoldActive(makeRefs(CHEF_PHASE1), 'panFlip')).toBe(false)
+    expect(B04.isB04IngredientHoldActive(makeRefs(CHEF_PHASE2), 'normal')).toBe(false)
+    expect(B04.isB04IngredientHoldActive(makeRefs(CHEF_TELEGRAPH), 'warn')).toBe(false)
+    expect(meshSource).toContain('const chefIngredientHold = type === \'B04\' && heldPropsOn && !chefKnifeAim && isB04IngredientHoldActive(bossPropRefs, animPhase)')
+    expect(meshSource.match(/chefIngredientHold\) holdB04ChefIngredient\(pt\.armR\)/g)).toHaveLength(3)
+    // 주먹(팔 로컬 y −0.66, chefRoot 단위) ↔ 재료(원점 앞 0.30u, 발사 높이 = chefRoot y 0) — 재료 반지름(약 0.28 chefRoot) 안팎으로 맞닿는다.
+    const fist = new THREE.Vector3(0, -0.66, 0).applyEuler(new THREE.Euler(B04.B04_INGREDIENT_HOLD_POSE.armX, 0, B04.B04_INGREDIENT_HOLD_POSE.armZ)).add(new THREE.Vector3(0.53, 0.61, 0))
+    const held = new THREE.Vector3(0, 0, B04.B04_HELD_LAUNCH_FORWARD / BOSS_VISUAL_SCALE)
+    expect(fist.distanceTo(held)).toBeLessThan(0.45)
+    expect(fist.z).toBeGreaterThan(0.25) // 주먹이 몸통(앞면 0.25) 앞
+  })
+
+  it('a thrown ingredient starts in the same upright pose and stays inside the body footprint until it leaves the belly (visual only)', async () => {
+    const spin = await import('../../lib/chefIngredientSpin.js')
+    const q = new THREE.Quaternion()
+    const dirX = 0.6; const dirZ = -0.8
+    spin.applyChefIngredientLaunchSpin(q, 5, 0, dirX, dirZ)
+    const want = spin.applyChefIngredientUpright(new THREE.Quaternion(), dirX, dirZ)
+    expect(Math.abs(q.dot(want))).toBeCloseTo(1, 6)
+    // 똑바로 선 당근(3배): 바닥 발자국 반지름 ≈ 0.22u — 몸 안(앞치마 앞면 ≈ 0.30u). 등 뒤로 비죽 나오지 않는다.
+    expect(0.072 * 3).toBeLessThan(B04.B04_HELD_LAUNCH_FORWARD)
+    spin.applyChefIngredientLaunchSpin(q, 5, spin.CHEF_INGREDIENT_LAUNCH_UPRIGHT_MS, dirX, dirZ)
+    expect(Math.abs(q.dot(want))).toBeCloseTo(1, 6)
+    // 넘어간 뒤 = 원래 회전과 같다(연속).
+    const end = spin.CHEF_INGREDIENT_LAUNCH_UPRIGHT_MS + spin.CHEF_INGREDIENT_LAUNCH_BLEND_MS
+    spin.applyChefIngredientLaunchSpin(q, 5, end, dirX, dirZ)
+    expect(Math.abs(q.dot(spin.applyChefIngredientSpin(new THREE.Quaternion(), 5, end)))).toBeCloseTo(1, 6)
+    spin.applyChefIngredientLaunchSpin(q, 5, end - 0.01, dirX, dirZ)
+    expect(Math.abs(q.dot(spin.applyChefIngredientSpin(new THREE.Quaternion(), 5, end - 0.01)))).toBeCloseTo(1, 4)
+    // 레이어는 위치·판정을 그대로 두고 자세만 바꾼다.
+    expect(layerSource).toContain('applyChefIngredientLaunchSpin(quaternion, i, enemyProjectilePool.ageMs[i], enemyProjectilePool.velX[i], enemyProjectilePool.velZ[i])')
+    expect(layerSource).toContain('position.set(enemyProjectilePool.posX[i], enemyProjectilePool.posY[i], enemyProjectilePool.posZ[i])')
+  })
 })
 
 describe('B04 프라이팬 달걀 출발점 · 외곽선', () => {
@@ -405,7 +478,8 @@ describe('W2 공통 규칙 (그림만 · 할당 0 · 예열)', () => {
 
   it('per-frame writers allocate nothing (no new / literals inside the frame functions)', () => {
     for (const [src, names] of [
-      [b04Source, ['writeB04SoupPropFrame', 'writeB04HeldFrame', 'sampleB04Frame', 'getB04HeldIngredientGrow', 'isB04KnifeAimActive']],
+      [b04Source, ['writeB04SoupPropFrame', 'writeB04HeldFrame', 'sampleB04Frame', 'getB04HeldIngredientGrow', 'isB04KnifeAimActive', 'isB04IngredientHoldActive', 'writeB04LaunchHoldWorld']],
+      [read('../../lib/chefIngredientSpin.js'), ['applyChefIngredientLaunchSpin', 'applyChefIngredientUpright']],
       [b03Source, ['sampleB03Frame', 'isB03HeldBallVisible', 'getB03HeldBallScale', 'getB03DodgePoseMs']],
     ]) {
       for (const name of names) {
