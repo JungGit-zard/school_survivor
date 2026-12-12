@@ -1,4 +1,5 @@
 import { STAGE_CONFIGS, isStageVisible } from './stageConfig.js'
+import { isTestSession } from './testSession.js'
 
 // QA 샌드박스 런(2026-11-29, Terry: Stage 7은 일반 플레이어에게 열지 않고 저장·기록·랭킹을 새로 쓰지 않는다).
 // 2026-12-01 Stage 7 공개(VISIBLE_STAGE_IDS) 뒤로는 ?qaStage=stage7이 열리지 않는다 — 비공개 초안(stage8~10)만 받는다.
@@ -12,8 +13,9 @@ import { STAGE_CONFIGS, isStageVisible } from './stageConfig.js'
 let qaSandboxRunActive = false
 
 // env 인자는 테스트 주입용. 기본값은 빌드 상수 import.meta.env.DEV를 그대로 읽는다.
+// 테스트 페이지(/test, QA 앱 빌드 — lib/testSession.js)는 프로덕션 빌드에서도 샌드박스를 연다. 그 로드 전체가 쓰기 없는 세션이다.
 export function isQaSandboxAllowed(env = import.meta.env) {
-  return env?.DEV === true && env?.PROD !== true
+  return (env?.DEV === true && env?.PROD !== true) || isTestSession()
 }
 
 export function setQaSandboxRunActive(active) {
@@ -27,7 +29,7 @@ export function isQaSandboxRunActive() {
 // 샌드박스로 들어갈 수 있는 스테이지: 존재하지만 일반 공개(VISIBLE_STAGE_IDS)되지 않은 스테이지만.
 // 공개 스테이지는 일반 흐름(로비 카드·해금)을 타야 한다.
 export function isQaSandboxStageId(stageId) {
-  return typeof stageId === 'string' && Object.hasOwn(STAGE_CONFIGS, stageId) && !isStageVisible(stageId)
+  return typeof stageId === 'string' && Object.hasOwn(STAGE_CONFIGS, stageId) && (isTestSession() || !isStageVisible(stageId))
 }
 
 // DEV 전용 URL 진입: ?qaStage=stage7 (바로 런), ?qaStage=stage7&qaRide=1 (탈것 전환 컷 → 런).

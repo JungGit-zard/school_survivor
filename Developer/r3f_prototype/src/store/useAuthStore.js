@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { captureGuestSession, createFirebaseAuthClient, isFirebaseAuthConfigured, peekPersistedGuest } from '../lib/firebaseAuth.js'
 import { flushCloudProgressBeforeSignOut, hydrateCloudProgress, isFirebaseProgressHydrated, setCloudProgressUser } from '../lib/firebaseProgress.js'
 import { applyPendingProfileNickname, completeGuestAccountTransfer, hasCapturedGuest, noteSignedInAccount } from '../lib/guestAccountTransfer.js'
+import { isTestSession } from '../lib/testSession.js'
 
 let authClientPromise = null
 let unsubscribeAuth = null
@@ -37,7 +38,8 @@ export const useAuthStore = create((set, get) => ({
 
       // 리다이렉트 로그인이 이번 로드에서 끝났으면 이 기기의 게스트 기록을 그 계정으로 옮긴다.
       // 게스트 세션 확인은 기기 저장소만 본다. 그래도 로그인 표시가 막히지 않게 최대 3초만 기다린다.
-      if (client.redirectSignInUser) {
+      // 테스트 페이지 로드(lib/testSession.js)는 게스트 기록을 계정으로 옮기지 않는다.
+      if (client.redirectSignInUser && !isTestSession()) {
         await Promise.race([captureGuestAfterRedirect(client.redirectSignInUser), new Promise((resolve) => setTimeout(resolve, 3000))])
       }
       unsubscribeAuth?.()
@@ -146,6 +148,7 @@ async function captureGuestAfterRedirect(user) {
 
 // 게스트 → Google 전환 직후 한 번. 진행도 불러오기와 나란히 백그라운드로 돈다.
 function startGuestAccountTransfer(user) {
+  if (isTestSession()) return
   if (!user?.uid || !hasCapturedGuest()) return
   noteSignedInAccount(user)
   void completeGuestAccountTransfer(user).catch((error) => {
@@ -159,6 +162,12 @@ function getAuthClient() {
 }
 
 export function syncCloudProgressUser(user) {
+  // 테스트 페이지 로드: 진행도를 불러오지도 묶지도 않는다. 로그인해도 진행도 모듈은 게스트처럼 비어 있고,
+  // 불러오기를 기다리는 모든 저장 경로가 그대로 멈춘다(마이그레이션도 돌지 않는다).
+  if (isTestSession()) {
+    useAuthStore.setState({ progressStatus: 'idle', progressError: null })
+    return
+  }
   setCloudProgressUser(user)
   if (!user) {
     useAuthStore.setState({ progressStatus: 'idle', progressError: null })

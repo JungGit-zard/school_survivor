@@ -21,6 +21,7 @@ import {
   updateFirebasePlayerProgress,
 } from './firebaseProgress.js'
 import { isProjectMaster } from './projectAdmin.js'
+import { isQaSandboxRunActive } from './qaSandbox.js'
 
 export const STAGE6_STORY_STAGE_ID = 'stage6'
 // 12-09 구출 장면으로 바뀌며 새 id(Terry "보여줘"): 12-07 장면을 본 계정(stage6Stranger = 1)도 새 장면을 한 번 본다.
@@ -256,6 +257,8 @@ export function hasSeenStage6Story() {
 // 컷이 끝날 때(탭 끝·건너뛰기) 한 번. 저장 요청은 하지 않는다 — 다음 정상 저장에 실린다.
 export function markStage6StorySeen() {
   sessionSeen.add(currentStoryOwnerKey())
+  // QA 샌드박스 판(테스트 페이지 포함)은 스토리 플래그를 계정에 쓰지 않는다 — 이번 세션 메모리만.
+  if (isQaSandboxRunActive()) return false
   if (!isFirebaseProgressHydrated()) return false
   if (peekFirebaseProgress('storyFlags', STAGE6_STORY_FLAG_ID) === 1) return false
   updateFirebasePlayerProgress((progress) => {

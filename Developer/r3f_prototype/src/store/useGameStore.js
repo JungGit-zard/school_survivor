@@ -119,6 +119,7 @@ import { XP_TO_NEXT_START, nextXpThreshold } from '../lib/xpCurve.js'
 import { addGuestSessionButtons, clampRunButtons } from '../lib/buttonCurrency.js'
 import { getStageObjectPlacements } from '../components/StageObjects/stageObjectPlacements.js'
 import { isQaSandboxAllowed, isQaSandboxStageId, setQaSandboxRunActive } from '../lib/qaSandbox.js'
+import { isTestSession } from '../lib/testSession.js'
 
 const FOLLOWUP_GUARANTEED_UPGRADE_BY_PREREQUISITE = Object.freeze({
   chibiko: 'acquireHanako',
@@ -339,13 +340,13 @@ export function buildInitialPlayer(levels, outfitId) {
 // WEAPON_CATALOG가 무기 base 스탯의 단일 진실이다. starter 무기는 startsActive:true로 시작,
 // 나머지는 unlock 카드가 fire될 때 비로소 weapons[key].active = true로 활성화.
 // might passive multiplier는 모든 무기에 동일 적용.
-function buildInitialWeapons(levels, { applyPermanent = true, bossPassiveUnlocks = {} } = {}) {
+function buildInitialWeapons(levels, { applyPermanent = true, bossPassiveUnlocks = {}, permanentLevels = null } = {}) {
   const mightMult = 1 + getPassiveEffect(levels, 'might') / 100
   // 손놀림 패시브: 모든 무기 쿨타임에 같은 배율. 무기 컴포넌트는 전부 store의 w.cooldown을 읽는다.
   const cooldownMult = 1 - getPassiveEffect(levels, 'cooldown') / 100
   const out = {}
   for (const [key, entry] of Object.entries(WEAPON_CATALOG)) {
-    const permanentBase = applyPermanent ? applyWeaponPermanentUpgradesToBaseWeapon(key, entry.base) : entry.base
+    const permanentBase = applyPermanent ? applyWeaponPermanentUpgradesToBaseWeapon(key, entry.base, permanentLevels?.[key]) : entry.base
     const passiveBase = applyBossPassiveDamageToBaseWeapon(key, permanentBase, bossPassiveUnlocks)
     const baseDamage = passiveBase?.damage ?? 0
     out[key] = {
@@ -416,6 +417,11 @@ function saveGoldTotal(value) {
     return progress
   })
   return true
+}
+
+// 불사를 계속 쥘 수 있는가: 검증된 신 계정, 또는 QA 샌드박스 판(테스트 페이지 — QA 앱은 로그인 없이 쓴다).
+function canHoldGodMode(state) {
+  return state.qaSandboxRun === true || isProjectMaster(useAuthStore.getState().user)
 }
 
 // QA 샌드박스 런이 끝나거나 바뀔 때 화면 골드 총액을 샌드박스 이전 값으로 되돌린다. 샌드박스에서 번 골드가
@@ -689,7 +695,7 @@ export const useGameStore = create(
       // 몸에 닿으면 접촉 이벤트 값 0이 온다 — 예전엔 피격음·진동·넉백·무적이 켜졌고, NaN은 HP를 NaN으로 만들어 죽지 않게 했다.
       if (!(amount > 0)) return false
       if (godMode) {
-        if (isProjectMaster(useAuthStore.getState().user)) return false
+        if (canHoldGodMode(get())) return false
         set({ godMode: false })
       }
       if (player.invulnerable && !ignoreInvulnerability) return false
@@ -764,7 +770,7 @@ export const useGameStore = create(
       const { player, phase, godMode } = get()
       if (phase !== 'playing') return false
       if (godMode) {
-        if (isProjectMaster(useAuthStore.getState().user)) return false
+        if (canHoldGodMode(get())) return false
         set({ godMode: false })
       }
       // ── 마틸다 즉사 판정 지점(단일). 곰돌이 잠옷(matildaDeathBlocks)은 여기서 phase를 바꾸기 전에 막는다.
@@ -829,7 +835,7 @@ export const useGameStore = create(
       if (phase !== 'playing') return false
       if (!(amount > 0)) return false
       if (godMode) {
-        if (isProjectMaster(useAuthStore.getState().user)) return false
+        if (canHoldGodMode(get())) return false
         set({ godMode: false })
       }
       const hp = Math.max(0, player.hp - amount)
@@ -879,7 +885,8 @@ export const useGameStore = create(
         set({ godMode: false })
         return true
       }
-      if (!isProjectMaster(useAuthStore.getState().user)) {
+      // 랭킹 판에서는 켜지 않는다: QA 샌드박스 판(테스트 페이지)이거나 DEV 빌드의 신 계정만.
+      if (get().qaSandboxRun !== true && (!import.meta.env.DEV || !isProjectMaster(useAuthStore.getState().user))) {
         set({ godMode: false })
         return false
       }
@@ -2080,6 +2087,8 @@ export const useGameStore = create(
 
     cheatAcquireWeapon: (id) => {
       if (!WEAPON_CATALOG[id]) return false
+      // 랭킹 판 치트 경로 차단: QA 샌드박스 판(테스트 페이지) 또는 DEV 빌드만.
+      if (get().qaSandboxRun !== true && !import.meta.env.DEV) return false
       set((s) => {
         const wpn = s.weapons[id]
         if (!wpn) return {}
@@ -2173,6 +2182,8 @@ export const useGameStore = create(
       const restartingQaSandbox = qaSandbox !== true && get().qaSandboxRun === true && stageId === get().currentStageId
       const sandbox = (qaSandbox === true || restartingQaSandbox) && isQaSandboxAllowed()
       if (qaSandbox === true && !sandbox) return false
+      // 테스트 페이지 로드(lib/testSession.js)는 샌드박스 판만 연다 — 새 판·일반 판 재시작·이어 가기 전부 거절.
+      if (isTestSession() && !sandbox) return false
       if (sandbox) {
         if (!isQaSandboxStageId(stageId) || preserveContinuousScore) return false
       } else if (!isStageVisible(stageId)) {
@@ -2431,3 +2442,6 @@ useGameStore.subscribe(
   setCriticalDamageBonus,
   { fireImmediately: true },
 )
+
+// 테스트 페이지의 샌드박스 빌드 프리셋(lib/qaRunBuild.js)이 판 시작 직후 같은 규칙으로 다시 만들 때 쓴다. 다른 곳에서 쓰지 않는다.
+export const _qaBuildHelpers = Object.freeze({ buildInitialWeapons, buildGrowthMultiplier, applyMagnetPassive })

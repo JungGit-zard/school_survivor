@@ -1,4 +1,5 @@
 import { getFirebaseConfig } from './firebaseAuth.js'
+import { isTestSession } from './testSession.js'
 import { getSavedNickname, validateNickname } from './userNickname.js'
 import { t } from './i18n.js'
 import { isPlayerOutfitId } from './playerOutfitIds.js'
@@ -75,7 +76,24 @@ function enqueueGuestWrite(user, operation) {
   queued.then(cleanup, cleanup)
   return queued
 }
-async function getClient(user) {
+// 테스트 페이지 로드(lib/testSession.js): 읽기(get/onValue/query)는 그대로, 쓰기 메서드는 전부 거절한다.
+const RANKING_WRITE_METHODS = ['set', 'update', 'remove', 'push', 'runTransaction', 'setWithPriority', 'setPriority']
+function rejectRankingWrite() {
+  return Promise.reject(new Error('Ranking writes are disabled in the test session.'))
+}
+
+// async가 아닌 그대로 넘기는 함수다: 일반 경로의 마이크로태스크 순서를 예전 getClient와 똑같이 둔다.
+function getClient(user) {
+  if (!isTestSession()) return getClientUnchecked(user)
+  // 익명 게스트 클라이언트는 만들지 않는다(익명 로그인 자체가 계정 생성이다).
+  return getClientUnchecked(user?.isAnonymous ? undefined : user).then(({ db, mod }) => {
+    const writeDead = { ...mod }
+    for (const name of RANKING_WRITE_METHODS) writeDead[name] = rejectRankingWrite
+    return { db, mod: writeDead }
+  })
+}
+
+async function getClientUnchecked(user) {
   if (_testClient) return _testClient
   if (user?.isAnonymous) {
     if (!guestClientPromise) guestClientPromise = import('./guestRankingIdentity.js').then(module => module.getGuestRankingClient()).catch(error => { guestClientPromise = null; throw error })

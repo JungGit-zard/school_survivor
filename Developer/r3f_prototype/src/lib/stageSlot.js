@@ -10,6 +10,8 @@
 // (runLedger 행 1회 쓰기 + resultWrites)이 보장하고, 여기서는 Web Locks로 아직 살아 있는 탭의 칸을 다른 탭이
 // 가로채지 않게 한다. 게스트는 칸을 열지 않는다. 저장소가 없거나 던져도 게임은 똑같이 돈다(모든 접근이 try/catch).
 
+import { isTestSession } from './testSession.js'
+
 const KEY_PREFIX = 'school_survivor:stageSlot:'
 const PENDING_PREFIX = 'school_survivor:stagePending:'
 const LOCK_PREFIX = 'school_survivor:run:'
@@ -160,6 +162,11 @@ export async function withFreeRunLock(runKey, task) {
 // 새 스테이지의 칸을 연다. 같은 계정 칸에 다른 스테이지가 남아 있으면 덮어쓰기 전에 "보내는 중"으로 옮긴다
 // (닫힌 탭이 남긴 기록을 잃지 않는다). 아직 살아 있는 다른 탭의 칸이었다면 그 탭이 끝날 때 자기 결과로 덮는다.
 export function openStageSlot({ uid, runId, stageId, at = Date.now() }) {
+  // 테스트 페이지 로드(lib/testSession.js)는 결과 칸을 열지 않는다(샌드박스 resetGame도 이미 건너뛴다 — 이중 잠금).
+  if (isTestSession()) {
+    live = null
+    return null
+  }
   const runKey = toStageRunKey(runId)
   if (typeof uid !== 'string' || !uid || !runKey || !STAGE_ID_PATTERN.test(stageId)) {
     live = null

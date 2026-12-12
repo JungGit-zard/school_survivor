@@ -20,6 +20,7 @@ import {
 import { useAuthStore } from './store/useAuthStore.js'
 import { isFirebaseStudioRuntimeReady } from './lib/studioRuntimeState.js'
 import { isProjectMaster } from './lib/projectAdmin.js'
+import { isQaAppBuild, isTestSessionPathname } from './lib/testSession.js'
 import { t } from './lib/i18n.js'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
 
@@ -32,6 +33,8 @@ const AdminPage = lazy(() => import('./components/AdminPage.jsx'))
 const GraphicsStudio = lazy(() => import('./components/GraphicsStudio.jsx'))
 const ReadyGameApp = lazy(() => import('./components/ReadyGameApp.jsx'))
 const InspectionModeScreen = lazy(() => import('./components/InspectionModeScreen.jsx'))
+// 테스트 페이지(/test 또는 QA 앱 빌드): 자기 청크. 웹은 프로젝트 마스터만, QA 앱은 빌드 자체가 관문이다.
+const TestPage = lazy(() => import('./components/TestPage.jsx'))
 
 installPlayerStorageFatalGuard()
 
@@ -98,6 +101,8 @@ export default function App() {
     && window.location.pathname.startsWith('/admin')
   const isLandingRoute = typeof window !== 'undefined'
     && window.location.pathname === '/landing'
+  const isTestRoute = typeof window !== 'undefined'
+    && isTestSessionPathname(window.location.pathname)
 
   useEffect(() => {
     void initializeAuth()
@@ -303,6 +308,9 @@ export default function App() {
 
   const studioReady = studioCloudStatus === 'remote-applied'
     && isFirebaseStudioRuntimeReady()
+  // QA 앱 빌드(VITE_QA_APP=1, Terry 폰 전용): 어느 주소든 테스트 페이지가 첫 화면이다. 로그인 없이 들어가며,
+  // 그 로드 전체가 쓰기 없는 세션이라(lib/testSession.js) 저장·랭킹·GA4에 닿지 않는다.
+  if (isQaAppBuild()) return <TestPageRoute />
   // 留덉뒪?곌? ?꾨땶
   if (isGraphicsStudioRoute
     && authStatus === 'signedIn' && !isProjectMaster(authUser)) {
@@ -357,6 +365,18 @@ export default function App() {
         </Suspense>
       </ErrorBoundary>
     )
+  }
+
+  // 웹 /test: 프로젝트 마스터만. 로그인·로그아웃 단추는 두지 않는다(메인 게임에서 로그인한 뒤 연다).
+  if (isTestRoute) {
+    if (authStatus === 'checking') return <TestGate message={t('app.checkingAuth')} />
+    if (authStatus !== 'signedIn' || !authUser?.uid) {
+      return <TestGate message="메인 게임에서 로그인한 뒤 다시 열어 주세요." showHome />
+    }
+    if (!isProjectMaster(authUser)) {
+      return <TestGate title={t('app.adminDeniedTitle')} message="테스트 페이지는 프로젝트 마스터만 열 수 있습니다." showHome />
+    }
+    return <TestPageRoute />
   }
 
   if (getInspectionPhase(inspectionState, inspectionNowMs) === 'active') {
@@ -420,6 +440,32 @@ function AppBootstrap({ message, onRetry = null }) {
           {t('common.retry')}
         </button>
       )}
+    </main>
+  )
+}
+
+function TestPageRoute() {
+  return (
+    <ErrorBoundary fallback={({ retry, reload }) => <RouteLoadFailure label="테스트 페이지" retry={retry} reload={reload} />}>
+      <Suspense fallback={<div style={styles.routeLoading}>테스트 페이지를 불러오는 중입니다.</div>}>
+        <TestPage />
+      </Suspense>
+    </ErrorBoundary>
+  )
+}
+
+function TestGate({ title = null, message, showHome = false }) {
+  return (
+    <main style={styles.studioBootstrap} data-testid="test-gate">
+      <section role="alertdialog" aria-modal="true" style={styles.fatalDialog}>
+        {title && <h1 style={styles.fatalTitle}>{title}</h1>}
+        <p style={styles.fatalMessage}>{message}</p>
+        {showHome && (
+          <button type="button" style={styles.studioBootstrapRetry} onClick={() => window.location.assign('/')}>
+            메인 게임으로
+          </button>
+        )}
+      </section>
     </main>
   )
 }

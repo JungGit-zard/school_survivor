@@ -7,6 +7,7 @@
 // firebase/analytics is imported lazily so it is not part of the main bundle.
 // No PII: params are limited to primitive values, and identity-like keys are dropped.
 import { getFirebaseConfig, isFirebaseAuthConfigured, isGraphicsStudioLocation, resolveFirebaseAppForRoute } from './firebaseAuth.js'
+import { isTestSession, isTestSessionPathname } from './testSession.js'
 
 const BLOCKED_PARAM_KEY = /(uid|email|name|user|phone|token)/i
 const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '0.0.0.0', '::1', '[::1]'])
@@ -29,6 +30,8 @@ export function isAnalyticsEnabled(env = getDefaultEnv(), globalScope = getDefau
   if (!location || location.protocol !== 'https:') return false
   if (LOCAL_HOSTNAMES.has(location.hostname)) return false
   if (isGraphicsStudioLocation(location)) return false
+  // 테스트 페이지(/test, QA 앱 빌드)는 그 로드 전체에서 GA4를 켜지 않는다.
+  if (isTestSession() || isTestSessionPathname(location.pathname)) return false
   if (!isFirebaseAuthConfigured(env)) return false
   return Boolean(getFirebaseConfig(env, globalScope).measurementId)
 }

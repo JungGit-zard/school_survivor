@@ -1,5 +1,6 @@
 import { getFirebaseConfig, isFirebaseAuthConfigured } from './firebaseAuth.js'
 import { normalizeBossPassiveUnlocks } from './bossPassiveItems.js'
+import { isTestSession } from './testSession.js'
 import { reconcileMissionProgress } from './missionProgress.js'
 import { isPlayerAppearance } from './playerAppearance.js'
 import { isPlayerOutfitId } from './playerOutfitIds.js'
@@ -1562,6 +1563,8 @@ export function _seedHydratedFirebaseProgressForTests(user = { uid: 'test-user' 
 
 async function getProgressClient() {
   if (testProgressClient) return testProgressClient
+  // 테스트 페이지 로드(lib/testSession.js): 진행도 클라이언트를 아예 주지 않는다 — 불러오기·저장·미션 수령·동의·구매·옷 저장 전부.
+  if (isTestSession()) throw new Error('Progress is disabled in the test session.')
   if (!progressClientPromise) {
     progressClientPromise = createFirebaseProgressClient().catch(error => {
       progressClientPromise = null

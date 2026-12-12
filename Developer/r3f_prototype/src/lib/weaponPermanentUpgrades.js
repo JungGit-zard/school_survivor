@@ -229,9 +229,10 @@ function applySafeNumericPermanentEffects(id, level, out) {
   }
 }
 
-export function applyWeaponPermanentUpgradesToBaseWeapon(id, weapon) {
+// levelOverride(정수)는 테스트 페이지의 샌드박스 빌드 프리셋용(lib/qaRunBuild.js). 평소 호출은 넘기지 않는다.
+export function applyWeaponPermanentUpgradesToBaseWeapon(id, weapon, levelOverride) {
   if (!weapon || typeof weapon !== 'object') return weapon
-  const level = getWeaponPermanentUpgradeLevel(id)
+  const level = Number.isInteger(levelOverride) ? levelOverride : getWeaponPermanentUpgradeLevel(id)
   if (level <= 0) return weapon
   const out = { ...weapon, permanentUpgradeLevel: level }
   const damageMultiplier = getDamageMultiplier(id, level)
