@@ -6,6 +6,8 @@
 //   playBusRampageHits(count, dtMs)        친 스텝(프레임)마다 한 번: 친 마릿수, 그 스텝의 길이(ms). 치기·사망 발성 간격은 판 자체 시계로
 //                                          잰다 — dtMs와 지난 호출 뒤 벽시계 경과 중 큰 쪽, 한 번에 최대 250ms. dtMs가 없으면 벽시계(performance.now)
 //   stopBusRampageAudio({ arrived })       엔진 0.6초 페이드 정지. arrived면 문 '딩동-치익 덜컥' → 1.05초 뒤 기사 「종점이다~」
+//   playBusRampageStallSmash(count)        (2026-12-12 추가) 노점을 부순 프레임에 한 번 — 노점 부서짐 음원(stallSmash) 그대로
+//   playBusRampageBusSwitch()              (2026-12-12 추가) 노란 학원 버스와 갈아탄 프레임에 한 번 — 문 '딩동-치익 덜컥'
 // 다섯 함수 모두 오디오 잠금 해제 전·효과음 음소거 중·두 번 연달아 불러도 안전하고 절대 throw하지 않는다.
 // 버스 판은 일반 처치 경로를 타지 않으므로 사망 발성도 이 모듈이 직접 낸다(2026-12-12 Terry 「그 죽는 음성이 재미있으니까
 // 그런 스타일로 전부 교체해」 — 코스트런식 사망 발성 5종, lib/enemyDeathSfx.js의 같은 풀). 겹침 규칙은 아래 5).
@@ -44,9 +46,12 @@ export const BUS_DRIVER_END_SFX = 'busDriverEnd'
 export const BUS_SQUISH_SFX_IDS = Object.freeze(['busSquish1', 'busSquish2', 'busSquish3'])
 export const BUS_SQUISH_BIG_SFX = 'busSquishBig'
 export const BUS_DEATH_CRY_SFX_IDS = ZOMBIE_DEATH_SFX_IDS
+// 노점 부서짐(2026-12-12 버스 판 노점 3개): 스7·스8 노점·리어카가 부서질 때와 같은 음원 '우지끈-쿵-쨍그랑'(lib/stallSfx.js STALL_SFX.smash).
+// 새 음원 없음. 레지스트리 쿨다운 600ms — 노점은 판에 셋뿐이다.
+export const BUS_STALL_SMASH_SFX = 'stallSmash'
 export const BUS_RAMPAGE_SFX_IDS = Object.freeze([
   BUS_RAMPAGE_HORN_SFX, BUS_DOOR_CHIME_SFX, BUS_DRIVER_GO_SFX, BUS_DRIVER_END_SFX, ...BUS_SQUISH_SFX_IDS, BUS_SQUISH_BIG_SFX,
-  ...BUS_DEATH_CRY_SFX_IDS,
+  ...BUS_DEATH_CRY_SFX_IDS, BUS_STALL_SMASH_SFX,
 ])
 
 export const BUS_HIT_MIN_INTERVAL_MS = 125 // 초당 최대 8번
@@ -363,6 +368,26 @@ export function playBusRampageHits(count, dtMs) {
     }
     lastSquish = pickNoRepeat(BUS_SQUISH_SFX_IDS.length, lastSquish) // 직전 음원은 빼고 남은 둘 중 하나
     emit(BUS_SQUISH_SFX_IDS[lastSquish], hits >= BUS_HIT_BIG_COUNT ? 0.9 : hits === 2 ? 0.8 : 0.7, rate)
+  } catch { /* ignore */ }
+}
+
+// 버스가 노점을 받아 부순 프레임에 한 번(count = 그 프레임에 부서진 노점 수 — 둘이 겹쳐도 소리는 하나, 조금 크게).
+// 판이 돌 때만(시작 전·끝난 뒤 무시). 피치는 stallSfx.cueStallSmash와 같은 0.97~1.03배.
+export function playBusRampageStallSmash(count = 1) {
+  try {
+    if (!running) return
+    const n = Math.floor(Number(count))
+    if (!Number.isFinite(n) || n <= 0) return
+    const r = Math.min(1, Math.max(0, Number(hooks.random()) || 0))
+    emit(BUS_STALL_SMASH_SFX, n >= 2 ? 0.95 : 0.85, 0.97 + r * 0.06)
+  } catch { /* ignore */ }
+}
+
+// 노란 학원 버스 ↔ 마을버스 갈아탄 프레임에 한 번: 문 '딩동-치익 덜컥'(타는 곳과 같은 음원). 엔진 루프는 그대로 돈다.
+export function playBusRampageBusSwitch() {
+  try {
+    if (!running) return
+    emit(BUS_DOOR_CHIME_SFX, 0.7)
   } catch { /* ignore */ }
 }
 

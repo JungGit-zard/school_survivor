@@ -391,17 +391,24 @@ function writeAxles(mesh, spin) {
 }
 
 // showDriver=false: 운전석을 비운다(기사가 밖에 서서 손짓하는 주차 장면 — Stage8ExitBus.jsx).
-export default function RampageBus({ speed = 0, steer = 0, impactAt = null, rider = null, headlightBeams = true, showDriver = true }) {
+// active(숫자·불 또는 ref, 기본 true): false면 기사·전조등 빛을 감춘다(버스 판에서 노란 학원 버스로 갈아타 세워 둔 마을버스 — 2026-12-12).
+//   기사는 마운트된 채 보이기만 바뀐다(갈아탈 때 새로 짓지 않는다).
+export default function RampageBus({ speed = 0, steer = 0, impactAt = null, rider = null, headlightBeams = true, showDriver = true, active = true }) {
   const geo = getRampageBusGeometries()
   const mats = getRampageBusMaterials()
   const rigRef = useRef(null)
   const axleRef = useRef(null)
+  const driverRef = useRef(null)
+  const beamRef = useRef(null)
   const st = useRef({ t: 0, spin: 0 })
   const steerSmoothRef = useRef(0) // 기사 핸들도 이 부드러운 값을 본다
-  const props = useRef({ speed, steer, impactAt })
-  props.current.speed = speed; props.current.steer = steer; props.current.impactAt = impactAt
+  const props = useRef({ speed, steer, impactAt, active })
+  props.current.speed = speed; props.current.steer = steer; props.current.impactAt = impactAt; props.current.active = active
   useEffect(() => { if (axleRef.current) writeAxles(axleRef.current, st.current.spin) }, [])
   useFrame((_, delta) => {
+    const on = readValue(props.current.active) !== false
+    if (driverRef.current) driverRef.current.visible = on
+    if (beamRef.current) beamRef.current.visible = on
     const dt = Math.min(delta, 0.1)
     const s = st.current
     const spd = Number(readValue(props.current.speed)) || 0
@@ -423,7 +430,7 @@ export default function RampageBus({ speed = 0, steer = 0, impactAt = null, ride
           <mesh name="rampage-bus-body" geometry={geo.body} material={mats.body} dispose={null} />
           <mesh name="rampage-bus-lamps" geometry={geo.lamps} material={mats.lamp} dispose={null} />
           <mesh name="rampage-bus-decals" geometry={geo.decals} material={mats.decal} dispose={null} />
-          {showDriver && <BusDriverModel pose="drive" steer={steerSmoothRef} position={RAMPAGE_BUS_DRIVER_SLOT} />}
+          {showDriver && <group ref={driverRef} name="rampage-bus-driver-seat"><BusDriverModel pose="drive" steer={steerSmoothRef} position={RAMPAGE_BUS_DRIVER_SLOT} /></group>}
           <mesh name="rampage-bus-glass" geometry={geo.glass} material={mats.glass} renderOrder={3} dispose={null} />
         </group>
         {rider && (
@@ -434,7 +441,7 @@ export default function RampageBus({ speed = 0, steer = 0, impactAt = null, ride
       </group>
       <group name="rampage-bus-ground" scale={RAMPAGE_BUS_MODEL_SCALE}>
         <instancedMesh ref={axleRef} name="rampage-bus-wheels" args={[geo.axle, mats.body, 2]} frustumCulled={false} dispose={null} />
-        {headlightBeams && <mesh name="rampage-bus-headlight-beams" geometry={geo.beams} material={mats.beam} renderOrder={2} dispose={null} />}
+        {headlightBeams && <mesh ref={beamRef} name="rampage-bus-headlight-beams" geometry={geo.beams} material={mats.beam} renderOrder={2} dispose={null} />}
       </group>
     </group>
   )

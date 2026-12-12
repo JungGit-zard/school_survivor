@@ -395,3 +395,47 @@ describe('busRampageAudio — engine loop render', () => {
     expect(Math.abs(loop[0] - loop[loop.length - 1])).toBeLessThanOrEqual(maxStep)
   })
 })
+
+describe('busRampageAudio — stall smash + bus switch (2026-12-12)', () => {
+  it('stall smash reuses the stage stall break sound (stallSmash), is preloaded, and only plays while the round runs', async () => {
+    const { playBusRampageStallSmash, BUS_STALL_SMASH_SFX } = await import('./busRampageAudio.js')
+    const { STALL_SFX } = await import('./stallSfx.js')
+    expect(BUS_STALL_SMASH_SFX).toBe(STALL_SFX.smash)
+    expect(BUS_RAMPAGE_SFX_IDS).toContain(BUS_STALL_SMASH_SFX)
+    playBusRampageStallSmash(1)
+    expect(emitted).toHaveLength(0) // before start
+    startBusRampageAudio()
+    emitted.length = 0
+    playBusRampageStallSmash(1)
+    playBusRampageStallSmash(0)
+    playBusRampageStallSmash('x')
+    playBusRampageStallSmash(2)
+    expect(ids()).toEqual(['stallSmash', 'stallSmash'])
+    expect(emitted[0].rate).toBeGreaterThanOrEqual(0.97)
+    expect(emitted[0].rate).toBeLessThanOrEqual(1.03)
+    expect(emitted[1].volume).toBeGreaterThan(emitted[0].volume)
+    stopBusRampageAudio()
+    emitted.length = 0
+    playBusRampageStallSmash(1)
+    expect(emitted).toHaveLength(0) // after stop
+  })
+  it('bus switch plays the door chime once, keeps the engine running, and is silent outside the round', async () => {
+    const { playBusRampageBusSwitch } = await import('./busRampageAudio.js')
+    const ctx = fakeContext()
+    useHooks({ getContext: () => ctx })
+    playBusRampageBusSwitch()
+    expect(emitted).toHaveLength(0)
+    startBusRampageAudio()
+    emitted.length = 0
+    playBusRampageBusSwitch()
+    expect(ids()).toEqual(['busDoorChime'])
+    expect(ctx.sources).toHaveLength(1)
+    expect(ctx.sources[0].stop).not.toHaveBeenCalled() // the engine loop is never restarted or stopped by a switch
+    setBusRampageEngine(1)
+    expect(ctx.sources[0].playbackRate.events.length).toBeGreaterThan(0)
+    stopBusRampageAudio()
+    emitted.length = 0
+    playBusRampageBusSwitch()
+    expect(emitted).toHaveLength(0)
+  })
+})

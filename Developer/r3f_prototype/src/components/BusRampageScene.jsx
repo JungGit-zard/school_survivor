@@ -17,13 +17,19 @@
 //    풀 레이어는 refs.playerPos와의 거리로 세부 단계를 고르므로 판 동안 playerPos = 버스 위치(언마운트 때 원래 값으로 되돌린다).
 //  - 스토어: reportBusRampage({ kills, remainingSec })는 값이 바뀔 때만(남은 초는 올림 정수), finishBusRampage()는 sim.done 때 한 번.
 //  - 소리: lib/busRampageAudio.js만 부른다.
+//  - 노점 3개(2026-12-12): BusRampageStalls가 sim.stalls를 그리고 부서짐(파편·붕어빵·먼지)을 맞춘다. 부순 프레임에 노점 부서짐 소리 + 버스 덜컹.
+//  - 노란 학원 버스(2026-12-12): 세워 둔 버스와 모는 버스를 sim.drivenBus로 갈라 그린다(RampageBus = 0, RampageYellowBus = 1). 기사는 두 버스에
+//    다 마운트돼 있고 모는 버스에서만 보인다. 로자리는 하나(riderRef)만 있고 모는 버스의 자리로 따라간다. 갈아탄 프레임에 문 소리 + 연기 한 번.
+//    카메라는 늘 모는 버스(sim.bus*)를 따라간다(줌 그대로).
 // 매 프레임 할당 없음. 이 장면의 useFrame은 우선순위 −1(풀 레이어보다 먼저). 판 동안 본편 Game 카메라 추적은 쉰다(Game.jsx).
 // 마운트: 기사 제안 컷이 떠 있는 동안 숨김·정지로 미리 마운트(환경·셰이더를 컷 뒤에서) → store.busRampage가 켜지면 보이고 시작.
 // 끝난 판에 다시 마운트되면(결과 → 상점 → 돌아오기) 소리·초기화 없이 종점 자세만 보인다. playerPos는 되돌리지 않는다(새 판이 스스로 정한다).
-import { useEffect, useMemo, useRef } from 'react'
+import { Suspense, useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import RampageBus from './RampageBus.jsx'
+import RampageBus, { RAMPAGE_BUS_IMPACT, RAMPAGE_BUS_RIDER_SLOT } from './RampageBus.jsx'
+import RampageYellowBus, { YELLOW_BUS_RIDER_SLOT } from './RampageYellowBus.jsx'
+import BusRampageStalls from './BusRampageStalls.jsx'
 import { FloorVisual } from './Floor.jsx'
 import { PlayerVisual, loadSavedPlayerAppearance } from './Player.jsx'
 import KnockFlightDeathLayer from './KnockFlightDeathLayer.jsx'
@@ -41,7 +47,9 @@ import { EXPANSION_STAGE_VISUALS } from '../lib/expansionVisuals.js'
 import { GAME_CAMERA_BACK, GAME_CAMERA_HEIGHT, getStageCameraEndReveal } from '../lib/gameCameraFraming.js'
 import { getStageBounds } from '../lib/stageConfig.js'
 import { useGameStore } from '../store/useGameStore.js'
-import { playBusRampageHits, setBusRampageEngine, startBusRampageAudio, stopBusRampageAudio } from '../lib/busRampageAudio.js'
+import {
+  playBusRampageBusSwitch, playBusRampageHits, playBusRampageStallSmash, setBusRampageEngine, startBusRampageAudio, stopBusRampageAudio,
+} from '../lib/busRampageAudio.js'
 
 export const BUS_RAMPAGE_FIXED_STEP = 1 / 60
 const MAX_STEPS_PER_FRAME = 6
@@ -57,6 +65,8 @@ const NO_POP = () => {} // 버스 판에서는 터진 자리에 정화 학생을
 
 const STILL = { current: false }
 const STAGE7 = BUS_RAMPAGE_BOARD_ID
+// 판 보드(정적 데이터 — 판마다 같다). 노점 그림 층이 같은 stalls 배열로 모델을 한 번 짓는다.
+const BOARD = getRampageBoard(STAGE7)
 
 // 풀 몸 크기(본편 Enemies 스폰과 같은 식) · 날아가는 몸 크기(knockFlight 기본 0.333 = 보통 크기).
 const visualScaleOf = (type) => (ENEMY_STATS[type]?.scale ?? 1) * ENEMY_SIZE_MULTIPLIER
@@ -92,9 +102,9 @@ function readInput(out) {
 }
 
 function createRunner() {
-  const board = getRampageBoard(STAGE7)
+  const board = BOARD
   const seed = ((performance.now() * 1000) >>> 0) || 1
-  const sim = createRampageSim({ bounds: board.bounds, obstacles: board.obstacles, spawnArea: board.spawnArea, seed })
+  const sim = createRampageSim({ bounds: board.bounds, obstacles: board.obstacles, stalls: board.stalls, parkedBus: board.parkedBus, spawnArea: board.spawnArea, seed })
   const n = sim.zAlive.length
   return {
     sim,
@@ -111,11 +121,14 @@ function createRunner() {
     focus: new THREE.Vector3(sim.busX, 0, sim.busZ),
     lookAhead: 0,
     cameraReady: false,
-    // 버스 연출
+    // 버스 연출(지금 모는 버스 값). 버스마다(0 초록 · 1 노랑): 모는 버스만 속도·조향·충격·기사를 받고, 세워 둔 버스는 0.
     speedRef: { current: 0 },
     steerRef: { current: 0 },
     impactRef: { current: null },
+    bus: [0, 1].map((i) => ({ speed: { current: 0 }, steer: { current: 0 }, impact: { current: null }, active: { current: i === 0 } })),
     prevHeading: sim.busHeading,
+    prevDriven: 0,
+    riderT: 0,
     // 스토어·소리 보고
     reportedKills: -1,
     reportedSec: -1,
@@ -205,8 +218,9 @@ function releasePoolSlots(r) {
 // 속도 = 날림 + 버스 속도(버스가 날아가는 몸을 따라잡아 실내로 들어오지 않게).
 export const BUS_RAMPAGE_FLIGHT_CLEARANCE = 0.25
 const _flightStart = { x: 0, z: 0 }
-/** (x, z)에서 방향 (dx, dz)로 가다 버스 몸 상자(반폭 × 반길이 + 여유) 밖에 처음 닿는 점. 이미 밖이면 그대로. 할당 없음. */
-export function flightStartOutsideBus(busX, busZ, heading, x, z, dx, dz, out = _flightStart) {
+/** (x, z)에서 방향 (dx, dz)로 가다 버스 몸 상자(반폭 × 반길이 + 여유) 밖에 처음 닿는 점. 이미 밖이면 그대로. 할당 없음.
+ *  halfW/halfL = 모는 버스의 판정 반크기(기본 마을버스, 노란 학원 버스는 1 × 2). */
+export function flightStartOutsideBus(busX, busZ, heading, x, z, dx, dz, out = _flightStart, halfW = RAMPAGE_BUS_HALF_WIDTH, halfL = RAMPAGE_BUS_HALF_LENGTH) {
   const fx = Math.sin(heading), fz = Math.cos(heading)
   const len = Math.hypot(dx, dz) || 1
   const ux = dx / len, uz = dz / len
@@ -214,7 +228,7 @@ export function flightStartOutsideBus(busX, busZ, heading, x, z, dx, dz, out = _
   const rx = x - busX, rz = z - busZ
   const pa = rx * fz - rz * fx, pb = rx * fx + rz * fz
   const da = ux * fz - uz * fx, db = ux * fx + uz * fz
-  const ha = RAMPAGE_BUS_HALF_WIDTH + BUS_RAMPAGE_FLIGHT_CLEARANCE, hb = RAMPAGE_BUS_HALF_LENGTH + BUS_RAMPAGE_FLIGHT_CLEARANCE
+  const ha = halfW + BUS_RAMPAGE_FLIGHT_CLEARANCE, hb = halfL + BUS_RAMPAGE_FLIGHT_CLEARANCE
   let t = 0
   if (Math.abs(pa) < ha && Math.abs(pb) < hb) {
     const ta = Math.abs(da) > 1e-6 ? ((da > 0 ? ha : -ha) - pa) / da : Infinity
@@ -235,7 +249,7 @@ function emitKillFlights(sim) {
     const coast = sim.eventType[e] === COAST_RUN_ZOMBIE_TYPE_CODE
     const pool = coast ? busRampageCoastRunFlightPool : busRampageFlightPool
     const type = coast ? null : enemyTypeFromCode(sim.eventType[e]) ?? 'E01'
-    const p = flightStartOutsideBus(sim.busX, sim.busZ, sim.busHeading, sim.eventX[e], sim.eventZ[e], sim.eventVX[e], sim.eventVZ[e])
+    const p = flightStartOutsideBus(sim.busX, sim.busZ, sim.busHeading, sim.eventX[e], sim.eventZ[e], sim.eventVX[e], sim.eventVZ[e], _flightStart, sim.busHalfW, sim.busHalfL)
     const slot = coast
       ? spawnKnockFlightDeath(pool, p.x, NaN, p.z, sim.eventVX[e], sim.eventVZ[e], COAST_RUN_FLIGHT_SCALE, COAST_RUN_PALETTES[sim.eventColor[e]] ?? COAST_RUN_PALETTES[0])
       : spawnKnockFlightDeath(pool, p.x, NaN, p.z, sim.eventVX[e], sim.eventVZ[e], flightScaleOf(type), ZOMBIE_PALETTE[type] ?? ZOMBIE_PALETTE.E01)
@@ -308,7 +322,9 @@ const DEFAULT_CLEANUP_HOOKS = Object.freeze({ releaseSlots: releasePoolSlots, st
 
 export default function BusRampageScene({ resetKey = 0 }) {
   const runner = useMemo(() => runnerForMount(resetKey), [resetKey])
-  const busRef = useRef(null)
+  const busRef = useRef(null) // 초록 마을버스(버스 0)
+  const yellowRef = useRef(null) // 노란 학원 버스(버스 1)
+  const riderRef = useRef(null) // 로자리: 지금 모는 버스의 자리로 따라간다(다시 마운트하지 않는다)
   const sceneRef = useRef(null)
   const ambient = EXPANSION_STAGE_VISUALS[STAGE7]?.ambient
   // 판(store.busRampage)이 있을 때만 보인다. 기사 제안 컷 동안은 숨긴 채 미리 지어 둔다.
@@ -337,6 +353,8 @@ export default function BusRampageScene({ resetKey = 0 }) {
     const active = !!round.active && !sim.done && !r.finished
     if (!r.viewReady) { updateCamera(r, state.camera, 0); publishView(r, state.camera); r.viewReady = true } // 첫 스텝 전에 실제 view
     let hits = 0
+    let smashes = 0
+    let switched = 0
     if (active) {
       readInput(r.input)
       r.acc += dt
@@ -344,19 +362,47 @@ export default function BusRampageScene({ resetKey = 0 }) {
       while (r.acc >= BUS_RAMPAGE_FIXED_STEP && steps < MAX_STEPS_PER_FRAME) {
         stepRampageSim(sim, r.input, BUS_RAMPAGE_FIXED_STEP, r.view)
         hits += emitKillFlights(sim) // 이벤트 버퍼는 스텝마다 다시 쓰이므로 스텝마다 읽는다
+        smashes += sim.stallBreakCount // 'stall-break' — 그림은 BusRampageStalls가 sim.stallBroken으로 맞춘다
+        switched += sim.busSwitched // 'bus-switch'
         r.acc -= BUS_RAMPAGE_FIXED_STEP
         steps += 1
       }
       if (steps === MAX_STEPS_PER_FRAME) r.acc = 0 // 긴 멈춤 뒤 따라잡기 폭주 방지
     }
-    // 버스 자세 + 연출 값
-    const bus = busRef.current
-    if (bus) { bus.position.set(sim.busX, 0, sim.busZ); bus.rotation.y = sim.busHeading }
-    const dh = Math.atan2(Math.sin(sim.busHeading - r.prevHeading), Math.cos(sim.busHeading - r.prevHeading))
+    // 버스 두 대 자세: 모는 버스 = sim.bus*, 세워 둔 버스 = sim.parked*.
+    const driven = sim.drivenBus
+    const green = busRef.current; const yellow = yellowRef.current
+    const drivenObj = driven === 0 ? green : yellow
+    const parkedObj = driven === 0 ? yellow : green
+    if (drivenObj) { drivenObj.position.set(sim.busX, 0, sim.busZ); drivenObj.rotation.y = sim.busHeading }
+    if (parkedObj) { parkedObj.position.set(sim.parkedX, 0, sim.parkedZ); parkedObj.rotation.y = sim.parkedHeading }
+    let dh = Math.atan2(Math.sin(sim.busHeading - r.prevHeading), Math.cos(sim.busHeading - r.prevHeading))
+    if (driven !== r.prevDriven) { dh = 0; r.prevDriven = driven } // 갈아탄 프레임: heading이 튀어도 핸들을 꺾지 않는다
     r.prevHeading = sim.busHeading
     r.steerRef.current = active && dt > 0 ? Math.max(-1, Math.min(1, (dh / dt) / BUS_RAMPAGE.turnRate)) : 0
     r.speedRef.current = sim.busSpeed
     if (hits > 0) { r.impactRef.current = performance.now(); playBusRampageHits(hits, dt * 1000) }
+    if (smashes > 0) { r.impactRef.current = performance.now(); playBusRampageStallSmash(smashes) }
+    if (switched > 0) playBusRampageBusSwitch()
+    for (let i = 0; i < 2; i += 1) {
+      const b = r.bus[i]
+      const mine = i === driven
+      b.active.current = mine
+      b.speed.current = mine ? sim.busSpeed : 0
+      b.steer.current = mine ? r.steerRef.current : 0
+      if (mine) b.impact.current = r.impactRef.current
+    }
+    // 로자리: 모는 버스의 탈 자리(마을버스 = 승강문 앞 실내, 학원 버스 = 지붕 위 기사 옆) + 친 순간 버스와 같이 통 튄다.
+    const rider = riderRef.current
+    if (rider) {
+      const [sx, sy, sz] = driven === 0 ? RAMPAGE_BUS_RIDER_SLOT : YELLOW_BUS_RIDER_SLOT
+      const c = Math.cos(sim.busHeading), s = Math.sin(sim.busHeading)
+      const hitAt = Number(r.impactRef.current)
+      const age = Number.isFinite(hitAt) ? (performance.now() - hitAt) / 1000 : -1
+      const hop = age >= 0 && age < RAMPAGE_BUS_IMPACT.durationSec ? RAMPAGE_BUS_IMPACT.hop * (driven === 0 ? 1 : 0.8) * Math.sin(Math.PI * age / RAMPAGE_BUS_IMPACT.durationSec) : 0
+      rider.position.set(sim.busX + sx * c + sz * s, sy + hop, sim.busZ - sx * s + sz * c)
+      rider.rotation.y = sim.busHeading
+    }
     // 좀비 → 풀, 플레이어 위치(풀 레이어 세부 단계 기준) = 버스
     syncZombiesToPool(r, active ? dt * 1000 : 0)
     playerPos.set(sim.busX, playerPos.y, sim.busZ)
@@ -376,8 +422,15 @@ export default function BusRampageScene({ resetKey = 0 }) {
       <directionalLight position={[10, 12, -10]} intensity={0.85} color={ambient?.rimColor ?? 0xffe2b0} />
       <FloorVisual stageId={STAGE7} />
       <group ref={busRef} name="bus-rampage-bus">
-        <RampageBus speed={runner.speedRef} steer={runner.steerRef} impactAt={runner.impactRef} rider={<RampageRider />} />
+        <RampageBus speed={runner.bus[0].speed} steer={runner.bus[0].steer} impactAt={runner.bus[0].impact} active={runner.bus[0].active} />
       </group>
+      <group ref={yellowRef} name="bus-rampage-school-bus" position={[BOARD.parkedBus.x, 0, BOARD.parkedBus.z]} rotation={[0, BOARD.parkedBus.heading, 0]}>
+        <RampageYellowBus speed={runner.bus[1].speed} steer={runner.bus[1].steer} impactAt={runner.bus[1].impact} active={runner.bus[1].active} />
+      </group>
+      <group ref={riderRef} name="bus-rampage-rider">
+        <Suspense fallback={null}><RampageRider /></Suspense>
+      </group>
+      <BusRampageStalls runner={runner} stalls={BOARD.stalls} />
       <KnockFlightDeathLayer pool={busRampageFlightPool} resetKey={resetKey} active={shown} onPop={NO_POP} />
       <CoastRunZombieLayer sim={runner.sim} pool={busRampageCoastRunFlightPool} bodyScale={COAST_RUN_FLIGHT_SCALE} active={shown} resetKey={resetKey} />
     </group>
