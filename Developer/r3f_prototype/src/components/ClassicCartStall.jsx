@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { usePlayingFrame } from '../lib/usePlayingFrame.js'
 import { useGameStore } from '../store/useGameStore.js'
+import { stallQaHooksEnabled } from '../lib/qaBodyControls.js'
 import { getRuntimeElapsedMs, setRuntimeElapsedMs } from '../lib/gameRuntimeTime.js'
 import { preloadSfx } from '../lib/sfxRegistry.js'
 import { cueStallCover, stallPreloadSfxIds } from '../lib/stallSfx.js'
@@ -100,10 +101,10 @@ export default function ClassicCartStall({ stageId, gameKey }) {
     })
   }, [built])
 
-  // QA 훅(개발 빌드 전용 — 배포 빌드에는 없다): 리어카 깎기·부수기, 덮개 당기기, 시계 앞으로, 스크린샷 카메라. 게임 카메라·줌은 그대로.
+  // QA 훅(개발 빌드와 테스트 세션 /test 전용 — 일반 주소의 배포 빌드에는 없다. heroCam은 개발 빌드에서만 그린다): 리어카 깎기·부수기, 덮개 당기기, 시계 앞으로, 스크린샷 카메라. 게임 카메라·줌은 그대로.
   const [heroCam, setHeroCam] = useState(null)
   useEffect(() => {
-    if (!built || !import.meta.env?.DEV || typeof window === 'undefined') return undefined
+    if (!built || !stallQaHooksEnabled() || typeof window === 'undefined') return undefined
     const rules = () => s.current.rt.set.rules.stall
     window.__classicCartQa = {
       damage: (n = 10) => { const st = s.current; for (let i = 0; i < n; i += 1) { const r = claimStallContact(st.stall, `qa-${st.stall.hits}-${i}`, getRuntimeElapsedMs(), rules()); if (r === 'broken') { st.pendingBreak = true; break } } recordStallHit(st.entry, built.rect, n, playerPos.x, playerPos.z, true); return st.stall.hp },

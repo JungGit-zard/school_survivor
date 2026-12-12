@@ -13,6 +13,7 @@ import * as THREE from 'three'
 import { useFrame, useThree } from '@react-three/fiber'
 import { usePlayingFrame } from '../lib/usePlayingFrame.js'
 import { useGameStore } from '../store/useGameStore.js'
+import { stallQaHooksEnabled } from '../lib/qaBodyControls.js'
 import { playerPos } from '../lib/refs.js'
 import { getRuntimeElapsedMs, setRuntimeElapsedMs } from '../lib/gameRuntimeTime.js'
 import { preloadSfx } from '../lib/sfxRegistry.js'
@@ -141,11 +142,11 @@ export default function MarketBreakableStalls({ stageId, gameKey }) {
     })
   }, [fx])
 
-  // QA 훅(개발 빌드 전용, import.meta.env.DEV = false인 배포 빌드에는 없다): 노점 깎기·부수기(넷 한꺼번에), 셔터 당기기, 로사리 HP,
+  // QA 훅(개발 빌드와 테스트 세션 /test 전용 — 일반 주소의 배포 빌드에는 없다. heroCam은 개발 빌드에서만 그린다): 노점 깎기·부수기(넷 한꺼번에), 셔터 당기기, 로사리 HP,
   // 스크린샷 카메라, 보드 예산(드로콜·삼각형). 게임 카메라·줌 규칙은 바꾸지 않는다 — heroCam이 null이면 아무것도 하지 않는다.
   const [heroCam, setHeroCam] = useState(null)
   useEffect(() => {
-    if (!fx || !import.meta.env?.DEV || typeof window === 'undefined') return undefined
+    if (!fx || !stallQaHooksEnabled() || typeof window === 'undefined') return undefined
     const entry = (id) => s.current.rt.set.byId.get(id) ?? s.current.rt.set.entries[0]
     const smash = (id) => { const e = entry(id); e.stall.hp = 1; e.stall.cooldowns.clear(); if (claimStallContact(e.stall, 'qa-smash', getRuntimeElapsedMs(), s.current.rt.set.rules.stall) === 'broken') e.pendingBreak = true; return e.stall.hp }
     window.__marketStallQa = {

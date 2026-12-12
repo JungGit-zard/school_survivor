@@ -145,6 +145,9 @@ import {
 import {
   B01CompassVisual, B02RollCallVisual, B03DodgeballVisual, B04PanEggsVisual, B04SoupChainVisual, BossFanTelegraph,
 } from './BossSpecialVisuals.jsx'
+// 테스트 페이지(P2): 샌드박스 판에서만 도는 보스 패턴·소환 강제(lib/qaBodyControls.js).
+import { isQaSandboxRunActive } from '../lib/qaSandbox.js'
+import { forceQaBossPattern, forceQaBossSummon } from '../lib/qaBodyControls.js'
 
 // "효과 없이는 스폰 없음" — 첫 스폰에서 텍스처 로딩 지연으로 연기가 스킵되지 않도록
 // 모듈 로드 시점에 스폰 연기 텍스처를 미리 로드해 캐시에 올려둔다.
@@ -1507,6 +1510,12 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
     b04SoupBlastRef.current = createB04SoupBlastState()
   }, [])
 
+  // 테스트 페이지(P2) 손잡이가 읽는 ref 묶음. ref는 안정 참조라 type·stats·isMatilda가 바뀔 때만 새로 묶는다.
+  const qaBossRefs = useMemo(() => ({
+    type, stats, isMatilda, rb, hpRef, chargeState, chargeStateElapsedRef, chargeDir, chefPhaseRef, compassRef, rollCallRef,
+    b02BlockadeRef, b03ShuttleRef, soupChainRef, expansionAttackRef, expansionSummonRef, queueVisualState,
+  }), [type, stats, isMatilda, queueVisualState])
+
   useEffect(() => {
     if (!spawnRevealed) return
     if (!rb.current) return
@@ -1613,6 +1622,13 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
     }
     rb.current._enemyId   = id
     rb.current._enemyType = type
+    // 테스트 페이지(lib/qaBodyControls.js): 마틸다 표시(「보스 처치」가 마틸다를 건드리지 않게)·체력 비율,
+    // 그리고 샌드박스 판에서만 도는 패턴·소환 강제. 일반 판에서는 isQaSandboxRunActive()가 false라 아무것도 하지 않는다.
+    rb.current._isMatilda = isMatilda
+    rb.current._enemyMaxHp = stats.hp
+    rb.current._enemyHpRatio = () => hpRef.current / stats.hp
+    rb.current._qaForceBossPattern = (patternId) => isQaSandboxRunActive() && forceQaBossPattern(qaBossRefs, patternId)
+    rb.current._qaForceSummon = () => isQaSandboxRunActive() && forceQaBossSummon(qaBossRefs)
     return () => {
       enemyBodies.delete(id)
     }

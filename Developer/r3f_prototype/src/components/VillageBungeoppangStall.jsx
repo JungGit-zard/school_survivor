@@ -14,6 +14,7 @@ import * as THREE from 'three'
 import { useFrame, useThree } from '@react-three/fiber'
 import { usePlayingFrame } from '../lib/usePlayingFrame.js'
 import { useGameStore } from '../store/useGameStore.js'
+import { stallQaHooksEnabled } from '../lib/qaBodyControls.js'
 import { playerPos } from '../lib/refs.js'
 import { getRuntimeElapsedMs } from '../lib/gameRuntimeTime.js'
 import { preloadSfx } from '../lib/sfxRegistry.js'
@@ -113,11 +114,11 @@ export default function VillageBungeoppangStall({ stageId, gameKey }) {
     })
   }, [built])
 
-  // QA 훅(개발 빌드 전용): 스크린샷용으로 노점을 깎거나 부수고, 스크린샷 카메라(heroCam)를 잠시 건다. 배포 빌드에는 없다
+  // QA 훅(개발 빌드와 테스트 세션 /test 전용, heroCam은 개발 빌드에서만 그린다): 스크린샷용으로 노점을 깎거나 부수고, 스크린샷 카메라(heroCam)를 잠시 건다. 배포 빌드에는 없다
   // (import.meta.env.DEV = false). 게임 카메라·줌 규칙은 바꾸지 않는다 — heroCam이 null이면 아무것도 하지 않는다.
   const [heroCam, setHeroCam] = useState(null)
   useEffect(() => {
-    if (!built || !import.meta.env?.DEV || typeof window === 'undefined') return undefined
+    if (!built || !stallQaHooksEnabled() || typeof window === 'undefined') return undefined
     window.__bungeoppangStallQa = {
       damage: (n = 10) => { const st = s.current; for (let i = 0; i < n; i += 1) { const r = claimStallContact(st.stall, `qa-${st.stall.hits}-${i}`, getRuntimeElapsedMs()); if (r === 'broken') { st.pendingBreak = true; break } } recordStallHit(st.entry, built.rect, n, playerPos.x, playerPos.z, true); return st.stall.hp },
       smash: () => { const st = s.current; st.stall.hp = 1; st.stall.cooldowns.clear(); if (claimStallContact(st.stall, 'qa-smash', getRuntimeElapsedMs()) === 'broken') st.pendingBreak = true; return st.stall.hp },

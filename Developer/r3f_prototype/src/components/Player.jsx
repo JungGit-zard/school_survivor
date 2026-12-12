@@ -26,6 +26,9 @@ import PlayerRosariModel from './PlayerRosariModel.jsx'
 import PlayerMesh from './PlayerMesh.jsx'
 import MiniHealthBar from './MiniHealthBar.jsx'
 import { getBuffedMoveSpeed } from '../lib/playerBuffs.js'
+// 테스트 페이지(P2): 샌드박스 판에서만 값이 있는 순간이동 요청·외형 덮어쓰기(lib/qaTestBridge.js).
+import { getQaAppearance } from '../lib/qaTestBridge.js'
+import { takeClampedQaTeleport } from '../lib/qaBodyControls.js'
 
 // 저장 가능한 외형 값과 기본값의 정본은 lib/playerAppearance.js다 — 여기서 다시 적지 않는다.
 // 이 파일이 더하는 것은 F8 비교 토글의 순환 순서와 DEV 배지 라벨뿐이다.
@@ -49,6 +52,9 @@ export function resolvePlayerAppearance(value) {
 // 저장된 주인공 외형. 계정 진행도가 오면 계정 설정, 게스트는 이번 접속 메모리, 로그인했지만 아직
 // 계정 진행도가 오기 전이면 기본값. 주인공과 그 미니 분신(오니기리 발사체)이 같은 규칙을 쓴다.
 export function loadSavedPlayerAppearance() {
+  // 테스트 페이지 샌드박스 판의 외형 덮어쓰기(일반 판에서는 늘 null). 저장값은 읽지도 쓰지도 않는다.
+  const qaAppearance = getQaAppearance()
+  if (qaAppearance) return qaAppearance
   return isFirebaseProgressHydrated()
     ? (loadTitleSettings().playerAppearance ?? DEFAULT_PLAYER_APPEARANCE)
     : (useAuthStore.getState().user?.uid
@@ -334,8 +340,11 @@ export default function Player() {
     // 화면 밖으로 못 나가게 스테이지 맵 경계에서 안쪽 inset만큼 축별로 클램프.
     const stageId = useGameStore.getState().currentStageId
     const t = rb.current.translation()
+    // 테스트 페이지 순간이동(샌드박스 판에서만 요청이 있다): 경계 안으로 당긴 자리로 한 번 옮긴다.
+    const qaTeleport = takeClampedQaTeleport(stageId)
+    if (qaTeleport) { t.x = qaTeleport.x; t.z = qaTeleport.z }
     const { x: cx, z: cz } = clampPlayerPosition(stageId, t)
-    if (cx !== t.x || cz !== t.z) {
+    if (qaTeleport || cx !== t.x || cz !== t.z) {
       rb.current.setTranslation({ x: cx, y: t.y, z: cz }, true)
     }
 
