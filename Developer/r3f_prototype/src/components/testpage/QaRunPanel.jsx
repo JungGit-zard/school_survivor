@@ -2,7 +2,11 @@
 // 섹션마다 탭, inRun:true 버튼만 보인다. 판 위에 겹칠 뿐 HUD·GameplayScreen은 건드리지 않는다.
 // 안전은 패널이 아니라 각 동작 함수의 qaSandboxRun 확인이 지킨다.
 // 판 시계(runClock.js): 패널이 떠 있는 동안 판 경과 시간·스테이지·진입 시간을 재고, 패널 맨 위 한 줄로 보여 준다.
-import { useEffect, useMemo, useState } from 'react'
+// 레이서 중 도킹(2026-12-13 폰 QA): 슬테라 레이서 iframe이 떠 있으면(racerOverlayState) 「테스트」 단추를 오른쪽 위,
+// 레이서의 속도 칸 바로 아래로 옮긴다. 왼쪽 위 기본 자리는 레이서 세로 화면의 미니맵(왼쪽 위 88px)을 덮었다.
+// 오른쪽 위 그 자리는 세로에선 도로 화면뿐, 가로에선 HUD(왼쪽 위)·조작부(아래 절반) 밖이다. 테스트 페이지 전용 — 공개 게임 무관.
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { isRacerOverlayOpen, subscribeRacerOverlay } from '../../lib/racerOverlayState.js'
 import { SECTION_ORDER, buttonsForSection, isDisabledButton } from './sections/index.js'
 import { formatRunClockLine, startRunClock } from './runClock.js'
 
@@ -18,6 +22,7 @@ export default function QaRunPanel({ ctx }) {
   const [tabId, setTabId] = useState(() => tabs[0]?.id ?? null)
   const tab = tabs.find((t) => t.id === tabId) ?? tabs[0]
   const [clockLine, setClockLine] = useState('')
+  const racerOpen = useSyncExternalStore(subscribeRacerOverlay, isRacerOverlayOpen, isRacerOverlayOpen)
 
   useEffect(() => startRunClock(), [])
   useEffect(() => {
@@ -43,7 +48,14 @@ export default function QaRunPanel({ ctx }) {
 
   return (
     <div onPointerDown={stop} onTouchStart={stop} data-testid="qa-run-panel">
-      <button type="button" style={styles.toggle} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+      <button
+        type="button"
+        data-testid="qa-run-toggle"
+        data-racer-dock={racerOpen ? 'top-right' : undefined}
+        style={racerOpen ? { ...styles.toggle, ...styles.toggleRacerDock } : styles.toggle}
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+      >
         {open ? '닫기' : '테스트'}
       </button>
       {open && (
@@ -87,8 +99,12 @@ export default function QaRunPanel({ ctx }) {
 const styles = {
   toggle: {
     position: 'absolute', top: 'calc(env(safe-area-inset-top, 0px) + 64px)', left: 6, zIndex: 2001,
-    minWidth: 56, minHeight: 40, padding: '6px 10px', borderRadius: 10, border: '2px solid #fde68a',
+    minWidth: 56, minHeight: 44, padding: '6px 10px', borderRadius: 10, border: '2px solid #fde68a',
     background: 'rgba(127, 29, 29, 0.88)', color: '#fff7ed', fontWeight: 900, fontSize: 14, cursor: 'pointer',
+  },
+  // 레이서 세로: 미니맵 왼쪽 위(8~96px), 시간 가운데 위, 속도 오른쪽 위(8px~약 53px), 조작 줄 맨 아래. 속도 칸 아래 오른쪽 가장자리가 빈다.
+  toggleRacerDock: {
+    top: 'calc(env(safe-area-inset-top, 0px) + 62px)', left: 'auto', right: 'calc(env(safe-area-inset-right, 0px) + 8px)',
   },
   sheet: {
     position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 2000, maxHeight: '45%',
@@ -99,7 +115,7 @@ const styles = {
   clock: { flex: '0 0 auto', fontSize: 12, fontWeight: 800, color: '#fde68a', fontVariantNumeric: 'tabular-nums' },
   tabs: { display: 'flex', gap: 6, overflowX: 'auto', flex: '0 0 auto' },
   tab: {
-    flex: '0 0 auto', minHeight: 40, padding: '6px 12px', borderRadius: 999, border: '1px solid #64748b',
+    flex: '0 0 auto', minHeight: 44, padding: '6px 12px', borderRadius: 999, border: '1px solid #64748b',
     background: '#1e1b2e', color: '#e2e8f0', fontWeight: 700, fontSize: 13, cursor: 'pointer',
   },
   tabActive: { background: '#fde68a', color: '#1c1917', borderColor: '#fde68a' },

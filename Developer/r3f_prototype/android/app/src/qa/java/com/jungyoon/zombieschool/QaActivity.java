@@ -1,10 +1,15 @@
 package com.jungyoon.zombieschool;
 
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.view.View;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
 import java.io.IOException;
@@ -24,6 +29,15 @@ import java.util.concurrent.ConcurrentHashMap;
  * index.html is served as "<folder>/index.html" (same query, same document URL,
  * so relative asset URLs keep resolving inside the folder). Every other request,
  * including SPA routes like "/test", goes to Capacitor unchanged.
+ *
+ * System bars: on Android 15+ (targetSdk 36) the window is always edge-to-edge,
+ * and Capacitor's SystemBars plugin lets the WebView draw under the status and
+ * navigation bars whenever the page uses viewport-fit=cover (WebView 140+). Pages
+ * that do not pad with env(safe-area-inset-*), such as the Sltera racer's bottom
+ * bar and the coin shop's bottom button, then sat under the 3-button nav bar. The
+ * QA app instead pads the WebView's parent by the system-bar/cutout insets (and
+ * the keyboard when it is open) and consumes them, so the WebView never draws
+ * under a system bar. The production app is a TWA and never runs this activity.
  */
 public class QaActivity extends BridgeActivity {
 
@@ -35,6 +49,7 @@ public class QaActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         if (bridge == null) return;
+        keepWebViewInsideSystemBars();
         bridge.setWebViewClient(
             new BridgeWebViewClient(bridge) {
                 @Override
@@ -44,6 +59,32 @@ public class QaActivity extends BridgeActivity {
                 }
             }
         );
+    }
+
+    /**
+     * Replaces SystemBars' inset listener on the WebView's parent (set during
+     * super.onCreate) with one that always pads by the system bars and cutout.
+     */
+    private void keepWebViewInsideSystemBars() {
+        WebView webView = bridge.getWebView();
+        if (webView == null || !(webView.getParent() instanceof View)) return;
+        View parent = (View) webView.getParent();
+        parent.setBackgroundColor(Color.BLACK);
+        ViewCompat.setOnApplyWindowInsetsListener(parent, (v, insets) -> {
+            int types = WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout();
+            Insets bars = insets.getInsets(types);
+            int bottom = bars.bottom;
+            if (insets.isVisible(WindowInsetsCompat.Type.ime())) {
+                bottom = Math.max(bottom, insets.getInsets(WindowInsetsCompat.Type.ime()).bottom);
+            }
+            v.setPadding(bars.left, bars.top, bars.right, bottom);
+            // Zero instead of CONSUMED so the WebView keeps recalculating env() (chromium 461332423).
+            return new WindowInsetsCompat.Builder(insets)
+                .setInsets(types, Insets.NONE)
+                .setInsets(WindowInsetsCompat.Type.ime(), Insets.NONE)
+                .build();
+        });
+        ViewCompat.requestApplyInsets(parent);
     }
 
     private WebResourceRequest folderIndexRequest(final WebResourceRequest request) {
