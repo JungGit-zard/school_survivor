@@ -47,8 +47,11 @@ describe('existing ledger wire contract and baseline Firebase Rules', () => {
   // 2026-12-07~09: d95053a9에서 추가만 세 번(8f84e87e…, origin 파일과 바이트 일치 확인): progress/storyFlags/$storyId(=1,
   // 'stage6Stranger', 131f7ad4) → progress/bossLastMetAt/$bossId(B01~B19, 양의 정수 시각, 7c158a6e) →
   // storyFlags 허용 id에 'stage6Rescue' 추가(e4b43c0b). 기존 허용값·조항은 하나도 빠지지 않았다.
-  it('pins the reviewed Rules bytes: a9 plus the E34-E45, E46-E70, E71-E88, E89-E106 and B10 encounter whitelist, the rosari appearance, the wardrobe playerOutfit, the run-ledger summary, the outfit unlocks/ranking outfitId incl. Stage 5/6 prefect and sportsDay, the B10/B05 boss passives,, the once-only stage result (write-once run rows + progress resultWrites/lastResultKey) and the button currency (buttonTotal, run-row buttons, labcoat/pajama/kendo/baseball/marchingBand/library bought with buttons) (deploy Rules before the client)', () => {
-    expect(createHash('sha256').update(bytes).digest('hex')).toBe('8f84e87e21fbeba09cb42487f8d005cb02689e8b8e89f6808bf2b91ea2343e67')
+  // 2026-12-11: 8f84e87e에서 adminVisitors/$uid 자식 규칙 두 개만 추가(3e333bac…, efdfab99, 리뷰 "fix, then ship" 반영):
+  // lastStageEnteredAt(숫자, now 또는 기존 값과 같을 때만)과 internal(boolean true만). 기존 조항·$other:false는 그대로다.
+  // 옛 클라이언트는 이 필드를 보내지 않으므로 통과하지만, 새 클라이언트가 이 필드를 쓰므로 Rules를 먼저 배포해야 한다.
+  it('pins the reviewed Rules bytes: a9 plus the E34-E45, E46-E70, E71-E88, E89-E106 and B10 encounter whitelist, the rosari appearance, the wardrobe playerOutfit, the run-ledger summary, the outfit unlocks/ranking outfitId incl. Stage 5/6 prefect and sportsDay, the B10/B05 boss passives,, the once-only stage result (write-once run rows + progress resultWrites/lastResultKey), the button currency (buttonTotal, run-row buttons, labcoat/pajama/kendo/baseball/marchingBand/library bought with buttons) and the adminVisitors stage-entry/internal marks (lastStageEnteredAt, internal) (deploy Rules before the client)', () => {
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe('3e333bac794a36dd5ce9ca2212948c390e1e2e4cf1788a124aed873a7af12463')
   })
   it.each([1,2,3,4,5,6,7,8,9,10])('stage %i virtual key uses existing numeric run-row validator, not progress schema additions', n => {
     const key=`stage${n}BossDefeats`
