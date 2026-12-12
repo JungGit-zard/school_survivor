@@ -256,6 +256,16 @@ export default defineConfig({
     environment: 'node',
     globals: false,
     setupFiles: ['./test/firebaseProgress.setup.js'],
+    // Tests run against fake Firebase clients but the save path still checks that Firebase is configured.
+    // Fixed fixture values (same as test/controllableProgressDatabase.js TEST_FIREBASE_ENV) so a checkout
+    // without the untracked local .env (fresh/sparse clones) behaves the same, and tests never see live config.
+    env: {
+      VITE_FIREBASE_API_KEY: 'api-key',
+      VITE_FIREBASE_AUTH_DOMAIN: 'school-survivor.firebaseapp.com',
+      VITE_FIREBASE_DATABASE_URL: 'https://example-rtdb.firebaseio.com',
+      VITE_FIREBASE_PROJECT_ID: 'school-survivor',
+      VITE_FIREBASE_APP_ID: '1:123:web:abc',
+    },
     exclude: ['node_modules/**', 'dist/**', 'e2e/**', 'functions/**'],
   },
 })
