@@ -381,6 +381,12 @@ export function updateScreenBounds(stageId, halfX, halfZ) {
  * @param {number} [options.startLevel]  시작 레벨(연속 런 근사, 기본 1)
  * @param {number} [options.bossExternalDps]  확장·authored 보스(B10·B05~)에 매 프레임 더하는 외부 피해(초당). 연필 1종 봇이
  *   보스를 거의 못 때리는 한계를 메우는 측정 전용 옵션(기본 0 = 없음). 처치 시각·소환 트리거를 실제로 지나가게 한다.
+ * @param {object} [options.proxy]  측정 전용 플레이어 프록시(기본 null = 기존 모델 그대로, 결과 바이트 동일). 밸런스 전후 평가기
+ *   (스테이지 재조정 짝비교)가 '신규/숙련 플레이어' 근사와 보스를 실제로 상대하는 봇을 돌릴 때만 쓴다. 필드는 전부 선택:
+ *   maxHp(최대 HP, 압력솥 20%도 이 값 기준) · damageTakenMultiplier(받는 피해 배율 = 방어력, 게임 applyArmorReduction처럼 최소 1 유지,
+ *   마틸다 즉사는 그대로) · xpMultiplier(교과서 1권마다 floor(값 × 배율), 게임 gainXp와 같은 내림) · speedMultiplier(플레이어 이동만,
+ *   마틸다 속도는 기본 속도 기준 그대로) · collectRadiusMultiplier(교과서 회수 반경) · pencilForLevel(level, pencilBase, stageId) → 연필 스탯
+ *   (build 대신) · decideMove(bot, world, out, decideBotMove) → 이동 모드 문자열(기본 봇 대신; 기본 봇을 불러 회피를 재사용할 수 있다).
  * @param {boolean} [options.includeChiefs]  false면 치프 등장 행(lib/stageChiefContent.js)을 뺀다 — 치프와 무관한 메커니즘
  *   (보스 소환 천장 등)만 따로 보는 측정 전용 옵션(기본 true = 런타임 그대로). 짝비교(치프 있음/없음)에도 쓴다.
  */
@@ -399,6 +405,7 @@ export function runStageRuntimeProbe({
   startLevel = 1,
   bossExternalDps = 0,
   includeChiefs = true,
+  proxy = null,
 } = {}) {
   // 정적 데이터는 시드 RNG를 걸기 전에 만든다(stageBalanceProbe.js 결정론 주석과 같은 이유).
   const bounds = getStageBounds(stageId)
@@ -419,9 +426,15 @@ export function runStageRuntimeProbe({
   const effectiveBuild = build && startDamageMultiplierOverride !== null
     ? { ...build, startDamageMultiplier: { ...build.startDamageMultiplier, [stageId]: startDamageMultiplierOverride } }
     : build
-  const weaponForLevel = (level) => (effectiveBuild
+  const weaponForLevel = (level) => (proxy?.pencilForLevel ? proxy.pencilForLevel(level, pencilBase, stageId) : effectiveBuild
     ? refBuildPencilStats(pencilBase, level, stageId, effectiveBuild)
     : { ...pencilBase })
+  // proxy(측정 전용) 값. 없으면 기존 상수 그대로다.
+  const playerMaxHp = proxy?.maxHp > 0 ? proxy.maxHp : PROBE_PLAYER_MAX_HP
+  const playerSpeed = proxy?.speedMultiplier > 0 ? PROBE_PLAYER_SPEED * proxy.speedMultiplier : PROBE_PLAYER_SPEED
+  const damageTakenMultiplier = proxy?.damageTakenMultiplier > 0 ? proxy.damageTakenMultiplier : 1
+  const xpMultiplier = proxy?.xpMultiplier > 0 ? proxy.xpMultiplier : 1
+  const collectRadiusSq = proxy?.collectRadiusMultiplier > 0 ? COLLECT_RADIUS_SQ * proxy.collectRadiusMultiplier * proxy.collectRadiusMultiplier : COLLECT_RADIUS_SQ
   // 포탈 배치는 Math.random을 소비하고 THREE 행렬을 만든다 — 장애물 박스 계산은 결정론이라 그대로 둔다.
 
   const baseRandom = mulberry32(seed)
@@ -481,7 +494,7 @@ export function runStageRuntimeProbe({
   let sightFrame = 0
 
   // ── 플레이어 상태 ──
-  let hp = PROBE_PLAYER_MAX_HP
+  let hp = playerMaxHp
   let invulnerableMs = 0
   let knockbackMs = 0
   const knockbackVel = { x: 0, z: 0 }
@@ -593,6 +606,7 @@ export function runStageRuntimeProbe({
   function damagePlayer(amount, source, ignoreInvulnerability = false) {
     if (died || cleared || !(amount > 0)) return false
     if (invulnerableMs > 0 && !ignoreInvulnerability) return false
+    if (damageTakenMultiplier !== 1) amount = Math.max(amount * damageTakenMultiplier, Math.min(amount, 1))
     const nowMs = sec * 1000
     if (!ignoreInvulnerability) {
       if (lastHitMs > -Infinity) minHitGapMs = Math.min(minHitGapMs, nowMs - lastHitMs)
@@ -1313,7 +1327,7 @@ export function runStageRuntimeProbe({
       if (stageId === 'stage4') {
         for (const _t of getPressureCauldronExplosionTimes(previousElapsedMs, elapsedMs, stageId, 'playing')) {
           if (isInsidePressureCauldronBlastRadius(playerPos.x, playerPos.z)) {
-            damagePlayer(PROBE_PLAYER_MAX_HP * PRESSURE_CAULDRON_DAMAGE_RATIO, SOURCE_CAULDRON, true)
+            damagePlayer(playerMaxHp * PRESSURE_CAULDRON_DAMAGE_RATIO, SOURCE_CAULDRON, true)
           }
         }
       }
@@ -1447,7 +1461,7 @@ export function runStageRuntimeProbe({
       const dominanceResult = evaluateDominanceSwarm(dominance, {
         nowMs: elapsedMs,
         currentHp: hp,
-        maxHp: PROBE_PLAYER_MAX_HP,
+        maxHp: playerMaxHp,
         activeEnemyCount: counts.pooledActive + counts.specialActive,
         queuedEnemyCount: spawnDrain.count,
         stageId,
@@ -1563,9 +1577,9 @@ export function runStageRuntimeProbe({
         move.z = knockbackVel.z
         knockbackMs = Math.max(0, knockbackMs - PROBE_FRAME_DELTA * 1000)
       } else {
-        world.lastMode = decideBotMove(bot, world, move)
-        move.x *= PROBE_PLAYER_SPEED
-        move.z *= PROBE_PLAYER_SPEED
+        world.lastMode = proxy?.decideMove ? proxy.decideMove(bot, world, move, decideBotMove) : decideBotMove(bot, world, move)
+        move.x *= playerSpeed
+        move.z *= playerSpeed
         if (move.x !== 0 || move.z !== 0) {
           const len = Math.hypot(move.x, move.z)
           facing.x = move.x / len
@@ -1598,8 +1612,8 @@ export function runStageRuntimeProbe({
         if (orbs[index].stolen) { orbs.splice(index, 1); continue }
         const dx = playerPos.x - orbs[index].x
         const dz = playerPos.z - orbs[index].z
-        if (dx * dx + dz * dz >= COLLECT_RADIUS_SQ) continue
-        xp += orbs[index].value
+        if (dx * dx + dz * dz >= collectRadiusSq) continue
+        xp += xpMultiplier === 1 ? orbs[index].value : Math.floor(orbs[index].value * xpMultiplier)
         xpCollected += 1
         orbs.splice(index, 1)
         while (xp >= xpToNext) {
