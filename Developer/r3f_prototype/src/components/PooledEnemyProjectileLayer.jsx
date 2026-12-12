@@ -33,6 +33,8 @@ import { markInstancedMeshFullUpdate, markInstancedMeshPrefixUpdate } from './Zo
 
 const CHEF_INGREDIENT_VISUAL_SCALE = 3
 const OUTLINE_SCALE_MULTIPLIER = 1.22
+// Terry 12-13: Stage 4 chef boss vegetables get a thinner outline than the E04 ball (was 1.22).
+const CHEF_INGREDIENT_OUTLINE_SCALE = 1.08
 const zero = new THREE.Matrix4().makeScale(0, 0, 0)
 const matrix = new THREE.Matrix4(); const position = new THREE.Vector3(); const quaternion = new THREE.Quaternion(); const scale = new THREE.Vector3(1, 1, 1)
 
@@ -278,10 +280,10 @@ export default function PooledEnemyProjectileLayer({ resetKey }) {
         counts[0] = slot + 1
         continue
       }
-      scale.setScalar(kind === 0 ? 1 : CHEF_INGREDIENT_VISUAL_SCALE)
+      scale.setScalar(CHEF_INGREDIENT_VISUAL_SCALE)
       matrix.compose(position, quaternion, scale)
       bodies[kind].setMatrixAt(slot, matrix)
-      scale.setScalar((kind === 0 ? 1 : CHEF_INGREDIENT_VISUAL_SCALE) * OUTLINE_SCALE_MULTIPLIER)
+      scale.setScalar(CHEF_INGREDIENT_VISUAL_SCALE * CHEF_INGREDIENT_OUTLINE_SCALE)
       matrix.compose(position, quaternion, scale)
       outlines[kind].setMatrixAt(slot, matrix)
       scale.set(1, 1, 1)
