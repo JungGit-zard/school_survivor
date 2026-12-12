@@ -5,8 +5,9 @@ import { describe, expect, it } from 'vitest'
 import { VOICE_SFX, VOICE_PITCH_SCALE } from './generate_voice_sfx.mjs'
 import {
   VOICES,
-  ZOMBIE_DEATH_PITCH_SCALE,
   ZOMBIE_VOICE_RULES,
+  deathVoiceMinF0Hz,
+  synthDeathVoice,
   synthVoice,
 } from './generate_zombie_death_voices.mjs'
 import { sounds } from './generate_sfx.mjs'
@@ -18,16 +19,44 @@ const ZOMBIE_VOICE_IDS = [
   'bossSpawn', 'bossRoar', 'bossDeath',
 ]
 
+// 일반 사망 5종은 2026-12-12부터 코스트런식(synthDeathVoice, pitch = [시작, 끝] Hz, vib = 센트)이다.
+// 바닥 규칙은 다른 발성과 같은 원래 정의: 윤곽 최저값(끝 피치) × 비브라토 골짜기 ≥ 160Hz.
 const specs = [
   ...Object.entries(VOICE_SFX)
     .filter(([, entry]) => entry.zombieVoice)
     .map(([id, entry]) => ({ id, spec: entry.spec, scale: entry.spec.pitchScale ?? VOICE_PITCH_SCALE })),
-  ...Object.entries(VOICES).map(([id, spec]) => ({ id, spec, scale: spec.pitchScale ?? ZOMBIE_DEATH_PITCH_SCALE })),
+  ...Object.entries(VOICES).map(([id, spec]) => ({ id, spec, deathStyle: true })),
 ]
 
-function minEffectiveF0({ spec, scale }) {
+function minEffectiveF0({ spec, scale, deathStyle }) {
+  if (deathStyle) return deathVoiceMinF0Hz(spec)
   const lowest = Math.min(...spec.f0.map(([, hz]) => hz))
   return lowest * scale * (1 - (spec.vib?.depth ?? 0)) * (1 - (spec.jitter ?? 0))
+}
+
+const render = ({ spec, scale, deathStyle }) => (deathStyle ? synthDeathVoice(spec) : synthVoice({ ...spec, pitchScale: scale }))
+
+// 자기상관으로 잰 유성 프레임(최대 에너지의 10% 이상) F0 중앙값.
+function medianF0(samples) {
+  const win = Math.floor(SR * 0.03), hop = Math.floor(SR * 0.01), energies = []
+  for (let i = 0; i + win <= samples.length; i += hop) {
+    let e = 0
+    for (let j = 0; j < win; j++) e += samples[i + j] * samples[i + j]
+    energies.push(e)
+  }
+  const maxE = Math.max(...energies), found = []
+  for (let f = 0, i = 0; i + win <= samples.length; i += hop, f++) {
+    if (energies[f] < maxE * 0.1) continue
+    let best = 0, bestLag = 0
+    for (let lag = Math.floor(SR / 600); lag <= Math.floor(SR / 70); lag++) {
+      let r = 0
+      for (let j = 0; j + lag < win; j++) r += samples[i + j] * samples[i + j + lag]
+      if (r / energies[f] > best) { best = r / energies[f]; bestLag = lag }
+    }
+    if (best > 0.3) found.push(SR / bestLag)
+  }
+  found.sort((a, b) => a - b)
+  return found[Math.floor(found.length / 2)]
 }
 
 // 4차 버터워스 저역통과(120Hz, biquad 2단)로 150Hz 아래 에너지 비율을 근사한다.
@@ -72,17 +101,42 @@ describe('좀비/보스 발성 저음·무거움 금지 규칙', () => {
     const R = ZOMBIE_VOICE_RULES
     const floor = minEffectiveF0(entry)
     expect(floor).toBeGreaterThanOrEqual(R.minF0Hz)
-    expect(spec.drive ?? 1.6).toBeLessThanOrEqual(R.maxDrive)
-    expect(spec.ring?.depth ?? 0).toBeLessThanOrEqual(R.maxRingDepth)
-    expect(spec.hold ?? 1).toBeLessThanOrEqual(R.maxHold)
-    expect(spec.bits ?? 8).toBeGreaterThanOrEqual(R.minBits)
+    // 코스트런식에는 드라이브·링모드·다운샘플·비트 감쇄 단계가 아예 없다(synthDeathVoice).
+    if (!entry.deathStyle) {
+      expect(spec.drive ?? 1.6).toBeLessThanOrEqual(R.maxDrive)
+      expect(spec.ring?.depth ?? 0).toBeLessThanOrEqual(R.maxRingDepth)
+      expect(spec.hold ?? 1).toBeLessThanOrEqual(R.maxHold)
+      expect(spec.bits ?? 8).toBeGreaterThanOrEqual(R.minBits)
+    }
     // 이미 충분히 높은 비명(러너/쉬리크)만 저역 컷 없이 둔다.
     if (floor < 250) expect(spec.hpHz ?? 0).toBeGreaterThanOrEqual(R.minHpHz)
   })
 
-  it.each(specs)('$id: 합성 결과에 서브베이스(<150Hz)가 5% 이하다', ({ spec, scale }) => {
-    const samples = synthVoice({ ...spec, pitchScale: scale })
-    expect(subBassShare(samples)).toBeLessThan(0.05)
+  it.each(specs)('$id: 합성 결과에 서브베이스(<150Hz)가 5% 이하다', (entry) => {
+    expect(subBassShare(render(entry))).toBeLessThan(0.05)
+  })
+
+  // 생성기 머리말의 실측 판정 기준 "중앙 F0 < 180Hz면 저음" — 코스트런식 5종은 합성 결과로 직접 잰다.
+  it.each(specs.filter((s) => s.deathStyle))('$id: 사망 발성 실측 중앙 F0가 180Hz 이상이다', (entry) => {
+    expect(medianF0(render(entry))).toBeGreaterThanOrEqual(180)
+  })
+
+  it('사망 발성 5종: 코스트런 재료(모음 표·가르랑·비브라토)를 쓰고, 가장 높은 건 Shriek, 가장 긴 건 Bellow다', () => {
+    const ids = Object.keys(VOICES)
+    expect(ids).toEqual(['zombieDeathGrunt', 'zombieDeathHeavy', 'zombieDeathShriek', 'zombieDeathGurgle', 'zombieDeathBellow'])
+    const highest = ids.reduce((a, b) => (VOICES[a].pitch[0] >= VOICES[b].pitch[0] ? a : b))
+    const longest = ids.reduce((a, b) => (VOICES[a].dur >= VOICES[b].dur ? a : b))
+    const shortest = ids.reduce((a, b) => (VOICES[a].dur <= VOICES[b].dur ? a : b))
+    expect(highest).toBe('zombieDeathShriek')
+    expect(shortest).toBe('zombieDeathShriek')
+    expect(longest).toBe('zombieDeathBellow')
+    expect(VOICES.zombieDeathGurgle.gargle).toBeGreaterThan(VOICES.zombieDeathHeavy.gargle)
+    for (const id of ids) {
+      const a = synthDeathVoice(VOICES[id]), b = synthDeathVoice(VOICES[id])
+      expect(a).toEqual(b) // 시드 고정 = 재현 가능
+      expect(a.length).toBe(Math.floor(SR * VOICES[id].dur))
+      expect(a.reduce((m, x) => Math.max(m, Math.abs(x)), 0)).toBeLessThanOrEqual(0.85)
+    }
   })
 
   it('generate_sfx.mjs에 옛 저음 좀비/보스 발성 프리셋이 되살아나지 않았다', () => {

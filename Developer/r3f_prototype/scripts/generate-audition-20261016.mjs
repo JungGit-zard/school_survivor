@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process'
 import ffmpeg from '@ffmpeg-installer/ffmpeg'
 import { sounds, synth, writeWav } from './generate_sfx.mjs'
 import { VOICE_SFX } from './generate_voice_sfx.mjs'
-import { VOICES, synthVoice, ZOMBIE_DEATH_PITCH_SCALE } from './generate_zombie_death_voices.mjs'
+import { VOICES, synthVoice, synthDeathVoice } from './generate_zombie_death_voices.mjs'
 import { DIALOGUE_VOICE_PROFILES } from '../src/lib/dialogueVoice.js'
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -40,7 +40,7 @@ export function makeSource(entry) {
       samples = decode(resolve(ROOT, `public${entry.src}`))
       generator = 'preserved 2026-08-30 bark / generate-audition-20261016.mjs decode (not obsolete voice preset)'
     } else if (VOICES[entry.id]) {
-      samples = synthVoice({ ...VOICES[entry.id], pitchScale: ZOMBIE_DEATH_PITCH_SCALE }); sourceRate = 22050
+      samples = synthDeathVoice(VOICES[entry.id]); sourceRate = 22050
       generator = 'scripts/generate_zombie_death_voices.mjs / VOICES.' + entry.id
     } else if (VOICE_SFX[entry.id]) {
       samples = VOICE_SFX[entry.id].synth(); sourceRate = 22050

@@ -12,7 +12,9 @@ const {
   prepareBusRampageAudio, startBusRampageAudio, setBusRampageEngine, playBusRampageHits, stopBusRampageAudio,
   renderBusEngineLoop, busEngineRateForSpeed, _setBusRampageAudioHooksForTests,
   BUS_SQUISH_SFX_IDS, BUS_SQUISH_BIG_SFX, BUS_RAMPAGE_SFX_IDS, BUS_ENGINE_SAMPLE_RATE,
+  BUS_DEATH_CRY_SFX_IDS, BUS_CRY_MIN_INTERVAL_MS,
 } = await import('./busRampageAudio.js')
+const { ZOMBIE_DEATH_SFX_IDS } = await import('./enemyDeathSfx.js')
 
 function fakeParam(value = 0) {
   return {
@@ -59,6 +61,7 @@ function useHooks(extra = {}) {
 const runTimers = () => { const list = [...timers].sort((a, b) => a.ms - b.ms); timers = []; list.forEach((t) => t.fn()) }
 const ids = () => emitted.map((e) => e.id)
 const hitEvents = () => emitted.filter((e) => e.id.startsWith('busSquish'))
+const cryEvents = () => emitted.filter((e) => ZOMBIE_DEATH_SFX_IDS.includes(e.id))
 
 beforeEach(() => { emitted.length = 0; sfxScale = 1; preloadSfx.mockClear(); useHooks() })
 afterEach(() => _setBusRampageAudioHooksForTests())
@@ -110,6 +113,9 @@ describe('busRampageAudio — prepare / start / engine / stop', () => {
     expect(preloadSfx).toHaveBeenCalledWith(BUS_RAMPAGE_SFX_IDS)
     expect(emitted).toHaveLength(0)
     expect(BUS_RAMPAGE_SFX_IDS).toEqual(expect.arrayContaining(['busRampageHorn', 'busDoorChime', 'busDriverGo', 'busDriverEnd', ...BUS_SQUISH_SFX_IDS, BUS_SQUISH_BIG_SFX]))
+    // 사망 발성 5종도 미리 받는다 — 첫 처치에서 Howl 생성·다운로드로 멈추지 않게
+    expect(BUS_DEATH_CRY_SFX_IDS).toEqual(ZOMBIE_DEATH_SFX_IDS)
+    expect(BUS_RAMPAGE_SFX_IDS).toEqual(expect.arrayContaining([...ZOMBIE_DEATH_SFX_IDS]))
   })
 
   it('start: door chime now + engine loop on, then horn, then the driver go bark', () => {
@@ -182,6 +188,7 @@ describe('busRampageAudio — prepare / start / engine / stop', () => {
 
 describe('busRampageAudio — hit limiter (round clock fed by dtMs)', () => {
   const STEP = 1000 / 60
+  beforeEach(() => { startBusRampageAudio(); emitted.length = 0 }) // 판이 돌 때만 소리를 낸다
 
   it('at most one hit sound per step even when several steps land in the same instant', () => {
     startBusRampageAudio()
@@ -247,7 +254,7 @@ describe('busRampageAudio — hit limiter (round clock fed by dtMs)', () => {
     expect(emitted.at(-1).id).toBe(BUS_SQUISH_BIG_SFX)
     emitted.length = 0
     for (let k = 0; k < 20; k += 1) playBusRampageHits(1, 200)
-    const list = ids()
+    const list = hitEvents().map((e) => e.id)
     for (let k = 1; k < list.length; k += 1) expect(list[k]).not.toBe(list[k - 1])
   })
 
@@ -256,24 +263,119 @@ describe('busRampageAudio — hit limiter (round clock fed by dtMs)', () => {
     playBusRampageHits(1, 40)
     playBusRampageHits(1, 40)
     playBusRampageHits(1, 50) // 3 pending at ≥125 ms → big
-    expect(ids()).toEqual([expect.stringMatching(/^busSquish[123]$/), BUS_SQUISH_BIG_SFX])
+    expect(hitEvents().map((e) => e.id)).toEqual([expect.stringMatching(/^busSquish[123]$/), BUS_SQUISH_BIG_SFX])
   })
 
   it('pitch spread 0.9–1.12, volume 0.7–0.9 by count', () => {
     for (let k = 0; k < 30; k += 1) playBusRampageHits(1 + (k % 2), 200)
-    for (const e of emitted) {
+    for (const e of hitEvents()) {
       expect(e.rate).toBeGreaterThanOrEqual(0.9)
       expect(e.rate).toBeLessThanOrEqual(1.12)
       expect(e.volume).toBeGreaterThanOrEqual(0.7)
       expect(e.volume).toBeLessThanOrEqual(0.9)
     }
-    expect(new Set(emitted.map((e) => e.rate.toFixed(3))).size).toBeGreaterThan(10)
+    expect(new Set(hitEvents().map((e) => e.rate.toFixed(3))).size).toBeGreaterThan(10)
   })
 
   it('zero or negative counts make no sound', () => {
     playBusRampageHits(0, STEP)
     playBusRampageHits(-2, 500)
     expect(emitted).toHaveLength(0)
+  })
+})
+
+describe('busRampageAudio — zombie death cries (Coast Run style, 2026-12-12)', () => {
+  const STEP = 1000 / 60
+  beforeEach(() => { startBusRampageAudio(); emitted.length = 0 })
+
+  it('a kill plays one death cry from the shared five-voice pool, quieter than the squish', () => {
+    playBusRampageHits(1, STEP)
+    expect(cryEvents()).toHaveLength(1)
+    expect(hitEvents()).toHaveLength(1)
+    const cry = cryEvents()[0]
+    expect(ZOMBIE_DEATH_SFX_IDS).toContain(cry.id)
+    expect(cry.volume).toBeLessThan(hitEvents()[0].volume)
+  })
+
+  it('at most 4 cries per second of round time under a 60 fps kill stream; squishes keep their own 8/s', () => {
+    const cryTimes = []
+    let t = 0
+    for (let f = 0; f < 60 * 5; f += 1) {
+      t += STEP
+      const before = cryEvents().length
+      playBusRampageHits(f % 7 === 0 ? 10 : 1, STEP)
+      if (cryEvents().length > before) cryTimes.push(t)
+    }
+    let worst = 0
+    for (const start of cryTimes) worst = Math.max(worst, cryTimes.filter((x) => x >= start && x < start + 1000).length)
+    expect(worst).toBeLessThanOrEqual(4)
+    expect(cryTimes.length).toBeGreaterThanOrEqual(18) // ~4/s for 5 s: the cap is reached, not starved
+    expect(hitEvents().length).toBeGreaterThan(30) // the cry window never blocks the squish window
+  })
+
+  // 장면처럼 친 프레임에만 부른다: 닫힌 창에서 친 좀비는 다음 친 프레임의 비명 하나에 합쳐지거나, 다음 친 프레임이 없으면 버려진다.
+  it("ten kills in one frame make one cry; a kill in a closed window merges into the next hit frame's single cry or is dropped", () => {
+    playBusRampageHits(10, STEP)
+    expect(cryEvents()).toHaveLength(1)
+    playBusRampageHits(1, 100) // 116.7 ms: window closed → no cry of its own
+    expect(cryEvents()).toHaveLength(1)
+    playBusRampageHits(1, 150) // 266.7 ms: window open → exactly one cry for both kills
+    expect(cryEvents()).toHaveLength(2)
+    playBusRampageHits(1, 100) // closed again, and no hit frame follows
+    stopBusRampageAudio()
+    expect(cryEvents()).toHaveLength(2) // dropped, never a late stray cry
+    expect(BUS_CRY_MIN_INTERVAL_MS).toBe(250)
+  })
+
+  it('never the same cry twice in a row; pitch 1.0–1.2 (only ever raised), spread out', () => {
+    let seed = 7
+    useHooks({ random: () => ((seed = (seed * 16807) % 2147483647) / 2147483647) })
+    startBusRampageAudio()
+    emitted.length = 0
+    for (let k = 0; k < 40; k += 1) playBusRampageHits(1, 260)
+    const cries = cryEvents()
+    expect(cries).toHaveLength(40)
+    for (let k = 1; k < cries.length; k += 1) expect(cries[k].id).not.toBe(cries[k - 1].id)
+    expect(new Set(cries.map((e) => e.id)).size).toBe(5)
+    for (const e of cries) { expect(e.rate).toBeGreaterThanOrEqual(1); expect(e.rate).toBeLessThanOrEqual(1.2) }
+    expect(new Set(cries.map((e) => e.rate.toFixed(3))).size).toBeGreaterThan(10)
+  })
+
+  it('kill frames that come a second apart still each sound (the scene calls only on frames with hits)', () => {
+    clock = 1000
+    playBusRampageHits(1, STEP)
+    clock = 2000
+    playBusRampageHits(1, STEP)
+    clock = 2300
+    playBusRampageHits(1, STEP)
+    expect(cryEvents()).toHaveLength(3)
+    expect(hitEvents()).toHaveLength(3)
+  })
+
+  it('nothing plays before start or after stop (late kills after the round ends are ignored)', () => {
+    stopBusRampageAudio()
+    emitted.length = 0
+    playBusRampageHits(5, STEP)
+    playBusRampageHits(5, 300)
+    expect(emitted).toHaveLength(0)
+    useHooks() // resets to not running
+    playBusRampageHits(5, STEP)
+    expect(emitted).toHaveLength(0)
+    startBusRampageAudio()
+    emitted.length = 0
+    playBusRampageHits(1, STEP)
+    expect(cryEvents()).toHaveLength(1)
+    expect(hitEvents()).toHaveLength(1)
+  })
+
+  it('a new round starts with a clean cry window', () => {
+    startBusRampageAudio()
+    playBusRampageHits(1, STEP)
+    stopBusRampageAudio()
+    startBusRampageAudio()
+    emitted.length = 0
+    playBusRampageHits(1, STEP)
+    expect(cryEvents()).toHaveLength(1)
   })
 })
 

@@ -3,11 +3,12 @@
 //   prepareBusRampageAudio()               기사 컷(offer)이 열릴 때 — 음원 미리 받기 + 엔진 루프 합성(한 번, 수 ms). 소리는 내지 않는다
 //   startBusRampageAudio()                 탑니다 → 문 '딩동-치익 덜컥' + 엔진 시동(0.4초 페이드인) → 0.9초 뒤 경적 '빵빵!' → 1.35초 뒤 기사 「꽉 잡아!」
 //   setBusRampageEngine(speed01)           0..1 — 엔진 재생 속도(피치) 0.8~1.5배, 음량 0.75~1.0배. 매 프레임 불러도 된다
-//   playBusRampageHits(count, dtMs)        시뮬레이션 스텝마다 한 번: 이 스텝에 친 마릿수, 이 스텝의 길이(ms). 치기 간격은 이 dtMs를 더한
-//                                          판 자체 시계로 잰다(페이지가 숨어 프레임이 멈추면 시계도 멈춘다). dtMs가 없으면 벽시계(performance.now)
+//   playBusRampageHits(count, dtMs)        친 스텝(프레임)마다 한 번: 친 마릿수, 그 스텝의 길이(ms). 치기·사망 발성 간격은 판 자체 시계로
+//                                          잰다 — dtMs와 지난 호출 뒤 벽시계 경과 중 큰 쪽, 한 번에 최대 250ms. dtMs가 없으면 벽시계(performance.now)
 //   stopBusRampageAudio({ arrived })       엔진 0.6초 페이드 정지. arrived면 문 '딩동-치익 덜컥' → 1.05초 뒤 기사 「종점이다~」
 // 다섯 함수 모두 오디오 잠금 해제 전·효과음 음소거 중·두 번 연달아 불러도 안전하고 절대 throw하지 않는다.
-// 버스 판은 일반 처치 경로를 타지 않아 좀비 사망 발성이 없다 — 치기 소리 혼자 손맛을 낸다(그래서 음량을 0.7부터 잡았다).
+// 버스 판은 일반 처치 경로를 타지 않으므로 사망 발성도 이 모듈이 직접 낸다(2026-12-12 Terry 「그 죽는 음성이 재미있으니까
+// 그런 스타일로 전부 교체해」 — 코스트런식 사망 발성 5종, lib/enemyDeathSfx.js의 같은 풀). 겹침 규칙은 아래 5).
 //
 // 음원: scripts/generate_sfx.mjs 'events/busRampageHorn'·'events/busDoorChime'·'events/busSquish1~3'·'events/busSquishBig',
 //       scripts/generate_voice_sfx.mjs busDriverGo·busDriverEnd(노점 주인과 같은 남자 의사 음성, 실제 인물 녹음·모사 없음).
@@ -25,7 +26,13 @@
 //   3) 피치는 황금비 수열로 0.9~1.12배에 고르게 흩는다.
 //   4) 음원이 짧아(낱개 0.12~0.17초, 큰 것 0.41초) 동시에 울리는 치기 소리는 최대 3~4개 — 45초 몰아치기 시뮬레이션 합 피크는
 //      클리핑 없이 -6dBFS 안쪽이다. /events/ 경로라 전투 보이스 상한(6)에 안 걸린다.
+//   5) 사망 발성은 치기 소리와 따로 센다: 250ms에 한 번 = 초당 최대 4번. 친 프레임에서 창이 열려 있으면 바로 하나.
+//      창이 닫혀 있을 때 친 좀비는 따로 울지 않는다 — 장면은 친 프레임에만 부르므로, 창이 열린 뒤의 다음 친 프레임 비명
+//      하나에 합쳐지거나, 다음 친 프레임이 없으면 버려진다. 한 프레임에 열 마리를 쳐도 비명은 하나다.
+//      다섯 중 무작위(직전 것 빼고), 피치 1.0~1.2배(황금비 수열 — 올리기만 한다, 160Hz 바닥 유지), 음량 0.6.
+//      음원 0.24~0.58초 × 초당 4번이라 동시에 울리는 발성은 많아야 2~3개, 전투 보이스 상한(6) 안이다.
 import { emitSfx } from './sfxEvents.js'
+import { ZOMBIE_DEATH_SFX_IDS } from './enemyDeathSfx.js'
 import { preloadSfx } from './sfxRegistry.js'
 import { getSharedAudioContext } from './sharedAudioContext.js'
 import { getSfxVolumeScale, onAudioVolumesChange } from './audioSettings.js'
@@ -36,8 +43,10 @@ export const BUS_DRIVER_GO_SFX = 'busDriverGo'
 export const BUS_DRIVER_END_SFX = 'busDriverEnd'
 export const BUS_SQUISH_SFX_IDS = Object.freeze(['busSquish1', 'busSquish2', 'busSquish3'])
 export const BUS_SQUISH_BIG_SFX = 'busSquishBig'
+export const BUS_DEATH_CRY_SFX_IDS = ZOMBIE_DEATH_SFX_IDS
 export const BUS_RAMPAGE_SFX_IDS = Object.freeze([
   BUS_RAMPAGE_HORN_SFX, BUS_DOOR_CHIME_SFX, BUS_DRIVER_GO_SFX, BUS_DRIVER_END_SFX, ...BUS_SQUISH_SFX_IDS, BUS_SQUISH_BIG_SFX,
+  ...BUS_DEATH_CRY_SFX_IDS,
 ])
 
 export const BUS_HIT_MIN_INTERVAL_MS = 125 // 초당 최대 8번
@@ -45,6 +54,10 @@ export const BUS_HIT_BIG_COUNT = 3
 export const BUS_HIT_BIG_MIN_INTERVAL_MS = 500
 export const BUS_HIT_RATE_MIN = 0.9
 export const BUS_HIT_RATE_SPAN = 0.22
+export const BUS_CRY_MIN_INTERVAL_MS = 250 // 초당 최대 4번
+export const BUS_CRY_VOLUME = 0.6
+export const BUS_CRY_RATE_MIN = 1.0 // 1 아래로 내리면 Heavy·Bellow 끝 피치가 160Hz 바닥 아래로 내려간다
+export const BUS_CRY_RATE_SPAN = 0.2
 export const BUS_HORN_DELAY_MS = 900 // 문 '딩동-치익'(1.02초)이 거의 끝난 뒤
 export const BUS_DRIVER_GO_DELAY_MS = 1350 // 경적(0.45초) 바로 뒤
 export const BUS_DRIVER_END_DELAY_MS = 1050
@@ -237,6 +250,11 @@ let lastBigMs = -Infinity
 let pendingHits = 0
 let hitCount = 0
 let lastSquish = -1
+let lastWallMs = null
+let lastCryMs = -Infinity
+let cryPending = false
+let cryCount = 0
+let lastCry = -1
 
 function emit(id, volume, rate = 1) {
   try { emitSfx({ id, volume, rate }) } catch { /* emitSfx는 원래 throw하지 않는다 — 이중 안전망 */ }
@@ -258,6 +276,19 @@ function resetHits() {
   pendingHits = 0
   hitCount = 0
   lastSquish = -1
+  lastWallMs = null
+  lastCryMs = -Infinity
+  cryPending = false
+  cryCount = 0
+  lastCry = -1
+}
+
+// pool개 중 하나, last(직전 번호)는 빼고. last < 0이면 전부에서.
+function pickNoRepeat(pool, last) {
+  const r = Math.min(0.999999, Math.max(0, Number(hooks.random()) || 0))
+  if (last < 0) return Math.floor(r * pool)
+  const index = Math.floor(r * (pool - 1))
+  return index >= last ? index + 1 : index
 }
 
 // 기사 컷(offer)이 열릴 때 HUD가 부른다. 소리는 내지 않는다. 여러 번 불러도 한 번만 일한다(음원 Howl·엔진 버퍼 모두 캐시).
@@ -285,18 +316,41 @@ export function setBusRampageEngine(speed01) {
   try { engine.setSpeed(speed01) } catch { /* ignore */ }
 }
 
-// 시뮬레이션 스텝마다 한 번. dtMs(그 스텝의 길이)를 더한 판 자체 시계로 간격을 잰다 — 스텝이 멈추면(숨은 페이지) 시계도 멈춘다.
+// 시뮬레이션 스텝(또는 친 프레임)마다 한 번. 판 자체 시계로 간격을 잰다 — dtMs와 지난 호출 뒤 벽시계 경과 중 큰 쪽(한 번에 최대 250ms).
 // dtMs가 숫자가 아니면 벽시계를 쓴다(장면이 시계를 넘기지 않는 경우의 대비).
+// 한 호출에서 사망 발성(초당 4번 창) → 치기 소리(초당 8번 창) 순으로 낸다. 두 창은 서로 막지 않는다.
+// startBusRampageAudio 전·stopBusRampageAudio 뒤에는 아무 소리도 내지 않는다(판이 끝난 뒤 늦게 온 처치 무시).
 export function playBusRampageHits(count, dtMs) {
   try {
+    if (!running) return
     const dt = Number(dtMs)
     const gameClock = Number.isFinite(dt)
-    if (gameClock) roundClockMs += Math.min(MAX_STEP_MS, Math.max(0, dt))
+    if (gameClock) {
+      // BusRampageScene은 친 프레임에만 부른다 — dtMs만 더하면 드문드문 친 사이의 시간이 빠져 시계가 거의 안 간다
+      // (1초 간격 두 번 = 33ms). 그래서 지난 호출 뒤 벽시계 경과와 dtMs 중 큰 쪽을 더한다. 숨은 페이지에서 돌아온 첫 호출도
+      // 한 번에 250ms까지만 간다(간격 판정은 '마지막 소리 뒤 충분히 지났나'뿐이라 앞으로 건너뛰어도 문만 열린다).
+      let step = Math.max(0, dt)
+      const wall = Number(hooks.now())
+      if (Number.isFinite(wall)) {
+        if (lastWallMs !== null) step = Math.max(step, wall - lastWallMs)
+        lastWallMs = wall
+      }
+      roundClockMs += Math.min(MAX_STEP_MS, step)
+    }
     const n = Math.floor(Number(count))
-    if (Number.isFinite(n) && n > 0) pendingHits += n
-    if (pendingHits <= 0) return
+    if (Number.isFinite(n) && n > 0) { pendingHits += n; cryPending = true }
+    if (pendingHits <= 0 && !cryPending) return
     const now = gameClock ? roundClockMs : Number(hooks.now())
-    if (!Number.isFinite(now) || now - lastHitMs < BUS_HIT_MIN_INTERVAL_MS) return
+    if (!Number.isFinite(now)) return
+    if (cryPending && now - lastCryMs >= BUS_CRY_MIN_INTERVAL_MS) {
+      lastCryMs = now
+      cryPending = false
+      cryCount += 1
+      lastCry = pickNoRepeat(BUS_DEATH_CRY_SFX_IDS.length, lastCry)
+      const cryRate = BUS_CRY_RATE_MIN + BUS_CRY_RATE_SPAN * ((cryCount * GOLDEN + 0.5) % 1)
+      emit(BUS_DEATH_CRY_SFX_IDS[lastCry], BUS_CRY_VOLUME, cryRate)
+    }
+    if (pendingHits <= 0 || now - lastHitMs < BUS_HIT_MIN_INTERVAL_MS) return
     lastHitMs = now
     const hits = pendingHits
     pendingHits = 0
@@ -307,16 +361,8 @@ export function playBusRampageHits(count, dtMs) {
       emit(BUS_SQUISH_BIG_SFX, 0.9, rate)
       return
     }
-    const r = Math.min(0.999999, Math.max(0, Number(hooks.random()) || 0))
-    const pool = BUS_SQUISH_SFX_IDS.length
-    let index
-    if (lastSquish < 0) index = Math.floor(r * pool)
-    else {
-      index = Math.floor(r * (pool - 1)) // 직전 음원은 빼고 남은 둘 중 하나
-      if (index >= lastSquish) index += 1
-    }
-    lastSquish = index
-    emit(BUS_SQUISH_SFX_IDS[index], hits >= BUS_HIT_BIG_COUNT ? 0.9 : hits === 2 ? 0.8 : 0.7, rate)
+    lastSquish = pickNoRepeat(BUS_SQUISH_SFX_IDS.length, lastSquish) // 직전 음원은 빼고 남은 둘 중 하나
+    emit(BUS_SQUISH_SFX_IDS[lastSquish], hits >= BUS_HIT_BIG_COUNT ? 0.9 : hits === 2 ? 0.8 : 0.7, rate)
   } catch { /* ignore */ }
 }
 

@@ -1148,18 +1148,18 @@
       "paths": [
         {
           "path": "Developer/r3f_prototype/public/sfx/enemies/zombieDeathGrunt.ogg",
-          "bytes": 4703,
-          "sha256": "bbb7af4cf8761d27913d461af38f02a15ed4c5319b6810f45d9e7d1a4dfacbac"
+          "bytes": 4620,
+          "sha256": "03d7e359a1284d88507a5124531495be2ba9b0a6d3b797b220ab69929330777c"
         },
         {
           "path": "Developer/r3f_prototype/public/sfx/enemies/zombieDeathGrunt.mp3",
-          "bytes": 2551,
-          "sha256": "3ea4accc82bbea7a84fa37c070967b0ca3a0e99ae26b853e555369bebce018cb"
+          "bytes": 2760,
+          "sha256": "b3ea864f9f0d58c5a21dca4494379b65b41293d703719568b7b97af73dca6e5d"
         }
       ],
       "provenanceType": "generated",
-      "source": "scripts/generate_zombie_death_voices.mjs / scripts/generate_voice_sfx.mjs (project procedural source-filter voice synthesis; OGG/MP3 conversion via @ffmpeg-installer/ffmpeg)",
-      "notes": "Project-generated voice-like procedural SFX; no external samples or third-party audio assets used.",
+      "source": "scripts/generate_zombie_death_voices.mjs synthDeathVoice (2026-12-12 Coast Run style: PolyBLEP sawtooth with exponential pitch fall + sine vibrato + 0.08 breath noise -> three parallel RBJ band-passes Q 6/9/12 gliding between generic vowel formant tables, square-wave gargle AM tail, 35 ms attack / last-35% release, 110 Hz high-pass, gated-loudness level match; fixed seed; 22.05 kHz mono; OGG libvorbis q2 / MP3 64k via @ffmpeg-installer/ffmpeg, no tape speed-up)",
+      "notes": "2026-12-12 Terry: \"그 죽는 음성이 재미있으니까 그런 스타일로 전부 교체해\" - regenerated in the style of the Sltera Coast Run zombie death cry (public/minigame/sltera-run/audio.js zombieDeath). Project-generated pseudo-voice; no recordings, no external samples, no real-person voice, generic vowel acoustics only. Also played by the Stage 8 bus round (src/lib/busRampageAudio.js).",
       "licenseEvidence": "project-generated-procedural"
     },
     {
@@ -1168,18 +1168,18 @@
       "paths": [
         {
           "path": "Developer/r3f_prototype/public/sfx/enemies/zombieDeathHeavy.ogg",
-          "bytes": 5633,
-          "sha256": "a8590389380267bd3371d4b738a462c9a2eea71821f474fc273aab315d7d7aca"
+          "bytes": 5330,
+          "sha256": "ea767dc8a6615faa4d9c9b5dfda042455ccedb1fd7263e166b04e61b20e7a5a3"
         },
         {
           "path": "Developer/r3f_prototype/public/sfx/enemies/zombieDeathHeavy.mp3",
-          "bytes": 4014,
-          "sha256": "617e3d47e4063f6be289103848d0a21b7d4d89d5fc6b1cb7fc26e62469aa9c57"
+          "bytes": 4223,
+          "sha256": "e8114ef5a928d70efdd40ff2166331ca9462b7d258144c714e59a57bb548f9bf"
         }
       ],
       "provenanceType": "generated",
-      "source": "scripts/generate_zombie_death_voices.mjs / scripts/generate_voice_sfx.mjs (project procedural source-filter voice synthesis; OGG/MP3 conversion via @ffmpeg-installer/ffmpeg)",
-      "notes": "Project-generated voice-like procedural SFX; no external samples or third-party audio assets used.",
+      "source": "scripts/generate_zombie_death_voices.mjs synthDeathVoice (2026-12-12 Coast Run style: PolyBLEP sawtooth with exponential pitch fall + sine vibrato + 0.08 breath noise -> three parallel RBJ band-passes Q 6/9/12 gliding between generic vowel formant tables, square-wave gargle AM tail, 35 ms attack / last-35% release, 110 Hz high-pass, gated-loudness level match; fixed seed; 22.05 kHz mono; OGG libvorbis q2 / MP3 64k via @ffmpeg-installer/ffmpeg, no tape speed-up)",
+      "notes": "2026-12-12 Terry: \"그 죽는 음성이 재미있으니까 그런 스타일로 전부 교체해\" - regenerated in the style of the Sltera Coast Run zombie death cry (public/minigame/sltera-run/audio.js zombieDeath). Project-generated pseudo-voice; no recordings, no external samples, no real-person voice, generic vowel acoustics only. Also played by the Stage 8 bus round (src/lib/busRampageAudio.js).",
       "licenseEvidence": "project-generated-procedural"
     },
     {
@@ -1188,18 +1188,18 @@
       "paths": [
         {
           "path": "Developer/r3f_prototype/public/sfx/enemies/zombieDeathShriek.ogg",
-          "bytes": 4611,
-          "sha256": "376514b2f6cee10862896a3a5ce668fc0d2341b99225c22a4b3c7276bb2ee2f7"
+          "bytes": 4468,
+          "sha256": "bc9fee4f57e40f641c4b97402166c7d0ab85f3307c3febc2ba43b9d923ce1347"
         },
         {
           "path": "Developer/r3f_prototype/public/sfx/enemies/zombieDeathShriek.mp3",
-          "bytes": 2342,
-          "sha256": "cca9a6efc7c47ee1a400496d0822467915f6ef0706cba3c6032b4ef63f951f8d"
+          "bytes": 2760,
+          "sha256": "571147a8a85aecb7fd787cc6f38ac213f1039c99d3f5b60fa0a7dd8bfa8761c1"
         }
       ],
       "provenanceType": "generated",
-      "source": "scripts/generate_zombie_death_voices.mjs / scripts/generate_voice_sfx.mjs (project procedural source-filter voice synthesis; OGG/MP3 conversion via @ffmpeg-installer/ffmpeg)",
-      "notes": "Project-generated voice-like procedural SFX; no external samples or third-party audio assets used.",
+      "source": "scripts/generate_zombie_death_voices.mjs synthDeathVoice (2026-12-12 Coast Run style: PolyBLEP sawtooth with exponential pitch fall + sine vibrato + 0.08 breath noise -> three parallel RBJ band-passes Q 6/9/12 gliding between generic vowel formant tables, square-wave gargle AM tail, 35 ms attack / last-35% release, 110 Hz high-pass, gated-loudness level match; fixed seed; 22.05 kHz mono; OGG libvorbis q2 / MP3 64k via @ffmpeg-installer/ffmpeg, no tape speed-up)",
+      "notes": "2026-12-12 Terry: \"그 죽는 음성이 재미있으니까 그런 스타일로 전부 교체해\" - regenerated in the style of the Sltera Coast Run zombie death cry (public/minigame/sltera-run/audio.js zombieDeath). Project-generated pseudo-voice; no recordings, no external samples, no real-person voice, generic vowel acoustics only. Also played by the Stage 8 bus round (src/lib/busRampageAudio.js).",
       "licenseEvidence": "project-generated-procedural"
     },
     {
@@ -1208,18 +1208,18 @@
       "paths": [
         {
           "path": "Developer/r3f_prototype/public/sfx/enemies/zombieDeathGurgle.ogg",
-          "bytes": 5324,
-          "sha256": "d5a22f45690c9fd9fd1cb4eba86413a48d8b344aa0f099f27f139775709fcfbf"
+          "bytes": 5407,
+          "sha256": "915d90b2f11912cd31361b92d0d4fb5e2293a3ac4f77c4041b2d87659f6ba54d"
         },
         {
           "path": "Developer/r3f_prototype/public/sfx/enemies/zombieDeathGurgle.mp3",
-          "bytes": 3387,
-          "sha256": "a284305ce6f43d7eb25cf71a69f374a0832550b638c02c7de087cd2a1cffee34"
+          "bytes": 3596,
+          "sha256": "fad78c77f0a51abc91b774302fed396dc04e3079fd25ed71f8f7bae5b90bf51d"
         }
       ],
       "provenanceType": "generated",
-      "source": "scripts/generate_zombie_death_voices.mjs / scripts/generate_voice_sfx.mjs (project procedural source-filter voice synthesis; OGG/MP3 conversion via @ffmpeg-installer/ffmpeg)",
-      "notes": "Project-generated voice-like procedural SFX; no external samples or third-party audio assets used.",
+      "source": "scripts/generate_zombie_death_voices.mjs synthDeathVoice (2026-12-12 Coast Run style: PolyBLEP sawtooth with exponential pitch fall + sine vibrato + 0.08 breath noise -> three parallel RBJ band-passes Q 6/9/12 gliding between generic vowel formant tables, square-wave gargle AM tail, 35 ms attack / last-35% release, 110 Hz high-pass, gated-loudness level match; fixed seed; 22.05 kHz mono; OGG libvorbis q2 / MP3 64k via @ffmpeg-installer/ffmpeg, no tape speed-up)",
+      "notes": "2026-12-12 Terry: \"그 죽는 음성이 재미있으니까 그런 스타일로 전부 교체해\" - regenerated in the style of the Sltera Coast Run zombie death cry (public/minigame/sltera-run/audio.js zombieDeath). Project-generated pseudo-voice; no recordings, no external samples, no real-person voice, generic vowel acoustics only. Also played by the Stage 8 bus round (src/lib/busRampageAudio.js).",
       "licenseEvidence": "project-generated-procedural"
     },
     {
@@ -1228,18 +1228,18 @@
       "paths": [
         {
           "path": "Developer/r3f_prototype/public/sfx/enemies/zombieDeathBellow.ogg",
-          "bytes": 6153,
-          "sha256": "7028c573e3569380544740c5db7e3f1517f64001489f146266bee2d38dd1a4a7"
+          "bytes": 5899,
+          "sha256": "2bf3381649480630db965b25741220d5ad1a850df263e0e17b0097d996d877c7"
         },
         {
           "path": "Developer/r3f_prototype/public/sfx/enemies/zombieDeathBellow.mp3",
-          "bytes": 5268,
-          "sha256": "6ad551c62835b67558105d5707b85e83f892d1b38a03ffe6f49fe3445f9a983d"
+          "bytes": 5477,
+          "sha256": "8cef5b301a477e08294522f3ab91592e210449fe3b100394647f63eb4d546da1"
         }
       ],
       "provenanceType": "generated",
-      "source": "scripts/generate_zombie_death_voices.mjs / scripts/generate_voice_sfx.mjs (project procedural source-filter voice synthesis; OGG/MP3 conversion via @ffmpeg-installer/ffmpeg)",
-      "notes": "Project-generated voice-like procedural SFX; no external samples or third-party audio assets used.",
+      "source": "scripts/generate_zombie_death_voices.mjs synthDeathVoice (2026-12-12 Coast Run style: PolyBLEP sawtooth with exponential pitch fall + sine vibrato + 0.08 breath noise -> three parallel RBJ band-passes Q 6/9/12 gliding between generic vowel formant tables, square-wave gargle AM tail, 35 ms attack / last-35% release, 110 Hz high-pass, gated-loudness level match; fixed seed; 22.05 kHz mono; OGG libvorbis q2 / MP3 64k via @ffmpeg-installer/ffmpeg, no tape speed-up)",
+      "notes": "2026-12-12 Terry: \"그 죽는 음성이 재미있으니까 그런 스타일로 전부 교체해\" - regenerated in the style of the Sltera Coast Run zombie death cry (public/minigame/sltera-run/audio.js zombieDeath). Project-generated pseudo-voice; no recordings, no external samples, no real-person voice, generic vowel acoustics only. Also played by the Stage 8 bus round (src/lib/busRampageAudio.js).",
       "licenseEvidence": "project-generated-procedural"
     },
     {

@@ -9,6 +9,7 @@
 //  - 좀비는 게임 본편과 똑같은 그림으로: 시뮬레이션의 살아 있는 몸을 전역 enemyPool 슬롯에 옮겨 적고, 본편 풀 레이어
 //    (ZombieInstanceLayer · ExpansionZombieInstanceLayer · MiniZombieLayer — 다시 마운트하지 않는다)가 그린다.
 //    걷기 애니메이션 시계(spawnTimer)·방향(yaw)도 여기서 쓴다. 판이 시작될 때 풀을 비우고, 끝나면(언마운트) 우리 몸을 거둔다.
+//    예외: 코스트런 좀비(CRZ, 2026-12-12)는 enemyPool 종이 아니다 — CoastRunZombieLayer가 시뮬레이션 슬롯과 전용 날림 풀에서 바로 그린다.
 //  - 처치 이벤트마다 '치여 날아가 펑'(knockFlightDeath, 이 장면 전용 풀 48칸·퍼프 288칸 — 꽉 차면 가장 오래된 몸이 일찍 터져 자리를
 //    내준다) + 버스 덜컹(impactAt) + 효과음(playBusRampageHits). 피해 숫자·화면 흔들림 없음.
 //  - 카메라: 본편과 같은 높이·각도·줌(줌은 건드리지 않는다 — 본편 Game이 정한 값 그대로), 버스 진행 방향으로 최대 1.5u 앞을 부드럽게
@@ -26,6 +27,8 @@ import RampageBus from './RampageBus.jsx'
 import { FloorVisual } from './Floor.jsx'
 import { PlayerVisual, loadSavedPlayerAppearance } from './Player.jsx'
 import KnockFlightDeathLayer from './KnockFlightDeathLayer.jsx'
+import CoastRunZombieLayer from './CoastRunZombieLayer.jsx'
+import { COAST_RUN_PALETTES, COAST_RUN_ZOMBIE_TYPE_CODE } from '../lib/coastRunZombie.js'
 import { ENEMY_SIZE_MULTIPLIER, ENEMY_STATS } from './Enemy.jsx'
 import { ZOMBIE_PALETTE } from './ZombieMesh.jsx'
 import { createKnockFlightPool, resetKnockFlightPool, spawnKnockFlightDeath } from '../lib/knockFlightDeath.js'
@@ -48,6 +51,8 @@ const LOOK_AHEAD_FOLLOW = 3 // 1/s
 export const BUS_RAMPAGE_FLIGHT_CAPACITY = 48
 export const BUS_RAMPAGE_PUFF_CAPACITY = 288
 export const busRampageFlightPool = createKnockFlightPool(BUS_RAMPAGE_FLIGHT_CAPACITY, BUS_RAMPAGE_PUFF_CAPACITY)
+// 코스트런 좀비(CRZ) 전용 날림 풀: 같은 운동 규칙, 그림은 CoastRunZombieLayer가 원본 몸으로(크기 같음).
+export const busRampageCoastRunFlightPool = createKnockFlightPool(BUS_RAMPAGE_FLIGHT_CAPACITY, BUS_RAMPAGE_PUFF_CAPACITY)
 const NO_POP = () => {} // 버스 판에서는 터진 자리에 정화 학생을 앉히지 않는다(수백 명이 쌓인다)
 
 const STILL = { current: false }
@@ -150,7 +155,7 @@ export function beginBusRampageIfNeeded(r, round, key, hooks = DEFAULT_BEGIN_HOO
 }
 const DEFAULT_BEGIN_HOOKS = Object.freeze({
   resetPool: () => enemyPool.reset(), // Stage 8에 남은 몸을 비운다(판은 이미 끝났다 — phase 'cleared')
-  resetFlights: () => resetKnockFlightPool(busRampageFlightPool),
+  resetFlights: () => { resetKnockFlightPool(busRampageFlightPool); resetKnockFlightPool(busRampageCoastRunFlightPool) },
   startAudio: () => startBusRampageAudio(),
 })
 /** 마운트 때 쓸 러너: 같은 gameKey의 끝난(또는 진행 중) 판이 남아 있으면 그것, 아니면 새 러너. */
@@ -169,7 +174,7 @@ function syncZombiesToPool(r, dtMs) {
       if (enemyPool.isIndexGenerationAlive(idx, poolGen[i])) enemyPool.despawnIndex(idx, poolGen[i])
       poolIndex[i] = -1; idx = -1
     }
-    if (!alive) continue
+    if (!alive || sim.zType[i] === COAST_RUN_ZOMBIE_TYPE_CODE) continue // CRZ는 풀이 아니라 CoastRunZombieLayer가 그린다
     if (idx < 0) {
       const type = enemyTypeFromCode(sim.zType[i])
       if (!type) continue
@@ -222,13 +227,18 @@ export function flightStartOutsideBus(busX, busZ, heading, x, z, dx, dz, out = _
 
 // 이번 스텝 처치 이벤트 → 날아가는 몸(본편 Stage 7 학원 버스와 같은 몸: 크기 = 풀 visualScale × 0.333, 팔레트 = ZOMBIE_PALETTE[종] ?? E01).
 // 반환 = 이벤트 수.
+// CRZ(코스트런 좀비)는 전용 풀로: 크기 = RDZ 날림 몸(CoastRunZombieLayer가 × 1.05로 같은 키), 색 = 그 몸의 피부·교복 조합.
+const COAST_RUN_FLIGHT_SCALE = flightScaleOf(RAMPAGE_FODDER)
 function emitKillFlights(sim) {
-  const pool = busRampageFlightPool
   const bvx = Math.sin(sim.busHeading) * sim.busSpeed, bvz = Math.cos(sim.busHeading) * sim.busSpeed
   for (let e = 0; e < sim.eventCount; e += 1) {
-    const type = enemyTypeFromCode(sim.eventType[e]) ?? 'E01'
+    const coast = sim.eventType[e] === COAST_RUN_ZOMBIE_TYPE_CODE
+    const pool = coast ? busRampageCoastRunFlightPool : busRampageFlightPool
+    const type = coast ? null : enemyTypeFromCode(sim.eventType[e]) ?? 'E01'
     const p = flightStartOutsideBus(sim.busX, sim.busZ, sim.busHeading, sim.eventX[e], sim.eventZ[e], sim.eventVX[e], sim.eventVZ[e])
-    const slot = spawnKnockFlightDeath(pool, p.x, NaN, p.z, sim.eventVX[e], sim.eventVZ[e], flightScaleOf(type), ZOMBIE_PALETTE[type] ?? ZOMBIE_PALETTE.E01)
+    const slot = coast
+      ? spawnKnockFlightDeath(pool, p.x, NaN, p.z, sim.eventVX[e], sim.eventVZ[e], COAST_RUN_FLIGHT_SCALE, COAST_RUN_PALETTES[sim.eventColor[e]] ?? COAST_RUN_PALETTES[0])
+      : spawnKnockFlightDeath(pool, p.x, NaN, p.z, sim.eventVX[e], sim.eventVZ[e], flightScaleOf(type), ZOMBIE_PALETTE[type] ?? ZOMBIE_PALETTE.E01)
     if (slot >= 0) { pool.vx[slot] += bvx; pool.vz[slot] += bvz }
   }
   return sim.eventCount
@@ -369,6 +379,7 @@ export default function BusRampageScene({ resetKey = 0 }) {
         <RampageBus speed={runner.speedRef} steer={runner.steerRef} impactAt={runner.impactRef} rider={<RampageRider />} />
       </group>
       <KnockFlightDeathLayer pool={busRampageFlightPool} resetKey={resetKey} active={shown} onPop={NO_POP} />
+      <CoastRunZombieLayer sim={runner.sim} pool={busRampageCoastRunFlightPool} bodyScale={COAST_RUN_FLIGHT_SCALE} active={shown} resetKey={resetKey} />
     </group>
   )
 }

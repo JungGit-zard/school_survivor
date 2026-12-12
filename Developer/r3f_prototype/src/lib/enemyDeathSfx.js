@@ -10,8 +10,9 @@
 // 들리게 하는 것이다. 타입별 정체성 큐가 필요한 특수 적은 별도 행동 풀/예외로만 둔다.
 //
 // 좀비 사망음은 "발성"이다 — 기계음이 아니라 신음/비명으로 들려야 한다.
-// 8비트 시대 음성 합성 기법(TMS5220 LPC / SAM 3포먼트 / NES DPCM 열화)으로 합성했고,
-// 생성기는 scripts/generate_zombie_death_voices.mjs 하나뿐이다(재현 가능, 시드 고정).
+// 2026-12-12부터 슬테라 코스트런 좀비 사망음과 같은 방식(톱니파 → 3포먼트 밴드패스 모음 미끄럼, 피치 하강,
+// 비브라토, 꼬리 가르랑)으로 합성했고, 생성기는 scripts/generate_zombie_death_voices.mjs 하나뿐이다(재현 가능, 시드 고정).
+// 버스 판(lib/busRampageAudio.js)도 ZOMBIE_DEATH_SFX_IDS를 그대로 쓴다.
 
 import { isBossType } from './burstEvents.js'
 

@@ -8,6 +8,8 @@ import { getPlayerMovementBounds } from './playerMovementBounds.js'
 import { getStageObjectPlacements } from '../components/StageObjects/stageObjectPlacements.js'
 import { ROAD_ZOMBIE_TYPE_CODE } from './roadZombieRoster.js'
 import { VILLAGE_TYPE_CODES } from './villageZombieContent.js'
+import { COAST_RUN_COLOR_COMBOS, COAST_RUN_PALETTES, COAST_RUN_SKINS, COAST_RUN_UNIFORMS, COAST_RUN_ZOMBIE_SPEED, COAST_RUN_ZOMBIE_TYPE_CODE, coastRunSkin, coastRunUniform } from './coastRunZombie.js'
+import { enemyTypeFromCode } from './enemyEntityPool.js'
 
 const DT = 1 / 60
 const BOARD = getRampageBoard()
@@ -98,10 +100,18 @@ describe('config', () => {
     expect(RAMPAGE_BUS_HALF_LENGTH).toBe(1.6)
     expect(BUS_RAMPAGE.aliveEnd).toBeLessThan(BUS_RAMPAGE.poolCapacity)
   })
-  it('zombie types are RDZ + the allowed Stage 7 specials, with engine type codes', () => {
-    expect([...RAMPAGE_TYPE_CODES]).toEqual([ROAD_ZOMBIE_TYPE_CODE, ...RAMPAGE_SPECIALS.map((id) => VILLAGE_TYPE_CODES[id])])
+  it('zombie types are RDZ + the allowed Stage 7 specials + the Coast Run zombie, with type codes', () => {
+    expect([...RAMPAGE_TYPE_CODES]).toEqual([ROAD_ZOMBIE_TYPE_CODE, ...RAMPAGE_SPECIALS.map((id) => VILLAGE_TYPE_CODES[id]), COAST_RUN_ZOMBIE_TYPE_CODE])
     expect(RAMPAGE_SPECIALS).not.toContain('E108')
     expect(RAMPAGE_SPECIALS).not.toContain('E112')
+    expect(BUS_RAMPAGE.fodderShare).toBe(0.5)
+    expect(BUS_RAMPAGE.coastRunShare).toBe(0.3)
+  })
+  it('the Coast Run zombie code is bus-round only (never an enemyPool type) and walks at a Coast Run crossing speed', () => {
+    expect(enemyTypeFromCode(COAST_RUN_ZOMBIE_TYPE_CODE)).toBeNull()
+    expect(COAST_RUN_ZOMBIE_TYPE_CODE).toBeLessThan(65536) // fits the Uint16 type arrays
+    expect(COAST_RUN_ZOMBIE_SPEED).toBeGreaterThanOrEqual(0.7)
+    expect(COAST_RUN_ZOMBIE_SPEED).toBeLessThanOrEqual(1.4)
   })
 })
 
@@ -320,15 +330,52 @@ describe('spawning', () => {
       expect(maxAlive).toBeLessThanOrEqual(BUS_RAMPAGE.aliveEnd)
     }
   })
-  it('mix is ~70% RDZ over many spawns', () => {
-    let fodder = 0, total = 0
-    for (let seed = 1; seed <= 30; seed += 1) {
-      const { sim } = playRound('idle', seed, PHONE)
-      for (let i = 0; i < sim.zAlive.length; i += 1) if (sim.zAlive[i]) { total += 1; if (sim.zType[i] === ROAD_ZOMBIE_TYPE_CODE) fodder += 1 }
+  // Every spawned body, read right after the step that made it (the alive-at-end sample is skewed by walking speed).
+  function spawnLog(seed, player = 'average') {
+    const log = []
+    let before = null
+    playRound(player, seed, PHONE, (sim, _view, when) => {
+      if (when === 'before') { before = Uint8Array.from(sim.zAlive); return }
+      for (let i = 0; i < sim.zAlive.length; i += 1) if (sim.zAlive[i] && !before[i]) log.push({ type: sim.zType[i], color: sim.zColor[i] })
+    })
+    return log
+  }
+  it('mix is ~50% RDZ, ~30% Coast Run, ~20% village specials over many spawns', () => {
+    let rdz = 0, crz = 0, total = 0
+    for (let seed = 1; seed <= 12; seed += 1) {
+      for (const s of spawnLog(seed)) { total += 1; if (s.type === ROAD_ZOMBIE_TYPE_CODE) rdz += 1; else if (s.type === COAST_RUN_ZOMBIE_TYPE_CODE) crz += 1 }
     }
-    expect(total).toBeGreaterThan(1000)
-    expect(fodder / total).toBeGreaterThan(0.65)
-    expect(fodder / total).toBeLessThan(0.75)
+    expect(total).toBeGreaterThan(2000)
+    expect(rdz / total).toBeGreaterThan(0.46); expect(rdz / total).toBeLessThan(0.54)
+    expect(crz / total).toBeGreaterThan(0.26); expect(crz / total).toBeLessThan(0.34)
+    const specials = (total - rdz - crz) / total
+    expect(specials).toBeGreaterThan(0.16); expect(specials).toBeLessThan(0.24)
+  })
+  it('Coast Run colours: all 24 skin × uniform pairs appear; other types keep colour 0', () => {
+    const seen = new Set()
+    for (let seed = 1; seed <= 4; seed += 1) {
+      for (const s of spawnLog(seed)) {
+        if (s.type === COAST_RUN_ZOMBIE_TYPE_CODE) { expect(s.color).toBeLessThan(COAST_RUN_COLOR_COMBOS); seen.add(s.color) } else expect(s.color).toBe(0)
+      }
+    }
+    expect(seen.size).toBe(COAST_RUN_COLOR_COMBOS)
+    // combo → (skin, uniform) covers every source pair exactly once
+    const pairs = new Set(Array.from({ length: COAST_RUN_COLOR_COMBOS }, (_, c) => `${coastRunSkin(c)}:${coastRunUniform(c)}`))
+    expect(pairs.size).toBe(COAST_RUN_SKINS.length * COAST_RUN_UNIFORMS.length)
+    expect(COAST_RUN_PALETTES.every((p) => p.eye === 0xffffff)).toBe(true) // no red eyes
+  })
+  it('Coast Run zombies walk at their own speed and die exactly like the rest (+1 kill, event carries the colour)', () => {
+    const sim = bare({ start: { x: 0, z: 0, heading: 0 } })
+    sim.zAlive[0] = 1; sim.aliveCount = 1; sim.zType[0] = COAST_RUN_ZOMBIE_TYPE_CODE; sim.zSpeed[0] = COAST_RUN_ZOMBIE_SPEED; sim.zColor[0] = 17
+    sim.zx[0] = 0; sim.zz[0] = 10
+    stepRampageSim(sim, null, 0.1, PHONE)
+    expect(10 - sim.zz[0]).toBeCloseTo(COAST_RUN_ZOMBIE_SPEED * 0.1, 5)
+    sim.zz[0] = 1
+    stepRampageSim(sim, null, DT, PHONE)
+    expect(sim.kills).toBe(1)
+    expect(sim.eventCount).toBe(1)
+    expect(sim.eventType[0]).toBe(COAST_RUN_ZOMBIE_TYPE_CODE)
+    expect(sim.eventColor[0]).toBe(17)
   })
 })
 
@@ -385,6 +432,8 @@ describe('whole round (scripted players, phone view)', () => {
     const b = playRound('average', 7).sim
     expect(a.kills).toBe(b.kills)
     expect([...a.zx]).toEqual([...b.zx])
+    expect([...a.zType]).toEqual([...b.zType])
+    expect([...a.zColor]).toEqual([...b.zColor])
     expect(a.busX).toBe(b.busX)
     const c = playRound('average', 8).sim
     expect(c.kills === a.kills && [...c.zx].join() === [...a.zx].join()).toBe(false)

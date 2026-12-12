@@ -87,14 +87,16 @@ export const SOUND_MAP = {
 
   // ── 적 사망음 ────────────────────────────────────────────────────────────────
   // 좀비 사망 발성 5종. 노이즈 버스트가 아니라 포먼트가 들리는 "음성"이다.
-  // 8비트 음성 합성 기법(TMS5220 LPC / SAM 3포먼트 / NES DPCM 열화)으로 절차 합성했고
+  // 2026-12-12 Terry 「그 죽는 음성이 재미있으니까 그런 스타일로 전부 교체해」: 슬테라 코스트런 좀비 사망음과 같은
+  // 톱니파 → 3포먼트 밴드패스 모음 미끄럼 + 피치 하강 + 비브라토 + 꼬리 가르랑으로 절차 합성했고
   // 생성기는 scripts/generate_zombie_death_voices.mjs 하나뿐이다(시드 고정 = 재현 가능).
   // Terry correction: 타입별 고정 배정 금지. 일반 좀비 죽음 행동 포인트에서 5종을 랜덤 풀로 섞는다.
-  zombieDeathGrunt:   '/sfx/enemies/zombieDeathGrunt.ogg',   // "으윽"
-  zombieDeathHeavy:   '/sfx/enemies/zombieDeathHeavy.ogg',   // "우어억"
-  zombieDeathShriek:  '/sfx/enemies/zombieDeathShriek.ogg',  // "끼야악"
-  zombieDeathGurgle:  '/sfx/enemies/zombieDeathGurgle.ogg',  // "커르륵"
-  zombieDeathBellow:  '/sfx/enemies/zombieDeathBellow.ogg',  // "끄아아앙"
+  // 버스 판(lib/busRampageAudio.js)도 같은 5종을 낸다.
+  zombieDeathGrunt:   '/sfx/enemies/zombieDeathGrunt.ogg',   // "블레"
+  zombieDeathHeavy:   '/sfx/enemies/zombieDeathHeavy.ogg',   // "우어억"+가르랑
+  zombieDeathShriek:  '/sfx/enemies/zombieDeathShriek.ogg',  // "과아"(가장 높고 짧다)
+  zombieDeathGurgle:  '/sfx/enemies/zombieDeathGurgle.ogg',  // "우르르륵"(가르랑 위주)
+  zombieDeathBellow:  '/sfx/enemies/zombieDeathBellow.ogg',  // "오오우"(가장 길다)
   bossDeath:          '/sfx/enemies/bossDeath.ogg',
   matildaDeath:       '/sfx/enemies/matildaDeath.ogg',
   dogeDeath:          '/sfx/enemies/dogeDeath.ogg',
@@ -412,12 +414,13 @@ export const POLYPHONY_COOLDOWN = Object.freeze({
   // 사망 발성 쿨다운은 "같은 프레임 중복 emit 제거"가 목적이지 연사 제한이 아니다.
   // 웨이브가 한꺼번에 녹을 때 같은 발성이 자기 위에 겹쳐 쌓이면 음량만 튀고 뭉개진다.
   // 값은 각 음원 길이보다 짧게(연속 처치가 끊겨 들리지 않게), 한 프레임(16.7ms)보다는
-  // 충분히 길게 잡았다. bellow만 예외로 길다 — E06은 드물고 0.82초로 가장 길다.
-  zombieDeathGrunt:  50,   // 음원 0.34s
-  zombieDeathHeavy:  70,   // 음원 0.60s
-  zombieDeathShriek: 45,   // 음원 0.30s, 런크루가 떼로 죽으므로 가장 짧게
-  zombieDeathGurgle: 90,   // 음원 0.48s, E04는 동시 사망이 드물다
-  zombieDeathBellow: 200,  // 음원 0.82s, 겹치면 가장 지저분해진다
+  // 충분히 길게 잡았다. bellow만 예외로 길다 — 0.58초로 가장 길다.
+  // 음원 길이는 2026-12-12 코스트런식 재생성 기준(generate_zombie_death_voices.mjs VOICES.dur).
+  zombieDeathGrunt:  50,   // 음원 0.26s
+  zombieDeathHeavy:  70,   // 음원 0.43s
+  zombieDeathShriek: 45,   // 음원 0.24s, 떼로 죽을 때 가장 자주 겹치므로 가장 짧게
+  zombieDeathGurgle: 90,   // 음원 0.35s
+  zombieDeathBellow: 200,  // 음원 0.58s, 겹치면 가장 지저분해진다
   dogeDeath:        180,
   dogeEscape:       240,
   inuconBite:       180,

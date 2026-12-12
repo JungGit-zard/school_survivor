@@ -1,7 +1,12 @@
 /**
  * 좀비 사망 "음성" 5종 생성기 — 외부 의존성 없음(Node 내장 + ffmpeg만).
  *
- * 8비트 시대 음성 표현 기법을 그대로 옮긴 source-filter 합성기다.
+ * 2026-12-12 Terry 「그 죽는 음성이 재미있으니까 그런 스타일로 전부 교체해」 (슬테라 코스트런 좀비 사망음을 듣고).
+ * 사망 발성 5종(VOICES)은 이제 synthDeathVoice() — public/minigame/sltera-run/audio.js zombieDeath()의 WebAudio 그래프를
+ * 오프라인 순수 JS로 옮긴 것 — 로 만든다(아래 "코스트런식 사망 발성" 절). 녹음·외부 음원 없음, 일반 모음 음향값만 쓴다.
+ *
+ * 아래 synthVoice()는 그대로 남는다 — generate_voice_sfx.mjs(그르렁·보스·기사 등 다른 발성 전부)가 이것을 쓴다.
+ * synthVoice는 8비트 시대 음성 표현 기법을 그대로 옮긴 source-filter 합성기다.
  *   - 여기(excitation): 성문 펄스열(TMS5220의 chirp ROM = 글로탈 펄스 루프) +
  *     LFSR 노이즈(무성음/마찰음). TI LPC 칩이 유성/무성을 이 둘로 갈랐다.
  *   - 필터: 2-pole 공명기 3개(F1/F2/F3) 병렬. SAM(Software Automatic Mouth, C64 1982)이
@@ -33,13 +38,12 @@ const FFMPEG = process.env.FFMPEG_BINARY || 'ffmpeg'
 
 const SR = 22050 // 음성은 8kHz 위에 정보가 거의 없다. 파일 용량 절반.
 const PI2 = Math.PI * 2
-// 2026-08-22 Terry 피드백: 기존 사망 발성이 너무 저음이라 "아저씨"처럼 들렸다.
-// 전체 F0를 약 +5반음 올려 좀비/괴물 질감은 유지하되 둔탁한 남성 저음을 줄인다.
-export const ZOMBIE_DEATH_PITCH_SCALE = 1.33
 
 // 2026-11-15 Terry: "지금 너무 기괴하고 무섭다 — 피치 올리고 속도 빠르게, 캐주얼하게".
-// 모든 좀비 사망 발성(일반 5종 + bossDeath)을 테이프 빨리감기처럼 돌린다: 피치·포먼트·속도가 함께 올라가
+// bossDeath(generate_voice_sfx.mjs)를 테이프 빨리감기처럼 돌린다: 피치·포먼트·속도가 함께 올라가
 // 공포 신음이 아니라 만화 '꺅/으익'으로 들린다. 인코딩 직전 ffmpeg asetrate로 적용한다.
+// 일반 사망 5종은 2026-12-12부터 코스트런식이라 이것을 쓰지 않는다 — 포먼트까지 올리면 코스트런 음색이 아니게 된다.
+// 대신 톱니파 피치 자체를 올리고(VOICES 주석) 길이를 지금 파일 길이에 맞췄다.
 export const ZOMBIE_DEATH_TAPE_SPEED = 1.45
 export const deathTapeArgs = (sr) => ['-af', 'asetrate=' + Math.round(sr * ZOMBIE_DEATH_TAPE_SPEED)]
 
@@ -225,23 +229,7 @@ export function synthVoice(spec) {
   // 2026-11-14 Terry "너무 저음이거나 무거운 좀비 목소리 다 바꿔": 좀비/보스 발성은
   // hpHz 아래 웅웅거림(서브베이스)을 2-pole 하이패스(RBJ biquad, Q=0.707)로 걷어낸다.
   // hpHz가 없으면 건너뛰므로 도지/주인공 등 다른 음성은 바이트 단위로 그대로다.
-  if (spec.hpHz) {
-    const w = PI2 * spec.hpHz / SR
-    const alpha = Math.sin(w) / (2 * Math.SQRT1_2)
-    const cw = Math.cos(w)
-    const a0 = 1 + alpha
-    const b0 = (1 + cw) / 2 / a0
-    const b1 = -(1 + cw) / a0
-    const a1 = -2 * cw / a0
-    const a2 = (1 - alpha) / a0
-    let x1 = 0, x2 = 0, y1 = 0, y2 = 0
-    for (let i = 0; i < n; i++) {
-      const x = out[i]
-      const y = b0 * x + b1 * x1 + b0 * x2 - a1 * y1 - a2 * y2
-      x2 = x1; x1 = x; y2 = y1; y1 = y
-      out[i] = y
-    }
-  }
+  if (spec.hpHz) highpassInPlace(out, spec.hpHz)
 
   // ── 8비트 질감: sample-and-hold 다운샘플 + 비트 양자화 ──────────────────────
   const hold = spec.hold ?? 1
@@ -254,34 +242,57 @@ export function synthVoice(spec) {
   const levels = Math.pow(2, spec.bits ?? 8) / 2
   for (let i = 0; i < n; i++) out[i] = Math.round(out[i] * levels) / levels
 
-  // ── 음량 정렬 ───────────────────────────────────────────────────────────────
-  // 피크 정규화는 쓰면 안 된다. 실측했더니 bellow RMS 0.17 vs shriek 0.52로
-  // 약 10dB 벌어졌다 — 거대 좀비가 러너보다 작게 죽는 역전이 생긴다.
-  // 단순 전체 RMS도 안 된다. bellow는 꼬리가 길어서 조용한 구간이 평균을 끌어내린다.
-  // 그래서 EBU R128식 게이팅: 10ms 프레임 중 큰 쪽 40%만으로 라우드니스를 잰다.
-  // = "소리의 큰 부분"끼리 맞추므로 길이가 달라도 체감 음량이 맞는다.
-  const gatedLoudness = (buf) => {
-    const hop = Math.max(1, Math.floor(SR * 0.01))
-    const frames = []
-    for (let i = 0; i + hop <= buf.length; i += hop) {
-      let s = 0
-      for (let j = 0; j < hop; j++) s += buf[i + j] * buf[i + j]
-      frames.push(s / hop)
-    }
-    if (!frames.length) return 0
-    frames.sort((a, b) => b - a)
-    const keep = Math.max(1, Math.round(frames.length * 0.4))
-    let sum = 0
-    for (let i = 0; i < keep; i++) sum += frames[i]
-    return Math.sqrt(sum / keep)
-  }
+  return levelToTarget(out, spec.targetLoudness ?? 0.2)
+}
 
-  // targetLoudness 기준값은 이 소리들이 대체한 구 자산의 실측치다:
-  // zombieDeath gated=0.200 / zombieHeavyDeath gated=0.229 (라이브러리 87개 중앙값 0.190).
-  // 처음엔 0.36~0.40으로 뽑았다가 라이브러리 전체를 다시 재고 되돌렸다 — 그 값이면
-  // 사망음이 전 음원 중 최상위권 라우드니스가 되어 난전에서 믹스를 다 잡아먹는다.
-  // 등청감 보정은 유지: 고음(shriek)은 낮게, 저음(bellow)은 높게.
-  const target = spec.targetLoudness ?? 0.2
+function highpassInPlace(out, hz) {
+  const n = out.length
+  const w = PI2 * hz / SR
+  const alpha = Math.sin(w) / (2 * Math.SQRT1_2)
+  const cw = Math.cos(w)
+  const a0 = 1 + alpha
+  const b0 = (1 + cw) / 2 / a0
+  const b1 = -(1 + cw) / a0
+  const a1 = -2 * cw / a0
+  const a2 = (1 - alpha) / a0
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0
+  for (let i = 0; i < n; i++) {
+    const x = out[i]
+    const y = b0 * x + b1 * x1 + b0 * x2 - a1 * y1 - a2 * y2
+    x2 = x1; x1 = x; y2 = y1; y1 = y
+    out[i] = y
+  }
+}
+
+// ── 음량 정렬 ───────────────────────────────────────────────────────────────
+// 피크 정규화는 쓰면 안 된다. 실측했더니 bellow RMS 0.17 vs shriek 0.52로
+// 약 10dB 벌어졌다 — 거대 좀비가 러너보다 작게 죽는 역전이 생긴다.
+// 단순 전체 RMS도 안 된다. bellow는 꼬리가 길어서 조용한 구간이 평균을 끌어내린다.
+// 그래서 EBU R128식 게이팅: 10ms 프레임 중 큰 쪽 40%만으로 라우드니스를 잰다.
+// = "소리의 큰 부분"끼리 맞추므로 길이가 달라도 체감 음량이 맞는다.
+export function gatedLoudness(buf) {
+  const hop = Math.max(1, Math.floor(SR * 0.01))
+  const frames = []
+  for (let i = 0; i + hop <= buf.length; i += hop) {
+    let s = 0
+    for (let j = 0; j < hop; j++) s += buf[i + j] * buf[i + j]
+    frames.push(s / hop)
+  }
+  if (!frames.length) return 0
+  frames.sort((a, b) => b - a)
+  const keep = Math.max(1, Math.round(frames.length * 0.4))
+  let sum = 0
+  for (let i = 0; i < keep; i++) sum += frames[i]
+  return Math.sqrt(sum / keep)
+}
+
+// targetLoudness 기준값은 이 소리들이 대체한 구 자산의 실측치다:
+// zombieDeath gated=0.200 / zombieHeavyDeath gated=0.229 (라이브러리 87개 중앙값 0.190).
+// 처음엔 0.36~0.40으로 뽑았다가 라이브러리 전체를 다시 재고 되돌렸다 — 그 값이면
+// 사망음이 전 음원 중 최상위권 라우드니스가 되어 난전에서 믹스를 다 잡아먹는다.
+// 등청감 보정은 유지: 고음(shriek)은 낮게, 저음(bellow)은 높게.
+function levelToTarget(out, target) {
+  const n = out.length
   const loud0 = gatedLoudness(out)
   const norm = loud0 > 0 ? target / loud0 : 1
 
@@ -314,7 +325,7 @@ export function synthVoice(spec) {
 }
 
 // ── WAV ───────────────────────────────────────────────────────────────────────
-function writeWav(filepath, samples) {
+export function writeWav(filepath, samples) {
   const len = samples.length
   const buf = Buffer.alloc(44 + len * 2)
   buf.write('RIFF', 0)
@@ -338,161 +349,130 @@ function writeWav(filepath, samples) {
   writeFileSync(filepath, buf)
 }
 
+// ── 코스트런식 사망 발성 (2026-12-12) ─────────────────────────────────────────
+// public/minigame/sltera-run/audio.js zombieDeath()의 WebAudio 그래프를 샘플 단위로 그대로 옮겼다:
+//   톱니파(PolyBLEP — 22.05kHz에서 접힘 잡음 억제) f0→f1 지수 하강 + 사인 비브라토(detune, 센트)
+//   + 숨소리 노이즈(0.08) → 병렬 밴드패스 3개(WebAudio/RBJ bandpass, Q 6/9/12, 게인 1/0.6/0.25)가
+//   모음 v0→v1로 미끄러짐(+0.03초부터 길이의 70% 지점까지 선형) → 꼬리 가르랑(사각파 AM, 깊이 0.55, 0.06초 페이드인)
+//   → 35ms 지수 어택, 마지막 35% 지수 릴리스.
+// 코스트런은 매번 피치 0.85~1.25배·길이 ±10%를 무작위로 주지만, 여기서는 파일 하나에 값을 고정한다(시드 고정 = 재현 가능).
+// 무작위 폭은 게임 쪽 playbackRate가 맡는다(버스 판 busRampageAudio.js).
+export const FORMANTS = Object.freeze({
+  u: [300, 870, 2240], er: [490, 1350, 1690], e: [530, 1840, 2480], schwa: [500, 1500, 2500],
+  o: [570, 840, 2410], a: [730, 1090, 2440],
+})
+const BAND_Q = [6, 9, 12]
+const BAND_GAIN = [1, 0.6, 0.25]
+const ATTACK_SEC = 0.035
+const RELEASE_FRAC = 0.35
+const GLIDE_START_SEC = 0.03
+const GLIDE_END_FRAC = 0.7
+const GARGLE_DEPTH = 0.55
+const GARGLE_FADE_SEC = 0.06
+const ENV_FLOOR = 0.0001
+
+function polyBlep(t, dt) {
+  if (t < dt) { t /= dt; return t + t - t * t - 1 }
+  if (t > 1 - dt) { t = (t - 1) / dt; return t * t + t + t + 1 }
+  return 0
+}
+
+// 2026-11-14 저음 금지 규칙의 원래 정의 그대로: 윤곽 최저값(끝 피치) × 비브라토 골짜기. 꺼져 가는 꼬리까지 포함한다.
+export function deathVoiceMinF0Hz(spec) {
+  return Math.min(...spec.pitch) * Math.pow(2, -spec.vib / 1200)
+}
+
+export function synthDeathVoice(spec) {
+  const dur = spec.dur
+  const n = Math.floor(SR * dur)
+  const out = new Float32Array(n)
+  const rnd = mulberry32(spec.seed)
+  const [f0, f1] = spec.pitch
+  const v0 = FORMANTS[spec.v0]
+  const v1 = FORMANTS[spec.v1]
+  const st = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]] // x1, x2, y1, y2
+  const relStart = dur * (1 - RELEASE_FRAC)
+  const glideEnd = dur * GLIDE_END_FRAC
+  const gargStart = dur * (1 - (spec.gargle || 0))
+  let phase = 0
+  for (let i = 0; i < n; i++) {
+    const t = i / SR
+    const cents = spec.vib * Math.sin(PI2 * spec.vibHz * t)
+    const f = f0 * Math.pow(f1 / f0, t / dur) * Math.pow(2, cents / 1200)
+    const dt = f / SR
+    phase += dt
+    if (phase >= 1) phase -= 1
+    const src = 2 * phase - 1 - polyBlep(phase, dt) + (spec.breath ?? 0.08) * (rnd() * 2 - 1)
+
+    const k = t <= GLIDE_START_SEC ? 0 : t >= glideEnd ? 1 : (t - GLIDE_START_SEC) / (glideEnd - GLIDE_START_SEC)
+    let acc = 0
+    for (let b = 0; b < 3; b++) {
+      const F = v0[b] + (v1[b] - v0[b]) * k
+      const w = PI2 * F / SR
+      const alpha = Math.sin(w) / (2 * BAND_Q[b])
+      const a0 = 1 + alpha
+      const b0 = alpha / a0
+      const a1 = -2 * Math.cos(w) / a0
+      const a2 = (1 - alpha) / a0
+      const s = st[b]
+      const y = b0 * src - b0 * s[1] - a1 * s[2] - a2 * s[3]
+      s[1] = s[0]; s[0] = src; s[3] = s[2]; s[2] = y
+      acc += BAND_GAIN[b] * y
+    }
+
+    let garg = 1
+    if (spec.gargle && t >= gargStart) {
+      const depth = GARGLE_DEPTH * Math.min(1, (t - gargStart) / GARGLE_FADE_SEC)
+      garg = 1 + depth * (Math.sin(PI2 * spec.gargleHz * (t - gargStart)) >= 0 ? 1 : -1)
+    }
+
+    let env = 1
+    if (t < ATTACK_SEC) env = ENV_FLOOR * Math.pow(1 / ENV_FLOOR, t / ATTACK_SEC)
+    else if (t > relStart) env = Math.pow(ENV_FLOOR, (t - relStart) / (dur - relStart))
+    out[i] = acc * garg * env
+  }
+  if (spec.hpHz) highpassInPlace(out, spec.hpHz)
+  return levelToTarget(out, spec.targetLoudness ?? 0.2)
+}
+
 // ── 5종 사망 발성 사양 ────────────────────────────────────────────────────────
-// 구분 축: 기본 피치대 / 길이 / 모음 궤적 / 노이즈 비율 / 8비트 열화 정도.
+// 코스트런 4종(uurgh/bleh/ohhh/gwaa)에서 출발. 음색(모음·밴드패스·가르랑·비브라토)은 그대로, 피치만 올렸다(테이프 배속 없음 —
+// 포먼트는 코스트런 값 그대로). 리뷰(2026-12-12): 1차안(코스트런 × 1.2~1.4)은 지금 나가는 파일보다 6~13반음 낮아
+// 11-15 Terry 「피치 올리고 캐주얼하게」를 되돌렸다 → 1차안 × 1.2로 올려, 2026-11-14 저음 금지 규칙의 원래 정의
+// (윤곽 최저값 × 비브라토 골짜기 ≥ 160Hz)를 끝 피치까지 지킨다. Bellow만 끝 피치를 × 1.34로 더 올렸다(하강 폭이 가장 커서).
+// 버스 판은 여기에 playbackRate 1.0~1.2배를 더 얹는다(내리지 않는다). 길이는 지금까지의 파일(테이프 1.45배속 후) 길이에 맞췄다.
+// pitch = [시작 Hz, 끝 Hz], vib = 센트, gargle = 꼬리 가르랑이 차지하는 길이 비율(0 = 없음).
+// targetLoudness = 교체 전 파일의 게이트 라우드니스(디코드 실측 0.198/0.212/0.177/0.200/0.231)와 같은 값.
 export const VOICES = {
-  // "으윽" — 기본 잡몹(E01/E07/RZG). 짧고 건조한 신음 + ㄱ 받침 폐쇄·파열.
+  // "블레" — 짧고 가벼운 기본 사망음. 코스트런 bleh(235→150Hz, 0.32초) × 약 1.48.
   zombieDeathGrunt: {
-    dur: 0.34,
-    targetLoudness: 0.2,
-    seed: 0x1001,
-    hold: 2,
-    bits: 7,
-    drive: 1.45,
-    hpHz: 140,
-    // 2026-11-14: 실효 181→122Hz → 279→200Hz(×1.33). 카툰 "으윽".
-    f0: [
-      [0, 210],
-      [0.7, 180],
-      [1, 150],
-    ],
-    jitter: 0.012,
-    frames: [
-      { t: 0.0, v: 'eu', amp: 0.0, voice: 1, noise: 0.45 },
-      { t: 0.05, v: 'eu', amp: 1.0, voice: 1, noise: 0.14 },
-      { t: 0.38, v: 'eu', amp: 0.88, voice: 1, noise: 0.1 },
-      { t: 0.62, v: 'uh', amp: 0.62, voice: 1, noise: 0.12 },
-      { t: 0.76, v: 'oo', amp: 0.28, voice: 1, noise: 0.16 },
-      { t: 0.83, v: 'oo', amp: 0.0, voice: 1, noise: 0.2 },
-      { t: 0.9, v: 'oo', amp: 0.0, voice: 0, noise: 1.0 },
-      { t: 0.93, v: 'eu', amp: 0.48, voice: 0, noise: 1.0 },
-      { t: 1.0, v: 'eu', amp: 0.0, voice: 0, noise: 1.0 },
-    ],
+    dur: 0.26, pitch: [348, 222], v0: 'e', v1: 'schwa', gargle: 0, gargleHz: 0, vib: 15, vibHz: 6.4,
+    seed: 0x1001, targetLoudness: 0.2, hpHz: 110,
   },
-
-  // "우어억" — 뚱뚱한 탱커/차저(E02/E05/RZT). 길고 축 늘어진 웨블(2026-11-14부터 저음 아님).
+  // "우어억" — 낮은 uurgh + 꼬리 가르랑. 코스트런 uurgh(175→100Hz, 0.55초) × 약 1.63.
   zombieDeathHeavy: {
-    dur: 0.6,
-    targetLoudness: 0.21,
-    seed: 0x2002,
-    hold: 2,
-    bits: 7,
-    drive: 1.45,
-    hpHz: 130,
-    // 2026-11-14: 실효 122→74Hz → 265→190Hz(×1.33). 통통한 카툰 톤, 둔탁한 저음 제거.
-    f0: [
-      [0, 199],
-      [0.5, 171],
-      [1, 143],
-    ],
-    vib: { rate: 5.2, depth: 0.062 },
-    jitter: 0.018,
-    frames: [
-      { t: 0.0, v: 'oo', amp: 0.0, voice: 1, noise: 0.4 },
-      { t: 0.06, v: 'oo', amp: 0.92, voice: 1, noise: 0.16 },
-      { t: 0.3, v: 'aw', amp: 1.0, voice: 1, noise: 0.14 },
-      { t: 0.58, v: 'aa', amp: 0.88, voice: 1, noise: 0.16 },
-      { t: 0.74, v: 'aw', amp: 0.55, voice: 1, noise: 0.2 },
-      { t: 0.85, v: 'oh', amp: 0.0, voice: 1, noise: 0.25 },
-      { t: 0.9, v: 'oh', amp: 0.0, voice: 0, noise: 1.0 },
-      { t: 0.94, v: 'aw', amp: 0.42, voice: 0, noise: 1.0 },
-      { t: 1.0, v: 'aw', amp: 0.0, voice: 0, noise: 1.0 },
-    ],
+    dur: 0.43, pitch: [282, 166], v0: 'u', v1: 'er', gargle: 0.45, gargleHz: 27, vib: 30, vibHz: 5.8,
+    seed: 0x2002, targetLoudness: 0.21, hpHz: 110,
   },
-
-  // "끼야악" — 러너/런크루(E03/RZC/RZL). 높고 짧고 날카로운 비명. 열화 최소로 밝게.
+  // "과아" — 가장 높고 가장 짧다. 코스트런 gwaa(265→170Hz, 0.38초) × 약 1.56.
   zombieDeathShriek: {
-    dur: 0.3,
-    targetLoudness: 0.175,
-    seed: 0x3003,
-    hold: 1,
-    bits: 8,
-    drive: 1.5,
-    f0: [
-      [0, 300],
-      [0.12, 372],
-      [0.5, 336],
-      [1, 238],
-    ],
-    vib: { rate: 11.5, depth: 0.045 },
-    jitter: 0.022,
-    frames: [
-      { t: 0.0, v: 'ee', amp: 0.0, voice: 0, noise: 1.0 },
-      { t: 0.03, v: 'ee', amp: 0.8, voice: 0, noise: 1.0 },
-      { t: 0.07, v: 'ee', amp: 1.0, voice: 1, noise: 0.2 },
-      { t: 0.28, v: 'ee', amp: 0.96, voice: 1, noise: 0.12 },
-      { t: 0.46, v: 'aa', amp: 1.0, voice: 1, noise: 0.1 },
-      { t: 0.8, v: 'aa', amp: 0.7, voice: 1, noise: 0.14 },
-      { t: 0.91, v: 'aa', amp: 0.0, voice: 1, noise: 0.3 },
-      { t: 1.0, v: 'aa', amp: 0.0, voice: 0, noise: 1.0 },
-    ],
+    dur: 0.24, pitch: [414, 264], v0: 'u', v1: 'a', gargle: 0.3, gargleHz: 31, vib: 25, vibHz: 7.3,
+    seed: 0x3003, targetLoudness: 0.175, hpHz: 110,
   },
-
-  // "커르륵" — 원거리 침뱉기(E04). 26Hz 진동음으로 목 가르랑거림, 노이즈 비율 최고.
+  // "우르르륵" — 가르랑이 거의 전부인 uurgh. 가르랑을 길이의 75%로 늘리고 조금 빠르게(30Hz).
   zombieDeathGurgle: {
-    dur: 0.48,
-    targetLoudness: 0.2,
-    seed: 0x4004,
-    hold: 2,
-    bits: 7,
-    drive: 1.5,
-    hpHz: 140,
-    // 2026-11-14: 실효 202→133Hz → 290→210Hz(×1.33). 가르랑 진동음은 유지.
-    f0: [
-      [0, 218],
-      [0.6, 188],
-      [1, 158],
-    ],
-    trill: { rate: 26, depth: 0.58 },
-    jitter: 0.03,
-    frames: [
-      { t: 0.0, v: 'uh', amp: 0.0, voice: 0, noise: 1.0 },
-      { t: 0.04, v: 'uh', amp: 0.9, voice: 0, noise: 1.0 },
-      { t: 0.1, v: 'uh', amp: 0.95, voice: 1, noise: 0.45 },
-      { t: 0.35, v: 'eu', amp: 0.88, voice: 1, noise: 0.5 },
-      { t: 0.62, v: 'eu', amp: 0.82, voice: 1, noise: 0.55 },
-      { t: 0.8, v: 'oo', amp: 0.55, voice: 1, noise: 0.5 },
-      { t: 0.88, v: 'oo', amp: 0.0, voice: 1, noise: 0.6 },
-      { t: 0.92, v: 'oo', amp: 0.0, voice: 0, noise: 1.0 },
-      { t: 0.95, v: 'eu', amp: 0.4, voice: 0, noise: 1.0 },
-      { t: 1.0, v: 'eu', amp: 0.0, voice: 0, noise: 1.0 },
-    ],
+    dur: 0.35, pitch: [294, 174], v0: 'u', v1: 'er', gargle: 0.75, gargleHz: 30, vib: 30, vibHz: 6.6,
+    seed: 0x4004, targetLoudness: 0.2, hpHz: 110,
   },
-
-  // "끄아아앙" — 거대 좀비(E06) 단독. 좀비 중 가장 큰 덩치지만 저음은 아니다 + 비음 받침으로 끝.
-  // 2026-11-14: 실효 98→60Hz(링모드 0.3, 7.35kHz 뭉갬) → 262→204Hz, 링 0.1, hold 2.
+  // "오오우" — 가장 긴 ohhh, 깊은 비브라토로 김 빠지듯 내려간다. 코스트런 ohhh(205→85Hz, 0.62초) × 약 1.7(시작)~2.0(끝).
   zombieDeathBellow: {
-    pitchScale: 1.8, // 2026-11-15 Terry: 피치 더 올려 (기본 1.33)
-    dur: 0.82,
-    targetLoudness: 0.23,
-    seed: 0x5005,
-    hold: 2,
-    bits: 7,
-    drive: 1.5,
-    hpHz: 120,
-    f0: [
-      [0, 197],
-      [0.35, 179],
-      [1, 153],
-    ],
-    vib: { rate: 4.2, depth: 0.05 },
-    ring: { rate: 31, depth: 0.1 },
-    jitter: 0.015,
-    frames: [
-      { t: 0.0, v: 'eu', amp: 0.0, voice: 0, noise: 1.0 },
-      { t: 0.03, v: 'eu', amp: 0.78, voice: 0, noise: 1.0 },
-      { t: 0.08, v: 'eu', amp: 0.9, voice: 1, noise: 0.2 },
-      { t: 0.2, v: 'aa', amp: 1.0, voice: 1, noise: 0.13 },
-      { t: 0.55, v: 'aa', amp: 0.95, voice: 1, noise: 0.13 },
-      { t: 0.75, v: 'aw', amp: 0.8, voice: 1, noise: 0.15 },
-      { t: 0.9, v: 'ng', amp: 0.45, voice: 1, noise: 0.12 },
-      { t: 1.0, v: 'ng', amp: 0.0, voice: 1, noise: 0.12 },
-    ],
+    dur: 0.58, pitch: [348, 168], v0: 'o', v1: 'u', gargle: 0, gargleHz: 0, vib: 55, vibHz: 5.6,
+    seed: 0x5005, targetLoudness: 0.23, hpHz: 110,
   },
 }
 
 // ── 실행 ──────────────────────────────────────────────────────────────────────
-// import 되었을 때는 생성하지 않는다(테스트가 VOICES/synthVoice만 읽을 수 있게).
+// import 되었을 때는 생성하지 않는다(테스트가 VOICES/synthDeathVoice만 읽을 수 있게).
 if (process.argv[1] && process.argv[1].endsWith('generate_zombie_death_voices.mjs')) {
   const filter = process.argv[2]
   mkdirSync(TMP, { recursive: true })
@@ -501,12 +481,12 @@ if (process.argv[1] && process.argv[1].endsWith('generate_zombie_death_voices.mj
   for (const [id, spec] of Object.entries(VOICES)) {
     if (filter && !id.includes(filter)) continue
     const wav = join(TMP, `${id}.wav`)
-    writeWav(wav, synthVoice({ ...spec, pitchScale: spec.pitchScale ?? ZOMBIE_DEATH_PITCH_SCALE }))
+    writeWav(wav, synthDeathVoice(spec))
     const ogg = join(OUT, `${id}.ogg`)
     const mp3 = join(OUT, `${id}.mp3`)
-    execFileSync(FFMPEG, ['-y', '-loglevel', 'error', '-i', wav, ...deathTapeArgs(SR), '-c:a', 'libvorbis', '-q:a', '2', '-ar', String(SR), ogg])
-    execFileSync(FFMPEG, ['-y', '-loglevel', 'error', '-i', wav, ...deathTapeArgs(SR), '-c:a', 'libmp3lame', '-b:a', '64k', '-ar', String(SR), mp3])
-    console.log(`ok ${id}  (${spec.dur.toFixed(2)}s, ${spec.bits}bit, hold x${spec.hold})`)
+    execFileSync(FFMPEG, ['-y', '-loglevel', 'error', '-i', wav, '-c:a', 'libvorbis', '-q:a', '2', '-ar', String(SR), ogg])
+    execFileSync(FFMPEG, ['-y', '-loglevel', 'error', '-i', wav, '-c:a', 'libmp3lame', '-b:a', '64k', '-ar', String(SR), mp3])
+    console.log(`ok ${id}  (${spec.dur.toFixed(2)}s, ${spec.pitch[0]}→${spec.pitch[1]}Hz, ${spec.v0}→${spec.v1})`)
     made++
   }
   rmSync(TMP, { recursive: true, force: true })

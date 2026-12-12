@@ -39,12 +39,13 @@ describe('zombie death voices', () => {
     // 쿨다운이 음원 길이보다 길면 연속 처치에서 사망음이 통째로 사라진다.
     // 반대로 한 프레임(16.7ms)보다 짧으면 같은 프레임 중복 emit을 못 거른다.
     const { POLYPHONY_COOLDOWN } = await import('./sfxRegistry.js')
+    // 2026-12-12 코스트런식 재생성 길이(generate_zombie_death_voices.mjs VOICES.dur).
     const clipMs = {
-      zombieDeathGrunt: 340,
-      zombieDeathHeavy: 600,
-      zombieDeathShriek: 300,
-      zombieDeathGurgle: 480,
-      zombieDeathBellow: 820,
+      zombieDeathGrunt: 260,
+      zombieDeathHeavy: 430,
+      zombieDeathShriek: 240,
+      zombieDeathGurgle: 350,
+      zombieDeathBellow: 580,
     }
     for (const id of ZOMBIE_DEATH_SFX_IDS) {
       expect(POLYPHONY_COOLDOWN[id], `${id} cooldown`).toBeGreaterThan(17)

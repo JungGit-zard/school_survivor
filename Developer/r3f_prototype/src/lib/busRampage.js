@@ -13,6 +13,7 @@ import { EXPANSION_STAGES } from './expansionContent.js'
 import { getPlayerMovementBounds } from './playerMovementBounds.js'
 import { ROAD_ZOMBIE_STATS, ROAD_ZOMBIE_TYPE, ROAD_ZOMBIE_TYPE_CODE } from './roadZombieRoster.js'
 import { VILLAGE_TYPE_CODES, VILLAGE_ZOMBIE_STATS } from './villageZombieContent.js'
+import { COAST_RUN_COLOR_COMBOS, COAST_RUN_ZOMBIE_SPEED, COAST_RUN_ZOMBIE_TYPE, COAST_RUN_ZOMBIE_TYPE_CODE } from './coastRunZombie.js'
 
 export const BUS_RAMPAGE_STAGE_ID = 'stage8' // 점수를 받는 스테이지(기사 컷)
 export const BUS_RAMPAGE_BOARD_ID = 'stage7' // 판이 도는 보드(학교 앞 마을)
@@ -45,16 +46,23 @@ export const BUS_RAMPAGE = Object.freeze({
   zombieRadius: 0.25,
   // 살아 있는 목표: 0초 23 → 30초 47, 마지막 15초 47(가장 빽빽). 시험 봇 기준 보통 174~216, 잘하는 플레이는 대개 40초 넘어 300.
   aliveStart: 23, aliveEnd: 47, rampSec: 30,
-  fodderShare: 0.7,
+  // 종 비율(2026-12-12 Terry 「버스에 치어죽는 좀비에 슬테라 코스트런 좀비도 다 넣어」, 리드 결정): RDZ 50% · 코스트런 30% · 마을 특수 20%.
+  fodderShare: 0.5,
+  coastRunShare: 0.3,
   // 출발: 마을 버스정류장 옆, 북쪽(학교 쪽)을 본다.
   start: Object.freeze({ x: 3, z: 11, heading: Math.PI }),
 })
 
-// 판에 나오는 종. 밥줄 RDZ 70% + 마을 특수(그림용). E108(웅덩이 감속)·E112(치프)는 뺀다. 속도는 각 종 스탯 그대로(u/s).
+// 판에 나오는 종. 밥줄 RDZ 50% + 코스트런 좀비(CRZ) 30% + 마을 특수 20%(그림용). E108(웅덩이 감속)·E112(치프)는 뺀다.
+// 속도는 각 종 스탯 그대로(u/s), CRZ는 코스트런 건너기 속도(0.7~1.4) 안의 값.
+// CRZ 코드는 enemyPool 코드가 아니다 — 풀 레이어가 아니라 CoastRunZombieLayer가 시뮬레이션에서 바로 그린다.
+// CRZ는 몸마다 색 조합(피부 4 × 교복 6 = 24) 하나를 seed 난수로 받는다(zColor / eventColor).
 export const RAMPAGE_FODDER = ROAD_ZOMBIE_TYPE
+export const RAMPAGE_COAST_RUN = COAST_RUN_ZOMBIE_TYPE
 export const RAMPAGE_SPECIALS = Object.freeze(['E107', 'E109', 'E110', 'E111'])
-const TYPE_CODES = Uint16Array.from([ROAD_ZOMBIE_TYPE_CODE, ...RAMPAGE_SPECIALS.map((id) => VILLAGE_TYPE_CODES[id])])
-const TYPE_SPEEDS = Float32Array.from([ROAD_ZOMBIE_STATS.speed, ...RAMPAGE_SPECIALS.map((id) => VILLAGE_ZOMBIE_STATS[id].speed)])
+const COAST_RUN_INDEX = 1 + RAMPAGE_SPECIALS.length
+const TYPE_CODES = Uint16Array.from([ROAD_ZOMBIE_TYPE_CODE, ...RAMPAGE_SPECIALS.map((id) => VILLAGE_TYPE_CODES[id]), COAST_RUN_ZOMBIE_TYPE_CODE])
+const TYPE_SPEEDS = Float32Array.from([ROAD_ZOMBIE_STATS.speed, ...RAMPAGE_SPECIALS.map((id) => VILLAGE_ZOMBIE_STATS[id].speed), COAST_RUN_ZOMBIE_SPEED])
 export const RAMPAGE_TYPE_CODES = TYPE_CODES
 
 // ── 점수 ─────────────────────────────────────────────────────────────────────────────
@@ -110,6 +118,7 @@ export function createRampageSim({ bounds, obstacles = [], spawnArea, seed = 1, 
     // 좀비(고정 크기)
     zx: new Float32Array(n), zz: new Float32Array(n), zh: new Float32Array(n), zSpeed: new Float32Array(n),
     zType: new Uint16Array(n), zAlive: new Uint8Array(n),
+    zColor: new Uint8Array(n), // CRZ 색 조합 0..23(다른 종은 0, 쓰지 않는다)
     aliveCount: 0,
     spawned: 0,
     kills: 0,
@@ -120,6 +129,7 @@ export function createRampageSim({ bounds, obstacles = [], spawnArea, seed = 1, 
     // 이번 스텝 처치 이벤트(재사용 버퍼). vx/vz = 날림 속도(knockFlight는 방향만 쓴다).
     eventX: new Float32Array(n), eventZ: new Float32Array(n), eventType: new Uint16Array(n),
     eventVX: new Float32Array(n), eventVZ: new Float32Array(n),
+    eventColor: new Uint8Array(n),
     eventCount: 0,
   }
 }
@@ -262,7 +272,11 @@ function spawnGroup(sim, maxCount) {
     circlePush(x, z, cfg.zombieRadius, sim.obstacles)
     x += pushX; z += pushZ
     if (x >= viewMinX && x <= viewMaxX && z >= viewMinZ && z <= viewMaxZ) continue // 밀려서 보이는 곳으로 들어오면 버린다
-    const type = rand(sim) < cfg.fodderShare ? 0 : 1 + Math.min(RAMPAGE_SPECIALS.length - 1, Math.floor(rand(sim) * RAMPAGE_SPECIALS.length))
+    const pick = rand(sim)
+    const type = pick < cfg.fodderShare ? 0
+      : pick < cfg.fodderShare + (cfg.coastRunShare ?? 0) ? COAST_RUN_INDEX
+        : 1 + Math.min(RAMPAGE_SPECIALS.length - 1, Math.floor(rand(sim) * RAMPAGE_SPECIALS.length))
+    sim.zColor[slot] = type === COAST_RUN_INDEX ? Math.min(COAST_RUN_COLOR_COMBOS - 1, Math.floor(rand(sim) * COAST_RUN_COLOR_COMBOS)) : 0
     sim.zx[slot] = x; sim.zz[slot] = z
     sim.zh[slot] = Math.atan2(sim.busX - x, sim.busZ - z)
     sim.zType[slot] = TYPE_CODES[type]
@@ -352,6 +366,7 @@ export function stepRampageSim(sim, input, dt, view) {
     const e = sim.eventCount
     sim.eventX[e] = zx[i]; sim.eventZ[e] = zz[i]; sim.eventType[e] = sim.zType[i]
     sim.eventVX[e] = kx * knock; sim.eventVZ[e] = kz * knock
+    sim.eventColor[e] = sim.zColor[i]
     sim.eventCount = e + 1
   }
 
