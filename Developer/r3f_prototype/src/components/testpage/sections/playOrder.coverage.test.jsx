@@ -110,12 +110,12 @@ describe('play order section: coverage', () => {
     expect(byId('po:stage:stage1').run.intro).toBe(true)
   })
 
-  it('only the real-escape 6→7 bike leg is grey (with a reason); unreleased legs are live but marked 미공개', () => {
+  it('only the real-escape 6→7 bike leg is grey (with a reason); the still-unreleased 6→7 cut is marked 미공개 (the S5 beach leg went public in 1352c182)', () => {
     const grey = playOrder.filter(isDisabledButton)
     expect(grey.map((b) => b.id)).toEqual(['po:bike-ride:escape'])
     expect(grey[0].reason).toMatch(/[가-힣]/)
-    for (const id of ['po:bike-beach:escape', 'po:bike-beach:scene', 'po:bike-ride:scene']) expect(byId(id).badge, id).toBe('미공개')
-    for (const id of ['po:sltera-run:escape', 'po:part1-ending:escape', 'po:bus-game:escape', 'po:bus-game:direct']) expect(byId(id).badge, id).toBeUndefined()
+    for (const id of ['po:bike-ride:scene']) expect(byId(id).badge, id).toBe('미공개')
+    for (const id of ['po:bike-beach:escape', 'po:bike-beach:scene', 'po:sltera-run:escape', 'po:part1-ending:escape', 'po:bus-game:escape', 'po:bus-game:direct']) expect(byId(id).badge, id).toBeUndefined()
   })
 
   it('escape jumps start that stage a few seconds before its exit opens', () => {
