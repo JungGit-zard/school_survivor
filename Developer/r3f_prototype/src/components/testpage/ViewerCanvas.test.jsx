@@ -12,9 +12,9 @@ vi.mock('@react-three/fiber', async (importOriginal) => ({
 }))
 vi.mock('../GraphicsStudioPreview.jsx', () => ({ default: () => <div data-testid="gl-canvas" /> }))
 vi.mock('../StageBossPreview.jsx', () => ({ default: () => <div data-testid="gl-canvas" /> }))
-vi.mock('../VfxPreviewScenes.jsx', () => ({ default: () => <div data-testid="gl-canvas" /> }))
+vi.mock('../VfxPreviewScenes.jsx', () => ({ default: () => <div data-testid="gl-canvas" />, PortalCentered: () => null }))
 
-const { default: ViewerCanvas, MISC_VIEW_MODELS, VIEWER_KINDS, _viewerStackSizeForTests, capDevicePixelRatio } = await import('./ViewerCanvas.jsx')
+const { default: ViewerCanvas, MISC_VIEW_MODELS, VIEWER_KINDS, VIEWER_STATIC_PHASE, _viewerStackSizeForTests, capDevicePixelRatio } = await import('./ViewerCanvas.jsx')
 const { default: VISUALS, MISC_MODELS } = await import('./sections/visuals.js')
 const { useGameStore } = await import('../../store/useGameStore.js')
 const { _setTestSessionForTests } = await import('../../lib/testSession.js')
@@ -79,6 +79,27 @@ describe('ViewerCanvas (one WebGL canvas at a time)', () => {
     expect(useGameStore.getState().phase).toBe('playing')
     act(() => root.render(null))
     expect(useGameStore.getState().phase).toBe('gameover')
+  })
+
+  it('pickup and chest viewers leave the phase alone so the game pickup/open logic stays paused (phone QA 2026-12-13)', () => {
+    _setTestSessionForTests(true)
+    useGameStore.setState({ phase: 'gameover' })
+    act(() => root.render(<ViewerCanvas key="coin" kind="studio" itemId="pickup-gold-coin" title="금화" />))
+    expect(useGameStore.getState().phase).toBe('gameover')
+    // 아래에 'playing' 뷰어가 있어도 맨 위(금화)가 정한다. 금화를 닫으면 다시 'playing'.
+    act(() => root.render(<><ViewerCanvas key="crit" kind="crit" title="a" /><ViewerCanvas key="chest" kind="studio" itemId="stage-object-treasure-chest" title="상자" /></>))
+    expect(useGameStore.getState().phase).toBe('gameover')
+    act(() => root.render(<ViewerCanvas key="crit" kind="crit" title="a" />))
+    expect(useGameStore.getState().phase).toBe('playing')
+    act(() => root.render(null))
+    expect(useGameStore.getState().phase).toBe('gameover')
+    // 스토어의 처음 phase는 'playing'이라 테스트 페이지는 보통 'playing'으로 열린다 → 멈춤 phase로 두고 닫으면 되돌린다.
+    useGameStore.setState({ phase: 'playing' })
+    act(() => root.render(<ViewerCanvas key="coin2" kind="studio" itemId="pickup-gold-coin" title="금화" />))
+    expect(useGameStore.getState().phase).toBe(VIEWER_STATIC_PHASE)
+    expect(VIEWER_STATIC_PHASE).not.toBe('playing')
+    act(() => root.render(null))
+    expect(useGameStore.getState().phase).toBe('playing')
   })
 
   it('outside a test session the viewer never touches the game phase', () => {

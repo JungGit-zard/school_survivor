@@ -107,7 +107,8 @@ function GuardLoop() {
   return <InuconGuardEffect inuconPosRef={inuconPosRef} />
 }
 
-function PortalCentered() {
+// 탈출구를 가운데(원점)로 옮겨 그린다. 테스트 페이지 뷰어의 「탈출구」 모델 버튼도 이것을 쓴다(testpage/ViewerCanvas.jsx).
+export function PortalCentered() {
   const ref = useRef()
   useFrame(() => { if (ref.current && portalTarget.active) ref.current.position.set(-portalTarget.x, 0, -portalTarget.z) })
   return (
