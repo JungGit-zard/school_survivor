@@ -23,10 +23,10 @@ import { NOVEL2_PALETTE_ENTRIES } from '../lib/novelZombie2Visuals.js'
 import { ROAD_ZOMBIE_PALETTE, ROAD_ZOMBIE_TYPE } from '../lib/roadZombieRoster.js'
 import SantaZombieMesh, { SANTA_ZOMBIE_PALETTE_ENTRIES, isSantaZombieType } from './SantaZombieMeshes.jsx'
 import { BossPropRefsContext } from './bossProps/bossPropRefs.js'
-import { B01HeldProps } from './bossProps/B01Props.jsx'
+import { B01HeldProps, B01_SWING_HALF_RAD, getB01DrawScale, getB01SwingMs, getB01SwingYawOffset } from './bossProps/B01Props.jsx'
 import { B02HeldProps } from './bossProps/B02Props.jsx'
-import { B03HeldProps } from './bossProps/B03Props.jsx'
-import { B04HeldProps } from './bossProps/B04Props.jsx'
+import { B03HeldProps, B03_DODGEBALL_HUG_POSE, B03_DODGEBALL_SCATTER_MS, B03_DODGEBALL_SCATTER_POSE, getB03DodgePoseMs } from './bossProps/B03Props.jsx'
+import { B04HeldProps, B04_KNIFE_AIM_POSE, isB04KnifeAimActive } from './bossProps/B04Props.jsx'
 
 const disableRaycast = () => null
 export const ZOMBIE_CHARACTER_CHAMFER_STEPS = 1
@@ -835,7 +835,7 @@ function B01MathSetSquare({ hitFlash }) {
           {...bar}
           color={layout.bodyColor}
           emissive={0.18}
-          outlineScale={1.06}
+          outlineScale={1.08}
           flash={hitFlash}
         />
       ))}
@@ -1240,6 +1240,12 @@ function composeZombieRotation(object, axis, target) {
   return composeStudioPartRotation(object, axis, 0, target - capturedBase)
 }
 
+// 2026-12-13 B04 격노 식칼 겨누기(plan_v2 W2): 오른팔을 정면 수평으로(B04Props B04_KNIFE_AIM_POSE). 격노 전환(warn)·격노 돌진(warn·charge)에서만 부른다.
+function aimB04ChefKnife(armR) {
+  armR.rotation.x = composeZombieRotation(armR, 'x', B04_KNIFE_AIM_POSE.armX)
+  armR.rotation.z = composeZombieRotation(armR, 'z', B04_KNIFE_AIM_POSE.armZ)
+}
+
 function setZombieScale(object, multiplier) {
   if (!object) return
   object.scale.set(
@@ -1264,6 +1270,8 @@ export default function ZombieMesh({ type = 'E01', animPhase = 'normal', hitFlas
   // 리그 값으로 수렴시킨다. 그렇지 않으면 정체성인 포즈가 매 프레임 0으로 지워진다.
   const posedRig = POSED_ZOMBIE_RIGS[type] ?? null
   const specialAgeRef = useRef(0)
+  // B01 손 삼각자(2026-12-13 보스 공격 소품): 돌진 창 자세에서 이미 꺼내 들고 휘두르기로 이어졌는가(그러면 다시 스케일 인하지 않는다).
+  const b01SquareCarryRef = useRef(false)
   // 필살기 포즈(BOSS_SPECIAL_POSE_PHASES)에 들어간 뒤 경과(초). animPhase가 바뀌면 0부터 다시 센다.
   const poseAgeRef = useRef({ phase: 'normal', age: 0 })
   // 누적(+=,*=) 애니메이션의 순수 오프셋만 담는다. THREE 오브젝트의 rotation을 직접
@@ -1311,7 +1319,13 @@ export default function ZombieMesh({ type = 'E01', animPhase = 'normal', hitFlas
     const attendanceSlamActive = type === 'B02' && animPhase === 'special'
     const rollCallActive = type === 'B02' && animPhase === 'rollCall'
     const panFlipActive = type === 'B04' && animPhase === 'panFlip'
+    // 2026-12-13 B04 격노 식칼 겨누기(plan_v2 W2): 격노 전환·격노 돌진 동안 오른팔을 정면으로 뻗는다(칼은 B04HeldProps가 같은 조건으로 든다).
+    const chefKnifeAim = type === 'B04' && heldPropsOn && isB04KnifeAimActive(bossPropRefs, animPhase)
     if (pt.mathSetSquare) pt.mathSetSquare.visible = specialActive
+    // B01 돌진 창 자세(게임 보스만 — 타이틀 calmFace·titleRunPose·Studio는 heldPropsOn=false라 그대로).
+    const b01SpearCharge = type === 'B01' && heldPropsOn && animPhase === 'charge'
+    if (b01SpearCharge && pt.mathSetSquare) pt.mathSetSquare.visible = true
+    if (!specialActive && !b01SpearCharge) b01SquareCarryRef.current = false
     if (pt.attendanceBook) pt.attendanceBook.visible = attendanceSlamActive || rollCallActive
     if (pt.chefPan) pt.chefPan.visible = panFlipActive
     const pose = poseAgeRef.current
@@ -1346,20 +1360,40 @@ export default function ZombieMesh({ type = 'E01', animPhase = 'normal', hitFlas
     }
 
     if (specialActive) {
-      const progress = Math.min(1, specialAgeRef.current / 0.75)
+      // 2026-12-13 보스 공격 소품(plan_v2 W1): 시간축은 판정과 같은 ref(mathSwingFanRef — 예고 progress·타격 뒤 impactAgeMs).
+      // 0~150ms 삼각자 꺼냄(창 자세에서 이어지면 그대로) · 0~380ms +70°에 버팀 · 380~480ms −70°까지 휘두름(480ms = 판정).
+      // 팔만 수평으로 돈다 — 몸통 회전(= 판정 방향)은 건드리지 않는다. 게임 밖(Provider 없음)에서는 specialAgeRef로 센다.
+      const fanNow = heldPropsOn ? bossPropRefs.mathSwingFanRef?.current : null
+      const swingMs = fanNow?.active ? getB01SwingMs(fanNow) : specialAgeRef.current * 1000
+      const swingYaw = getB01SwingYawOffset(swingMs)
+      const grip = getB01DrawScale(swingMs)
+      const lean = swingYaw / B01_SWING_HALF_RAD
       if (pt.body) {
         setZombieScale(pt.body, 1)
         a.bodyRotX += (0.10 - a.bodyRotX) * Math.min(1, delta * 14)
         pt.body.rotation.x = composeZombieRotation(pt.body, 'x', a.bodyRotX)
-        a.bodyRotZ = Math.sin(progress * Math.PI) * -0.16
+        a.bodyRotZ = lean * -0.12
         pt.body.rotation.z = composeZombieRotation(pt.body, 'z', a.bodyRotZ)
       }
-      if (pt.head) pt.head.rotation.z = composeZombieRotation(pt.head, 'z', Math.sin(progress * Math.PI) * 0.12)
-      pt.armR.rotation.x = composeZombieRotation(pt.armR, 'x', -0.82)
-      a.armRRotY = -0.22
+      if (pt.head) pt.head.rotation.z = composeZombieRotation(pt.head, 'z', lean * 0.08)
+      // 오른팔: 걷기(-1.15)·창(-1.52) 자세에서 150ms 동안 수평(-1.64, 살짝 위)으로 올라가며 yaw가 붙는다.
+      const fromX = b01SquareCarryRef.current ? -1.52 : -1.15
+      pt.armR.rotation.x = composeZombieRotation(pt.armR, 'x', fromX + (-1.64 - fromX) * grip)
+      a.armRRotY = 0
       pt.armR.rotation.y = composeZombieRotation(pt.armR, 'y', a.armRRotY)
-      a.armRRotZ = -1.20 + progress * 2.80
+      a.armRRotZ = swingYaw * grip
       pt.armR.rotation.z = composeZombieRotation(pt.armR, 'z', a.armRRotZ)
+      if (heldPropsOn && pt.mathSetSquare) {
+        // 삼각자를 팔 로컬 XY 평면에 눕힌다(팔이 수평이면 바닥과 평행 = 위에서 삼각형으로 보인다), 뾰족한 끝이 바깥.
+        const s = b01SquareCarryRef.current ? 1 : Math.max(0.001, grip)
+        pt.mathSetSquare.rotation.x = composeZombieRotation(pt.mathSetSquare, 'x', 0)
+        pt.mathSetSquare.rotation.z = composeZombieRotation(pt.mathSetSquare, 'z', Math.PI)
+        pt.mathSetSquare.scale.set(
+          composeStudioPartScale(pt.mathSetSquare, 'x', 0.78, s),
+          composeStudioPartScale(pt.mathSetSquare, 'y', 0.78, s),
+          composeStudioPartScale(pt.mathSetSquare, 'z', 0.78, s),
+        )
+      }
       pt.armL.rotation.x = composeZombieRotation(pt.armL, 'x', -0.92)
       a.armLRotZ = 0.38
       pt.armL.rotation.z = composeZombieRotation(pt.armL, 'z', a.armLRotZ)
@@ -1432,18 +1466,25 @@ export default function ZombieMesh({ type = 'E01', animPhase = 'normal', hitFlas
         const call = ageMs >= B02_ROLL_CALL_FIRST_MARK_MS && sinceCall < 160 ? 1 - sinceCall / 160 : 0
         headX = 0.26 - call * 0.42
       } else if (animPhase === 'whistle') {
-        if (ageMs < B03_DODGEBALL_TELEGRAPH_MS) {
-          // 오른손 호루라기를 입에 문다(팔을 위·안쪽으로 접는다).
-          armRX = -2.55
-          armRZ = 0.62
-          armLX = -0.9
+        // 2026-12-13 보스 공격 소품(plan_v2 W2): 예고 900ms 동안 두 팔로 피구공 3개(B03HeldProps)를 가슴 앞에 안는다 — 호루라기는 얼굴에 그려져 있다.
+        // 시계 = 판정과 같은 dodgeRef 경과(B03 월드 소품 프레임 표본) → 손 공이 숨는 프레임에 팔이 펴진다. 표본이 없으면(Provider 없음) 포즈 나이.
+        const whistleMs = getB03DodgePoseMs(heldPropsOn ? bossPropRefs : null, ageMs)
+        const hug = B03_DODGEBALL_HUG_POSE
+        if (whistleMs < B03_DODGEBALL_TELEGRAPH_MS) {
+          armLX = hug.armX
+          armRX = hug.armX
+          armLZ = hug.armLZ
+          armRZ = hug.armRZ
           headX = -0.12
           bodyX = -0.06 + Math.sin(pose.age * 30) * 0.02
         } else {
-          // 오른팔을 뒤에서 앞으로 크게 휘둘러 던진다(150ms), 이후 팔을 뻗은 채 숨 고르기.
-          const k = Math.min(1, (ageMs - B03_DODGEBALL_TELEGRAPH_MS) / 150)
-          armRX = -3.0 + k * 1.9
-          armLX = -0.8
+          // 900ms: 두 팔을 앞·바깥으로 활짝 펴 세 공을 동시에 흩뿌린다(150ms), 이후 팔을 편 채 숨 고르기.
+          const scatter = B03_DODGEBALL_SCATTER_POSE
+          const k = Math.min(1, (whistleMs - B03_DODGEBALL_TELEGRAPH_MS) / B03_DODGEBALL_SCATTER_MS)
+          armLX = hug.armX + (scatter.armX - hug.armX) * k
+          armRX = armLX
+          armLZ = hug.armLZ + (scatter.armLZ - hug.armLZ) * k
+          armRZ = hug.armRZ + (scatter.armRZ - hug.armRZ) * k
           bodyX = 0.28 * k
         }
       } else if (animPhase === 'panFlip') {
@@ -1540,6 +1581,7 @@ export default function ZombieMesh({ type = 'E01', animPhase = 'normal', hitFlas
       pt.armL.rotation.z = composeZombieRotation(pt.armL, 'z', a.armLRotZ)
       a.armRRotZ += (0 - a.armRRotZ) * Math.min(1, delta * 8)
       pt.armR.rotation.z = composeZombieRotation(pt.armR, 'z', a.armRRotZ)
+      if (chefKnifeAim) aimB04ChefKnife(pt.armR)
       return
     }
     if (pt.body) setZombieScale(pt.body, 1)
@@ -1619,6 +1661,28 @@ export default function ZombieMesh({ type = 'E01', animPhase = 'normal', hitFlas
     const armBaseR = posedRig ? posedRig.armR.rot[0] : armBase
     pt.armL.rotation.x = composeZombieRotation(pt.armL, 'x', armBaseL + Math.sin(t * 2.8) * armAmp)
     pt.armR.rotation.x = composeZombieRotation(pt.armR, 'x', armBaseR + Math.sin(t * 2.8 + Math.PI) * armAmp)
+    if (b01SpearCharge) {
+      // B01 돌진 내내 삼각자를 창처럼 정면으로 겨눈다. 돌진 시작 0~150ms에 꺼낸다(돌진 경과 = 판정과 같은 chargeStateElapsedRef).
+      const chargeMs = bossPropRefs.chargeStateRef?.current === 'charge' ? bossPropRefs.chargeStateElapsedRef?.current ?? 0 : 150
+      const draw = getB01DrawScale(chargeMs)
+      pt.armR.rotation.x = composeZombieRotation(pt.armR, 'x', -1.15 + (-1.52 + 1.15) * draw)
+      a.armRRotY = 0
+      pt.armR.rotation.y = composeZombieRotation(pt.armR, 'y', 0)
+      a.armRRotZ = 0
+      pt.armR.rotation.z = composeZombieRotation(pt.armR, 'z', 0)
+      if (pt.mathSetSquare) {
+        pt.mathSetSquare.rotation.x = composeZombieRotation(pt.mathSetSquare, 'x', 0)
+        pt.mathSetSquare.rotation.z = composeZombieRotation(pt.mathSetSquare, 'z', Math.PI)
+        const s = Math.max(0.001, draw)
+        pt.mathSetSquare.scale.set(
+          composeStudioPartScale(pt.mathSetSquare, 'x', 0.78, s),
+          composeStudioPartScale(pt.mathSetSquare, 'y', 0.78, s),
+          composeStudioPartScale(pt.mathSetSquare, 'z', 0.78, s),
+        )
+      }
+      b01SquareCarryRef.current = draw >= 1
+    }
+    if (chefKnifeAim) aimB04ChefKnife(pt.armR)
 
     // 머리 흔들림
     if (pt.head) pt.head.rotation.z = composeZombieRotation(pt.head, 'z', restHeadZ + Math.sin(t * 1.6) * (type === 'B02' ? 0.045 : 0.07))

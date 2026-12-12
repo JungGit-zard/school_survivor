@@ -16,7 +16,7 @@ import {
   B01_COMPASS_INNER_RADIUS, B01_COMPASS_OUTER_RADIUS, B01_COMPASS_RING_RADIUS, getB01CompassAngle, getB01CompassPhase,
 } from '../lib/b01CompassCircle.js'
 import {
-  B02_ROLL_CALL_FUSE_MS, B02_ROLL_CALL_MARK_COUNT, B02_ROLL_CALL_RADIUS, getB02RollCallMarkState,
+  B02_ROLL_CALL_MARK_COUNT, B02_ROLL_CALL_RADIUS, getB02RollCallMarkState,
 } from '../lib/b02RollCall.js'
 import {
   B03_DODGEBALL_BALL_RADIUS, B03_DODGEBALL_COUNT, B03_DODGEBALL_LANE_LENGTH, B03_DODGEBALL_LANE_WIDTH, B03_DODGEBALL_SPEED,
@@ -24,7 +24,7 @@ import {
   getB03DodgeballHeight, getB03DodgeballLaneYaw,
 } from '../lib/b03WhistleDodgeball.js'
 import {
-  B04_PAN_EGG_COUNT, B04_PAN_PUDDLE_RADIUS, getB04PanEggFlightProgress, getB04PanPuddleFade, isB04PanPuddleActive,
+  B04_PAN_EGG_COUNT, B04_PAN_EGG_FLIGHT_MS, B04_PAN_PUDDLE_RADIUS, getB04PanEggFlightProgress, getB04PanPuddleFade, isB04PanPuddleActive,
 } from '../lib/b04PanFlip.js'
 import { B04_SOUP_CHAIN_COUNT, B04_SOUP_CHAIN_RADIUS, getB04SoupChainCircleStage } from '../lib/b04SoupChain.js'
 
@@ -225,14 +225,12 @@ function CompassStartRotation({ compassRef, children }) {
 
 // ── B02 지각생 호명 ─────────────────────────────────────────────────────────
 // rollRef.current = { active, elapsedMs, marks: [{ x, z }] × 3 }
-const CHALK_DROP_MS = 260
-const CHALK_DROP_HEIGHT = 3.2
+// 떨어지는 소품은 분필 대신 B02WorldProps의 출석부(bossProps/B02Props.jsx)가 맡는다.
 
 export function B02RollCallVisual({ rollRef }) {
   const markRefs = useRef([])
   const discGeo = useMemo(() => new THREE.CircleGeometry(B02_ROLL_CALL_RADIUS, 40), [])
   useEffect(() => () => discGeo.dispose(), [discGeo])
-  const chalkGeo = cachedGeo('rollCallChalk', () => new THREE.BoxGeometry(0.12, 0.42, 0.12))
   useFrame(() => {
     const r = rollRef.current
     for (let i = 0; i < B02_ROLL_CALL_MARK_COUNT; i += 1) {
@@ -245,10 +243,6 @@ export function B02RollCallVisual({ rollRef }) {
       const s = Math.max(0.001, st.progress)
       m.fill.scale.set(s, s, 1)
       m.impact.visible = st.impactAgeMs < IMPACT_FLASH_MS
-      // 분필: 터지기 직전 CHALK_DROP_MS 동안 머리 위에서 떨어진다.
-      const leftMs = (1 - st.progress) * B02_ROLL_CALL_FUSE_MS
-      m.chalk.visible = st.progress < 1 && leftMs <= CHALK_DROP_MS
-      m.chalk.position.y = 0.21 + CHALK_DROP_HEIGHT * (leftMs / CHALK_DROP_MS)
     }
   })
   const v = BOSS_SPECIAL_VISUALS
@@ -269,9 +263,6 @@ export function B02RollCallVisual({ rollRef }) {
               <meshBasicMaterial color={v.impact.surface} transparent opacity={v.impact.surfaceOpacity} depthWrite={false} toneMapped={false} />
               <TelegraphFeather disc={B02_ROLL_CALL_RADIUS} renderOrder={10} />
             </mesh>
-            <group ref={(g) => { slot.chalk = g }} visible={false} rotation={[0.3, 0, 0.5]}>
-              <ToonProp name="b02RollCallChalk" geometry={chalkGeo} color={0xf4f1e6} />
-            </group>
           </group>
         )
       })}
@@ -359,7 +350,7 @@ export function B03DodgeballVisual({ dodgeRef }) {
               <meshBasicMaterial color={v.impact.surface} transparent opacity={v.impact.surfaceOpacity} depthWrite={false} toneMapped={false} />
             </mesh>
             <group ref={(g) => { slot.ball = g }} name="b03-dodgeball" visible={false}>
-              <ToonProp name="b03DodgeballBody" geometry={ballGeo} color={BALL_RED} emissive={0.1} outline={1.12} />
+              <ToonProp name="b03DodgeballBody" geometry={ballGeo} color={BALL_RED} emissive={0.1} outline={1.08} />
               <mesh geometry={seamGeo} material={getCachedToonMat(0x7a1712, 0.04)} rotation={[0, Math.PI / 2, 0]} renderOrder={5} />
             </group>
             {bounceDistances.map((bd, b) => (
@@ -378,7 +369,16 @@ export function B03DodgeballVisual({ dodgeRef }) {
 // panRef.current = { fan: {…BossFanTelegraph}, eggsActive, eggsElapsedMs, eggs: [{ fromX, fromZ, x, z }] × 4 }
 const EGG_WHITE = 0xfaf6ea
 const EGG_YOLK = 0xf6b520
-const EGG_FLY_HEIGHT = 2.2
+// 2026-12-13 보스 공격 소품(plan_v2 W2): 달걀은 보스 머리 위 중심이 아니라 프라이팬이 바닥을 친 자리에서 튀어 오른다.
+// 팬 자리 = ZombieMesh panFlip 내려친 오른팔(armR −1.27rad, 어깨 [0.53, 0.61, 0], 팬 바닥 중심 팔 로컬 y −1.50 → 메시 [0.53, 0.17, 1.43])
+// × 보스 시각 배율 0.888(2.00 × 4/3 × 0.333): 정면 1.27, 오른쪽 0.47, 바닥 위 0.15.
+// 정면은 달걀 0(+45°)·3(−45°) 방향의 가운데(lib/b04PanFlip.js B04_PAN_EGG_ANGLES_DEG)로 되찾는다.
+// 팬이 내려오는 80ms(ZombieMesh panFlip) 동안은 숨기고, 착지 시각(B04_PAN_EGG_FLIGHT_MS = 웅덩이 시작)은 그대로다.
+export const B04_EGG_PAN_FORWARD = 1.27
+export const B04_EGG_PAN_SIDE = 0.47
+export const B04_EGG_PAN_Y = 0.15
+export const B04_EGG_POP_DELAY_MS = 80
+const EGG_ARC_HEIGHT = 1.4
 
 export function B04PanEggsVisual({ panRef }) {
   const eggRefs = useRef([])
@@ -394,18 +394,36 @@ export function B04PanEggsVisual({ panRef }) {
     const fly = getB04PanEggFlightProgress(t)
     const puddle = active && isB04PanPuddleActive(t)
     const fade = getB04PanPuddleFade(t)
+    // 팬 자리(위 주석): 정면 = 달걀 0·마지막 착지 방향의 합.
+    const first = active ? pan.eggs?.[0] : null
+    const last = active ? pan.eggs?.[B04_PAN_EGG_COUNT - 1] : null
+    let fwdX = 0
+    let fwdZ = 1
+    if (first && last) {
+      const fx = (first.x - first.fromX) + (last.x - last.fromX)
+      const fz = (first.z - first.fromZ) + (last.z - last.fromZ)
+      const len = Math.sqrt(fx * fx + fz * fz)
+      if (len > 1e-6) { fwdX = fx / len; fwdZ = fz / len }
+    }
+    // 오른쪽 = 메시 +x = (cos yaw, −sin yaw) = (fwdZ, −fwdX).
+    const offX = fwdX * B04_EGG_PAN_FORWARD + fwdZ * B04_EGG_PAN_SIDE
+    const offZ = fwdZ * B04_EGG_PAN_FORWARD - fwdX * B04_EGG_PAN_SIDE
+    const pop = Math.min(1, Math.max(0, (t - B04_EGG_POP_DELAY_MS) / (B04_PAN_EGG_FLIGHT_MS - B04_EGG_POP_DELAY_MS)))
     for (let i = 0; i < B04_PAN_EGG_COUNT; i += 1) {
       const slot = eggRefs.current[i]
       if (!slot?.group) continue
       slot.group.visible = active && (fly < 1 || puddle)
       if (!slot.group.visible) continue
       const e = pan.eggs[i]
+      const sx = e.fromX + offX
+      const sz = e.fromZ + offZ
+      slot.egg.visible = t >= B04_EGG_POP_DELAY_MS
       slot.egg.position.set(
-        e.fromX + (e.x - e.fromX) * fly,
-        0.05 + (1.8 + 4 * EGG_FLY_HEIGHT * fly * (1 - fly)) * (1 - fly),
-        e.fromZ + (e.z - e.fromZ) * fly,
+        sx + (e.x - sx) * pop,
+        B04_EGG_PAN_Y + (0.05 - B04_EGG_PAN_Y) * pop + 4 * EGG_ARC_HEIGHT * pop * (1 - pop),
+        sz + (e.z - sz) * pop,
       )
-      slot.egg.rotation.x = fly < 1 ? fly * Math.PI * 3 : 0
+      slot.egg.rotation.x = pop < 1 ? pop * Math.PI * 3 : 0
       slot.puddle.visible = puddle
       slot.puddle.position.set(e.x, 0, e.z)
       slot.oilMat.opacity = BOSS_SPECIAL_VISUALS.oil.surfaceOpacity * fade
@@ -429,7 +447,7 @@ export function B04PanEggsVisual({ panRef }) {
             </group>
             <group ref={(g) => { slot.egg = g }} name="b04-fried-egg">
               <ToonProp name="b04EggWhite" geometry={whiteGeo} color={EGG_WHITE} outline={1.08} />
-              <ToonProp name="b04EggYolk" geometry={yolkGeo} color={EGG_YOLK} emissive={0.12} outline={1.1} position={[0.04, 0.05, 0.02]} scale={[1, 0.6, 1]} />
+              <ToonProp name="b04EggYolk" geometry={yolkGeo} color={EGG_YOLK} emissive={0.12} outline={1.08} position={[0.04, 0.05, 0.02]} scale={[1, 0.6, 1]} />
             </group>
           </group>
         )

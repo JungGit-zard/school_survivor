@@ -15,7 +15,6 @@ export const BOSS_SPECIAL_VISUAL = Object.freeze({
   inkOpacity: 0.9,
   ringOpacity: 0.62,
   arrowRadiusUnits: 2.2,
-  noteCountPerRing: 6,
   paperColor: '#f4f1e8',
 })
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v)
@@ -58,13 +57,6 @@ function getOTexture() {
   return glyphTexture('o', (g) => {
     g.strokeStyle = '#1d2b4f'; g.lineWidth = 12
     g.beginPath(); g.arc(64, 64, 38, 0, Math.PI * 2); g.stroke()
-  })
-}
-function getNoteTexture() {
-  return glyphTexture('note', (g) => {
-    g.fillStyle = '#fff4f0'; g.strokeStyle = '#3a0a10'; g.lineWidth = 6
-    g.font = 'bold 96px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'
-    g.strokeText('♪', 64, 70); g.fillText('♪', 64, 70)
   })
 }
 
@@ -276,22 +268,12 @@ function buildWaveRings(root, d) {
     pivot.add(mesh); root.add(pivot)
     arrows.push({ mat, pivot })
   }
-  const noteTex = getNoteTexture()
-  const notes = []
-  if (noteTex) {
-    const noteMat = new THREE.SpriteMaterial({ map: noteTex, transparent: true, depthWrite: false, toneMapped: false })
-    for (let k = 0; k < d.ringCount; k += 1) for (let i = 0; i < BOSS_SPECIAL_VISUAL.noteCountPerRing; i += 1) {
-      const sprite = new THREE.Sprite(noteMat)
-      sprite.scale.set(0.42, 0.42, 1); sprite.visible = false; sprite.renderOrder = 7
-      root.add(sprite); notes.push({ sprite, ring: k, i })
-    }
-    root.userData.noteMat = noteMat
-  }
-  root.userData.parts = { material, arrows, notes, arrowGeo }
+  // 고리 위 음표는 3D 인스턴스(bossProps/B05.js, 2026-12-13)가 그린다 — 예전 ♪ 스프라이트는 뺐다.
+  root.userData.parts = { material, arrows, arrowGeo }
 }
 function updateWaveRings(root, d) {
   const t = d.elapsedMs
-  const { material, arrows, notes } = root.userData.parts
+  const { material, arrows } = root.userData.parts
   const outer = material.uniforms.uOuter.value
   const travel = waveRingTravelMs(d)
   const radius = (k) => {
@@ -305,17 +287,6 @@ function updateWaveRings(root, d) {
     const fadeOut = 1 - smooth01((t - emit) / 500)
     arrow.mat.opacity = 0.92 * fadeIn * fadeOut * (k === 0 || t > emit - 700 ? 1 : 0.55)
   })
-  const n = BOSS_SPECIAL_VISUAL.noteCountPerRing
-  for (const note of notes) {
-    const r = radius(note.ring)
-    if (r <= 0) { note.sprite.visible = false; continue }
-    // 음표는 틈 밖 띠 위에 고르게(틈 양 끝 제외), 고리가 퍼질수록 조금씩 돈다.
-    const gap = waveRingGapCenter(d, note.ring)
-    const a = gap + d.ringGapRad / 2 + ((note.i + 0.5) / n) * (Math.PI * 2 - d.ringGapRad) + r * 0.05
-    const rr = r - d.ringWidthUnits / 2
-    note.sprite.visible = true
-    note.sprite.position.set(Math.sin(a) * rr, 0.32 + 0.06 * Math.sin(t / 120 + note.i), Math.cos(a) * rr)
-  }
   const end = waveRingEmitMs(d, d.ringCount - 1) + travel
   material.uniforms.uOpacity.value = BOSS_SPECIAL_VISUAL.ringOpacity * (t < end ? 1 : 1 - smooth01((t - end) / 300))
 }
@@ -500,7 +471,6 @@ export function disposeBossSpecialVisual(root) {
     if (n.isInstancedMesh) n.dispose()   // B12 알 그림자 인스턴스 버퍼
   })
   for (const m of mats) m?.dispose?.()
-  root.userData.noteMat?.dispose()
   // B12 셔터 예고 빗금은 조각마다 반복 수를 다르게 하려고 공유 텍스처를 복제한다 — 복제본만 버린다(원본 캔버스는 모듈 공유).
   for (const p of root.userData.parts?.pieces ?? []) p.map?.dispose?.()
 }

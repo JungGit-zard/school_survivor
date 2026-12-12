@@ -15,7 +15,7 @@ import { B05_CHANT_STRIKE, MINI_BOSS_POSES, MINI_BOSS_TYPES, MINI_BOSS_VISUALS, 
 import MINI_BOSS_PROPS from '../lib/miniBossProps.data.js'
 import { VILLAGE_BOSS_PROPS } from '../lib/villageBossProps.js'
 import { MARKET_BOSS_PROPS } from '../lib/marketBossProps.js'
-import { B12_PATTERN_POSES } from '../lib/miniBossRoster.js'
+import { B12_PATTERN_POSES, getMiniBossPoseProps } from '../lib/miniBossRoster.js'
 import { MINI_BODY_IDS, MINI_PALETTE_SLOT_INDEX, miniPaletteKeyAt } from '../lib/miniZombieRoster.js'
 import { readMiniZombieScene } from '../lib/miniZombieGeometry.js'
 import { createOutlineGeometry } from '../lib/projectileZombieShotGeometry.js'
@@ -177,7 +177,9 @@ describe('Mini boss mesh render', () => {
     const face = state.scene.getObjectByName(`miniBoss${type}ProceduralFace`)
     const surfaces = meshes.filter((m) => !m.userData.studioRenderOutline && m !== face)
     expect(surfaces.every((m) => m.material.isMeshToonMaterial)).toBe(true)
-    expect(outlines.length).toBe(surfaces.length)
+    // 종이 포즈 소품(outline: false — B11 전단지)만 외곽선이 없다(plan_v2 공통 규칙 8).
+    const paperPoseProps = getMiniBossPoseProps(type).filter((p) => p.outline === false).length
+    expect(outlines.length).toBe(surfaces.length - paperPoseProps)
     expect(face.material.isShaderMaterial).toBe(true)
     expect(face.material.fragmentShader).not.toMatch(/texture2D|sampler2D/)
     expect(face.material.uniforms.uWarn.value).toBe(0)
@@ -225,8 +227,8 @@ describe('Mini boss mesh render', () => {
 // Stage 6 B05 교가 제창(b05_p2) 타격 몸 연출(Terry 2026-11-22). Enemy.jsx의 공격 상태 ref를 그대로 읽는다(읽기 전용).
 describe('B05 chant strike body motion', () => {
   const W = EXPANSION_BOSSES.B05.patterns[1].windupMs
-  async function posedAt(elapsedMs, patternId = 'b05_p2') {
-    const attackStateRef = { current: { snapshot: { patternId, elapsedMs, windupMs: W, activeMs: 350, recoveryMs: 1000, phase: elapsedMs < W ? 'windup' : 'active' } } }
+  async function posedAt(elapsedMs, patternId = 'b05_p2', hits = undefined) {
+    const attackStateRef = { current: { snapshot: { patternId, elapsedMs, windupMs: W, activeMs: 350, recoveryMs: 1000, phase: elapsedMs < W ? 'windup' : 'active', hits } } }
     const { state } = await mount(<MiniBossModel type="B05" scene={gltf.scene} animPhase={elapsedMs < W ? 'warn' : 'normal'} attackStateRef={attackStateRef} />)
     await act(async () => { state.advance(1000); state.advance(1016) })
     const root = state.scene.getObjectByName('miniBossB05Root')
@@ -244,6 +246,25 @@ describe('B05 chant strike body motion', () => {
     expect(hit.torso.rotation.x).toBeGreaterThan(0.3)
     expect(hit.armL.rotation.x).toBeCloseTo(MINI_BOSS_POSES.B05.chantStrike.armL[0], 1)
     expect(hit.legs.min.y).toBeCloseTo(getMiniBossVisual('B05').legacyFootY, 2)
+  })
+
+  // 2026-12-13 리뷰(plan_v2 B05): 교가 3절 모두 다운비트 — 2절(2300ms)·3절(3200ms) 타격 순간에도 같은 정점 자세. hits는 규칙(applyCrossSequence)과 같은 모양.
+  it('hits the downbeat on verses 2 and 3 too (2300 / 3200ms): squash, bow and strike arm at each verse impact', async () => {
+    const chantRule = EXPANSION_BOSSES.B05.patterns[1]
+    const hits = chantRule.verseAnglesDeg.map((_, k) => ({ index: k, telegraphAtMs: k * chantRule.verseIntervalMs, strikeAtMs: k * chantRule.verseIntervalMs + chantRule.windupMs, activeMs: chantRule.activeMs }))
+    expect(hits.map((h) => h.strikeAtMs)).toEqual([1400, 2300, 3200])
+    for (const at of [2300, 3200]) {
+      const hit = await posedAt(at, 'b05_p2', hits)
+      expect(hit.root.scale.y).toBeCloseTo(fit * (1 + B05_CHANT_STRIKE.squashY), 6)
+      expect(hit.root.scale.x).toBeCloseTo(fit * (1 + B05_CHANT_STRIKE.squashXZ), 6)
+      expect(hit.torso.rotation.x).toBeGreaterThan(0.3)
+      expect(hit.armL.rotation.x).toBeCloseTo(MINI_BOSS_POSES.B05.chantStrike.armL[0], 1)
+      expect(hit.legs.min.y).toBeCloseTo(getMiniBossVisual('B05').legacyFootY, 2)
+      // 그 절 타격 직전엔 다시 준비 자세(늘이고 뒤로 젖힘).
+      const ready = await posedAt(at - B05_CHANT_STRIKE.strikeLeadMs, 'b05_p2', hits)
+      expect(ready.root.scale.y).toBeGreaterThan(fit)
+      expect(ready.torso.rotation.x).toBeLessThan(-0.15)
+    }
   })
 
   it('stretches and leans back just before the strike, feet stay on the ground', async () => {

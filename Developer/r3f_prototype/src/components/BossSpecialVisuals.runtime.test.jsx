@@ -93,7 +93,7 @@ describe('boss special visuals (12-05)', () => {
     expect(leg.children[0].scale.x).toBeGreaterThan(1)
   })
 
-  it('roll call: three marks appear in order with a chalk stick falling before each detonation', async () => {
+  it('roll call: three marks appear in order; no chalk stick (the B02WorldProps attendance book replaces it)', async () => {
     const rollRef = { current: { active: true, elapsedMs: 0, marks: [{ x: 1, z: 0 }, { x: 2, z: 0 }, { x: 3, z: 0 }] } }
     const state = await mount(<B02RollCallVisual rollRef={rollRef} />)
     rollRef.current.elapsedMs = 750
@@ -101,7 +101,7 @@ describe('boss special visuals (12-05)', () => {
     expect(countVisible(state, 'b02-roll-call-area')).toBe(2)
     rollRef.current.elapsedMs = 1100
     await frame(state)
-    expect(countVisible(state, 'b02RollCallChalk')).toBe(1)
+    expect(countVisible(state, 'b02RollCallChalk')).toBe(0)
   })
 
   it('dodgeball: 3 blinking lanes during the whistle, then 3 balls bouncing down their lanes', async () => {

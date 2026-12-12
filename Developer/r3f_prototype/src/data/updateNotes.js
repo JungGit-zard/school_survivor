@@ -36,6 +36,28 @@ const n = (tag, ko, en, ja) => ({ tag, ko, en, ja })
 
 export const UPDATE_NOTES = Object.freeze([
   {
+    date: '2026-12-13',
+    title: {
+      ko: '보스들이 진짜 물건을 꺼내 들었다',
+      en: 'The bosses bring out the real thing',
+      ja: 'ボスたちが本物の道具を取り出した',
+    },
+    items: [
+      n('boss',
+        'Stage 1~4 보스의 공격에 실제 물건이 보여요. 수학 선생님은 삼각자를 꺼내 휘두르고, 복도 선생님은 출석부를 떨어뜨리고 표지판과 차단 줄을 쳐요. 체육 선생님은 피구공 3개를 안고 있다가 한꺼번에 던지고, 주방장은 다음에 던질 재료를 손에 들고 국자로 국물을 내리쳐요.',
+        'Stage 1–4 bosses now attack with real objects. The math teacher pulls out a set square and swings it, the hallway teacher drops an attendance book and strings up sign stands and tape, the PE teacher hugs three dodgeballs and throws them at once, and the chef holds the next ingredient and slams a ladle into the soup.',
+        'Stage 1〜4のボスの攻撃に本物の道具が見えるようになりました。数学の先生は三角定規を取り出して振り回し、廊下の先生は出席簿を落として標識とロープを張ります。体育の先生はドッジボール3個を抱えて一度に投げ、料理長は次に投げる食材を手に持ち、おたまでスープを叩きつけます。'),
+      n('boss',
+        'Stage 5~8 보스도 달라졌어요. 교감은 거대한 결재 도장을 쿵 찍고 결재판을 휘두르고, 교장은 마이크를 들고 음표와 오선지를 날려요. 학원 원장은 전단지를 흩뿌리고 빨간 펜으로 시험지를 채점하며, 상인회장은 주판을 들고 알을 튕겨요.',
+        'Stage 5–8 bosses changed too. The vice principal thumps down a giant approval stamp and swings the clipboard, the principal raises a mic and sends out notes and music staves, the cram-school director scatters flyers and grades a test sheet with a red pen, and the market boss holds up the abacus to flick beads.',
+        'Stage 5〜8のボスも変わりました。教頭は巨大な決裁印をドンと押して決裁板を振り回し、校長はマイクを持って音符と五線譜を飛ばします。塾長はチラシをばらまき赤ペンでテストを採点し、商店会長はそろばんを構えて玉をはじきます。'),
+      n('boss',
+        '공격 범위, 피해, 경고 시간은 그대로예요. 바닥 경고도 그대로 보여요. Stage 4 채소의 테두리는 얇아졌어요.',
+        'Attack ranges, damage and warning times are unchanged, and the floor warnings still show. The Stage 4 vegetables now have a thinner outline.',
+        '攻撃範囲・ダメージ・予告時間はそのままで、床の警告もこれまでどおり見えます。Stage 4の野菜の輪郭線は細くなりました。'),
+    ],
+  },
+  {
     date: '2026-12-12',
     title: {
       ko: '마을버스 기사 아저씨와 니쿠오의 오토바이',

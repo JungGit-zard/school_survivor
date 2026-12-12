@@ -37,3 +37,43 @@ export const VILLAGE_BOSS_PROPS = Object.freeze({
     ]),
   }),
 })
+
+// ── B11 공격 포즈 소품(2026-12-13 보스 공격 소품 plan_v2 W4, threemini) ─────────────────────────────────────────
+// 「전단지 폭풍」(b11_p1) 예고·실행 동안만: 왼손 서류 가방의 뚜껑이 바깥 위로 열리고(경첩 = 가방 윗면 바깥 모서리 x 0.17, y −0.31),
+// 열린 입구에서 흰 전단지 두 장 + 노란 전단지 한 장이 비죽 나온다. 나머지 시간에는 닫힌 가방(위 props.briefcase) 그대로.
+// 보일 조건은 lib/miniBossRoster.js MINI_BOSS_POSE_PROPS.B11이 이 목록을 그대로 쓴다(MiniBossMesh가 patternId·phase로 켠다, 타이틀 calmFace면 늘 숨김).
+// 뚜껑·안감은 단단한 물체라 외곽선을 정지 포즈 소품과 같은 빌드(miniBossGeometry poseProps, loose 두께)로 받고, 전단지 3장은 outline: false. 좌표 = armL 파트 최종 좌표(위 가방과 같은 틀).
+// rotZ(라디안) = 상자 가운데 기준 z축 회전(뚜껑을 경첩에서 비스듬히 세운다).
+function tiltedBox(part, name, slot, center, half, z0, z1, rotZ) {
+  const [cx, cy] = center
+  const [hx, hy] = half
+  const c = Math.cos(rotZ); const s = Math.sin(rotZ)
+  const position = []
+  for (const z of [z0, z1]) {
+    for (const [dx, dy] of [[-hx, -hy], [hx, -hy], [hx, hy], [-hx, hy]]) position.push(cx + dx * c - dy * s, cy + dx * s + dy * c, z)
+  }
+  // 정점 순서 = box()와 같다(z0 네 점 → z1 네 점) → 같은 삼각형 순서로 면이 바깥을 향한다.
+  const p = position.map((v) => Math.round(v * 1e5) / 1e5)
+  return Object.freeze({ part, name, slot, position: Object.freeze(p), index: Object.freeze([0, 3, 2, 0, 2, 1, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 2, 3, 7, 2, 7, 6, 1, 2, 6, 1, 6, 5, 0, 4, 7, 0, 7, 3]) })
+}
+const LID_HINGE = Object.freeze([0.17, -0.31])
+const LID_OPEN_RAD = Math.PI / 6 // 경첩에서 바깥(+x)으로 30° 위 — 닫힌 뚜껑(아래로 늘어진 바깥 면)을 120° 젖힌 자리.
+const LID_LENGTH = 0.12 // 가방 높이(y −0.43 ~ −0.31)와 같다.
+const lidCenter = (offset) => [
+  LID_HINGE[0] + Math.cos(LID_OPEN_RAD) * LID_LENGTH / 2 - Math.sin(LID_OPEN_RAD) * offset,
+  LID_HINGE[1] + Math.sin(LID_OPEN_RAD) * LID_LENGTH / 2 + Math.cos(LID_OPEN_RAD) * offset,
+]
+const paper = (prop) => ({ ...prop, outline: false }) // miniBossGeometry poseProps가 외곽선 헐을 만들지 않는다.
+const withShow = (prop) => Object.freeze({ ...prop, patternIds: Object.freeze(['b11_p1']), phases: Object.freeze(['windup', 'active']) })
+
+export const VILLAGE_BOSS_POSE_PROPS = Object.freeze({
+  B11: Object.freeze([
+    // 열린 뚜껑(가방과 같은 갈색) + 안쪽 크림색 안감(뚜껑 위쪽 면).
+    withShow(tiltedBox('armL', 'briefcaseLidOpen', 'bagBrown', lidCenter(0), [LID_LENGTH / 2, 0.007], -0.02, 0.18, LID_OPEN_RAD)),
+    withShow(tiltedBox('armL', 'briefcaseLidLining', 'pagesWhite', lidCenter(0.009), [LID_LENGTH / 2 - 0.01, 0.003], 0, 0.16, LID_OPEN_RAD)),
+    // 입구에서 비죽 나온 전단지(손잡이 z 0.05~0.11은 피해서 양쪽). 종이라 외곽선 없음(plan_v2 공통 규칙 8 — outline: false).
+    withShow(paper(tiltedBox('armL', 'flyerPeekA', 'white', [0.13, -0.27], [0.004, 0.045], -0.005, 0.045, -0.25))),
+    withShow(paper(tiltedBox('armL', 'flyerPeekB', 'white', [0.145, -0.265], [0.004, 0.05], 0.118, 0.17, 0.2))),
+    withShow(paper(tiltedBox('armL', 'flyerPeekStripe', 'capYellow', [0.122, -0.278], [0.004, 0.035], 0.125, 0.16, -0.35))),
+  ]),
+})

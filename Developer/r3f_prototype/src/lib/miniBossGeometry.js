@@ -114,7 +114,8 @@ export function buildMiniBoss(raw, type, outline) {
       patternIds: p.patternIds ?? [],
       phases: p.phases ?? [],
       geometry,
-      outlineGeometry: outline ? outline(geometry, MINI_OUTLINE_THICKNESS.loose) : null,
+      // 종이·전단지(outline: false)는 외곽선 없음(plan_v2 공통 규칙 8) — PartMesh는 null이면 외곽선 메시를 그리지 않는다.
+      outlineGeometry: outline && p.outline !== false ? outline(geometry, MINI_OUTLINE_THICKNESS.loose) : null,
     }
   })
   return { parts, stunProps, poseProps, footY }

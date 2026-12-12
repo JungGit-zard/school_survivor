@@ -12,7 +12,7 @@ import miniZombiesUrl from '../assets/models/kenney_mini/mini_zombies_kenney.glb
 import { getFlashMat, getToonGradient } from '../lib/toon.js'
 import { createOutlineGeometry } from '../lib/projectileZombieShotGeometry.js'
 import { getMiniBossAssets } from '../lib/miniBossGeometry.js'
-import { B05_CHANT_STRIKE, b05ChantStrikePose, createB05ChantStrikePose, getMiniBossVisual, isMiniBossPosePropVisible, MINI_BOSS_POSES } from '../lib/miniBossRoster.js'
+import { B05_CHANT_STRIKE, b05ChantVersePose, createB05ChantVersePose, getMiniBossVisual, isMiniBossPosePropVisible, MINI_BOSS_POSES } from '../lib/miniBossRoster.js'
 import { B10_FACE_FRAGMENT_SHADER } from './B10ViceBossMesh.jsx'
 import { composeStudioPartOffset, composeStudioPartRotation } from './StudioTunedGroup.jsx'
 
@@ -257,11 +257,12 @@ export function MiniBossModel({ type, scene, animPhase = 'normal', hitFlash = fa
     let w = 0
     let quiver = 0
     if (snap && snap.patternId === B05_CHANT_STRIKE.patternId) {
-      const c = (chant.current ??= createB05ChantStrikePose())
-      b05ChantStrikePose(snap.elapsedMs, snap.windupMs, c)
+      // 3절 모두(hits[k].strikeAtMs = 1400/2300/3200ms) 다운비트 — 지금 절 기준 시각으로 곡선을 돌린다(절 사이는 교차, miniBossRoster.b05ChantVersePose).
+      const c = (chant.current ??= createB05ChantVersePose())
+      b05ChantVersePose(snap.elapsedMs, snap.windupMs, snap.hits, c)
       w = c.weight
       // 준비가 꽉 찼을 때 팔이 박자를 기다리며 떨린다(B10 도장 떨림과 같은 30Hz, 내려치기가 시작되면 멈춘다).
-      quiver = Math.sin(t * 30) * 0.045 * c.curve.anticipation * (1 - c.curve.strike) * (snap.elapsedMs < snap.windupMs ? 1 : 0)
+      quiver = Math.sin(t * 30) * 0.045 * c.quiver
       // 따라가는 자세 상태 자체를 곡선 쪽으로 당긴다 → weight가 0으로 돌아갈 때 이어받기가 끊기지 않는다.
       if (w > 0) for (let k = 0; k < CHANT_KEYS.length; k += 1) { const key = CHANT_KEYS[k]; for (let a = 0; a < 3; a += 1) s[key][a] += (c[key][a] - s[key][a]) * w }
     }

@@ -22,6 +22,7 @@ import {
 import { telegraphOpacity } from '../lib/telegraphPalette.js'
 import { ENEMY_PROJECTILE_KIND_COUNT, MAX_ENEMY_PROJECTILES } from '../lib/enemyProjectilePool.js'
 import { createChefIngredientGeometries } from '../lib/chefIngredientGeometry.js'
+import { getChefIngredientMaterials, provideChefIngredientMaterials } from '../lib/chefIngredientMaterials.js'
 import { applyChefIngredientSpin } from '../lib/chefIngredientSpin.js'
 import { getToonGradient } from '../lib/toon.js'
 import { PROJECTILE_DECAL_PULSE_RAD_PER_MS } from '../lib/warningPulse.js'
@@ -56,6 +57,16 @@ const shotEuler = new THREE.Euler()
 const heading = { x: 0, z: 1 }
 const SPAWN_REVEAL_MS = 300
 const FUSE_FLASH = 0xff5a3c
+
+// B04 재료 재질 정본. 보스 공격 소품(components/bossProps/B04Props.jsx 손 재료·식칼·국자)도 같은 객체를 쓴다(2026-12-13 plan_v2 W2) —
+// lib/chefIngredientMaterials.js 공유 자리에 만드는 함수를 등록하고 처음 부를 때 한 번 만든다. 공유 싱글턴이라 이 레이어 언마운트 때 dispose하지 않는다.
+provideChefIngredientMaterials(() => ({
+  body: new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: getToonGradient() }),
+  // transparent(opacity 1): depthWrite가 꺼진 외곽선 헐을 투명 패스로 보내, 뒤에 그려지는 불투명
+  // 좀비 몸통이 헐을 지우지 못하게 한다(lib/toon.js outlineMat과 같은 패턴).
+  outline: new THREE.MeshBasicMaterial({ color: 0x050209, side: THREE.BackSide, transparent: true, opacity: 1, depthWrite: false }),
+}))
+export { getChefIngredientMaterials }
 
 function mesh(geometry, material, capacity = MAX_ENEMY_PROJECTILES) {
   const result = new THREE.InstancedMesh(geometry, material, capacity)
@@ -201,16 +212,15 @@ export function writeProjectileZombieShotFrame(shots, pool, enemies, bounds, pla
 export default function PooledEnemyProjectileLayer({ resetKey }) {
   const { bodies, outlines, geometries, materials, tiers, counts } = useMemo(() => {
     const toon = new THREE.MeshToonMaterial({ color: 0x34d6b8, emissive: 0x34d6b8, emissiveIntensity: .45, gradientMap: getToonGradient() })
-    const ingredient = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: getToonGradient() })
-    // transparent(opacity 1): depthWrite가 꺼진 외곽선 헐을 투명 패스로 보내, 뒤에 그려지는 불투명
-    // 좀비 몸통이 헐을 지우지 못하게 한다(lib/toon.js outlineMat과 같은 패턴).
-    const out = new THREE.MeshBasicMaterial({ color: 0x050209, side: THREE.BackSide, transparent: true, opacity: 1, depthWrite: false })
+    // 재료 몸통·외곽선 헐은 공유 싱글턴(위 provideChefIngredientMaterials).
+    const { body: ingredient, outline: out } = getChefIngredientMaterials()
     const geos = [new THREE.SphereGeometry(.09, 8, 8), ...createChefIngredientGeometries()]
     return {
       bodies: geos.map((geometry, kind) => mesh(geometry, kind === 0 ? toon : ingredient)),
       outlines: geos.map((geometry) => mesh(geometry, out)),
       geometries: geos,
-      materials: [toon, ingredient, out],
+      // 공유 재료 재질(ingredient·out)은 여기서 dispose하지 않는다 — B04 소품이 같은 객체를 쓴다.
+      materials: [toon],
       tiers: new Uint8Array(MAX_ENEMY_PROJECTILES),
       counts: new Uint8Array(ENEMY_PROJECTILE_KIND_COUNT),
     }

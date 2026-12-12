@@ -149,9 +149,19 @@ describe('S5~S8 ExpansionBossPropLayer', () => {
 })
 
 describe('Mini boss poseProps + shader prewarm', () => {
-  it('reserves empty pose-prop arrays for B05 mic, B11 briefcase lid, B12 abacus flick', () => {
+  it('reserves pose-prop arrays for B05 mic, B11 briefcase lid, B12 abacus flick', () => {
     expect(Object.keys(MINI_BOSS_POSE_PROPS).sort()).toEqual(['B05', 'B11', 'B12'])
-    for (const list of Object.values(MINI_BOSS_POSE_PROPS)) expect(list).toEqual([])
+    // W3(B05)·W4(B11)가 포즈 소품을 채웠다. 배열이 있고, 항목마다 MiniBossMesh가 읽는 모양(part·name·자기 보스 패턴 id·phases)인지만 본다.
+    for (const [boss, list] of Object.entries(MINI_BOSS_POSE_PROPS)) {
+      expect(Array.isArray(list)).toBe(true)
+      for (const p of list) {
+        expect(typeof p.part).toBe('string')
+        expect(typeof p.name).toBe('string')
+        expect(p.patternIds.length).toBeGreaterThan(0)
+        for (const id of p.patternIds) expect(id.startsWith(boss.toLowerCase() + '_')).toBe(true)
+        expect(p.phases.length).toBeGreaterThan(0)
+      }
+    }
     expect(getMiniBossPoseProps('B10')).toEqual([])
     const prop = { patternIds: ['b05_p1'], phases: ['windup'] }
     expect(isMiniBossPosePropVisible(prop, 'b05_p1', 'windup')).toBe(true)

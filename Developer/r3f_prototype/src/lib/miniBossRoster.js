@@ -9,6 +9,9 @@
 // 소품: lib/miniBossProps.data.js(Blender 빌드에서 뽑은 원본 절차 소품, 파트 지오메트리에 합침 → 드로콜 0 추가).
 // 얼굴: 절차적 SDF 셰이더(E07 표준). Kenney 눈·입 조각은 피부색 칸으로 지운다.
 // 미리보기·비교: Developer/agent_room/boss_remodel_20261121/ (안 B 보관 포함).
+import { B05_POSE_PROP_SHAPES } from './miniBossProps.data.js'
+// B11 공격 포즈 소품(서류가방 뚜껑 열림) 데이터 — 소품 상자 파일과 같은 곳에 둔다(lib/villageBossProps.js, 가져오기 없는 순수 데이터).
+import { VILLAGE_BOSS_POSE_PROPS } from './villageBossProps.js'
 
 // 보스 비율: 머리는 그대로 두고 몸통·팔·다리를 키운다(굽기가 아니라 런타임 1회 빌드 때 적용).
 const BOSS_PART_SCALE = Object.freeze({
@@ -22,6 +25,9 @@ const BOSS_PART_SCALE = Object.freeze({
 
 // 포즈 = 팔·몸통의 추가 회전(three XYZ, 라디안). 팔은 이미 쉬는 자세(MINI_ARM_REST_TILT)로 내려 둔 상태 기준이다.
 // 값은 Blender 미리보기(스크립트 scripts/mini_boss/)와 같은 숫자다.
+// B12 주판알 예고 자세(아래 MINI_BOSS_POSES.B12.abacusChest = .warn). 값은 Kenney male-e 피벗 + B12 몸통 비율로 잰 숫자다.
+const B12_ABACUS_CHEST_POSE = Object.freeze({ armL: [0, -1.6, 1.1], armR: [-1.45, 0, 0.75], torso: [-0.06, 0, 0] })
+
 export const MINI_BOSS_POSES = Object.freeze({
   B10: Object.freeze({
     // 평상: 도장을 앞으로 내려 들고 걷는다(Mini는 머리가 커서 어깨에 메면 도장이 머리에 가려진다. 땅에 닿지 않게 앞으로 0.8).
@@ -65,7 +71,11 @@ export const MINI_BOSS_POSES = Object.freeze({
   // 아래 shutterPull·shutterSlam·summonCall은 다음 작업(셔터 벽·주판알 7개 탄·호출 전용 예고)이 쓸 자리다 — patternPose 표로 연결한다.
   B12: Object.freeze({
     normal: Object.freeze({ armL: [-0.95, 0, 0.12], armR: [-0.3, 0, 0], torso: [0.02, 0, 0] }),
-    warn: Object.freeze({ armL: [-1.5, 0, 0.35], armR: [-1.45, 0, 0.75], torso: [-0.06, 0, 0] }),
+    // 주판알 예고(2026-12-13 보스 공격 소품 plan_v2 W4): 주판을 가슴 한가운데 앞으로 들어 판이 위를 보게 눕힌다(위 카메라에서 알 줄이 보인다).
+    // 왼팔 = 옆으로 들어(z +1.1) 앞으로 돌린다(y −1.6) → 주판 가운데 ≈ 몸통 기준 (0.08, 0.13, 0.40), 팔이 배 안으로 파고들지 않는다.
+    // 오른손 검지는 예전 예고처럼 주판 쪽으로 겨눈다(튕길 손). 'warn'은 같은 자세 객체다(패턴 없는 'warn' 폴백도 같다 — 테스트가 동일성을 본다).
+    abacusChest: B12_ABACUS_CHEST_POSE,
+    warn: B12_ABACUS_CHEST_POSE,
     lean: Object.freeze({ armL: [-1.3, 0, 0.25], armR: [-1.75, 0, -0.35], torso: [0.16, 0, 0] }),
     stun: Object.freeze({ armL: [-2.75, 0, -0.45], armR: [-1.55, 0, 0.65], torso: [-0.05, 0, 0] }),
     // ── 다음 패턴 자리(아직 게임 데이터에 없는 패턴 id — 들어오면 바로 이 자세를 쓴다) ──
@@ -79,8 +89,9 @@ export const MINI_BOSS_POSES = Object.freeze({
 
 // B12 패턴 id → 예고('warn')·실행('charge') 자세 이름. 지금 데이터의 두 부채꼴은 주판 자세, 나머지는 다음 작업의 자리다.
 export const B12_PATTERN_POSES = Object.freeze({
-  b12_p1: Object.freeze({ warn: 'warn', charge: 'lean' }),
-  b12_p2: Object.freeze({ warn: 'warn', charge: 'lean' }),
+  // 주판알 튕기기 예고 = 주판을 가슴 가운데 앞으로 든다(abacusChest — 'warn'과 같은 객체).
+  b12_p1: Object.freeze({ warn: 'abacusChest', charge: 'lean' }),
+  b12_p2: Object.freeze({ warn: 'abacusChest', charge: 'lean' }),
   b12_shutter: Object.freeze({ warn: 'shutterPull', charge: 'shutterSlam' }),
   b12_summon: Object.freeze({ warn: 'summonCall', charge: 'summonCall' }),
 })
@@ -93,11 +104,15 @@ export const B12_PATTERN_POSES = Object.freeze({
 // MiniBossMesh가 마운트 때 파트 그룹의 마지막 자식으로 따로 숨긴 그룹을 만든다(기존 Studio 숫자 경로 그대로, 타이틀 calmFace면 늘 숨김).
 // 지금은 자리만 있다(빈 배열 = 장면 트리 변화 없음).
 export const MINI_BOSS_POSE_PROPS = Object.freeze({
-  // B05 훈화 고리 예고: 손마이크를 입에 댄다(W3).
-  B05: Object.freeze([]),
-  // B11 전단지 폭풍: 서류가방 뚜껑 열림(W4).
-  B11: Object.freeze([]),
-  // B12 주판알: 주판 튕기기 손(W4).
+  // B05(W3): 훈화 고리(b05_p1) 예고·고리 동안 손마이크에 방풍 스펀지 — 마이크를 입에 대고 말한다. 교가 제창(b05_p2) 예고·타격 동안 왼손 지휘봉.
+  B05: Object.freeze([
+    Object.freeze({ ...B05_POSE_PROP_SHAPES.micWindscreen, name: 'micWindscreen', patternIds: Object.freeze(['b05_p1']), phases: Object.freeze(['windup', 'active']) }),
+    Object.freeze({ ...B05_POSE_PROP_SHAPES.conductorBaton, name: 'conductorBaton', patternIds: Object.freeze(['b05_p2']), phases: Object.freeze(['windup', 'active']) }),
+    Object.freeze({ ...B05_POSE_PROP_SHAPES.batonGrip, name: 'batonGrip', patternIds: Object.freeze(['b05_p2']), phases: Object.freeze(['windup', 'active']) }),
+  ]),
+  // B11 전단지 폭풍(b11_p1) 예고·실행: 서류가방 뚜껑이 열리고 전단지가 비죽 나온다(lib/villageBossProps.js VILLAGE_BOSS_POSE_PROPS).
+  B11: VILLAGE_BOSS_POSE_PROPS.B11,
+  // B12 주판알: 따로 붙일 소품 없음 — 늘 든 주판(lib/marketBossProps.js)을 abacusChest 자세로 가슴 앞에 든다(B12_PATTERN_POSES).
   B12: Object.freeze([]),
 })
 const NO_POSE_PROPS = Object.freeze([])
@@ -171,6 +186,56 @@ export function b05ChantStrikePose(elapsedMs, windupMs, out = createB05ChantStri
 }
 export function createB05ChantStrikePose() {
   return { weight: 0, armL: [0, 0, 0], armR: [0, 0, 0], torso: [0, 0, 0], scaleY: 1, scaleXZ: 1, curve: { anticipation: 0, strike: 0, weight: 0 } }
+}
+
+/** b05ChantVersePose가 채우는 객체: 자세 + verse(지금 절) + quiver(준비가 꽉 찬 떨림 세기 0~1, 타격 전만) + next(교차용 내부 버퍼). */
+export function createB05ChantVersePose() {
+  return { ...createB05ChantStrikePose(), verse: -1, quiver: 0, next: createB05ChantStrikePose() }
+}
+const chantQuiver = (pose, beforeImpact) => (beforeImpact ? pose.curve.anticipation * (1 - pose.curve.strike) : 0)
+/**
+ * 교가 제창 3절 모두 다운비트(plan_v2 B05: 1400/2300/3200ms = 규칙 hits[k].strikeAtMs). 곡선(B05_CHANT_STRIKE)은 그대로 두고 시각만 절 기준으로 넘긴다.
+ * 지금 절 k = hits 중 elapsedMs < strikeAtMs + strikeDecayMs인 첫 절(모두 지났으면 마지막 절). 절 시각 = elapsedMs − telegraphAtMs, 절 windup = strikeAtMs − telegraphAtMs
+ * → 정점(strike 1·가장 깊은 눌림)이 그 절 피해 시작 시각과 정확히 같다.
+ * 절이 넘어갈 때 튀지 않게: 앞 절 타격 뒤 감쇠(strikeAtMs ~ +strikeDecayMs) 동안 다음 절 자세 쪽으로 smooth 교차한다(내려친 팔이 다음 박자 준비로 다시 올라간다).
+ * 교차가 끝나는 순간 다음 절 자세 그대로라서 절 전환이 연속이다. hits가 없으면 첫 절만(elapsedMs, windupMs). 프레임마다 새 객체를 만들지 않는다.
+ */
+export function b05ChantVersePose(elapsedMs, windupMs, hits, out = createB05ChantVersePose()) {
+  if (!Array.isArray(hits) || hits.length === 0 || !Number.isFinite(elapsedMs)) {
+    b05ChantStrikePose(elapsedMs, windupMs, out)
+    out.verse = 0
+    out.quiver = chantQuiver(out, elapsedMs < windupMs)
+    return out
+  }
+  const D = B05_CHANT_STRIKE.strikeDecayMs
+  let k = 0
+  while (k < hits.length - 1 && !(elapsedMs < hits[k].strikeAtMs + D)) k += 1
+  const h = hits[k]
+  const local = elapsedMs - h.telegraphAtMs
+  const w = h.strikeAtMs - h.telegraphAtMs
+  b05ChantStrikePose(local, w, out)
+  out.verse = k
+  out.quiver = chantQuiver(out, local < w)
+  const n = k + 1 < hits.length ? hits[k + 1] : null
+  if (!n || elapsedMs <= h.strikeAtMs) return out
+  const f = smooth01((elapsedMs - h.strikeAtMs) / D)
+  if (f <= 0) return out
+  const nx = out.next
+  const nLocal = elapsedMs - n.telegraphAtMs
+  const nW = n.strikeAtMs - n.telegraphAtMs
+  b05ChantStrikePose(nLocal, nW, nx)
+  for (let j = 0; j < B05_CHANT_POSE_KEYS.length; j += 1) {
+    const key = B05_CHANT_POSE_KEYS[j]
+    for (let i = 0; i < 3; i += 1) out[key][i] = lerp(out[key][i], nx[key][i], f)
+  }
+  out.scaleY = lerp(out.scaleY, nx.scaleY, f)
+  out.scaleXZ = lerp(out.scaleXZ, nx.scaleXZ, f)
+  out.weight = lerp(out.weight, nx.weight, f)
+  out.quiver = lerp(out.quiver, chantQuiver(nx, nLocal < nW), f)
+  out.curve.anticipation = lerp(out.curve.anticipation, nx.curve.anticipation, f)
+  out.curve.strike = lerp(out.curve.strike, nx.curve.strike, f)
+  out.curve.weight = lerp(out.curve.weight, nx.curve.weight, f)
+  return out
 }
 
 export const MINI_BOSS_VISUALS = Object.freeze({
