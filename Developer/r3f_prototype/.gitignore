@@ -1,0 +1,4 @@
+
+# QA side-by-side app build outputs (scripts/build-qa-apk.mjs)
+dist-qa/
+dist-qa-apk/

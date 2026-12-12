@@ -58,3 +58,9 @@ dependencies {
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
 }
+
+// QA side-by-side app (com.jungyoon.zombieschool.qa, debug-signed APK).
+// Only applied with -PezsQaApp from scripts/build-qa-apk.mjs; release builds never load it.
+if (project.hasProperty('ezsQaApp')) {
+    apply from: 'qa.gradle'
+}

@@ -1,0 +1,26 @@
+// QA build type for the side-by-side QA app. Loaded only when -PezsQaApp is set
+// (see app/build.gradle and scripts/build-qa-apk.mjs). The release build type,
+// its signing config and the TWA launcher in src/main are untouched.
+android {
+    buildTypes {
+        qa {
+            initWith debug
+            applicationIdSuffix '.qa'
+            versionNameSuffix '-qa'
+            signingConfig signingConfigs.debug
+            matchingFallbacks = ['debug']
+        }
+    }
+    sourceSets {
+        // Web bundle copied in by scripts/build-qa-apk.mjs (VITE_QA_APP=1 build).
+        qa {
+            assets.srcDirs = ['src/qa/assets']
+        }
+    }
+}
+
+dependencies {
+    // Bundled-WebView Capacitor shell + native Google sign-in plugin, QA variant only.
+    qaImplementation project(':capacitor-android')
+    qaImplementation project(':capacitor-firebase-authentication')
+}

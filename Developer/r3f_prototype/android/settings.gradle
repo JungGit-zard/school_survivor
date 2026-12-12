@@ -1,1 +1,7 @@
 include ':app'
+
+// QA side-by-side app only: scripts/build-qa-apk.mjs passes -PezsQaApp.
+// Without that flag (every release/AAB build) nothing below is evaluated.
+if (startParameter.projectProperties.containsKey('ezsQaApp')) {
+    apply from: 'capacitor.settings.gradle'
+}
