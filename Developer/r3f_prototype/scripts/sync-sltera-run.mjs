@@ -8,7 +8,7 @@
 //
 // 출력: public/minigame/sltera-run/{index.html, audio.js, vendor/three.module.js, vendor/addons/…(레이서가 쓰는 addon만)}
 // 본게임은 SlteraRunOverlay.jsx가 이 페이지를 전체 화면 iframe으로 띄우고, 'sltera-run:exit' 메시지로 닫는다.
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -124,4 +124,6 @@ function main() {
   console.log(`sltera-run synced from ${SOURCE_DIR} -> ${path.relative(APP_ROOT, OUT_DIR)} (three ${version}; addons: ${[...addons].join(', ')})`)
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main()
+// 실제 경로로 비교한다: C:/Dev/ezs-bike 같은 junction 경로로 실행하면 import.meta.url은 junction 대상(W:)이라
+// 문자열 비교가 어긋나 main()이 조용히 건너뛰어졌다(2026-12-12).
+if (process.argv[1] && realpathSync(path.resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))) main()

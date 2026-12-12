@@ -859,6 +859,10 @@ STAGES[4] = { id: 4, hill: 0.4, curve: 0.8, finish: 4000, straightStart: 320, fl
   fog: 0xeaa07a, fogNear: 80, fogFar: 520, sea: false, head: 1.2, clampL: HW + 2.2, clampR: HW + 2.2,
   sky: { top: [.16, .12, .34], mid: [.66, .34, .50], hor: [.98, .64, .44], low: [.92, .62, .46], sun: 0.7, glow: 0.12 },
   curb: { a: 0xc8c4bc, b: 0xb4b0a8, h: 0.05, side: false }, hemi: [0xffd6b8, 0x4a3c58, 1.3], key: [0xfff0e0, 1.7], sunL: [0xffa060, 1.0] };
+// Terry 12-12 "바이크레이싱은 슬테라 코스트런에서 사용한 해변달리기 판을 이용한다": 마을 해변 (?course=village-beach, bike only).
+// Looks = the stage 1 coast (look: 1 → same sea, beach, hills, sky, fog, curbs, lights, scenery, traffic);
+// rules = the finite legs (finish 4000 m, 2 checkpoints, same clock / fuel / zombie spawns), flat straight start, straight run-in.
+STAGES[5] = { ...STAGES[1], id: 5, look: 1, finish: 4000, straightStart: 220, goal: '해변', goalMark: '해', arrive: '도착 · 마을 해변' };
 let STAGE = STAGES[1];
 const tr = { x: [], y: [], z: [], h: [], c: [], n: 0 };
 const gen = { x: 0, z: 0, h: 0, c: 0, left: 0, target: 0 };
@@ -1114,7 +1118,7 @@ function placeProp(row, k) {
 }
 function updateProps(d, force = false) {
   for (const row of propRows) {
-    if (row.stage !== STAGE.id) continue;
+    if (row.stage !== (STAGE.look || STAGE.id)) continue; // stage 5 uses the coast rows
     const first = Math.max(0, Math.floor((d - 40) / row.spacing)); let dirty = false;
     for (let k = first; k < first + row.count; k++) {
       const slot = k % row.count;
@@ -2336,6 +2340,23 @@ function placeVillage() {
 }
 function setVillageVisible(on) { for (const p of villageParts) p.mesh.visible = on; for (const s of vStrips) s.mesh.visible = on; villageBox.visible = on; }
 
+// ═════════════════════════════ STAGE 5 — 마을 해변 finish (coast look, finite leg) ═════════════════════════════
+// Cheap beach-road goal: one checker gantry (posts + banner, existing CHECKER_TEX) + the shared checker strip on the road. No new textures.
+const beachGoal = new THREE.Group(); beachGoal.matrixAutoUpdate = false; beachGoal.visible = false;
+{
+  const posts = mergeGeometries([-1, 1].map((s) => new THREE.BoxGeometry(0.6, 7.4, 0.6).translate(s * (HW + 1.6), 3.7, 0)));
+  const bar = new THREE.BoxGeometry(ROAD_W + 4, 1.2, 0.3).translate(0, 6.8, 0);
+  beachGoal.add(new THREE.Mesh(posts, toonMat({ color: 0xf2efe6 })));
+  beachGoal.add(new THREE.Mesh(bar, toonMat({ map: CHECKER_TEX })));
+  beachGoal.add(new THREE.Mesh(buildHull(mergeGeometries([posts, bar]), 0.05), OUTLINE));
+}
+scene.add(beachGoal);
+function placeBeachGoal() {
+  sample(STAGE.finish, PS); trackMatrix(beachGoal.matrix, PS, 0, PS.y, Math.PI); beachGoal.matrixWorldNeedsUpdate = true;
+  finishStrip.geometry.dispose(); finishStrip.geometry = roadStrip(STAGE.finish, STAGE.finish + 3, -HW, HW, 0.03, 3);
+}
+function setBeachGoalVisible(on) { beachGoal.visible = on; if (on) finishStrip.visible = true; }
+
 // village rows (recycled, instanced): 상가 / 빌라 / far 아파트, 전봇대, yellow school-zone fences, street trees, blade signs
 const C4 = { stage: 4 };
 const VLM = [[1, 1650, 10], [-1, 1900, 10], [1, 2200, 11], [-1, 2550, 17], [1, 2850, 11], [-1, 3500, 10]]; // [side, d, half length] alley landmarks
@@ -2451,7 +2472,7 @@ function spawnCan(d, x) { const c = cans.find((q) => !q.active); if (!c) return;
 // ───────────────────────────── player ─────────────────────────────
 // Terry 12-01 "3스테이지 끝나고 급식실로 이동하는건 오토바이가 아니고 슬테라다": gym → cafeteria rides the Sltera.
 // The schoolyard → village leg (Terry 11-29) is bike only; ?ride=bike forces the bike elsewhere.
-const RIDE_BIKE = new URLSearchParams(location.search).get('ride') === 'bike' || new URLSearchParams(location.search).get('course') === 'schoolyard-to-village';
+const RIDE_BIKE = new URLSearchParams(location.search).get('ride') === 'bike' || new URLSearchParams(location.search).get('course') === 'schoolyard-to-village' || new URLSearchParams(location.search).get('course') === 'village-beach';
 const BIKE_SCALE = 1.15; // uniform: same shapes/proportions as NikuoBike.jsx, a touch bigger so it reads in the chase cam
 const car = RIDE_BIKE ? NIKUO_BIKE.create(BIKE_SCALE) : createSltera(); scene.add(car);
 // per-ride visual hooks (gameplay numbers never come from here)
@@ -2684,6 +2705,7 @@ function resetGame() {
   if (STAGE.id === 2) { placeSchool(); placeLandmarks(); placeGas(); }
   if (STAGE.id === 3) placeCampus();
   if (STAGE.id === 4) placeVillage();
+  if (STAGE.id === 5) placeBeachGoal();
   updateChunks(state.d); updateProps(state.d, true);
 }
 
@@ -2708,6 +2730,7 @@ function spawnTraffic(d) {
     }
     const lane = (rnd() * 3) | 0; Object.assign(t, { active: true, d, x: LANES[lane], tx: LANES[lane], v: 11 + rnd() * 11, laneT: 2 + rnd() * 6, crushT: 0 }); return;
   }
+  if (STAGE.finish && d > STAGE.finish - 60) return; // stage 5 (coast traffic on a finite leg): clear run-in
   const t = T.items.find((q) => !q.active); if (!t) return;
   const lane = (rnd() * 3) | 0; t.active = true; t.d = d; t.x = t.tx = LANES[lane]; t.v = 17 + rnd() * 15; t.laneT = 2 + rnd() * 6; t.crushT = 0;
   if (T.key === 'bus') { t.v *= 0.75; t.x = t.tx = LANES[2]; } // buses keep to the kerb lane
@@ -2986,7 +3009,7 @@ function update(dt) {
     }
     if (STAGE.finish && st.d >= STAGE.finish) {
       const bonus = Math.round(st.time * 50); st.score += bonus; st.clearBonus = bonus;
-      st.mode = 'cine'; st.overReason = 'clear'; st.endT = 0; showBanner(`${STAGE.goal || '식당'} 도착!`, 2.0); SA()?.checkpoint(); startCine();
+      st.mode = 'cine'; st.overReason = 'clear'; st.endT = 0; showBanner(STAGE.arrive || `${STAGE.goal || '식당'} 도착!`, 2.0); SA()?.checkpoint(); startCine();
     } else if (st.time <= 0) { st.time = 0; st.mode = 'ending'; st.overReason = 'time'; st.endT = 0; showBanner('타임 오버', 2); SA()?.gameOver(); }
     else if (st.fuel <= 0 && st.v < 1.5 && !airborne) { st.mode = 'ending'; st.overReason = 'fuel'; st.endT = 0; showBanner('연료 바닥', 2); SA()?.gameOver(); }
   } else if (ending) {
@@ -3191,7 +3214,7 @@ function showGameOver() {
   state.mode = 'over';
   const r = state.overReason;
   const goal = STAGE.goal || '식당';
-  $('oTitle').textContent = r === 'clear' ? `${goal} 도착!` : r === 'fuel' ? '연료 바닥' : '타임 오버';
+  $('oTitle').textContent = r === 'clear' ? (STAGE.arrive || `${goal} 도착!`) : r === 'fuel' ? '연료 바닥' : '타임 오버';
   $('oSub').textContent = r === 'clear' ? `남은 시간 보너스 +${state.clearBonus}` : STAGE.finish ? `${goal}에 도착하지 못했다…` : '';
   $('restartBtn').textContent = r === 'clear' ? '한 번 더' : '다시 시작';
   $('oScore').textContent = Math.floor(state.score); $('oDist').textContent = ((state.d - 20) / 1000).toFixed(2) + ' km';
@@ -3207,12 +3230,14 @@ function applyStage(id) {
   sea.visible = STAGE.sea;
   hemi.color.setHex(STAGE.hemi[0]); hemi.groundColor.setHex(STAGE.hemi[1]); hemi.intensity = STAGE.hemi[2];
   keyLight.color.setHex(STAGE.key[0]); keyLight.intensity = STAGE.key[1]; sunLight.color.setHex(STAGE.sunL[0]); sunLight.intensity = STAGE.sunL[1];
-  GL = [GL1, GL2, GL3, GL4][id - 1]; GR = [GR1, GR2, GR3, GR4][id - 1];
-  roadMat.map = [ROAD_TEX, ROAD_TEX_CITY, ROAD_TEX_CAMPUS, ROAD_TEX_VILLAGE][id - 1]; roadMat.needsUpdate = true;
-  groundMat.map = id === 4 ? GROUND_DETAIL_TEX : null; groundMat.needsUpdate = true; // stage 4: textured ground (others unchanged: no map)
-  for (const row of propRows) { const on = row.stage === id; for (const o of [row.mesh, ...row.extra, ...row.linked]) o.visible = on; row.slotK.fill(-1); }
-  for (const T of VTYPES) for (const o of T.objs) o.visible = T.stages.includes(id);
-  setSchoolVisible(id === 2); setLandmarksVisible(id === 2); setGasVisible(id === 2); setCampusVisible(id === 3); setVillageVisible(id === 4);
+  const lk = STAGE.look || id; // scenery look: stage 5 (마을 해변) = the stage 1 coast
+  GL = [GL1, GL2, GL3, GL4][lk - 1]; GR = [GR1, GR2, GR3, GR4][lk - 1];
+  roadMat.map = [ROAD_TEX, ROAD_TEX_CITY, ROAD_TEX_CAMPUS, ROAD_TEX_VILLAGE][lk - 1]; roadMat.needsUpdate = true;
+  groundMat.map = lk === 4 ? GROUND_DETAIL_TEX : null; groundMat.needsUpdate = true; // stage 4: textured ground (others unchanged: no map)
+  for (const row of propRows) { const on = row.stage === lk; for (const o of [row.mesh, ...row.extra, ...row.linked]) o.visible = on; row.slotK.fill(-1); }
+  for (const T of VTYPES) for (const o of T.objs) o.visible = T.stages.includes(lk);
+  setSchoolVisible(lk === 2); setLandmarksVisible(lk === 2); setGasVisible(lk === 2); setCampusVisible(lk === 3); setVillageVisible(lk === 4);
+  setBeachGoalVisible(id === 5); // after setCampusVisible: shares the checker finish strip
   car.userData.setHead(STAGE.head);
   for (const b of document.querySelectorAll('.stageBtn')) b.setAttribute('aria-pressed', String(Number(b.dataset.stage) === id));
 }
@@ -3267,11 +3292,14 @@ const EMBED = PARAMS.get('embed') === '1';
 if (EMBED || PARAMS.get('course') === 'gym-to-cafeteria') selStage = 3;
 // Terry 11-29 "6에서 7스테이지는 오토바이로 이동한다": 6→7 leg = schoolyard → village (embed or standalone), bike only
 if (PARAMS.get('course') === 'schoolyard-to-village') selStage = 4;
+// Terry 12-12: 「지금. 마을 해변쪽을 정리할 생각이다. 타려면 타라」 → village beach leg = the coast course on the bike (embed or standalone)
+if (PARAMS.get('course') === 'village-beach') selStage = 5;
 function exitToSchool() { try { parent.postMessage({ type: 'sltera-run:exit', kills: state.kills, arrived: state.overReason === 'clear' }, location.origin); } catch (err) { /* opaque origin (file://) */ } }
 for (const id of ['exitBtn', 'pExitBtn']) $(id).addEventListener('click', exitToSchool);
 if (EMBED) window.__slteraRunKills = () => state.kills; // 실패 탈출 스크립트가 현재 처치 수를 읽는다
 document.body.classList.toggle('embed', EMBED);
 if (RIDE_BIKE) $('introText').textContent = '니쿠오의 비씨알로 달려라. 차를 피하고 좀비는 날려버리자. 체크포인트를 지나면 시간과 연료가 늘어난다.';
+if (selStage === 5) $('introText').textContent = '니쿠오의 비씨알로 해변을 달려라. 차를 피하고 좀비는 날려버리자. 체크포인트를 지나면 시간과 연료가 늘어난다.';
 { // bike and car = manual throttle: the control texts say so (portrait phones still hide them, Terry 11-27)
   $('ctrlText').innerHTML = '폰: 화면을 누르고 있으면 가속 — 누른 채 좌우로 밀어 조향 · 위로 튕겨 필살 · 아래로 당겨 브레이크<br>PC: ↑ / W 가속 · ← → / A D 조향 · ↓ / S 브레이크 · Space 점프 · Esc 일시정지';
   $('hint').textContent = '↑ / W 가속 · ← → / A D 조향 · ↓ / S 브레이크 · Space 필살 점프 · Esc / P 일시정지';

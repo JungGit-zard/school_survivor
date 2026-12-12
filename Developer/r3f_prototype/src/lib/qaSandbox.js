@@ -63,3 +63,10 @@ export function readQaBusRampageRequest(search = globalThis.location?.search ?? 
   if (!isQaSandboxAllowed(env)) return false
   try { return new URLSearchParams(search).get('qaBusRampage') === '1' } catch { return false }
 }
+
+// DEV 전용: ?qaBeachRide=1 이면 실제 스테이지 탈출 뒤 마을 해변 바이크 구간을 켠다(lib/slteraRacerBonus.js BIKE_BEACH_LEG_*).
+// 이건 샌드박스가 아니다 — 실제 판이라 평소처럼 저장·랭킹에 쓰이고, 레이서 킬 × 1점이 더해진다.
+export function readQaBeachRideRequest(search = globalThis.location?.search ?? '', env = import.meta.env) {
+  if (!isQaSandboxAllowed(env)) return false
+  try { return new URLSearchParams(search).get('qaBeachRide') === '1' } catch { return false }
+}

@@ -121,7 +121,8 @@ import { prepareBusRampageAudio } from '../lib/busRampageAudio.js'
 import Stage6StoryCut from './Stage6StoryCut.jsx'
 import { shouldPlayStage6Story } from '../lib/stage6StoryScene.js'
 import ButtonCurrencyIcon from './ButtonCurrencyIcon.jsx'
-import { isStage6RacerLegEnabled } from '../lib/slteraRacerBonus.js'
+import { BIKE_BEACH_LEG_STAGE_ID, isBikeBeachLegEnabled, isStage6RacerLegEnabled } from '../lib/slteraRacerBonus.js'
+import { BIKE_BEACH_LINES, BIKE_BEACH_QUESTION_KEY, BIKE_BEACH_RACER_SRC } from './NikuoCut.jsx'
 import PopupMascotTitle from './PopupMascotTitle.jsx'
 
 const GAMEOVER_TRANSITION_MS = 1000
@@ -1057,6 +1058,13 @@ export default function HUD({
   // 스위치가 꺼져 있으면(플레이어) false라 Stage 6 엔딩은 지금과 똑같다.
   const isStage6RideCut = isPart1Finale && isStage6RacerLegEnabled() && !clearPanelHeld
     && part1EndingShownRef.current === gameKey && part1EndingIndex < 0
+  // 마을 해변 바이크 구간(lib/slteraRacerBonus.js BIKE_BEACH_LEG_*, 스위치 꺼짐 — 지금은 DEV ?qaBeachRide=1 에서만):
+  // 그 스테이지 탈출마다 니쿠오 컷 → 탑니다(레이서) / 타지 않습니다 → finalizeDeferredStageResult({ racerKills }) →
+  // 컷이 내려가고 그 스테이지의 일반 결과창(이어 가기 포함). 컷은 이번 런의 결과가 보류된 동안에만 뜬다 — 확정되거나
+  // 런이 다른 길로 끝나면(로비·새 판) 보류가 풀려 컷도 사라진다. 결과창은 Stage 6 구간처럼 흰 층(59)이 덮는다.
+  const bikeBeachResultPending = useGameStore((s) => s.deferredStageResult != null
+    && s.deferredStageResult.stageId === s.currentStageId && s.deferredStageResult.runId === s.progressRunId)
+  const isBikeBeachCut = phase === 'cleared' && currentStageId === BIKE_BEACH_LEG_STAGE_ID && isBikeBeachLegEnabled() && bikeBeachResultPending
   const stageClearScore = escapeResult?.stageScore ?? getRankingScore({
     stageId: currentStageId,
     survivalSeconds: Math.floor(elapsed / 1000),
@@ -2248,7 +2256,7 @@ export default function HUD({
       )}
 
       {phase === 'cleared' && !clearPanelHeld && !stage6StoryOpen && (
-        <div data-testid="escape-success-screen" style={{ ...styles.overlay, ...styles.escapeOverlay, ...(isNikuoCutStage || busFlowHidesResult ? { visibility: 'hidden' } : null) }} aria-hidden={part1EndingOpen || isNikuoCutStage || busFlowHidesResult || resultExitConfirm ? 'true' : undefined}>
+        <div data-testid="escape-success-screen" style={{ ...styles.overlay, ...styles.escapeOverlay, ...(isNikuoCutStage || busFlowHidesResult || isBikeBeachCut ? { visibility: 'hidden' } : null) }} aria-hidden={part1EndingOpen || isNikuoCutStage || busFlowHidesResult || isBikeBeachCut || resultExitConfirm ? 'true' : undefined}>
           <section style={styles.escapePanel} aria-labelledby="escape-success-title">
             <img src={escapeSuccessSrc} alt="" style={styles.escapeImage} />
             <div style={styles.escapeContent}>
@@ -2482,6 +2490,17 @@ export default function HUD({
         <NikuoCut
           key={gameKey}
           onFinish={onGoToLobby ?? onGoToTitle}
+          dialogueStyles={nikuoCutDialogueStyles}
+        />
+      )}
+      {/* 마을 해변 바이크 컷 — onFinish 없음: 확정되면 보류가 풀려 컷이 내려가고 아래 결과창이 그대로 보인다. */}
+      {isBikeBeachCut && (
+        <NikuoCut
+          key={`bike-beach-${gameKey}`}
+          lines={BIKE_BEACH_LINES}
+          failLine={null}
+          racerSrc={BIKE_BEACH_RACER_SRC}
+          questionKey={BIKE_BEACH_QUESTION_KEY}
           dialogueStyles={nikuoCutDialogueStyles}
         />
       )}

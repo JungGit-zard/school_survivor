@@ -95,6 +95,8 @@ import {
 import { setSaleCrowdShopResolver } from '../lib/expansionSpawns.js'
 import { BUFF_STATS, EMPTY_BUFFS, applyBuffPurchase, getActiveBuffSummary, getBuffValue, setRuntimePlayerBuffs } from '../lib/playerBuffs.js'
 import { cueBuffEndingWarnings } from '../lib/stageShopSfx.js'
+// 마을 해변 바이크 구간: 컷 뒤 결과창으로 돌아오는 구간인가(finalizeDeferredStageResult). 위 줄과 따로 둔 import.
+import { racerLegReturnsToResult } from '../lib/slteraRacerBonus.js'
 import { getBossKillBonusFromStageScore, getEscapeBonus, getRankingBaseScore, getRankingScorePolicy } from '../lib/rankingScorePolicy.js'
 import { getSlteraRacerBonus, isRacerLegStage } from '../lib/slteraRacerBonus.js'
 import { BUS_RAMPAGE, BUS_RAMPAGE_STAGE_ID, clampRampageKillCount } from '../lib/busRampage.js'
@@ -1261,7 +1263,11 @@ export const useGameStore = create(
         rankingRun: { ...s.rankingRun, stages },
         ...(s.escapeResult?.stageId === deferred.stageId ? { escapeResult: { ...s.escapeResult, stageScore: s.escapeResult.stageScore + bonus, totalScore: s.escapeResult.totalScore + bonus, racerBonus: bonus } } : {}),
       })
-      const written = get().finishRankingRun('end', null, 'cleared')
+      // 결과창으로 돌아오는 구간(마을 해변 바이크, lib/slteraRacerBonus.js)은 보류 없는 클리어와 같은 판정으로
+      // 이어 갈 수 없을 때만 런을 끝낸다 — 이어 가면 보너스가 escapeResult.totalScore → continuousScoreBase로 넘어간다.
+      // 로비로 가는 구간(Stage 3·Stage 6)과 다음 스테이지가 없는 구간은 여기서 런이 끝난다.
+      const continues = racerLegReturnsToResult(deferred.stageId) && !!getClearContinuationStageId(deferred.stageId, { bossDefeated: s.bossDefeated })
+      const written = continues ? false : get().finishRankingRun('end', null, 'cleared')
       return { ok: true, bonus, written }
     },
 

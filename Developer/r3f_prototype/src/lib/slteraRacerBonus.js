@@ -45,18 +45,52 @@ export function isStage6RacerLegEnabled() {
   return STAGE6_RACER_LEG_RELEASED || (import.meta.env.DEV === true && stage6RacerLegDevOverride)
 }
 
+// ── 마을 해변 바이크 구간(Terry 2026-12-12 「바이크레이싱은 5에서 6스테이지」) ─────────────────────────────
+// 그 스테이지 탈출(보스 처치 여부 무관) → 니쿠오 「지금. 마을 해변 쪽을 정리할 생각이다. 타려면 타라.」 → 탑니다(레이서
+// ?course=village-beach) / 타지 않습니다 → 보너스(레이서 킬 × 1점) 확정 → 그 스테이지의 일반 결과창(이어 가기 포함).
+// Stage 3·Stage 6 구간과 달리 로비로 가지 않는다 — 이어 갈 수 있는 런은 끝내지 않고 보너스를 얹은 채 이어 간다.
+// 트리거 스테이지는 이 상수 하나다(Terry가 "4스테이지가 끝나면"으로 정하면 'stage4'로만 바꾼다).
+// 플레이어에게는 아직 닫혀 있다: 레이서 킬을 랭킹 점수에 더하는 것은 Terry 승인 대기 — 스위치는 BIKE_BEACH_LEG_RELEASED 하나.
+// DEV에서는 ?qaBeachRide=1 로 setBikeBeachLegDevOverride(true)를 켜 실제 스테이지 클리어 뒤 구간을 시험한다.
+export const BIKE_BEACH_LEG_STAGE_ID = 'stage5'
+export const BIKE_BEACH_LEG_RELEASED = false
+// 'village-beach' 코스는 Stage 3 코스와 같은 스폰 규칙·4000 m 결승이라 같은 산정(154 그룹 × 6 = 924). 코스가 바뀌면 다시 산정한다.
+export const BIKE_BEACH_RACER_MAX_KILLS = 924
+
+let bikeBeachLegDevOverride = false
+// DEV 빌드에서만 켜진다. 프로덕션에서는 import.meta.env.DEV가 상수 false라 무시된다. env는 테스트 주입용.
+export function setBikeBeachLegDevOverride(on, env = import.meta.env) {
+  bikeBeachLegDevOverride = on === true && env?.DEV === true && env?.PROD !== true
+}
+
+export function isBikeBeachLegEnabled() {
+  return BIKE_BEACH_LEG_RELEASED || (import.meta.env.DEV === true && bikeBeachLegDevOverride)
+}
+
+function isBikeBeachLegStage(stageId) {
+  return stageId === BIKE_BEACH_LEG_STAGE_ID && isBikeBeachLegEnabled()
+}
+
+// 구간마다 명시: 컷이 끝나면 그 스테이지의 결과창으로 돌아오는가(true), 로비로 가는가(false = Stage 3·Stage 6 구간).
+// true인 구간은 finalizeDeferredStageResult가 "이어 갈 수 없을 때만" 런을 끝낸다(보류 없는 클리어와 같은 판정).
+// false인 구간은 보너스 확정과 함께 런이 끝난다(Stage 3은 Stage 4가 뒤에 있어도 늘 로비라 그대로 끝낸다).
+export function racerLegReturnsToResult(stageId) {
+  return isBikeBeachLegStage(stageId)
+}
+
 // 탈출 뒤 랭킹 쓰기를 레이서 선택까지 미루는 스테이지인가.
 export function isRacerLegStage(stageId) {
   if (stageId === SLTERA_RACER_STAGE_ID) return true
   if (stageId === BUS_RAMPAGE_RACER_STAGE_ID) return true
-  return stageId === STAGE6_RACER_STAGE_ID && isStage6RacerLegEnabled()
+  return (stageId === STAGE6_RACER_STAGE_ID && isStage6RacerLegEnabled()) || isBikeBeachLegStage(stageId)
 }
 
 // Non-integer, negative, NaN or missing → 0; anything above the course maximum → the maximum.
 export function clampSlteraRacerKills(value, stageId = SLTERA_RACER_STAGE_ID) {
   const kills = Number(value)
   if (!Number.isFinite(kills) || kills <= 0) return 0
-  return Math.min(RACER_MAX_KILLS_BY_STAGE[stageId] ?? SLTERA_RACER_MAX_KILLS, Math.floor(kills))
+  const max = stageId === BIKE_BEACH_LEG_STAGE_ID ? BIKE_BEACH_RACER_MAX_KILLS : RACER_MAX_KILLS_BY_STAGE[stageId] ?? SLTERA_RACER_MAX_KILLS
+  return Math.min(max, Math.floor(kills))
 }
 
 export function getSlteraRacerBonus(racerKills, stageId = SLTERA_RACER_STAGE_ID) {

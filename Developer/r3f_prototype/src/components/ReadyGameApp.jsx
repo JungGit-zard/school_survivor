@@ -13,6 +13,8 @@ import { loadGameCanvas } from './gameCanvasLoader.js'
 import { sunnyPalette } from '../lib/uiStyle.js'
 import { readQaBusRampageRequest, readQaStage6RideRequest, readQaStageRequest } from '../lib/qaSandbox.js'
 import { setStage6RacerLegDevOverride } from '../lib/slteraRacerBonus.js'
+import { readQaBeachRideRequest } from '../lib/qaSandbox.js'
+import { setBikeBeachLegDevOverride } from '../lib/slteraRacerBonus.js'
 
 const DARK_GUTTER = '#0a0810'
 // 2026-11-08 타이틀 정리 1단계: 로비는 어두운 칠판 화면이라 여백도 어둡게 둔다(크림 띠 충돌 제거). 크림 여백은 타이틀만.
@@ -305,6 +307,13 @@ export default function ReadyGameApp({
     if (!import.meta.env.DEV || !readQaStage6RideRequest(window.location.search)) return
     setStage6RacerLegDevOverride(true)
     console.info('[QA] Stage 6 → 7 바이크 레이서 구간 켬 (실제 Stage 6 판: 레이서 킬 × 1점 가산)')
+  }, [])
+
+  // DEV 전용: ?qaBeachRide=1 → 실제 스테이지 탈출 뒤 마을 해변 바이크 구간(점수 가산 포함, 결과창으로 복귀)을 켠다.
+  useEffect(() => {
+    if (!import.meta.env.DEV || !readQaBeachRideRequest(window.location.search)) return
+    setBikeBeachLegDevOverride(true)
+    console.info('[QA] 마을 해변 바이크 구간 켬 (실제 판: 레이서 킬 × 1점 가산 → 결과창)')
   }, [])
 
   const finishQaTransition = () => {

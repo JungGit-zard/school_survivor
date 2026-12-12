@@ -31,6 +31,13 @@ export const STAGE7_RIDE_LINES = Object.freeze([
 ])
 export const STAGE7_RIDE_RACER_SRC = '/minigame/sltera-run/?course=schoolyard-to-village&embed=1'
 export const STAGE7_RIDE_QUESTION_KEY = 'hud.nikuoCut.bikeQuestion'
+// 마을 해변 바이크 컷(Terry 2026-12-12, 트리거 스테이지·스위치는 lib/slteraRacerBonus.js의 BIKE_BEACH_LEG_*).
+// 니쿠오 한 줄, 로자리 대답·실패 에필로그 없음. 컷이 끝나면 로비가 아니라 그 스테이지의 결과창으로 돌아온다(HUD).
+export const BIKE_BEACH_LINES = Object.freeze([
+  Object.freeze({ id: 'transition.beach.nikuo.001', speaker: 'nikuo' }),
+])
+export const BIKE_BEACH_RACER_SRC = '/minigame/sltera-run/?course=village-beach&embed=1'
+export const BIKE_BEACH_QUESTION_KEY = STAGE7_RIDE_QUESTION_KEY
 // Terry 2026-11-22: 탈출구를 밟으면 화면이 하얗게 바랜 뒤(화이트아웃) 바로 니쿠오 대사가 나온다.
 export const NIKUO_WHITEOUT_MS = 500
 

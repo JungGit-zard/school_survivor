@@ -65,6 +65,7 @@ ending.stage3.nikuo.001	乗りたきゃ乗れ。
 ending.stage3.nikuo.002	だ、誰ですか？ この車…まさかスルテラ？！
 ending.stage3.nikuo.fail.001	ニクオの運転はめちゃくちゃだったけど、その日、なんとか食堂にたどり着いた。
 transition.stage7.nikuo.001	乗りたきゃ乗れ。
+transition.beach.nikuo.001	今から。村の浜辺のほうを片付けるつもりだ。乗りたきゃ乗れ。
 story.stage6.stranger.001	危ない！早く逃げて！
 story.stage6.rosari.001	（あの生徒は誰だろう？）
 story.stage6.rosari.scream	きゃああっ！！！

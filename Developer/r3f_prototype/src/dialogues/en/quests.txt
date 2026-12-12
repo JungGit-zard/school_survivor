@@ -65,6 +65,7 @@ ending.stage3.nikuo.001	Get on if you want.
 ending.stage3.nikuo.002	W-who are you? Wait… is that a Sltera?!
 ending.stage3.nikuo.fail.001	Nikuo's driving was a total mess, but somehow we made it to the cafeteria that day.
 transition.stage7.nikuo.001	Get on if you want.
+transition.beach.nikuo.001	Now. I'm clearing out the village beach. Get on if you want.
 story.stage6.stranger.001	Look out! Get away, quick!
 story.stage6.rosari.001	(Who is that student?)
 story.stage6.rosari.scream	Aaaah!!!

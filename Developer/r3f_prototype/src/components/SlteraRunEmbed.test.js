@@ -14,8 +14,13 @@ describe('embedded Sltera run', () => {
     expect(html).toContain('body.embed .noEmbed { display: none; }')
   })
 
-  it('Terry 12-01: gym→cafeteria rides the Sltera; only schoolyard→village (or ?ride=bike) is the bike', () => {
-    expect(html).toContain("const RIDE_BIKE = new URLSearchParams(location.search).get('ride') === 'bike' || new URLSearchParams(location.search).get('course') === 'schoolyard-to-village';")
+  it('Terry 12-01: gym→cafeteria rides the Sltera; only schoolyard→village and village-beach (or ?ride=bike) are the bike', () => {
+    expect(html).toContain("const RIDE_BIKE = new URLSearchParams(location.search).get('ride') === 'bike' || new URLSearchParams(location.search).get('course') === 'schoolyard-to-village' || new URLSearchParams(location.search).get('course') === 'village-beach';")
+  })
+
+  it('Terry 12-12: ?course=village-beach selects stage 5 (the coast course as a finite bike leg to the village beach)', () => {
+    expect(html).toContain("if (PARAMS.get('course') === 'village-beach') selStage = 5;")
+    expect(html).toMatch(/STAGES\[5\] = \{ \.\.\.STAGES\[1\], id: 5, look: 1, finish: 4000,[^\n]*goal: '해변'/)
   })
 
   it('sends kills and arrival with the exit message', () => {
