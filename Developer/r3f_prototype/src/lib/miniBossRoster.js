@@ -85,6 +85,29 @@ export const B12_PATTERN_POSES = Object.freeze({
   b12_summon: Object.freeze({ warn: 'summonCall', charge: 'summonCall' }),
 })
 
+// ── 공격 포즈 소품(2026-12-13 보스 공격 소품, plan_v2 — W3·W4가 채운다) ─────────────────────────────────────
+// 항목 = { part, name, slot, position, index, patternIds, phases } — 소품 data(lib/miniBossProps.data.js)와 같은 삼각형 형식
+// (position = 파트 최종 좌표 Float 배열, index = 삼각형 인덱스, slot = MINI_PALETTE 칸)에 보일 조건을 더한다.
+//   patternIds: 지금 공격 패턴 id(attackStateRef.posePatternId ?? snapshot.patternId)가 이 목록에 있을 때만 보인다.
+//   phases: 지금 공격 스냅샷 phase('windup'|'active'|'recovery')가 이 목록에 있을 때만 보인다(빈 배열/생략 = 모든 phase).
+// MiniBossMesh가 마운트 때 파트 그룹의 마지막 자식으로 따로 숨긴 그룹을 만든다(기존 Studio 숫자 경로 그대로, 타이틀 calmFace면 늘 숨김).
+// 지금은 자리만 있다(빈 배열 = 장면 트리 변화 없음).
+export const MINI_BOSS_POSE_PROPS = Object.freeze({
+  // B05 훈화 고리 예고: 손마이크를 입에 댄다(W3).
+  B05: Object.freeze([]),
+  // B11 전단지 폭풍: 서류가방 뚜껑 열림(W4).
+  B11: Object.freeze([]),
+  // B12 주판알: 주판 튕기기 손(W4).
+  B12: Object.freeze([]),
+})
+const NO_POSE_PROPS = Object.freeze([])
+export function getMiniBossPoseProps(type) { return MINI_BOSS_POSE_PROPS[type] ?? NO_POSE_PROPS }
+/** 포즈 소품이 지금 보일지(할당 없음). patternId·phase는 지금 공격 상태(없으면 null → 숨김). */
+export function isMiniBossPosePropVisible(prop, patternId, phase) {
+  if (!patternId || !prop.patternIds.includes(patternId)) return false
+  return prop.phases.length === 0 || prop.phases.includes(phase)
+}
+
 // ── Stage 6 B05 「교가 제창」(b05_p2) 타격 몸 연출 곡선 ─────────────────────────────────────────────
 // 그림만이다. 입력은 게임이 이미 가진 공격 스냅샷의 elapsedMs/windupMs/activeMs(읽기 전용) — 타이밍·피해·범위는 바꾸지 않는다.
 // 타격 순간 = elapsedMs === windupMs(피해 판정이 active로 들어가는 바로 그 시각). strike 곡선은 이 순간 정확히 1(최대)이다.

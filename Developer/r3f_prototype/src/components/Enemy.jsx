@@ -80,6 +80,11 @@ import { getStageObjectSightObstacles, isStageObjectEnemyTrackingBlocked, isStag
 import { MATILDA_SHOVE_DISTANCE, MATILDA_SHOVE_MS, resolveMatildaShoveTarget } from '../lib/pajamaGuard.js'
 import { isPlayerWeaponSightBlocked } from '../lib/weaponTargeting.js'
 import ZombieMesh from './ZombieMesh.jsx'
+import { BossPropRefsContext, createBossPropRefs } from './bossProps/bossPropRefs.js'
+import { B01WorldProps } from './bossProps/B01Props.jsx'
+import { B02WorldProps } from './bossProps/B02Props.jsx'
+import { B03WorldProps } from './bossProps/B03Props.jsx'
+import { B04WorldProps } from './bossProps/B04Props.jsx'
 import { EXPANSION_BOSSES, EXPANSION_STATS, isExpansionBoss, isExpansionStage } from '../lib/expansionContent.js'
 import { createBossSummonState, publishBossSummonWarning, stepBossSummon } from '../lib/expansionBossSummons.js'
 import { STAGE6_SFX } from '../lib/stage6AssemblySpeech.js'
@@ -1354,6 +1359,9 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
   const lastFireRef = useRef(0)
   // B04만 쓰는 재료 투사체 순환 카운터. 비주얼 전용이라 데미지·속도·쿨다운과 무관하다.
   const chefProjectileKindRef = useRef(0)
+  // B04 손 소품용 "다음 재료"(2026-12-13 보스 공격 소품, plan_v2). 발사 지점에서 카운터를 ++ 없이 읽기만 한다 → 발사 순서 그대로.
+  // fireCount가 바뀌는 프레임 = 손에서 재료가 사라지고 발사체가 나오는 프레임.
+  const b04NextIngredientRef = useRef({ kind: chefIngredientKindAt(0), fireCount: 0 })
   // 보스 프레임의 헬퍼 입력·로그 payload는 모두 재사용한다.
   const chefPhaseArgsRef = useRef({ hpRatio: 1, telegraphElapsedMs: 0 })
   const e04FireArgsRef = useRef({ elapsedSec: 0, ageMs: 0, activeProjectileCount: 0, distanceToPlayer: 0, lastFireElapsedMs: 0, nowMs: 0, cooldownMs: 2200, introSec: 72, bossPressure: false })
@@ -1390,6 +1398,18 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
   const panPuddleArgsRef = useRef({ eggs: null, eggsElapsedMs: 0, targetX: 0, targetZ: 0 })
   // B04 2페이즈 국물 연쇄 폭발(20초마다).
   const soupChainRef = useRef(createB04SoupChainState())
+  // 2026-12-13 보스 공격 소품(components/bossProps/, plan_v2): 그림만 읽는 ref 묶음. 마운트 때 한 번 만든다.
+  const bossPropRefsRef = useRef(null)
+  if (bossPropRefsRef.current === null) {
+    bossPropRefsRef.current = createBossPropRefs({
+      groupRef, chargeStateRef: chargeState, chargeStateElapsedRef, enemyAgeMsRef,
+      mathSwingFanRef, compassRef,
+      attendanceSlamRef, rollCallRef, b02BlockadeRef,
+      b03ShuttleRef, dodgeRef,
+      b04SoupBlastRef, soupChainRef, panFanRef, panEggsRef, chefPhaseRef, chefTelegraphElapsedRef, b04NextIngredientRef,
+    })
+  }
+  const bossPropRefs = bossPropRefsRef.current
 
   const damagePlayer = useGameStore((s) => s.damagePlayer)
   const killPlayer = useGameStore((s) => s.killPlayer)
@@ -1455,6 +1475,8 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
     setIsChefPhase2(false)
     chefTelegraphElapsedRef.current = 0
     chefProjectileKindRef.current = 0
+    b04NextIngredientRef.current.kind = chefIngredientKindAt(0)
+    b04NextIngredientRef.current.fireCount = 0
     sightBlockedRef.current = false
     nextSightCheckRef.current = getRuntimeElapsedMs(useGameStore.getState().elapsedMs) + (stableEnemyHash(id) % 90)
     b02BlockadeRef.current = createB02CorridorBlockadeState()
@@ -2038,6 +2060,12 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
           : ENEMY_PROJECTILE_KIND_SPHERE
         enemyProjectilePool.spawnInto(enemyHandleScratch, _pos.x, _pos.y, _pos.z,
           _fireDir.x, _fireDir.z, active.rangedDmg, active.rangedSpeed, projectileKind)
+        if (stats.chefBoss) {
+          // 손 소품 미리보기(그림만): 방금 올라간 카운터를 ++ 없이 읽는다 → 다음 발사 재료와 같다.
+          const nextIngredient = b04NextIngredientRef.current
+          nextIngredient.kind = chefIngredientKindAt(chefProjectileKindRef.current)
+          nextIngredient.fireCount = chefProjectileKindRef.current
+        }
       }
       return
     }
@@ -2613,7 +2641,10 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
           colliders={false}
         >
           <CuboidCollider args={colArgs} sensor={isMatilda} friction={SPECIAL_ENEMY_COLLIDER_FRICTION} frictionCombineRule={SPECIAL_ENEMY_FRICTION_COMBINE_RULE} />
+          {/* 보스 공격 소품(손): Provider 값이 있는 게임 보스만 ZombieMesh가 B0xHeldProps를 마운트한다(마틸다·일반 좀비는 null). */}
+          <BossPropRefsContext.Provider value={isMatilda ? null : bossPropRefs}>
           <EnemyVisual groupRef={groupRef} type={type} animPhase={animPhase} hitFlash={hitFlash} hp={hp} maxHp={stats.hp} isMatilda={isMatilda} scale={stats.scale} isChefPhase2={isChefPhase2} attackStateRef={expansionAttackRef} />
+          </BossPropRefsContext.Provider>
         </RigidBody>
       )}
       {stats.attendanceBookSlam && <B02AttendanceSlamTelegraph slamRef={attendanceSlamRef} />}
@@ -2648,6 +2679,11 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
           stateRef={b04SoupBlastRef}
         />
       )}
+      {/* 2026-12-13 보스 공격 소품(월드) — components/bossProps/B0xProps.jsx. 그림만, 위 바닥 표시와 같은 ref를 읽는다. */}
+      {type === 'B01' && !isMatilda && <B01WorldProps refs={bossPropRefs} stageId={currentStageId} />}
+      {type === 'B02' && <B02WorldProps refs={bossPropRefs} blockade={b02BlockadeVisual} bounds={stageCombatConfig.bounds} stageId={currentStageId} />}
+      {type === 'B03' && <B03WorldProps refs={bossPropRefs} shuttle={b03ShuttleVisual} bounds={stageCombatConfig.bounds} stageId={currentStageId} />}
+      {type === 'B04' && <B04WorldProps refs={bossPropRefs} soupBlast={b04SoupBlastVisual} stageId={currentStageId} />}
 
     </>
   )

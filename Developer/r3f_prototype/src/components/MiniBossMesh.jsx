@@ -12,7 +12,7 @@ import miniZombiesUrl from '../assets/models/kenney_mini/mini_zombies_kenney.glb
 import { getFlashMat, getToonGradient } from '../lib/toon.js'
 import { createOutlineGeometry } from '../lib/projectileZombieShotGeometry.js'
 import { getMiniBossAssets } from '../lib/miniBossGeometry.js'
-import { B05_CHANT_STRIKE, b05ChantStrikePose, createB05ChantStrikePose, getMiniBossVisual, MINI_BOSS_POSES } from '../lib/miniBossRoster.js'
+import { B05_CHANT_STRIKE, b05ChantStrikePose, createB05ChantStrikePose, getMiniBossVisual, isMiniBossPosePropVisible, MINI_BOSS_POSES } from '../lib/miniBossRoster.js'
 import { B10_FACE_FRAGMENT_SHADER } from './B10ViceBossMesh.jsx'
 import { composeStudioPartOffset, composeStudioPartRotation } from './StudioTunedGroup.jsx'
 
@@ -202,6 +202,8 @@ export function MiniBossModel({ type, scene, animPhase = 'normal', hitFlash = fa
   // '떨이 손님 호출' 예고 1초 동안 빈손으로 입에 손만 대고 있었다). 다른 보스는 summonCall이 없어 예전과 같다.
   const megaphonePose = MINI_BOSS_POSES[type]?.summonCall ?? null
   const stunList = useRef(null)
+  // 공격 포즈 소품(2026-12-13, miniBossRoster MINI_BOSS_POSE_PROPS): 지금 공격 패턴·phase가 맞을 때만 보인다. 타이틀(calmFace)은 늘 숨김.
+  const poseList = useRef(null)
 
   useEffect(() => { for (const p of assets?.built.stunProps ?? []) { const n = nodes.current[`stun:${p.name}`]; if (n) n.visible = stunned } }, [assets, stunned])
 
@@ -220,6 +222,24 @@ export function MiniBossModel({ type, scene, animPhase = 'normal', hitFlash = fa
       }
       const list = stunList.current?.list
       if (list) for (let i = 0; i < list.length; i += 1) if (list[i].visible !== holdProps) list[i].visible = holdProps
+    }
+    const poseProps = assets?.built.poseProps
+    if (poseProps?.length) {
+      if (!poseList.current || poseList.current.assets !== assets) {
+        const list = []
+        for (let i = 0; i < poseProps.length; i += 1) { const n = nodes.current[`pose:${poseProps[i].name}`]; if (n) list.push(n) }
+        poseList.current = list.length === poseProps.length ? { assets, list } : null
+      }
+      const list = poseList.current?.list
+      if (list) {
+        const attack = attackStateRef?.current
+        const patternId = attack?.posePatternId ?? attack?.snapshot?.patternId ?? null
+        const attackPhase = attack?.snapshot?.phase ?? null
+        for (let i = 0; i < list.length; i += 1) {
+          const show = !calmFace && isMiniBossPosePropVisible(poseProps[i], patternId, attackPhase)
+          if (list[i].visible !== show) list[i].visible = show
+        }
+      }
     }
     if (staticPose) return
     const pt = nodes.current
@@ -282,6 +302,12 @@ export function MiniBossModel({ type, scene, animPhase = 'normal', hitFlash = fa
       <PartMesh name={`miniBoss${type}_${p.name}`} geometry={p.geometry} outlineGeometry={p.outlineGeometry} materials={materials} hitFlash={hitFlash} />
     </group>
   ))
+  // 공격 포즈 소품: 파트 그룹의 마지막 자식(자식 파트 뒤)이라 기존 Studio 숫자 경로가 밀리지 않는다. 처음엔 숨김 — useFrame이 켠다.
+  const poseFor = (key) => (built.poseProps ?? []).filter((p) => p.part === key).map((p) => (
+    <group key={`pose:${p.name}`} name={`miniBoss${type}Pose_${p.name}`} ref={reg(`pose:${p.name}`)} visible={false}>
+      <PartMesh name={`miniBoss${type}_${p.name}`} geometry={p.geometry} outlineGeometry={p.outlineGeometry} materials={materials} hitFlash={hitFlash} />
+    </group>
+  ))
   // 파트 그룹에 userData prop을 주지 않는다: 다시 그릴 때마다 R3F가 userData를 새 객체로 바꿔 Studio base 기록을 지운다.
   const part = (key, children = null) => {
     const p = byKey[key]
@@ -291,6 +317,7 @@ export function MiniBossModel({ type, scene, animPhase = 'normal', hitFlash = fa
         <PartMesh name={`miniBoss${type}_${key}`} geometry={p.geometry} outlineGeometry={p.outlineGeometry} materials={materials} hitFlash={hitFlash} />
         {stunFor(key)}
         {children}
+        {poseFor(key)}
       </group>
     )
   }

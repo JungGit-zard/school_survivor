@@ -8,7 +8,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { MINI_ARM_REST_TILT, MINI_OUTLINE_THICKNESS, readMiniZombieScene } from './miniZombieGeometry.js'
 import { MINI_PART_KEYS, miniPaletteKeyAt, miniPaletteRectOf, miniRemapUv } from './miniZombieRoster.js'
-import { getMiniBossVisual, miniBossCellTarget } from './miniBossRoster.js'
+import { getMiniBossPoseProps, getMiniBossVisual, miniBossCellTarget } from './miniBossRoster.js'
 import MINI_BOSS_PROPS from './miniBossProps.data.js'
 // Stage 7 B11 학원 원장 임시 소품(코드 상자 — lib/villageBossProps.js). Blender 빌드 소품이 생기면 위 데이터로 옮긴다.
 import { VILLAGE_BOSS_PROPS } from './villageBossProps.js'
@@ -70,7 +70,9 @@ function finish(geometry) {
  * @param type     'B10' | 'B05'
  * @param outline  (geometry, thickness) => outlineGeometry (런타임: lib/projectileZombieShotGeometry.createOutlineGeometry)
  * @returns { parts: [{ key, parent: 'root'|'torso', pivot:[x,y,z] (부모 기준), geometry, outlineGeometry }],
- *            stunProps: [{ part, name, geometry, outlineGeometry }], footY (모델 좌표 발바닥 높이) }
+ *            stunProps: [{ part, name, geometry, outlineGeometry }],
+ *            poseProps: [{ part, name, patternIds, phases, geometry, outlineGeometry }] (공격 포즈 소품 — miniBossRoster MINI_BOSS_POSE_PROPS),
+ *            footY (모델 좌표 발바닥 높이) }
  */
 export function buildMiniBoss(raw, type, outline) {
   const visual = getMiniBossVisual(type)
@@ -103,7 +105,19 @@ export function buildMiniBoss(raw, type, outline) {
     const geometry = finish(miniBossPropGeometry(p))
     return { part: p.part, name: p.name, geometry, outlineGeometry: outline ? outline(geometry, MINI_OUTLINE_THICKNESS.loose) : null }
   })
-  return { parts, stunProps, footY }
+  // 공격 포즈 소품: 정지 포즈 소품과 같은 빌드(외곽선 loose 두께). 보일 조건(patternIds·phases)은 MiniBossMesh가 매 프레임 본다.
+  const poseProps = getMiniBossPoseProps(type).map((p) => {
+    const geometry = finish(miniBossPropGeometry(p))
+    return {
+      part: p.part,
+      name: p.name,
+      patternIds: p.patternIds ?? [],
+      phases: p.phases ?? [],
+      geometry,
+      outlineGeometry: outline ? outline(geometry, MINI_OUTLINE_THICKNESS.loose) : null,
+    }
+  })
+  return { parts, stunProps, poseProps, footY }
 }
 
 // 장면(GLB)별 캐시: 원본 읽기 1번, 종류마다 빌드 1번. 레이어처럼 dispose하지 않는다(보스는 스테이지마다 다시 나온다).

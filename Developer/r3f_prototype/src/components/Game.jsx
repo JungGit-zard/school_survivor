@@ -26,6 +26,7 @@ import PajamaGuardEffect from './PajamaGuardEffect.jsx'
 import VFXLayer from './VFXLayer.jsx'
 import BurstVfxLayer from './BurstVfxLayer.jsx'
 import EscapePortal, { EscapePortalSceneLight, EscapePortalShaderPrewarm } from './EscapePortal.jsx'
+import BossPropShaderPrewarm from './bossProps/BossPropShaderPrewarm.jsx'
 import StudentDialogueTrigger from './StudentDialogueTrigger.jsx'
 import QuestWorldLayer from './QuestWorldLayer.jsx'
 import { emitSfx } from '../lib/sfxEvents.js'
@@ -392,6 +393,8 @@ export default function Game() {
       {/* ── Escape Portal (스테이지 설정 시간 이후 등장) ── */}
       <EscapePortalSceneLight />
       <EscapePortalShaderPrewarm />
+      {/* ── 보스 공격 소품 셰이더 예열(스테이지 내내 숨긴 스텁, 보스는 진입 예열 뒤 ~192초에 나온다) ── */}
+      <BossPropShaderPrewarm stageId={currentStageId} />
       {escapePortalActive && <EscapePortal stageId={currentStageId} />}
 
       {/* ── 쓰러진 학생 근접 대화 트리거(비주얼 없음) ── */}

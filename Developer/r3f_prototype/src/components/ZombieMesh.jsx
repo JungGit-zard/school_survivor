@@ -1,4 +1,4 @@
-import { Suspense, useLayoutEffect, useRef } from 'react'
+import { Suspense, createContext, useContext, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { runWithTitleIdleRig } from '../lib/titleIdleRig.js'
 import { inflateScale, getCachedBoxGeo, getCachedChamferedBoxGeo, getCachedToonMat, getSharedOutlineMat, getFlashMat } from '../lib/toon.js'
@@ -22,6 +22,11 @@ import { BLOCKY_ZOMBIE_PALETTE_ENTRIES } from '../lib/blockyZombieRoster.js'
 import { NOVEL2_PALETTE_ENTRIES } from '../lib/novelZombie2Visuals.js'
 import { ROAD_ZOMBIE_PALETTE, ROAD_ZOMBIE_TYPE } from '../lib/roadZombieRoster.js'
 import SantaZombieMesh, { SANTA_ZOMBIE_PALETTE_ENTRIES, isSantaZombieType } from './SantaZombieMeshes.jsx'
+import { BossPropRefsContext } from './bossProps/bossPropRefs.js'
+import { B01HeldProps } from './bossProps/B01Props.jsx'
+import { B02HeldProps } from './bossProps/B02Props.jsx'
+import { B03HeldProps } from './bossProps/B03Props.jsx'
+import { B04HeldProps } from './bossProps/B04Props.jsx'
 
 const disableRaycast = () => null
 export const ZOMBIE_CHARACTER_CHAMFER_STEPS = 1
@@ -846,6 +851,15 @@ function B01MathSetSquare({ hitFlash }) {
   )
 }
 
+// 2026-12-13 보스 공격 소품(손) 자리. ZombieMesh가 게임 보스(B01~B04)에만 { refs, animPhase }를 넣는다 — 타이틀(calmFace·titleRunPose)·
+// Studio·로비 카드는 null이라 슬롯이 아무것도 마운트하지 않는다(장면 트리 그대로). 슬롯은 팔 그룹의 마지막 자식이다.
+const BossHeldPropsContext = createContext(null)
+function BossHeldPropsSlot({ Component, reg, hitFlash, side }) {
+  const held = useContext(BossHeldPropsContext)
+  if (!held) return null
+  return <Component reg={reg} animPhase={held.animPhase} refs={held.refs} hitFlash={hitFlash} side={side} />
+}
+
 function B01BossZombieMesh({ hitFlash, reg, bossFaceRecipe }) {
   const pal = B01_BOSS_VISUAL_PALETTE
 
@@ -882,6 +896,8 @@ function B01BossZombieMesh({ hitFlash, reg, bossFaceRecipe }) {
         <group ref={reg('mathSetSquare')} visible={false} position={[0, -0.82, 0.08]} rotation={[1.45, 0, 0]} scale={[0.78, 0.78, 0.78]}>
           <B01MathSetSquare hitFlash={hitFlash} />
         </group>
+        {/* 보스 공격 소품(손, components/bossProps) — 마지막 자식이라 앞 파츠의 Studio 숫자 경로가 밀리지 않는다. 게임 보스만 마운트. */}
+        <BossHeldPropsSlot Component={B01HeldProps} reg={reg} hitFlash={hitFlash} />
       </group>
 
       <group ref={reg('legL')} position={[-0.16, 0.00, 0]}>
@@ -929,6 +945,8 @@ function B03PhysicalEducationBossMesh({ hitFlash, reg, bossFaceRecipe }) {
         <ZBlock name="b01ForearmL" size={[0.25, 0.32, 0.25]} position={[0, -0.43, 0.01]} color={pal.skinShadow} emissive={0.05} outlineScale={1.05} flash={hitFlash} />
         <ZBlock name="b01WristbandL" size={[0.28, 0.10, 0.28]} position={[0, -0.58, 0.02]} color={pal.wristband} emissive={0.08} outlineScale={1.03} flash={hitFlash} />
         <ZBlock name="b01FistL" size={[0.28, 0.24, 0.28]} position={[0, -0.72, 0.04]} color={pal.skin} emissive={0.07} outlineScale={1.05} flash={hitFlash} />
+        {/* 보스 공격 소품(왼손) — 마지막 자식. */}
+        <BossHeldPropsSlot Component={B03HeldProps} side="L" reg={reg} hitFlash={hitFlash} />
       </group>
 
       <group name="b01PeTeacherArmRRig" ref={reg('armR')} position={[0.55, 0.57, 0]} rotation={[-1.14, 0, -0.15]}>
@@ -936,6 +954,8 @@ function B03PhysicalEducationBossMesh({ hitFlash, reg, bossFaceRecipe }) {
         <ZBlock name="b01ForearmR" size={[0.25, 0.32, 0.25]} position={[0, -0.43, 0.01]} color={pal.skinShadow} emissive={0.05} outlineScale={1.05} flash={hitFlash} />
         <ZBlock name="b01WristbandR" size={[0.28, 0.10, 0.28]} position={[0, -0.58, 0.02]} color={pal.wristband} emissive={0.08} outlineScale={1.03} flash={hitFlash} />
         <ZBlock name="b01FistR" size={[0.28, 0.24, 0.28]} position={[0, -0.72, 0.04]} color={pal.skin} emissive={0.07} outlineScale={1.05} flash={hitFlash} />
+        {/* 보스 공격 소품(오른손) — 마지막 자식. */}
+        <BossHeldPropsSlot Component={B03HeldProps} side="R" reg={reg} hitFlash={hitFlash} />
       </group>
 
       <group name="b01PeTeacherLegLRig" ref={reg('legL')} position={[-0.19, 0.00, 0]}>
@@ -1014,6 +1034,8 @@ function B04ChefBossMesh({ hitFlash, reg, bossFaceRecipe }) {
         <group name="chefPanRig" ref={reg('chefPan')} visible={false}>
           <B04ChefPan hitFlash={hitFlash} />
         </group>
+        {/* 보스 공격 소품(손, components/bossProps) — chefPanRig 뒤 마지막 자식. 게임 보스만 마운트. */}
+        <BossHeldPropsSlot Component={B04HeldProps} reg={reg} hitFlash={hitFlash} />
       </group>
 
       <group name="chefApron" position={[0, 0.16, 0]}>
@@ -1093,6 +1115,8 @@ function B02Stage2BossMesh({ hitFlash, reg, bossFaceRecipe }) {
         <group name="b02AttendanceBookRig" ref={reg('attendanceBook')} visible={false} position={B02_ATTENDANCE_BOOK_LAYOUT.position} rotation={B02_ATTENDANCE_BOOK_LAYOUT.rotation}>
           <B02AttendanceBook hitFlash={hitFlash} />
         </group>
+        {/* 보스 공격 소품(손, components/bossProps) — 출석부 리그 뒤 마지막 자식. 게임 보스만 마운트. */}
+        <BossHeldPropsSlot Component={B02HeldProps} reg={reg} hitFlash={hitFlash} />
       </group>
 
       <group name="b02LegLRig" ref={reg('legL')} position={[-0.16, 0.00, 0]}>
@@ -1230,6 +1254,12 @@ function setZombieScale(object, multiplier) {
 export default function ZombieMesh({ type = 'E01', animPhase = 'normal', hitFlash = false, isMatilda = false, staticPose = false, titleRunPose = false, bossFaceRecipe, idleRig = null, attackStateRef = null, calmFace = false }) {
   const p    = useRef({})
   const pal  = ZOMBIE_PALETTE[type] ?? ZOMBIE_PALETTE.E01
+  // 보스 공격 소품(손): Enemy.jsx Provider가 있는 게임 보스만. 타이틀(calmFace·titleRunPose)·Studio·로비 카드에는 마운트하지 않는다.
+  const bossPropRefs = useContext(BossPropRefsContext)
+  const heldPropsOn = bossPropRefs !== null && !calmFace && !titleRunPose
+  const heldProps = useMemo(() => (heldPropsOn ? { refs: bossPropRefs, animPhase } : null), [heldPropsOn, bossPropRefs, animPhase])
+  // Provider는 늘 같은 자리에 둔다(값만 null↔객체) — 감싸기가 생겼다 없어지며 보스 메시가 다시 마운트되지 않는다. THREE 오브젝트를 만들지 않는다.
+  const withBossHeldProps = (node) => <BossHeldPropsContext.Provider value={heldProps}>{node}</BossHeldPropsContext.Provider>
   // 포즈형 12종은 공유 보행 애니메이션을 그대로 쓰되, 각 파츠의 휴지 포즈를 0이 아니라
   // 리그 값으로 수렴시킨다. 그렇지 않으면 정체성인 포즈가 매 프레임 0으로 지워진다.
   const posedRig = POSED_ZOMBIE_RIGS[type] ?? null
@@ -1623,10 +1653,10 @@ export default function ZombieMesh({ type = 'E01', animPhase = 'normal', hitFlas
   }
 
   if (type === 'B01') {
-    return (
+    return withBossHeldProps(
       <StudioTunedGroup itemId="zombie-b01">
         <B01BossZombieMesh hitFlash={hitFlash} reg={reg} bossFaceRecipe={bossFaceRecipe} />
-      </StudioTunedGroup>
+      </StudioTunedGroup>,
     )
   }
 
@@ -1672,18 +1702,18 @@ export default function ZombieMesh({ type = 'E01', animPhase = 'normal', hitFlas
   }
 
   if (type === 'B03') {
-    return (
+    return withBossHeldProps(
       <StudioTunedGroup itemId={getStudioZombieItemId('B03')}>
         <B03PhysicalEducationBossMesh hitFlash={hitFlash} reg={reg} bossFaceRecipe={bossFaceRecipe} />
-      </StudioTunedGroup>
+      </StudioTunedGroup>,
     )
   }
 
   if (type === 'B04') {
-    return (
+    return withBossHeldProps(
       <StudioTunedGroup itemId={getStudioZombieItemId('B04')}>
         <B04ChefBossMesh hitFlash={hitFlash} reg={reg} bossFaceRecipe={bossFaceRecipe} />
-      </StudioTunedGroup>
+      </StudioTunedGroup>,
     )
   }
 
@@ -1698,10 +1728,10 @@ export default function ZombieMesh({ type = 'E01', animPhase = 'normal', hitFlas
   }
 
   if (type === 'B02') {
-    return (
+    return withBossHeldProps(
       <StudioTunedGroup itemId={getStudioZombieItemId(type)}>
         <B02Stage2BossMesh hitFlash={hitFlash} reg={reg} bossFaceRecipe={bossFaceRecipe} />
-      </StudioTunedGroup>
+      </StudioTunedGroup>,
     )
   }
 

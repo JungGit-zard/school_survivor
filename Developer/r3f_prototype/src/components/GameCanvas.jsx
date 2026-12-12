@@ -10,6 +10,7 @@ import PurifiedStudentLayer from './PurifiedStudentLayer.jsx'
 import KnockFlightDeathLayer from './KnockFlightDeathLayer.jsx'
 import ExpansionZombieInstanceLayer from './expansion/ExpansionZombieInstanceLayer.jsx'
 import ExpansionHazardLayer from './expansion/ExpansionHazardLayer.jsx'
+import ExpansionBossPropLayer from './expansion/ExpansionBossPropLayer.jsx'
 import { expansionAttackSnapshots } from '../lib/expansionAttackRuntime.js'
 import ProceduralFaceZombieLayer from './ProceduralFaceZombieLayer.jsx'
 import SantaZombieLayer from './SantaZombieLayer.jsx'
@@ -168,6 +169,8 @@ export default function GameCanvas({ gameKey, phase }) {
       <group visible={!stage6StoryActive && !busRampageOn}>
         <PooledEnemyProjectileLayer resetKey={gameKey} />
         <ExpansionHazardLayer events={expansionAttackSnapshots} resetKey={gameKey} />
+        {/* S5~S8 보스 공격 소품(3D, 같은 스냅샷 읽기 전용). 스테이지 내내 살아 있고 텔레그래프 dispose 경로를 타지 않는다. */}
+        <ExpansionBossPropLayer events={expansionAttackSnapshots} resetKey={gameKey} stageId={currentStageId} />
       </group>
       <StageEntryRuntimeDiagnostics gameKey={gameKey} />
       {/* 마틸다 즉사 손키스 하트(frameloop='never' 동안 자기 rAF로만 그린다). */}
