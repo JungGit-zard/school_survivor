@@ -1,11 +1,14 @@
 // 컷신 · 스토리 · 탈것 · 특수 모드(P4). 판으로 들어가는 버튼은 샌드박스 판을 열고, 판이 돌기 시작하면 그 장면을 부른다.
 // 컷만 보는 버튼은 컴포넌트를 바로 띄운다(views/meta/*) — 판 없이, 점수·저장 없이(onResult는 아무것도 쓰지 않는다).
-// 버스 판·스5 바이크 구간은 P0이 먼저 넣어 둔 그대로 둔다.
+// 버스 판은 P0이 먼저 넣어 둔 그대로 둔다. 스5 바이크 구간은 트렁크 d5670efc 뒤 판 위 장면 층으로 켰다(플레이 순서 섹션과 같은 길).
 import { SLTERA_STAGE_IDS } from '../../../lib/slteraEvent.js'
 import { requestSlteraInstantPass } from '../../../lib/slteraInstantSpawn.js'
 import { qaTestActions as qa } from '../../../lib/qaTestActions.js'
 import { useGameStore } from '../../../store/useGameStore.js'
 import { inSandbox, runUiActions, whenRunning } from './runUi.js'
+import { BIKE_BEACH_LEG_STAGE_ID } from '../../../lib/slteraRacerBonus.js'
+import { getStageConfig } from '../../../lib/stageConfig.js'
+import { armRunOverlay } from '../runOverlay.js'
 
 const S = 'cuts-rides'
 
@@ -41,7 +44,7 @@ export default [
   view('c-ride-cut', STORY, '6→7 바이크 전환 컷 (끝나면 목록으로)', () => import('../views/meta/RideCutView.jsx')),
   {
     id: 'c-ride-leg', section: S, group: STORY, ko: '스6 클리어 → 바이크 구간 (실제 흐름)', kind: 'note', badge: '준비중',
-    reason: '스6 → 바이크 구간 스위치(isStage6RacerLegEnabled)가 아직 개발 빌드에서만 켜집니다. 다른 세션이 테스트 세션도 받게 바꾸면 이 버튼이 켜집니다. 지금은 「6→7 바이크 전환 컷」으로 보세요.',
+    reason: '스6 → 바이크 구간 스위치(isStage6RacerLegEnabled)가 아직 개발 빌드에서만 켜집니다. 다른 세션이 테스트 세션도 받게 바꾸면 이 버튼이 켜집니다. 지금은 「6→7 바이크 전환 컷」 또는 「플레이 순서」의 바이크 전환 단위로 보세요.',
   },
 
   view('c-racer-gym', RIDES, '슬테라 레이서 (체육관 → 급식실)', racerView, { which: 'gym' }),
@@ -63,7 +66,10 @@ export default [
     start: (actions) => actions.startBusRampageRun(),
   },
   {
-    id: 'c-s5-bike', section: S, group: MODES, ko: '스5 뒤 바이크 레이스 구간', kind: 'run', badge: '준비중',
-    reason: '다른 세션(ezs-bike)의 스5 바이크 구간이 아직 트렁크에 없습니다. 들어오면 이 버튼이 켜집니다.',
+    // 트렁크 d5670efc(스위치 BIKE_BEACH_LEG_RELEASED 꺼짐): 스5 탈출 → 니쿠오 해변 장면 → 바이크 해변 레이서 → 스5 결과창.
+    // 샌드박스 판에는 랭킹 보류가 없어 HUD가 이 컷을 띄우지 않는다 — 테스트 페이지의 판 위 장면 층(runOverlay)이 같은 컷을 띄운다.
+    id: 'c-s5-bike', section: S, group: MODES, ko: '스5 탈출 → 니쿠오 해변 장면 → 바이크 해변 런 → 결과창', kind: 'run', badge: '미공개',
+    run: { stageId: BIKE_BEACH_LEG_STAGE_ID, startSec: Math.max(0, (getStageConfig(BIKE_BEACH_LEG_STAGE_ID).escapePortalSec ?? 210) - 3) },
+    then: () => { if (armRunOverlay('bike-beach')) whenRunning(cutActions.escapeNow, { afterMs: 1500 }) },
   },
 ]

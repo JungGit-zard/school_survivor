@@ -3,7 +3,7 @@
 //
 // 버튼 모양:
 // { id: '<itemId>' | '<itemId>:<catalogKey>', section, group?, ko, kind: 'run'|'action'|'view'|'link'|'note',
-//   badge?: '초안'|'보기 전용'|'링크'|'준비중'|'불가'|'판 안에서',
+//   badge?: '초안'|'미공개'|'보기 전용'|'링크'|'준비중'|'불가'|'판 안에서',   ('미공개' = 만들어졌지만 플레이어에게는 꺼진 구간)
 //   run?:   { stageId, ...startTestRun 옵션 }            kind 'run' — qaTestActions.startTestRun(stageId, opts)
 //   start?: (actions) => boolean                         kind 'run' — run 대신 직접 시작(예: 버스 판). true면 판 화면으로
 //   then?:  (actions) => void                            kind 'run' — 시작 직후
@@ -14,6 +14,7 @@
 //   href?                                               kind 'link' — location.assign(전체 새로고침, 테스트 세션 끝)
 //   reason?                                             「준비중」「불가」·note 버튼을 누르면 보이는 한 줄 설명 }
 // ctx(action 인자) = { actions, toast(text), info(title, text), quitToList(), openView(button) }
+import playOrder from './playOrder.js'
 import foundation from './foundation.js'
 import stages from './stages.js'
 import enemies from './enemies.js'
@@ -30,6 +31,8 @@ import visuals from './visuals.js'
 import audio from './audio.js'
 
 export const SECTION_ORDER = Object.freeze([
+  // 맨 위: 게임을 실제 순서대로 큰 단위(스테이지 · 스테이지 사이 장면/탈것/판)로 지나가는 목록(playOrder.js).
+  { id: 'play-order', ko: '플레이 순서 (큰 단위)' },
   { id: 'foundation', ko: '공통 · 테스트 모드' },
   { id: 'stages', ko: '스테이지 · 타임라인 · 위험요소' },
   { id: 'bosses', ko: '보스 · 마틸다' },
@@ -80,7 +83,7 @@ export function validateButtons(buttons) {
 }
 
 export const ALL_BUTTONS = Object.freeze([
-  ...foundation, ...stages, ...enemies, ...seasonal, ...bosses, ...places, ...weapons,
+  ...playOrder, ...foundation, ...stages, ...enemies, ...seasonal, ...bosses, ...places, ...weapons,
   ...room, ...runUi, ...cuts, ...meta, ...links, ...visuals, ...audio,
 ])
 

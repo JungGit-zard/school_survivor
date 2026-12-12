@@ -1,13 +1,14 @@
 // 테스트 페이지 버튼 목록 검사(P0): id가 겹치지 않고, 모든 버튼에 한국어 이름·올바른 종류가 있고,
-// 판 안 버튼에는 동작이 있다. 14개 섹션 제목은 고정 순서다.
+// 판 안 버튼에는 동작이 있다. 15개 섹션 제목은 고정 순서다(맨 위 = 플레이 순서).
 import { describe, expect, it } from 'vitest'
 import { ALL_BUTTONS, SECTION_ORDER, buttonsForSection, searchButtons, validateButtons } from './index.js'
 import { STAGE_CONFIGS } from '../../../lib/stageConfig.js'
 import { LOCALE_OPTIONS } from '../../../lib/i18n.js'
 
 describe('test page button registry', () => {
-  it('has 14 sections with Korean headings', () => {
-    expect(SECTION_ORDER).toHaveLength(14)
+  it('has 15 sections with Korean headings, play order first', () => {
+    expect(SECTION_ORDER).toHaveLength(15)
+    expect(SECTION_ORDER[0]).toEqual({ id: 'play-order', ko: '플레이 순서 (큰 단위)' })
     for (const section of SECTION_ORDER) expect(section.ko).toMatch(/[가-힣]/)
   })
 
@@ -40,11 +41,11 @@ describe('test page button registry', () => {
     for (const { id } of LOCALE_OPTIONS) expect(ids.has(`f-lang:${id}`)).toBe(true)
   })
 
-  it('bus rampage is a live button; the S5 bike leg waits grey with a reason', () => {
+  it('bus rampage and the S5 bike leg are live buttons', () => {
     const bus = ALL_BUTTONS.find((b) => b.id === 'c-bus-rampage')
     expect(bus).toMatchObject({ kind: 'run', section: 'cuts-rides' })
     expect(bus.badge).toBeUndefined()
-    expect(ALL_BUTTONS.find((b) => b.id === 'c-s5-bike')).toMatchObject({ badge: '준비중' })
+    expect(ALL_BUTTONS.find((b) => b.id === 'c-s5-bike')).toMatchObject({ kind: 'run', badge: '미공개' })
   })
 
   it('in-run buttons live in the panel, the rest in the list; search finds by Korean name or id', () => {

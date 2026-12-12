@@ -9,6 +9,8 @@ import ErrorBoundary from './ErrorBoundary.jsx'
 import TapFeedbackBurst from './TapFeedbackBurst.jsx'
 import LobbyBgm from './LobbyBgm.jsx'
 import QaRunPanel from './testpage/QaRunPanel.jsx'
+import RunOverlayHost from './testpage/RunOverlayHost.jsx'
+import { clearRunOverlay } from './testpage/runOverlay.js'
 import {
   SECTION_ORDER,
   buttonsForSection,
@@ -120,11 +122,13 @@ export default function TestPage() {
   }
   const info = (title, text) => setInfoBox({ title, text })
   const quitToList = () => {
+    clearRunOverlay()
     qaTestActions.quitToList()
     setMode('list')
   }
   const openView = (button) => {
     if (!button || isDisabledButton(button)) return
+    clearRunOverlay()
     if (mode === 'run') qaTestActions.quitToList()
     setViewButton(button)
     setMode('view')
@@ -216,6 +220,8 @@ export default function TestPage() {
                 />
               </Suspense>
             </ErrorBoundary>
+            {/* 스테이지 사이 장면 중 샌드박스 HUD가 못 띄우는 것(스5 해변 바이크·스8 버스 기사) — 플레이 순서 섹션이 건다. */}
+            <RunOverlayHost />
             <QaRunPanel ctx={ctx} />
           </>
         )}

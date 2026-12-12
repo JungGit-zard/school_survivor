@@ -77,8 +77,8 @@ describe('P4 coverage', () => {
     expect(byId('c-sltera:now')).toMatchObject({ inRun: true, kind: 'action' })
   })
 
-  it('waiting items are grey with a reason; the bus round stays live', () => {
-    for (const [id, badge] of [['c-ride-leg', '준비중'], ['c-s5-bike', '준비중'], ['u-result-now', '준비중'],
+  it('waiting items are grey with a reason; the bus round and the S5 bike leg (trunk d5670efc) are live', () => {
+    for (const [id, badge] of [['c-ride-leg', '준비중'], ['u-result-now', '준비중'],
       ['u-continue', '불가'], ['u-fail-screen', '불가'], ...UNOWNED_V2.map((id) => [id, '준비중'])]) {
       const b = byId(id)
       expect(b?.badge, id).toBe(badge)
@@ -86,6 +86,8 @@ describe('P4 coverage', () => {
       expect(b.reason, id).toMatch(/[가-힣]/)
     }
     expect(isDisabledButton(byId('c-bus-rampage'))).toBe(false)
+    expect(byId('c-s5-bike')).toMatchObject({ kind: 'run', badge: '미공개', run: { stageId: 'stage5' } })
+    expect(isDisabledButton(byId('c-s5-bike'))).toBe(false)
   })
 
   it('result-screen buttons open the read-only views', () => {
