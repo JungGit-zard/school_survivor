@@ -174,7 +174,7 @@ import {
   createStage2GuardChaseEntries,
   ELITE_BONUS,
   formationSpawnPositions,
-  getEliteBonusTextbookXp,
+  getKillTextbookXp,
   isInsideScreenBounds,
   isPooledEnemyType,
   nextPendingSpawnSec,
@@ -193,6 +193,7 @@ import {
   spawnPosForBurstType,
   stageHpOverride,
 } from '../components/Enemies.jsx'
+import { accrueXp, scaleKillTextbookXp } from './stageXpBonus.js'
 import {
   advanceMatildaContactKillCountdown,
   clampMatildaDashSpeedToBounds,
@@ -384,7 +385,7 @@ export function updateScreenBounds(stageId, halfX, halfZ) {
  * @param {object} [options.proxy]  측정 전용 플레이어 프록시(기본 null = 기존 모델 그대로, 결과 바이트 동일). 밸런스 전후 평가기
  *   (스테이지 재조정 짝비교)가 '신규/숙련 플레이어' 근사와 보스를 실제로 상대하는 봇을 돌릴 때만 쓴다. 필드는 전부 선택:
  *   maxHp(최대 HP, 압력솥 20%도 이 값 기준) · damageTakenMultiplier(받는 피해 배율 = 방어력, 게임 applyArmorReduction처럼 최소 1 유지,
- *   마틸다 즉사는 그대로) · xpMultiplier(교과서 1권마다 floor(값 × 배율), 게임 gainXp와 같은 내림) · speedMultiplier(플레이어 이동만,
+ *   마틸다 즉사는 그대로) · xpMultiplier(교과서 값 × 배율을 xpCarry로 넘긴다, 게임 gainXp의 accrueXp와 같은 식 — 2026-12-12 내림 제거) · speedMultiplier(플레이어 이동만,
  *   마틸다 속도는 기본 속도 기준 그대로) · collectRadiusMultiplier(교과서 회수 반경) · pencilForLevel(level, pencilBase, stageId) → 연필 스탯
  *   (build 대신) · decideMove(bot, world, out, decideBotMove) → 이동 모드 문자열(기본 봇 대신; 기본 봇을 불러 회피를 재사용할 수 있다).
  * @param {boolean} [options.includeChiefs]  false면 치프 등장 행(lib/stageChiefContent.js)을 뺀다 — 치프와 무관한 메커니즘
@@ -501,6 +502,7 @@ export function runStageRuntimeProbe({
   const facing = { x: 0, z: 1 }
   let level = Math.max(1, Math.floor(startLevel) || 1)
   let xp = 0
+  let xpCarry = 0 // 게임 store xpCarry와 같은 소수 경험치 carry(lib/stageXpBonus.js accrueXp)
   let xpToNext = XP_TO_NEXT_START
   for (let carried = 1; carried < level; carried += 1) xpToNext = nextXpThreshold(xpToNext)
   let weapon = weaponForLevel(level)
@@ -564,11 +566,12 @@ export function runStageRuntimeProbe({
     const slotXp = index >= 0 && enemyPool.xpOverride[index] >= 0 ? enemyPool.xpOverride[index] : (ENEMY_STATS[type]?.xp ?? 0)
     const xpValue = index >= 0 && enemySimulationRuntime.novel2.isCopy(enemyPool, index) ? 0 : slotXp
     const bonus = ELITE_BONUS[type]
+    // 스4~8 교과서 보너스는 게임과 같이 드롭 시점에 기본값에만 붙는다(Enemies.jsx getKillTextbookXp, 2026-12-12).
     if (bonus) {
-      const value = getEliteBonusTextbookXp(type, xpValue)
+      const value = getKillTextbookXp(type, xpValue, stageId, level)
       for (let i = 0; i < bonus.textbook; i += 1) orbs.push({ x, z, value })
     } else if (shouldDropTextbook({ xp: xpValue, type }, Math.random(), sec)) {
-      orbs.push({ x, z, value: xpValue })
+      orbs.push({ x, z, value: scaleKillTextbookXp(xpValue, stageId, level) })
     }
   }
 
@@ -751,7 +754,7 @@ export function runStageRuntimeProbe({
         recordEnemyKill(dominance, sec * 1000)
         const bonus = ELITE_BONUS[this.type]
         if (bonus && !this.isMatilda) {
-          const value = getEliteBonusTextbookXp(this.type, this.stats.xp)
+          const value = getKillTextbookXp(this.type, this.stats.xp, stageId, level)
           for (let i = 0; i < bonus.textbook; i += 1) orbs.push({ x: this.x, z: this.z, value })
         }
       },
@@ -1613,7 +1616,9 @@ export function runStageRuntimeProbe({
         const dx = playerPos.x - orbs[index].x
         const dz = playerPos.z - orbs[index].z
         if (dx * dx + dz * dz >= collectRadiusSq) continue
-        xp += xpMultiplier === 1 ? orbs[index].value : Math.floor(orbs[index].value * xpMultiplier)
+        const accrued = accrueXp(orbs[index].value, xpCarry, xpMultiplier)
+        xp += accrued.gained
+        xpCarry = accrued.carry
         xpCollected += 1
         orbs.splice(index, 1)
         while (xp >= xpToNext) {

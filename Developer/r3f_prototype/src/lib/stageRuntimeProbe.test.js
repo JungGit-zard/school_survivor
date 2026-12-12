@@ -12,7 +12,8 @@ import { enemyPool, playerPos } from './refs.js'
 import { enemyTypeToCode } from './enemyEntityPool.js'
 import { pairedProportionDiff, pairedRatioMedian } from './balanceProbeStats.js'
 import { getRuntimeSpawnEventsForStage, postExitRepeatWaveIndex, postExitWaveCount } from './burstEvents.js'
-import { overtimeReinforcementCountForTick, OVERTIME_REINFORCEMENT_COUNT } from '../components/Enemies.jsx'
+import { overtimeReinforcementCountForTick, OVERTIME_REINFORCEMENT_COUNT, stageHpOverride } from '../components/Enemies.jsx'
+import { EXPANSION_BOSSES } from './expansionContent.js'
 import { PRESSURE_CAULDRON_DAMAGE_RADIUS } from './stage4PressureCauldronHazard.js'
 
 const KITE4 = { kind: 'KITE', radius: 4, direction: 1 }
@@ -137,8 +138,9 @@ describe('C2 Stage 5', () => {
     const run = runStageRuntimeProbe({ stageId: 'stage5', seed: 3, bot: KITE4, immortal: true, maxSec: 230 })
     expect(run.spawnCountBySource.burst).toBeGreaterThan(20)
     expect(run.spawnCountBySource.boss).toBe(1)
-    // 교무실 개편(2026-11-08): 보스는 B10 교감 좀비, 실효 HP 3,241(150초 = 30초 bin 5).
-    expect(run.spawnHpByBin[Math.floor(150 / 30)].boss).toBe(3241)
+    // 교무실 개편(2026-11-08): 보스는 B10 교감 좀비(150초 = 30초 bin 5). 실효 HP는 게임과 같은 경로(stageHpOverride)로 본다 —
+    // 2026-12-12 스4~8 재조정에서 3,241 → 2,001(B10_BASE_HP 965). 사다리 숫자 자체는 stage5ViceBoss.test.js가 고정한다.
+    expect(run.spawnHpByBin[Math.floor(150 / 30)].boss).toBe(stageHpOverride('B10', 'stage5').hp)
     // 전교 호출(73·133·193)과 보스 구간 잡몹(160·180·200·220)은 반복 경로로 나온다.
     expect(run.spawnCountBySource['burst-repeat']).toBeGreaterThan(0)
     expect(run.maxActiveEnemies).toBeLessThanOrEqual(150)
@@ -271,15 +273,32 @@ describe('S6 B05 시간 소환: 천장에 잘린 몫은 미뤘다가 자리가 �
   }
   // 마틸다는 원래 천장 밖에서 등장한다(210초, 기존 규칙) — 소환이 지키는 천장(풀 + 보스)만 센다.
   const aliveSpecials = (specials) => specials.filter((s) => s.alive && !s.isMatilda).length
+  // 2026-12-12 스4~8 재조정(WP4): 스6 표가 덜 붐비면 192·222초 소환이 천장에 안 막혀 이 테스트가 메커니즘 대신
+  // 스6 혼잡도를 재게 된다. 그래서 천장을 테스트가 직접 채운다 — 풀의 몸을 전부 치우고 연필로 못 죽는 채움몸(HP 1e6)으로
+  // 풀 + 보스 = 150을 만든다. 채움몸은 E01이라 freePooled(소환체 E21 제외)가 그대로 치울 수 있다.
+  const FILLER_HP = 1e6
+  const fillCapWithFillers = (specials) => {
+    for (let i = 0; i <= enemyPool.highestActive; i += 1) {
+      if (enemyPool.active[i]) enemyPool.despawnIndex(i, enemyPool.generation[i])
+    }
+    const room = 150 - (enemyPool.activeCount + aliveSpecials(specials))
+    for (let k = 0; k < room; k += 1) {
+      const angle = (k / Math.max(1, room)) * Math.PI * 2
+      enemyPool.spawn({ type: 'E01', x: playerPos.x + Math.cos(angle) * 6, y: 0, z: playerPos.z + Math.sin(angle) * 6, hp: FILLER_HP, maxHp: FILLER_HP })
+    }
+  }
 
   it('레벨 1 프로브: 192·222초 소환이 천장에 막혀도 225초에 자리가 나면 12마리 모두 도착, 동시 적 ≤ 150', () => {
     let freedAt = null
     let maxTotal = 0
     // 2026-11-16 wave 3: 스6 72초 치프 E104의 공이 잡몹을 쓸어(60) 천장을 비우고 XP를 내므로, 소환 천장만 보는 이 두 테스트는 치프 행을 뺀다.
+    let filledAt = null
     const run = runStageRuntimeProbe({ stageId: 'stage6', seed: 1, bot: REFUSE, immortal: true, maxSec: 232, includeChiefs: false, onFrame: ({ sec, specials }) => {
+      if (filledAt === null && sec >= 189) { filledAt = sec; fillCapWithFillers(specials) }
       maxTotal = Math.max(maxTotal, enemyPool.activeCount + aliveSpecials(specials))
       if (freedAt === null && sec >= 225) { freedAt = sec; freePooled(30) }
     } })
+    expect(filledAt).not.toBeNull()
     // 2026-11-18 경기장 축소(24 × 40u → 17 × 28u): 같은 좀비가 좁은 판에 몰려 연필 봇이 레벨 1에 머물지 않는다(시드 1에서 4).
     // 이 테스트의 주장은 소환 미루기(아래)이고 레벨은 전제가 아니어서 레벨 고정 단언은 뺐다. 난이도 변화 측정은 balanceqa 몫이다.
     const summons = run.spawnRequests.filter((q) => q.kind === 'bossSummon')
@@ -297,11 +316,17 @@ describe('S6 B05 시간 소환: 천장에 잘린 몫은 미뤘다가 자리가 �
 
   it('보스가 죽으면 미룬 몫은 폐기된다 — 처치 뒤에 자리가 나도 소환체가 나오지 않는다', () => {
     let freedAt = null
-    // 외부 DPS 90: B05(4,050)가 150초 등장 후 약 45초 뒤 처치 — 격노 소환(175초)이 천장에 막혀 미뤄진 다음이다.
-    const run = runStageRuntimeProbe({ stageId: 'stage6', seed: 1, bot: REFUSE, immortal: true, maxSec: 232, bossExternalDps: 90, includeChiefs: false, onFrame: ({ sec, specials }) => {
+    let filledAt = null
+    // 외부 DPS = B05 HP / 45: B05가 150초 등장 후 약 45초 뒤 처치 — 격노 소환(175초)이 천장에 막혀 미뤄진 다음이다.
+    // 2026-12-12 스4~8 재조정: B05 4,050 → 2,150이라 DPS를 HP에서 끌어낸다(4,050이면 예전 값 90 그대로).
+    // 천장은 170초에 테스트가 직접 채운다(위 fillCapWithFillers) — 스6 표 혼잡도와 무관하게 격노 소환이 막힌다.
+    const bossExternalDps = EXPANSION_BOSSES.B05.hp / 45
+    const run = runStageRuntimeProbe({ stageId: 'stage6', seed: 1, bot: REFUSE, immortal: true, maxSec: 232, bossExternalDps, includeChiefs: false, onFrame: ({ sec, specials }) => {
+      if (filledAt === null && sec >= 170) { filledAt = sec; fillCapWithFillers(specials) }
       const boss = specials.find((s) => s.type === 'B05')
       if (freedAt === null && boss && !boss.alive) { freedAt = sec; freePooled(30) }
     } })
+    expect(filledAt).not.toBeNull()
     const killSec = run.stageMechanics.bosses[0].killSec
     expect(killSec).toBeGreaterThan(175)
     const summons = run.spawnRequests.filter((q) => q.kind === 'bossSummon')
