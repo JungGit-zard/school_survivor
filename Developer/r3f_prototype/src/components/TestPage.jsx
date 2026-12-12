@@ -11,6 +11,8 @@ import LobbyBgm from './LobbyBgm.jsx'
 import QaRunPanel from './testpage/QaRunPanel.jsx'
 import RunOverlayHost from './testpage/RunOverlayHost.jsx'
 import { clearRunOverlay } from './testpage/runOverlay.js'
+import { readRunClock } from './testpage/runClock.js'
+import { applyTestSessionCopy } from './testpage/testSessionCopy.js'
 import {
   SECTION_ORDER,
   buttonsForSection,
@@ -74,6 +76,7 @@ export default function TestPage() {
   useEffect(() => {
     if (runtimeInitialized) return
     runtimeInitialized = true
+    applyTestSessionCopy()
     initPlaytestLogger()
     initKeyboardInput()
   }, [])
@@ -120,7 +123,7 @@ export default function TestPage() {
     clearTimeout(toastTimerRef.current)
     toastTimerRef.current = setTimeout(() => setToastText(''), 2200)
   }
-  const info = (title, text) => setInfoBox({ title, text })
+  const info = (title, text, { selectable = false } = {}) => setInfoBox({ title, text, selectable })
   const quitToList = () => {
     clearRunOverlay()
     qaTestActions.quitToList()
@@ -140,6 +143,7 @@ export default function TestPage() {
     quitToList,
     openView,
     get lastStageEntryMetric() { return lastMetricRef.current },
+    get runClock() { return readRunClock() },
   }
 
   const press = (button) => {
@@ -226,14 +230,22 @@ export default function TestPage() {
           </>
         )}
 
+        {/* 보기 화면: 테스트 페이지의 닫기는 위 얇은 띠에만 두고 화면은 그 아래로 밀어 낸다(2026-12-13 폰 QA — 떠 있는
+            「닫기」가 랭킹·미션·코인상점의 자기 닫기 단추를 덮었다). 본문은 transform으로 fixed 자식까지 가둬 띠를 못 덮는다. */}
         {ViewComponent && (
-          <div style={styles.viewHost}>
-            <ErrorBoundary fallback={({ error, retry }) => <Failure error={error} retry={retry} onBack={() => setMode('list')} />}>
-              <Suspense fallback={<Loading />}>
-                <ViewComponent {...(viewButton.props ?? {})} onClose={() => setMode('list')} onBack={() => setMode('list')} />
-              </Suspense>
-            </ErrorBoundary>
-            <button type="button" style={styles.viewClose} onClick={() => setMode('list')}>닫기</button>
+          <div style={styles.viewHost} data-testid="test-view-host">
+            <div style={styles.viewBar} data-testid="test-view-bar">
+              <button type="button" style={styles.viewClose} onClick={() => setMode('list')}>← 목록</button>
+              <span style={styles.viewBarTitle}>{viewButton.ko}</span>
+              <span style={styles.viewBarBadge}>테스트</span>
+            </div>
+            <div style={styles.viewBody} data-testid="test-view-body">
+              <ErrorBoundary fallback={({ error, retry }) => <Failure error={error} retry={retry} onBack={() => setMode('list')} />}>
+                <Suspense fallback={<Loading />}>
+                  <ViewComponent {...(viewButton.props ?? {})} onClose={() => setMode('list')} onBack={() => setMode('list')} />
+                </Suspense>
+              </ErrorBoundary>
+            </div>
           </div>
         )}
 
@@ -242,7 +254,9 @@ export default function TestPage() {
           <div style={styles.infoBackdrop} onClick={() => setInfoBox(null)}>
             <section role="dialog" aria-label={infoBox.title} style={styles.infoBox} onClick={(e) => e.stopPropagation()}>
               <h2 style={styles.infoTitle}>{infoBox.title}</h2>
-              <pre style={styles.infoText}>{infoBox.text}</pre>
+              {infoBox.selectable
+                ? <SelectableText text={infoBox.text} />
+                : <pre style={styles.infoText}>{infoBox.text}</pre>}
               <button type="button" style={styles.infoClose} onClick={() => setInfoBox(null)}>닫기</button>
             </section>
           </div>
@@ -343,6 +357,24 @@ function ButtonGrid({ buttons, onPress, empty = null }) {
   )
 }
 
+// 자동 복사가 안 되는 WebView용: 읽기 전용 글 상자 + 「전체 선택」(선택한 뒤 길게 눌러 복사).
+function SelectableText({ text }) {
+  const areaRef = useRef(null)
+  const selectAll = () => {
+    const area = areaRef.current
+    if (!area) return
+    area.focus()
+    area.select()
+    area.setSelectionRange?.(0, area.value.length)
+  }
+  return (
+    <>
+      <textarea ref={areaRef} readOnly value={text} aria-label="복사할 글" data-testid="info-selectable" style={styles.infoArea} onFocus={(e) => e.target.select()} />
+      <button type="button" style={styles.infoClose} onClick={selectAll}>전체 선택</button>
+    </>
+  )
+}
+
 function Loading() {
   return <div style={styles.loading}>불러오는 중…</div>
 }
@@ -419,11 +451,29 @@ const styles = {
   buttonNote: { borderColor: '#334155', background: '#141022', color: '#cbd5e1', fontWeight: 700 },
   buttonBadge: { fontSize: 11, fontWeight: 800, color: '#fde68a' },
   hint: { margin: '16px 0 0', fontSize: 13, color: '#94a3b8', lineHeight: 1.5 },
-  viewHost: { position: 'absolute', inset: 0, background: '#16121d' },
+  viewHost: { position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', background: '#16121d' },
+  viewBar: {
+    flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: 8, boxSizing: 'border-box',
+    padding: 'calc(env(safe-area-inset-top, 0px) + 2px) 8px 2px', background: '#0f0b18', borderBottom: '2px solid #b91c1c',
+    fontFamily: FONT,
+  },
   viewClose: {
-    position: 'absolute', top: 'calc(env(safe-area-inset-top, 0px) + 8px)', right: 8, zIndex: 2001,
-    minHeight: 48, minWidth: 72, borderRadius: 12, border: '2px solid #fde68a', background: 'rgba(17,12,28,0.9)',
-    color: '#fde68a', fontWeight: 900, fontSize: 16, cursor: 'pointer',
+    flex: '0 0 auto', minHeight: 44, minWidth: 84, padding: '4px 12px', borderRadius: 10, border: '2px solid #fde68a',
+    background: '#2b2140', color: '#fde68a', fontWeight: 900, fontSize: 15, cursor: 'pointer',
+  },
+  viewBarTitle: {
+    flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+    color: '#e2e8f0', fontWeight: 800, fontSize: 13,
+  },
+  viewBarBadge: {
+    flex: '0 0 auto', padding: '3px 8px', borderRadius: 999, background: '#b91c1c', color: '#fff7ed',
+    fontWeight: 900, fontSize: 12,
+  },
+  // transform: position:fixed 자식도 이 상자 기준이 되게 해 띠 위로 못 올라오게 한다. 띠만큼 낮아져 100dvh 기준 패널(미션 센터)이
+  // 아래로 넘치면 이 상자를 세로로 밀어 끝까지 본다.
+  viewBody: {
+    position: 'relative', flex: '1 1 auto', minHeight: 0, overflowX: 'hidden', overflowY: 'auto', transform: 'translateZ(0)',
+    overscrollBehavior: 'contain',
   },
   loading: {
     position: 'absolute', inset: 0, display: 'grid', placeContent: 'center', justifyItems: 'center', gap: 12, padding: 16,
@@ -447,6 +497,11 @@ const styles = {
   infoText: {
     margin: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontFamily: FONT, fontSize: 14, lineHeight: 1.5,
     userSelect: 'text', WebkitUserSelect: 'text', maxHeight: '50vh', overflow: 'auto',
+  },
+  infoArea: {
+    width: '100%', minHeight: 180, maxHeight: '45vh', boxSizing: 'border-box', padding: 10, borderRadius: 10,
+    border: '1px solid #4c3a7a', background: '#0f0b18', color: '#f8fafc', fontFamily: 'ui-monospace, monospace',
+    fontSize: 12, lineHeight: 1.45, resize: 'none', userSelect: 'text', WebkitUserSelect: 'text', touchAction: 'pan-y',
   },
   infoClose: {
     minHeight: 48, padding: '8px 18px', borderRadius: 12, border: '2px solid #fde68a', background: '#2b2140',

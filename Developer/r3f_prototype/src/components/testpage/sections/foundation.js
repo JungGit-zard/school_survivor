@@ -4,6 +4,7 @@ import { applyHitCameraShake, applyReducedEffects, applyScientificNotation } fro
 import { getScientificNotation } from '../../../lib/numberFormat.js'
 import { setMusicVolume, setSfxVolume } from '../../../lib/audioSettings.js'
 import { buildPlaytestSummary, formatPlaytestSubmissionMessage } from '../../../lib/playtestLogger.js'
+import { formatClockTime } from '../runClock.js'
 
 const S = 'foundation'
 
@@ -15,26 +16,76 @@ function inRun(id, ko, action) {
   return { id, section: S, group: '판 안', ko, kind: 'action', inRun: true, action }
 }
 
-function formatMetric(metric) {
-  if (!metric) return '아직 측정한 판이 없습니다. 판을 하나 시작한 뒤 다시 누르세요.'
-  const ms = Number.isFinite(metric.durationMs) ? `${Math.round(metric.durationMs)}ms` : '측정 안 됨'
-  const r = metric.renderer ?? {}
-  return [
-    `스테이지: ${metric.stageId ?? '?'}  (판 번호 ${metric.gameKey ?? '?'})`,
-    `진입 시간: ${ms}`,
-    `셰이더 준비: ${metric.compileStatus ?? '?'}`,
-    `그리기 호출 ${r.calls ?? '?'} · 삼각형 ${r.triangles ?? '?'} · 텍스처 ${r.textures ?? "?"}`,
-  ].join('\n')
+// 판 안 「스테이지 진입 시간 보기」. 진입 지표(개발 빌드만)가 없어도 테스트 페이지가 잰 판 시계로 지금 판을 보여 준다.
+export function formatMetric(metric, clock = null) {
+  const lines = []
+  if (clock?.running) {
+    lines.push(
+      `스테이지: ${clock.stageId ?? '?'}  (판 번호 ${clock.gameKey ?? '?'})`,
+      `판 경과 시간: ${formatClockTime(clock.elapsedMs)}  (${clock.phase ?? '?'})`,
+      `진입 시간(판 열기 → 첫 프레임): ${clock.entryMs != null ? `${Math.round(clock.entryMs)}ms` : '아직 예열 중'}`,
+    )
+  }
+  if (metric && (!clock?.running || metric.gameKey === clock.gameKey)) {
+    const ms = Number.isFinite(metric.durationMs) ? `${Math.round(metric.durationMs)}ms` : '측정 안 됨'
+    const r = metric.renderer ?? {}
+    if (!clock?.running) lines.push(`스테이지: ${metric.stageId ?? '?'}  (판 번호 ${metric.gameKey ?? '?'})`)
+    lines.push(
+      `셰이더 예열 시간: ${ms}`,
+      `셰이더 준비: ${metric.compileStatus ?? '?'}`,
+      `그리기 호출 ${r.calls ?? '?'} · 삼각형 ${r.triangles ?? '?'} · 텍스처 ${r.textures ?? '?'}`,
+    )
+  }
+  if (lines.length === 0) return '아직 측정한 판이 없습니다. 판을 하나 시작한 뒤 다시 누르세요.'
+  return lines.join('\n')
 }
 
-async function copyPlayLog(ctx) {
-  const text = formatPlaytestSubmissionMessage(buildPlaytestSummary())
+// Android WebView에는 navigator.clipboard가 없거나 쓰기가 거절된다(2026-12-13 폰 QA). 숨긴 textarea를 골라
+// execCommand('copy')로 한 번 더 해 보고, 그것도 안 되면 false — 호출 쪽이 고를 수 있는 글 상자로 보여 준다.
+export function copyWithTextarea(text, doc = globalThis.document) {
+  if (!doc?.body || typeof doc.execCommand !== 'function') return false
+  const area = doc.createElement('textarea')
+  area.value = text
+  area.setAttribute('readonly', '')
+  area.setAttribute('aria-hidden', 'true')
+  Object.assign(area.style, {
+    position: 'fixed', top: '0', left: '0', width: '1px', height: '1px', opacity: '0', pointerEvents: 'none',
+    userSelect: 'text', webkitUserSelect: 'text',
+  })
+  doc.body.appendChild(area)
+  let ok = false
   try {
-    await navigator.clipboard.writeText(text)
-    ctx.toast('플레이 로그를 복사했습니다.')
+    area.focus({ preventScroll: true })
+    area.select()
+    area.setSelectionRange?.(0, text.length)
+    ok = doc.execCommand('copy') === true
   } catch {
-    ctx.info('플레이 로그 (복사 실패 — 길게 눌러 복사)', text)
+    ok = false
+  } finally {
+    area.remove()
   }
+  return ok
+}
+
+export async function copyText(text, { nav = globalThis.navigator, doc = globalThis.document } = {}) {
+  // 클립보드 API가 없으면 기다리지 않고 바로(사용자 탭의 활성 시간 안에) 대체 경로를 쓴다.
+  if (typeof nav?.clipboard?.writeText !== 'function') return copyWithTextarea(text, doc)
+  try {
+    await nav.clipboard.writeText(text)
+    return true
+  } catch {
+    return copyWithTextarea(text, doc)
+  }
+}
+
+export async function copyPlayLog(ctx, env) {
+  const text = formatPlaytestSubmissionMessage(buildPlaytestSummary())
+  if (await copyText(text, env)) {
+    ctx.toast('플레이 로그를 복사했습니다.')
+    return true
+  }
+  ctx.info('플레이 로그 (자동 복사 안 됨 — 「전체 선택」 뒤 복사하세요)', text, { selectable: true })
+  return false
 }
 
 export default [
@@ -99,6 +150,6 @@ export default [
   }),
   inRun('f-restart', '다시 시작', (ctx) => ctx.actions.restartRun()),
   inRun('f-quit', '목록으로 나가기', (ctx) => ctx.quitToList()),
-  inRun('f-perf', '스테이지 진입 시간 보기', (ctx) => ctx.info('스테이지 진입 시간', formatMetric(ctx.lastStageEntryMetric))),
+  inRun('f-perf', '스테이지 진입 시간 보기', (ctx) => ctx.info('스테이지 진입 시간', formatMetric(ctx.lastStageEntryMetric, ctx.runClock))),
   inRun('f-log', '플레이 로그 복사', (ctx) => copyPlayLog(ctx)),
 ]

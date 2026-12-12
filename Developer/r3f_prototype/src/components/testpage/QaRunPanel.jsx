@@ -1,8 +1,10 @@
 // 판 안 테스트 패널(P0). 왼쪽 위 작은 「테스트」 단추(조이스틱 자리와 멀리) → 아래에서 올라오는 판(높이 최대 45%).
 // 섹션마다 탭, inRun:true 버튼만 보인다. 판 위에 겹칠 뿐 HUD·GameplayScreen은 건드리지 않는다.
 // 안전은 패널이 아니라 각 동작 함수의 qaSandboxRun 확인이 지킨다.
-import { useMemo, useState } from 'react'
+// 판 시계(runClock.js): 패널이 떠 있는 동안 판 경과 시간·스테이지·진입 시간을 재고, 패널 맨 위 한 줄로 보여 준다.
+import { useEffect, useMemo, useState } from 'react'
 import { SECTION_ORDER, buttonsForSection, isDisabledButton } from './sections/index.js'
+import { formatRunClockLine, startRunClock } from './runClock.js'
 
 const stop = (event) => event.stopPropagation()
 
@@ -15,6 +17,16 @@ export default function QaRunPanel({ ctx }) {
   )
   const [tabId, setTabId] = useState(() => tabs[0]?.id ?? null)
   const tab = tabs.find((t) => t.id === tabId) ?? tabs[0]
+  const [clockLine, setClockLine] = useState('')
+
+  useEffect(() => startRunClock(), [])
+  useEffect(() => {
+    if (!open) return undefined
+    const tick = () => setClockLine(formatRunClockLine())
+    tick()
+    const id = setInterval(tick, 500)
+    return () => clearInterval(id)
+  }, [open])
 
   const press = (button) => {
     if (isDisabledButton(button)) {
@@ -36,6 +48,7 @@ export default function QaRunPanel({ ctx }) {
       </button>
       {open && (
         <section style={styles.sheet} aria-label="테스트 패널">
+          <div style={styles.clock} data-testid="qa-run-clock" aria-live="off">{clockLine}</div>
           <div style={styles.tabs}>
             {tabs.map((t) => (
               <button
@@ -83,6 +96,7 @@ const styles = {
     background: 'rgba(17, 12, 28, 0.95)', borderTop: '3px solid #fde68a', color: '#f8fafc',
     fontFamily: 'system-ui, -apple-system, "Segoe UI", sans-serif', touchAction: 'pan-y',
   },
+  clock: { flex: '0 0 auto', fontSize: 12, fontWeight: 800, color: '#fde68a', fontVariantNumeric: 'tabular-nums' },
   tabs: { display: 'flex', gap: 6, overflowX: 'auto', flex: '0 0 auto' },
   tab: {
     flex: '0 0 auto', minHeight: 40, padding: '6px 12px', borderRadius: 999, border: '1px solid #64748b',
