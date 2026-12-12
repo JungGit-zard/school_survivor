@@ -38,6 +38,7 @@ export function getMiniBossMaterials(atlas) {
 }
 
 // B05 엄한 얼굴: 동그란 눈(안경 고리 안), 치켜뜬 눈썹, 훈화하듯 동그랗게 벌린 입. 경고(warn) 때 눈이 공통 경고색(밝은 노랑 #FFDB1A — 2026-12-11 Terry "붉은 눈은 하지 마라", 주황이었다).
+// 평소 눈은 순백 vec3(1.0)(2026-12-12 Terry "교장들 눈깔 … 희게 다시 다 바꿔" — 크림색이었다). 타이틀은 calmFace라 늘 평소 눈.
 // B10 얼굴 셰이더와 같은 좌표 규약(p.x × 1.27, 눈 ±0.165) — 그래서 같은 얼굴 판 배치를 쓴다. 텍스처 없음.
 export const B05_FACE_FRAGMENT_SHADER = /* glsl */`
 uniform float uTime;
@@ -57,7 +58,7 @@ void main() {
   float brows = max(stroke(sdSeg(p, vec2(-0.24, 0.13), vec2(-0.1, 0.15)), 0.018), stroke(sdSeg(p, vec2(0.1, 0.15), vec2(0.24, 0.13)), 0.018));
   float talk = 0.5 + 0.5 * sin(uTime * 9.0);
   float mouth = cov(sdEll(p, vec2(0.0, -0.2), vec2(0.05, mix(0.018, 0.04, talk * (0.4 + 0.6 * uWarn)))));
-  vec3 eyeColor = mix(vec3(1.0, 0.95, 0.78), vec3(1.0, 0.86, 0.1), uWarn);
+  vec3 eyeColor = mix(vec3(1.0), vec3(1.0, 0.86, 0.1), uWarn);
   vec3 color = vec3(0.0);
   float alpha = 0.0;
   color = mix(color, eyeColor, eyes); alpha = max(alpha, eyes);

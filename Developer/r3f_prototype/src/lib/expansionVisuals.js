@@ -75,8 +75,10 @@ function makeRig(id,stageId) {
  const width=o.width??(broad?.71:.55)
  const leg=o.leg??(id==='E20'?.40:.51)
  const arm=o.arm??(id==='E19'?.76:.52)
+ // 보스 눈은 순백(2026-12-12 Terry "교장들 눈깔 … 희게"): B05 교장의 예전 리그는 Mini GLB를 읽는 동안 타이틀에도 잠깐 보인다.
+ const eye=boss?'#ffffff':'#f9d184'
  return [
-   group('head',[0,.83,0],[box('head-shell',[.53,.49,.46],V,p.skin),box('eyeL',[.11,.095,.045],[-.13,.045,.242],'#f9d184'),box('eyeR',[.11,.095,.045],[.13,.045,.242],'#f9d184'),box('browL',[.16,.035,.055],[-.13,.12,.25],p.dark,[0,0,-.17]),box('browR',[.16,.035,.055],[.13,.12,.25],p.dark,[0,0,.16]),box('mouth',[.25,.075,.045],[.015,-.14,.247],p.dark),box('tooth',[.055,.065,.05],[-.06,-.14,.275],p.light)],'head'),
+   group('head',[0,.83,0],[box('head-shell',[.53,.49,.46],V,p.skin),box('eyeL',[.11,.095,.045],[-.13,.045,.242],eye),box('eyeR',[.11,.095,.045],[.13,.045,.242],eye),box('browL',[.16,.035,.055],[-.13,.12,.25],p.dark,[0,0,-.17]),box('browR',[.16,.035,.055],[.13,.12,.25],p.dark,[0,0,.16]),box('mouth',[.25,.075,.045],[.015,-.14,.247],p.dark),box('tooth',[.055,.065,.05],[-.06,-.14,.275],p.light)],'head'),
    group('body',[0,.27,0],[box('coat',[width,.61,.42],V,p.coat),box('collar',[width*.88,.085,.045],[0,.21,.235],p.trim),box('belt',[width*1.03,.07,.44],[0,-.18,0],p.dark),box('badge',[.095,.13,.04],[-width*.25,.05,.24],p.trim)],'body',o.bodyRot??V),
    group('armL',[-width*.5-.12,.54,0],[box('sleeveL',[.22,arm,.22],[0,-arm*.5,0],p.coat),box('handL',[.22,.19,.23],[0,-arm-.07,.01],p.skin)],'armL',o.armLRot??[-.80,0,-.10]),
    group('armR',[width*.5+.12,.54,0],[box('sleeveR',[.22,o.arm??.52,.22],[0,-(o.arm??.52)*.5,0],p.coat),box('handR',[.22,.19,.23],[0,-(o.arm??.52)-.07,.01],p.skin)],'armR',o.armRRot??[-.90,0,.10]),
