@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { fetchMyRankingEntry, getActiveSeason, subscribeStageRanking } from '../lib/firebaseRanking.js'
+import { isQaAppBuild, isTestSession, TEST_RANKING_NOTE } from '../lib/testSession.js'
 import { getRankingUser } from '../lib/guestRankingIdentity.js'
 import { useAuthStore } from '../store/useAuthStore.js'
 import { useGameStore } from '../store/useGameStore.js'
@@ -47,6 +48,8 @@ export default function StageRanking({ stageId = 'stage1', onBack }) {
   useEffect(() => {
     let active = true
     setMyEntry(null)
+    // 테스트 세션: 로그인 안 한 상태에서 내 기록을 읽으려면 익명 계정을 만들어야 한다 — 읽지 않는다.
+    if (!authUser?.uid && isTestSession()) return () => { active = false }
     void (async () => {
       try {
         const rankingUser = authUser?.uid ? authUser : await getRankingUser(null)
@@ -90,6 +93,8 @@ export default function StageRanking({ stageId = 'stage1', onBack }) {
       </section>}
 
       <div style={styles.seasonLine} title={`${activeWindow !== 'allTime' ? `${season.name} · ` : ''}${t(copy.windowKey)}`}>{activeWindow !== 'allTime' && `${season.name} · `}{t(copy.windowKey)}</div>
+
+      {isQaAppBuild() && <div role="note" data-testid="ranking-test-note" style={styles.seasonLine}>{TEST_RANKING_NOTE}</div>}
 
       {readError && <div role="alert">{t('ranking.readFailed')} <button type="button" style={styles.backTop} onClick={() => setReadRevision(value => value + 1)}>{t('common.retry')}</button></div>}
 

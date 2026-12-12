@@ -1,4 +1,5 @@
 import { getFirebaseConfig } from './firebaseAuth.js'
+import { isQaAppBuild } from './testSession.js'
 
 export const BOARD_ROOT = 'zombieBoard/v1'
 export const BOARD_LIMITS = Object.freeze({
@@ -21,6 +22,8 @@ function readEnv(key) {
 }
 
 export function isFirebaseBoardConfigured() {
+  // QA 앱 빌드: 라이브 Firebase를 열지 않는다(lib/firebaseAuth.js isFirebaseDisabledInThisBuild).
+  if (isQaAppBuild()) return false
   return readEnv(DATABASE_URL_KEY).length > 0
 }
 

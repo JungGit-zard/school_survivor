@@ -12,6 +12,7 @@ import {
   RANKING_LIMIT,
 } from '../lib/userRanking.js'
 import { displaySeasonName, fetchMyRankingEntry, isFirebaseRankingConfigured, subscribeGlobalRanking } from '../lib/firebaseRanking.js'
+import { isQaAppBuild, isTestSession, TEST_RANKING_NOTE } from '../lib/testSession.js'
 import { getRankingUser } from '../lib/guestRankingIdentity.js'
 import { displayNickname } from '../lib/userNickname.js'
 import { load as loadPlayerRecords } from '../lib/playerRecords.js'
@@ -96,6 +97,8 @@ export default function UserRanking({ onBack, entries }) {
     if (suppliedRows) return undefined
     let active = true
     setMyEntry(null)
+    // 테스트 세션: 로그인 안 한 상태에서 내 기록을 읽으려면 익명 계정을 만들어야 한다 — 읽지 않는다.
+    if (!user?.uid && isTestSession()) return () => { active = false }
     void (async () => {
       try {
         const rankingUser = user?.uid ? user : await getRankingUser(null)
@@ -143,6 +146,7 @@ export default function UserRanking({ onBack, entries }) {
       />
 
       <p style={styles.windowNote}>{t(activeCopy.noteKey)}</p>
+      {isQaAppBuild() && <p role="note" data-testid="ranking-test-note" style={styles.windowNote}>{TEST_RANKING_NOTE}</p>}
 
       {readErrors[activeWindow] && <div role="alert">{t('ranking.readFailed')} <button type="button" style={styles.submitRetryButton} onClick={() => setReadRevision(value => value + 1)}>{t('common.retry')}</button></div>}
 

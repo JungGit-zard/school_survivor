@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core'
 import { getAuthProviderIds, isProjectMaster } from './projectAdmin.js'
+import { isQaAppBuild } from './testSession.js'
 
 const REQUIRED_ENV_KEYS = [
   'VITE_FIREBASE_API_KEY',
@@ -15,11 +16,29 @@ const OPTIONAL_ENV_KEY_MAP = {
   VITE_FIREBASE_MEASUREMENT_ID: 'measurementId',
 }
 
+// QA 앱 빌드(VITE_QA_APP=1, Terry 폰 전용 테스트 앱): 라이브 Firebase 프로젝트에 아무것도 열지 않는다.
+// Auth·Database·Firestore·Analytics 모두 "설정 없음"으로 보이고, 설정을 읽으려는 경로는 그 자리에서 멈춘다.
+// 넘겨받은 env와 빌드 env 둘 다 본다 — 테스트용 env 객체를 넘기는 호출부도 QA 빌드에서는 막힌다.
+export function isFirebaseDisabledInThisBuild(env = getDefaultEnv()) {
+  return isQaAppBuild(env) || isQaAppBuild()
+}
+
+export class FirebaseDisabledInQaBuildError extends Error {
+  constructor() {
+    super('Firebase is disabled in the QA app build.')
+    this.name = 'FirebaseDisabledInQaBuildError'
+    this.code = 'qa-build-firebase-disabled'
+  }
+}
+
 export function isFirebaseAuthConfigured(env = getDefaultEnv()) {
+  if (isFirebaseDisabledInThisBuild(env)) return false
   return REQUIRED_ENV_KEYS.every((key) => typeof env[key] === 'string' && env[key].trim().length > 0)
 }
 
 export function getFirebaseConfig(env = getDefaultEnv(), globalScope = getDefaultGlobalScope()) {
+  // 모든 initializeApp 경로가 이 설정을 먼저 읽는다 — QA 빌드에서는 앱이 만들어지기 전에 여기서 끊긴다.
+  if (isFirebaseDisabledInThisBuild(env)) throw new FirebaseDisabledInQaBuildError()
   const config = {
     apiKey: readEnv(env, 'VITE_FIREBASE_API_KEY'),
     authDomain: readEnv(env, 'VITE_FIREBASE_AUTH_DOMAIN'),
@@ -108,6 +127,7 @@ export function resolveFirebaseAppForRoute(
   env = getDefaultEnv(),
   globalScope = getDefaultGlobalScope(),
 ) {
+  if (isFirebaseDisabledInThisBuild(env)) throw new FirebaseDisabledInQaBuildError()
   const apps = firebaseAppModule.getApps()
   if (isGraphicsStudioLocation(globalScope?.location)) {
     const studioApp = apps.find((app) => app.name === GRAPHICS_STUDIO_FIREBASE_APP_NAME)

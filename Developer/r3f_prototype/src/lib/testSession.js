@@ -17,6 +17,10 @@ export function isQaAppBuild(env = import.meta.env) {
   return env?.VITE_QA_APP === '1'
 }
 
+// QA 앱 빌드는 라이브 Firebase를 열지 않는다(lib/firebaseAuth.js isFirebaseDisabledInThisBuild).
+// 랭킹 화면은 빈 목록에 이 안내를 붙인다.
+export const TEST_RANKING_NOTE = '테스트 — 실제 랭킹 아님'
+
 let latched = isQaAppBuild() || isTestSessionPathname(globalThis.location?.pathname)
 
 export function isTestSession() {

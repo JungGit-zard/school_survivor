@@ -1,5 +1,6 @@
 import { getFirebaseConfig, isFirebaseAuthConfigured, resolveFirebaseAppForRoute } from './firebaseAuth.js'
 import { isProjectMaster } from './projectAdmin.js'
+import { isQaAppBuild } from './testSession.js'
 
 export const INSPECTION_MODE_PATH = 'runtimeControl/v1/inspection'
 export const INSPECTION_MODE_SCHEMA_VERSION = 1
@@ -95,6 +96,11 @@ export async function stopInspection({ user } = {}) {
 export async function subscribeInspectionMode({ onState, onError } = {}) {
   if (typeof onState !== 'function') {
     throw new FirebaseInspectionModeError('Inspection mode subscription requires onState.', 'invalid-subscription')
+  }
+  // QA 앱 빌드: 점검 스위치를 라이브에서 읽지 않는다. 점검은 항상 "꺼짐"이고 오류도 아니다.
+  if (isQaAppBuild()) {
+    onState(toSubscriptionState(INACTIVE_INSPECTION_STATE, 'inactive'))
+    return () => {}
   }
   if (!isFirebaseInspectionConfigured()) {
     const error = new FirebaseInspectionModeError('Firebase inspection mode is not configured.', 'unconfigured')

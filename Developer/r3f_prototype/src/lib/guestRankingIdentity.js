@@ -1,5 +1,6 @@
 import { getFirebaseConfig, isFirebaseAuthConfigured } from './firebaseAuth.js'
 import { GUEST_AUTO_NICKNAME_PREFIX, validateNickname } from './userNickname.js'
+import { isTestSession } from './testSession.js'
 
 const APP_NAME = 'guest-ranking'
 let clientPromise = null
@@ -57,6 +58,8 @@ function getClient() {
 
 export async function getRankingUser(googleUser) {
   if (googleUser) return googleUser
+  // 테스트 세션(/test, QA 앱): 익명 로그인은 라이브 Firebase Auth에 계정을 새로 만든다. 게스트 신원을 주지 않는다.
+  if (isTestSession()) throw new Error('Guest ranking identity is disabled in the test session.')
   const { auth, authModule } = await getClient()
   if (!auth.currentUser) {
     if (!signInPromise) {
@@ -125,6 +128,8 @@ export async function saveGuestRankingNickname(value) {
 // 새 익명 계정을 만들지 않고, 네트워크도 타지 않는다(팝업이 사용자 탭 직후에 열려야 한다).
 // 닉네임은 이번 접속에서 이미 읽어 둔 값만 담는다 — 없으면 전환 단계에서 readGuestNickname으로 읽는다.
 export async function peekGuestSession() {
+  // 테스트 세션: 게스트 계정을 열지도, Google에 연결(수정)하지도 않는다.
+  if (isTestSession()) return null
   let client
   try {
     client = await getClient()

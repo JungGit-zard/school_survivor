@@ -1,5 +1,5 @@
 import { getFirebaseConfig } from './firebaseAuth.js'
-import { isTestSession } from './testSession.js'
+import { isQaAppBuild, isTestSession } from './testSession.js'
 import { getSavedNickname, validateNickname } from './userNickname.js'
 import { t } from './i18n.js'
 import { isPlayerOutfitId } from './playerOutfitIds.js'
@@ -36,6 +36,8 @@ function readEnv(key) {
 }
 
 export function isFirebaseRankingConfigured() {
+  // QA 앱 빌드: 랭킹을 읽지도 쓰지도 않는다(보드는 빈 목록, 내 기록 없음).
+  if (isQaAppBuild()) return false
   return readEnv(DATABASE_URL_KEY).length > 0
 }
 
