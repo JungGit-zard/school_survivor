@@ -6,6 +6,8 @@ import {
   buildLowDensityReinforcementBatch,
   ELITE_BONUS,
   getEliteBonusTextbookXp,
+  getKillTextbookXp,
+  projectileSplitHostXp,
   getWavePhasesForStage,
   getBurstEventsForStage,
   randomSpawnPos,
@@ -2034,5 +2036,47 @@ describe('스폰 캐치업 배선 — 화면 3마리 이하 즉시 당겨오기'
   it('HUD 보스 경고가 같은 오프셋만큼 앞당겨진다', () => {
     const hud = readFileSync(new URL('./HUD.jsx', import.meta.url), 'utf8')
     expect(hud).toContain('const warningSec = tableWarningSec')
+  })
+})
+
+// 2026-12-12 스4~8 재조정 WP3: 처치 교과서 값은 드롭 시점에 스테이지 보너스를 받는다(기본값만, 고정 책 제외).
+describe('stage XP bonus at textbook drop time', () => {
+  it('keeps Stage 1 E01 at 4 and scales Stage 4 E01 to 6 below level 10 only', () => {
+    expect(getKillTextbookXp('E01', 4, 'stage1', 1)).toBe(4)
+    expect(getKillTextbookXp('E01', 4, 'stage4', 1)).toBe(6)
+    expect(getKillTextbookXp('E01', 4, 'stage4', 10)).toBe(4)
+  })
+
+  it('scales Stage 8 E113 fodder books to 8 at level 1', () => {
+    expect(getKillTextbookXp('E113', 4, 'stage8', 1)).toBe(8)
+  })
+
+  it('never scales fixed books: chief E98 45 and boss B04 40 in Stage 4', () => {
+    expect(getKillTextbookXp('E98', 10, 'stage4', 1)).toBe(45)
+    expect(getKillTextbookXp('B04', 0, 'stage4', 1)).toBe(40)
+    expect(getKillTextbookXp('B10', 0, 'stage5', 1)).toBe(40)
+  })
+
+  it('scales the E06 guaranteed book (own XP fallback) in Stage 4 at level 5', () => {
+    expect(getKillTextbookXp('E06', 56, 'stage4', 5)).toBe(84)
+  })
+
+  it('keeps 0-XP copies at 0', () => {
+    expect(getKillTextbookXp('E01', 0, 'stage8', 1)).toBe(0)
+  })
+
+  it('floors the E66 split host XP so growth-0 Stage 1-3 XP stays identical', () => {
+    expect(projectileSplitHostXp(5)).toBe(2)
+    expect(projectileSplitHostXp(8)).toBe(4)
+  })
+
+  it('wires both death paths and the B04/B10 cap retry through the real Enemies source', () => {
+    const source = readFileSync(new URL('./Enemies.jsx', import.meta.url), 'utf8')
+    expect(source).toContain('getKillTextbookXp(type, dropData.xp, dropStageId, dropLevel)')
+    expect(source).toContain('value: scaleKillTextbookXp(dropData.xp, dropStageId, dropLevel)')
+    expect(source).toContain('getKillTextbookXp(dropData.type, dropData.xp, store.currentStageId, dropLevel)')
+    expect(source).toContain('dropTextbook(dropData.pos, scaleKillTextbookXp(dropData.xp, store.currentStageId, dropLevel))')
+    expect(source).toContain('projectileSplitHostXp(slotXp)')
+    expect(source).toContain("(isExpansionBoss(evt.type) || evt.type === 'B04' || evt.type === 'B10') && (!bossBatch.length || clampZombieSpawnRequest(1,totalZombieCounts())<=0)")
   })
 })

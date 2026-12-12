@@ -44,6 +44,7 @@ import { MARKET_DROP_BONUS, isMarketAbsoluteHp, isMarketTypeCode } from '../lib/
 import { cueNovel2Transitions } from '../lib/novelZombie2Sfx.js'
 import { cueStage6Programme } from '../lib/stage6ProgrammeSfx.js'
 import { CHIEF_ELITE_BONUS, admitChiefSpawn, createChiefDebutLedger } from '../lib/stageChiefContent.js'
+import { scaleKillTextbookXp } from '../lib/stageXpBonus.js'
 import { hasProjectileZombieSplit, isProjectileZombieType, spawnProjectileZombieTelegraphDecal, spawnProjectileZombieVolley } from '../lib/projectileZombieBehavior.js'
 import { SHOT_KIND, applyPlayerSlow } from '../lib/projectileZombieShotPool.js'
 import { emitVfx } from '../lib/vfxEvents.js'
@@ -145,6 +146,18 @@ export function getEliteBonusTextbookXp(type, fallbackXp) {
   const bonus = ELITE_BONUS[type]
   if (!bonus) return fallbackXp
   return bonus.textbookXp ?? fallbackXp
+}
+
+// 처치 교과서 한 권의 값(2026-12-12 스4~8 재조정). 스4~8·레벨 10 미만이면 종별 기본값에 스테이지 보너스를 곱한다
+// (lib/stageXpBonus.js). 보스·치프처럼 textbookXp가 고정된 책은 그 값 그대로 — 보너스는 기본값(fallback)에만 붙는다.
+export function getKillTextbookXp(type, xp, stageId, level) {
+  return getEliteBonusTextbookXp(type, scaleKillTextbookXp(xp, stageId, level))
+}
+
+// 투사체 좀비 분열(E66) 본체의 처치 경험치: 절반을 내림한다. gainXp가 소수를 carry로 넘기게 된 뒤에도
+// 스1~3 학습 0 플레이어의 경험치가 예전(gainXp가 2.5를 2로 내림)과 똑같도록 여기서 내린다.
+export function projectileSplitHostXp(slotXp) {
+  return Math.floor(slotXp * 0.5)
 }
 
 // 확장 적(E19~)의 textbookChance는 기본 드랍률(0.30)을 대신하는 값이다. 초반 2분 ×2 부스트(2026-08-24 사용자 지시,
@@ -1799,6 +1812,10 @@ export default function Enemies() {
       const dropElapsedSec = queue.deathCount > 0
         ? getRuntimeElapsedMs(useGameStore.getState().elapsedMs) / 1000
         : Infinity
+      // 스4~8 교과서 경험치 보너스(lib/stageXpBonus.js)도 루프 밖에서 스테이지·레벨을 한 번만 읽는다.
+      const dropStore = queue.deathCount > 0 ? useGameStore.getState() : null
+      const dropStageId = dropStore?.currentStageId
+      const dropLevel = dropStore?.player?.level ?? 1
       while (queue.deathCount > 0) {
         const slot = queue.deathRead
         const type = enemyTypeFromCode(queue.deathType[slot])
@@ -1816,10 +1833,10 @@ export default function Enemies() {
         const santaItem = rollKillButtonDrop(type, pos, useGameStore.getState().runButtons ?? 0)
         const bonus = santaItem ? santaKillBonus(santaItem) : ELITE_BONUS[type]
         if (bonus) {
-          const textbookXp = getEliteBonusTextbookXp(type, dropData.xp)
+          const textbookXp = getKillTextbookXp(type, dropData.xp, dropStageId, dropLevel)
           for (let rewardIndex = 0; rewardIndex < bonus.textbook; rewardIndex += 1) pushBounded(queue.textbooks, { id: ++_textbookId, pos, value: textbookXp })
           for (let rewardIndex = 0; rewardIndex < bonus.gold; rewardIndex += 1) pushBounded(queue.gold, { id: ++_coinId, pos, value: 1 })
-        } else if (shouldDropTextbook(dropData, Math.random(), dropElapsedSec)) pushBounded(queue.textbooks, { id: ++_textbookId, pos, value: dropData.xp })
+        } else if (shouldDropTextbook(dropData, Math.random(), dropElapsedSec)) pushBounded(queue.textbooks, { id: ++_textbookId, pos, value: scaleKillTextbookXp(dropData.xp, dropStageId, dropLevel) })
         queue.deathRead = (slot + 1) % MAX_RUNTIME_QUEUE
         queue.deathCount -= 1
       }
@@ -1939,7 +1956,7 @@ export default function Enemies() {
       // E101 복사기의 복사본은 XP·드롭 0(lib/novelZombie2Behavior.js isCopy). xp 0이면 교과서도 떨어지지 않는다(shouldDropTextbook).
       // 웨이브 표준 v3: 웨이브 규칙이 바꾼 몸은 원래 몸의 경험치(enemyPool.xpOverride).
       const slotXp = enemyPool.xpOverride[index] >= 0 ? enemyPool.xpOverride[index] : stats.xp
-      const deathXp = enemySimulationRuntime.novel2.isCopy(enemyPool, index) ? 0 : (hasProjectileZombieSplit(enemyPool, index) ? slotXp * 0.5 : slotXp)
+      const deathXp = enemySimulationRuntime.novel2.isCopy(enemyPool, index) ? 0 : (hasProjectileZombieSplit(enemyPool, index) ? projectileSplitHostXp(slotXp) : slotXp)
       // dx/dz/length = hit source → zombie (the knock-flight death flies that way; 0,0 when the source is the zombie itself).
       enqueuePooledDeath(enemyPool.type[index], x, y, z, deathXp, enemyPool.visualScale[index] * 0.333, critical.damage, enemyPool.maxHp[index], safeImpact.knockback ?? 0, safeImpact.deathStyleOverride, dx / length, dz / length)
     }
@@ -2350,7 +2367,9 @@ export default function Enemies() {
         const bossBatch = []
         const bossPos = randomSpawnPos(evt.type, cache.bounds, [], Math.random, cache.obstacles)
         if (bossPos) bossBatch.push({ id: ++_uid, type: evt.type, pos: bossPos, statOverride: stageHpOverride(evt.type, cache.id) })
-        if (isExpansionBoss(evt.type) && (!bossBatch.length || clampZombieSpawnRequest(1,totalZombieCounts())<=0)) {
+        // 150 상한이 꽉 차면 보스를 버리지 말고 다음 틱에 다시 시도한다. B04/B10도 포함(2026-12-12 스4~8 재조정 R1):
+        // 스4 몸 수가 늘어 상한에 닿으면 spawnBoss()만 세고 몸은 안 나와 해금 처치가 막혔다. B01~B03은 그대로.
+        if ((isExpansionBoss(evt.type) || evt.type === 'B04' || evt.type === 'B10') && (!bossBatch.length || clampZombieSpawnRequest(1,totalZombieCounts())<=0)) {
           firedBurstsRef.current[Math.trunc(a)]=0
           return
         }
@@ -2443,15 +2462,16 @@ export default function Enemies() {
     const santaItem = rollKillButtonDrop(dropData.type, dropData.pos, store.runButtons ?? 0)
 
     const bonus = santaItem ? santaKillBonus(santaItem) : ELITE_BONUS[dropData.type]
+    const dropLevel = store.player?.level ?? 1
     if (bonus) {
-      const textbookXp = getEliteBonusTextbookXp(dropData.type, dropData.xp)
+      const textbookXp = getKillTextbookXp(dropData.type, dropData.xp, store.currentStageId, dropLevel)
       for (let i = 0; i < bonus.textbook; i++) dropTextbook(dropData.pos, textbookXp)
       for (let i = 0; i < bonus.gold; i++)     dropGoldCoin(dropData.pos)
       return
     }
 
     if (shouldDropTextbook(dropData)) {
-      dropTextbook(dropData.pos, dropData.xp)
+      dropTextbook(dropData.pos, scaleKillTextbookXp(dropData.xp, store.currentStageId, dropLevel))
     }
     scheduleRuntimeFlush()
   }, [dropTextbook, dropGoldCoin, scheduleRuntimeFlush])
