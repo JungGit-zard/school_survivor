@@ -1,0 +1,92 @@
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+
+// 2026-12-12 스4~8 난이도 재조정(final-spec.json risks R1): 150초에 동시 천장(150)이 차 있으면 B04·B10이 조용히 사라졌다.
+// 예전 보스 분기는 spawnBoss()(store가 보스를 산 것으로 센다)를 먼저 부르고 addEnemies가 천장에서 끊겨 아무것도 놓지 않았다 —
+// 잡을 보스가 없으니 다음 스테이지가 열리지 않는다. 확장 보스(B05~B12)처럼 자리가 날 때까지 다음 틱에 다시 시도하는지 본다.
+// 스4는 이번 재조정으로 몸이 69 → 137기라 150초 천장이 실제로 가까워졌다.
+
+// 산타 한정 행(lib/santaEvent.js)은 실행 날짜에 따라 붙었다 빠지므로 끈다(Enemies.stage5.test.jsx와 같은 이유).
+vi.mock('../lib/santaEvent.js', async (importOriginal) => ({ ...(await importOriginal()), getSantaRuntimeEvents: () => [] }))
+
+// Enemies.jsx 모듈 그래프 첫 로드는 준비 비용이라 beforeAll(별도 제한)에서 한 번 데운다.
+beforeAll(async () => {
+  await import('./Enemies.jsx')
+}, 120_000)
+
+// Headless frame/RAF 하네스(Enemies.stage5.test.jsx와 같은 방식): 실제 Enemies 스케줄러와 풀 드레인을 돌린다.
+async function runBossCapScenario(stageId, bossType) {
+  const React = await import('react')
+  vi.resetModules()
+  const refs = [], effects = [], cleanups = [], rafs = []
+  let frame, refIndex = 0, stateIndex = 0
+  const specialUpdates = []
+  const state = { phase: 'playing', currentStageId: stageId, gameKey: 1201, elapsedMs: 0, bossSpawnSec: 150,
+    matildaSpawned: false, player: { hp: 100, maxHp: 100, speed: 1 }, weapons: [],
+    spawnBoss: vi.fn(), damagePlayer: vi.fn(), recordMissionEvent: vi.fn(), recordMissionEnemyKill: vi.fn() }
+  vi.doMock('react', () => ({ ...React,
+    useRef: value => refs[refIndex++] ?? (refs[refIndex - 1] = { current: value }),
+    useState: value => { const index = stateIndex++; return [value, next => { if (index === 0) specialUpdates.push(next) }] },
+    useCallback: callback => callback, useEffect: callback => effects.push(callback),
+  }))
+  vi.doMock('../store/useGameStore.js', () => ({ useGameStore: Object.assign(selector => selector(state), { getState: () => state }) }))
+  vi.doMock('../lib/usePlayingFrame.js', () => ({ usePlayingFrame: callback => { frame = delta => { if (state.phase === 'playing') callback({}, delta) } } }))
+  const catchUp = await import('../lib/spawnCatchUp.js')
+  vi.doMock('../lib/spawnCatchUp.js', () => ({ ...catchUp, advanceSpawnCatchUp: vi.fn() }))
+  vi.stubGlobal('requestAnimationFrame', callback => { rafs.push(callback); return rafs.length })
+  vi.stubGlobal('cancelAnimationFrame', vi.fn())
+  let pool
+  const clearPool = () => { if (pool) for (let i = pool.highestActive; i >= 0; i--) if (pool.active[i]) pool.despawnIndex(i, pool.generation[i]) }
+  const flush = () => { let count = 0; while (rafs.length) { expect(++count).toBeLessThan(200); rafs.shift()() } }
+  // setSpecialEnemies는 매번 배열 전체를 넘기므로 id로 센다.
+  const bossIds = () => new Set(specialUpdates.flatMap(update => Array.isArray(update) ? update : [])
+    .filter(entry => entry.type === bossType).map(entry => entry.id))
+  const result = {}
+  try {
+    const runtime = await import('./Enemies.jsx')
+    const runtimeRefs = await import('../lib/refs.js')
+    pool = runtimeRefs.enemyPool
+    clearPool()
+    runtimeRefs.playerPos.set(0, 0, 0)
+    runtime.default()
+    for (const effect of effects) { const cleanup = effect(); if (typeof cleanup === 'function') cleanups.push(cleanup) }
+    // 149초까지 표대로 흘린다. 풀은 매초 비워 천장이 보스 전에 차지 않게 한다.
+    for (let sec = 1; sec <= 149; sec += 1) {
+      state.elapsedMs = sec * 1000; frame(0.016); flush()
+      for (let d = 0; d < 3; d += 1) { frame(0.016); flush() }
+      clearPool()
+    }
+    // 150초: 동시 천장 150을 채운다 → 보스는 자리를 못 받는다.
+    for (let i = 0; i < 150; i += 1) pool.spawn({ type: 'E01', x: -7.7 + (i % 15) * 1.1, z: -13 + Math.floor(i / 15) * 1.1, hp: 20, maxHp: 20, spawnTimer: 300 })
+    state.elapsedMs = 150_000; frame(0.016); flush()
+    state.elapsedMs = 150_500; frame(0.016); flush()
+    result.spawnBossWhileFull = state.spawnBoss.mock.calls.length
+    result.bossesWhileFull = bossIds().size
+    // 152초: 자리가 비면 같은 이벤트가 다시 시도돼 보스가 정확히 1기 나온다.
+    clearPool()
+    state.elapsedMs = 152_000; frame(0.016); flush()
+    for (let d = 0; d < 3; d += 1) { frame(0.016); flush() }
+    result.spawnBossAfterFree = state.spawnBoss.mock.calls.length
+    result.bossesAfterFree = bossIds().size
+    // 이후 틱에서도 다시 나오지 않는다(재시도는 성공 뒤 멈춘다).
+    for (let sec = 153; sec <= 156; sec += 1) { state.elapsedMs = sec * 1000; frame(0.016); flush() }
+    result.spawnBossLater = state.spawnBoss.mock.calls.length
+    result.bossesLater = bossIds().size
+  } finally {
+    for (const cleanup of cleanups.reverse()) cleanup()
+    clearPool()
+    vi.doUnmock('react'); vi.doUnmock('../store/useGameStore.js'); vi.doUnmock('../lib/usePlayingFrame.js'); vi.doUnmock('../lib/spawnCatchUp.js')
+    vi.unstubAllGlobals(); vi.resetModules()
+  }
+  return result
+}
+
+describe('B04·B10 보스는 동시 천장(150)에서 사라지지 않고 자리가 날 때까지 다시 시도한다', () => {
+  it.each([['stage4', 'B04'], ['stage5', 'B10']])('%s %s', async (stageId, bossType) => {
+    const result = await runBossCapScenario(stageId, bossType)
+    expect(result).toEqual({
+      spawnBossWhileFull: 0, bossesWhileFull: 0,
+      spawnBossAfterFree: 1, bossesAfterFree: 1,
+      spawnBossLater: 1, bossesLater: 1,
+    })
+  }, 120_000)
+})

@@ -318,8 +318,8 @@ export const STAGE4_SPAWN_TELEGRAPHS = [
   { sec:  60, leadSec: 2.5, label: '배식 줄이 사방을 에워싼다' },   // ring   E03×6
   { sec: 108, leadSec: 2.5, label: '양쪽 배식구에서 조여온다' },   // pincer E02×4
   { sec: 120, leadSec: 2.5, label: '돌진 무리가 식탁을 넘는다' },   // ring   E05×4 (피크 정점)
-  { sec: 168, leadSec: 2.5, label: '사방에서 급식판이 날아온다' }, // ring   E04×4 (원거리 포위 = 안전지대 소멸, 포화점)
-  { sec: 184, leadSec: 2.5, label: '거대들이 배식대를 막는다' },   // pincer E06×2 (보스 구간)
+  { sec: 168, leadSec: 2.5, label: '사방에서 급식판이 날아온다' }, // ring   E04×2 (원거리 포위 = 안전지대 소멸, 2026-12-12: 4 → 2)
+  { sec: 184, leadSec: 2.5, label: '덩치들이 배식대를 막는다' },   // pincer E02×2 (보스 구간) — 2026-12-12 재조정: 거대 E06×2 → 탱커 E02×2
 ]
 
 // 스테이지6 형태 배너 정본(스펙 Part C C-10-2). 배열 순서 = 이벤트 표의 줄·트랙 formation 행 순서

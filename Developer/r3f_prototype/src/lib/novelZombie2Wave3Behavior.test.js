@@ -743,7 +743,8 @@ describe('wave 3 둘째 묶음 등록·배치', () => {
     expect(STAGE4_BURST_EVENTS.filter((e) => e.type === 'E100')).toEqual([{ sec: 168, type: 'E100', count: 1 }])
     expect(STAGE4_BURST_EVENTS.filter((e) => e.sec === 168 && e.type === 'E44')).toEqual([])
     expect(STAGE5_BURST_EVENTS.filter((e) => e.type === 'E102')).toEqual([{ sec: 144, type: 'E102', count: 1 }])
-    expect(STAGE5_BURST_EVENTS.filter((e) => e.sec === 144 && e.type === 'E07')).toEqual([{ sec: 144, type: 'E07', count: 4 }])
+    // 2026-12-12 스4~8 난이도 재조정: 144초 E04 1기 → E07 2기(HP 동일)로 E07 4 → 6. E102 1기 자리는 그대로다.
+    expect(STAGE5_BURST_EVENTS.filter((e) => e.sec === 144 && e.type === 'E07')).toEqual([{ sec: 144, type: 'E07', count: 6 }])
     const s6 = getBurstEventsForStage('stage6')
     expect(s6.filter((e) => e.type === 'E106')).toEqual([{ sec: 192, type: 'E106', count: 4 }])
     expect(s6.filter((e) => e.sec === 192 && e.type === 'E19').map((e) => e.count)).toEqual([8])

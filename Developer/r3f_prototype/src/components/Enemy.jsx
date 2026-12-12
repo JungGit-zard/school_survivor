@@ -595,7 +595,9 @@ export const ENEMY_STATS = {
   // hp 1500: 더블보스 합(B02+B03=2300)의 절반보다 두툼하게. 페이즈 전환/텔레그래프는 lib/chefBossPhase.js.
   // chefPhase1: E04(cooldown2200/dmg8/speed1.9)보다 느리고 굵은 포격. 맵 halfX 12라 preferDist 5.0.
   // chefPhase2: B02/B03과 동일 차저 계열. mathTeacherSpecial 없음(→ 돌진 후 stun).
-  B04: { hp: 1500, speed: 0.5225, damage: 22, scale: 2.00, xp: 0,  contactDist: 0.36,
+  // 2026-12-12 스4~8 난이도 재조정(Terry 승인): hp 1500 → 1100 — 실효 round(1100 × 1.728) = 1,901(옛 2,592).
+  //   첫 도전 플레이어가 마틸다(210초) 전후에 잡을 수 있게. 보스 사다리 1,150 → 1,380 → 1,794 → 1,901 → 2,001 → 2,150 → 2,300 → 2,450.
+  B04: { hp: 1100, speed: 0.5225, damage: 22, scale: 2.00, xp: 0,  contactDist: 0.36,
          chefBoss: true,
          // 2026-12-05: 2페이즈 돌진 뒤 「프라이팬 뒤집기」(lib/b04PanFlip.js) + 20초마다 「국물 연쇄 폭발」(lib/b04SoupChain.js).
          panFlip: true, soupChain: true,
@@ -605,7 +607,7 @@ export const ENEMY_STATS = {
   ...NOVEL_ZOMBIE_STATS,
   // 투사체 좀비 15종(E46~E60). 수치 정본은 lib/projectileZombieBehavior.js(시뮬레이션과 같은 표를 쓴다).
   ...PROJECTILE_ZOMBIE_STATS,
-  // Stage 5 보스 B10 교감 좀비(base 1,563 → 실효 3,241). 수치 정본은 lib/stage5ViceBoss.js.
+  // Stage 5 보스 B10 교감 좀비(base 965 → 실효 2,001, 2026-12-12 재조정 — 옛 1,563 → 3,241). 수치 정본은 lib/stage5ViceBoss.js.
   ...STAGE5_BOSS_STATS,
   // 2차 신규 좀비 1차 구현분(E89 반장 치프 · E93 · E94 · E96 · E97 · E99 · E103 · E105). 수치 정본은 lib/novelZombie2Content.js.
   ...NOVEL2_ZOMBIE_STATS,

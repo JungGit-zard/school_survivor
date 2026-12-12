@@ -1366,7 +1366,7 @@ const SCHEDULE_DOMINANCE_SWARM = 8
 const SCHEDULE_LOW_DENSITY_REINFORCEMENT = 9
 // Stage 5 전교 호출 펄스(a = 펄스 버퍼 슬롯). 펄스 시각(스폰 시계) 도달 시 레인 양끝에 1기씩.
 const SCHEDULE_STAGE5_CALL_LANE = 10
-// 보스 소환(a = 보스 x, b = 보스 z). B10 교무회의 소집 E57·E51·E54 3기 링.
+// 보스 소환(a = 보스 x, b = 보스 z). B10 교무회의 소집 E54·E86·E103 3기 링(2026-12-12 재조정, 옛 E57·E51·E54).
 const SCHEDULE_BOSS_SUMMON = 11
 // 확장 보스 소환(a = 보스 typeCode, b = 미사용). Stage 6 B05 '운동장 10바퀴' E21×6 트랙 6지점.
 const SCHEDULE_EXPANSION_SUMMON = 12
@@ -2257,7 +2257,7 @@ export default function Enemies() {
       const due = takeDueStaggered(queue.staggered ?? [], getRuntimeElapsedMs(store.elapsedMs) / 1000)
       for (const item of due) addEnemies([item.entry], true, item.token)
     } else if (kind === SCHEDULE_BOSS_SUMMON) {
-      // B10 교무회의 소집: 보스 중심 2.5u 링에 E57·E51·E54. 첫 자리는 플레이어 반대쪽.
+      // B10 교무회의 소집: 보스 중심 2.5u 링에 E54·E86·E103. 첫 자리는 플레이어 반대쪽.
       const ring = b10SummonRingPositions(a, b, playerPos.x, playerPos.z)
       const count = clampZombieSpawnRequest(ring.length, totalZombieCounts())
       const batch = []
@@ -2367,8 +2367,9 @@ export default function Enemies() {
         const bossBatch = []
         const bossPos = randomSpawnPos(evt.type, cache.bounds, [], Math.random, cache.obstacles)
         if (bossPos) bossBatch.push({ id: ++_uid, type: evt.type, pos: bossPos, statOverride: stageHpOverride(evt.type, cache.id) })
-        // 150 상한이 꽉 차면 보스를 버리지 말고 다음 틱에 다시 시도한다. B04/B10도 포함(2026-12-12 스4~8 재조정 R1):
-        // 스4 몸 수가 늘어 상한에 닿으면 spawnBoss()만 세고 몸은 안 나와 해금 처치가 막혔다. B01~B03은 그대로.
+        // 자리를 못 받거나 동시 천장(150)이 차 있으면 다음 틱에 다시 시도한다 — spawnBoss()를 먼저 부르면 store는 보스가
+        // 살아 있다고 세는데 addEnemies는 천장에서 끊겨 보스가 조용히 사라진다(잡을 수 없어 다음 스테이지가 안 열린다).
+        // 2026-12-12: 확장 보스(B05~B12)에만 있던 재시도를 B04·B10에도 붙였다(스4 몸 수 69 → 137). B01~B03은 그대로다.
         if ((isExpansionBoss(evt.type) || evt.type === 'B04' || evt.type === 'B10') && (!bossBatch.length || clampZombieSpawnRequest(1,totalZombieCounts())<=0)) {
           firedBurstsRef.current[Math.trunc(a)]=0
           return

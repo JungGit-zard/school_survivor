@@ -38,16 +38,16 @@ describe('Stage5 production enemy runtime', () => {
     expect(performance.now() - startedAt).toBeLessThan(250)
   })
 
-  // 스펙 Part B §4-4·§4-5: 교무실 HP 배율·도지·B10·E04 12초 게이트.
-  it('pins the Stage5 staff-room HP steps, doge 293, B10 3,241 and the 12s E04 fire gate', async () => {
+  // 스펙 Part B §4-4·§4-5: 교무실 HP 배율·도지·B10·E04 12초 게이트. 2026-12-12 재조정: B10 base 1,563 → 965(실효 3,241 → 2,001).
+  it('pins the Stage5 staff-room HP steps, doge 293, B10 2,001 and the 12s E04 fire gate', async () => {
     const { sameTypeZombieHpForStage, stageHpOverride, dogeHpForStage, STAGE_DENSITY_MULTIPLIER } = await import('./Enemies.jsx')
     const { ENEMY_STATS } = await import('./Enemy.jsx')
     const { getE04IntroSec } = await import('../lib/stage2ProjectileRules.js')
     const { isBossType } = await import('../lib/burstEvents.js')
     expect(sameTypeZombieHpForStage(8, 'stage5')).toBe(17)
     expect(sameTypeZombieHpForStage(70, 'stage5')).toBe(145)
-    expect(ENEMY_STATS.B10).toMatchObject({ hp: 1563, speed: 0.5225, damage: 22, scale: 2, xp: 0, contactDist: 0.36, authoredAttackBoss: true })
-    expect(stageHpOverride('B10', 'stage5')).toEqual({ hp: 3241 })
+    expect(ENEMY_STATS.B10).toMatchObject({ hp: 965, speed: 0.5225, damage: 22, scale: 2, xp: 0, contactDist: 0.36, authoredAttackBoss: true })
+    expect(stageHpOverride('B10', 'stage5')).toEqual({ hp: 2001 })
     expect(isBossType('B10')).toBe(true)
     expect(dogeHpForStage('stage5')).toBe(293)
     expect(dogeHpForStage('stage4')).toBe(266)
@@ -171,14 +171,14 @@ describe('Stage5 production enemy runtime', () => {
       expect(callLaneEntries.filter((entry) => entry.z < 0)).toHaveLength(5)
       expect(callLaneEntries.filter((entry) => entry.z > 0)).toHaveLength(5)
 
-      // B10 교무회의 소집: Enemy.jsx가 bossSummonQueue에 넣은 요청 1건 → 보스 중심 2.5u 링에 E57·E51·E54.
+      // B10 교무회의 소집: Enemy.jsx가 bossSummonQueue에 넣은 요청 1건 → 보스 중심 2.5u 링에 E54·E86·E103(2026-12-12 재조정).
       // 이전 런(gameKey 다름) 요청은 버린다.
       clearPool(); spy.mockClear()
       summonQueue.pushBossSummon(state.gameKey - 1, 0, 0)
       summonQueue.pushBossSummon(state.gameKey, 0, -6)
       frame(0.016); flush()
       const summoned = spy.mock.calls.map(([, entry]) => entry)
-      expect(summoned.map((entry) => entry.type)).toEqual(['E57', 'E51', 'E54'])
+      expect(summoned.map((entry) => entry.type)).toEqual(['E54', 'E86', 'E103'])
       for (const entry of summoned) {
         expect(Math.hypot(entry.x - 0, entry.z + 6)).toBeLessThan(2.5 + 2)
         expect(entry.hp).toBe(Math.round((await import('./Enemy.jsx')).ENEMY_STATS[entry.type].hp * 1.2 ** 4))
@@ -188,7 +188,7 @@ describe('Stage5 production enemy runtime', () => {
       expect(state.spawnBoss).toHaveBeenCalledTimes(1)
       const bosses = specialUpdates.flatMap(update => Array.isArray(update) ? update : []).filter(entry => entry.type === 'B10')
       expect(bosses).toHaveLength(1)
-      expect(bosses[0].statOverride.hp).toBe(3241)
+      expect(bosses[0].statOverride.hp).toBe(2001)
       expect(specialUpdates.flatMap(update => Array.isArray(update) ? update : []).filter(entry => entry.type === 'B03')).toHaveLength(0)
       expect(bosses[0].statOverride.hp).toBeGreaterThan(0)
       // Old queued timetable may never cross into a new gameKey.

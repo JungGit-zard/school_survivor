@@ -6,8 +6,9 @@
 //   typeCode는 다음 빈 번호(75)를 쓴다. 공격 런타임은 확장 런타임(stepExpansionAttack)을 재사용한다 —
 //   그 배선(EXPANSION_BOSSES ?? AUTHORED_ATTACK_BOSSES 합성 조회)은 2차 작업(§6-5)이다.
 //
-// HP는 확장 경로(절대값)가 아니라 B01~B04와 같은 경로다: ENEMY_STATS.B10.hp 1,563 × STAGE_HP_MULTIPLIER.stage5
-//   (1.2^4 = 2.0736) = 3,241.04 → 3,241 = S4 B04 실효 2,592 × 1.25. 보스 사다리 1,150 → 1,380 → 1,794 → 2,592 → 3,241.
+// HP는 확장 경로(절대값)가 아니라 B01~B04와 같은 경로다: ENEMY_STATS.B10.hp 965 × STAGE_HP_MULTIPLIER.stage5
+//   (1.2^4 = 2.0736) = 2,001.02 → 2,001. 보스 사다리 1,150 → 1,380 → 1,794 → 1,901 → 2,001 (2026-12-12 retune — Terry 승인,
+//   옛 1,563 → 3,241 = S4 B04 2,592 × 1.25는 첫 도전 플레이어가 마틸다 전에 잡을 수 없었다). S6~S8은 2,150 → 2,300 → 2,450.
 //
 // 단위: 거리 = 월드 유닛(u), 1블록 = 4u. 시간 = ms.
 
@@ -20,13 +21,15 @@ function deepFreeze(value) {
 }
 
 export const B10_TYPE_CODE = 75
-export const B10_BASE_HP = 1563
+export const B10_BASE_HP = 965
 
 // 소환 트리거(hpRatio). 직전 프레임 > t ≥ 현재일 때 각 1회. P1(100~50%) 1회, P2(≤50%) 2회.
 export const B10_SUMMON_HP_TRIGGERS = Object.freeze([0.85, 0.5, 0.25])
-// 회당 E57 1 + E51 1 + E54 1 → 실효 145 + 17 + 66 = 228 HP. 최대 3회 = 684.
-export const B10_SUMMON_TYPES = Object.freeze(['E57', 'E51', 'E54'])
-export const STAGE5_B10_SUMMON_FIXED_HP = 684
+// 회당 E54 1 + E86 1 + E103 1 → 66 + 17 + 66 = 149 HP, 최대 3회 = 447 (2026-12-12 재조정).
+//   옛 E57·E51·E54(228, 최대 684)는 셋 다 탄을 쏴 보스 구간 피해의 ~90%가 탄이었다. 새 3종도 교무실 교사라
+//   가이드 '선생님 3명이 온다'는 그대로이고, 탄을 쏘는 종은 E54(확성기방송) 하나다.
+export const B10_SUMMON_TYPES = Object.freeze(['E54', 'E86', 'E103'])
+export const STAGE5_B10_SUMMON_FIXED_HP = 447
 
 export const AUTHORED_ATTACK_BOSSES = deepFreeze({
   B10: {

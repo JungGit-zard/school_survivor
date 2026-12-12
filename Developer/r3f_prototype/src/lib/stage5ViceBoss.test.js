@@ -35,14 +35,22 @@ describe('B10 교감 좀비 데이터(스펙 Part B §6)', () => {
     expect(ENEMY_TYPE_CODES.E70).toBe(74)
   })
 
-  it('실효 HP 3,241 = S4 B04 실효 2,592의 1.25배 — 보스 사다리 단조 증가', () => {
-    expect(STAGE5_BOSS_STATS.B10).toMatchObject({ hp: 1563, speed: 0.5225, damage: 22, scale: 2, xp: 0, contactDist: 0.36, authoredAttackBoss: true })
-    const effective = Math.round(1563 * STAGE5_HP_MULTIPLIER)
-    expect(effective).toBe(3241)
-    const ladder = [Math.round(1150 * 1), Math.round(1150 * 1.2), Math.round(1246 * 1.44), Math.round(1500 * 1.728), effective]
-    expect(ladder).toEqual([1150, 1380, 1794, 2592, 3241])
+  // 2026-12-12 스4~8 난이도 재조정(Terry 승인, final-spec.json G5): 보스 HP가 매 스테이지 Lv1·연필로 시작하는 플레이어보다
+  //   ~5배 빨리 커져 S4부터 첫 도전으로는 마틸다(210초) 전에 보스를 잡을 수 없었다. 사다리를 S1~S8 전체로 넓혀 단조 증가로 못박는다.
+  //   옛 값: B04 2,592 · B10 3,241(= B04 × 1.25) · B05 4,050 · B11 4,860 · B12 5,832.
+  it('실효 HP 2,001 — 보스 사다리 S1~S8 1,150 → 1,380 → 1,794 → 1,901 → 2,001 → 2,150 → 2,300 → 2,450 단조 증가', async () => {
+    expect(STAGE5_BOSS_STATS.B10).toMatchObject({ hp: 965, speed: 0.5225, damage: 22, scale: 2, xp: 0, contactDist: 0.36, authoredAttackBoss: true })
+    const effective = Math.round(965 * STAGE5_HP_MULTIPLIER)
+    expect(effective).toBe(2001)
+    const { ENEMY_STATS } = await import('../components/Enemy.jsx')
+    const legacy = [['B01', 1], ['B02', 1.2], ['B03', 1.44], ['B04', 1.728], ['B10', STAGE5_HP_MULTIPLIER]]
+      .map(([type, multiplier]) => Math.round(ENEMY_STATS[type].hp * multiplier))
+    // S6~S8 확장 보스는 절대 HP(expansionContent.js EXPANSION_BOSSES).
+    const expansion = ['B05', 'B11', 'B12'].map((type) => EXPANSION_BOSSES[type].hp)
+    const ladder = [...legacy, ...expansion]
+    expect(ladder).toEqual([1150, 1380, 1794, 1901, 2001, 2150, 2300, 2450])
     for (let i = 1; i < ladder.length; i += 1) expect(ladder[i]).toBeGreaterThan(ladder[i - 1])
-    expect(effective / 2592).toBeCloseTo(1.25, 2)
+    expect(effective / 1901).toBeCloseTo(1.0526, 3)
   })
 
   // 2026-12-05 보스 특수기 업그레이드: 결재 도장(disk 1.6u, 1.3초, 18) → 결재 라인(도장 4개), 출석부 → 결재판 휘두르기(20 → 지금 HP 20%).
@@ -59,13 +67,15 @@ describe('B10 교감 좀비 데이터(스펙 Part B §6)', () => {
     expect((3.4 - 0.7) / (p2.windupMs / 1000)).toBeLessThan(3.0)
   })
 
-  it('교무회의 소집은 E57·E51·E54 3기, 링 2.5u, 최대 3회 = 실효 684 HP', () => {
+  // 2026-12-12 재조정: E57·E51·E54(셋 다 사수, 228 HP) → E54·E86·E103(사수는 E54 하나, 149 HP). 셋 다 교무실 교사라
+  //   ko/en/ja 가이드 '선생님 3명이 온다'가 그대로 맞는다.
+  it('교무회의 소집은 E54·E86·E103 3기, 링 2.5u, 최대 3회 = 실효 447 HP', () => {
     const summon = AUTHORED_ATTACK_BOSSES.B10.summon
     expect(summon).toMatchObject({ id: 'b10_summon', ringRadius: 2.5, stopMs: 800 })
     expect([...summon.hpTriggers]).toEqual([0.85, 0.5, 0.25])
-    expect([...summon.types]).toEqual(['E57', 'E51', 'E54'])
-    const perSummon = [70, 8, 32].reduce((sum, base) => sum + Math.round(base * STAGE5_HP_MULTIPLIER), 0)
-    expect(perSummon).toBe(228)
+    expect([...summon.types]).toEqual(['E54', 'E86', 'E103'])
+    const perSummon = [32, 8, 32].reduce((sum, base) => sum + Math.round(base * STAGE5_HP_MULTIPLIER), 0)
+    expect(perSummon).toBe(149)
     expect(perSummon * summon.hpTriggers.length).toBe(STAGE5_B10_SUMMON_FIXED_HP)
   })
 })
@@ -110,7 +120,7 @@ describe('b10SummonRingPositions / B10_SFX', () => {
   it('소집 3기는 보스 중심 2.5u 링에 120° 간격, 첫 자리는 플레이어 반대쪽', async () => {
     const { b10SummonRingPositions, B10_SFX } = await import('./stage5ViceBoss.js')
     const ring = b10SummonRingPositions(0, 0, 0, 5)
-    expect(ring.map((r) => r.type)).toEqual(['E57', 'E51', 'E54'])
+    expect(ring.map((r) => r.type)).toEqual(['E54', 'E86', 'E103'])
     for (const r of ring) expect(Math.hypot(r.x, r.z)).toBeCloseTo(2.5, 9)
     // 플레이어가 +Z(5)에 있으니 첫 자리는 −Z 쪽(보스 등 뒤).
     expect(ring[0].x).toBeCloseTo(0, 9)

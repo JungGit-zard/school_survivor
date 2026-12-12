@@ -286,9 +286,11 @@ describe('Stage 1 40초 녹색좀비·웃는좀비 추가 스폰', () => {
     ['stage2', STAGE2_BURST_EVENTS],
     ['stage3', STAGE3_BURST_EVENTS],
     ['stage4', STAGE4_BURST_EVENTS],
-  ])('%s에는 이 40초 추가 스폰이 없다', (_stageId, events) => {
+  ])('%s에는 이 40초 추가 스폰이 없다', (stageId, events) => {
     const baseEvents = singleShotEvents(events)
-    expect(baseEvents.filter((event) => event.sec === 40 && event.type === 'E01' && event.count === 8)).toHaveLength(0)
+    // 2026-12-12 스4~8 난이도 재조정: 스4는 자기 40초 밥줄 행 E01×8(E04 행 뒤)을 새로 받았다 — 스1 묶음(E01×8 + E07×3)이 새어 든 것이 아니다.
+    //   그래서 스4는 묶음의 짝 E07×3이 없는 것으로 누수를 본다.
+    if (stageId !== 'stage4') expect(baseEvents.filter((event) => event.sec === 40 && event.type === 'E01' && event.count === 8)).toHaveLength(0)
     expect(baseEvents.filter((event) => event.sec === 40 && event.type === 'E07' && event.count === 3)).toHaveLength(0)
   })
 
@@ -552,24 +554,27 @@ describe('stage4 급식실 대탈출 버스트', () => {
       // (#43·#37·#39·#40·#47·#54·#55), E85(스3)·E60·E84(스5)·E49(스1)를 받는다(#31·#48·#52·#4). 24초 E04×4 → 40초 E04×2 + 24초 E01×4
       // (#44~#46), 거대 72 → 216초(#49), E61 144 → 72초(#50), 72초 E02 ×1(#51 수정), E59 184 → 144초(#56), E43 144 → 184초(#58),
       // 216초 E84 복습(#60). 216초 E99(#59)는 기각. 마릿수 68 → 69, 적용 HP 5,577 → 5,596(+ B04 2,592 = 8,188).
-      { type: 'E01', count: 5 }, { type: 'E85', count: 1 }, { type: 'E37', count: 3 }, { type: 'E01', count: 4 },
+      // 2026-12-12 스4~8 난이도 재조정(Terry 승인, final-spec.json perStage.stage4): 5·24초 E01 5·4 → 10·10, 새 E01 단발 행 10개
+      // (40·60·72초 ×8, 108초 ×7, 120·144초 ×6, 150·168초 ×4, 184초 ×6, 216초 ×4 — 같은 초 기존 행 뒤, host 순서 불변),
+      // 144초 E04 4 → 2, 168초 E04 포위 4 → 2, 184초 협공 E06×2 → E02×2. 마릿수 69 → 137, 적용 HP 5,596 → 5,520(+ B04 1,901 = 7,421).
+      { type: 'E01', count: 10 }, { type: 'E85', count: 1 }, { type: 'E37', count: 3 }, { type: 'E01', count: 10 },
       // 40초는 E05·E43을 E04 앞에 둔다 — 로스터 순환이 E37·E85 몫으로 host 앞자리를 가져가도 E04 1기가 40초에 남는다.
-      { type: 'E05', count: 1 }, { type: 'E43', count: 1 }, { type: 'E04', count: 2 },
-      { type: 'E60', count: 1 }, { type: 'E61', count: 1 }, { type: 'E02', count: 1 },
-      { type: 'E44', count: 1 }, { type: 'E84', count: 1 },
-      { type: 'E04', count: 4 }, { type: 'E59', count: 1 },
-      { type: 'E05', count: 2 }, { type: 'E03', count: 2 }, { type: 'E45', count: 3 }, { type: 'E49', count: 1 },
+      { type: 'E05', count: 1 }, { type: 'E43', count: 1 }, { type: 'E04', count: 2 }, { type: 'E01', count: 8 },
+      { type: 'E60', count: 1 }, { type: 'E01', count: 8 }, { type: 'E61', count: 1 }, { type: 'E02', count: 1 }, { type: 'E01', count: 8 },
+      { type: 'E44', count: 1 }, { type: 'E84', count: 1 }, { type: 'E01', count: 7 }, { type: 'E01', count: 6 },
+      { type: 'E04', count: 2 }, { type: 'E59', count: 1 }, { type: 'E01', count: 6 },
+      { type: 'E05', count: 2 }, { type: 'E03', count: 2 }, { type: 'E45', count: 3 }, { type: 'E49', count: 1 }, { type: 'E01', count: 4 },
       // 2026-11-17 3차 둘째 묶음: 168초 E44 복습 → E100 찹쌀떡(hp 16 맞교환 — 마릿수 69·적용 HP 5,596 그대로).
-      { type: 'E69', count: 1 }, { type: 'E47', count: 1 }, { type: 'E100', count: 1 },
-      { type: 'E43', count: 1 },
-      { type: 'E05', count: 2 }, { type: 'E59', count: 1 }, { type: 'E06', count: 1 }, { type: 'E84', count: 1 },
+      { type: 'E69', count: 1 }, { type: 'E47', count: 1 }, { type: 'E100', count: 1 }, { type: 'E01', count: 4 },
+      { type: 'E43', count: 1 }, { type: 'E01', count: 6 },
+      { type: 'E05', count: 2 }, { type: 'E59', count: 1 }, { type: 'E06', count: 1 }, { type: 'E84', count: 1 }, { type: 'E01', count: 4 },
       { type: 'E07', count: 3 }, { type: 'E02', count: 3 },
       { type: 'E03', count: 5, formation: 'ring' }, { type: 'E02', count: 4, formation: 'pincer' },
       // 2026-11-14 2차 신규: 120초 포위 E05×4 → E05×3(포위) + E99×1(단독 행). hp 70 맞교환.
-      { type: 'E05', count: 3, formation: 'ring' }, { type: 'E99', count: 1 }, { type: 'E04', count: 4, formation: 'ring' },
-      { type: 'E06', count: 2, formation: 'pincer' },
+      { type: 'E05', count: 3, formation: 'ring' }, { type: 'E99', count: 1 }, { type: 'E04', count: 2, formation: 'ring' },
+      { type: 'E02', count: 2, formation: 'pincer' },
     ])
-    expect(ordinary.reduce((sum, event) => sum + event.count, 0)).toBe(69)
+    expect(ordinary.reduce((sum, event) => sum + event.count, 0)).toBe(137)
     const appliedHp = ordinary.reduce((sum, event) => sum + ({
       E01: 14, E02: 121, E03: 17, E04: 55, E05: 121, E06: 553, E07: 28,
       // host와 같은 stage4 실효 HP: E43←E02(121), E44←E07(28), E45←E03(17).
@@ -583,7 +588,16 @@ describe('stage4 급식실 대탈출 버스트', () => {
       // 2026-11-14 2차 신규: E99←E05(121). 2026-11-17: E100←E44(28).
       E99: 121, E100: 28,
     }[event.type] ?? 0) * event.count, 0)
-    expect(appliedHp).toBe(5596)
+    expect(appliedHp).toBe(5520)
+  })
+
+  // 2026-12-12 재조정: 180~210초 거대 벽(옛 3기 1,227 HP — 184초 E06×2 협공)이 사라졌다. 단발 거대는 탈출구 개방 뒤 216초 1기뿐이다.
+  it('180~210초에 거대(E06)가 없고, 단발 거대는 216초 1기뿐이다', () => {
+    const giants = STAGE4_BURST_EVENTS.filter((event) => event.type === 'E06')
+    expect(giants).toEqual([{ sec: 216, type: 'E06', count: 1 }])
+    expect(STAGE4_BURST_EVENTS.filter((event) => event.sec >= 180 && event.sec < 210 && event.type === 'E06')).toEqual([])
+    expect(STAGE4_BURST_EVENTS.filter((event) => event.formation === 'pincer').map((event) => [event.sec, event.type, event.count]))
+      .toEqual([[108, 'E02', 4], [184, 'E02', 2]])
   })
 
   // ── E04 포화 상한 감시(2026-08-19) ────────────────────────────────────────────
@@ -601,17 +615,17 @@ describe('stage4 급식실 대탈출 버스트', () => {
   const E04_SATURATION_SHOOTERS = (E04_MAX_PROJECTILES / E04_PROJECTILE_LIFETIME_MS) * E04_COOLDOWN_MS
 
   // 2026-11-16 좀비 배치 총검토 #44·#45: 첫 벽은 24초 ×4 → 40초 ×2(첫 30초가 가장 무거운 사수 구간이던 것을 푼다).
-  // 보스 구간 앞뒤 두 벽(144 · 168)은 포화점 4기 그대로다.
-  it('E04 편성은 투사체 슬롯 포화점을 넘지 않는다 (40초 2마리 + 보스 앞뒤 벽 4마리씩 · 총 10마리)', () => {
+  // 2026-12-12 스4~8 난이도 재조정: 보스 구간 앞뒤 두 벽(144 · 168)도 4 → 2기 — 받는 피해의 80~90%가 탄이던 스4를 ~55%로 낮춘다.
+  it('E04 편성은 투사체 슬롯 포화점을 넘지 않는다 (40초 2마리 + 보스 앞뒤 벽 2마리씩 · 총 6마리)', () => {
     expect(E04_SATURATION_SHOOTERS).toBeCloseTo(4.125, 3)
     const perBurst = Math.floor(E04_SATURATION_SHOOTERS)
     const e04Events = STAGE4_BURST_EVENTS.filter((event) => event.type === 'E04')
 
     expect(e04Events.map((event) => event.sec)).toEqual([40, 144, 168])
-    expect(e04Events.map((event) => event.count)).toEqual([2, perBurst, perBurst])
+    expect(e04Events.map((event) => event.count)).toEqual([2, 2, 2])
 
     const e04Total = e04Events.reduce((sum, event) => sum + event.count, 0)
-    expect(e04Total).toBe(10)
+    expect(e04Total).toBe(6)
     // 어느 단일 앵커도 포화점을 넘지 않는다 = 발사 기회를 못 얻는 사수가 생기지 않는다.
     expect(Math.max(...e04Events.map((event) => event.count))).toBeLessThanOrEqual(perBurst)
     // 시그니처는 마릿수가 아니라 "보스 구간까지 사선이 유지된다"로 유지한다(stage4만 bossPressure 예외).
@@ -632,7 +646,8 @@ describe('stage4 급식실 대탈출 버스트', () => {
 // ── Stage 5 「교무실 최종 돌파」(2026-11-08 스펙 Part B §5-1·§15) ──────────────────────────────
 describe('stage5 교무실 최종 돌파 버스트', () => {
   const S5 = 1.2 ** 4
-  const S5_BASE_HP = { E01: 8, E02: 70, E03: 10, E04: 32, E05: 70, E06: 320, E07: 16, ...NOVEL_BASE_HP, B10: 1563 }
+  // 2026-12-12 재조정: B10 base 1,563 → 965(실효 3,241 → 2,001).
+  const S5_BASE_HP = { E01: 8, E02: 70, E03: 10, E04: 32, E05: 70, E06: 320, E07: 16, ...NOVEL_BASE_HP, B10: 965 }
   const applied = (type) => Math.round(S5_BASE_HP[type] * S5)
   const rowHp = (event) => applied(event.type) * (event.count ?? 1)
 
@@ -669,7 +684,8 @@ describe('stage5 교무실 최종 돌파 버스트', () => {
     for (const event of STAGE5_BURST_EVENTS.filter((e) => e.type === 'E04')) perSec.set(event.sec, (perSec.get(event.sec) ?? 0) + event.count)
     // 2026-11-14: 144초 E04 1기 → E103 커피 셔틀(탄 없음, hp 32 맞교환).
     // 2026-11-16 좀비 배치 총검토 #63: 24초 E04×2 → 40초(첫 30초 투척 4기 몰림을 편다).
-    expect([...perSec.entries()].sort((a, b) => a[0] - b[0])).toEqual([[5, 2], [40, 2], [72, 1], [144, 3], [216, 1]])
+    // 2026-12-12 스4~8 난이도 재조정: 144초 E04 3 → 2(+ E07 2기, HP 동일) — 보스 직전 탄 몫을 줄인다.
+    expect([...perSec.entries()].sort((a, b) => a[0] - b[0])).toEqual([[5, 2], [40, 2], [72, 1], [144, 2], [216, 1]])
     for (const count of perSec.values()) expect(count).toBeLessThanOrEqual(4)
     expect(STAGE5_BURST_EVENTS.filter((e) => e.type === 'E04' && e.sec >= 150 && e.sec < 210)).toEqual([])
     // 0~48초 포화점: 5초 2 + 40초 2 = 4.
@@ -679,11 +695,15 @@ describe('stage5 교무실 최종 돌파 버스트', () => {
   // 2026-11-16 좀비 배치 총검토(Terry 승인, balanceqa 판정표): E84·E60·E58·E70·E55를 내보내고(#52·#48·#38·#65·#68) E64(40초)·E68(108초)을
   // 받는다(#32·#36). E48 40 → 5(#61), E57 24 → 168(#62), E04×2 24 → 40(#63), E39 40 → 24(#64), E53 5 → 60(#66), 거대 72 → 184초(#67),
   // 216초 E103 복습(#71), 40초 E02 1기(추가 변경 A1). 단발 82 → 81기, 실효 5,305 → 5,321.
-  it('단발 81기·실효 5,321, 앵커별 합(2026-11-16 좀비 배치 총검토 뒤)', () => {
+  // 2026-12-12 스4~8 난이도 재조정: 144초 E04 3 → 2 + E07 4 → 6(66 = 33 × 2), 150초 E51 행 삭제 + E01 3 → 4(17 = 17).
+  //   단발 81 → 82기, 실효 5,321·앵커별 합은 그대로다.
+  it('단발 82기·실효 5,321, 앵커별 합(2026-12-12 재조정 뒤)', () => {
     // 치프(2026-11-16 wave 3 E101 복사기)는 사다리 밖 순증 — 40초 행 하나만 따로 못박고 여기서는 뺀다.
     expect(STAGE5_BURST_EVENTS.filter((event) => isChiefType(event.type))).toEqual([{ sec: 40, type: 'E101', count: 1 }])
     const single = singleShotEvents(STAGE5_BURST_EVENTS).filter((event) => !isBossType(event.type) && !isChiefType(event.type))
-    expect(single.reduce((sum, event) => sum + event.count, 0)).toBe(81)
+    expect(single.reduce((sum, event) => sum + event.count, 0)).toBe(82)
+    // 보스 구간 사수: 150초 E51 행은 없다(E51은 72초 행이 남는다).
+    expect(single.filter((event) => event.type === 'E51').map((event) => event.sec)).toEqual([72])
     const byAnchor = {}
     for (const event of single) byAnchor[event.sec] = (byAnchor[event.sec] ?? 0) + rowHp(event)
     expect(byAnchor).toEqual({ 5: 301, 24: 96, 40: 393, 60: 189, 72: 149, 108: 601, 110: 534, 120: 580, 144: 495, 150: 119, 168: 343, 184: 954, 216: 567 })
@@ -708,14 +728,16 @@ describe('stage5 교무실 최종 돌파 버스트', () => {
     }
   })
 
-  it('총 HP 사다리: 단발 5,321 + 반복 672 + 호출 702 + B10 3,241 + 소집 684 = 10,620 (목표 10,596, ±2%)', () => {
-    const total = STAGE5_BURST_EVENTS.filter((event) => !isChiefType(event.type)).reduce((sum, event) => sum + rowHp(event)
-      * (isRepeatingBurstEvent(event) ? repeatingBurstTickCount(event) : 1), 0) + STAGE5_B10_SUMMON_FIXED_HP
-    expect(applied('B10')).toBe(3241)
-    expect(total).toBe(10620)
-    const target = Math.round(3710 * 1.3 ** 4)
-    expect(target).toBe(10596)
-    expect(Math.abs(total / target - 1)).toBeLessThanOrEqual(0.02)
+  // 2026-12-12 스4~8 난이도 재조정(Terry 승인): 옛 '3,710 × 1.3^4 = 10,596(보스 포함)' 사다리는 보스 HP를 낮추면서 둘로 나뉘었다 —
+  //   (a) 보스·소집을 뺀 스폰 HP 6,695(= 단발 5,321 + 반복 672 + 호출 702, 그대로), (b) 보스 사다리(stage5ViceBoss.test.js).
+  //   B10 3,241 → 2,001, 소집 최대 684 → 447(E54·E86·E103). 총 10,620 → 9,143.
+  it('스폰 HP 6,695(단발 5,321 + 반복 672 + 호출 702) + B10 2,001 + 소집 447 = 9,143', () => {
+    const spawnHp = STAGE5_BURST_EVENTS.filter((event) => !isChiefType(event.type) && !isBossType(event.type)).reduce((sum, event) => sum + rowHp(event)
+      * (isRepeatingBurstEvent(event) ? repeatingBurstTickCount(event) : 1), 0)
+    expect(spawnHp).toBe(6695)
+    expect(applied('B10')).toBe(2001)
+    expect(STAGE5_B10_SUMMON_FIXED_HP).toBe(447)
+    expect(spawnHp + applied('B10') + STAGE5_B10_SUMMON_FIXED_HP).toBe(9143)
   })
 
   // 2026-11-16 좀비 배치 총검토 #65: 술래 E70은 스6 운동장 216초로 옮겼다(술래잡기 = 운동장). 24초 E03 3기는 그대로다.
@@ -726,7 +748,8 @@ describe('stage5 교무실 최종 돌파 버스트', () => {
     expect(STAGE5_BURST_EVENTS.some((e) => e.type === 'E70')).toBe(false)
     expect([at(40, 'E07'), at(40, 'E66')]).toEqual([1, 1])
     // 2026-11-14 블록 좀비: 150초 E01 1기를 E86(장학사, hp 8)이 더 가져갔다(4 → 3 + 1).
-    expect([at(150, 'E01'), at(150, 'E65'), at(150, 'E86')]).toEqual([3, 1, 1])
+    // 2026-12-12 재조정: 지운 150초 E51(hp 8) 몫으로 E01 3 → 4.
+    expect([at(150, 'E01'), at(150, 'E65'), at(150, 'E86')]).toEqual([4, 1, 1])
     expect([S5_BASE_HP.E70, S5_BASE_HP.E66, S5_BASE_HP.E65]).toEqual([S5_BASE_HP.E03, S5_BASE_HP.E07, S5_BASE_HP.E01])
   })
 })
@@ -746,9 +769,9 @@ describe('스테이지 총체력 1.3배 사다리 (스1 앵커 고정)', () => {
     ...NOVEL_BASE_HP,
     // B03만 1246 — 2026-08-24 사용자 지시("스3 보스 = 스2 보스 × 1.3")를 stage3 배수 1.44로
     // 역산한 base다. 실효 HP는 round(1246 × 1.44) = 1,794 = round(1150 × 1.2) × 1.3.
-    B01: 1150, B02: 1150, B03: 1246, B04: 1500,
-    // B10 교감 좀비(Stage 5): 실효 round(1563 × 2.0736) = 3,241 = S4 B04 2,592 × 1.25.
-    B10: 1563,
+    // 2026-12-12 스4~8 난이도 재조정(Terry 승인): B04 1,500 → 1,100(실효 2,592 → 1,901), B10 1,563 → 965(실효 3,241 → 2,001).
+    B01: 1150, B02: 1150, B03: 1246, B04: 1100,
+    B10: 965,
   }
   // 런좀비 크루 인원은 evt.count가 아니라 Enemies.jsx의 RUN_ZOMBIE_CREW_SIZE가 정한다(리더 1 + 수하 8).
   const CREW_SIZE = 9
@@ -771,15 +794,17 @@ describe('스테이지 총체력 1.3배 사다리 (스1 앵커 고정)', () => {
   const TARGETS = {
     stage1: STAGE1_TOTAL_HP,
     stage2: Math.round(STAGE1_TOTAL_HP * 1.3),
-    stage4: Math.round(STAGE1_TOTAL_HP * 1.3 ** 3),
-    stage5: Math.round(STAGE1_TOTAL_HP * 1.3 ** 4),
   }
-  // 버스트 표 밖에서 확정 발화하는 HP. Stage 5 B10 교무회의 소집(HP 85/50/25% 각 1회, E57+E51+E54 = 228) 최대 3회.
-  const LADDER_FIXED_EXTRA_HP = { stage5: STAGE5_B10_SUMMON_FIXED_HP }
   // 사다리 단언 대상. stage3는 위 판정으로 사다리를 적용하지 않으므로 명시적으로 제외한다
   // — 위반 항목을 필터로 걸러 초록을 만드는 2026-08-19식 사고를 반복하지 않기 위해,
   // "제외"를 여기 한 줄로 못박고 stage3 총량은 아래 실측 단언이 따로 고정한다.
-  const LADDER_STAGES = ['stage1', 'stage2', 'stage4', 'stage5']
+  // 2026-12-12 스4~8 난이도 재조정(Terry 승인 — 보스 HP를 낮춘다): stage4·stage5는 '보스 포함 3,710 × 1.3^n' 사다리에서 빠지고
+  //   두 규칙으로 나뉜다 — (a) 보스·보스 소환·치프를 뺀 스폰 HP를 스테이지별 정확한 값으로 못박고 S4 < S5(< S6 < S7 < S8)로
+  //   계속 오르게, (b) 보스 HP는 stage5ViceBoss.test.js의 S1~S8 단조 증가 사다리. 이유: 보스 HP가 플레이어(매 스테이지 Lv1·연필)
+  //   성장보다 ~5배 빨리 커져 S4부터 첫 도전으로는 마틸다 전에 보스를 잡을 수 없었다(final-spec.json G5·G6).
+  const LADDER_STAGES = ['stage1', 'stage2']
+  // (a) 스폰 HP(보스·치프 제외, 반복 tick 전개 포함). S5→S6은 아래 'Stage 5 → Stage 6' describe가 잇는다.
+  const SPAWN_HP_LADDER = { stage4: 5520, stage5: 6695 }
 
   const appliedHp = (type, stageId) => Math.round(BASE_HP[type] * STAGE_HP_MULTIPLIER[stageId])
   const eventHp = (event, stageId) => {
@@ -827,9 +852,22 @@ describe('스테이지 총체력 1.3배 사다리 (스1 앵커 고정)', () => {
   })
 
   it.each(LADDER_STAGES)('%s 총 HP(보스 포함)는 현재 정본 목표의 ±2% 안이다', (stageId) => {
-    const total = stageTotalHp(stageId) + (LADDER_FIXED_EXTRA_HP[stageId] ?? 0)
+    const total = stageTotalHp(stageId)
     const target = TARGETS[stageId]
     expect(Math.abs(total / target - 1)).toBeLessThanOrEqual(0.02)
+  })
+
+  it('스4·스5 스폰 HP(보스·소환·치프 제외)는 2026-12-12 정본 값이고 S4 < S5로 오른다', () => {
+    const spawnHp = (stageId) => getRuntimeBurstEventsForStage(stageId)
+      .filter((event) => !isChiefType(event.type) && !isBossType(event.type))
+      .reduce((sum, event) => sum + eventTotalHp(event, stageId), 0)
+    for (const [stageId, pinned] of Object.entries(SPAWN_HP_LADDER)) {
+      expect(spawnHp(stageId), stageId).toBe(pinned)
+      expect(Math.abs(spawnHp(stageId) / pinned - 1)).toBeLessThanOrEqual(0.02)
+    }
+    expect(spawnHp('stage5')).toBeGreaterThan(spawnHp('stage4'))
+    // 보스 실효 HP: S3 1,794 < S4 1,901 < S5 2,001.
+    expect([appliedHp('B03', 'stage3'), appliedHp('B04', 'stage4'), appliedHp('B10', 'stage5')]).toEqual([1794, 1901, 2001])
   })
 
   // stage3는 사다리 밖이다(위 LADDER_STAGES 주석 참조). 대신 실측 총량을 정확히 못박아
@@ -845,7 +883,8 @@ describe('스테이지 총체력 1.3배 사다리 (스1 앵커 고정)', () => {
     // 스1은 사용자 정본이라 절대 변하지 않는다 — 이 단언이 앵커를 지킨다.
     expect(totals[0]).toBe(STAGE1_TOTAL_HP)
     // 2026-11-16 좀비 배치 총검토: 스2 4,838 → 4,911(+1.8%), 스4 8,169 → 8,188(+0.5%). 스1 3,710 그대로.
-    expect(totals).toEqual([3710, 4911, STAGE3_MEASURED_TOTAL_HP, 8188])
+    // 2026-12-12 스4~8 난이도 재조정: 스4 8,188 → 7,421(스폰 5,520 + B04 1,901). 스3 > 스4 관계는 그대로다.
+    expect(totals).toEqual([3710, 4911, STAGE3_MEASURED_TOTAL_HP, 7421])
     expect(totals[1] / totals[0]).toBeGreaterThanOrEqual(1.27)
     expect(totals[1] / totals[0]).toBeLessThanOrEqual(1.33)
   })
@@ -984,37 +1023,37 @@ describe('expansion bonusEvents runtime', () => {
 
 // 2026-11-13 Stage 6 재조정(levelmini): 1부 피날레는 가장 어려워야 하지만 S5에서 한 계단만 올라야 한다.
 // 총량은 S5 실측 10,604의 1.3배 사다리 근처, 오프닝 60초는 예전 2.09배 급등 대신 ≤ 1.6배로 묶는다.
+// 2026-12-12 스4~8 난이도 재조정(Terry 승인, final-spec.json G6): 보스 HP를 사다리에서 떼어 냈으므로 비교도 '보스·보스 소환·치프를 뺀
+//   스폰 HP'로 바꾼다 — S5 6,695 → S6 7,767(×1.16). 원래 목표 ×1.25~1.35보다 낮은 것은 S6 운동장이 가장 좁은 맵이라서다
+//   (476 u² vs S5; 면적당으로는 ×1.36). 오프닝 60초는 [790, 1,221](×1.55 ≤ 1.6).
 describe('Stage 5 → Stage 6 한 계단 상승', () => {
   const S5_MULT = 1.2 ** 4
-  const S5_HP = { E01: 8, E02: 70, E03: 10, E04: 32, E05: 70, E06: 320, E07: 16, ...NOVEL_BASE_HP, B10: 1563 }
+  const S5_HP = { E01: 8, E02: 70, E03: 10, E04: 32, E05: 70, E06: 320, E07: 16, ...NOVEL_BASE_HP, B10: 965 }
   const s5Hp = (event) => Math.round(S5_HP[event.type] * S5_MULT) * (event.count ?? 1)
     * (isRepeatingBurstEvent(event) ? repeatingBurstTickCount(event) : 1)
 
-  it('S6 총 HP(B05 + 시간 소환 3~4회)는 S5의 1.25~1.33배, 오프닝 60초는 1.0~1.6배', async () => {
+  it('스폰 HP(보스·소환·치프 제외)는 S5 6,695 → S6 7,767로 오르고, 오프닝 60초는 [790, 1,221](1.0~1.6배)', async () => {
     const { EXPANSION_STAGES, EXPANSION_ENEMIES, EXPANSION_BOSSES } = await import('./expansionContent.js')
     const s6Mult = EXPANSION_STAGES.stage6.existingEnemyHpMultiplier
     // E105(2인3각, 2026-11-14)은 Stage 6 절대 HP(30)라 기존 종 배수를 타지 않는다.
     const s6Hp = (event) => (EXPANSION_ENEMIES[event.type]?.hp ?? EXPANSION_BOSSES[event.type]?.hp
       ?? (isNovel2AbsoluteHp(event.type) ? NOVEL2_ZOMBIE_STATS[event.type].hp : undefined)
       ?? Math.round(S5_HP[event.type] * s6Mult)) * (event.count ?? 1)
-    // 치프(2026-11-16 wave 3: 스5 E101 40초·스6 E104 72초)는 사다리 밖 순증 — 총 HP·오프닝 비교에서 뺀다.
-    const s5Total = STAGE5_BURST_EVENTS.filter((event) => !isChiefType(event.type)).reduce((sum, event) => sum + s5Hp(event), 0) + STAGE5_B10_SUMMON_FIXED_HP
-    expect(s5Total).toBe(10620)
-    const summon = EXPANSION_BOSSES.B05.summon
-    const summonHp = summon.count * EXPANSION_ENEMIES[summon.type].hp
-    const s6Events = getBurstEventsForStage('stage6').filter((event) => !isChiefType(event.type))
-    const s6Base = s6Events.reduce((sum, event) => sum + s6Hp(event), 0)
-    for (const summons of [3, 4]) {
-      const ratio = (s6Base + summons * summonHp) / s5Total
-      expect(ratio, `${summons} summons`).toBeGreaterThanOrEqual(1.25)
-      expect(ratio, `${summons} summons`).toBeLessThanOrEqual(1.33)
-    }
-    const opening = (events, hp) => events.filter((event) => event.sec < 60 && !isBossType(event.type)).reduce((sum, event) => sum + hp(event), 0)
-    const s5Opening = opening(STAGE5_BURST_EVENTS.filter((event) => !isChiefType(event.type)), s5Hp)
+    // 치프(2026-11-16 wave 3: 스5 E101 40초·스6 E104 72초)는 사다리 밖 순증 — 스폰 HP·오프닝 비교에서 뺀다.
+    const s5Events = STAGE5_BURST_EVENTS.filter((event) => !isChiefType(event.type) && !isBossType(event.type))
+    const s6Events = getBurstEventsForStage('stage6').filter((event) => !isChiefType(event.type) && !isBossType(event.type))
+    const s5Spawn = s5Events.reduce((sum, event) => sum + s5Hp(event), 0)
+    const s6Spawn = s6Events.reduce((sum, event) => sum + s6Hp(event), 0)
+    expect([s5Spawn, s6Spawn]).toEqual([6695, 7767])
+    expect(s6Spawn / s5Spawn).toBeGreaterThan(1)
+    expect(s6Spawn / s5Spawn).toBeLessThanOrEqual(1.35)
+    const opening = (events, hp) => events.filter((event) => event.sec < 60).reduce((sum, event) => sum + hp(event), 0)
+    const s5Opening = opening(s5Events, s5Hp)
     const s6Opening = opening(s6Events, s6Hp)
     // 2026-11-14 2차 신규: E105 쌍은 150·168초 E01 3기씩(실효 20 × 3 = 절대 30 × 2) 자리라 오프닝 1,296 그대로.
     // 2026-11-16 좀비 배치 총검토: 스5 오프닝 832 → 790(40초 E02 A1 포함), 스6 오프닝 1,296 → 1,261(8초 E04 1기 → E87, 44초 E83).
-    expect([s5Opening, s6Opening]).toEqual([790, 1261])
+    // 2026-12-12 재조정: 스6 E19 30 → 22, 16·52초 E01 증원 → 스6 오프닝 1,261 → 1,221. 스5 오프닝 790 그대로.
+    expect([s5Opening, s6Opening]).toEqual([790, 1221])
     expect(s6Opening / s5Opening).toBeGreaterThanOrEqual(1)
     expect(s6Opening / s5Opening).toBeLessThanOrEqual(1.6)
   })

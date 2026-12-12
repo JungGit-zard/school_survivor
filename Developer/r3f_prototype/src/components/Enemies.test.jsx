@@ -494,7 +494,8 @@ describe('boss runtime spawn routes', () => {
     expect(stage1Runtime).toContainEqual({ sec: 40, type: 'E07', count: 3 })
     for (const stageId of ['stage2', 'stage3', 'stage4']) {
       const runtime = getRuntimeBurstEventsForStage(stageId)
-      expect(runtime).not.toContainEqual({ sec: 40, type: 'E01', count: 8 })
+      // 2026-12-12 스4~8 난이도 재조정: 스4는 자기 40초 밥줄 행 E01×8을 새로 받았다 — 스1 묶음 누수는 짝 E07×3으로 본다.
+      if (stageId !== 'stage4') expect(runtime).not.toContainEqual({ sec: 40, type: 'E01', count: 8 })
       expect(runtime).not.toContainEqual({ sec: 40, type: 'E07', count: 3 })
     }
 
@@ -1178,10 +1179,11 @@ describe('jarmob expected total keeps density separate from the user HP curve', 
     // 상쇄했더니 스3 m이 1.1098 → 1.1460으로 올랐다. 스4는 E04 26→12 회수분을 근접 편성으로 되돌려
     // base 총량이 거의 그대로라 m도 거의 안 움직였다(1.19379 → 1.19396).
     // 2026-11-16 좀비 배치 총검토(배치만 옮김 — 버스트 잡몹 base가 스2 +60·스3 +40·스4 +10, 스5 행 재배치)로 다시 풀린 값.
+    // 2026-12-12 스4~8 난이도 재조정: 스4 버스트 잡몹 base 3,238 → 3,186(E01 +72, E04 −4, 184초 E06×2 → E02×2)로 1.19310 → 1.19761.
     expect(STAGE_DENSITY_MULTIPLIER).toEqual({
       stage2: 0.8731323303525842,
       stage3: 1.2015224983072685,
-      stage4: 1.1930987008545382,
+      stage4: 1.1976068211919473,
       // 2026-11-08 Stage 5 교무실: _STAGE_BLEND_IDS에 들어와 분석용 밀도 배율이 생겼다(factor 1.1^5).
       stage5: 1.3106328609614584,
     })
