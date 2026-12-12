@@ -709,6 +709,7 @@ export default {
   'hud.busRampage.timeLabel': '남은 시간',
   'hud.busRampage.killsLabel': '친 좀비',
   'hud.busRampage.bonus': '버스 보너스 +{bonus}',
+  'hud.bikeBeach.bonus': '오토바이 보너스 +{bonus}',
   // Stage 6 탈출 뒤 스토리 컷(Terry 2026-12-07): 좀비를 잡는 노란 머리 남학생. 이름은 ??? 로 둔다.
   'hud.stage6Story.aria': '정체 모를 학생',
   'hud.stage6Story.strangerName': '???',

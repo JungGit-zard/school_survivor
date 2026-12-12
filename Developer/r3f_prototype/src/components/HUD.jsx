@@ -1058,7 +1058,7 @@ export default function HUD({
   // 스위치가 꺼져 있으면(플레이어) false라 Stage 6 엔딩은 지금과 똑같다.
   const isStage6RideCut = isPart1Finale && isStage6RacerLegEnabled() && !clearPanelHeld
     && part1EndingShownRef.current === gameKey && part1EndingIndex < 0
-  // 마을 해변 바이크 구간(lib/slteraRacerBonus.js BIKE_BEACH_LEG_*, 스위치 꺼짐 — 지금은 DEV ?qaBeachRide=1 에서만):
+  // 마을 해변 바이크 구간(lib/slteraRacerBonus.js BIKE_BEACH_LEG_*, Terry 12-12 승인으로 플레이어에게 열림):
   // 그 스테이지 탈출마다 니쿠오 컷 → 탑니다(레이서) / 타지 않습니다 → finalizeDeferredStageResult({ racerKills }) →
   // 컷이 내려가고 그 스테이지의 일반 결과창(이어 가기 포함). 컷은 이번 런의 결과가 보류된 동안에만 뜬다 — 확정되거나
   // 런이 다른 길로 끝나면(로비·새 판) 보류가 풀려 컷도 사라진다. 결과창은 Stage 6 구간처럼 흰 층(59)이 덮는다.
@@ -2266,6 +2266,10 @@ export default function HUD({
               {/* 마을버스 판 보너스(치어 죽인 좀비 × 1점) — 0보다 클 때만. Stage 3 racerBonus는 결과창 없이 로비로 가므로 스8만. */}
               {currentStageId === 'stage8' && escapeResult?.racerBonus > 0 && (
                 <p data-testid="escape-bus-bonus" style={styles.escapeStageScore}>{t('hud.busRampage.bonus', { bonus: gameNumber(escapeResult.racerBonus) })}</p>
+              )}
+              {/* 마을 해변 오토바이 보너스(레이서 킬 × 1점) — 0보다 클 때만. 이 구간은 결과창으로 돌아오므로 여기서 보인다. */}
+              {currentStageId === BIKE_BEACH_LEG_STAGE_ID && escapeResult?.racerBonus > 0 && (
+                <p data-testid="escape-bike-bonus" style={styles.escapeStageScore}>{t('hud.bikeBeach.bonus', { bonus: gameNumber(escapeResult.racerBonus) })}</p>
               )}
               <p data-testid="escape-continue-hint" style={styles.escapeHint}>{t(isPart1Finale ? 'hud.part1Complete.hint' : continuationStageId ? 'hud.continueScoreHint' : nextStageId ? 'hud.bossRequiredForNextStage' : 'hud.continuousRunComplete')}</p>
               {isPart1Finale && (

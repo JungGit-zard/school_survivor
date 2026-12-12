@@ -50,10 +50,11 @@ export function isStage6RacerLegEnabled() {
 // ?course=village-beach) / 타지 않습니다 → 보너스(레이서 킬 × 1점) 확정 → 그 스테이지의 일반 결과창(이어 가기 포함).
 // Stage 3·Stage 6 구간과 달리 로비로 가지 않는다 — 이어 갈 수 있는 런은 끝내지 않고 보너스를 얹은 채 이어 간다.
 // 트리거 스테이지는 이 상수 하나다(Terry가 "4스테이지가 끝나면"으로 정하면 'stage4'로만 바꾼다).
-// 플레이어에게는 아직 닫혀 있다: 레이서 킬을 랭킹 점수에 더하는 것은 Terry 승인 대기 — 스위치는 BIKE_BEACH_LEG_RELEASED 하나.
+// 플레이어에게 열림: Terry 2026-12-12 「오토바이레이스 열어」 승인 — 레이서 킬 × 1점을 Stage 5 점수와 랭킹에 더한다.
+// 스위치는 BIKE_BEACH_LEG_RELEASED 하나(false로 되돌리면 다시 닫힌다).
 // DEV에서는 ?qaBeachRide=1 로 setBikeBeachLegDevOverride(true)를 켜 실제 스테이지 클리어 뒤 구간을 시험한다.
 export const BIKE_BEACH_LEG_STAGE_ID = 'stage5'
-export const BIKE_BEACH_LEG_RELEASED = false
+export const BIKE_BEACH_LEG_RELEASED = true
 // 'village-beach' 코스는 Stage 3 코스와 같은 스폰 규칙·4000 m 결승이라 같은 산정(154 그룹 × 6 = 924). 코스가 바뀌면 다시 산정한다.
 export const BIKE_BEACH_RACER_MAX_KILLS = 924
 

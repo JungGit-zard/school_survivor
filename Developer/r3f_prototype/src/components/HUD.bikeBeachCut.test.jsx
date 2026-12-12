@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // 마을 해변 바이크 컷(Terry 2026-12-12): 구간 스테이지 탈출 → 니쿠오 한 줄 → 탑니다(레이서 village-beach) / 타지 않습니다 →
 // finalizeDeferredStageResult({ racerKills }) → 컷이 내려가고 그 스테이지의 일반 결과창(로비로 가지 않는다).
-// 스위치가 꺼져 있으면(플레이어) 컷은 없다.
+// Terry 2026-12-12 「오토바이레이스 열어」로 플레이어에게 열렸다 — DEV 오버라이드 없이도 컷이 뜬다.
+// 결과창의 「오토바이 보너스」 줄(escape-bike-bonus)은 Stage 5에서 racerBonus > 0일 때만 보인다.
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -75,12 +76,16 @@ function expectResultScreenShown() {
 }
 
 describe('village beach bike cut', () => {
-  it('switch off (players): the normal result screen with the continue button, no Nikuo cut', () => {
+  it('released (players, no DEV override): the Nikuo cut shows over a hidden result screen', () => {
     const finalize = makeFinalize()
     const onGoToLobby = vi.fn()
     escapeLegStage(finalize, onGoToLobby)
+    expect(q('escape-success-screen').style.visibility).toBe('hidden')
+    expect(q('nikuo-cut-line').textContent).toBe('지금. 마을 해변 쪽을 정리할 생각이다. 타려면 타라.')
+    act(() => q('nikuo-cut-catcher').dispatchEvent(new Event('pointerdown', { bubbles: true })))
+    act(() => q('nikuo-cut-no').click())
+    expect(finalize).toHaveBeenCalledWith({ racerKills: 0 })
     expectResultScreenShown()
-    expect(finalize).not.toHaveBeenCalled()
   })
 
   it('switch on: Nikuo says one line over a hidden result screen; 타지 않습니다 → finalize 0 → back to the result screen', () => {
@@ -141,5 +146,41 @@ describe('village beach bike cut', () => {
     })
     act(() => vi.advanceTimersByTime(NIKUO_WHITEOUT_MS))
     expect(q('nikuo-cut-catcher')).toBeNull()
+  })
+})
+
+describe('result screen bike bonus line', () => {
+  function showResult(stageId, racerBonus) {
+    act(() => {
+      useGameStore.setState({
+        currentStageId: stageId,
+        phase: 'cleared',
+        elapsedMs: 230_000,
+        bossDefeated: true,
+        escapeResult: { stageId, stageScore: 541, totalScore: 941, timeMs: 230_000, totalTimeMs: 700_000, racerBonus },
+        deferredStageResult: null,
+      })
+      root.render(<HUD onGoToTitle={() => {}} onGoToLobby={() => {}} onOpenCoinShop={() => {}} />)
+    })
+    act(() => vi.advanceTimersByTime(NIKUO_WHITEOUT_MS))
+  }
+
+  it('Stage 5 with racerBonus > 0: shows 「오토바이 보너스 +N」 on the visible result screen', () => {
+    showResult(BIKE_BEACH_LEG_STAGE_ID, 41)
+    expect(q('escape-success-screen').style.visibility).not.toBe('hidden')
+    expect(q('escape-bike-bonus').textContent).toBe('오토바이 보너스 +41')
+    expect(q('escape-bus-bonus')).toBeNull()
+  })
+
+  it('Stage 5 with racerBonus 0: no bike bonus line', () => {
+    showResult(BIKE_BEACH_LEG_STAGE_ID, 0)
+    expect(q('escape-success-screen')).not.toBeNull()
+    expect(q('escape-bike-bonus')).toBeNull()
+  })
+
+  it('other stages with racerBonus > 0: no bike bonus line', () => {
+    showResult('stage4', 41)
+    expect(q('escape-success-screen')).not.toBeNull()
+    expect(q('escape-bike-bonus')).toBeNull()
   })
 })

@@ -732,6 +732,7 @@ export default {
   'hud.busRampage.timeLabel': '残り時間',
   'hud.busRampage.killsLabel': 'ひいたゾンビ',
   'hud.busRampage.bonus': 'バスボーナス +{bonus}',
+  'hud.bikeBeach.bonus': 'バイクボーナス +{bonus}',
   'hud.stage6Story.aria': '正体不明の生徒',
   'hud.stage6Story.strangerName': '???',
   'hud.stage6Story.rosariName': 'ロザリ',

@@ -2,7 +2,8 @@
 // 마을 해변 바이크 구간(Terry 2026-12-12 「바이크레이싱은 5에서 6스테이지」, lib/slteraRacerBonus.js BIKE_BEACH_LEG_*).
 // stage3/stage6RacerBonus.test.js와 같은 보류 길(clearStage → deferredStageResult → finalizeDeferredStageResult)이지만
 // 컷 뒤 결과창으로 돌아온다: 이어 갈 수 있는 런은 확정에서 끝내지 않고, 보너스는 이어 간 런 점수로 넘어간다.
-// 스위치가 꺼져 있으면(플레이어 기본값) 그 스테이지의 클리어·저장·랭킹은 지금과 똑같다.
+// Terry 2026-12-12 「오토바이레이스 열어」로 플레이어에게 열렸다(BIKE_BEACH_LEG_RELEASED = true) — DEV 오버라이드 없이도 켜져 있다.
+// 「타지 않습니다」면 그 스테이지의 클리어·이어 가기·랭킹은 열리기 전과 똑같다(아래 switch on 블록).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const ranking = vi.hoisted(() => ({ submit: vi.fn(), identity: vi.fn() }))
@@ -74,18 +75,17 @@ afterEach(() => {
 })
 
 describe('bike beach leg switch', () => {
-  it('is one stage constant, closed to players; the DEV override never opens it in production', () => {
-    expect(['stage4', 'stage5']).toContain(LEG)
+  it('is one stage constant (stage5), open to players without any DEV override', () => {
+    expect(LEG).toBe('stage5')
     expect(NEXT).toBeTruthy()
-    expect(BIKE_BEACH_LEG_RELEASED).toBe(false)
-    expect(isBikeBeachLegEnabled()).toBe(false)
-    expect(isRacerLegStage(LEG)).toBe(false)
-    expect(racerLegReturnsToResult(LEG)).toBe(false)
+    expect(BIKE_BEACH_LEG_RELEASED).toBe(true)
+    // Released: the override is off (beforeEach) and a production-env override call changes nothing.
     setBikeBeachLegDevOverride(true, { DEV: false, PROD: true })
-    expect(isRacerLegStage(LEG)).toBe(false)
-    setBikeBeachLegDevOverride(true)
+    expect(isBikeBeachLegEnabled()).toBe(true)
     expect(isRacerLegStage(LEG)).toBe(true)
     expect(racerLegReturnsToResult(LEG)).toBe(true)
+    // Other stages are not beach legs.
+    expect(racerLegReturnsToResult('stage4')).toBe(false)
   })
 
   it('Stage 3 and the Stage 6 leg stay lobby legs (they end the run on finalize)', () => {
@@ -106,38 +106,16 @@ describe('bike beach leg switch', () => {
   })
 })
 
-describe('switch off (players today): the leg stage clear is unchanged', () => {
-  it('boss kill + escape: no deferral, no write at the clear, the continued run carries the plain score', async () => {
+describe('released (players, no DEV override): the Stage 5 escape waits for the Nikuo choice', () => {
+  it('boss kill + escape defers the ranking write; 「타지 않습니다」 leaves the run exactly as before and Stage 6 still follows', async () => {
     enterLegStage()
     const score = escapeLegStage({ boss: true })
-    const s = useGameStore.getState()
-    expect(s.deferredStageResult).toBeNull()
-    // escapeResult keeps exactly the trunk shape (no racerBonus key).
-    expect(Object.keys(s.escapeResult).sort()).toEqual(['stageId', 'stageScore', 'timeMs', 'totalScore', 'totalTimeMs'])
-    expect(s.rankingRun.written).toBeNull()
-    expect(useGameStore.getState().finalizeDeferredStageResult({ racerKills: 30 })).toMatchObject({ ok: false, reason: 'not-deferred' })
+    expect(useGameStore.getState().deferredStageResult).toMatchObject({ stageId: LEG })
     await Promise.resolve()
     expect(clearedSubmits()).toHaveLength(0)
+    expect(useGameStore.getState().finalizeDeferredStageResult({ racerKills: 0 })).toMatchObject({ ok: true, bonus: 0, written: false })
     expect(await useGameStore.getState().continueToNextStage()).toBe(true)
     expect(useGameStore.getState()).toMatchObject({ currentStageId: NEXT, continuousScoreBase: score })
-    useGameStore.getState().finishRankingRun('end')
-    await vi.waitFor(() => expect(clearedSubmits()).toHaveLength(2)) // next-stage entry write + run end
-    const end = clearedSubmits().at(-1)
-    expect(legOf(end)).toMatchObject({ score, cleared: true })
-    expect(JSON.stringify(allSubmits())).not.toMatch(/racer/i)
-    expect(JSON.stringify(rowWrites(db))).not.toMatch(/racer/i)
-  })
-
-  it('escape without the boss: the run is written once right away', async () => {
-    enterLegStage()
-    const score = escapeLegStage()
-    expect(useGameStore.getState().deferredStageResult).toBeNull()
-    expect(useGameStore.getState().rankingRun.written).toBe('ended')
-    await vi.waitFor(() => expect(clearedSubmits()).toHaveLength(1))
-    expect(legOf(clearedSubmits()[0])).toMatchObject({ score, cleared: true })
-    expect(await useGameStore.getState().flushProgressBeforeTransition()).toBe(true)
-    expect(clearedSubmits()).toHaveLength(1)
-    expect(rowWrites(db)).toHaveLength(1)
   })
 })
 

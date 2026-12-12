@@ -38,11 +38,19 @@ export const UPDATE_NOTES = Object.freeze([
   {
     date: '2026-12-12',
     title: {
-      ko: '마을버스 기사 아저씨',
-      en: 'The village bus driver',
-      ja: '村バスの運転手さん',
+      ko: '마을버스 기사 아저씨와 니쿠오의 오토바이',
+      en: "The village bus driver and Nikuo's motorbike",
+      ja: '村バスの運転手さんとニクオのバイク',
     },
     items: [
+      n('ride',
+        'Stage 5를 탈출하면 니쿠오가 오토바이를 타고 나타나 「지금. 마을 해변 쪽을 정리할 생각이다. 타려면 타라.」 하고 말해요. 「탑니다」를 고르면 니쿠오의 오토바이를 타고 마을 해변을 달려요.',
+        "Escape Stage 5 and Nikuo pulls up on his motorbike: \"Now. I'm clearing out the village beach. Get on if you want.\" Pick \"Get in\" to ride his bike along the village beach.",
+        'Stage 5を脱出すると、ニクオがバイクに乗って現れ「今から。村の浜辺のほうを片付けるつもりだ。乗りたきゃ乗れ。」と言います。「乗る」を選ぶと、ニクオのバイクで村の浜辺を走ります。'),
+      n('ranking',
+        '오토바이로 친 좀비 1마리마다 Stage 5 점수에 1점이 더해져 랭킹에 올라가요. 결과 화면에 「오토바이 보너스」로 따로 보여요. 타지 않아도 달라지는 건 없고, Stage 6이 열리는 조건도 그대로예요.',
+        'Each zombie you hit on the bike adds 1 point to your Stage 5 score for the ranking. The result screen shows it as a separate "Bike bonus" line. Skipping the ride changes nothing, and Stage 6 opens the same way as before.',
+        'バイクではねたゾンビ1体ごとにStage 5のスコアへ1点が加わり、ランキングに反映されます。リザルト画面に「バイクボーナス」として表示されます。乗らなくても何も変わらず、Stage 6が開く条件もこれまでどおりです。'),
       n('ride',
         'Stage 8을 탈출하면 마을버스 기사 아저씨가 「학생, 얼른 타.」 하고 불러요. 「탑니다」를 고르면 학교 앞 마을에서 45초 동안 버스를 몰아요. 버스는 다치지 않고, 부딪힌 좀비는 전부 날아가요.',
         'Escape Stage 8 and the village bus driver calls "Hop in, kid." Pick "Get on" to drive the bus around the village by the school for 45 seconds. The bus cannot be hurt, and every zombie it hits goes flying.',

@@ -732,6 +732,7 @@ export default {
   'hud.busRampage.timeLabel': 'Time left',
   'hud.busRampage.killsLabel': 'Run over',
   'hud.busRampage.bonus': 'Bus bonus +{bonus}',
+  'hud.bikeBeach.bonus': 'Bike bonus +{bonus}',
   'hud.stage6Story.aria': 'A mysterious student',
   'hud.stage6Story.strangerName': '???',
   'hud.stage6Story.rosariName': 'Rosari',
