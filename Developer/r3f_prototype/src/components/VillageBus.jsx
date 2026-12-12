@@ -13,6 +13,8 @@ import { usePlayingFrame } from '../lib/usePlayingFrame.js'
 import { useGameStore } from '../store/useGameStore.js'
 import { enemyPool, enemySimulationRuntime, playerPos } from '../lib/refs.js'
 import { getRuntimeElapsedMs } from '../lib/gameRuntimeTime.js'
+import { isQaSandboxRunActive } from '../lib/qaSandbox.js'
+import { firstRoadPassAtOrAfter } from '../lib/qaStartAtSeed.js'
 import { emitSfx } from '../lib/sfxEvents.js'
 import { getStage7BusHornCue, getStage7BusPassCue } from '../lib/stage7BusSfx.js'
 import { createWeaponTargetScratch, resolveWeaponTarget, scanOrientedBoxEnemiesInto } from '../lib/weaponTargeting.js'
@@ -96,6 +98,8 @@ export default function VillageBus({ stageId, gameKey }) {
       bus: createVillageBusState(), bounds: getStageBounds(stageId), events: {}, box: {}, dir: { x: 0, z: 0 },
       scratch: createWeaponTargetScratch(), impact: createImpact(), lastThudMs: -Infinity, warnRect: { visible: false, centerX: 0, centerZ: 0, halfX: 0, halfZ: 0 },
     }
+    // 테스트 페이지 「N초부터 시작」(샌드박스 판): 지난 버스를 연달아 내지 않고 지금 이후 첫 회차부터 센다. 0초 시작은 0 그대로.
+    if (cfg && isQaSandboxRunActive()) s.current.bus.nextRoadK = firstRoadPassAtOrAfter(cfg, getRuntimeElapsedMs())
   }
   const vanRef = useRef(null)
   const warnMaterial = useMemo(() => new THREE.MeshBasicMaterial({ map: getHatchTexture(), transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false }), [])

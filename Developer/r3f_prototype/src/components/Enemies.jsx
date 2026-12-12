@@ -58,7 +58,7 @@ import { isPlayerWeaponSightBlocked } from '../lib/weaponTargeting.js'
 import { logKill } from '../lib/playtestLogger.js'
 import { getStageObjectSightObstacles, isStageObjectEnemyTrackingBlocked } from './StageObjects/stageObjectColliders.js'
 import { createEnemyHitEventQueue } from '../lib/enemyHitEventQueue.js'
-import { getRuntimeElapsedMs } from '../lib/gameRuntimeTime.js'
+import { getRuntimeElapsedMs, setRuntimeElapsedMs } from '../lib/gameRuntimeTime.js'
 import { createRosterRotation, noteRosterRotationSpawn, pickRosterRotationType, pickRosterTankType } from '../lib/stageRosterRotation.js'
 import { createWaveComposer, hasWaveStandard, noteWaveSpawn, pickWaveType } from '../lib/waveComposition.js'
 import { advanceMatildaEntryGrace, canSpawnMatildaEntry, cancelMatildaEntryGrace, createMatildaEntryGrace } from '../lib/matildaEntryGrace.js'
@@ -79,6 +79,11 @@ import { KNOCK_FLIGHT_DEATH_STYLE, knockFlightDeathPool, spawnKnockFlightDeath }
 import { BOSS_TELEGRAPH_LEAD_SEC, LOW_DENSITY_ENEMY_THRESHOLD, advanceSpawnCatchUp, createSpawnCatchUpState, publishSpawnCatchUpOffsetSec, resetSpawnCatchUpState } from '../lib/spawnCatchUp.js'
 import { LOW_DENSITY_REINFORCEMENT_ENTRIES, advanceLowDensityReinforcement, createLowDensityReinforcementState, finishLowDensityReinforcement, resetLowDensityReinforcementState } from '../lib/lowDensityReinforcement.js'
 import { createDominanceSwarmSpawnPlan, createDominanceSwarmState, evaluateDominanceSwarm, recordDominanceSwarmSpawn, recordEmptyField, recordEnemyKill, recordPlayerDamage, resetDominanceSwarmState } from '../lib/dominanceSwarmRespawn.js'
+// 테스트 페이지(샌드박스 판 전용, 2026-12-12 P1): N초부터 시작·건너뛰기·빈 경기장·소환 요청. 일반 판은 isQaSandboxRunActive() 한 번만 본다.
+import { isQaSandboxRunActive } from '../lib/qaSandbox.js'
+import { drainQaSpawns, isQaArenaEmpty, takeQaSkipSec, takeQaStartSec } from '../lib/qaTestBridge.js'
+import { QA_ARENA_EMPTY_SEC, dispatchQaSpawn, seedQaStartAt } from '../lib/qaStartAtSeed.js'
+import { spawnProjectileZombieLineup } from '../lib/projectileZombieLineup.js'
 
 // S5~S7 보스 특수기 피해 = 지금 HP의 %(lib/bossSpecials.js). 확장 공격 런타임은 스토어를 import하지 못해(순환) 여기서 HP 읽기를 등록한다.
 setExpansionPlayerHpReader(() => useGameStore.getState().player?.hp)
@@ -1775,6 +1780,12 @@ export default function Enemies() {
     sightTierRef.current.fill(0)
     enemySightBlocked.fill(0)
     sightFrameRef.current = 0
+    // 테스트 페이지 샌드박스 판: 「N초부터 시작」이면 그 전 행을 이미 터진 것으로, 「빈 경기장」이면 전부 지난 것으로 표시한다.
+    if (isQaSandboxRunActive()) {
+      const qaStartSec = takeQaStartSec()
+      stageRuntimeCacheRef.current.qaArenaEmpty = isQaArenaEmpty()
+      seedQaClock(stageRuntimeCacheRef.current.qaArenaEmpty ? QA_ARENA_EMPTY_SEC : qaStartSec)
+    }
   }, [currentStageId, gameKey])
 
   // 프레임 루프는 typed-array와 이 bounded queue만 바꾼다. React state는 다음 RAF에서 한 번만 flush한다.
@@ -2489,6 +2500,119 @@ export default function Enemies() {
     setGoldCoins((prev) => prev.filter((o) => o.id !== id))
   }, [])
 
+  // ── 테스트 페이지(샌드박스 판 전용, 2026-12-12 P1) ─────────────────────────────────────────────
+  // 아래 함수들은 isQaSandboxRunActive()가 참일 때만 불린다(초기화 효과·프레임 루프의 한 줄 확인). 몸은 전부 기존
+  // addEnemies·spawnBoss·enqueueScheduled 경로로 만든다 — 치프 배너·스테이지 HP·동시 150 상한이 그대로 적용된다.
+  const seedQaClock = (qaSec) => {
+    const cache = stageRuntimeCacheRef.current
+    if (!cache || !(qaSec > 0)) return
+    const seeded = seedQaStartAt(cache.burstEvents, qaSec, {
+      fired: firedBurstsRef.current,
+      scheduledRepeatTicks: scheduledRepeatBurstTicksRef.current,
+      consumedRepeatTicks: consumedRepeatBurstTicksRef.current,
+      trackLaneCueFired: trackLaneCueFiredRef.current,
+    }, {
+      overtimeTickAt: (s) => overtimeReinforcementTick(s, cache.id),
+      dogeSec: DOGE_SPAWN_SEC,
+      overtimeTick: overtimeTickRef.current,
+      dogeSpawned: dogeSpawnedRef.current,
+    })
+    overtimeTickRef.current = seeded.overtimeTick
+    dogeSpawnedRef.current = seeded.dogeSpawned
+  }
+
+  // 시험 몸은 웨이브 구성(70% 밥줄 보충)·로스터 순환 장부를 건드리지 않는다 — 요청한 종·마릿수 그대로 나온다.
+  const addQaEnemies = (cache, batch) => {
+    const rotation = cache.rosterRotation
+    cache.rosterRotation = null
+    try { addEnemies(batch, true, cache.spawnToken) } finally { cache.rosterRotation = rotation }
+    scheduleRuntimeFlush()
+  }
+
+  const spawnQaRequest = (cache, req) => dispatchQaSpawn(req, {
+    enemy: ({ type, count, placement, waveRole, textbooks }) => {
+      // 치프는 런마다 한 번만 데뷔한다 — 테스트 소환은 매번 배너까지 다시 보이게 장부를 새로 연다.
+      cache.chiefDebuts = createChiefDebutLedger()
+      const player = { x: playerPos.x, z: playerPos.z }
+      const positions = placement === 'ring' && type !== SANTA_SLEIGH_TYPE
+        ? formationSpawnPositions('ring', count, cache.bounds, player, Math.random, cache.obstacles, type) : null
+      const batch = []
+      for (let index = 0; index < count; index += 1) {
+        if (type === SANTA_SLEIGH_TYPE) {
+          batch.push({ id: ++_uid, ...createSantaSleighEntry(cache.bounds, Math.random, player, screenBounds) })
+          continue
+        }
+        const pos = positions ? positions[index] : spawnPosForBurstType(type, cache.bounds, batch.map((enemy) => enemy.pos), Math.random, cache.obstacles)
+        if (pos) batch.push({ id: ++_uid, type, pos, statOverride: stageHpOverride(type, cache.id), waveRole })
+      }
+      addQaEnemies(cache, batch)
+      // E90 숙제 걷기 당번 시험용: 로사리 발밑 둘레에 교과서를 떨군다(XP 책 — 샌드박스 판이라 기록 없음).
+      for (let index = 0; index < textbooks; index += 1) {
+        const angle = (index / Math.max(1, textbooks)) * Math.PI * 2
+        enqueueTextbook([playerPos.x + Math.cos(angle) * 1.6, 0, playerPos.z + Math.sin(angle) * 1.6], 5)
+      }
+    },
+    boss: ({ type }) => {
+      const pos = randomSpawnPos(type, cache.bounds, [], Math.random, cache.obstacles)
+      // 특수 적 칸(3)이나 동시 150이 차 있으면 보스 수만 올라가지 않게 아무것도 하지 않는다.
+      if (!pos || enemiesRef.current.length >= MAX_SPECIAL_ENEMIES || clampZombieSpawnRequest(1, totalZombieCounts()) <= 0) return
+      spawnBoss()
+      addQaEnemies(cache, [{ id: ++_uid, type, pos, statOverride: stageHpOverride(type, cache.id) }])
+    },
+    formation: ({ name }) => {
+      const player = { x: playerPos.x, z: playerPos.z }
+      let entries
+      if (name === RUN_ZOMBIE_CREW_FORMATION) {
+        emitSfx({ id: 'rzlWhistle', volume: 0.5 })
+        entries = createRunZombieCrewEntries(cache.bounds, Math.random, cache.obstacles, player, screenBounds)
+      } else if (name === STAGE2_GUARD_CHASE_FORMATION) {
+        emitSfx({ id: 'stage2GuardWhistle', volume: 0.62 })
+        entries = createStage2GuardChaseEntries(cache.bounds, Math.random, screenBounds)
+      } else {
+        // 썰매 방울 소리는 자연 등장 행 한 곳에서만 낸다(방울 소리 경로 1개 규칙) — 시험 썰매는 소리 없이 나온다.
+        entries = [createSantaSleighEntry(cache.bounds, Math.random, player, screenBounds)]
+      }
+      addQaEnemies(cache, entries.map((entry) => ({ id: ++_uid, ...entry, statOverride: stageHpOverride(entry.type, cache.id) })))
+    },
+    // 이 판 스테이지 표의 단발 행 하나를 지금 낸다(형태·예고·소리 그대로). 반복 행은 받지 않는다 — 그 버튼은 「N초부터 시작」을 쓴다.
+    burstRow: ({ index }) => {
+      const evt = cache.burstEvents[index]
+      if (!evt || isRepeatingBurstEvent(evt)) return
+      enqueueScheduled(SCHEDULE_BURST, index, getRuntimeElapsedMs(useGameStore.getState().elapsedMs) / 1000)
+    },
+    doge: () => spawnDoge(),
+    // 투사체 좀비 25종 한 줄(예고 자세). 빈 경기장에서 쓰는 검수용 — 로사리 3칸 위, 무대 안으로 당겨 세운다.
+    lineup: () => {
+      const halfRow = 5.2
+      const x = Math.max(-cache.bounds.halfX + halfRow, Math.min(cache.bounds.halfX - halfRow, playerPos.x))
+      spawnProjectileZombieLineup(enemyPool, { x, z: playerPos.z - 3, telegraph: true })
+    },
+  })
+
+  const runQaFrame = (cache) => {
+    // 앞으로 건너뛰기: [지금, 목표) 사이 행을 지난 것으로 표시한 뒤 시계를 옮긴다(생존 보너스도 지난 것은 이미 받은 것으로).
+    const toSec = takeQaSkipSec()
+    if (toSec > 0) {
+      const state = useGameStore.getState()
+      if (toSec > getRuntimeElapsedMs(state.elapsedMs) / 1000) {
+        seedQaClock(toSec)
+        const ms = Math.round(toSec * 1000)
+        const passed = (cache.stageConfig.survivalMilestones ?? []).filter((m) => m.atMs < ms && !state.survivalMilestonesHit.includes(m.atMs))
+        setRuntimeElapsedMs(ms)
+        useGameStore.setState({ elapsedMs: ms, survivalMilestonesHit: [...state.survivalMilestonesHit, ...passed.map((m) => m.atMs)] })
+      }
+    }
+    // 몸 만들기는 프레임 콜백 밖(다음 RAF)에서 한다 — 프레임 루프는 요청만 꺼낸다(일반 스폰과 같은 규칙).
+    const requests = []
+    drainQaSpawns((req) => { requests.push(req) })
+    if (requests.length) {
+      requestAnimationFrame(() => {
+        if (stageRuntimeCacheRef.current !== cache) return // 그 사이 판·스테이지가 바뀌었으면 버린다
+        for (const req of requests) spawnQaRequest(cache, req)
+      })
+    }
+  }
+
   usePlayingFrame((_, delta) => {
     const matildaEntry = matildaEntryRef.current
     if (advanceMatildaEntryGrace(matildaEntry, delta)) {
@@ -2499,6 +2623,7 @@ export default function Enemies() {
     const sec = getRuntimeElapsedMs(useGameStore.getState().elapsedMs) / 1000
     const stageRuntime = stageRuntimeCacheRef.current
     if (!stageRuntime || stageRuntime.id !== currentStageId) return
+    if (isQaSandboxRunActive()) runQaFrame(stageRuntime)
 
     // 실제 전역 생존 좀비가 3마리 이하인 활성 10초. 캐치업 시계/HP/보스압력과 독립.
     const zombieCounts = totalZombieCounts()
@@ -2512,7 +2637,7 @@ export default function Enemies() {
     })
     const retryLowDensity = lowDensityReinforcementRef.current.pending && runtimeQueueRef.current.lowDensityDeferred
       && clampZombieSpawnRequest(20, zombieCounts) === 20
-    if (lowDensity.shouldSpawn || retryLowDensity) {
+    if ((lowDensity.shouldSpawn || retryLowDensity) && !stageRuntime.qaArenaEmpty) {
       runtimeQueueRef.current.lowDensityDeferred = !enqueueScheduled(SCHEDULE_LOW_DENSITY_REINFORCEMENT)
     }
 
@@ -2596,7 +2721,7 @@ export default function Enemies() {
       isBossActive: context.bossPressure,
       isSpecialPatternActive: matildaSpawned || liveDogeCountRef.current > 0,
     })
-    if (!isExpansionStage(stageRuntime.id) && dominance.shouldSpawn && enqueueScheduled(SCHEDULE_DOMINANCE_SWARM, dominance.spawnCount, dominance.dominanceScore)) {
+    if (!isExpansionStage(stageRuntime.id) && dominance.shouldSpawn && !stageRuntime.qaArenaEmpty && enqueueScheduled(SCHEDULE_DOMINANCE_SWARM, dominance.spawnCount, dominance.dominanceScore)) {
       recordDominanceSwarmSpawn(dominanceSwarmRef.current, sec * 1000)
     }
     // Stage 8 B12 셔터 벽(lib/marketShutter.js)이 서 있는 6초 동안만 벽 조각을 장애물 끝에 붙인다. 없으면 같은 배열 그대로.
