@@ -24,9 +24,36 @@ const INIT_JSON = {
   "storageBucket": "escape-zombie-school.firebasestorage.app"
 }
 
+// /__/visit-origin answers only whether this request comes from one of our own test networks
+// (secret INTERNAL_IPS, comma-separated, set in the Pages project — never in the repo). The IP
+// is compared here and dropped: it is never echoed, logged, or stored. 2026-12-11, Terry:
+// "ip를 보면 우리가 테스트한건 다 뺄 수 있고".
+// Each entry is an exact address, or a prefix when it ends with "*" (IPv6 home lines rotate the
+// tail daily, e.g. "2001:db8:1:2:*"). Case-insensitive. A bare "*" is ignored so a config slip
+// can never mark every visitor internal.
+function isInternalRequest(request, env) {
+  const ip = (request.headers.get("CF-Connecting-IP") || "").trim().toLowerCase()
+  if (!ip) return false
+  return String(env?.INTERNAL_IPS || "").split(",").some((raw) => {
+    const entry = raw.trim().toLowerCase()
+    if (!entry.endsWith("*")) return entry !== "" && entry === ip
+    const prefix = entry.slice(0, -1).trim()
+    return prefix !== "" && !prefix.includes("*") && ip.startsWith(prefix)
+  })
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
+    if (url.pathname === "/__/visit-origin") {
+      return new Response(JSON.stringify({ internal: isInternalRequest(request, env) }), {
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff",
+        },
+      })
+    }
     if (url.pathname === "/__/firebase/init.json") {
       return new Response(JSON.stringify(INIT_JSON), {
         headers: {

@@ -398,6 +398,12 @@
         "lastVisitedAt": {
           ".validate": "newData.isNumber() && newData.val() === now"
         },
+        "lastStageEnteredAt": {
+          ".validate": "newData.isNumber() && (newData.val() === now || newData.val() === data.val())"
+        },
+        "internal": {
+          ".validate": "newData.isBoolean() && newData.val() === true"
+        },
         "provenance": {
           ".validate": "newData.val() === 'historical-auth-only' || newData.val() === 'historical-ranking-auth'"
         },

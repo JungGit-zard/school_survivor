@@ -5,7 +5,7 @@ import {
   stopInspection,
   subscribeInspectionMode,
 } from '../lib/firebaseInspectionMode.js'
-import { fetchAdminVisitors } from '../lib/firebaseAdminVisitors.js'
+import { fetchAdminVisitors, setAdminVisitorInternal } from '../lib/firebaseAdminVisitors.js'
 import { isProjectMaster } from '../lib/projectAdmin.js'
 import { formatLastPlayedAt } from '../lib/userRanking.js'
 
@@ -50,12 +50,27 @@ const KST_OFFSET_MS = 9 * 60 * 60 * 1000
 const kstDay = (ms) => Math.floor((ms + KST_OFFSET_MS) / DAY_MS)
 const isTimestamp = (value) => typeof value === 'number' && Number.isFinite(value) && value > 0
 
-// 접속자 명부 → 현황 숫자. 날짜 경계는 KST 자정, "최근 7일"은 오늘 포함 KST 7일.
+// 사람 = 스테이지에 한 번이라도 들어갔거나 랭킹 기록이 있는 계정. 내부 = 우리 테스트(우리 망·개발 빌드·자동 브라우저·수동 표시).
+export const isHumanVisitor = (row) => isTimestamp(row?.lastStageEnteredAt) || isTimestamp(row?.rankingPlayedAt)
+const isInternalVisitor = (row) => row?.internal === true
+// 가장 최근의 사람 근거 시각(스테이지 진입·랭킹 플레이 중 늦은 쪽). 없으면 0.
+const latestHumanEvidenceAt = (row) => Math.max(
+  isTimestamp(row?.lastStageEnteredAt) ? row.lastStageEnteredAt : 0,
+  isTimestamp(row?.rankingPlayedAt) ? row.rankingPlayedAt : 0,
+)
+
+// 접속자 명부 → 현황 숫자. 날짜 경계는 KST 자정, "최근 7일"은 오늘 포함 KST 7일. 내부 계정은 모든 숫자에서 뺀다.
+// "오늘 사람"은 오늘 방문만 한 계정이 아니라, 오늘 스테이지에 들어갔거나 오늘 런을 끝낸 계정이다.
 export function summarizeVisitors(rows = [], nowMs = Date.now()) {
   const today = kstDay(nowMs)
-  const summary = { total: 0, google: 0, guest: 0, unknown: 0, today: 0, last7Days: 0, newToday: 0 }
+  const summary = { total: 0, google: 0, guest: 0, unknown: 0, today: 0, last7Days: 0, newToday: 0, human: 0, humanToday: 0, internal: 0 }
   for (const row of rows) {
+    if (isInternalVisitor(row)) { summary.internal += 1; continue }
     summary.total += 1
+    if (isHumanVisitor(row)) {
+      summary.human += 1
+      if (kstDay(latestHumanEvidenceAt(row)) === today) summary.humanToday += 1
+    }
     if (row?.authType === 'google.com') summary.google += 1
     else if (row?.authType === 'anonymous') summary.guest += 1
     else summary.unknown += 1
@@ -262,6 +277,7 @@ export default function AdminPage({ user = null }) {
           )}
           {activeTab === TAB_VISITORS && (
             <VisitorControls
+              user={user}
               master={master}
               rows={visitorRows}
               status={visitorStatus}
@@ -304,6 +320,8 @@ function StatusStrip({ inspectionState, nowMs, master, visitorRows, visitorStatu
     ['total', '전체 계정', summary.total],
     ['google', 'Google', summary.google],
     ['guest', '게스트', summary.guest],
+    ['human', '사람(스테이지 진입)', summary.human],
+    ['humanToday', '오늘 사람', summary.humanToday],
     ['today', '오늘 접속', summary.today],
     ['last7Days', '최근 7일 접속', summary.last7Days],
     ['newToday', '오늘 신규', summary.newToday],
@@ -329,7 +347,7 @@ function StatusStrip({ inspectionState, nowMs, master, visitorRows, visitorStatu
                 ))}
               </div>
               <p style={styles.stripNote}>
-                계정 기준(고유 사람 수 아님) · 날짜는 KST{summary.unknown > 0 ? ` · 인증 종류 미확인 ${summary.unknown}계정 포함` : ''}
+                계정 기준 · 사람 = 스테이지 진입 또는 랭킹 기록이 있는 계정 · 오늘 사람 = 오늘 스테이지 진입·플레이 · 날짜는 KST{summary.unknown > 0 ? ` · 인증 종류 미확인 ${summary.unknown}계정 포함` : ''}{summary.internal > 0 ? ` · 우리 테스트 ${summary.internal}계정 제외` : ''}
               </p>
             </>
           )}
@@ -348,31 +366,67 @@ function describeOperation(state, nowMs) {
   return '정상 운영'
 }
 
-function VisitorControls({ master, rows, status, onRefresh }) {
+function describeHuman(row) {
+  if (isTimestamp(row?.lastStageEnteredAt)) return `스테이지 진입 · ${formatLastPlayedAt(row.lastStageEnteredAt)}`
+  if (isTimestamp(row?.rankingPlayedAt)) return `플레이 기록 있음 · ${formatLastPlayedAt(row.rankingPlayedAt)}`
+  return '방문만 · 미확인'
+}
+
+function VisitorControls({ user, master, rows: allRows, status, onRefresh }) {
+  const [showInternal, setShowInternal] = useState(false)
+  const [markBusy, setMarkBusy] = useState({})
+  const [markFailed, setMarkFailed] = useState({})
   if (!master) return <p role="alert">최고관리자만 조회할 수 있습니다.</p>
+  const internalCount = allRows.filter(isInternalVisitor).length
+  const rows = showInternal ? allRows : allRows.filter((row) => !isInternalVisitor(row))
   const liveCount = rows.filter((row) => row.firstVisitedAt || row.lastVisitedAt).length
   const historicalCount = rows.filter((row) => !row.firstVisitedAt && !row.lastVisitedAt && row.provenance === 'historical-ranking-auth').length
   const authOnlyCount = rows.filter((row) => !row.firstVisitedAt && !row.lastVisitedAt && row.provenance === 'historical-auth-only').length
+  // 되돌릴 수 있는 표시라 확인 단계 없이 바로 바꾸고 명부를 다시 불러온다.
+  const toggleInternal = async (row) => {
+    const uid = row.uid
+    setMarkBusy((previous) => ({ ...previous, [uid]: true }))
+    setMarkFailed((previous) => ({ ...previous, [uid]: false }))
+    try {
+      await setAdminVisitorInternal(user, uid, !isInternalVisitor(row))
+      onRefresh()
+    } catch {
+      setMarkFailed((previous) => ({ ...previous, [uid]: true }))
+    } finally {
+      setMarkBusy((previous) => ({ ...previous, [uid]: false }))
+    }
+  }
   return <section aria-label="관리자 전용 접속자 명부">
     <h2>접속자 · 관리자 전용</h2>
     <p>Google 이메일은 이 보호 명부에서만 표시됩니다. 과거 시각 미확인은 방문하지 않았다는 뜻이 아닙니다.</p>
     <button type="button" style={styles.linkButton} onClick={onRefresh} disabled={status === 'loading'}>새로고침</button>
     {status === 'loading' && <p role="status">접속자를 불러오는 중입니다.</p>}
     {status === 'error' && <p role="alert">접속자 명부를 불러오지 못했습니다. 권한과 연결을 확인하고 새로고침해 주세요.</p>}
-    {status === 'ready' && rows.length === 0 && <p role="status">저장된 접속 기록이 없습니다.</p>}
+    {status === 'ready' && internalCount > 0 && <label style={styles.internalToggle}>
+      <input type="checkbox" checked={showInternal} onChange={(event) => setShowInternal(event.target.checked)} style={{ width: 20, height: 20, margin: 0 }} />
+      <span>우리 테스트 포함해서 보기 · {showInternal ? `${internalCount}계정 표시 중` : `${internalCount}계정 숨김`}</span>
+    </label>}
+    {status === 'ready' && rows.length === 0 && <p role="status">{allRows.length > 0 ? '우리 테스트 계정만 있습니다.' : '저장된 접속 기록이 없습니다.'}</p>}
     {status === 'ready' && rows.length > 0 && <div style={{ overflowX: 'auto' }}>
       <p>실제 방문 이벤트 {liveCount}계정 · 기존 랭킹 근거 {historicalCount}계정 · 인증 계정만 {authOnlyCount}계정 · 기타 미확인 {rows.length - liveCount - historicalCount - authOnlyCount}계정</p>
-      <table style={{ width: '100%', minWidth: 660, borderCollapse: 'collapse', textAlign: 'left' }}>
+      <table style={{ width: '100%', minWidth: 960, borderCollapse: 'collapse', textAlign: 'left' }}>
         <caption>계정 {rows.length}개 · 시각은 KST · 고유 사람 수가 아닙니다</caption>
-        <thead><tr>{['닉네임', 'Google 이메일', 'UID', '인증 종류', '첫 방문', '최근 방문', '기록 근거'].map((label) => <th key={label} scope="col" style={{ padding: 8 }}>{label}</th>)}</tr></thead>
-        <tbody>{rows.map((row) => <tr key={row.uid}>
-          <td style={{ padding: 8 }}>{row.nickname || '미확인'}</td>
+        <thead><tr>{['닉네임', 'Google 이메일', 'UID', '인증 종류', '사람 여부', '첫 방문', '최근 방문', '기록 근거', '관리'].map((label) => <th key={label} scope="col" style={{ padding: 8 }}>{label}</th>)}</tr></thead>
+        <tbody>{rows.map((row) => <tr key={row.uid} data-internal={isInternalVisitor(row) ? 'true' : undefined}>
+          <td style={{ padding: 8 }}>{row.nickname || '미확인'}{isInternalVisitor(row) && <small style={styles.internalTag}>내부</small>}</td>
           <td style={{ padding: 8, overflowWrap: 'anywhere' }}>{row.authType === 'anonymous' ? '게스트 · 이메일 없음' : row.authType === 'google.com' && row.email ? row.email : row.linkedGoogleEmail ? <>{row.linkedGoogleEmail}<small style={{ display: 'block' }}>연결된 Google 이메일 · 최근 로그인 방식 미상</small></> : '이메일 미확인'}</td>
           <td style={{ padding: 8, overflowWrap: 'anywhere' }}>{row.uid}</td>
           <td style={{ padding: 8 }}>{row.authType === 'anonymous' ? '게스트' : row.authType === 'google.com' ? 'Google' : '인증 종류 미확인'}</td>
+          <td style={{ padding: 8 }}>{describeHuman(row)}</td>
           <td style={{ padding: 8 }}>{formatLastPlayedAt(row.firstVisitedAt)}</td>
           <td style={{ padding: 8 }}>{formatLastPlayedAt(row.lastVisitedAt)}</td>
           <td style={{ padding: 8 }}>{row.firstVisitedAt || row.lastVisitedAt ? '실제 방문 이벤트' : row.provenance === 'historical-auth-only' ? '인증 계정만 · 방문 기록 미확인' : row.provenance === 'historical-ranking-auth' ? '기존 랭킹·인증정보 대조' : '방문 기록 미확인'}</td>
+          <td style={{ padding: 8 }}>
+            <button type="button" data-mark-uid={row.uid} style={styles.markButton} disabled={markBusy[row.uid] === true} onClick={() => { void toggleInternal(row) }}>
+              {isInternalVisitor(row) ? '내부 해제' : '내부로 표시'}
+            </button>
+            {markFailed[row.uid] && <small role="alert" style={styles.markError}>표시를 바꾸지 못했습니다. 다시 시도해 주세요.</small>}
+          </td>
         </tr>)}</tbody>
       </table>
     </div>}
@@ -514,6 +568,23 @@ const styles = {
   stripLabel: { fontSize: 12, fontWeight: 800, color: '#b9c4d4' },
   stripValue: { fontSize: 20, lineHeight: 1.1, color: '#eef3f8' },
   stripNote: { margin: 0, fontSize: 12, color: '#9caabc', lineHeight: 1.35 },
+
+  // ── 접속자 탭 ──
+  internalToggle: { display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, margin: '8px 0', cursor: 'pointer', flexWrap: 'wrap' },
+  internalTag: { marginLeft: 6, padding: '1px 6px', borderRadius: 6, background: '#3a2f17', color: '#ffd27a', fontSize: 11, fontWeight: 800 },
+  markButton: {
+    minHeight: 44,
+    minWidth: 96,
+    border: '1px solid #3a4658',
+    borderRadius: 8,
+    background: '#1a2230',
+    color: '#eef3f8',
+    padding: '8px 10px',
+    fontWeight: 800,
+    whiteSpace: 'nowrap',
+    cursor: 'pointer',
+  },
+  markError: { display: 'block', marginTop: 4, color: '#ffb4a8', fontSize: 11, fontWeight: 800 },
 
   // ── 바로가기 탭 ──
   linkGroup: { marginTop: 14 },

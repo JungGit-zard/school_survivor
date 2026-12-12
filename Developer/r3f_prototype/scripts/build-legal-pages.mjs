@@ -13,6 +13,7 @@ import {
   ACCOUNT_DELETION_URL,
   CONTACT_EMAIL,
   EFFECTIVE_DATE,
+  PRIVACY_EFFECTIVE_DATE,
   PRIVACY_TEXT,
   PRIVACY_TITLE,
   PRIVACY_URL,
@@ -55,7 +56,7 @@ footer { margin-top: 48px; font-size: .85rem; color: #6b6b76; }
 }
 `.trim()
 
-function page({ title, bodyHtml }) {
+function page({ title, bodyHtml, effectiveDate = EFFECTIVE_DATE }) {
   return `<!doctype html>
 <html lang="ko">
 <head>
@@ -67,7 +68,7 @@ function page({ title, bodyHtml }) {
 <body>
 <main>
 <h1>${escapeHtml(title)}</h1>
-<p class="meta">${escapeHtml(SERVICE_NAME)} · 시행일 ${escapeHtml(EFFECTIVE_DATE)}</p>
+<p class="meta">${escapeHtml(SERVICE_NAME)} · 시행일 ${escapeHtml(effectiveDate)}</p>
 ${bodyHtml}
 <footer>문의: <a href="mailto:${escapeHtml(CONTACT_EMAIL)}">${escapeHtml(CONTACT_EMAIL)}</a></footer>
 </main>
@@ -76,13 +77,14 @@ ${bodyHtml}
 `
 }
 
-const docPage = (title, text) => page({ title, bodyHtml: `<div class="doc">${escapeHtml(text)}</div>` })
+const docPage = (title, text, effectiveDate) => page({ title, bodyHtml: `<div class="doc">${escapeHtml(text)}</div>`, effectiveDate })
 
 // 계정 삭제 페이지는 Google Play "계정 삭제 URL" 요건(앱 이름·삭제 방법·삭제 항목·
 // 보관 항목과 기간)을 채워야 하므로 서술 구조가 다르다. 사실관계는
 // src/lib/accountDeletion.js / firebaseRanking.js 의 실제 동작과 일치해야 한다.
 const deleteAccountPage = page({
   title: '계정 및 데이터 삭제',
+  effectiveDate: PRIVACY_EFFECTIVE_DATE,
   bodyHtml: `
 <p>${escapeHtml(SERVICE_NAME)}는 이용자가 언제든지 계정과 계정에 연결된 데이터를 직접 삭제할 수 있도록 제공합니다.</p>
 
@@ -106,7 +108,7 @@ const deleteAccountPage = page({
   <li>진행 기록: 보유 골드, 누적 플레이 통계, 무기 해금·영구 강화·보스 보상 상태, 좀비 도감, 미션 진행 상태, 부정 방지 정산 기록</li>
   <li>게임 설정(언어, 진동, 효과, 캐릭터 외형·의상 등)과 마지막 플레이 스테이지·시각</li>
   <li>이용약관·개인정보처리방침 동의 기록</li>
-  <li>접속 기록(이메일 주소, 표시 이름, 최초·최근 접속 시각)</li>
+  <li>접속 기록(이메일 주소, 표시 이름, 최초·최근 접속 시각, 최근 스테이지 진입 시각)</li>
   <li>랭킹 기록: 현재 일간·주간 랭킹과 기간 없는 누적 랭킹의 본인 기록</li>
 </ul>
 
@@ -133,7 +135,7 @@ const deleteAccountPage = page({
 
 const PAGES = [
   ['delete-account.html', deleteAccountPage],
-  ['privacy.html', docPage(PRIVACY_TITLE, PRIVACY_TEXT)],
+  ['privacy.html', docPage(PRIVACY_TITLE, PRIVACY_TEXT, PRIVACY_EFFECTIVE_DATE)],
   ['terms.html', docPage(TERMS_TITLE, TERMS_TEXT)],
 ]
 

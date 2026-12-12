@@ -16,6 +16,7 @@
 //     stageId, submittedAt, lastPlayedAt, outfitId(선택, 공개 읽기) → lib/firebaseRanking.js
 //   - rankingService/v1/guestProfiles/{uid}/nickname → lib/guestRankingIdentity.js
 //   - adminVisitors/{uid}: uid, nickname, authType, email(Google만), firstVisitedAt,
+//     lastStageEnteredAt(스테이지 진입 시각), internal(운영자 테스트 표시, true만; IP는 엣지 비교만·미저장),
 //     lastVisitedAt (+ 운영자 이관 필드) → lib/firebaseAdminVisitors.js
 //   - zombieBoard/v1: title, body, nickname, createdAt(계정 비연결) → lib/firebaseBoard.js
 //   - GA4(웹, lib/analytics.js) + Android 셸의 firebase-analytics SDK(android/app/build.gradle)
@@ -33,6 +34,8 @@ export const CONTACT_EMAIL = 'zard5388@gmail.com'
 export const SERVICE_NAME = 'Escape! Zombie School'
 
 export const EFFECTIVE_DATE = '2026년 10월 29일'
+// 개인정보처리방침(과 계정 삭제 페이지)만 12-12 접속 기록 고지로 갱신. 약관 본문은 그대로다.
+export const PRIVACY_EFFECTIVE_DATE = '2026년 12월 12일'
 
 // 공개 호스팅 주소(Google Play 데이터 안전 섹션에 등록하는 URL의 정본).
 // scripts/build-legal-pages.mjs 가 이 파일을 읽어 hosting/*.html 을 생성한다.
@@ -119,9 +122,10 @@ export const PRIVACY_TEXT = `${SERVICE_NAME}(이하 "게임")은 게임 운영�
    - 판이 끝날 때마다 0점 판을 포함해 자동으로 등록됩니다.
    - 계정 식별자, 표시 이름(닉네임, 닉네임이 없으면 Google 프로필 표시 이름, 게스트는 게스트 닉네임), 점수, 생존 시간, 클리어 여부, 스테이지, 기록 시각, 마지막 플레이 시각, 그 기록을 낸 판에 입은 의상
 마. 접속 기록(모든 이용자)
-   - 게임에 접속할 때마다 계정 식별자, 표시 이름(Google 로그인 이용자는 Google 프로필 표시 이름, 게스트는 게스트 닉네임), 로그인 방식(Google 또는 게스트), 최초 접속 시각, 최근 접속 시각을 기록합니다.
+   - 게임에 접속할 때마다 계정 식별자, 표시 이름(Google 로그인 이용자는 Google 프로필 표시 이름, 게스트는 게스트 닉네임), 로그인 방식(Google 또는 게스트), 최초 접속 시각, 최근 접속 시각을 기록합니다. 스테이지에 들어가면 최근 스테이지 진입 시각도 기록합니다.
    - Google 로그인 이용자는 이메일 주소도 함께 기록합니다.
    - 운영자가 과거 인증 기록을 옮겨 온 경우 연결된 Google 이메일 주소, 옮겨 온 시각, 과거 마지막 플레이 시각이 포함될 수 있습니다.
+   - 운영자의 테스트 접속(개발용 빌드, 운영자 네트워크에서의 접속)과 자동화 프로그램으로 조작되는 것으로 보이는 브라우저의 접속에는 "내부 테스트" 표시를 남기며, 운영자는 접속 기록 명부에서 이 표시를 직접 붙이거나 지울 수 있습니다. 운영자 네트워크 여부는 Cloudflare가 요청을 처리할 때 접속 IP 주소를 운영자 목록과 비교해 판단하며, 그 IP 주소는 저장하지 않습니다.
    - 이 기록에는 IP 주소와 기기·브라우저 정보를 넣지 않습니다.
 바. 게시판(웹사이트의 좀비 게시판)
    - 글·댓글을 쓸 때 입력한 제목, 본문, 닉네임(입력하지 않으면 "익명")과 작성 시각
@@ -183,7 +187,7 @@ export const PRIVACY_TEXT = `${SERVICE_NAME}(이하 "게임")은 게임 운영�
    - 보관 국가: 게임 데이터베이스는 싱가포르(asia-southeast1) 리전, 계정 인증과 이용 통계는 미국 등 Google이 운영하는 국외 데이터센터
 나. Cloudflare, Inc.
    - 서비스: Cloudflare Pages, Cloudflare R2
-   - 위탁 업무: 웹사이트·게임 파일·음악 파일의 호스팅과 전송, 로그인 요청 중계
+   - 위탁 업무: 웹사이트·게임 파일·음악 파일의 호스팅과 전송, 로그인 요청 중계, 접속 IP 주소를 운영자 목록과 비교해 운영자 테스트 접속인지 확인(IP 주소는 저장하지 않음)
    - 이전되는 항목: IP 주소, 요청한 주소, 브라우저 정보 등 접속 정보
    - 보관 국가: Cloudflare가 운영하는 전 세계 네트워크(국외 포함)
 
@@ -209,7 +213,7 @@ export const PRIVACY_TEXT = `${SERVICE_NAME}(이하 "게임")은 게임 운영�
 11. 방침의 변경
 변경된 개인정보처리방침은 게임 내와 공개 페이지에 게시하며, 중요한 변경이 있으면 Google 로그인 이용자에게 다시 동의를 받습니다.
 
-시행일: ${EFFECTIVE_DATE}`
+시행일: ${PRIVACY_EFFECTIVE_DATE}`
 
 // 동의 게이트가 렌더할 항목 정본. id는 저장되는 동의 기록의 키와 1:1 대응한다.
 export const CONSENT_ITEMS = Object.freeze([

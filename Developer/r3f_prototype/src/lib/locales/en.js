@@ -3,6 +3,7 @@
 const SERVICE_NAME = 'Escape! Zombie School'
 const CONTACT_EMAIL = 'zard5388@gmail.com'
 const EFFECTIVE_DATE = 'October 29, 2026'
+const PRIVACY_EFFECTIVE_DATE = 'December 12, 2026'
 
 export default {
   // 웨이브 특수 첫 등장 자막 역할 줄(lib/waveDebutNotice.js, 2026-11-22).
@@ -1291,9 +1292,10 @@ D. Ranking records (all users)
    - Registered automatically each time a run ends, including runs that score 0 points.
    - Account identifier, display name (your nickname; if none, your Google profile display name; for guests, the guest nickname), score, survival time, cleared flag, stage, recorded time, last played time, outfit worn in that run
 E. Access log (all users)
-   - Each time you access the Game, the account identifier, display name (Google profile display name for Google users, guest nickname for guests), sign-in method (Google or guest), first access time, and most recent access time are recorded.
+   - Each time you access the Game, the account identifier, display name (Google profile display name for Google users, guest nickname for guests), sign-in method (Google or guest), first access time, and most recent access time are recorded. When you enter a stage, the most recent stage entry time is also recorded.
    - For users signed in with Google, the email address is also recorded.
    - If the operator migrated past authentication records, the linked Google email address, the migration time, and a past last-played time may be included.
+   - The operator's own test visits (development builds and visits from the operator's network) and visits from browsers that appear to be controlled by automation software are marked "internal test", and the operator can add or remove this mark by hand in the access log. Whether a visit comes from the operator's network is decided by Cloudflare comparing the connecting IP address with the operator's list while handling the request; that IP address is not stored.
    - IP addresses and device or browser information are not included in this log.
 F. Board (the zombie board on the website)
    - The title, body, nickname you enter (shown as the Korean word for "anonymous" if left blank), and posting time of posts and comments
@@ -1355,7 +1357,7 @@ A. Google LLC
    - Storage country: the game database is in the Singapore (asia-southeast1) region; authentication and usage statistics are in data centers operated by Google outside Korea, including the United States
 B. Cloudflare, Inc.
    - Services: Cloudflare Pages, Cloudflare R2
-   - Consigned work: hosting and delivery of the website, game files, and music files; relaying sign-in requests
+   - Consigned work: hosting and delivery of the website, game files, and music files; relaying sign-in requests; checking whether a visit is an operator test by comparing the connecting IP address with the operator's list (the IP address is not stored)
    - Transferred items: connection information such as IP address, requested URL, and browser information
    - Storage country: Cloudflare's global network (including outside Korea)
 
@@ -1381,7 +1383,7 @@ The Game has no procedure for checking users' ages. Users under 14 should obtain
 11. Changes to this policy
 A changed Privacy Policy is posted inside the Game and on the public page, and users signed in with Google are asked to consent again when material changes are made.
 
-Effective date: ${EFFECTIVE_DATE}`,
+Effective date: ${PRIVACY_EFFECTIVE_DATE}`,
   'ranking.tab.allTime': 'All-time',
   'ranking.tab.allTimeNote': 'Keeps your best continuous-run cumulative score without expiry. Separate runs are not added together.',
   'ranking.allTimeFirst': 'All-time leader',

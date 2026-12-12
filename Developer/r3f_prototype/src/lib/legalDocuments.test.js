@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   EFFECTIVE_DATE,
+  PRIVACY_EFFECTIVE_DATE,
   PRIVACY_TEXT,
   PRIVACY_VERSION,
   TERMS_TEXT,
@@ -16,7 +17,12 @@ describe('legal documents truthfulness', () => {
   it('bumps both document versions so existing users are asked to consent again', () => {
     expect(TERMS_VERSION).toBeGreaterThanOrEqual(3)
     expect(PRIVACY_VERSION).toBeGreaterThanOrEqual(3)
+    // Terms text unchanged since 10-29. 2026-12-12: privacy-only access-log disclosure update
+    // (stage entry / internal-test mark); versions unchanged.
     expect(EFFECTIVE_DATE).toBe('2026년 10월 29일')
+    expect(PRIVACY_EFFECTIVE_DATE).toBe('2026년 12월 12일')
+    expect(TERMS_TEXT).toContain('시행일: 2026년 10월 29일')
+    expect(PRIVACY_TEXT).toContain('시행일: 2026년 12월 12일')
   })
 
   it('no longer claims that email addresses are not stored', () => {
@@ -74,10 +80,39 @@ describe('legal documents truthfulness', () => {
     expect(ja['legal.privacy.text']).toContain('ブラウザのストレージ（IndexedDB）に保存するため')
   })
 
+  it('discloses the stage-entry time and the internal-test marker on the access log (2026-12-11)', () => {
+    // The access log stores lastStageEnteredAt and internal:true; the IP is only compared at the edge.
+    expect(PRIVACY_TEXT).toContain('최근 스테이지 진입 시각')
+    expect(PRIVACY_TEXT).toContain('"내부 테스트" 표시')
+    expect(PRIVACY_TEXT).toContain('그 IP 주소는 저장하지 않습니다')
+    expect(en['legal.privacy.text']).toContain('most recent stage entry time')
+    expect(en['legal.privacy.text']).toContain('that IP address is not stored')
+    expect(ja['legal.privacy.text']).toContain('最新ステージ進入日時')
+    expect(ja['legal.privacy.text']).toContain('そのIPアドレスは保存しません')
+    // The stamp is written on stage entry, not on every visit; the mark covers automation + manual marking.
+    expect(PRIVACY_TEXT).toContain('스테이지에 들어가면 최근 스테이지 진입 시각도 기록합니다')
+    expect(PRIVACY_TEXT).not.toContain('최근 접속 시각, 최근 스테이지 진입 시각을 기록합니다')
+    expect(PRIVACY_TEXT).toContain('자동화 프로그램으로 조작되는 것으로 보이는 브라우저')
+    expect(PRIVACY_TEXT).toContain('이 표시를 직접 붙이거나 지울 수 있습니다')
+    expect(en['legal.privacy.text']).toContain('When you enter a stage, the most recent stage entry time is also recorded.')
+    expect(en['legal.privacy.text']).toContain('controlled by automation software')
+    expect(en['legal.privacy.text']).toContain('add or remove this mark by hand')
+    expect(ja['legal.privacy.text']).toContain('ステージに入ると、最新ステージ進入日時も記録します')
+    expect(ja['legal.privacy.text']).toContain('自動化ソフトウェアで操作されているとみられるブラウザ')
+    expect(ja['legal.privacy.text']).toContain('手動で付けたり外したりできます')
+  })
+
+  it('lists the edge operator-test check under the Cloudflare processor entry (section 6)', () => {
+    const cloudflareEntry = (text, start) => text.slice(text.indexOf(start), text.indexOf(start) + 600)
+    expect(cloudflareEntry(PRIVACY_TEXT, '나. Cloudflare, Inc.')).toContain('운영자 테스트 접속인지 확인(IP 주소는 저장하지 않음)')
+    expect(cloudflareEntry(en['legal.privacy.text'], 'Cloudflare, Inc.')).toContain('checking whether a visit is an operator test')
+    expect(cloudflareEntry(ja['legal.privacy.text'], 'Cloudflare, Inc.')).toContain('運営者のテストアクセスかどうかを確認すること')
+  })
+
   it('keeps the English and Japanese documents on the same effective date', () => {
     expect(en['legal.terms.text']).toContain('Effective date: October 29, 2026')
-    expect(en['legal.privacy.text']).toContain('Effective date: October 29, 2026')
+    expect(en['legal.privacy.text']).toContain('Effective date: December 12, 2026')
     expect(ja['legal.terms.text']).toContain('施行日: 2026年10月29日')
-    expect(ja['legal.privacy.text']).toContain('施行日: 2026年10月29日')
+    expect(ja['legal.privacy.text']).toContain('施行日: 2026年12月12日')
   })
 })

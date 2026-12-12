@@ -10,8 +10,11 @@ const inspectionMocks = vi.hoisted(() => ({
   stop: vi.fn(),
   subscribe: vi.fn(),
 }))
-const visitorMocks = vi.hoisted(() => ({ fetch: vi.fn() }))
-vi.mock('../lib/firebaseAdminVisitors.js', () => ({ fetchAdminVisitors: visitorMocks.fetch }))
+const visitorMocks = vi.hoisted(() => ({ fetch: vi.fn(), setInternal: vi.fn() }))
+vi.mock('../lib/firebaseAdminVisitors.js', () => ({
+  fetchAdminVisitors: visitorMocks.fetch,
+  setAdminVisitorInternal: visitorMocks.setInternal,
+}))
 
 vi.mock('../lib/firebaseInspectionMode.js', () => ({
   startInspection: inspectionMocks.start,
@@ -36,6 +39,7 @@ describe('AdminPage', () => {
     inspectionMocks.stop.mockReset()
     inspectionMocks.subscribe.mockReset().mockReturnValue(vi.fn())
     visitorMocks.fetch.mockReset().mockResolvedValue([])
+    visitorMocks.setInternal.mockReset().mockResolvedValue(undefined)
   })
 
   afterEach(() => {
@@ -286,8 +290,132 @@ describe('summarizeVisitors', () => {
       { uid: 'no-times', authType: 'unknown' },
     ]
     expect(summarizeVisitors(rows, nowMs)).toEqual({
-      total: 5, google: 2, guest: 2, unknown: 1, today: 1, last7Days: 3, newToday: 1,
+      total: 5, google: 2, guest: 2, unknown: 1, today: 1, last7Days: 3, newToday: 1, human: 0, humanToday: 0, internal: 0,
     })
-    expect(summarizeVisitors([], nowMs)).toEqual({ total: 0, google: 0, guest: 0, unknown: 0, today: 0, last7Days: 0, newToday: 0 })
+    expect(summarizeVisitors([], nowMs)).toEqual({ total: 0, google: 0, guest: 0, unknown: 0, today: 0, last7Days: 0, newToday: 0, human: 0, humanToday: 0, internal: 0 })
+  })
+
+  it('drops internal rows from every count and counts humans by stage entry or ranking record', () => {
+    const nowMs = Date.parse('2026-12-10T03:00:00Z') // KST 12-10 12:00
+    const todayVisit = Date.parse('2026-12-10T01:00:00Z')
+    const rows = [
+      { uid: 'stage-today', authType: 'google.com', firstVisitedAt: todayVisit, lastVisitedAt: todayVisit, lastStageEnteredAt: todayVisit },
+      { uid: 'ranking-old', authType: 'anonymous', lastVisitedAt: Date.parse('2026-12-05T00:00:00Z'), rankingPlayedAt: Date.parse('2026-11-01T00:00:00Z') },
+      { uid: 'ranking-today', authType: 'anonymous', lastVisitedAt: todayVisit, rankingPlayedAt: todayVisit },
+      { uid: 'visit-only', authType: 'anonymous', lastVisitedAt: todayVisit },
+      { uid: 'ours-1', authType: 'google.com', internal: true, firstVisitedAt: todayVisit, lastVisitedAt: todayVisit, lastStageEnteredAt: todayVisit },
+      { uid: 'ours-2', authType: 'unknown', internal: true, rankingPlayedAt: todayVisit },
+    ]
+    expect(summarizeVisitors(rows, nowMs)).toEqual({
+      total: 4, google: 1, guest: 3, unknown: 0, today: 3, last7Days: 4, newToday: 1, human: 3, humanToday: 2, internal: 2,
+    })
+  })
+
+  it('counts 오늘 사람 by the latest human evidence day, not by a title-only visit today', () => {
+    const nowMs = Date.parse('2026-12-10T03:00:00Z') // KST 12-10 12:00
+    const todayVisit = Date.parse('2026-12-10T01:00:00Z')
+    const yesterdayKst = Date.parse('2026-12-09T14:59:59Z') // KST 12-09 23:59:59
+    const todayKstStart = Date.parse('2026-12-09T15:00:00Z') // KST 12-10 00:00
+    const humanToday = (row) => summarizeVisitors([row], nowMs).humanToday
+    // 어제 플레이, 오늘은 타이틀만 열었다 → 세지 않는다.
+    expect(humanToday({ uid: 'stage-yesterday', lastVisitedAt: todayVisit, lastStageEnteredAt: yesterdayKst })).toBe(0)
+    expect(humanToday({ uid: 'ranking-yesterday', lastVisitedAt: todayVisit, rankingPlayedAt: yesterdayKst })).toBe(0)
+    // 오늘 스테이지 진입 → 센다. 방문 시각이 없어도 근거 시각으로 판단한다.
+    expect(humanToday({ uid: 'stage-today', lastStageEnteredAt: todayKstStart })).toBe(1)
+    // 오늘 랭킹 플레이 → 센다. 스테이지 진입이 더 옛날이어도 늦은 쪽을 쓴다.
+    expect(humanToday({ uid: 'ranking-today', lastStageEnteredAt: yesterdayKst, rankingPlayedAt: todayVisit })).toBe(1)
+    // 내부 계정은 오늘 플레이해도 빠진다.
+    expect(humanToday({ uid: 'ours', internal: true, lastStageEnteredAt: todayVisit })).toBe(0)
+  })
+})
+
+describe('AdminPage visitor human/internal view', () => {
+  let container
+  let root
+  const master = { uid: 'qa-master', email: 'zard5388@gmail.com', emailVerified: true, providerIds: ['google.com'] }
+  const now = Date.now()
+  const visitorRows = [
+    { uid: 'u-stage', authType: 'google.com', lastVisitedAt: now, lastStageEnteredAt: now },
+    { uid: 'u-ranking', authType: 'anonymous', lastVisitedAt: now, rankingPlayedAt: now - 2 * 86_400_000 },
+    { uid: 'u-visit', authType: 'anonymous', lastVisitedAt: now },
+    { uid: 'u-ours', authType: 'google.com', internal: true, lastVisitedAt: now, lastStageEnteredAt: now },
+  ]
+
+  beforeEach(() => {
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+    inspectionMocks.subscribe.mockReset().mockReturnValue(vi.fn())
+    visitorMocks.fetch.mockReset().mockResolvedValue(visitorRows)
+    visitorMocks.setInternal.mockReset().mockResolvedValue(undefined)
+  })
+  afterEach(() => {
+    act(() => root.unmount())
+    container.remove()
+  })
+
+  const openVisitors = async () => {
+    await act(async () => root.render(<AdminPage user={master} />))
+    await act(async () => [...container.querySelectorAll('nav button')].find((b) => b.textContent === '접속자').click())
+  }
+  const markButton = (uid) => container.querySelector(`[data-mark-uid="${uid}"]`)
+
+  it('hides our test rows until the checkbox is ticked and labels each row by human evidence', async () => {
+    await act(async () => root.render(<AdminPage user={master} />))
+    const stat = (key) => container.querySelector(`[data-stat="${key}"] strong`).textContent
+    expect([stat('total'), stat('human'), stat('humanToday')]).toEqual(['3', '2', '1'])
+    expect(container.querySelector('[aria-label="운영 현황"]').textContent).toContain('우리 테스트 1계정 제외')
+
+    await act(async () => [...container.querySelectorAll('nav button')].find((b) => b.textContent === '접속자').click())
+    const headers = [...container.querySelectorAll('th')].map((th) => th.textContent)
+    expect(headers).toContain('사람 여부')
+    expect(headers[headers.length - 1]).toBe('관리')
+    expect(container.textContent).toMatch(/스테이지 진입 · \d{4}-/)
+    expect(container.textContent).toMatch(/플레이 기록 있음 · \d{4}-/)
+    expect(container.textContent).toContain('방문만 · 미확인')
+    expect(container.textContent).not.toContain('u-ours')
+    expect(container.textContent).toContain('1계정 숨김')
+    expect(container.querySelector('caption').textContent).toContain('계정 3개')
+
+    const checkbox = container.querySelector('input[type="checkbox"]')
+    expect(checkbox.checked).toBe(false)
+    expect(checkbox.closest('label').textContent).toContain('우리 테스트 포함해서 보기')
+    await act(async () => checkbox.click())
+    expect(container.textContent).toContain('u-ours')
+    expect(container.querySelector('tr[data-internal="true"]').textContent).toContain('내부')
+    expect(container.querySelector('caption').textContent).toContain('계정 4개')
+  })
+
+  it('marks a row internal and unmarks an internal row, then refreshes the list', async () => {
+    await openVisitors()
+    expect(visitorMocks.fetch).toHaveBeenCalledTimes(1)
+    expect(markButton('u-stage').textContent).toBe('내부로 표시')
+
+    await act(async () => markButton('u-stage').click())
+    expect(visitorMocks.setInternal).toHaveBeenCalledWith(master, 'u-stage', true)
+    expect(visitorMocks.fetch).toHaveBeenCalledTimes(2)
+
+    await act(async () => container.querySelector('input[type="checkbox"]').click())
+    expect(markButton('u-ours').textContent).toBe('내부 해제')
+    await act(async () => markButton('u-ours').click())
+    expect(visitorMocks.setInternal).toHaveBeenLastCalledWith(master, 'u-ours', false)
+    expect(visitorMocks.fetch).toHaveBeenCalledTimes(3)
+  })
+
+  it('disables only the pending row button and shows an inline message on failure', async () => {
+    let reject
+    visitorMocks.setInternal.mockReturnValueOnce(new Promise((_resolve, no) => { reject = no }))
+    await openVisitors()
+
+    await act(async () => markButton('u-visit').click())
+    expect(markButton('u-visit').disabled).toBe(true)
+    expect(markButton('u-stage').disabled).toBe(false)
+
+    await act(async () => reject(new Error('denied')))
+    expect(markButton('u-visit').disabled).toBe(false)
+    const row = markButton('u-visit').closest('tr')
+    expect(row.textContent).toContain('표시를 바꾸지 못했습니다. 다시 시도해 주세요.')
+    expect(markButton('u-stage').closest('tr').textContent).not.toContain('표시를 바꾸지 못했습니다')
+    expect(visitorMocks.fetch).toHaveBeenCalledTimes(1)
   })
 })

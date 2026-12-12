@@ -170,7 +170,7 @@ export default function ReadyGameApp({
     let stopped = false
     const recordVisit = () => {
       void import('../lib/firebaseAdminVisitors.js').then(({ recordAdminVisitor }) => (
-        stopped ? undefined : recordAdminVisitor(authUser ?? null)
+        stopped ? undefined : recordAdminVisitor(authUser ?? null, { enteredStage: screen === 'game' })
       )).catch(() => {
         if (stopped) return
         void import('../store/useGameStore.js').then(({ useGameStore }) => {
