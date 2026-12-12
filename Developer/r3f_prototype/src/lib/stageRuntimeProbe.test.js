@@ -355,3 +355,19 @@ describe('S6 A8: 풀 좀비 접촉 ×0.6 · 90초 전 행 2초 나눠 내기', (
     for (const t of row) expect(row.filter((u) => u >= t && u < t + 0.5).length).toBeLessThanOrEqual(3)
   }, LONG)
 })
+
+describe('플레이어 시작점 = 게임 시작점(getPlayerStartPosition)', () => {
+  it('S8은 (0, −11)에서 시작해, 소품 충돌을 켜도 시계탑 안에 갇히지 않고 움직인다', () => {
+    const at = []
+    runStageRuntimeProbe({ stageId: 'stage8', seed: 1, bot: KITE4, immortal: true, maxSec: 3, playerCollidesProps: true,
+      onFrame: ({ frame }) => { if (frame === 0 || frame === 179) at.push([playerPos.x, playerPos.z]) } })
+    expect(Math.hypot(at[0][0], at[0][1] + 11)).toBeLessThan(0.2)
+    expect(Math.hypot(at[1][0] - at[0][0], at[1][1] - at[0][1])).toBeGreaterThan(1)
+  }, LONG)
+  it('S4는 (0, 7)에서 시작한다', () => {
+    let first = null
+    runStageRuntimeProbe({ stageId: 'stage4', seed: 1, bot: { kind: 'IDLE' }, immortal: true, maxSec: 1,
+      onFrame: ({ frame }) => { if (frame === 0) first = [playerPos.x, playerPos.z] } })
+    expect(Math.hypot(first[0], first[1] - 7)).toBeLessThan(0.2)
+  }, LONG)
+})

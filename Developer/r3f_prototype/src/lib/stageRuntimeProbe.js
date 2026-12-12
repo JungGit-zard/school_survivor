@@ -73,6 +73,7 @@ import {
   enqueuePooledEnemySpawn,
 } from './pooledEnemySpawnDrain.js'
 import { getStageBounds, getStageConfig } from './stageConfig.js'
+import { getPlayerStartPosition } from './playerStartPosition.js'
 import { clampPlayerPosition, getPlayerMovementBounds } from './playerMovementBounds.js'
 import { canE04FireProjectile, getE04IntroSec } from './stage2ProjectileRules.js'
 import { COLLECT_RADIUS_SQ } from './pickup.js'
@@ -429,7 +430,9 @@ export function runStageRuntimeProbe({
   const originalRandom = Math.random
   Math.random = random
 
-  resetRuntimeRefs()
+  // 게임(useGameStore resetRuntimeRefs(getPlayerStartPosition))과 같은 시작점. S4 (0, 7)·S8 (0, −11), 나머지 (0, 0).
+  // 예전에는 늘 (0, 0)이라 S8에서 playerCollidesProps를 켜면 시계탑 콜라이더 안에서 시작해 한 발도 못 움직였다.
+  resetRuntimeRefs(getPlayerStartPosition(stageId))
   // 확장 공격 스냅샷 맵·풀 공격 상태는 모듈 전역이라 판마다 비운다(S1~S4는 스냅샷이 생기지 않아 영향 없음).
   clearExpansionAttacks()
   resetExpansionPoolAttacks(enemyPool)
