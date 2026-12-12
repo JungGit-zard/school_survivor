@@ -14,6 +14,7 @@ vi.mock('../../../lib/analytics.js', () => ({ trackEvent: vi.fn() }))
 import { _resetFirebaseProgressForTests, _seedHydratedFirebaseProgressForTests, _setFirebaseProgressClientForTests } from '../../../lib/firebaseProgress.js'
 import { useGameStore } from '../../../store/useGameStore.js'
 import { qaTestActions } from '../../../lib/qaTestActions.js'
+import { setQaSandboxRunActive } from '../../../lib/qaSandbox.js'
 import { UPGRADES } from '../../HUD.jsx'
 import { UPGRADE_EFFECTS } from '../../../lib/upgrades.js'
 import { getAllWeaponIds } from '../../../lib/weaponCatalog.js'
@@ -96,6 +97,7 @@ describe('weapons section coverage', () => {
 
   it('outside a sandbox run every in-run button returns false and leaves the run state alone (ranking-cheat guard)', () => {
     useGameStore.setState({ qaSandboxRun: false })
+    setQaSandboxRunActive(false) // the bridge reads this module flag, which the store's run actions keep in step
     const before = useGameStore.getState()
     for (const b of weapons.filter((x) => x.inRun)) expect(b.action(ctx()), b.id).toBe(false)
     const after = useGameStore.getState()

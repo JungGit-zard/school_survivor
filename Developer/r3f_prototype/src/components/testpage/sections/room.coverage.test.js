@@ -89,7 +89,7 @@ describe('room / outfits / models section coverage', () => {
   })
 
   it('the 준비중 flag on model buttons matches whether Player.jsx reads the QA appearance', () => {
-    const player = fs.readFileSync(fileURLToPath(new URL('../../Player.jsx', import.meta.url)), 'utf8')
+    const player = fs.readFileSync('src/components/Player.jsx', 'utf8') // vitest runs from the app root; import.meta.url is not file: under jsdom
     expect(QA_MODEL_OVERRIDE_READY).toBe(player.includes('getQaAppearance'))
     for (const id of PLAYER_APPEARANCE_VALUES) expect(byId.get(`r-model-run:${id}`).badge === '준비중').toBe(!QA_MODEL_OVERRIDE_READY)
   })

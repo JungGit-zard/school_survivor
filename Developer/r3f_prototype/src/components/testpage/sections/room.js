@@ -11,7 +11,7 @@ const STAGE = 'stage1'
 
 // 모델 덮어쓰기는 Player.jsx가 getQaAppearance()를 먼저 읽어야 보인다(P2가 넣는 한 줄).
 // P2가 합쳐지면 true로 바꾼다 — room.coverage.test.js가 Player.jsx를 읽어 이 값이 맞는지 확인한다.
-export const QA_MODEL_OVERRIDE_READY = false
+export const QA_MODEL_OVERRIDE_READY = true
 
 export const outfitName = (id) => ko[`outfit.${id}.name`] ?? id
 export const appearanceName = (id) => ko[`settings.playerAppearance.${id}`] ?? id
