@@ -212,12 +212,13 @@ describe('T-06b gainXp carry', () => {
     expect(gain('default', 4, 25)).toBe(100)
   })
 
-  it('default keeps the exact old floor(amount × growthMultiplier) path', () => {
+  // 2026-12-12 P4 수정: 예전에는 floor(4 × 1.05) = 4라 학습 +5%가 0이었다(40). 이제 carry로 정확히 42.
+  it('default carries the growth bonus on small books instead of flooring it away', () => {
     startRun('stage1')
     useGameStore.setState((s) => ({ player: { ...s.player, xp: 0, xpToNext: 1e9 }, growthMultiplier: 1.05 }))
     for (let i = 0; i < 10; i += 1) useGameStore.getState().gainXp(4)
-    expect(useGameStore.getState().player.xp).toBe(40)
-    expect(useGameStore.getState().xpCarry).toBe(0)
+    expect(useGameStore.getState().player.xp).toBe(42)
+    expect(useGameStore.getState().xpCarry).toBeCloseTo(0)
   })
 
   it('carry resets at run start', () => {

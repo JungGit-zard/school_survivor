@@ -31,6 +31,7 @@ import { DEFAULT_OUTFIT_ID, ENEMY_PROJECTILE_DAMAGE_MULTIPLIER, ENEMY_PROJECTILE
 import { grantOutfitUnlocksFromRecords, resolveRunOutfitId, syncOutfitUnlocksFromRecords } from '../lib/outfitUnlocks.js'
 import { DEFAULT_STAGE_ID, getClearContinuationStageId, getNextStageId, getStageConfig, isStageUnlocked, isStageVisible } from '../lib/stageConfig.js'
 import { getBossSpawnSec } from '../lib/burstEvents.js'
+import { accrueXp } from '../lib/stageXpBonus.js'
 import { vibrateFeedback } from '../lib/titleSettings.js'
 import {
   claimFirebaseMissionReward,
@@ -906,14 +907,15 @@ export const useGameStore = create(
     gainXp: (amount) => {
       const { player, pendingLevelUps, growthMultiplier, runLevelUps, runOutfitId, xpCarry } = get()
       let { xp, xpToNext, level } = player
-      // 의상 경험치 배율은 growthMultiplier에 곱하지 않는다(내림 때문에 +8%가 0, −5%가 −20%가 된다).
-      // 내림한 기본값 위에 carry로 판 전체에 걸쳐 정확한 비율을 준다. default는 지금과 1도 다르지 않다.
-      // 스8 상점 「응원 스티커」 경험치 버프. 버프가 없으면 배율 1이라 지금 식 그대로다.
+      // 학습 패시브(growthMultiplier) × 스8 「응원 스티커」 버프 × 의상 xpMult를 한 배율로 묶어 xpCarry에 쌓는다.
+      // 2026-12-12: 예전의 Math.floor(amount × growthMultiplier) 내림은 없앴다 — 4XP 교과서에서 학습 Lv1~6(+4~24%)이
+      // 0이 되던 버그(P4). 소수 교과서(스4~8 보너스 7.5 등)도 carry로 정확히 들어간다(lib/stageXpBonus.js accrueXp).
+      // 학습 0·기본 의상·정수 amount면 지금과 1도 다르지 않다.
       const xpBuffMul = getBuffValue(player.buffs, BUFF_STATS.XP_GAIN, getRuntimeElapsedMs(get().elapsedMs))
-      const scaledXp = xpBuffMul === 1 ? Math.floor(amount * growthMultiplier) : Math.floor(amount * growthMultiplier * xpBuffMul)
-      const outfitXp = applyOutfitXpCarry(scaledXp, xpCarry ?? 0, runOutfitId)
-      xp += outfitXp.gained
-      if (outfitXp.carry !== xpCarry) set({ xpCarry: outfitXp.carry })
+      const xpMul = growthMultiplier * xpBuffMul * getOutfitStats(runOutfitId).xpMult
+      const accrued = accrueXp(amount, xpCarry ?? 0, xpMul)
+      xp += accrued.gained
+      if (accrued.carry !== xpCarry) set({ xpCarry: accrued.carry })
       let gainedLevelUps = 0
       while (xp >= xpToNext) {
         xp -= xpToNext
