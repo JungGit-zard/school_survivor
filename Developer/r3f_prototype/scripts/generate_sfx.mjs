@@ -1426,6 +1426,88 @@ const sounds = {
     return peakTo(trimTo(mix(ring(0, 0.8), ring(0.09, 0.7), ring(0.18, 0.6), toot(0.42), toot(0.62)), 0.85), 0.85)
   })(),
 
+  // ── 버스 질주판(스8 클리어 뒤 마을버스 기사 아저씨, 45초 보너스 판) (2026-12-12 Terry 「버스기사 아저씨 만들어 로자리를 태우고
+  // 필드를 쓸면서 좀비를 마구 치어 죽이는 판」, soundmini) ──
+  // 전부 자체 합성(실제 차량·사람 녹음, 기존 게임 음원 복제 없음). 배정·간격 정본: src/lib/busRampageAudio.js.
+  // 엔진 루프는 파일이 아니다 — src/lib/busRampageAudio.js가 판 시작에 1초짜리 루프를 직접 합성해 속도에 따라 재생 속도를 바꾼다.
+  // 출발 경적 '빵빵!' 0.45s — 손님 태우고 떠나는 짧고 밝은 두 번(370/466Hz 장3도, 톱니+사각, 37Hz 진동판 버즈).
+  // 스7 예고 경적(stage7BusHorn 277/349Hz, 두 번째가 긴 '빠앙- 빠아아앙' = 위험 신호)과 B11 '빵빵'(415/523Hz + 손종)과 음높이·모양이 다르다.
+  'events/busRampageHorn': () => (() => {
+    const honk = (dur) => {
+      const n = Math.floor(SR * dur)
+      const out = new Float32Array(n)
+      const ph = [0, 0]
+      for (let i = 0; i < n; i++) {
+        const t = i / SR
+        const scoop = 1 - 0.03 * Math.exp(-t / 0.02)
+        let s = 0
+        ;[370, 466].forEach((f, k) => {
+          ph[k] += (f * scoop) / SR
+          const p = ph[k] % 1
+          s += 0.6 * (2 * p - 1) + 0.4 * (p < 0.5 ? 1 : -1)
+        })
+        const buzz = 1 - 0.15 * (0.5 + 0.5 * Math.sin(PI2 * 37 * t))
+        out[i] = s * buzz * Math.min(1, t / 0.008) * Math.min(1, (dur - t) / 0.03)
+      }
+      return louden(peakTo(mix(lowpass(lowpass(out, 3600), 4800), peakTo(bandpass(out, 900, 2600), 0.4)), 1), 1.6, 0.9)
+    }
+    return peakTo(trimTo(mix(honk(0.15), at(honk(0.24), 0.21)), 0.45), 0.5)
+  })(),
+  // 타는 곳·종점 '딩동-치익 덜컥' 1.02s — 버스 안 전자 차임 두 음(1047→831Hz, 사인 + 약한 3배음 = 8비트 삑 맛) 뒤에
+  // 공기 문 '치익'(2~6kHz 대역 노이즈가 빠르게 차고 천천히 빠짐)과 접이문 '덜컥'(나무/철 혼합 160Hz 비조화). 태울 때와 내릴 때 같은 소리.
+  // 스8 세일 끝 '딩-동'(784→587Hz 놋쇠 종, 비조화)·스5 '딩-동-댕-동'(4음 방송)과 음높이·재질이 다르다.
+  'events/busDoorChime': () => (() => {
+    const chime = (freq, t0, dur) => at(peakTo(mix(
+      strike({ freq, dur, vol: 1, tau: dur * 0.45, attack: 0.004, partials: [[1, 1], [3, 0.12, 0.5]] }),
+      synth({ wave: 'square', freq, dur: 0.05, vol: 0.12, attack: 0.002, decay: 0.02, sustain: 0.3, release: 0.02 }),
+    ), 0.7), t0)
+    const hiss = at(peakTo(bandpass(sweptNoise({ dur: 0.5, from: 6000, to: 2600, vol: 1, attack: 0.012, release: 0.38 }), 1800, 7000), 0.42), 0.52)
+    const clunk = at(mix(
+      strike({ freq: 160, freqEnd: 120, dur: 0.12, vol: 0.7, tau: 0.03, partials: [[1, 1], [2.71, 0.45, 0.5], [4.13, 0.2, 0.35]] }),
+      peakTo(bandpass(sweptNoise({ dur: 0.03, from: 3000, to: 900, vol: 1, attack: 0.0008, release: 0.02 }), 600, 3500), 0.3),
+    ), 0.86)
+    return peakTo(trimTo(mix(chime(1047, 0, 0.36), chime(831, 0.24, 0.5), hiss, clunk), 1.05), 0.55)
+  })(),
+  // 치기 4종 — 판 내내 거의 1초마다, 자주 여러 마리를 한꺼번에 친다. 그래서 전부 짧게(0.12~0.17s, 큰 것 0.41s), 80Hz 아래 컷,
+  // 휴대폰 스피커가 듣는 200~800Hz에 '퍽' 몸통을 둔다. 잔혹하지 않게: 뼈·살 찢김 대신 고무·젤리 '뿍/찍/뽁' + 장난감 소리.
+  // 1 '퍽-뿍' 0.17s — 둔탁한 몸통 + 낮은 젤리 짓눌림(대역 노이즈 1300→400Hz, 45Hz 떨림) + 내려가는 '뿌웅'(삼각파 420→210Hz).
+  'events/busSquish1': () => peakTo(trimTo(highpass(mix(
+    strike({ freq: 120, freqEnd: 70, dur: 0.14, vol: 0.85, tau: 0.04, partials: [[1, 1], [2, 0.4, 0.5]] }),
+    strike({ freq: 260, freqEnd: 170, dur: 0.08, vol: 0.6, tau: 0.022, partials: [[1, 1], [2.4, 0.3, 0.5]] }),
+    at(peakTo(bandpass(sweptNoise({ dur: 0.09, from: 1300, to: 400, vol: 1, attack: 0.004, release: 0.05, am: 45, amDepth: 0.7 }), 250, 2200), 0.55), 0.012),
+    at(synth({ wave: 'triangle', freq: 420, freqEnd: 210, dur: 0.11, vol: 0.3, attack: 0.004, decay: 0.03, sustain: 0.5, release: 0.05 }), 0.06),
+  ), 80), 0.2), 0.7),
+  // 2 '쿵-찍' 0.15s — 조금 높은 몸통 + 높은 짓눌림(2400→800Hz, 55Hz 떨림) + 고무 장난감 '삑'(1200→1700Hz, 떨림).
+  'events/busSquish2': () => peakTo(trimTo(highpass(mix(
+    strike({ freq: 150, freqEnd: 85, dur: 0.12, vol: 0.8, tau: 0.035, partials: [[1, 1], [2, 0.35, 0.5]] }),
+    strike({ freq: 330, freqEnd: 210, dur: 0.07, vol: 0.55, tau: 0.018 }),
+    at(peakTo(bandpass(sweptNoise({ dur: 0.07, from: 2400, to: 800, vol: 1, attack: 0.003, release: 0.04, am: 55, amDepth: 0.65 }), 500, 4000), 0.5), 0.01),
+    at(synth({ wave: 'sine', freq: 1200, freqEnd: 1700, dur: 0.08, vol: 0.2, attack: 0.004, decay: 0.02, sustain: 0.6, release: 0.04, vibRate: 32, vibDepth: 80 }), 0.07),
+  ), 80), 0.19), 0.7),
+  // 3 '통-뽁' 0.12s — 속 빈 머리 '통'(300Hz, 비조화 2.4배) + 병마개 '뽁'(사인 600→1400Hz 30ms) + 짧은 젤리 짓눌림.
+  'events/busSquish3': () => peakTo(trimTo(highpass(mix(
+    strike({ freq: 300, freqEnd: 240, dur: 0.12, vol: 0.85, tau: 0.03, partials: [[1, 1], [2.4, 0.45, 0.5], [3.9, 0.15, 0.3]] }),
+    strike({ freq: 110, freqEnd: 70, dur: 0.1, vol: 0.5, tau: 0.03 }),
+    at(peakTo(bandpass(sweptNoise({ dur: 0.05, from: 1800, to: 600, vol: 1, attack: 0.002, release: 0.03, am: 50, amDepth: 0.6 }), 400, 3000), 0.4), 0.02),
+    at(synth({ wave: 'sine', freq: 600, freqEnd: 1400, dur: 0.035, vol: 0.4, attack: 0.002, decay: 0.01, sustain: 0.7, release: 0.015 }), 0.08),
+  ), 80), 0.17), 0.7),
+  // 큰 것 '우당탕-휘이웅' 0.41s — 한 순간 셋 이상 쳤을 때 낱개 대신 한 번. 몸통 두 번(40ms 간격) + 볼링 핀 쓰러지는 '따닥딱'
+  // (900~1600Hz 짧은 비조화 6개, 고정 시드) + 날아가는 슬라이드 휘슬(1200→420Hz). 낱개보다 길고 밝아 '한꺼번에 쓸었다'가 들린다.
+  'events/busSquishBig': () => (() => {
+    const rnd = makeRng(0xb05b)
+    const layers = [
+      strike({ freq: 130, freqEnd: 70, dur: 0.16, vol: 0.9, tau: 0.045, partials: [[1, 1], [2, 0.4, 0.5]] }),
+      strike({ freq: 280, freqEnd: 180, dur: 0.09, vol: 0.6, tau: 0.022, partials: [[1, 1], [2.4, 0.3, 0.5]] }),
+      at(strike({ freq: 150, freqEnd: 85, dur: 0.14, vol: 0.75, tau: 0.04, partials: [[1, 1], [2, 0.35, 0.5]] }), 0.04),
+      at(peakTo(bandpass(sweptNoise({ dur: 0.1, from: 2000, to: 500, vol: 1, attack: 0.003, release: 0.06, am: 48, amDepth: 0.7 }), 300, 3000), 0.5), 0.01),
+    ]
+    for (let k = 0; k < 6; k++) {
+      layers.push(at(strike({ freq: 900 + rnd() * 700, dur: 0.05, vol: 0.18 + rnd() * 0.12, tau: 0.012, partials: [[1, 1], [2.76, 0.5, 0.6], [5.4, 0.2, 0.4]] }), 0.06 + k * 0.022 + rnd() * 0.01))
+    }
+    layers.push(at(slideWhistle({ dur: 0.26, freqAt: (t) => 1200 * Math.pow(420 / 1200, t / 0.26), ampAt: (t) => Math.min(1, t / 0.02) * Math.min(1, (0.26 - t) / 0.08), vibRate: 9, vibDepth: 0.015, breath: 0.1, vol: 0.32 }), 0.15))
+    return peakTo(trimTo(highpass(mix(...layers), 80), 0.42), 0.75)
+  })(),
+
   // ── 부서지는 노점·화난 주인(스7 붕어빵 노점, 스8 상점가 노점 4개) + 스8 상점·반짝 세일·셔터·뻥튀기 (2026-12-05 soundmini) ──
   // 전부 자체 합성(실제 녹음·기존 게임 음원 없음). 배정·간격·거리 감쇠 정본: src/lib/stallSfx.js, src/lib/stageShopSfx.js.
   // 주인 목소리(고함·한숨·「그만 좀 밀어!」)와 할아버지 「뻥이요~」는 scripts/generate_voice_sfx.mjs.

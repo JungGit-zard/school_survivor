@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { acquireStreamingBgm } from '../lib/streamingBgm.js'
+import { useGameStore } from '../store/useGameStore.js'
 
 // Owner attachments are already hosted byte-for-byte on Cloudflare R2/CDN.
 // The legacy component name is retained to keep the existing gameplay mount unchanged.
@@ -37,12 +38,27 @@ export function getStageBgmUrl(stageId) {
   return Number(match[1]) % 2 === 1 ? STAGE1_BGM_URL : STAGE2_BGM_URL
 }
 
+// 2026-12-12 soundmini: bus rampage (Stage 8 clear → village-bus driver → 45 s round on the Stage 7 village board).
+// From boarding until the player leaves gameplay the store's `busRampage` is non-null (it stays, with done: true,
+// behind the result screen) and the music is the village song; `currentStageId` stays 'stage8' the whole time.
+// Same value as lib/busRampage.js BUS_RAMPAGE_BOARD_ID (not imported: that module pulls in gameplay code).
+export const BUS_RAMPAGE_BGM_STAGE_ID = 'stage7'
+
+// The one place that decides which stage's track the gameplay screen plays.
+export function getEffectiveBgmStageId(stageId, busRampage) {
+  return busRampage != null ? BUS_RAMPAGE_BGM_STAGE_ID : stageId
+}
+
 // Owner rule (2026-10-27): stage music never stops for the story intro, NPC
 // dialogue, quest inventory, the pause menu, level-up or the results screen.
 // The track is held for the whole stage visit, so `phase` is intentionally not
 // read here; only a hidden tab silences it (inside streamingBgm).
+// Track switch (bus rampage on/off) = this effect releases the old URL and acquires the new one in the same commit.
+// streamingBgm keeps the old track playing as a bridge until the new one fires 'playing' (cap BRIDGE_MAX_MS), so
+// there is no silent gap; the old track is not restarted, it simply hands over.
 export default function Stage1Bgm({ stageId, gameKey }) {
-  const bgmUrl = getStageBgmUrl(stageId)
+  const busRampageActive = useGameStore((state) => state.busRampage != null)
+  const bgmUrl = getStageBgmUrl(getEffectiveBgmStageId(stageId, busRampageActive ? true : null))
 
   useEffect(() => {
     if (!bgmUrl) return undefined

@@ -8,6 +8,7 @@ import { loadSchoolyardDressingScene, attachSchoolyardDressing, cullSchoolyardDr
 import Stage6FinishTape from './Stage6FinishTape.jsx'
 import Stage6StoryScene from './Stage6StoryScene.jsx'
 import VillageExitBike from './VillageExitBike.jsx'
+import Stage8ExitBus from '../Stage8ExitBus.jsx'
 
 export default function ExpansionStageEnvironment({stageId,staticPose=false}) {
  const {halfX,halfZ}=getStageBounds(stageId)
@@ -49,5 +50,7 @@ export default function ExpansionStageEnvironment({stageId,staticPose=false}) {
    {stageId==='stage6'&&!staticPose&&<Stage6StoryScene/>}
    {/* Stage 7 탈출구 = 니쿠오가 세워 둔 바이크(VillageExitBike.jsx): Studio 바닥 그룹 밖 형제, 그림만. */}
    {root.userData.exitBike&&<VillageExitBike bike={root.userData.exitBike}/>}
+   {/* Stage 8 탈출구가 열리면 옆에 마을버스 + 손짓하는 버스기사(Stage8ExitBus.jsx): 그림만, 콜라이더 없음. */}
+   {stageId==='stage8'&&!staticPose&&<Stage8ExitBus/>}
  </>
 }

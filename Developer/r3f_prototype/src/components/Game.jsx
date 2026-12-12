@@ -229,6 +229,9 @@ export default function Game() {
       })
     }
 
+    // 마을버스 판(store.busRampage가 있는 동안 — 판 중·결과 화면 뒤): 카메라·screenBounds는 BusRampageScene이 쓴다. 본편 추적은 건너뛴다.
+    if (useGameStore.getState().busRampage != null) return
+
     // smooth camera follow + 경계 클램프.
     // 플레이어를 따라가되, 카메라 시야가 맵(±48)을 넘으면 focus를 맵 안으로 고정한다.
     // → 가장자리에서 스크롤이 멈추고 캐릭터는 화면 끝(벽)까지만, 빈/잘린 바닥이 안 보인다.

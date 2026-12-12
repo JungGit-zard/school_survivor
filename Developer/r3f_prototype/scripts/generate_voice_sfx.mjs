@@ -210,6 +210,20 @@ const VOICE_SFX = {
     { t: 0, v: 'uh', amp: 0, voice: 0, noise: 1 }, { t: 0.03, v: 'uh', amp: 0.9, voice: 1, noise: 0.15 }, { t: 0.18, v: 'uh', amp: 0.85, voice: 1, noise: 0.12 }, { t: 0.24, v: 'ng', amp: 0.6, voice: 1, noise: 0.1 },
     { t: 0.32, v: 'ee', amp: 0.9, voice: 1, noise: 0.1 }, { t: 0.42, v: 'ee', amp: 0.8, voice: 1, noise: 0.1 }, { t: 0.5, v: 'oh', amp: 1, voice: 1, noise: 0.1 }, { t: 0.9, v: 'oh', amp: 0.7, voice: 1, noise: 0.14 }, { t: 1, v: 'oh', amp: 0, voice: 1, noise: 0.2 },
   ] }) },
+  // 버스 질주판 마을버스 기사 아저씨(2026-12-12 soundmini). 노점 주인과 같은 남자 의사 음성(vendorVoice 'male' = 중년 아저씨 F0 ×1.1).
+  // 실제 인물 녹음·모사 없음, 음절 리듬과 억양만 옮긴 8비트 3포먼트 합성. 배정 정본: src/lib/busRampageAudio.js.
+  // 출발 「꽉 잡아!」 0.8s — 꽉(ㄲ 무성 파열 → 오→아 미끄러짐 → ㄱ 막힘) 잡(ㅈ 파열 → 아 → ㅂ 막힘) 아!(가장 높고 크게, 끝에서 떨어짐).
+  busDriverGo: { dir: 'events', synth: () => vendorVoice('male', { dur: 0.8, targetLoudness: 0.2, seed: 0x6711, drive: 1.4, f0: [[0, 150], [0.15, 175], [0.35, 150], [0.5, 165], [0.7, 210], [1, 150]], vib: { rate: 6, depth: 0.025 }, jitter: 0.015, frames: [
+    { t: 0, v: 'oh', amp: 0, voice: 0, noise: 1 }, { t: 0.03, v: 'oh', amp: 0.6, voice: 0, noise: 1 }, { t: 0.07, v: 'oh', amp: 0.9, voice: 1, noise: 0.15 }, { t: 0.14, v: 'aa', amp: 1, voice: 1, noise: 0.12 }, { t: 0.27, v: 'aa', amp: 0.7, voice: 1, noise: 0.12 }, { t: 0.31, v: 'aa', amp: 0, voice: 0, noise: 0 },
+    { t: 0.36, v: 'ee', amp: 0, voice: 0, noise: 1 }, { t: 0.39, v: 'ee', amp: 0.55, voice: 0, noise: 1 }, { t: 0.43, v: 'aa', amp: 0.95, voice: 1, noise: 0.12 }, { t: 0.55, v: 'aa', amp: 0.8, voice: 1, noise: 0.12 }, { t: 0.59, v: 'aa', amp: 0, voice: 0, noise: 0 },
+    { t: 0.63, v: 'aa', amp: 0, voice: 1, noise: 0.1 }, { t: 0.67, v: 'aa', amp: 1, voice: 1, noise: 0.14 }, { t: 0.88, v: 'uh', amp: 0.5, voice: 1, noise: 0.2 }, { t: 1, v: 'uh', amp: 0, voice: 1, noise: 0.3 },
+  ] }) },
+  // 종점 「종점이다~」 1.1s — 종(ㅈ 파열 → 오 → ㅇ) 점(ㅈ → 어 → ㅁ 비음) 이(ㅣ) 다~(ㄷ 짧은 파열 → 길게 끄는 아, 노래하듯 떨리며 내려감).
+  busDriverEnd: { dir: 'events', synth: () => vendorVoice('male', { dur: 1.1, targetLoudness: 0.19, seed: 0x6712, drive: 1.3, f0: [[0, 160], [0.25, 150], [0.32, 175], [0.5, 165], [0.6, 180], [0.72, 200], [0.85, 185], [1, 135]], vib: { rate: 5.5, depth: 0.04 }, jitter: 0.014, frames: [
+    { t: 0, v: 'ee', amp: 0, voice: 0, noise: 1 }, { t: 0.03, v: 'ee', amp: 0.5, voice: 0, noise: 1 }, { t: 0.06, v: 'oh', amp: 0.95, voice: 1, noise: 0.12 }, { t: 0.18, v: 'oh', amp: 0.85, voice: 1, noise: 0.12 }, { t: 0.22, v: 'ng', amp: 0.6, voice: 1, noise: 0.1 }, { t: 0.28, v: 'ng', amp: 0.3, voice: 1, noise: 0.1 },
+    { t: 0.31, v: 'ee', amp: 0.5, voice: 0, noise: 1 }, { t: 0.34, v: 'uh', amp: 0.95, voice: 1, noise: 0.12 }, { t: 0.45, v: 'uh', amp: 0.8, voice: 1, noise: 0.12 }, { t: 0.49, v: 'ng', amp: 0.55, voice: 1, noise: 0.1 },
+    { t: 0.55, v: 'ee', amp: 0.85, voice: 1, noise: 0.1 }, { t: 0.66, v: 'ee', amp: 0.7, voice: 1, noise: 0.1 }, { t: 0.69, v: 'aa', amp: 0.2, voice: 0, noise: 0.8 }, { t: 0.72, v: 'aa', amp: 1, voice: 1, noise: 0.12 }, { t: 0.9, v: 'aa', amp: 0.7, voice: 1, noise: 0.15 }, { t: 1, v: 'aa', amp: 0, voice: 1, noise: 0.25 },
+  ] }) },
 }
 
 // 「그만 좀 밀어!」 억양(남녀 공용, 여자는 vendorVoice가 F0를 올린다): 그만(높게) → 좀(내려감) → 밀(다시 오름) → 어!(가장 높게, 끝에서 떨어짐).

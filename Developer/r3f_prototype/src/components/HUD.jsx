@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, useMemo, useRef } from 'react'
 import '../assets/fonts/nanumMyeongjo.css'
 import { useShallow } from 'zustand/react/shallow'
-import { useGameStore, STAGE1_INTRO_IDS, getStageIntroIds } from '../store/useGameStore.js'
+import { useGameStore, STAGE1_INTRO_IDS, getStageIntroIds, selectBusRampageOfferPending } from '../store/useGameStore.js'
 import { useAuthStore } from '../store/useAuthStore.js'
 import { enemyHandleScratch, enemyPool, joystickDir, playerPos, portalTarget } from '../lib/refs.js'
 import { ENEMY_SIZE_MULTIPLIER, ENEMY_STATS } from './Enemy.jsx'
@@ -115,6 +115,9 @@ import matildaConversationPortraitSrc from '../assets/character/matilda_conversa
 import rosariIntroPortraitSrc from '../assets/character/rosari_intro.jpg'
 import escapeSuccessSrc from '../assets/escape_success.webp'
 import NikuoCut, { STAGE7_RIDE_LINES, STAGE7_RIDE_QUESTION_KEY, STAGE7_RIDE_RACER_SRC, isNikuoCutStage as isNikuoCutStageFor } from './NikuoCut.jsx'
+import BusDriverCut, { isBusDriverCutStage as isBusDriverCutStageFor } from './BusDriverCut.jsx'
+import BusRampageHud from './BusRampageHud.jsx'
+import { prepareBusRampageAudio } from '../lib/busRampageAudio.js'
 import Stage6StoryCut from './Stage6StoryCut.jsx'
 import { shouldPlayStage6Story } from '../lib/stage6StoryScene.js'
 import ButtonCurrencyIcon from './ButtonCurrencyIcon.jsx'
@@ -886,6 +889,7 @@ export default function HUD({
     confirmWeaponReplacement, cancelWeaponReplacement, discardPendingWeapon,
     cheatAcquireWeapon, resumeFromLevelup,
     restartCurrentStage, continueToNextStage, continuousScoreBase, escapeResult,
+    busRampageActiveFlag, busRampageDone, busRampageArrivalSeen, busRampageOfferPending,
     togglePause, resumeGame, quitPausedRun, spawnMatilda,
     closeStudentDialogue, advanceIntro, skipIntro, toggleQuestInventory, closeQuestInventory,
     clearQuestToast, markQuestInventorySeen,
@@ -938,6 +942,11 @@ export default function HUD({
     continueToNextStage:   s.continueToNextStage,
     continuousScoreBase:   s.continuousScoreBase ?? 0,
     escapeResult:         s.escapeResult,
+    // 버스 판: 마운트 판단용 불리언만 고른다(처치·초는 BusRampageHud가 직접 구독 — 처치마다 HUD 전체가 다시 그려지지 않게).
+    busRampageActiveFlag: s.busRampage?.active === true,
+    busRampageDone:       s.busRampage?.done === true,
+    busRampageArrivalSeen: s.busRampage?.arrivalSeen === true,
+    busRampageOfferPending: selectBusRampageOfferPending(s),
     togglePause:          s.togglePause,
     resumeGame:           s.resumeGame,
     quitPausedRun:        s.quitPausedRun,
@@ -1009,6 +1018,40 @@ export default function HUD({
   }, [part1EndingOpen, part1EndingIndex])
   // Stage 3 탈출(보스 처치 여부 무관)마다 니쿠오 컷 → 선택 → (레이서) → 로비. 컷 상태는 NikuoCut.jsx가 가진다.
   const isNikuoCutStage = isNikuoCutStageFor(phase, currentStageId)
+  // Stage 8 탈출 → 마을버스 기사 컷(Terry 2026-12-12). phase는 컷·버스 판·종점 카드 내내 'cleared'.
+  // - 제안 컷: 스8 클리어 + 랭킹 쓰기가 기다리는 중 + 버스 판을 아직 시작하지 않음(busRampage null) — 두 번 뜰 수 없다.
+  //   탑니다 → startBusRampage(), 타지 않습니다 → declineBusRampage()(0점으로 결과 확정 → 대기가 풀려 컷이 내려가고 결과창).
+  // - 버스 판(busRampage.active): 아래 return 앞에서 HUD 전체를 BusRampageHud 하나로 바꾼다(일시정지·HP·XP·무기·결과창 없음).
+  // - 판 끝(busRampage.done): 기사 「종점」 카드 → 탭 → markBusRampageArrivalSeen() → 일반 Stage 8 결과창(로비로 바로 가지 않는다).
+  //   카드를 닫았는지는 스토어 busRampage.arrivalSeen — 결과창에서 코인샵·미션에 갔다 와 HUD가 다시 마운트돼도 다시 뜨지 않는다.
+  //   카드가 닫힐 때까지는 버스 전용 화면(아래 return 앞)이라 일반 상단 줄·HP·무기·일시정지가 비치지 않는다.
+  // 정본 판정은 스토어 selectBusRampageOfferPending(이번 런의 Stage 8 결과가 기다리는 중 + busRampage null). 스테이지 확인은 겹쳐 둔다.
+  const busDriverOfferOpen = isBusDriverCutStageFor(phase, currentStageId) && busRampageOfferPending
+  const busRampageActive = phase === 'cleared' && busRampageActiveFlag
+  const busArrivalOpen = phase === 'cleared' && busRampageDone && !busRampageActive && !busRampageArrivalSeen
+  const busFlowHidesResult = busDriverOfferOpen || busRampageActive || busArrivalOpen
+  // 제안 컷이 뜰 때 버스 판 소리(엔진 루프·효과음)를 미리 준비한다(soundmini lib/busRampageAudio.js). BGM은 건드리지 않는다.
+  useEffect(() => {
+    if (busDriverOfferOpen) prepareBusRampageAudio()
+  }, [busDriverOfferOpen])
+  // 두 선택은 늘 실제 함수다. 컷은 누르는 순간 닫히므로, 스토어가 판을 시작하지 못하면(false·액션 없음)
+  // 0점으로 결과를 확정해 숨은 결과창 뒤에 멈춰 있지 않게 한다.
+  const declineBus = useCallback(() => {
+    const s = useGameStore.getState()
+    if (typeof s.declineBusRampage === 'function' && s.declineBusRampage()?.ok === true) return
+    s.finalizeDeferredStageResult?.({ racerKills: 0 })
+  }, [])
+  const boardBus = useCallback(() => {
+    const s = useGameStore.getState()
+    if (typeof s.startBusRampage === 'function' && s.startBusRampage() === true) return
+    declineBus()
+  }, [declineBus])
+  const closeBusArrival = useCallback(() => {
+    const s = useGameStore.getState()
+    if (typeof s.markBusRampageArrivalSeen === 'function') s.markBusRampageArrivalSeen()
+    // 액션이 없으면(배선 누락) 같은 표시를 직접 남긴다 — 카드가 닫히지 않아 결과창에 못 가는 일은 없게.
+    else if (s.busRampage) useGameStore.setState({ busRampage: { ...s.busRampage, arrivalSeen: true } })
+  }, [])
   // 6→7 바이크 구간(lib/slteraRacerBonus.js 스위치, 지금은 DEV ?qaStage6Ride=1 에서만 켜짐): 1부 엔딩 컷이 끝난 뒤
   // 같은 니쿠오 컷 → 탑니다(레이서) / 타지 않습니다 → finalizeDeferredStageResult({ racerKills }) → 로비.
   // 스위치가 꺼져 있으면(플레이어) false라 Stage 6 엔딩은 지금과 똑같다.
@@ -1595,6 +1638,24 @@ export default function HUD({
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [closeQuestInventory, isPauseSettingsOpen, questInventoryOpen, resultExitConfirm, togglePause])
+
+  // Stage 8 마을버스 판 동안 화면에는 남은 시간 + 친 좀비 수만(조이스틱은 GameplayScreen 쪽). 모든 훅 뒤라 안전하다.
+  // 「종점」 카드가 닫힐 때까지도 같은 버스 전용 화면이다(카드 + 마지막 시간·처치 수). 닫히면 아래 일반 결과창으로.
+  if (busRampageActive || busArrivalOpen) {
+    return (
+      <div data-testid="hud-bus-rampage" style={styles.root}>
+        <BusRampageHud />
+        {busArrivalOpen && (
+          <BusDriverCut
+            key={`bus-arrival-${gameKey}`}
+            mode="arrival"
+            onFinish={closeBusArrival}
+            dialogueStyles={nikuoCutDialogueStyles}
+          />
+        )}
+      </div>
+    )
+  }
 
   return (
     <div style={styles.root}>
@@ -2187,13 +2248,17 @@ export default function HUD({
       )}
 
       {phase === 'cleared' && !clearPanelHeld && !stage6StoryOpen && (
-        <div data-testid="escape-success-screen" style={{ ...styles.overlay, ...styles.escapeOverlay, ...(isNikuoCutStage ? { visibility: 'hidden' } : null) }} aria-hidden={part1EndingOpen || isNikuoCutStage || resultExitConfirm ? 'true' : undefined}>
+        <div data-testid="escape-success-screen" style={{ ...styles.overlay, ...styles.escapeOverlay, ...(isNikuoCutStage || busFlowHidesResult ? { visibility: 'hidden' } : null) }} aria-hidden={part1EndingOpen || isNikuoCutStage || busFlowHidesResult || resultExitConfirm ? 'true' : undefined}>
           <section style={styles.escapePanel} aria-labelledby="escape-success-title">
             <img src={escapeSuccessSrc} alt="" style={styles.escapeImage} />
             <div style={styles.escapeContent}>
               <h2 id="escape-success-title" style={styles.escapeTitle}><PopupMascotTitle popup="escapeSuccess">{t(isPart1Finale ? 'hud.part1Complete.title' : 'hud.escapeSuccess')}</PopupMascotTitle></h2>
               <p data-testid="escape-total-score" style={styles.escapeScore}>{t('hud.continuousScore', { score: gameNumber(clearTotalScore) })}</p>
               <p style={styles.escapeStageScore}>{t('hud.stageScore', { score: gameNumber(stageClearScore) })}</p>
+              {/* 마을버스 판 보너스(치어 죽인 좀비 × 1점) — 0보다 클 때만. Stage 3 racerBonus는 결과창 없이 로비로 가므로 스8만. */}
+              {currentStageId === 'stage8' && escapeResult?.racerBonus > 0 && (
+                <p data-testid="escape-bus-bonus" style={styles.escapeStageScore}>{t('hud.busRampage.bonus', { bonus: gameNumber(escapeResult.racerBonus) })}</p>
+              )}
               <p data-testid="escape-continue-hint" style={styles.escapeHint}>{t(isPart1Finale ? 'hud.part1Complete.hint' : continuationStageId ? 'hud.continueScoreHint' : nextStageId ? 'hud.bossRequiredForNextStage' : 'hud.continuousRunComplete')}</p>
               {isPart1Finale && (
                 <div data-testid="part1-endless-teaser" role="note" aria-disabled="true" style={styles.part1EndlessTeaser}>
@@ -2203,7 +2268,7 @@ export default function HUD({
               <OutfitUnlockCard outfitIds={newlyUnlockedOutfitIds} onOpenRosariRoom={onOpenRosariRoom} />
               <div data-testid="result-primary-actions" style={styles.escapeActions}>
                 {/* Stage 3은 니쿠오 컷 → 선택 → (레이서) → 로비가 유일한 출구라 이어 가기를 띄우지 않는다(첫 프레임 포함). */}
-                {continuationStageId && !isPart1Finale && !isNikuoCutStage && (
+                {continuationStageId && !isPart1Finale && !isNikuoCutStage && !busFlowHidesResult && (
                   <button type="button" data-testid="escape-continue-next-stage" data-ui-sfx="confirm" style={styles.escapeContinueBtn} onClick={continueToNextStage}>
                     {t('hud.continueNextStage')}
                   </button>
@@ -2428,6 +2493,15 @@ export default function HUD({
           racerSrc={STAGE7_RIDE_RACER_SRC}
           questionKey={STAGE7_RIDE_QUESTION_KEY}
           onFinish={onGoToLobby ?? onGoToTitle}
+          dialogueStyles={nikuoCutDialogueStyles}
+        />
+      )}
+      {/* Stage 8 마을버스 기사 제안 컷. 판 뒤 「종점」 카드는 위 버스 전용 화면이 key를 달리해 따로 띄운다. */}
+      {busDriverOfferOpen && (
+        <BusDriverCut
+          key={`bus-offer-${gameKey}`}
+          onBoard={boardBus}
+          onDecline={declineBus}
           dialogueStyles={nikuoCutDialogueStyles}
         />
       )}

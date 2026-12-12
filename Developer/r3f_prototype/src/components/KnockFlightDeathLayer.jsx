@@ -87,23 +87,30 @@ function upload(x, count) {
 }
 function toon(hex) { return new THREE.MeshToonMaterial({ color: hex, gradientMap: getToonGradient() }) }
 
-export default function KnockFlightDeathLayer({ resetKey, pool = knockFlightDeathPool }) {
+// active(선택): 주면 store phase 대신 이 값으로 돈다(마을버스 판 — phase가 'cleared'로 남는 별도 장면). 생략 = 본편 그대로('playing'일 때만).
+// onPop(선택): 몸이 터진 자리 콜백(x, z, scale, palette). 생략 = 본편 그대로(정화 학생을 앉힌다).
+const spawnStudentAtPop = (x, z, scale, palette) => { spawnPurifiedStudent(purifiedStudentPool, x, 0, z, scale, palette) }
+export default function KnockFlightDeathLayer({ resetKey, pool = knockFlightDeathPool, active, onPop = spawnStudentAtPop }) {
+  // Instance buffers are sized from the pool this layer draws (the bus round passes a bigger pool than the default 24/96):
+  // drawing more instances than a buffer holds is a WebGL "vertex buffer is not big enough" error and a dropped draw.
+  const bodyCapacity = pool.capacity ?? KNOCK_FLIGHT_CAPACITY
+  const puffCapacity = pool.puffCapacity ?? KNOCK_FLIGHT_PUFF_CAPACITY
   const meshes = useMemo(() => {
     const { groups, outline } = buildKnockFlightGeometries()
     const body = {
-      skin: makeIM(groups.skin, toon(0xffffff), KNOCK_FLIGHT_CAPACITY, true),
+      skin: makeIM(groups.skin, toon(0xffffff), bodyCapacity, true),
       // Eyes stay unlit (bright like the pooled zombies' emissive eyes).
-      eye: makeIM(groups.eye, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), KNOCK_FLIGHT_CAPACITY, true),
-      cloth: makeIM(groups.cloth, toon(0xffffff), KNOCK_FLIGHT_CAPACITY, true),
-      legs: makeIM(groups.legs, toon(0xffffff), KNOCK_FLIGHT_CAPACITY, true),
-      dark: makeIM(groups.dark, toon(SHOE_COLOR), KNOCK_FLIGHT_CAPACITY, false),
+      eye: makeIM(groups.eye, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), bodyCapacity, true),
+      cloth: makeIM(groups.cloth, toon(0xffffff), bodyCapacity, true),
+      legs: makeIM(groups.legs, toon(0xffffff), bodyCapacity, true),
+      dark: makeIM(groups.dark, toon(SHOE_COLOR), bodyCapacity, false),
     }
-    const out = makeIM(outline, new THREE.MeshBasicMaterial({ color: 0x050209, side: THREE.BackSide, transparent: true, opacity: 0.96, depthWrite: false }), KNOCK_FLIGHT_CAPACITY, false)
+    const out = makeIM(outline, new THREE.MeshBasicMaterial({ color: 0x050209, side: THREE.BackSide, transparent: true, opacity: 0.96, depthWrite: false }), bodyCapacity, false)
     const puffMaterial = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: getToonGradient(), emissive: 0xffffff, emissiveIntensity: 0.18 })
-    const puff = makeIM(new THREE.IcosahedronGeometry(KNOCK_FLIGHT_PUFF_RADIUS, 0), puffMaterial, KNOCK_FLIGHT_PUFF_CAPACITY, true)
+    const puff = makeIM(new THREE.IcosahedronGeometry(KNOCK_FLIGHT_PUFF_RADIUS, 0), puffMaterial, puffCapacity, true)
     body.skin.name = 'knock-flight-skin'; out.name = 'knock-flight-outline'; puff.name = 'knock-flight-puffs'
-    return { body, out, puff, all: [...Object.values(body), out, puff] }
-  }, [])
+    return { body, out, puff, all: [...Object.values(body), out, puff], bodyCapacity, puffCapacity }
+  }, [bodyCapacity, puffCapacity])
   useEffect(() => () => { for (const x of meshes.all) { x.geometry.dispose(); x.material.dispose(); x.dispose() } }, [meshes])
   useLayoutEffect(() => {
     resetKnockFlightPool(pool)
@@ -111,13 +118,13 @@ export default function KnockFlightDeathLayer({ resetKey, pool = knockFlightDeat
   }, [meshes, pool, resetKey])
 
   useFrame((_, delta) => {
-    if (useGameStore.getState().phase !== 'playing') return // the flight freezes with the game (pause / level-up)
+    if (typeof active === 'boolean' ? !active : useGameStore.getState().phase !== 'playing') return // the flight freezes with the game (pause / level-up)
     stepKnockFlightPool(pool, delta)
     // After the pop the zombie is "purified" like every other kill: the sitting student appears at the burst spot.
-    drainKnockFlightPops(pool, (x, z, scale, palette) => { spawnPurifiedStudent(purifiedStudentPool, x, 0, z, scale, palette) })
+    drainKnockFlightPops(pool, onPop)
     const { body, out, puff } = meshes
     let n = 0
-    for (let i = 0; i < pool.capacity; i += 1) {
+    for (let i = 0; i < pool.capacity && n < meshes.bodyCapacity; i += 1) {
       if (!pool.active[i]) continue
       const k = pool.scale[i]
       pos.set(pool.x[i], pool.y[i], pool.z[i]); euler.set(pool.rx[i], pool.ry[i], pool.rz[i]); quat.setFromEuler(euler); scl.set(k, k, k)
@@ -132,7 +139,7 @@ export default function KnockFlightDeathLayer({ resetKey, pool = knockFlightDeat
     for (const key of KNOCK_FLIGHT_BODY_GROUPS) upload(body[key], n)
     upload(out, n)
     let p = 0
-    for (let i = 0; i < pool.puffCapacity; i += 1) {
+    for (let i = 0; i < pool.puffCapacity && p < meshes.puffCapacity; i += 1) {
       if (!pool.puffActive[i]) continue
       const s = getKnockFlightPuffScale(pool.puffAge[i], pool.puffLife[i], pool.puffSize[i])
       pos.set(pool.puffX[i], pool.puffY[i], pool.puffZ[i]); euler.set(pool.puffAge[i] * 3, pool.puffAge[i] * 2, 0); quat.setFromEuler(euler); scl.set(s, s, s)

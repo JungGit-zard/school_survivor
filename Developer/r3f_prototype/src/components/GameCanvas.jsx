@@ -30,6 +30,10 @@ import { isRacerOverlayOpen, subscribeRacerOverlay } from '../lib/racerOverlaySt
 import { EXPANSION_STAGE_VISUALS } from '../lib/expansionVisuals.js'
 import { t } from '../lib/i18n.js'
 import MatildaKissDeathFx from './MatildaKissDeathFx.jsx'
+import BusRampageScene from './BusRampageScene.jsx'
+import { BUS_RAMPAGE_STAGE_ID, RAMPAGE_SPECIALS } from '../lib/busRampage.js'
+
+const NO_EXTRA_PREBUILD = Object.freeze([])
 import { getMatildaKissStage, isMatildaKissGrayscale, MATILDA_KISS_GRAYSCALE_FADE_MS, subscribeMatildaKissStage } from '../lib/matildaKissDeath.js'
 
 // ponytail: dev-only QA handle. window.gameThree.getState() lets QA read gameplay materials
@@ -76,7 +80,14 @@ export default function GameCanvas({ gameKey, phase }) {
   const matildaKissStage = useSyncExternalStore(subscribeMatildaKissStage, getMatildaKissStage)
   const matildaGrayscale = isMatildaContactDeath && isMatildaKissGrayscale(matildaKissStage)
   // 야외 스테이지는 맵 밖 바닥 너머를 잔디색으로 칠한다(Stage 6 운동장). 실내 스테이지는 기존 회색.
-  const canvasBackground = useGameStore((state) => EXPANSION_STAGE_VISUALS[state.currentStageId]?.canvasBackground ?? '#c8c4bc')
+  // 마을버스 판(store.busRampage가 있는 동안 — 끝난 뒤 결과 화면에서도 종점 장면이 뒤에 남도록 null이 될 때까지): 본편 Game 그림은
+  // 숨기기만 하고(언마운트·gameKey 변경 없음) BusRampageScene(Stage 7 마을)을 그린다. 배경색도 마을 것으로.
+  const busRampageOn = useGameStore((state) => state.busRampage != null)
+  // 끊김 방지: 버스 판의 마을 특수 몸(E107·E109·E110·E111)은 기사 제안 컷이 떠 있는 동안(Stage 8 클리어, 결과 보류) 미리 만들고,
+  // 판이 시작돼 레이어 묶음이 다시 마운트될 때도 첫 시뮬레이션 스텝 전에(레이아웃 이펙트) 다시 갖춘다. 다른 때는 빈 목록 = 예전 그대로.
+  const busRampagePrebuild = useGameStore((state) => state.busRampage != null
+    || (state.phase === 'cleared' && state.deferredStageResult?.stageId === BUS_RAMPAGE_STAGE_ID))
+  const canvasBackground = useGameStore((state) => EXPANSION_STAGE_VISUALS[state.busRampage != null ? 'stage7' : state.currentStageId]?.canvasBackground ?? '#c8c4bc')
   const currentStageId = useGameStore((state) => state.currentStageId)
   // 스테이지 진입 셰이더 예열(StageEntryRuntimeDiagnostics)이 끝날 때까지 프레임 루프를 멈춘다 — 게임 시간·물리·렌더가
   // 모두 멈춘 채 로딩 화면이 덮고, 예열이 끝나면 첫 렌더가 링크 대기 없이 바로 그려진다.
@@ -105,10 +116,17 @@ export default function GameCanvas({ gameKey, phase }) {
       {import.meta.env.DEV && <DevQaHandle />}
       <RedrawFrozenOnResize active={isMatildaContactDeath} />
       <Physics key={gameKey} gravity={[0, 0, 0]} timeStep={1 / 60} paused={phase !== 'playing'}>
-        <Game />
-        {/* Stage 8 보스 B12 '셔터 내리기' 벽(로사리 콜라이더 + 그림, 벽이 서 있는 6초만). 다른 스테이지는 올리지 않는다. */}
-        {isMarketShutterStage(currentStageId) && <MarketShutterWall gameKey={gameKey} />}
+        {/* 버스 판 동안 본편 그림(바닥·로사리·조명·포털 …)을 숨긴다. 숨긴 묶음 안의 조명은 비추지 않으므로 버스 판 장면이 자기 조명을 둔다. */}
+        <group visible={!busRampageOn}>
+          <Game />
+          {/* Stage 8 보스 B12 '셔터 내리기' 벽(로사리 콜라이더 + 그림, 벽이 서 있는 6초만). 다른 스테이지는 올리지 않는다. */}
+          {isMarketShutterStage(currentStageId) && <MarketShutterWall gameKey={gameKey} />}
+        </group>
       </Physics>
+      {/* 마을버스 판 장면. 기사 제안 컷이 화면을 덮는 동안(결과 보류) 미리 마운트해 마을 환경·셰이더를 컷 뒤에서 만들어 두고(숨김·정지),
+          탑니다(store.busRampage)로 켜기만 한다. 이 장면의 useFrame은 우선순위 −1이라 풀 레이어보다 먼저 enemyPool·screenBounds·playerPos·
+          카메라를 쓴다(판 동안 본편 Game 카메라 추적은 쉰다). 풀 레이어는 다시 마운트하지 않는다(GPU 버퍼 유지). */}
+      {busRampagePrebuild && <BusRampageScene resetKey={gameKey} />}
       {/* These visual pools have no Rapier hooks.  Keeping them outside the keyed
           Physics subtree preserves GPU buffers across run resets; resetKey clears
           all prior-run matrices/events in place.  They mount after game logic so
@@ -132,7 +150,7 @@ export default function GameCanvas({ gameKey, phase }) {
       {/* 블록 좀비 18종(E71~E88, Kenney CC0) 몸통. 그림자·체력바·스폰 연기는 ZombieInstanceLayer가 담당한다. */}
       <BlockyZombieLayer resetKey={gameKey} />
       {/* 2차 신규 좀비 18종(E89~E106, Kenney Mini Characters CC0) 몸통. 그림자·체력바·스폰 연기는 ZombieInstanceLayer가 담당한다. */}
-      <MiniZombieLayer resetKey={gameKey} pickVariant={novel2PickVariant} propScale={novel2PropScale} />
+      <MiniZombieLayer resetKey={gameKey} pickVariant={novel2PickVariant} propScale={novel2PropScale} extraPrebuildTypes={busRampagePrebuild ? RAMPAGE_SPECIALS : NO_EXTRA_PREBUILD} />
       {/* E95 긴줄넘기 줄: 줄 스냅샷의 고정 양끝에 그린다(InstancedMesh 1개 = 드로콜 1개, 줄이 없으면 0). */}
       <LongRopeLayer resetKey={gameKey} />
       {/* E104 공굴리기 대장의 큰 공: 손에 든 공·굴러가는 공·바닥의 공 모두(InstancedMesh 1개 = 드로콜 1개, 대장이 없으면 0).
@@ -142,10 +160,12 @@ export default function GameCanvas({ gameKey, phase }) {
       <Wave3bMotionLayer resetKey={gameKey} />
       </group>
       {/* 감염 안 된 사람 구경꾼(Kenney Mini 원래 색). 콜라이더·적 풀 없음, 목록이 비면 null — 지금은 구조만 있다. */}
+      <group visible={!busRampageOn}>
       <MiniHumanLayer placements={getMiniHumanPlacements(currentStageId)} />
       {/* 크리스마스(현지 12-25까지): 스테이지 1~6 시작점 근처 트리·선물·눈사람(그림만, 콜라이더 없음) + 적은 수의 눈. 기간 뒤엔 null. */}
       <ChristmasGameplayLayer key={`christmas:${gameKey}:${currentStageId}`} stageId={currentStageId} />
-      <group visible={!stage6StoryActive}>
+      </group>
+      <group visible={!stage6StoryActive && !busRampageOn}>
         <PooledEnemyProjectileLayer resetKey={gameKey} />
         <ExpansionHazardLayer events={expansionAttackSnapshots} resetKey={gameKey} />
       </group>

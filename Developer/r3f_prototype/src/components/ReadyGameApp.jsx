@@ -11,7 +11,7 @@ import { clearPendingStartAfterLogin, hasPendingStartAfterLogin } from '../lib/l
 import LobbyBgm from './LobbyBgm.jsx'
 import { loadGameCanvas } from './gameCanvasLoader.js'
 import { sunnyPalette } from '../lib/uiStyle.js'
-import { readQaStage6RideRequest, readQaStageRequest } from '../lib/qaSandbox.js'
+import { readQaBusRampageRequest, readQaStage6RideRequest, readQaStageRequest } from '../lib/qaSandbox.js'
 import { setStage6RacerLegDevOverride } from '../lib/slteraRacerBonus.js'
 
 const DARK_GUTTER = '#0a0810'
@@ -278,12 +278,23 @@ export default function ReadyGameApp({
   // 붙으면 reloadPersistentProgress가 플레이어를 다시 만든다. 프로덕션에서는 아무것도 하지 않는다.
   useEffect(() => {
     if (!import.meta.env.DEV || qaEntryHandledRef.current || screen === 'auth-return') return
-    const request = readQaStageRequest(window.location.search)
-    if (!request) return
+    const busRampage = readQaBusRampageRequest(window.location.search)
+    const request = busRampage ? null : readQaStageRequest(window.location.search)
+    if (!request && !busRampage) return
     const authSettled = ['signedOut', 'unconfigured', 'error'].includes(authStatus)
       || (authStatus === 'signedIn' && ['ready', 'error'].includes(progressStatus))
     if (!authSettled) return
     qaEntryHandledRef.current = true
+    // ?qaBusRampage=1 → 버스 판 샌드박스(lib/busRampage.js). 저장·기록·랭킹·GA4 쓰기 없음.
+    if (busRampage) {
+      console.info('[QA sandbox] bus rampage — 저장·기록·랭킹·GA4 쓰기 없음')
+      void import('../store/useGameStore.js').then(({ useGameStore }) => {
+        if (!useGameStore.getState().startQaBusRampage()) return
+        setShowGameoverResultImmediately(false)
+        setScreen('game')
+      }).catch(() => setScreen('game-load-failed'))
+      return
+    }
     console.info(`[QA sandbox] ${request.stageId}${request.ride ? ' (ride transition)' : ''} — 저장·기록·랭킹·GA4 쓰기 없음`)
     if (request.ride) setQaTransitionStageId(request.stageId)
     else void startGame(request.stageId, { qaSandbox: true })

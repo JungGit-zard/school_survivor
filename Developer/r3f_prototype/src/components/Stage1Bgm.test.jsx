@@ -4,7 +4,8 @@ import { createRoot } from 'react-dom/client'
 import { statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import Stage1Bgm, { getStageBgmUrl, STAGE1_BGM_URL, STAGE2_BGM_URL, STAGE5_BGM_URL, STAGE6_BGM_URL, STAGE7_BGM_URL, STAGE8_BGM_URL } from './Stage1Bgm.jsx'
+import Stage1Bgm, { getStageBgmUrl, getEffectiveBgmStageId, STAGE1_BGM_URL, STAGE2_BGM_URL, STAGE5_BGM_URL, STAGE6_BGM_URL, STAGE7_BGM_URL, STAGE8_BGM_URL } from './Stage1Bgm.jsx'
+import { useGameStore } from '../store/useGameStore.js'
 import { STAGE_CONFIGS } from '../lib/stageConfig.js'
 import { installFakeAudio, setVisibility } from '../lib/fakeStreamingAudio.testUtil.js'
 
@@ -26,6 +27,7 @@ beforeEach(() => {
   fake = installFakeAudio()
 })
 afterEach(() => {
+  act(() => { useGameStore.setState({ busRampage: null }) })
   if (root) act(() => root.unmount())
   root = null
   container?.remove()
@@ -130,6 +132,50 @@ describe('stage gameplay CDN BGM', () => {
     expect(audio.pause).not.toHaveBeenCalled()
     expect(audio.currentTime).toBe(30)
     expect(fake.instances).toHaveLength(1)
+  })
+
+  // 2026-12-12 soundmini: 버스 판(스8 클리어 → 기사 컷 → 탑니다 → 45초). 스토어 busRampage가 있는 동안만 마을 곡, currentStageId는 'stage8' 그대로.
+  it('effective BGM stage is Stage 7 only while busRampage is non-null', () => {
+    expect(getEffectiveBgmStageId('stage8', null)).toBe('stage8')
+    expect(getEffectiveBgmStageId('stage8', undefined)).toBe('stage8')
+    expect(getEffectiveBgmStageId('stage8', { done: false })).toBe('stage7')
+    expect(getEffectiveBgmStageId('stage8', { done: true })).toBe('stage7')
+  })
+
+  it('bus rampage: Stage 8 track keeps playing through the cut, then bridges into the village song with no gap and no restart', () => {
+    const stage8 = render({ stageId: 'stage8' })
+    stage8.currentTime = 40
+    render({ phase: 'cleared' }) // 기사 컷이 뜨는 자리 — 곡은 그대로
+    vi.runOnlyPendingTimers()
+    expect(stage8.pause).not.toHaveBeenCalled()
+    expect(fake.instances).toHaveLength(1)
+    // 탑니다: 마을 곡이 아직 버퍼링 중인 동안 스8 곡이 다리로 계속 돈다.
+    fake.setDeferPlaying(true)
+    act(() => { useGameStore.setState({ busRampage: { done: false } }) })
+    vi.advanceTimersByTime(50)
+    const village = fake.instances.at(-1)
+    expect(village).toMatchObject({ src: STAGE7_BGM_URL, loop: true, paused: false })
+    expect(stage8.paused).toBe(false)
+    expect(stage8.currentTime).toBe(40)
+    act(() => { village.dispatchEvent(new Event('playing')) })
+    vi.advanceTimersByTime(50)
+    expect(stage8.paused).toBe(true)
+    expect(village.paused).toBe(false)
+    // 판 끝(done: true, 결과 화면 뒤): 같은 마을 곡 스트림이 그대로 — 새로 만들지도 멈추지도 않는다.
+    const count = fake.instances.length
+    act(() => { useGameStore.setState({ busRampage: { done: true } }) })
+    render({ phase: 'cleared' })
+    vi.runOnlyPendingTimers()
+    expect(fake.instances).toHaveLength(count)
+    expect(village.pause).not.toHaveBeenCalled()
+  })
+
+  it('bus rampage: if the village song never starts, the Stage 8 track bridges (capped like every stage handover)', () => {
+    const stage8 = render({ stageId: 'stage8' })
+    fake.setDeferPlaying(true)
+    act(() => { useGameStore.setState({ busRampage: { done: false } }) })
+    vi.advanceTimersByTime(5000)
+    expect(stage8.paused).toBe(false)
   })
 
   it('keeps playing through level-up card picks', () => {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { joystickDir } from '../lib/refs.js'
+import { useGameStore } from '../store/useGameStore.js'
 
 const OUTER_R = 52
 const KNOB_R = 22
@@ -30,6 +31,9 @@ export default function VirtualJoystick({ enabled = false, phase = 'playing', pl
   const viewRef = useRef({ visible: false, cx: 0, cy: 0, knobX: 0, knobY: 0 })
   const frameRef = useRef(null)
   const [view, setView] = useState({ visible: false, cx: 0, cy: 0, knobX: 0, knobY: 0 })
+  // Stage 8 마을버스 판(Terry 2026-12-12): phase는 'cleared' 그대로지만 조이스틱으로 버스를 몬다.
+  const busRampageActive = useGameStore((s) => s.busRampage?.active === true)
+  const inputLive = phase === 'playing' || busRampageActive
 
   useEffect(() => {
     function cancelScheduledView() {
@@ -58,7 +62,7 @@ export default function VirtualJoystick({ enabled = false, phase = 'playing', pl
       publishView({ visible: false, cx: 0, cy: 0, knobX: 0, knobY: 0 }, true)
     }
 
-    if (!enabled || phase !== 'playing') {
+    if (!enabled || !inputLive) {
       stateRef.current.active = false
       stateRef.current.touchId = null
       resetJoystickInput()
@@ -153,7 +157,7 @@ export default function VirtualJoystick({ enabled = false, phase = 'playing', pl
       stateRef.current.touchId = null
       resetJoystickInput()
     }
-  }, [enabled, phase, playAreaRef])
+  }, [enabled, inputLive, playAreaRef])
 
   if (!view.visible) return null
 

@@ -97,6 +97,7 @@ import { BUFF_STATS, EMPTY_BUFFS, applyBuffPurchase, getActiveBuffSummary, getBu
 import { cueBuffEndingWarnings } from '../lib/stageShopSfx.js'
 import { getBossKillBonusFromStageScore, getEscapeBonus, getRankingBaseScore, getRankingScorePolicy } from '../lib/rankingScorePolicy.js'
 import { getSlteraRacerBonus, isRacerLegStage } from '../lib/slteraRacerBonus.js'
+import { BUS_RAMPAGE, BUS_RAMPAGE_STAGE_ID, clampRampageKillCount } from '../lib/busRampage.js'
 import { logDamageTaken } from '../lib/playtestLogger.js'
 import { emitSfx } from '../lib/sfxEvents.js'
 import { emitDamageNumber, DAMAGE_NUMBER_COLORS } from '../lib/damageNumbers.js'
@@ -617,7 +618,13 @@ export const useGameStore = create(
     // { id, stages: [cleared stage runs], written: null | 'pagehide' | 'ended', writtenScore }
     rankingRun: null,
     // Stage 3 escape: the run's ranking write waits for the Nikuo choice (finalizeDeferredStageResult).
+    // Stage 8 clear: the same, waiting for the bus driver choice (탑니다 → bus round, lib/busRampage.js).
+    // { stageId, runId } — pending when runId === progressRunId.
     deferredStageResult: null,
+    // 버스 판(Stage 8 클리어 뒤, Terry 2026-12-12). null = 아직 없음, 그 뒤 { active, kills, remainingSec, done, arrivalSeen }.
+    // 판 내내 phase는 'cleared'다(따로 도는 장면 — lib/busRampage.js). 끝나도 done: true로 남는다(장면·음악이 읽는다):
+    // 다음 resetGame(새 판·다음 스테이지)에서만 null로 돌아온다.
+    busRampage: null,
     // Runs started in this page session (a stage continuation is the same run). Guests have no
     // persisted records, so the ranking header's run count reads this instead of a fixed 0.
     sessionRunCount: 0,
@@ -1195,6 +1202,13 @@ export const useGameStore = create(
       // A real run end settles a deferred Stage 3 result without the racer bonus. pagehide is not an end:
       // the bonus can still follow (written again only because the score went up).
       // QA 샌드박스 런은 랭킹 쓰기가 없다(pagehide 포함). 샌드박스는 rankingRun도 null로 시작한다.
+      // 버스 판 도중 런이 끝나면(로비·뒤로가기·새 판) 판은 어느 길이든 끝난다(active false). 실제 런은 지금까지 친 수로 마감한다
+      // — 보너스를 버리지 않는다. 샌드박스는 아무것도 쓰지 않는다.
+      const bus = get().busRampage
+      if (reason !== 'pagehide' && bus?.active) {
+        set({ busRampage: { ...bus, active: false, done: true } })
+        if (!get().qaSandboxRun && get().deferStage3Result()) return get().finalizeDeferredStageResult({ racerKills: bus.kills }).written
+      }
       if (get().qaSandboxRun) return false
       if (reason !== 'pagehide' && get().deferredStageResult) set({ deferredStageResult: null })
       const s = get()
@@ -1203,7 +1217,12 @@ export const useGameStore = create(
       const live = endRun ?? (['playing', 'paused', 'levelup'].includes(s.phase)
         ? buildRankingRunSnapshot(s, getRuntimeElapsedMs(s.elapsedMs), s.phase).run
         : null)
-      const runs = live ? [...rankingRun.stages.filter(stage => stage.stageId !== live.stageId), live] : rankingRun.stages
+      let runs = live ? [...rankingRun.stages.filter(stage => stage.stageId !== live.stageId), live] : rankingRun.stages
+      // 버스 판 도중 페이지가 내려가면 지금까지 친 수를 얹어 쓴다(rankingRun은 그대로 — 판이 이어지면 마감 때 다시 더한다).
+      if (reason === 'pagehide' && bus?.active && s.deferredStageResult?.runId === s.progressRunId) {
+        const pagehideBonus = getSlteraRacerBonus(bus.kills, s.deferredStageResult.stageId)
+        runs = runs.map(stage => (stage.stageId === s.deferredStageResult.stageId ? { ...stage, score: stage.score + pagehideBonus, stageScore: (stage.stageScore ?? 0) + pagehideBonus, racerBonus: pagehideBonus } : stage))
+      }
       if (runs.length === 0) return false
       // GA4 records only complete runs (Terry 2026-10-29): a visibility/pagehide flush is not an end,
       // so it neither sends run_end nor closes analyticsRun. The run's real end sends the one run_end;
@@ -1244,6 +1263,77 @@ export const useGameStore = create(
       })
       const written = get().finishRankingRun('end', null, 'cleared')
       return { ok: true, bonus, written }
+    },
+
+    // ── 버스 판(Stage 8 클리어 뒤 기사 컷 → 45초, lib/busRampage.js) ─────────────────────────────
+    // 판 내내 phase 'cleared'. gameKey는 올리지 않는다(BGM이 다시 마운트돼 음악이 끊긴다). _onRunEnd·endStage도 다시 부르지 않는다.
+    // 점수만: 처치 × 1점(상한 BUS_RAMPAGE.killCap)을 finalizeDeferredStageResult가 Stage 8 점수에 더한다. 골드·XP·드롭·미션 없음.
+    // 탑니다: phase 'cleared' + stage8 + 보류된 결과 + 이번 런 첫 판일 때만 시작한다. 시작하면 true.
+    startBusRampage: () => {
+      const s = get()
+      if (s.phase !== 'cleared' || s.currentStageId !== BUS_RAMPAGE_STAGE_ID || s.busRampage != null) return false
+      if (s.deferredStageResult?.stageId !== BUS_RAMPAGE_STAGE_ID || !s.deferStage3Result()) return false
+      set({ busRampage: { active: true, kills: 0, remainingSec: BUS_RAMPAGE.durationSec, done: false, arrivalSeen: false } })
+      return true
+    },
+
+    // 장면이 HUD 숫자를 알린다(값이 바뀔 때만 부른다). 진행 중인 판에서만 받는다. 처치 수는 실제 수(스폰 예산으로만 자름)이고 줄지 않는다.
+    // 점수 보너스는 마감(finalizeDeferredStageResult)에서 300으로 잘린다.
+    reportBusRampage: ({ kills, remainingSec } = {}) => {
+      const bus = get().busRampage
+      if (!bus?.active) return false
+      const nextKills = Math.max(bus.kills, clampRampageKillCount(kills))
+      const sec = Number(remainingSec)
+      const nextRemaining = Number.isFinite(sec) ? Math.max(0, Math.min(BUS_RAMPAGE.durationSec, sec)) : bus.remainingSec
+      if (nextKills === bus.kills && nextRemaining === bus.remainingSec) return false
+      set({ busRampage: { ...bus, kills: nextKills, remainingSec: nextRemaining } })
+      return true
+    },
+
+    // 판 끝(타이머 0): 한 번만 마감한다 → 처치 수로 finalizeDeferredStageResult(랭킹 쓰기 한 번). 두 번째부터는 no-op.
+    finishBusRampage: () => {
+      const bus = get().busRampage
+      if (!bus?.active) return { ok: false, reason: 'not-active', bonus: 0, written: false }
+      set({ busRampage: { ...bus, active: false, done: true, remainingSec: 0 } })
+      // QA 샌드박스 판은 보류된 결과가 없어 아무것도 쓰지 않는다.
+      if (get().qaSandboxRun) return { ok: true, bonus: 0, written: false }
+      return get().finalizeDeferredStageResult({ racerKills: bus.kills })
+    },
+
+    // 종점 카드(판이 끝난 뒤 기사 한 줄)를 본 것으로 표시한다 — 화면이 다시 마운트돼도 다시 뜨지 않게. 끝난 판에서만.
+    markBusRampageArrivalSeen: () => {
+      const bus = get().busRampage
+      if (!bus?.done || bus.arrivalSeen) return false
+      set({ busRampage: { ...bus, arrivalSeen: true } })
+      return true
+    },
+
+    // 타지 않습니다: 버스 판 없이 보너스 0으로 마감한다(busRampage는 null 그대로).
+    declineBusRampage: () => {
+      const s = get()
+      if (s.busRampage != null || s.deferredStageResult?.stageId !== BUS_RAMPAGE_STAGE_ID) return { ok: false, reason: 'not-offered', bonus: 0, written: false }
+      return get().finalizeDeferredStageResult({ racerKills: 0 })
+    },
+
+    // DEV 전용 ?qaBusRampage=1: 로비에서 바로 버스 판(샌드박스 — 저장·기록·랭킹·GA4 없음, 더할 Stage 8 점수도 없다).
+    startQaBusRampage: () => {
+      if (!isQaSandboxAllowed()) return false
+      // 진행 중이던 런은 평소처럼 마감한 뒤 샌드박스로 바꾼다(resetGame과 같은 순서).
+      get().finishRankingRun('end')
+      endStage(get(), 'quit')
+      setQaSandboxRunActive(true)
+      set((s) => ({
+        qaSandboxRun: true,
+        qaSandboxGoldBase: s.qaSandboxGoldBase ?? s.goldTotal,
+        rankingRun: null,
+        deferredStageResult: null,
+        currentStageId: BUS_RAMPAGE_STAGE_ID,
+        phase: 'cleared',
+        pauseSource: null,
+        escapeResult: { stageId: BUS_RAMPAGE_STAGE_ID, stageScore: 0, totalScore: 0, timeMs: 0, totalTimeMs: 0 },
+        busRampage: { active: true, kills: 0, remainingSec: BUS_RAMPAGE.durationSec, done: false, arrivalSeen: false },
+      }))
+      return true
     },
 
     // 제출을 상태로 만든다. 결과를 버리면 실패가 console.warn에서 끝나 플레이어에게 안 보인다.
@@ -2165,6 +2255,7 @@ export const useGameStore = create(
         newlyUnlockedWeaponIds: [],
         rankingRun: sandbox ? null : preserveContinuousScore && s.rankingRun ? s.rankingRun : { id: progressRunId, stages: [], written: null, writtenScore: 0 },
         deferredStageResult: null,
+        busRampage: null,
         sessionRunCount: preserveContinuousScore || sandbox ? s.sessionRunCount : s.sessionRunCount + 1,
         qaSandboxRun: sandbox,
         qaSandboxGoldBase: sandbox ? (s.qaSandboxGoldBase ?? s.goldTotal) : null,
@@ -2313,6 +2404,13 @@ export function selectShopClosed(state, shopId) {
 
 // 로사리의 지금 이동 속도(이동 속도 버프 포함, 기존 1.8 상한 뒤에 곱함). 노점 주인 추격(현재 속도 × 1.6)이 읽을 값.
 // 마틸다 돌진 속도는 이 값을 쓰지 않는다(player.speed 그대로).
+// HUD: 기사 컷(버스 판 제안)을 띄울 때 — Stage 8 클리어 화면, 이번 런의 Stage 8 결과가 기사 선택을 기다리는 중, 버스 판은 아직.
+export function selectBusRampageOfferPending(state) {
+  const deferred = state.deferredStageResult
+  return state.phase === 'cleared' && state.currentStageId === BUS_RAMPAGE_STAGE_ID && state.busRampage == null
+    && deferred?.stageId === BUS_RAMPAGE_STAGE_ID && deferred.runId === state.progressRunId
+}
+
 export function selectPlayerMoveSpeed(state) {
   const speed = state.player?.speed ?? 0
   const mul = getBuffValue(state.player?.buffs, BUFF_STATS.MOVE_SPEED, getRuntimeElapsedMs(state.elapsedMs))

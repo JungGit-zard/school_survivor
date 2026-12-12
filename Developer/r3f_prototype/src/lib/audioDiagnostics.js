@@ -22,8 +22,9 @@ import { TITLE_BGM_URL as titleBgmUrl } from './titleBgm.js'
 // 2026-12-06: 178 → 180 (스8 치프 E119 떡메 e119MalletWindup/e119MalletSlam, soundmini).
 // 2026-12-06: 180 → 182 (스8 보스 B12 주판알 튕기기 b12AbacusWindup/b12AbacusFlick, soundmini).
 // 2026-12-06: 182 → 183 (리어카 덮개 stallCover).
-export const AUDIO_DIAGNOSTIC_SFX_COUNT = 183
-export const AUDIO_DIAGNOSTIC_EXPECTED_COUNT = 184
+// 2026-12-12: 183 → 191 (버스 판 8종 busRampageHorn/busDoorChime/busSquish1~3/busSquishBig/busDriverGo/busDriverEnd — lib/busRampageAudio.js, soundmini).
+export const AUDIO_DIAGNOSTIC_SFX_COUNT = 191
+export const AUDIO_DIAGNOSTIC_EXPECTED_COUNT = 192
 
 // This is intentionally derived from the runtime SFX authority plus the
 // shared title BGM CDN URL. It is not a second audio manifest.

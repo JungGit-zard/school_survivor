@@ -36,6 +36,32 @@ const n = (tag, ko, en, ja) => ({ tag, ko, en, ja })
 
 export const UPDATE_NOTES = Object.freeze([
   {
+    date: '2026-12-12',
+    title: {
+      ko: '마을버스 기사 아저씨',
+      en: 'The village bus driver',
+      ja: '村バスの運転手さん',
+    },
+    items: [
+      n('ride',
+        'Stage 8을 탈출하면 마을버스 기사 아저씨가 「학생, 얼른 타.」 하고 불러요. 「탑니다」를 고르면 학교 앞 마을에서 45초 동안 버스를 몰아요. 버스는 다치지 않고, 부딪힌 좀비는 전부 날아가요.',
+        'Escape Stage 8 and the village bus driver calls "Hop in, kid." Pick "Get on" to drive the bus around the village by the school for 45 seconds. The bus cannot be hurt, and every zombie it hits goes flying.',
+        'Stage 8を脱出すると、村バスの運転手さんが「ほら学生さん、早く。」と声をかけます。「乗る」を選ぶと、学校前の村で45秒間バスを運転。バスは傷つかず、ぶつかったゾンビはみんな吹き飛びます。'),
+      n('ranking',
+        '버스로 친 좀비 1마리마다 Stage 8 점수에 1점이 더해져 랭킹에 올라가요(최대 300점). 결과 화면에 「버스 보너스」로 따로 보여요.',
+        'Each zombie the bus runs over adds 1 point to your Stage 8 score for the ranking (up to 300). The result screen shows it as a separate "Bus bonus" line.',
+        'バスではねたゾンビ1体ごとにStage 8のスコアへ1点が加わり、ランキングに反映されます（最大300点）。リザルト画面に「バスボーナス」として表示されます。'),
+      n('stage',
+        'Stage 8 탈출구가 열리면 그 옆에 초록 마을버스가 서 있고, 기사 아저씨가 손짓해요.',
+        'When the Stage 8 exit opens, a green village bus is parked beside it and the driver waves you over.',
+        'Stage 8の出口が開くと、そのそばに緑の村バスが停まり、運転手さんが手招きします。'),
+      n('sound',
+        '버스 판 동안 음악이 마을 곡으로 바뀌고, 엔진·경적·문 소리와 기사 아저씨 목소리가 나와요.',
+        'During the bus ride the music switches to the village track, with engine, horn and door sounds and the driver\'s voice.',
+        'バスに乗っている間はBGMが村の曲に変わり、エンジン・クラクション・ドアの音と運転手さんの声が鳴ります。'),
+    ],
+  },
+  {
     date: '2026-12-11',
     title: {
       ko: '깜빡임 정리 & 타이틀 다듬기',

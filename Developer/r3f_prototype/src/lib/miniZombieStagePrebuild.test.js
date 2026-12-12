@@ -102,6 +102,59 @@ describe('2차 좀비 스테이지 몸 미리 만들기', () => {
   })
 })
 
+describe('마을버스 판 특수 몸 미리 만들기(2026-12-12, extraPrebuildTypes)', () => {
+  it('일반 스테이지(1~8)가 미리 만드는 몸 목록은 예전 그대로다', async () => {
+    const { miniZombieStageVariants } = await import('../components/MiniZombieLayer.jsx')
+    const lists = Object.fromEntries(['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6', 'stage7', 'stage8']
+      .map((stageId) => [stageId, miniZombieStageVariants(stageId).map(([visualId, k]) => `${visualId}#${k}`).join(' ')]))
+    expect(lists).toMatchInlineSnapshot(`
+      {
+        "stage1": "n2-class-president#0 n2-homework-collector#0 n2-textbook-mimic#0",
+        "stage2": "n2-train-conductor#0 n2-shadow-stepper#0 n2-mop-pusher#0",
+        "stage3": "n2-long-rope-duo#0 n2-long-rope-duo#1 n2-dribbler#0 n2-vaulter#0",
+        "stage4": "n2-big-eater#0 n2-pressure-cooker#0 n2-mochi-cling#0",
+        "stage5": "n2-photocopier#0 n2-swivel-chair#0 n2-coffee-runner#0",
+        "stage6": "n2-ball-roll-captain#0 n2-three-legged#0 n2-three-legged#1 n2-cavalry#0",
+        "stage7": "v7-kickboard#0 v7-tteokbokki#0 v7-store-clerk#0 v7-parcel-box#0 v7-flyer#0 v7-bungeoppang-cart#0 n2-shadow-stepper#0",
+        "stage8": "v8-shopper#0 v8-hand-cart#0 v8-chestnut#0 v8-mannequin#0 v8-rice-sack#0 v8-megaphone#0 v8-mallet#0",
+      }
+    `)
+  })
+
+  it('버스 판 특수(E107·E109·E110·E111)는 Stage 8 위에서도 미리 만들어지고, 첫 스폰 프레임은 아무것도 만들지 않는다', async () => {
+    const { createMiniZombieLayerState, prebuildMiniZombieStage, prebuildMiniZombieTypes, getMiniVariantSet, miniZombieTypeVariants, miniZombieVisualIdForCode } = await import('../components/MiniZombieLayer.jsx')
+    const { RAMPAGE_SPECIALS } = await import('./busRampage.js')
+    const { VILLAGE_TYPE_CODES } = await import('./villageZombieContent.js')
+    const scene = await loadScene()
+    const state = createMiniZombieLayerState(scene)
+    prebuildMiniZombieStage(state, 'stage8')
+    const stageSets = state.sets.length
+    expect(prebuildMiniZombieTypes(state, [])).toBe(0) // 빈 목록(기본) = 예전과 같다
+    expect(state.sets.length).toBe(stageSets)
+    const list = miniZombieTypeVariants(RAMPAGE_SPECIALS)
+    expect(list.length).toBeGreaterThan(0)
+    for (const id of RAMPAGE_SPECIALS) {
+      const visualId = miniZombieVisualIdForCode(VILLAGE_TYPE_CODES[id])
+      expect(visualId, id).toBeTruthy()
+      expect(list.some(([v]) => v === visualId), id).toBe(true)
+    }
+    prebuildMiniZombieTypes(state, RAMPAGE_SPECIALS)
+    const assets = state.assets
+    const original = assets.variant
+    let builds = 0
+    assets.variant = (...args) => { builds += 1; return original.apply(assets, args) }
+    try {
+      const sets = state.sets.length
+      for (const [visualId, k] of list) getMiniVariantSet(state, visualId, k)
+      expect(builds).toBe(0)
+      expect(state.sets.length).toBe(sets)
+      expect(prebuildMiniZombieTypes(state, RAMPAGE_SPECIALS)).toBe(0) // 다시 불러도 새로 만들지 않는다
+    } finally {
+      assets.variant = original
+    }
+  })
+})
+
 describe('프레임마다 할당 없는 업로드 범위', () => {
   it('markInstanceUpload는 속성마다 같은 범위 객체 1개를 다시 쓴다', () => {
     const attr = new THREE.InstancedBufferAttribute(new Float32Array(64), 16)

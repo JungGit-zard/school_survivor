@@ -56,3 +56,10 @@ export function readQaStage6RideRequest(search = globalThis.location?.search ?? 
 export function onQaTransitionRacerResult(_result) {
   return undefined
 }
+
+// DEV 전용: ?qaBusRampage=1 이면 로그인 상태가 정해진 뒤 버스 판(lib/busRampage.js)으로 바로 들어간다.
+// 샌드박스다 — Stage 8 판이 없어 더할 점수가 없고, 저장·기록·랭킹·GA4 어디에도 쓰지 않는다(store startQaBusRampage).
+export function readQaBusRampageRequest(search = globalThis.location?.search ?? '', env = import.meta.env) {
+  if (!isQaSandboxAllowed(env)) return false
+  try { return new URLSearchParams(search).get('qaBusRampage') === '1' } catch { return false }
+}

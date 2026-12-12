@@ -697,6 +697,18 @@ export default {
   'hud.nikuoCut.bikeQuestion': '바이크에 타시겠습니까?',
   'hud.nikuoCut.yes': '탑니다',
   'hud.nikuoCut.no': '타지 않습니다',
+  // Stage 8 마을버스 기사 컷 + 버스 판 HUD(Terry 2026-12-12). 「타라」는 니쿠오 단 한 줄이라 기사는 쓰지 않는다.
+  'hud.busDriverCut.offer.001': '학생, 얼른 타. 종점까지 안 선다.',
+  'hud.busDriverCut.arrival.001': '종점이다. 조심해서 가라.',
+  'hud.busDriverCut.question': '버스에 타시겠습니까?',
+  'hud.busDriverCut.yes': '탑니다',
+  'hud.busDriverCut.no': '타지 않습니다',
+  'hud.busDriverCut.aria': '버스기사 아저씨와의 대화',
+  'hud.busDriverCut.portraitAlt': '마을버스 기사 아저씨',
+  'hud.busRampage.seconds': '{sec}초',
+  'hud.busRampage.timeLabel': '남은 시간',
+  'hud.busRampage.killsLabel': '친 좀비',
+  'hud.busRampage.bonus': '버스 보너스 +{bonus}',
   // Stage 6 탈출 뒤 스토리 컷(Terry 2026-12-07): 좀비를 잡는 노란 머리 남학생. 이름은 ??? 로 둔다.
   'hud.stage6Story.aria': '정체 모를 학생',
   'hud.stage6Story.strangerName': '???',

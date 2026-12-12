@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // In-memory stores only: never import the real progress/auth stores or SDK clients.
 vi.mock('../store/useGameStore.js', async () => {
   const { create } = await import('zustand')
-  return { useGameStore: create(() => ({})), STAGE1_INTRO_IDS: [], getStageIntroIds: () => null }
+  // selectBusRampageOfferPending: HUD의 Stage 8 기사 컷 판정(이 테스트 상태에는 버스 판이 없다).
+  return { useGameStore: create(() => ({})), STAGE1_INTRO_IDS: [], getStageIntroIds: () => null, selectBusRampageOfferPending: () => false }
 })
 vi.mock('../store/useAuthStore.js', async () => {
   const { create } = await import('zustand')

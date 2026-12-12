@@ -11,7 +11,8 @@ describe('audition generator', () => {
     // 2026-12-06: 178 → 180 (스8 치프 E119 떡메 e119MalletWindup/e119MalletSlam, soundmini).
     // 2026-12-06: 180 → 182 (스8 보스 B12 주판알 튕기기 b12AbacusWindup/b12AbacusFlick, soundmini).
     // 2026-12-06: 182 → 183 (리어카 덮개 stallCover).
-    expect(entries).toHaveLength(183)
+    // 2026-12-12: 183 → 191 (버스 판 8종 busRampageHorn/busDoorChime/busSquish1~3/busSquishBig — generate_sfx.mjs, busDriverGo/busDriverEnd — generate_voice_sfx.mjs, soundmini).
+    expect(entries).toHaveLength(191)
     for (const entry of entries) {
       const source = makeSource(entry)
       expect(source.samples.length, entry.id).toBeGreaterThan(100)

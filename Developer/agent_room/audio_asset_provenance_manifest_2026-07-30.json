@@ -3808,6 +3808,166 @@
       "source": "scripts/generate_sfx.mjs (procedural WAV synthesis, recipe 'enemies/b12AbacusFlick'; OGG libvorbis q2 / MP3 64k 44.1kHz mono via --encode with @ffmpeg-installer/ffmpeg)",
       "notes": "2026-12-06 soundmini. Stage 8 boss B12 abacus bead volley fire, played once per volley when the first bead leaves (7 beads at 50ms in-game; twice when enraged, 0.5s apart), 0.35s: seven evenly spaced hard-wood flicks 50ms apart (1.32kHz inharmonic partials stepping slightly down per bead) with short 3-7kHz air flicks and a 640Hz frame knock on the first bead, soft-limited. Regular rhythm and lower pitch keep it distinct from the windup rattle. Measured -18.2 LUFS (1s pad) / peak -0.9dBFS (OGG). Project procedural SFX; no external samples.",
       "licenseEvidence": "project-generated-procedural"
+    },
+    {
+      "logicalId": "busRampageHorn",
+      "category": "events",
+      "paths": [
+        {
+          "path": "Developer/r3f_prototype/public/sfx/events/busRampageHorn.ogg",
+          "bytes": 6732,
+          "sha256": "05dd92e5a92c63c0ad4a2969a0846e42b1c51de3d497f7c25e14348f293da30d"
+        },
+        {
+          "path": "Developer/r3f_prototype/public/sfx/events/busRampageHorn.mp3",
+          "bytes": 4223,
+          "sha256": "1caeb38afd0e10441474429d0d33630dda6b407d07c79f620c87becddbf37c34"
+        }
+      ],
+      "provenanceType": "generated",
+      "source": "scripts/generate_sfx.mjs (procedural WAV synthesis, recipe 'events/busRampageHorn'; OGG libvorbis q2 / MP3 64k 44.1kHz mono via --encode with @ffmpeg-installer/ffmpeg)",
+      "notes": "2026-12-12 soundmini. Bus rampage bonus round (village-bus driver after Stage 8, 45s on the Stage 7 village board). Departure horn: two short bright honks (0.15s + 0.24s) of a two-tone electric horn 370/466Hz (saw+square), 37Hz diaphragm buzz, soft-limited, 0.45s. Distinct from stage7BusHorn (277/349Hz danger warning) and b11BusCall. No vehicle recordings; project procedural SFX.",
+      "licenseEvidence": "project-generated-procedural"
+    },
+    {
+      "logicalId": "busDoorChime",
+      "category": "events",
+      "paths": [
+        {
+          "path": "Developer/r3f_prototype/public/sfx/events/busDoorChime.ogg",
+          "bytes": 9483,
+          "sha256": "dbe47b490394d57cbe0a0b7d1bba5293d3c5614d251f51aa033c72fda8d8436f"
+        },
+        {
+          "path": "Developer/r3f_prototype/public/sfx/events/busDoorChime.mp3",
+          "bytes": 8821,
+          "sha256": "e4df1dd739ea89185c70116e8948a83ada7f40657072d25692fb1603fa2a9653"
+        }
+      ],
+      "provenanceType": "generated",
+      "source": "scripts/generate_sfx.mjs (procedural WAV synthesis, recipe 'events/busDoorChime'; OGG libvorbis q2 / MP3 64k 44.1kHz mono via --encode with @ffmpeg-installer/ffmpeg)",
+      "notes": "2026-12-12 soundmini. Bus rampage bonus round (village-bus driver after Stage 8, 45s on the Stage 7 village board). Boarding / last-stop cue: electronic two-tone chime 1047->831Hz (sine + weak 3rd harmonic) then pneumatic door hiss (band noise 1.8-7kHz) and folding-door clunk (160Hz inharmonic), 1.02s. No recordings; project procedural SFX.",
+      "licenseEvidence": "project-generated-procedural"
+    },
+    {
+      "logicalId": "busSquish1",
+      "category": "events",
+      "paths": [
+        {
+          "path": "Developer/r3f_prototype/public/sfx/events/busSquish1.ogg",
+          "bytes": 4740,
+          "sha256": "8c70cae2687816fcbaba3edea0710c07e90106d94f1a9298b8fe1cd76f0f6c27"
+        },
+        {
+          "path": "Developer/r3f_prototype/public/sfx/events/busSquish1.mp3",
+          "bytes": 1924,
+          "sha256": "324675b2f9931fa04e49d16babad5ad521f93d22161209a165875cf3b1093f22"
+        }
+      ],
+      "provenanceType": "generated",
+      "source": "scripts/generate_sfx.mjs (procedural WAV synthesis, recipe 'events/busSquish1'; OGG libvorbis q2 / MP3 64k 44.1kHz mono via --encode with @ffmpeg-installer/ffmpeg)",
+      "notes": "2026-12-12 soundmini. Bus rampage bonus round (village-bus driver after Stage 8, 45s on the Stage 7 village board). Run-over hit variant 1 \"thud-squelch\": low body strike 120->70Hz + 260Hz knock, band-noise squelch 1.3k->400Hz with 45Hz flutter, falling triangle 420->210Hz, 80Hz HP, 0.17s. Comedic, non-gory. Project procedural SFX.",
+      "licenseEvidence": "project-generated-procedural"
+    },
+    {
+      "logicalId": "busSquish2",
+      "category": "events",
+      "paths": [
+        {
+          "path": "Developer/r3f_prototype/public/sfx/events/busSquish2.ogg",
+          "bytes": 4286,
+          "sha256": "d1433a5ba76bf98c3043bbd4ccd5bb6217a1ff6dd3b571ac55a1a080ba599704"
+        },
+        {
+          "path": "Developer/r3f_prototype/public/sfx/events/busSquish2.mp3",
+          "bytes": 1715,
+          "sha256": "e2e747312d5875be252024e30304fb6353242193602b847f12cda634bad9c81e"
+        }
+      ],
+      "provenanceType": "generated",
+      "source": "scripts/generate_sfx.mjs (procedural WAV synthesis, recipe 'events/busSquish2'; OGG libvorbis q2 / MP3 64k 44.1kHz mono via --encode with @ffmpeg-installer/ffmpeg)",
+      "notes": "2026-12-12 soundmini. Bus rampage bonus round (village-bus driver after Stage 8, 45s on the Stage 7 village board). Run-over hit variant 2 \"thump-squish\": body strike 150->85Hz, squelch 2.4k->800Hz 55Hz flutter, rubber-toy squeak 1.2->1.7kHz, 80Hz HP, 0.15s. Comedic, non-gory. Project procedural SFX.",
+      "licenseEvidence": "project-generated-procedural"
+    },
+    {
+      "logicalId": "busSquish3",
+      "category": "events",
+      "paths": [
+        {
+          "path": "Developer/r3f_prototype/public/sfx/events/busSquish3.ogg",
+          "bytes": 4292,
+          "sha256": "4b728ab919336b893b75381da4299f70ce6fbef754cad7fc1109218f8720aef9"
+        },
+        {
+          "path": "Developer/r3f_prototype/public/sfx/events/busSquish3.mp3",
+          "bytes": 1506,
+          "sha256": "72218f5969b3683b3f628fec39fa3008b499028f6e35c2a02039b424464621dc"
+        }
+      ],
+      "provenanceType": "generated",
+      "source": "scripts/generate_sfx.mjs (procedural WAV synthesis, recipe 'events/busSquish3'; OGG libvorbis q2 / MP3 64k 44.1kHz mono via --encode with @ffmpeg-installer/ffmpeg)",
+      "notes": "2026-12-12 soundmini. Bus rampage bonus round (village-bus driver after Stage 8, 45s on the Stage 7 village board). Run-over hit variant 3 \"bonk-pop\": hollow 300Hz inharmonic bonk, low body 110->70Hz, short squelch, cork pop sine 600->1400Hz, 80Hz HP, 0.12s. Comedic, non-gory. Project procedural SFX.",
+      "licenseEvidence": "project-generated-procedural"
+    },
+    {
+      "logicalId": "busSquishBig",
+      "category": "events",
+      "paths": [
+        {
+          "path": "Developer/r3f_prototype/public/sfx/events/busSquishBig.ogg",
+          "bytes": 7009,
+          "sha256": "639d4e23b3085e79f2bf681876b265e8e2775296f9229d54185b7cdd35e1706c"
+        },
+        {
+          "path": "Developer/r3f_prototype/public/sfx/events/busSquishBig.mp3",
+          "bytes": 3805,
+          "sha256": "aa2b6d85d15d9d41cb84be05455a815dd03006f789e1bc0905a5816612ade1a6"
+        }
+      ],
+      "provenanceType": "generated",
+      "source": "scripts/generate_sfx.mjs (procedural WAV synthesis, recipe 'events/busSquishBig'; OGG libvorbis q2 / MP3 64k 44.1kHz mono via --encode with @ffmpeg-installer/ffmpeg)",
+      "notes": "2026-12-12 soundmini. Bus rampage bonus round (village-bus driver after Stage 8, 45s on the Stage 7 village board). Multi-hit (3+ zombies in one 125ms hit window): two body thumps 40ms apart, squelch, six fixed-seed bowling-pin clacks 0.9-1.6kHz, falling slide whistle 1.2k->420Hz, 80Hz HP, 0.41s. Comedic, non-gory. Project procedural SFX.",
+      "licenseEvidence": "project-generated-procedural"
+    },
+    {
+      "logicalId": "busDriverGo",
+      "category": "events",
+      "paths": [
+        {
+          "path": "Developer/r3f_prototype/public/sfx/events/busDriverGo.ogg",
+          "bytes": 7362,
+          "sha256": "6db8fac1c0d0ffcd8533ea6ce9e92446c4b9f956dc91ca25ad3f1de6da4c8e16"
+        },
+        {
+          "path": "Developer/r3f_prototype/public/sfx/events/busDriverGo.mp3",
+          "bytes": 7149,
+          "sha256": "e9eead732389d30e5ecc11bd68b4724ddfcb4bc47b66057533b7c331db3750b8"
+        }
+      ],
+      "provenanceType": "generated",
+      "source": "scripts/generate_voice_sfx.mjs (project procedural 3-formant source-filter voice synthesis via generate_zombie_death_voices.mjs synthVoice, spec 'busDriverGo'; OGG q2 / MP3 64k 22.05kHz mono via @ffmpeg-installer/ffmpeg)",
+      "notes": "2026-12-12 soundmini. Bus rampage bonus round (village-bus driver after Stage 8, 45s on the Stage 7 village board). Driver (middle-aged man) departure bark \"꽉 잡아!\" rendered as an 8-bit pseudo-voice (vendorVoice male, F0 x1.1; noise-burst consonants, stop closures, rising final \"아!\"), 0.8s. Pseudo-voice only (syllable rhythm/intonation on synthetic formants); no recording, imitation or cloning of any real person; no third-party audio.",
+      "licenseEvidence": "project-generated-procedural"
+    },
+    {
+      "logicalId": "busDriverEnd",
+      "category": "events",
+      "paths": [
+        {
+          "path": "Developer/r3f_prototype/public/sfx/events/busDriverEnd.ogg",
+          "bytes": 8643,
+          "sha256": "a602a192857e87fb6b3b7de5a9260e6b5c1729079e0295fa06781258776b3a5b"
+        },
+        {
+          "path": "Developer/r3f_prototype/public/sfx/events/busDriverEnd.mp3",
+          "bytes": 9657,
+          "sha256": "b1fabfa4dcddf8e145606d1f27d18f9a1c72660ac5f96a284e923e24c77aab38"
+        }
+      ],
+      "provenanceType": "generated",
+      "source": "scripts/generate_voice_sfx.mjs (project procedural 3-formant source-filter voice synthesis via generate_zombie_death_voices.mjs synthVoice, spec 'busDriverEnd'; OGG q2 / MP3 64k 22.05kHz mono via @ffmpeg-installer/ffmpeg)",
+      "notes": "2026-12-12 soundmini. Bus rampage bonus round (village-bus driver after Stage 8, 45s on the Stage 7 village board). Driver (middle-aged man) last-stop bark \"종점이다~\" rendered as an 8-bit pseudo-voice (vendorVoice male; nasal ng/m, sing-song falling final \"다~\"), 1.1s. Pseudo-voice only (syllable rhythm/intonation on synthetic formants); no recording, imitation or cloning of any real person; no third-party audio.",
+      "licenseEvidence": "project-generated-procedural"
     }
   ]
 }

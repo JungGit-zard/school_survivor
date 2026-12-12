@@ -1,3 +1,5 @@
+import { BUS_RAMPAGE, BUS_RAMPAGE_STAGE_ID } from './busRampage.js'
+
 // Stage 3 escape → Nikuo's Sltera racer bonus (Terry 2026-11-22).
 // After a Stage 3 escape the run's ranking write waits for the Nikuo choice:
 //   「타지 않습니다」 → bonus 0, 「탑니다」 → racer kills × 1 point added to the Stage 3 run score.
@@ -23,7 +25,15 @@ export const STAGE6_RACER_STAGE_ID = 'stage6'
 export const STAGE6_RACER_LEG_RELEASED = false
 // 'schoolyard-to-village' 코스 최대 처치 수. 코스가 확정되면 위 Stage 3 방식대로 다시 산정한다(지금은 Stage 3 값을 임시로 쓴다).
 export const STAGE6_RACER_MAX_KILLS = SLTERA_RACER_MAX_KILLS
-const RACER_MAX_KILLS_BY_STAGE = Object.freeze({ [SLTERA_RACER_STAGE_ID]: SLTERA_RACER_MAX_KILLS, [STAGE6_RACER_STAGE_ID]: STAGE6_RACER_MAX_KILLS })
+// Stage 8 → 버스 판(Terry 2026-12-12, lib/busRampage.js): 기사 컷 「탑니다」면 버스 판 처치 × 1점이 Stage 8 점수에 더해진다.
+// 점수 상한 = BUS_RAMPAGE.killCap(300). 처치 수 자체는 스폰 예산(380)까지 갈 수 있고, 더해지는 점수만 300으로 자른다. 늘 켜져 있다.
+export const BUS_RAMPAGE_RACER_STAGE_ID = BUS_RAMPAGE_STAGE_ID
+export const BUS_RAMPAGE_RACER_MAX_KILLS = BUS_RAMPAGE.killCap
+const RACER_MAX_KILLS_BY_STAGE = Object.freeze({
+  [SLTERA_RACER_STAGE_ID]: SLTERA_RACER_MAX_KILLS,
+  [STAGE6_RACER_STAGE_ID]: STAGE6_RACER_MAX_KILLS,
+  [BUS_RAMPAGE_RACER_STAGE_ID]: BUS_RAMPAGE_RACER_MAX_KILLS,
+})
 
 let stage6RacerLegDevOverride = false
 // DEV 빌드에서만 켜진다. 프로덕션에서는 import.meta.env.DEV가 상수 false라 무시된다. env는 테스트 주입용.
@@ -38,6 +48,7 @@ export function isStage6RacerLegEnabled() {
 // 탈출 뒤 랭킹 쓰기를 레이서 선택까지 미루는 스테이지인가.
 export function isRacerLegStage(stageId) {
   if (stageId === SLTERA_RACER_STAGE_ID) return true
+  if (stageId === BUS_RAMPAGE_RACER_STAGE_ID) return true
   return stageId === STAGE6_RACER_STAGE_ID && isStage6RacerLegEnabled()
 }
 

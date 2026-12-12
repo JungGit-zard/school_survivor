@@ -97,6 +97,25 @@ export function miniZombieStageVariants(stageId) {
   return frozen
 }
 
+// 종 id 목록(예: 마을버스 판의 마을 특수 E107·E109·E110·E111)이 낼 수 있는 몸 [visualId, 몸 번호] — 스테이지 표와 같은 모양.
+// 마을버스 판은 Stage 8(currentStageId) 위에서 Stage 7 마을 좀비를 내므로 스테이지 표로는 미리 만들 수 없다(2026-12-12 threemini).
+const typeVariantCache = new Map()
+export function miniZombieTypeVariants(typeIds) {
+  const key = (typeIds ?? []).join(',')
+  if (typeVariantCache.has(key)) return typeVariantCache.get(key)
+  const out = []
+  const seen = new Set()
+  for (const id of typeIds ?? []) {
+    const visualId = NOVEL2_ROWS[id]?.visualId ?? VILLAGE_ROWS[id]?.visualId ?? MARKET_ROWS[id]?.visualId
+    if (!MINI_ZOMBIE_VISUALS[visualId] || seen.has(visualId)) continue
+    seen.add(visualId)
+    for (let k = 0; k < MINI_ZOMBIE_VISUALS[visualId].variants.length; k += 1) out.push(Object.freeze([visualId, k]))
+  }
+  const frozen = Object.freeze(out)
+  typeVariantCache.set(key, frozen)
+  return frozen
+}
+
 function makeBodyMaterial(atlas) {
   const material = new THREE.MeshToonMaterial({ color: 0xffffff, map: atlas, emissive: 0xffffff, emissiveMap: atlas, emissiveIntensity: 0.16, gradientMap: getToonGradient() })
   material.name = 'mini-zombie-toon'
@@ -288,8 +307,14 @@ export function getMiniVariantSet(state, visualId, variantIndex) {
 
 /** 스테이지가 낼 수 있는 몸 전부를 지금 만든다(프레임 루프 밖). 만든 세트 수를 돌려준다. 지오메트리는 장면 캐시라 재시작·재진입은 0 ms. */
 export function prebuildMiniZombieStage(state, stageId) {
-  if (!state?.assets) return 0
-  const list = miniZombieStageVariants(stageId)
+  return prebuildMiniZombieList(state, state?.assets ? miniZombieStageVariants(stageId) : null)
+}
+/** 종 id 목록의 몸 전부를 지금 만든다(프레임 루프 밖). 만든 세트 수. 스테이지 미리 만들기와 같은 경로·같은 캐시. */
+export function prebuildMiniZombieTypes(state, typeIds) {
+  return prebuildMiniZombieList(state, state?.assets ? miniZombieTypeVariants(typeIds) : null)
+}
+function prebuildMiniZombieList(state, list) {
+  if (!state?.assets || !list) return 0
   let made = 0
   for (let n = 0; n < list.length; n += 1) {
     const before = state.sets.length
@@ -344,7 +369,10 @@ export function pickMiniVariant(pool, index, visualId, count, runtime = enemySim
  * @param propScale    (hook, pool, index) => 배율(0 = 숨김). 'bagScale'(E90 캐리어가 책마다 +8%), 'ballHeld'(E104 큰 공을 들고 있음),
  *                     'riderCap'(E106 기수 모자 — 말이면 0).
  */
-function MiniZombieLayerInner({ resetKey, pickVariant, propScale = DEFAULT_PROP_SCALE }) {
+// extraPrebuildTypes(선택, 안정된 배열): 스테이지 표 밖이지만 곧 나올 종 id들 — 바뀌면(또는 마운트 때) 그 몸을 프레임 밖에서 미리 만든다.
+// 마을버스 판(GameCanvas): 기사 제안 컷이 떠 있는 동안과 판 동안 마을 특수 E107·E109·E110·E111. 비어 있으면(기본) 예전과 똑같다.
+const NO_EXTRA_TYPES = Object.freeze([])
+function MiniZombieLayerInner({ resetKey, pickVariant, propScale = DEFAULT_PROP_SCALE, extraPrebuildTypes = NO_EXTRA_TYPES }) {
   const gltf = useGLTF(MINI_ZOMBIES_URL, false, true)
   const tiers = useRef(new Uint8Array(POOLED_ENEMY_CAPACITY))
   // 개체마다 처음 그릴 때 고른 몸을 (슬롯, 세대)로 기억한다 — 짝이 죽어 짝 정보가 사라져도 몸이 바뀌지 않는다.
@@ -379,6 +407,20 @@ function MiniZombieLayerInner({ resetKey, pickVariant, propScale = DEFAULT_PROP_
     chosen.current.variant.fill(-1); chosen.current.generation.fill(-1)
     xfCtx.current.memory.generation.fill(-1)
   }, [state, resetKey])
+
+  // 3) 표 밖 종 미리 만들기(위 스테이지 미리 만들기 뒤에 돈다). 새로 만든 세트가 있으면 같은 프리웜(0개인 채로 보이기)을 다시 건다.
+  useLayoutEffect(() => {
+    if (!extraPrebuildTypes.length) return
+    const before = state.sets.length
+    if (prebuildMiniZombieTypes(state, extraPrebuildTypes) === 0) return
+    state.warmFrames = WARM_FRAMES
+    for (const mesh of state.warmMeshes) mesh.visible = true
+    for (let n = before; n < state.sets.length; n += 1) {
+      const set = state.sets[n]
+      set.count = 0
+      for (const mesh of set.meshes) { mesh.count = 0; mesh.visible = true }
+    }
+  }, [state, extraPrebuildTypes])
 
   useFrame((frameState) => {
     const pool = enemyPool

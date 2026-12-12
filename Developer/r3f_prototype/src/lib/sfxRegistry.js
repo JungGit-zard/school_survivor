@@ -214,6 +214,17 @@ export const SOUND_MAP = {
   // ── Stage 7 노란 학원 버스(H07) (2026-12-01 soundmini). 배정 정본 lib/stage7BusSfx.js, 자체 합성 ──
   stage7BusHorn:         '/sfx/events/stage7BusHorn.ogg',         // 예고 경적 '빠앙- 빠아아앙' 1.1s
   stage7BusPass:         '/sfx/events/stage7BusPass.ogg',         // 엔진 통과 '부르르릉-쉭-' 도플러 3.2s
+  // ── 버스 질주판(스8 클리어 뒤 마을버스 기사 아저씨, 45초) (2026-12-12 soundmini). 배정 정본 lib/busRampageAudio.js, 자체 합성 ──
+  // /events/ 경로 = protected(전투 보이스 상한에 안 걸림) — 치기 연타는 busRampageAudio.js 앞단 게이트(125ms = 초당 8번·큰 것 500ms)가 묶는다.
+  // 엔진 루프는 파일이 아니다(lib/busRampageAudio.js 런타임 합성).
+  busRampageHorn:        '/sfx/events/busRampageHorn.ogg',        // 출발 경적 '빵빵!' 0.45s
+  busDoorChime:          '/sfx/events/busDoorChime.ogg',          // 타는 곳·종점 '딩동-치익 덜컥' 1.02s
+  busSquish1:            '/sfx/events/busSquish1.ogg',            // 치기 '퍽-뿍' 0.17s
+  busSquish2:            '/sfx/events/busSquish2.ogg',            // 치기 '쿵-찍' 0.15s
+  busSquish3:            '/sfx/events/busSquish3.ogg',            // 치기 '통-뽁' 0.12s
+  busSquishBig:          '/sfx/events/busSquishBig.ogg',          // 한꺼번에 셋 이상 '우당탕-휘이웅' 0.41s
+  busDriverGo:           '/sfx/events/busDriverGo.ogg',           // 기사 「꽉 잡아!」(남, 의사 음성) 0.8s
+  busDriverEnd:          '/sfx/events/busDriverEnd.ogg',          // 기사 「종점이다~」(남, 의사 음성) 1.1s
 
   // ── 부서지는 노점·화난 주인(스7 붕어빵, 스8 상점가) (2026-12-05 soundmini). 배정 정본 lib/stallSfx.js, 자체 합성 ──
   // /events/ 경로 = protected(전투 보이스 상한에 안 걸림) — 대신 아래 쿨다운과 stallSfx.js 앞단 간격이 연타를 묶는다.
@@ -549,6 +560,17 @@ export const POLYPHONY_COOLDOWN = Object.freeze({
   // 버스 예고·통과는 길게 잡아도 최소 1.5초 간격(보스 세로 예고)이다 — 같은 버스의 중복 emit만 접는다.
   stage7BusHorn:    1000,
   stage7BusPass:    1200,
+  // 버스 질주판(2026-12-12). 치기 낱개는 앞단 게이트가 125ms에 한 번만 보낸다 — 여기 60ms는 같은 프레임 중복 emit만 접는다
+  // (게이트를 통과한 소리를 여기서 버리면 그 치기는 소리 없이 지나가므로 게이트 간격보다 짧게). 큰 것은 게이트 500ms 안쪽.
+  // 경적·문·기사 목소리는 판에 한두 번 — 음원 길이 근처로 자기 겹침만 막는다.
+  busRampageHorn:   500,
+  busDoorChime:    1000,
+  busSquish1:        60,
+  busSquish2:        60,
+  busSquish3:        60,
+  busSquishBig:     300,
+  busDriverGo:      800,
+  busDriverEnd:    1100,
   // 노점·주인(2026-12-05). 닿음은 100ms 검사마다 올 수 있다(좀비 무리) — 140ms면 초당 7번이 상한이고, stallSfx.js가 앞단에서
   // 한 번 더(220ms) 거른다. 난타 틱은 0.15s 간격 10번 — 100ms는 한 주인의 틱은 다 통과시키고 두 주인이 겹치면 한 줄로 접는다.
   stallBump:            140,
