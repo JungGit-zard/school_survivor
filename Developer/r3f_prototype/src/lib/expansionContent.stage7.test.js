@@ -15,7 +15,6 @@ const S7 = EXPANSION_STAGES.stage7
 // 스테이지 7 실효 HP: 기존 종 = round(기본 × 1.2^6 = 2.986), RDZ = 절대 23(absoluteHpOverrides, 2026-12-01 36 → 23), 마을 신규 종 = 절대 HP(villageZombieContent.js).
 const S7_HP = { RDZ: 23, E02: 209, E04: 96, E05: 209, E06: 956, E07: 48, E72: 48, E79: 24, E81: 24, E85: 24, E93: 30, E56: 209,
   E107: 60, E108: 70, E109: 50, E110: 220, E111: 80 }
-const LADDER_TARGET = Math.round(3710 * 1.3 ** 6)
 const isBossRow = (type) => /^B\d/.test(type)
 const normalEvents = () => S7.events.filter((e) => !isBossRow(e.type) && e.type !== 'E112')
 
@@ -54,24 +53,29 @@ describe('stage7 학교 앞 마을 — 정체·경계·시간표', () => {
 })
 
 describe('stage7 웨이브 — 밥줄 RDZ 70%, HP 사다리 한 칸', () => {
-  it('일반 적 266마리(RDZ 194)·HP 12,716, 보스 B11 150초 1행, 치프 E112 72초 1행, 런타임 버스트 = 작성 행 + 보너스 E08 2', () => {
+  // 2026-12-12 난이도 재조정(WP6, final-spec perStage.stage7 — 첫 60초 완화): 24초 RDZ 4 → 3, 26초 E107 2 → 1, 44초 RDZ 8 → 7,
+  //   48초 E107 2 → 1, 52초 RDZ 8 → 6, 56초 E81 2 → 1. 0~60초 1,843 → 1,607(−12.8%), 행은 지우지 않았다(사건 간격 ≤ 15초 그대로).
+  //   일반 적 266 → 259마리, RDZ 194 → 190, HP 12,716 → 12,480. 창별 RDZ 몫 W1 18/24 = 0.750, W2 21/28 = 0.750(65~75% 상한 끝).
+  it('일반 적 259마리(RDZ 190)·HP 12,480, 보스 B11 150초 1행, 치프 E112 72초 1행, 런타임 버스트 = 작성 행 + 보너스 E08 2', () => {
     const normal = normalEvents()
-    expect(normal.reduce((n, e) => n + e.count, 0)).toBe(266)
-    expect(normal.filter((e) => e.type === 'RDZ').reduce((n, e) => n + e.count, 0)).toBe(194)
-    expect(normal.reduce((n, e) => n + e.count * S7_HP[e.type], 0)).toBe(12716)
+    expect(normal.reduce((n, e) => n + e.count, 0)).toBe(259)
+    expect(normal.filter((e) => e.type === 'RDZ').reduce((n, e) => n + e.count, 0)).toBe(190)
+    expect(normal.reduce((n, e) => n + e.count * S7_HP[e.type], 0)).toBe(12480)
     expect(S7.events.filter((e) => isBossRow(e.type))).toEqual([{ sec: 150, type: 'B11', count: 1 }])
     expect(S7.events.filter((e) => e.type === 'E112')).toEqual([{ sec: 72, type: 'E112', count: 1 }])
     expect(getBurstEventsForStage('stage7')).toHaveLength(S7.events.length)
     expect(S7.bonusEvents.map((e) => [e.sec, e.type])).toEqual([[90, 'E08'], [180, 'E08']])
   })
 
-  it('잡몹 총 HP(일반 + 보스 4,860 + 보스 소환 RDZ 6 × 23, 3~4회)가 사다리 17,907의 ±2% 안', () => {
-    expect(LADDER_TARGET).toBe(17907)
+  // 2026-12-12 사다리 재기준(final-spec G6, Terry 승인 fix 1): 옛 '3,710 × 1.3^6 = 17,907(보스 B11 4,860 + 소환 포함) ±2%'는
+  //   두 규칙으로 갈렸다 — (a) 일반 적 스폰 HP(보스·보스 소환·치프 제외)를 스테이지 값 ±2%로 못박는다(S4 < S5 < S6 < S7 < S8 증가는
+  //   burstEvents.test.js), (b) 보스 HP는 S1~S8 엄격 증가 사다리(stage5ViceBoss.test.js) — B11 4,860 → 2,300.
+  //   S6 → S7 원시 합 ×1.61, 판 면적(S6 476u² → S7 599u²)당 ×1.28.
+  it('일반 적 스폰 HP 12,480 ±2%, 보스 B11 2,300은 S6 B05 < B11 < S8 B12', () => {
     const normal = normalEvents().reduce((n, e) => n + e.count * S7_HP[e.type], 0)
-    for (const summons of [3, 4]) {
-      const total = normal + 4860 + summons * 6 * S7_HP.RDZ
-      expect(Math.abs(total / LADDER_TARGET - 1), `${summons} summons`).toBeLessThanOrEqual(0.02)
-    }
+    expect(Math.abs(normal / 12480 - 1)).toBeLessThanOrEqual(0.02)
+    expect(EXPANSION_BOSSES.B11.hp).toBe(2300)
+    expect(EXPANSION_BOSSES.B05.hp < EXPANSION_BOSSES.B11.hp && EXPANSION_BOSSES.B11.hp < EXPANSION_BOSSES.B12.hp).toBe(true)
   })
 
   it('30초 창마다 밥줄 RDZ 몫 65~75%(마릿수 기준), 60~150초 오르막, 보스 창이 오프닝보다 붐빈다', () => {
@@ -80,7 +84,8 @@ describe('stage7 웨이브 — 밥줄 RDZ 70%, HP 사다리 한 칸', () => {
     for (const [w, share] of shares.entries()) expect(share, `W${w + 1}`).toBeGreaterThanOrEqual(0.65 - 1e-9)
     for (const [w, share] of shares.entries()) expect(share, `W${w + 1}`).toBeLessThanOrEqual(0.75 + 1e-9)
     const hp = windows.map((evts) => evts.reduce((n, e) => n + e.count * S7_HP[e.type], 0))
-    expect(hp).toEqual([869, 974, 1629, 1749, 2071, 1503, 2588, 1333])
+    // 2026-12-12 첫 60초 완화(WP6): [869, 974, ...] → [786, 821, ...], W3~W8 그대로.
+    expect(hp).toEqual([786, 821, 1629, 1749, 2071, 1503, 2588, 1333])
     expect(hp[2] < hp[3] && hp[3] < hp[4]).toBe(true)
     expect(hp[5]).toBeGreaterThan(Math.max(hp[0], hp[1]))
   })

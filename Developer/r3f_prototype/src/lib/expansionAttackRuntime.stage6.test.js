@@ -23,8 +23,8 @@ const bossArgs = { x: 0, z: -11, playerX: 0, playerZ: -6, playing: true, alive: 
 describe('B05 교장 데이터', () => {
   // 2026-12-05 보스 특수기 업그레이드: 훈화 고리(annulus, 9) → 끝나지 않는 훈화(퍼지는 고리 3개, 14%),
   // 교가 제창(cross 1회, 9) → 교가 제창 3절(십자 3번, 12%). 새 패턴 수치는 bossSpecials.test.js가 본다.
-  it('typeCode 32 유지, HP 4,050, 패턴 끝나지 않는 훈화(wave_rings) → 교가 제창 3절(cross 3번)', () => {
-    expect(B05).toMatchObject({ typeCode: 32, nameKo: '교장 선생님 좀비', hp: 4050, contactDamage: 22, scale: 2.2, textbooks: 4, textbookXp: 45, gold: 10 })
+  it('typeCode 32 유지, HP 2,150(2026-12-12 보스 사다리 재조정, 옛 4,050), 패턴 끝나지 않는 훈화(wave_rings) → 교가 제창 3절(cross 3번)', () => {
+    expect(B05).toMatchObject({ typeCode: 32, nameKo: '교장 선생님 좀비', hp: 2150, contactDamage: 22, scale: 2.2, textbooks: 4, textbookXp: 45, gold: 10 })
     expect(B05.patterns.map((p) => [p.id, p.nameKo, p.special])).toEqual([['b05_p1', '끝나지 않는 훈화', 'wave_rings'], ['b05_p2', '교가 제창 3절', 'cross_seq']])
     expect(B05.patterns.some((p) => p.nameKo.includes('애국가'))).toBe(false)
   })

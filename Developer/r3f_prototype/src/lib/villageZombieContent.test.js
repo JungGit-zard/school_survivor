@@ -101,9 +101,10 @@ describe('마을 좀비 번호·스탯(데이터)', () => {
 
   // 2026-12-05 보스 특수기 업그레이드: 같은 전단지 두 행(p1·p2, 격노 거울 부채꼴) → 전단지(1페이즈, 지금 HP 10%) · 레벨테스트 시험지(2페이즈) ·
   // 학원 차량 호출(b11_van, 예전 버스 자체 타이머를 보스 패턴으로 옮김). 새 기술 수치는 bossSpecials.test.js가 본다.
+  // 2026-12-12 보스 사다리 재조정(final-spec G5): B11 HP 4,860 → 2,300.
   it('B11 학원 원장: 기획 §5 수치 · 전단지 폭풍 60° r 6u(1페이즈) · 시험지 · 차량 호출 · 소환 RDZ×6 · 격노 30%', () => {
     const b = EXPANSION_BOSSES.B11
-    expect(b).toMatchObject({ stageId: 'stage7', hp: 4860, speedUnitsPerSec: 0.5, contactDamage: 22, scale: 2.2, enrageHpRatio: 0.3, textbooks: 4, textbookXp: 50, gold: 11 })
+    expect(b).toMatchObject({ stageId: 'stage7', hp: 2300, speedUnitsPerSec: 0.5, contactDamage: 22, scale: 2.2, enrageHpRatio: 0.3, textbooks: 4, textbookXp: 50, gold: 11 })
     expect(b.patterns.map((p) => p.id)).toEqual(['b11_p1', 'b11_p2', 'b11_van'])
     expect(b.patterns[0]).toMatchObject({ shape: 'sector', angleDeg: 60, rangeUnits: 6, damage: 10, damageRatio: 0.1, windupMs: 1000, cooldownMs: 7000, phase2CooldownMs: 6000, hpRatioMin: 0.6 })
     expect(b.patterns[1]).toMatchObject({ special: 'test_grid', hpRatioMax: 0.6 })

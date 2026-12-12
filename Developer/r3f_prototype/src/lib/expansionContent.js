@@ -83,6 +83,11 @@ const DATA = {
       //   앵커 = 72초: 30초 구간 HP(치프 제외) 60~90 1,329 · 90~120 1,595 · 120~150 1,785 — 예약 메모의 120초는 보스 직전 정점 구간이다.
       //   72초 → 60~90초 1,579로 여전히 90~120초보다 낮아 오르막이 유지된다. 64초 조회 줄 E19×24가 막 서 있는 때라
       //   "조회 줄을 공 길로 유인해 쓸어버리기"(설계 대응법)가 바로 성립하고, 192초 E106 예약 자리와도 두 분 떨어진다.
+      // 2026-12-12 난이도 재조정(final-spec perStage.stage6, levelmini WP6): 60~150초 4,709 → 3,149(가장 작은 판에 몸이 몰려 보스 전 사망).
+      //   16초 E01 5 → 8, 52초 E01 9 → 12(첫 레벨업 앞당김), 64초 bottom E19 12 → 8, 84초 E05 2 → E21 2, 110초 E02 3 → 1 + E01 4,
+      //   144초 E06 1 → E02 2, 216초 E21 4 → 6 + E01 6, 228초 E07 4 → 8 + E01 6(늘린 HP는 탈출구가 열린 뒤). 밥줄 E19 30 → 22, B05 4,050 → 2,150.
+      //   일반 적 216마리·HP 7,767, 30초 창 [564, 657, 773, 1135, 1241, 912, 1830, 1303](B05 소환 포함). 옛 사다리(3,710 × 1.3^n, 보스 포함)는 폐기 —
+      //   일반 적 스폰 HP 스테이지별 값 + 보스 HP 엄격 증가 사다리(1,150 … 2,150 … 2,450) 두 규칙이 대신한다.
       "events": [
         {
           "sec": 5,
@@ -104,7 +109,7 @@ const DATA = {
         {
           "sec": 16,
           "type": "E01",
-          "count": 5
+          "count": 8
         },
         {
           "sec": 16,
@@ -136,7 +141,7 @@ const DATA = {
         {
           "sec": 52,
           "type": "E01",
-          "count": 9
+          "count": 12
         },
         {
           "sec": 52,
@@ -158,7 +163,7 @@ const DATA = {
         {
           "sec": 64,
           "type": "E19",
-          "count": 12,
+          "count": 8,
           "formation": "assembly_row",
           "side": "bottom"
         },
@@ -179,7 +184,7 @@ const DATA = {
         },
         {
           "sec": 84,
-          "type": "E05",
+          "type": "E21",
           "count": 2
         },
         {
@@ -224,7 +229,12 @@ const DATA = {
         {
           "sec": 110,
           "type": "E02",
-          "count": 3
+          "count": 1
+        },
+        {
+          "sec": 110,
+          "type": "E01",
+          "count": 4
         },
         {
           "sec": 120,
@@ -261,8 +271,8 @@ const DATA = {
         },
         {
           "sec": 144,
-          "type": "E06",
-          "count": 1
+          "type": "E02",
+          "count": 2
         },
         {
           "sec": 150,
@@ -356,7 +366,12 @@ const DATA = {
         {
           "sec": 216,
           "type": "E21",
-          "count": 4
+          "count": 6
+        },
+        {
+          "sec": 216,
+          "type": "E01",
+          "count": 6
         },
         {
           "sec": 216,
@@ -366,7 +381,12 @@ const DATA = {
         {
           "sec": 228,
           "type": "E07",
-          "count": 4
+          "count": 8
+        },
+        {
+          "sec": 228,
+          "type": "E01",
+          "count": 6
         }
       ],
       "bonusEvents": [
@@ -573,6 +593,9 @@ const DATA = {
       // 30초 창 HP [869, 974, 1629, 1749, 2071, 1503, 2588, 1333] — 60~150초 오르막, 보스 창이 오프닝보다 붐빈다.
       // 'row' = 하굣길 행렬(assembly_row 재사용), 'shop_doors' = 가게 문 앞 기습 앵커(layout.ambushAnchorsUnits).
       // 버스는 이벤트가 아니라 아래 busHazard(20초부터 30초마다 A·B 번갈아)가 낸다.
+      // 2026-12-12 난이도 재조정(final-spec perStage.stage7, levelmini WP6 — 첫 60초 완화): 24초 RDZ 4 → 3, 26초 E107 2 → 1, 44초 RDZ 8 → 7,
+      //   48초 E107 2 → 1, 52초 RDZ 8 → 6, 56초 E81 2 → 1. 일반 적 259마리(RDZ 190)·HP 12,480, 창 HP [786, 821, 1629, 1749, 2071, 1503, 2588, 1333],
+      //   RDZ 몫 W1·W2 0.750. B11 4,860 → 2,300 — 위 사다리 목표 문장은 옛 규칙(보스 HP 엄격 증가 사다리 + 일반 적 스폰 HP로 대체).
       "events": [
         { "sec": 5, "type": "RDZ", "count": 12, "formation": "assembly_row", "side": "top" },
         { "sec": 6, "type": "E04", "count": 1 },
@@ -580,16 +603,16 @@ const DATA = {
         { "sec": 14, "type": "RDZ", "count": 3 },
         { "sec": 16, "type": "E107", "count": 2 },
         { "sec": 20, "type": "E72", "count": 1 },
-        { "sec": 24, "type": "RDZ", "count": 4 },
-        { "sec": 26, "type": "E107", "count": 2 },
+        { "sec": 24, "type": "RDZ", "count": 3 },
+        { "sec": 26, "type": "E107", "count": 1 },
         { "sec": 32, "type": "RDZ", "count": 8 },
         { "sec": 36, "type": "E109", "count": 1, "formation": "shop_doors" },
         { "sec": 40, "type": "E107", "count": 2 },
         { "sec": 40, "type": "E81", "count": 1 },
-        { "sec": 44, "type": "RDZ", "count": 8 },
-        { "sec": 48, "type": "E107", "count": 2 },
-        { "sec": 52, "type": "RDZ", "count": 8 },
-        { "sec": 56, "type": "E81", "count": 2 },
+        { "sec": 44, "type": "RDZ", "count": 7 },
+        { "sec": 48, "type": "E107", "count": 1 },
+        { "sec": 52, "type": "RDZ", "count": 6 },
+        { "sec": 56, "type": "E81", "count": 1 },
         { "sec": 58, "type": "E107", "count": 1 },
         { "sec": 62, "type": "E02", "count": 1 },
         { "sec": 64, "type": "RDZ", "count": 12, "formation": "assembly_row", "side": "top" },
@@ -922,13 +945,16 @@ const DATA = {
       // 'sale_crowd' = 반짝 세일 「떨이 손님」(layout.marketStalls/marketShops의 saleCrowdDoorsUnits에서 나와 saleTarget 가게로 감, 단계 B).
       //   205·235초 줄은 셔터 뒤라 세일이 없다 — saleTarget 'nearest'(가장 가까운 가게 문). 단계 B 전에는 일반 링 스폰으로 나온다.
       // 'shop_doors' = 마네킹 기습 앵커(layout.ambushAnchorsUnits — 스7 가게 문 앞 기습과 같은 경로).
+      // 2026-12-12 난이도 재조정(final-spec perStage.stage8, levelmini WP6 — 첫 60초 완화): 16초 E114 2 → 1, 44초 E02 행 삭제(58초 E02가 W2를 맡는다).
+      //   일반 적 296마리(밥줄 E113 213)·HP 16,562, 창 HP [865, 1159, 1923, 2560, 2704, 2106, 3528, 1717]. E113 28·노점 HP 28 그대로.
+      //   B12 5,832 → 2,450 — 위 사다리 목표 문장은 옛 규칙(보스 HP 엄격 증가 사다리 + 일반 적 스폰 HP로 대체).
       "events": [
         { "sec": 5, "type": "E113", "count": 6, "formation": "assembly_row", "side": "top" },
         { "sec": 5, "type": "E04", "count": 1 },
         { "sec": 10, "type": "E79", "count": 1 },
         { "sec": 12, "type": "E114", "count": 1 },
         { "sec": 14, "type": "E113", "count": 2 },
-        { "sec": 16, "type": "E114", "count": 2 },
+        { "sec": 16, "type": "E114", "count": 1 },
         { "sec": 20, "type": "E79", "count": 1 },
         { "sec": 22, "type": "E113", "count": 2 },
         { "sec": 25, "type": "E113", "count": 6, "formation": "sale_crowd", "saleTarget": "redPocha" },
@@ -938,7 +964,6 @@ const DATA = {
         { "sec": 36, "type": "E116", "count": 1, "formation": "shop_doors" },
         { "sec": 38, "type": "E115", "count": 2 },
         { "sec": 42, "type": "E113", "count": 4 },
-        { "sec": 44, "type": "E02", "count": 1 },
         { "sec": 48, "type": "E115", "count": 1 },
         { "sec": 50, "type": "E113", "count": 3 },
         { "sec": 55, "type": "E113", "count": 6, "formation": "sale_crowd", "saleTarget": "honeyHotteok" },
@@ -1783,7 +1808,8 @@ const DATA = {
       "typeCode": 17,
       "nameKo": "조회 줄서기 좀비",
       "stageId": "stage6",
-      "hp": 30,
+      // 2026-12-12 난이도 재조정(final-spec perStage.stage6): 30 → 22 — 밥줄 HP S5 17 < S6 22 < S7 23 < S8 28 단조. xp 6 그대로.
+      "hp": 22,
       "speedUnitsPerSec": 0.6,
       "speedBlocksPerSec": 0.15,
       "contactDamage": 10,
@@ -2101,7 +2127,7 @@ const DATA = {
       "typeCode": 32,
       "nameKo": "교장 선생님 좀비",
       "stageId": "stage6",
-      "hp": 4050,
+      "hp": 2150,
       "speedUnitsPerSec": 0.5,
       "speedBlocksPerSec": 0.125,
       "contactDamage": 22,
@@ -2497,7 +2523,7 @@ const DATA = {
       "typeCode": 121,
       "nameKo": "학원 원장 좀비",
       "stageId": "stage7",
-      "hp": 4860,
+      "hp": 2300,
       "speedUnitsPerSec": 0.5,
       "speedBlocksPerSec": 0.125,
       "contactDamage": 22,
@@ -2626,7 +2652,7 @@ const DATA = {
       "typeCode": 129,
       "nameKo": "상인회장 좀비",
       "stageId": "stage8",
-      "hp": 5832,
+      "hp": 2450,
       "speedUnitsPerSec": 0.5,
       "speedBlocksPerSec": 0.125,
       "contactDamage": 22,

@@ -21,7 +21,6 @@ const S8 = EXPANSION_STAGES.stage8
 // 스테이지 8 실효 HP: 기존 종 = round(기본 × 1.2^7 = 3.5832), 시장 신규 종 = 절대 HP(marketZombieContent.js).
 const S8_HP = { E02: 251, E04: 115, E05: 251, E06: 1147, E56: 251, E79: 29, E81: 29,
   E113: 28, E114: 72, E115: 84, E116: 60, E117: 264, E118: 96 }
-const LADDER_TARGET = Math.round(3710 * 1.3 ** 7)
 const isBossRow = (type) => /^B\d/.test(type)
 const normalEvents = () => S8.events.filter((e) => !isBossRow(e.type) && e.type !== 'E119')
 const sum = (list, f) => list.reduce((n, e) => n + f(e), 0)
@@ -162,7 +161,7 @@ describe('stage8 시장 좀비 번호·HP (A1 바탕)', () => {
     expect(ENEMY_TYPE_CODES.B12).toBe(129)
     expect(ENEMY_TYPE_NAMES).toHaveLength(130)
     expect(ENEMY_TYPE_NAMES[121]).toBe('B11')
-    expect(EXPANSION_BOSSES.B12).toMatchObject({ typeCode: 129, stageId: 'stage8', hp: 5832, speedUnitsPerSec: 0.5, contactDamage: 22, enrageHpRatio: 0.3 })
+    expect(EXPANSION_BOSSES.B12).toMatchObject({ typeCode: 129, stageId: 'stage8', hp: 2450, speedUnitsPerSec: 0.5, contactDamage: 22, enrageHpRatio: 0.3 })
     expect(EXPANSION_BOSSES.B12.summon).toMatchObject({ type: 'E113', count: 6 })
   })
 
@@ -175,12 +174,14 @@ describe('stage8 시장 좀비 번호·HP (A1 바탕)', () => {
 })
 
 describe('stage8 웨이브 — 밥줄 E113 70%, HP 사다리 한 칸 (A1~A3)', () => {
-  it('A1: 일반 적 298마리(밥줄 213)·HP 16,885(2026-12-06 W5 탱크 E06 → E117 4 — 전 294·212·16,948, 보스전 원거리 조정 전 303·218·16,702, 그 전 초반 몸 수 조정 315·228·17,138), 보스 B12 150초 1행, 치프 E119 72초 1행, 보너스 E08 90·180초', () => {
+  // 2026-12-12 난이도 재조정(WP6, final-spec perStage.stage8 — 첫 60초 완화, 밥줄 몫 안전): 16초 E114 2 → 1, 44초 E02 행 삭제
+  //   (58초 E02가 남아 웨이브 표준 W2 'E02' 행이 있다). 0~60초 2,347 → 2,024(−13.8%). E113 HP 28·sale_crowd 행·팝 캐논 그대로.
+  it('A1: 일반 적 296마리(밥줄 213)·HP 16,562(2026-12-12 초반 완화 — 전 298·213·16,885; 2026-12-06 W5 탱크 E06 → E117 4 — 전 294·212·16,948, 보스전 원거리 조정 전 303·218·16,702, 그 전 초반 몸 수 조정 315·228·17,138), 보스 B12 150초 1행, 치프 E119 72초 1행, 보너스 E08 90·180초', () => {
     const normal = normalEvents()
-    expect(sum(normal, (e) => e.count)).toBe(298)
+    expect(sum(normal, (e) => e.count)).toBe(296)
     expect(sum(normal.filter((e) => e.type === 'E113'), (e) => e.count)).toBe(213)
     for (const e of normal) expect(S8_HP[e.type], e.type).toBeGreaterThan(0)
-    expect(sum(normal, (e) => e.count * S8_HP[e.type])).toBe(16885)
+    expect(sum(normal, (e) => e.count * S8_HP[e.type])).toBe(16562)
     expect(S8.events.filter((e) => isBossRow(e.type))).toEqual([{ sec: 150, type: 'B12', count: 1 }])
     expect(S8.events.filter((e) => e.type === 'E119')).toEqual([{ sec: 72, type: 'E119', count: 1 }])
     expect(S8.bonusEvents.map((e) => [e.sec, e.type])).toEqual([[90, 'E08'], [180, 'E08']])
@@ -188,13 +189,16 @@ describe('stage8 웨이브 — 밥줄 E113 70%, HP 사다리 한 칸 (A1~A3)', (
     expect(S8.events.map((e) => e.sec)).toEqual([...S8.events.map((e) => e.sec)].sort((a, b) => a - b))
   })
 
-  it('A2: 잡몹 총 HP(일반 + 보스 5,832 + 보스 소환 E113 6 × 28, 3~4회)가 사다리 23,280의 ±2% 안', () => {
-    expect(LADDER_TARGET).toBe(23280)
+  // 2026-12-12 사다리 재기준(final-spec G6, Terry 승인 fix 1): 옛 '3,710 × 1.3^7 = 23,280(보스 B12 5,832 + 소환 포함) ±2%'는
+  //   두 규칙으로 갈렸다 — (a) 일반 적 스폰 HP(보스·보스 소환·치프 제외)를 스테이지 값 ±2%로 못박는다(S4 < S5 < S6 < S7 < S8 증가는
+  //   burstEvents.test.js), (b) 보스 HP는 S1~S8 엄격 증가 사다리(stage5ViceBoss.test.js) — B12 5,832 → 2,450(사다리 꼭대기).
+  //   S7 → S8 일반 적 스폰 HP ×1.33.
+  it('A2: 일반 적 스폰 HP 16,562 ±2%(S7 12,480보다 크다), 보스 B12 2,450은 S7 B11보다 크다', () => {
     const normal = sum(normalEvents(), (e) => e.count * S8_HP[e.type])
-    for (const summons of [3, 4]) {
-      const total = normal + EXPANSION_BOSSES.B12.hp + summons * EXPANSION_BOSSES.B12.summon.count * MARKET_ABSOLUTE_HP.E113
-      expect(Math.abs(total / LADDER_TARGET - 1), `${summons} summons`).toBeLessThanOrEqual(0.02)
-    }
+    expect(Math.abs(normal / 16562 - 1)).toBeLessThanOrEqual(0.02)
+    expect(normal).toBeGreaterThan(12480)
+    expect(EXPANSION_BOSSES.B12.hp).toBe(2450)
+    expect(EXPANSION_BOSSES.B12.hp).toBeGreaterThan(EXPANSION_BOSSES.B11.hp)
   })
 
   it('A3: 30초 창마다 밥줄 몫 65~75%, 특수 역할이 창 안에서 전부 다르다, 60~150초 오르막, 보스 창이 오프닝보다 붐빈다', () => {
@@ -211,7 +215,8 @@ describe('stage8 웨이브 — 밥줄 E113 70%, HP 사다리 한 칸 (A1~A3)', (
       expect(specials.length, `W${w + 1}`).toBeGreaterThanOrEqual(2)
     }
     const hp = windows.map((evts) => sum(evts, (e) => e.count * S8_HP[e.type]))
-    expect(hp).toEqual([937, 1410, 1923, 2560, 2704, 2106, 3528, 1717])
+    // 2026-12-12 첫 60초 완화(WP6): [937, 1410, ...] → [865, 1159, ...], W3~W8 그대로.
+    expect(hp).toEqual([865, 1159, 1923, 2560, 2704, 2106, 3528, 1717])
     expect(hp[2] < hp[3] && hp[3] < hp[4]).toBe(true)
     expect(hp[5]).toBeGreaterThan(hp[0])
   })

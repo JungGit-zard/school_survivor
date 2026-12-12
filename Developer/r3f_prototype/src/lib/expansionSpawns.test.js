@@ -244,7 +244,8 @@ describe('refreshQueuedExpansionSpawn', () => {
 describe('A8 early-row stagger (stage6)', () => {
   it('대상 행은 90초 전·2마리 이상·보스 아님 — 시간표 그대로에서 고른다', () => {
     const picked = getBurstEventsForStage('stage6').filter((e) => shouldStaggerExpansionBurst('stage6', e, e.count ?? 1)).map((e) => [e.sec, e.type, e.count])
-    expect(picked).toEqual([[5, 'E19', 10], [16, 'E01', 5], [36, 'E19', 10], [44, 'E21', 2], [52, 'E01', 9], [64, 'E19', 12], [64, 'E19', 12], [72, 'E20', 2], [72, 'E21', 3], [84, 'E05', 2]])
+    // 2026-12-12 S6 난이도 재조정(final-spec perStage.stage6): 16초 E01 5 → 8, 52초 E01 9 → 12, 64초 bottom E19 12 → 8, 84초 E05 → E21.
+    expect(picked).toEqual([[5, 'E19', 10], [16, 'E01', 8], [36, 'E19', 10], [44, 'E21', 2], [52, 'E01', 12], [64, 'E19', 12], [64, 'E19', 8], [72, 'E20', 2], [72, 'E21', 3], [84, 'E21', 2]])
     expect(shouldStaggerExpansionBurst('stage6', { sec: 96, type: 'E19', count: 12 }, 12)).toBe(false)
     expect(shouldStaggerExpansionBurst('stage6', { sec: 5, type: 'E19', count: 10 }, 1)).toBe(false) // 상한에 잘려 한 마리면 그대로
     expect(shouldStaggerExpansionBurst('stage9', { sec: 5, type: 'E28', count: 4 }, 4)).toBe(false)

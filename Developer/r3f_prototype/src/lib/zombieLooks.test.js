@@ -55,15 +55,16 @@ describe('look table covers the measured worst case of every stage 1-6 type', ()
 })
 
 describe('look allocation keeps ≤ 10 alive per type+look', () => {
-  it('Stage 6 assembly rows: 64 s E19 ×12 ×2, 96 s E19 ×12 ×2, 216 s E19 ×13 (rows from stage data)', () => {
+  // 2026-12-12 S6 난이도 재조정(final-spec perStage.stage6): 64초 bottom 조회 줄 E19 12 → 8.
+  it('Stage 6 assembly rows: 64 s E19 ×12 + ×8, 96 s E19 ×12 ×2, 216 s E19 ×13 (rows from stage data)', () => {
     const events = EXPANSION_STAGES.stage6.events.filter((e) => e.type === 'E19' && [64, 96, 216].includes(e.sec))
-    expect(events.map((e) => [e.sec, e.count])).toEqual([[64, 12], [64, 12], [96, 12], [96, 12], [216, 13]])
+    expect(events.map((e) => [e.sec, e.count])).toEqual([[64, 12], [64, 8], [96, 12], [96, 12], [216, 13]])
     const pool = new EnemyEntityPool()
     for (const row of events) {
       for (let k = 0; k < row.count; k += 1) spawn(pool, 'E19')
       expect(maxPerLook(pool, 'E19'), `after ${row.sec} s`).toBeLessThanOrEqual(LOOK_ALIVE_LIMIT)
     }
-    expect(aliveOf(pool, 'E19')).toBe(61)
+    expect(aliveOf(pool, 'E19')).toBe(57)
   })
 
   it('an 83-alive E19 crowd with deaths and respawns never puts 11 on one look', () => {

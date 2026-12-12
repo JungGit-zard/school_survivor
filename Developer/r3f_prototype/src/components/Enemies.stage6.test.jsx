@@ -15,8 +15,8 @@ describe('Stage6 enemy data and overtime', () => {
     expect(stageHpOverride('E04', 'stage6').hp).toBe(80)
     expect(stageHpOverride('E01', 'stage6').hp).toBe(20)
     expect(stageHpOverride('E06', 'stage6').hp).toBe(796)
-    expect(ENEMY_STATS.E19.hp).toBe(30)
-    expect(ENEMY_STATS.B05.hp).toBe(4050)
+    expect(ENEMY_STATS.E19.hp).toBe(22) // 2026-12-12 난이도 재조정: 30 → 22
+    expect(ENEMY_STATS.B05.hp).toBe(2150) // 2026-12-12 보스 사다리 재조정: 4,050 → 2,150
     expect(stageHpOverride('E19', 'stage6')).toBeUndefined()
     expect(stageHpOverride('B05', 'stage6')).toBeUndefined()
   })
@@ -172,7 +172,7 @@ describe('Stage6 production enemy runtime', () => {
       // 2026-11-19 A8 ①: 스6 풀 좀비 몸 접촉(E19 작성 10)은 store.damagePlayer에 10 × 0.6 = 6으로 들어간다.
       clearPool(); state.damagePlayer.mockClear()
       runtimeRefs.playerPos.set(0, 0, 0)
-      pool.spawn({ type: 'E19', x: 0.1, z: 0, hp: 30, maxHp: 30, spawnTimer: 1000 })
+      pool.spawn({ type: 'E19', x: 0.1, z: 0, hp: 22, maxHp: 22, spawnTimer: 1000 })
       for (let f = 0; f < 30 && state.damagePlayer.mock.calls.length === 0; f += 1) { frame(0.016); flush() }
       expect(state.damagePlayer.mock.calls.length).toBeGreaterThan(0)
       expect(state.damagePlayer.mock.calls[0][0]).toBeCloseTo(6, 9)

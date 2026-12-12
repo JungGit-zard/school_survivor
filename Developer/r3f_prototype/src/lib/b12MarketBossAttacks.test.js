@@ -78,8 +78,9 @@ describe('B12 패턴 id = MiniBossMesh 자세 표', () => {
     expect(visual.poseFor('warn', 'b12_shutter')).toBe(P.shutterPull)
     expect(visual.poseFor('warn', 'b12_summon')).toBe(P.summonCall)
   })
-  it('HP·속도·접촉·등장·광폭화는 그대로', () => {
-    expect(B12).toMatchObject({ hp: 5832, speedUnitsPerSec: 0.5, contactDamage: 22, scale: 2.2, enrageHpRatio: 0.3, enrageTransitionMs: 1500 })
+  // 2026-12-12 보스 사다리 재조정(final-spec G5): B12 HP 5,832 → 2,450. 속도·접촉·등장·광폭화는 그대로.
+  it('HP(2,450)·속도·접촉·등장·광폭화', () => {
+    expect(B12).toMatchObject({ hp: 2450, speedUnitsPerSec: 0.5, contactDamage: 22, scale: 2.2, enrageHpRatio: 0.3, enrageTransitionMs: 1500 })
     expect(S8.events.filter((e) => e.type === 'B12')).toEqual([{ sec: 150, type: 'B12', count: 1 }])
   })
 })

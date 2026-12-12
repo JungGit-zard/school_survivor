@@ -19,7 +19,9 @@ const S6 = EXPANSION_STAGES.stage6
 // 2026-11-16 좀비 배치 총검토(운동회 총출동)로 스1~5에서 옮겨 온 종도 같은 기존 종 배수(×2.488)를 탄다:
 // E87·E78 = round(8 × 2.488) 20, E83·E70·E80·E88 = round(10 × 2.488) 25, E72 = round(16 × 2.488) 40, E55 = round(70 × 2.488) 174.
 // 2026-11-17: E106 기마전(몸마다 절대 30 — 192초 조회 줄 E19 4기 자리).
-const S6_HP = { E19: 30, E20: 64, E21: 36, E01: 20, E02: 174, E04: 80, E05: 174, E06: 796, E07: 40, E79: 20, E71: 20, E73: 80, E76: 174, E105: 30,
+// 2026-12-12 난이도 재조정(WP6, final-spec perStage.stage6): 밥줄 E19 30 → 22(S5 17 < S6 22 < S7 23 < S8 28 단조).
+//   E105·E106은 특수라 30 그대로(결정 — E105의 HP 맞교환 기준은 E01 20 × 3이지 E19가 아니다).
+const S6_HP = { E19: 22, E20: 64, E21: 36, E01: 20, E02: 174, E04: 80, E05: 174, E06: 796, E07: 40, E79: 20, E71: 20, E73: 80, E76: 174, E105: 30,
   E87: 20, E78: 20, E83: 25, E70: 25, E80: 25, E88: 25, E72: 40, E55: 174, E106: 30 }
 
 describe('stage6 운동장 — 같은 id·기록 키·typeCode, 내용만 교체', () => {
@@ -69,13 +71,20 @@ describe('stage6 운동장 — 같은 id·기록 키·typeCode, 내용만 교체
   // 2026-11-16 3차(wave 3): 치프 E104 공굴리기 대장 72초 행 1개(절대 HP 250)를 더해 52행. 치프는 사다리 밖 순증이라
   // 아래 마릿수·HP·사다리·30초 곡선은 치프를 빼고 센다(193마리·9,063·+1.47% 그대로).
   // 2026-11-17 3차 둘째 묶음: 192초 정문 조회 줄 E19×12 → ×8 + E106 기마전 몸 4(절대 30씩) 한 행 — 52 → 53행, 193마리·9,063 그대로.
-  it('이벤트 52행 + 치프 1행, 보스 1행(150초), 마지막 일반 이벤트 228초, 반복 버스트 없음, 일반 적 193마리·HP 9,063', () => {
+  // 2026-12-12 난이도 재조정(WP6, final-spec perStage.stage6 — 60~150초 4,709 → 3,149, 초반 첫 레벨업 앞당김):
+  //   16초 E01 5 → 8, 52초 E01 9 → 12, 64초 조회 줄(bottom) E19 12 → 8, 84초 E05 2 → E21 2, 110초 E02 3 → 1 + E01 4 새 행,
+  //   144초 E06 1 → E02 2, 216초 E21 4 → 6 + E01 6 새 행, 228초 E07 4 → 8 + E01 6 새 행(늘린 HP는 탈출구가 열린 뒤 216~228초에 둔다).
+  //   E19 30 → 22, B05 4,050 → 2,150. 53 → 56행, 일반 적 193 → 216마리, HP 9,063 → 7,767, E19/E20/E21 [101,7,18] → [97,7,22].
+  //   옛 사다리(3,710 × 1.3^5, 보스 포함)는 두 규칙으로 갈렸다(G6): 일반 적 스폰 HP를 스테이지별 값 ±2%로 못박고(S4~S8 증가는
+  //   burstEvents.test.js), 보스 HP는 S1~S8 엄격 증가 사다리(stage5ViceBoss.test.js). S5 → S6 원시 합 ×1.16은 T3(1.25~1.35)에
+  //   못 미치지만 S6이 가장 작은 판(476u²)이라 면적당으로는 ×1.36이다.
+  it('이벤트 55행 + 치프 1행, 보스 1행(150초), 마지막 일반 이벤트 228초, 반복 버스트 없음, 일반 적 216마리·HP 7,767', () => {
     const all = getBurstEventsForStage('stage6')
-    expect(all).toHaveLength(53)
+    expect(all).toHaveLength(56)
     expect(all.filter((e) => isChiefType(e.type))).toEqual([{ sec: 72, type: 'E104', count: 1 }])
     expect(NOVEL2_ZOMBIE_STATS.E104.hp).toBe(250)
     const events = all.filter((e) => !isChiefType(e.type))
-    expect(events).toHaveLength(52)
+    expect(events).toHaveLength(55)
     expect(events.filter((e) => e.type === 'E106')).toEqual([{ sec: 192, type: 'E106', count: 4 }])
     expect(NOVEL2_ZOMBIE_STATS.E106.hp).toBe(S6_HP.E106)
     // 2026-11-14 블록 좀비 4종은 각각 정확히 한 행·한 마리였고, 2026-11-16 E76은 스4 150초에서 200초 행을 하나 더 받았다(#54).
@@ -84,29 +93,28 @@ describe('stage6 운동장 — 같은 id·기록 키·typeCode, 내용만 교체
     // 2026-11-16 스1~5에서 옮겨 온 운동장 종 — 전부 1마리 행.
     expect(events.filter((e) => ['E87', 'E83', 'E70', 'E80', 'E88', 'E72', 'E78', 'E55'].includes(e.type)).map((e) => [e.sec, e.type, e.count]))
       .toEqual([[8, 'E87', 1], [44, 'E83', 1], [84, 'E70', 1], [108, 'E80', 1], [124, 'E88', 1], [132, 'E72', 1], [168, 'E78', 1], [184, 'E55', 1], [216, 'E70', 1]])
-    expect(events.filter((e) => e.type === 'E05').map((e) => [e.sec, e.count])).toEqual([[84, 2], [120, 1], [200, 1]])
+    expect(events.filter((e) => e.type === 'E05').map((e) => [e.sec, e.count])).toEqual([[120, 1], [200, 1]])
     expect(events.filter((e) => isBossType(e.type))).toEqual([{ sec: 150, type: 'B05', count: 1 }])
     expect(Math.max(...events.filter((e) => !isBossType(e.type)).map((e) => e.sec))).toBe(228)
     expect(events.some((e) => e.repeatIntervalSec)).toBe(false)
     const normal = events.filter((e) => !isBossType(e.type))
-    expect(normal.reduce((n, e) => n + e.count, 0)).toBe(193)
+    expect(normal.reduce((n, e) => n + e.count, 0)).toBe(216)
     expect(events.filter((e) => e.type === 'E105').map((e) => [e.sec, e.count])).toEqual([[150, 2], [168, 2]])
-    expect(normal.reduce((n, e) => n + e.count * S6_HP[e.type], 0)).toBe(9063)
-    const summonHp = EXPANSION_BOSSES.B05.summon.count * S6_HP.E21
-    const target = Math.round(3710 * 1.3 ** 5)
-    expect(target).toBe(13775)
-    for (const summons of [3, 4]) {
-      const total = normal.reduce((n, e) => n + e.count * S6_HP[e.type], 0) + 4050 + summons * summonHp
-      expect(Math.abs(total / target - 1), `${summons} summons`).toBeLessThanOrEqual(0.02)
-    }
+    const spawnHp = normal.reduce((n, e) => n + e.count * S6_HP[e.type], 0)
+    expect(spawnHp).toBe(7767)
+    // G6 (a): 일반 적 스폰 HP(보스·보스 소환·치프 제외)는 S6 값 7,767 ±2%.
+    expect(Math.abs(spawnHp / 7767 - 1)).toBeLessThanOrEqual(0.02)
+    // G6 (b): 보스 사다리 S5 B10 2,001 < S6 B05 2,150 < S7 B11 2,300.
+    expect(EXPANSION_BOSSES.B05.hp).toBe(2150)
+    expect(EXPANSION_BOSSES.B05.hp > 2001 && EXPANSION_BOSSES.B05.hp < EXPANSION_BOSSES.B11.hp).toBe(true)
     const countOf = (type) => normal.filter((e) => e.type === type).reduce((n, e) => n + e.count, 0)
-    expect([countOf('E19'), countOf('E20'), countOf('E21')]).toEqual([101, 7, 18])
+    expect([countOf('E19'), countOf('E20'), countOf('E21')]).toEqual([97, 7, 22])
     expect(events.filter((e) => e.type === 'E20').map((e) => [e.sec, e.count])).toEqual([[24, 1], [72, 2], [108, 2], [168, 2]])
     expect(events.filter((e) => e.formation === 'assembly_row').map((e) => [e.sec, e.side, e.count]))
-      .toEqual([[5, 'top', 10], [36, 'bottom', 10], [64, 'top', 12], [64, 'bottom', 12], [96, 'top', 12], [96, 'bottom', 12], [132, 'auto', 12], [192, 'gate', 8], [216, 'gate', 13]])
+      .toEqual([[5, 'top', 10], [36, 'bottom', 10], [64, 'top', 12], [64, 'bottom', 8], [96, 'top', 12], [96, 'bottom', 12], [132, 'auto', 12], [192, 'gate', 8], [216, 'gate', 13]])
     expect(events.filter((e) => e.formation === 'track_lanes')).toEqual([{ sec: 124, type: 'E21', count: 6, formation: 'track_lanes' }])
-    // 110초 전통 증원(E07 3 + E02 3) 유지.
-    expect(events.filter((e) => e.sec === 110).map((e) => [e.type, e.count])).toEqual([['E07', 3], ['E02', 3]])
+    // 110초 전통 증원: E07 3 유지, 2026-12-12 E02 3 → 1 + E01 4.
+    expect(events.filter((e) => e.sec === 110).map((e) => [e.type, e.count])).toEqual([['E07', 3], ['E02', 1], ['E01', 4]])
     // 개방 운동장은 시야 차단물이 없다 — 원거리 E04는 0~60초 동시 2기(8초 1 + 52초 1)로 묶는다(포화점 4.13기 미만).
     // 2026-11-16: 8초 1기 → E87(#43 수정), 108·132초 E04 → E80·E72(#72·#73), 216초 E04 → E70(#74 + 사다리 ±2%).
     expect(events.filter((e) => e.type === 'E04').map((e) => [e.sec, e.count])).toEqual([[8, 1], [52, 1]])
@@ -120,13 +128,14 @@ describe('stage6 운동장 — 같은 id·기록 키·typeCode, 내용만 교체
       .filter((e) => e.sec >= from && e.sec < from + 30).reduce((n, e) => n + e.count * S6_HP[e.type], 0)
       + [162, 192, 222].filter((sec) => sec >= from && sec < from + 30).length * summonHp)
     // 2026-11-16 좀비 배치 총검토: [644, 652, 1304, 1650, 1800, 892, 1546, 1070] → 아래(오프닝 60초 1,296 → 1,261).
-    expect(windows).toEqual([584, 677, 1329, 1595, 1785, 912, 1894, 935])
+    // 2026-12-12 난이도 재조정(WP6): [584, 677, 1329, 1595, 1785, 912, 1894, 935] → 아래(60~150초 4,709 → 3,149, 늘린 몸은 탈출 뒤 210~240초).
+    expect(windows).toEqual([564, 657, 773, 1135, 1241, 912, 1830, 1303])
     // 60~150초 단조 증가(보스 직전이 정점), 오프닝 60초 합 ≤ 1,300.
     expect(windows[2] < windows[3] && windows[3] < windows[4]).toBe(true)
     expect(windows[0] + windows[1]).toBeLessThanOrEqual(1300)
     // 보스 창(150~240초)의 어느 30초도 오프닝 30초 창보다 한산하지 않다.
     expect(Math.min(...windows.slice(5))).toBeGreaterThan(Math.max(windows[0], windows[1]))
-    // 치프 E104(72초, 250)를 더해도 60~150초 오르막이 그대로다(1,579 < 1,595 < 1,785).
+    // 치프 E104(72초, 250)를 더해도 60~150초 오르막이 그대로다(2026-12-12: 1,023 < 1,135 < 1,241).
     const withChief = windows[2] + NOVEL2_ZOMBIE_STATS.E104.hp
     expect(withChief < windows[3] && windows[3] < windows[4]).toBe(true)
   })
@@ -140,10 +149,10 @@ describe('stage6 운동장 — 같은 id·기록 키·typeCode, 내용만 교체
 
   it('E19~E21·B05 typeCode 17·18·19·32 유지, 이름·수치·행동 교체', () => {
     expect([ENEMY_TYPE_CODES.E19, ENEMY_TYPE_CODES.E20, ENEMY_TYPE_CODES.E21, ENEMY_TYPE_CODES.B05]).toEqual([17, 18, 19, 32])
-    expect(EXPANSION_ENEMIES.E19).toMatchObject({ typeCode: 17, nameKo: '조회 줄서기 좀비', hp: 30, speedUnitsPerSec: 0.6, contactDamage: 10, xpPerTextbook: 6, scale: 1, contactDistUnits: 0.28, behaviorId: 'chase', textbookChance: 0.3, studioItemId: 'zombie-e19', modelKey: 'expansion-e19' })
+    expect(EXPANSION_ENEMIES.E19).toMatchObject({ typeCode: 17, nameKo: '조회 줄서기 좀비', hp: 22, speedUnitsPerSec: 0.6, contactDamage: 10, xpPerTextbook: 6, scale: 1, contactDistUnits: 0.28, behaviorId: 'chase', textbookChance: 0.3, studioItemId: 'zombie-e19', modelKey: 'expansion-e19' })
     expect(EXPANSION_ENEMIES.E20).toMatchObject({ typeCode: 18, nameKo: '국민체조 좀비', hp: 64, speedUnitsPerSec: 0.55, contactDamage: 10, xpPerTextbook: 12, scale: 1.1, contactDistUnits: 0.3, behaviorId: 'ring' })
     expect(EXPANSION_ENEMIES.E21).toMatchObject({ typeCode: 19, nameKo: '계주 바통 좀비', hp: 36, speedUnitsPerSec: 1.1, contactDamage: 9, xpPerTextbook: 8, scale: 0.9, contactDistUnits: 0.25, behaviorId: 'dash' })
-    expect(EXPANSION_BOSSES.B05).toMatchObject({ typeCode: 32, nameKo: '교장 선생님 좀비', hp: 4050, speedUnitsPerSec: 0.5, contactDamage: 22, scale: 2.2, enrageHpRatio: 0.5, enrageTransitionMs: 1500, studioItemId: 'zombie-b05', modelKey: 'expansion-b05' })
+    expect(EXPANSION_BOSSES.B05).toMatchObject({ typeCode: 32, nameKo: '교장 선생님 좀비', hp: 2150, speedUnitsPerSec: 0.5, contactDamage: 22, scale: 2.2, enrageHpRatio: 0.5, enrageTransitionMs: 1500, studioItemId: 'zombie-b05', modelKey: 'expansion-b05' })
     expect(EXPANSION_BOSSES.B05.patterns[1].nameKo).toBe('교가 제창 3절')
     // wave 5: 확장 행동 표(ring 14)는 stage7~10과 공유라 그대로 두고 E20만 적별 덮어쓰기 7. B05 패턴(2026-12-05 업그레이드): 고정 폴백 14·12(= 만피 기준 14%·12%), 쿨다운 9,000/8,000 · 7,000/6,000ms, 첫 예고 1,200 · 1,400ms.
     expect(EXPANSION_ENEMIES.E20.attackDamage).toBe(7)
