@@ -915,7 +915,7 @@ function B01BossZombieMesh({ hitFlash, reg, bossFaceRecipe }) {
   )
 }
 
-function B03PhysicalEducationBossMesh({ hitFlash, reg, bossFaceRecipe }) {
+function B03PhysicalEducationBossMesh({ hitFlash, reg, bossFaceRecipe, calmFace = false }) {
   const pal = B03_PE_TEACHER_PALETTE
 
   return (
@@ -923,7 +923,7 @@ function B03PhysicalEducationBossMesh({ hitFlash, reg, bossFaceRecipe }) {
       <group name="b01PeTeacherHeadRig" ref={reg('head')} position={[0, 0.88, 0]}>
         {/* 머리띠·눈썹·눈·입·볼 핏자국·목끈+호루라기는 머리 블록 앞면의 절차적(SDF) 얼굴로 그린다 */}
         <ZBlock name="b01Head" size={[0.56, 0.48, 0.44]} position={[0, 0, 0]} color={pal.skin} emissive={0.07} outlineScale={1.08} flash={hitFlash}>
-          <BossProceduralFace bossType="B03" recipe={bossFaceRecipe} />
+          <BossProceduralFace bossType="B03" recipe={bossFaceRecipe} calmEyes={calmFace} />
         </ZBlock>
         <ZBlock name="b01SportHair" size={[0.58, 0.13, 0.45]} position={[0, 0.28, -0.01]} color={pal.hair} emissive={0.03} outlineScale={1.04} flash={hitFlash} />
       </group>
@@ -1778,7 +1778,7 @@ export default function ZombieMesh({ type = 'E01', animPhase = 'normal', hitFlas
   if (type === 'B03') {
     return withBossHeldProps(
       <StudioTunedGroup itemId={getStudioZombieItemId('B03')}>
-        <B03PhysicalEducationBossMesh hitFlash={hitFlash} reg={reg} bossFaceRecipe={bossFaceRecipe} />
+        <B03PhysicalEducationBossMesh hitFlash={hitFlash} reg={reg} bossFaceRecipe={bossFaceRecipe} calmFace={calmFace} />
       </StudioTunedGroup>,
     )
   }

@@ -87,6 +87,7 @@ uniform float uTime;
 uniform vec2 uSize;
 uniform vec2 uRecipeSize;
 uniform float uRecipeOn;
+uniform float uCalmEyes;
 uniform int uBrow;
 uniform int uEye;
 uniform int uNose;
@@ -236,6 +237,8 @@ void identityFace(inout vec3 col, inout float alpha, vec2 p, bool features) {
 
 // B03 몸짱 체육교사: 빨강·흰 줄무늬 머리띠, 두꺼운 화난 눈썹, 검은 눈구멍 + 노란 동공,
 // 깨진 노란 이빨의 으르렁 입, 볼의 핏자국, 목의 빨간 끈 + 은색 호루라기.
+// 타이틀(calmFace → uCalmEyes 1)에서는 눈구멍 자리에 순백 눈 vec3(1.0) + 검은 동공만 그린다 — 노랗게 빛나는 동공 없음
+// (2026-12-14 Terry 승인: 교장·교감·원장과 같은 규칙, Matilda 외에는 붉거나 빛나는 눈 금지). 게임 얼굴은 그대로.
 const B03_FACE_GLSL = /* glsl */`
 void identityFace(inout vec3 col, inout float alpha, vec2 p, bool features) {
   vec3 red = vec3(0.70, 0.10, 0.10);
@@ -256,9 +259,14 @@ void identityFace(inout vec3 col, inout float alpha, vec2 p, bool features) {
     tint(col, alpha, vec3(0.25, 0.33, 0.20), max(fill(sdEll(p, vec2(-0.1, 0.008), vec2(0.072, 0.05))), fill(sdEll(p, vec2(0.1, 0.008), vec2(0.072, 0.05)))) * 0.6);
     float blink = blinkAmount(0.5, 2.1);
     float sockets = max(fill(sdEll(p, vec2(-0.1, 0.014), vec2(0.06, mix(0.038, 0.006, blink)))), fill(sdEll(p, vec2(0.1, 0.014), vec2(0.06, mix(0.038, 0.006, blink)))));
-    lay(col, alpha, ink, sockets);
-    float glow = max(fill(sdEll(p, vec2(-0.082, 0.02), vec2(0.012, mix(0.012, 0.003, blink)))), fill(sdEll(p, vec2(0.082, 0.02), vec2(0.012, mix(0.012, 0.003, blink)))));
-    lay(col, alpha, vec3(0.98, 0.92, 0.45), glow * sockets);
+    float pupils = max(fill(sdEll(p, vec2(-0.082, 0.02), vec2(0.012, mix(0.012, 0.003, blink)))), fill(sdEll(p, vec2(0.082, 0.02), vec2(0.012, mix(0.012, 0.003, blink)))));
+    if (uCalmEyes > 0.5) {
+      lay(col, alpha, vec3(1.0), sockets);
+      lay(col, alpha, ink, pupils * sockets);
+    } else {
+      lay(col, alpha, ink, sockets);
+      lay(col, alpha, vec3(0.98, 0.92, 0.45), pupils * sockets);
+    }
     // 으르렁 입 + 깨진 노란 이빨 + 핏방울
     float mouth = fill(sdRBox(p, vec2(0.0, -0.078), vec2(0.072, 0.036), 0.012));
     lay(col, alpha, ink, mouth);
@@ -367,7 +375,8 @@ export function useBossFaceRecipe(bossType, recipeOverride = undefined) {
   )
 }
 
-export default function BossProceduralFace({ bossType, recipe: recipeOverride = undefined }) {
+// calmEyes: 타이틀 전용(ZombieMesh calmFace). 지금은 B03 얼굴만 읽는다 — 타이틀에서 빛나는 노란 동공 대신 순백 눈.
+export default function BossProceduralFace({ bossType, recipe: recipeOverride = undefined, calmEyes = false }) {
   const layout = getBossFaceLayout(bossType)
   const recipe = useBossFaceRecipe(bossType, recipeOverride)
   const materialRef = useRef(null)
@@ -376,6 +385,7 @@ export default function BossProceduralFace({ bossType, recipe: recipeOverride = 
     uSize: { value: [0, 0] },
     uRecipeSize: { value: [1, 1] },
     uRecipeOn: { value: 0 },
+    uCalmEyes: { value: 0 },
     uBrow: { value: 0 },
     uEye: { value: 0 },
     uNose: { value: 0 },
@@ -385,6 +395,7 @@ export default function BossProceduralFace({ bossType, recipe: recipeOverride = 
   uniforms.uSize.value = layout.size
   uniforms.uRecipeSize.value = layout.recipeSize
   uniforms.uRecipeOn.value = recipe ? 1 : 0
+  uniforms.uCalmEyes.value = calmEyes ? 1 : 0
   uniforms.uBrow.value = recipe ? getBossFacePartIndex(recipe.brow) : 0
   uniforms.uEye.value = recipe ? getBossFacePartIndex(recipe.eye) : 0
   uniforms.uNose.value = recipe ? getBossFacePartIndex(recipe.nose) : 0

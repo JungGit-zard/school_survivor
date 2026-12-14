@@ -61,7 +61,7 @@ describe('Stage 1 boss visual reference', () => {
 
   it('keeps the original B01 model separate from the PE teacher model', () => {
     expect(zombieMeshSource).toContain('<B01BossZombieMesh hitFlash={hitFlash} reg={reg} bossFaceRecipe={bossFaceRecipe} />')
-    expect(zombieMeshSource).toContain('<B03PhysicalEducationBossMesh hitFlash={hitFlash} reg={reg} bossFaceRecipe={bossFaceRecipe} />')
+    expect(zombieMeshSource).toContain('<B03PhysicalEducationBossMesh hitFlash={hitFlash} reg={reg} bossFaceRecipe={bossFaceRecipe} calmFace={calmFace} />')
   })
 
   it('equips B01 with a toon set square that appears only during the special swing', () => {
@@ -175,7 +175,7 @@ describe('B03 muscular PE teacher boss', () => {
   it('draws the PE-teacher face, headband and whistle procedurally on the head block front', () => {
     const source = zombieMeshSource
     expect(source).not.toContain('boss03FaceUrl')
-    expect(source).toMatch(/<ZBlock name="b01Head"[^>]*>\s*<BossProceduralFace bossType="B03" recipe=\{bossFaceRecipe\} \/>\s*<\/ZBlock>/)
+    expect(source).toMatch(/<ZBlock name="b01Head"[^>]*>\s*<BossProceduralFace bossType="B03" recipe=\{bossFaceRecipe\} calmEyes=\{calmFace\} \/>\s*<\/ZBlock>/)
     // 절차적 얼굴에 그려지므로 3D 이목구비/호루라기 파츠는 다시 만들지 않는다.
     expect(source).not.toContain('name="b01WhistleCord')
     expect(source).not.toContain('name="b01Nose"')
