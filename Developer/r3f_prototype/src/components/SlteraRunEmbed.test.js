@@ -39,4 +39,13 @@ describe('embedded Sltera run', () => {
     expect(guard).toMatch(/if \(sent \|\| window\.__slteraReady\) return;\s*sent = true;/)
     expect(guard).toContain("postMessage({ type: 'sltera-run:exit', kills, arrived: false }, location.origin)")
   })
+
+  it('Terry 12-14: in embed mode the run waits on one card — 「목적지까지 달려보자!」 and a 확인 button — then starts', () => {
+    expect(html).not.toContain('if (EMBED) startGame();')
+    const block = html.slice(html.indexOf('embedGoText') - 200)
+    expect(block).toContain('<h2 id="embedGoText">목적지까지 달려보자!</h2>')
+    expect(block).toContain("if (el.id !== 'startBtn') el.style.display = 'none';")
+    expect(block).toContain("$('startBtn').textContent = '확인';")
+    expect(html).toContain("$('startBtn').addEventListener('click', () => { if (STAGE.id !== selStage) applyStage(selStage); startGame(); });")
+  })
 })

@@ -3310,7 +3310,14 @@ if (selStage === 5) $('introText').textContent = '니쿠오의 비씨알로 해�
 applyStage(selStage);
 resetGame();
 renderer.setAnimationLoop(frame);
-if (EMBED) startGame();
+// Terry 12-14: 본게임에서 슬테라·바이크 레이스가 열리면 「목적지까지 달려보자!」 한 줄 + 확인 버튼만 띄우고, 누르면 바로 출발한다.
+// 설명·조작법·소리 버튼은 숨긴다(요소는 남겨 둔다 — 다른 코드가 id로 읽는다).
+if (EMBED) {
+  const card = $('titleScreen').querySelector('.card');
+  for (const el of card.children) if (el.id !== 'startBtn') el.style.display = 'none';
+  card.insertAdjacentHTML('afterbegin', '<h2 id="embedGoText">목적지까지 달려보자!</h2>');
+  $('startBtn').textContent = '확인';
+}
 
 // test hooks (read-only state + a fast-forward for QA)
 if (PARAMS.get('debug') === '1') {} // (테스트 도우미 블록은 게임 배포본에서 제거됨)
