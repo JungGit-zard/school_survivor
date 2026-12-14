@@ -36,6 +36,24 @@ const n = (tag, ko, en, ja) => ({ tag, ko, en, ja })
 
 export const UPDATE_NOTES = Object.freeze([
   {
+    date: '2026-12-14',
+    title: {
+      ko: '체육 선생님도 하얀 눈으로',
+      en: 'The PE teacher gets white eyes too',
+      ja: '体育の先生も白い目に',
+    },
+    items: [
+      n('ui',
+        '타이틀 화면의 체육 선생님 눈이 노랗게 빛나지 않고, 교장·교감·원장 선생님처럼 하얀 눈이 됐어요. 게임 안의 얼굴은 그대로예요.',
+        'On the title screen, the PE teacher no longer has glowing yellow eyes. His eyes are now white, like the principal, vice principal and director. His in-game face is unchanged.',
+        'タイトル画面の体育の先生の目が黄色く光らなくなり、校長・教頭・園長先生と同じ白い目になりました。ゲーム中の顔はそのままです。'),
+      n('sound',
+        '종소리, 동전 줍기, 스테이지 클리어, 포털, 거대 좀비 발소리 등 효과음 13개가 폰에서 지직거리지 않게 다듬었어요. 소리 크기는 그대로예요.',
+        'Polished 13 sound effects, including the bell, coin pickups, stage clear, portals and giant zombie footsteps, so they no longer crackle on phones. They are just as loud as before.',
+        '鐘の音、コイン取得、ステージクリア、ポータル、巨大ゾンビの足音など効果音13個を、スマホで音割れしないように整えました。音の大きさはそのままです。'),
+    ],
+  },
+  {
     date: '2026-12-13',
     title: {
       ko: '보스들이 진짜 물건을 꺼내 들었다',
