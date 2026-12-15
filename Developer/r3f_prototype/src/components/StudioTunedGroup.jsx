@@ -300,6 +300,9 @@ function resetSavedStudioPartTransforms(root) {
 
 export function captureStudioPartBaseTransform(object) {
   if (!object) return
+  // 여러 파츠가 얼린 상수 하나를 userData로 같이 쓰면 여기서 쓰기가 예외를 던져 게임 화면이 통째로 죽는다
+  // (2026-12-15 B03·B04 손 소품). 얼린 값이면 이 오브젝트만의 복사본으로 바꾼다.
+  if (!Object.isExtensible(object.userData)) object.userData = { ...object.userData }
   if (!object.userData.studioPartBaseScale) object.userData.studioPartBaseScale = object.scale.clone()
   if (!object.userData.studioPartBaseRotation) object.userData.studioPartBaseRotation = object.rotation.clone()
   if (!object.userData.studioPartBasePosition) object.userData.studioPartBasePosition = object.position.clone()

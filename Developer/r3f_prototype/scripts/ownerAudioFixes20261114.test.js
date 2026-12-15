@@ -10,16 +10,19 @@ const root = new URL('../', import.meta.url)
 const bytes = (path) => readFileSync(new URL(path, root))
 const sha = (path) => createHash('sha256').update(bytes(path)).digest('hex')
 
-// 2026-11-14 이전 sharkFire 배포 바이트(= 지금의 slteraRush).
+// 2026-11-14 이전 sharkFire 배포 바이트.
 const OLD_SHARK_OGG = '28fcb189a0c4944aabc71884109e26f03439557aa0b701b769119a808d3e6cb6'
 const OLD_SHARK_MP3 = '00553ea74898fb919341bfb1da013359a90a2434f0ed2e6097fff8c123447e53'
+// slteraRush = 같은 소리를 2026-12-14 지직거림 정리(e57e8570)로 다시 인코딩한 바이트.
+const SLTERA_RUSH_OGG = '76817ff1c91687276d35bf1c49ee6be6029242566654b818abda33f8517f6ead'
+const SLTERA_RUSH_MP3 = '0f7bb6a3a32e4fd0f24fbb807d543cdd0bc195788b23e2ca17c2a78503fe337e'
 
 describe('2026-11-14 owner audio fixes', () => {
   it('sharkFire is a new sound; the old bytes live on only as the Sltera rush cue', () => {
     expect(sha('public/sfx/weapons/sharkFire.ogg')).not.toBe(OLD_SHARK_OGG)
     expect(sha('public/sfx/weapons/sharkFire.mp3')).not.toBe(OLD_SHARK_MP3)
-    expect(sha('public/sfx/events/slteraRush.ogg')).toBe(OLD_SHARK_OGG)
-    expect(sha('public/sfx/events/slteraRush.mp3')).toBe(OLD_SHARK_MP3)
+    expect(sha('public/sfx/events/slteraRush.ogg')).toBe(SLTERA_RUSH_OGG)
+    expect(sha('public/sfx/events/slteraRush.mp3')).toBe(SLTERA_RUSH_MP3)
     const sltera = bytes('src/components/SlteraEvent.jsx').toString('utf8')
     // 2026-11-15 Terry: 슬테라 등장음은 전용 코믹 엔진음(slteraEngine)으로 바뀌었다 — slteraRush 파일·등록은 남지만
     // 더는 울리지 않는다. 옛 상어 바이트가 sharkFire로 돌아오지 않는다는 것은 위 해시가 그대로 잡는다.

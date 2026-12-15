@@ -36,6 +36,20 @@ const n = (tag, ko, en, ja) => ({ tag, ko, en, ja })
 
 export const UPDATE_NOTES = Object.freeze([
   {
+    date: '2026-12-15',
+    title: {
+      ko: '보스 등장 멈춤 수정',
+      en: 'Boss entrance crash fixed',
+      ja: 'ボス登場時の停止を修正',
+    },
+    items: [
+      n('fix',
+        '스테이지 3 체육 선생님과 스테이지 4 주방장이 나타나는 순간 게임이 멈추고 오류 화면이 뜨던 문제를 고쳤어요.',
+        'Fixed the game stopping with an error screen the moment the Stage 3 PE teacher or the Stage 4 chef boss appeared.',
+        'ステージ3の体育の先生とステージ4の料理長が現れた瞬間、ゲームが止まってエラー画面になる問題を直しました。'),
+    ],
+  },
+  {
     date: '2026-12-14',
     title: {
       ko: '체육 선생님도 하얀 눈으로',
