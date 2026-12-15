@@ -6,7 +6,7 @@
 // - 공격 id(snapshot.attackId)로 묶어 windup → active → recovery 내내 같은 소품 상태가 이어진다(bossProps/attackSlots.js).
 // - 프레임 할당 0: Set·배열·클로저를 프레임마다 만들지 않는다.
 // 바닥 채움 경고는 ExpansionHazardLayer가 그대로 그린다. 이 레이어는 3D 소품만 얹는다.
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { B10_BOSS_PROPS } from './bossProps/B10.js'
 import { B05_BOSS_PROPS } from './bossProps/B05.js'
@@ -68,7 +68,9 @@ export function ExpansionBossPropLayer({ events = [], eventsRef = null, resetKey
   source.current = events
   external.current = eventsRef
   // 스테이지 진입 때 그 보스 모듈만 만든다(풀 생성 = 마운트 때). 스테이지가 끝나 바뀔 때만 버린다.
-  useEffect(() => {
+  // 반드시 useLayoutEffect: 스테이지 진입 예열(StageEntryRuntimeDiagnostics)이 layout 단계에서 장면을 훑는다. useEffect로 바꾸면
+  // 예열이 이전 스테이지 소품을 기다리다 그 소품이 버려져 로딩이 10초 멈추고, 새 보스 소품은 예열에서 빠진다(2026-12-15).
+  useLayoutEffect(() => {
     const group = ref.current
     if (!group) return undefined
     const next = createBossPropRuntime(group, bossPropModulesForStage(stageId))
