@@ -727,7 +727,7 @@ describe('all-stage overtime mixed ordinary reinforcements', () => {
     expect(source).toContain('statOverride: overtimeHpStatOverride(type, cache.id, overtimeTick)')
     expect(source).toContain('const count = clampZombieSpawnRequest(requested, totalZombieCounts())')
     expect(source).toContain('buildOvertimeMixedReinforcementEntries(cache.id, Math.random, count)')
-    expect(source).toContain('if (clampZombieSpawnRequest(1, totalZombieCounts()) <= 0) break')
+    expect(source).toContain('if (!entry.isMatilda && clampZombieSpawnRequest(1, totalZombieCounts()) <= 0) break')
     expect(source).toContain('addEnemies(batch, true, cache.spawnToken)')
   })
 

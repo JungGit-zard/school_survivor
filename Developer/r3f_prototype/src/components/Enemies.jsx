@@ -2044,14 +2044,15 @@ export default function Enemies() {
     const rosterSec = rosterRotation ? rosterRotationNowSec() : 0
     for (let entryIndex = 0; entryIndex < newList.length; entryIndex += 1) {
       const entry = newList[entryIndex]
-      if (clampZombieSpawnRequest(1, totalZombieCounts()) <= 0) break
+      // 마틸다는 무조건 등장한다(Terry 2026-12-15): 동시 150 상한도 아래 특수 적 3기 상한도 막지 못한다.
+      if (!entry.isMatilda && clampZombieSpawnRequest(1, totalZombieCounts()) <= 0) break
       if (!admitChiefSpawn(stageRuntimeCacheRef.current?.chiefDebuts, entry.type)) continue
       // 작성된 행·형태·소환으로 나온 로스터 종도 순환 기한을 다시 잡는다(최근에 나온 종을 더 끼워 넣지 않게).
       const waveExtras = noteStageRosterSpawn(rosterRotation, entry, rosterSec)
       if (waveExtras?.length) newList.push(...waveExtras)
       if (!isPooledEnemyType(entry.type)) {
         // pooled numeric generation-id와 legacy special body key가 충돌하지 않도록 namespace를 분리한다.
-        if (enemiesRef.current.length < MAX_SPECIAL_ENEMIES) {
+        if (entry.isMatilda || enemiesRef.current.length < MAX_SPECIAL_ENEMIES) {
           enemiesRef.current.push({ ...entry, id: `special-${entry.id}` })
           recordZombieEncounter(entry.type, entry.isMatilda === true)
           if (entry.waveRole) announceWaveSpecialSpawn(entry.type, entry.waveRole)
@@ -2224,7 +2225,8 @@ export default function Enemies() {
         xp: 0,
       }
       const spawnPos = randomSpawnPos('B01', cache.bounds, [], Math.random, cache.obstacles, matildaStats.scale)
-      if (spawnPos) addEnemies([{ id: ++_uid, type: 'B01', pos: spawnPos, statOverride: matildaStats, isMatilda: true }])
+      if (!spawnPos) { entry.pending = true; return } // 자리를 못 찾으면 다음 프레임에 다시 시도한다
+      addEnemies([{ id: ++_uid, type: 'B01', pos: spawnPos, statOverride: matildaStats, isMatilda: true }])
     } else if (kind === SCHEDULE_STAGE5_CALL_LANE) {
       spawnStage5CallLanePulse(cache, Math.trunc(a))
     } else if (kind === SCHEDULE_EXPANSION_SUMMON) {
@@ -2617,7 +2619,7 @@ export default function Enemies() {
     const matildaEntry = matildaEntryRef.current
     if (advanceMatildaEntryGrace(matildaEntry, delta)) {
       runtimeQueueRef.current.matildaEntry = matildaEntry
-      enqueueScheduled(SCHEDULE_MATILDA)
+      if (!enqueueScheduled(SCHEDULE_MATILDA)) matildaEntry.pending = true // 예약 줄이 꽉 찼으면 다음 프레임에 다시
     }
 
     const sec = getRuntimeElapsedMs(useGameStore.getState().elapsedMs) / 1000

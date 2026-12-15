@@ -51,6 +51,10 @@ export const UPDATE_NOTES = Object.freeze([
         '보스를 물리치고 다음 스테이지로 바로 넘어갈 때 로딩이 10초쯤 멈추던 문제를 고쳤어요.',
         'Fixed the loading screen hanging for about 10 seconds when moving straight on to the next stage after beating a boss.',
         'ボスを倒して次のステージへ進むとき、ロード画面が10秒ほど止まることがある問題を直しました。'),
+      n('fix',
+        '좀비가 화면에 가득할 때 마틸다가 안 나오던 문제를 고쳤어요. 이제 무조건 나타나요.',
+        'Fixed Matilda not showing up when the field was packed with zombies. Now she always comes.',
+        'ゾンビでいっぱいのときにマチルダが出てこない問題を直しました。これからは必ず現れます。'),
     ],
   },
   {
