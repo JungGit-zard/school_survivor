@@ -88,13 +88,13 @@
       "paths": [
         {
           "path": "Developer/r3f_prototype/public/sfx/weapons/bellFire.ogg",
-          "bytes": 7293,
-          "sha256": "7c5087048f655b0199f6fc9cc763b82b0321f5b6b36eaf677b8cb82e36e45294"
+          "bytes": 5611,
+          "sha256": "db137dfa8dca5b71f8291f7b859098f6810c09218da07d82503805193cae9283"
         },
         {
           "path": "Developer/r3f_prototype/public/sfx/weapons/bellFire.mp3",
-          "bytes": 4181,
-          "sha256": "36e7645ddf3d8b5fe780707bb45bce3d73034865ea5e5128490da76658d26ad0"
+          "bytes": 6940,
+          "sha256": "4efa57315425f69699d7510a923ab9c19bfa278d19b353bbad2e47f24b37a4cf"
         }
       ],
       "provenanceType": "generated",
@@ -388,13 +388,13 @@
       "paths": [
         {
           "path": "Developer/r3f_prototype/public/sfx/weapons/bikittyCutterSnap.ogg",
-          "bytes": 10177,
-          "sha256": "8d1b1a38a7bec638a2149d2fb6c76464ec427b2687c490680cb87b65358d7cf2"
+          "bytes": 7444,
+          "sha256": "76df7352ccc7e36d6ce3217cc0b9a6665f87a57d44853e6ce15ecd13500e4911"
         },
         {
           "path": "Developer/r3f_prototype/public/sfx/weapons/bikittyCutterSnap.mp3",
-          "bytes": 8195,
-          "sha256": "d9cce917f7d602f99aa04063437260359c18c5ecfef7d3c400e6218d686013f4"
+          "bytes": 5686,
+          "sha256": "8cc4a50c6601d38c54256f5dbc1a3a56b9136d1fe5d30622d5aeb78f83287107"
         }
       ],
       "provenanceType": "generated",
@@ -708,13 +708,13 @@
       "paths": [
         {
           "path": "Developer/r3f_prototype/public/sfx/weapons/compassQuack.ogg",
-          "bytes": 5495,
-          "sha256": "40b8aba9ad0a52e6ce198e4ece861786cd3b6569caa1e6caa2518a4709c2f0a7"
+          "bytes": 4895,
+          "sha256": "fb96c6224c0972aa7f543065b96ec7243d6ef05b4e0b5aad84613ecb8d8c0ff2"
         },
         {
           "path": "Developer/r3f_prototype/public/sfx/weapons/compassQuack.mp3",
-          "bytes": 2396,
-          "sha256": "15a6f2727866ad1949a481c2b2bb02d8155542caa42d77f63e760a034f2a0f64"
+          "bytes": 1924,
+          "sha256": "9d4f22769dc5b6a29cdaa3d681db64d0ae459a46df34410946122dc42c55b546"
         }
       ],
       "provenanceType": "generated",
@@ -1048,13 +1048,13 @@
       "paths": [
         {
           "path": "Developer/r3f_prototype/public/sfx/enemies/zombieGiantThud.ogg",
-          "bytes": 9064,
-          "sha256": "bbcb319c9b11b07b054b9ec93cd8f4f6e5d4c11e55242710e8fc19dbc69d5b54"
+          "bytes": 7273,
+          "sha256": "c313ec84f2b87af097f6f73256b6db810290f1326ad7132ffd30a320b7ef0c8c"
         },
         {
           "path": "Developer/r3f_prototype/public/sfx/enemies/zombieGiantThud.mp3",
-          "bytes": 4469,
-          "sha256": "1d01187bb952c1be95fcbb49813335765cc3ee411ca51b6f93cfba335c30495e"
+          "bytes": 4641,
+          "sha256": "3eed239f7635d5e7c583b93bfbe23096b18adc3f62cd048adbb69fad6955fe3c"
         }
       ],
       "provenanceType": "generated",
@@ -1428,13 +1428,13 @@
       "paths": [
         {
           "path": "Developer/r3f_prototype/public/sfx/ui/coinCollect.ogg",
-          "bytes": 4968,
-          "sha256": "6499c0d571ca49ea9aacf0e6cdb9e7d5c8d0dfa4c5165d3ede1b09fd6a09507d"
+          "bytes": 3964,
+          "sha256": "21c97f18a3c56976ac922c418b881b1d80ea6fd56c57a7d349b08be294572e9f"
         },
         {
           "path": "Developer/r3f_prototype/public/sfx/ui/coinCollect.mp3",
-          "bytes": 1999,
-          "sha256": "abb8d4b08c15259bbe606cb2f212b93bf05693c9174bf851af22c339e4fcc700"
+          "bytes": 2133,
+          "sha256": "640b0829dd3d1ef1eafdf20aba00e4c649b156a96bf52683ef87909b25615179"
         }
       ],
       "provenanceType": "generated",
@@ -1488,13 +1488,13 @@
       "paths": [
         {
           "path": "Developer/r3f_prototype/public/sfx/ui/stageClear.ogg",
-          "bytes": 8380,
-          "sha256": "8d5509f78e205181cf231450f1c49c52950cd6dc00d496b179a5e3be41c5044d"
+          "bytes": 6429,
+          "sha256": "4b5ecd6238d1d711def20d291aecd10d63b706a89c72abf94241de7ebddbe8c4"
         },
         {
           "path": "Developer/r3f_prototype/public/sfx/ui/stageClear.mp3",
-          "bytes": 6651,
-          "sha256": "7daa7ab171b8448742bc0591eae75e725082115d25ecdd232c3f456a09287636"
+          "bytes": 8612,
+          "sha256": "1e5fa643f356d52385dd5b0d1666c7a2c088f74b3db1702364564286992dafae"
         }
       ],
       "provenanceType": "generated",
@@ -1588,13 +1588,13 @@
       "paths": [
         {
           "path": "Developer/r3f_prototype/public/sfx/events/portalAppear.ogg",
-          "bytes": 9983,
-          "sha256": "a29c0f56853a1eb809a7689424337ab92d4a314c70e1ad69924dba5ebea8df65"
+          "bytes": 6820,
+          "sha256": "401f34b824b1496934a94eaccfe9dfddbcad1cd1704ea745ea464e3057ee4786"
         },
         {
           "path": "Developer/r3f_prototype/public/sfx/events/portalAppear.mp3",
-          "bytes": 6609,
-          "sha256": "23fb1ee252f255ccb1f510ca4fc1d2be230856f2c1752c1e5aaf96d67adb9102"
+          "bytes": 6313,
+          "sha256": "10663b364e23334e37faee93418983ab507e1ed938c34541f787c4e4662f14e6"
         }
       ],
       "provenanceType": "generated",
@@ -1608,13 +1608,13 @@
       "paths": [
         {
           "path": "Developer/r3f_prototype/public/sfx/events/portalSuction.ogg",
-          "bytes": 15069,
-          "sha256": "8f67edb9c43c8335ddefb1c9b04f009f8a5330c4f9e6c7778e69d92cea9b71a2"
+          "bytes": 11783,
+          "sha256": "976c3c04d6c2dde30b6495cd5a2b7823e174ddf6f2348de86bf488a3614268c9"
         },
         {
           "path": "Developer/r3f_prototype/public/sfx/events/portalSuction.mp3",
-          "bytes": 8837,
-          "sha256": "0601687b94a3c7d72335afc37a4cf845d74c99afe5588a6a57efea53993fe7d9"
+          "bytes": 8612,
+          "sha256": "61b30701d3fbca3dfee1f9b6bd989d91d3fd0675ae8d9e59a955aea4f1d97261"
         }
       ],
       "provenanceType": "generated",
@@ -1668,13 +1668,13 @@
       "paths": [
         {
           "path": "Developer/r3f_prototype/public/sfx/events/escapePortalClear.ogg",
-          "bytes": 8779,
-          "sha256": "6b7e022f1ce97f2689356008df157eed093fffe8c6183b8e4599d0f650296abd"
+          "bytes": 6624,
+          "sha256": "edba3e46a9745a22e3f685a61b985247af3b6e31befe0913a58287f58e89db38"
         },
         {
           "path": "Developer/r3f_prototype/public/sfx/events/escapePortalClear.mp3",
-          "bytes": 6911,
-          "sha256": "b4f04943847e5f53872ebfc6e4cd1f2e4ed0b02c455337871d3a413b062ffbf8"
+          "bytes": 9657,
+          "sha256": "c52d7737418366c9ad59445f631e0c8890afd033367a491ee094c431ca73999f"
         }
       ],
       "provenanceType": "generated",
@@ -1688,13 +1688,13 @@
       "paths": [
         {
           "path": "Developer/r3f_prototype/public/sfx/events/bossClearJingle.ogg",
-          "bytes": 8742,
-          "sha256": "cd1f00a6609ae213c9bd71fd5aa14d5cfe270715ef9bbd39c788f2a6c0964279"
+          "bytes": 6639,
+          "sha256": "b05e801c0ab21571549beb6b3e16567cf5bfa7b473556db330cf2e0190e1ce68"
         },
         {
           "path": "Developer/r3f_prototype/public/sfx/events/bossClearJingle.mp3",
-          "bytes": 7042,
-          "sha256": "65183a2475eb365c16d9302d202d7b20131456947cb5948907aa5e56d59ac442"
+          "bytes": 9030,
+          "sha256": "7315c43570df64e8a50b83d6dc4aa0210638498428e306c851a14ac83a298290"
         }
       ],
       "provenanceType": "generated",
@@ -1708,13 +1708,13 @@
       "paths": [
         {
           "path": "Developer/r3f_prototype/public/sfx/events/milestoneGold.ogg",
-          "bytes": 5428,
-          "sha256": "06b1f941cdd91814011a592c7a5bb6fc69bf3db9c23506d9a29368aef75f5a83"
+          "bytes": 4268,
+          "sha256": "9672c2a0c0e897486deb7dca47b597cad0e1f009a1b51f14f61b5bceccca0be7"
         },
         {
           "path": "Developer/r3f_prototype/public/sfx/events/milestoneGold.mp3",
-          "bytes": 2389,
-          "sha256": "fe8b09f8b98904d21d2061c945cbd5bc9598bd413ed71e2e7bbdf5acee2e9508"
+          "bytes": 2760,
+          "sha256": "ed8fb16c278b6f084690499963ce7dc34d33d5039a06db7c1af870c358569d84"
         }
       ],
       "provenanceType": "generated",
@@ -1828,13 +1828,13 @@
       "paths": [
         {
           "path": "Developer/r3f_prototype/public/sfx/events/slteraRush.ogg",
-          "bytes": 8576,
-          "sha256": "28fcb189a0c4944aabc71884109e26f03439557aa0b701b769119a808d3e6cb6"
+          "bytes": 6802,
+          "sha256": "76817ff1c91687276d35bf1c49ee6be6029242566654b818abda33f8517f6ead"
         },
         {
           "path": "Developer/r3f_prototype/public/sfx/events/slteraRush.mp3",
-          "bytes": 4210,
-          "sha256": "00553ea74898fb919341bfb1da013359a90a2434f0ed2e6097fff8c123447e53"
+          "bytes": 3805,
+          "sha256": "0f7bb6a3a32e4fd0f24fbb807d543cdd0bc195788b23e2ca17c2a78503fe337e"
         }
       ],
       "provenanceType": "generated",
@@ -3125,13 +3125,13 @@
       "paths": [
         {
           "path": "Developer/r3f_prototype/public/sfx/enemies/b11VanHorn.ogg",
-          "bytes": 10263,
-          "sha256": "2c8bb02b07502d5c13083074576653b6dd8277482880cc81fc8a9ba5d07f1619"
+          "bytes": 10643,
+          "sha256": "817d986cb141cd73fc3702d655b2c38fbe955e5c723903ca73e3f6e81935bf9e"
         },
         {
           "path": "Developer/r3f_prototype/public/sfx/enemies/b11VanHorn.mp3",
           "bytes": 7358,
-          "sha256": "794ec8c6ceefc7da20f66b77a93b1089549089654c3542860f31c9b178c79a5e"
+          "sha256": "944df6e3bf41b2797ac42bef253a451fa2a899e593149e8dce58ba105c7482b3"
         }
       ],
       "provenanceType": "generated",
