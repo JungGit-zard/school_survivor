@@ -31,13 +31,21 @@ export const STAGE_ENTRY_WARMUP_PASS_GAP_MS = 50
 
 const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms) })
 
-function compileOnce(gl, scene, camera) {
-  if (typeof gl.compileAsync === 'function') return gl.compileAsync(scene, camera).then(() => 'compiled')
-  if (typeof gl.compile === 'function') {
-    gl.compile(scene, camera)
-    return Promise.resolve('compiled-sync')
+// gl.compileAsync(scene, camera)를 쓰지 않는다: three는 기다리는 동안 버려진 재질을 만나면 타이머 안에서 예외를 던지고
+// 약속이 영영 끝나지 않는다. 다음 스테이지로 넘어갈 때 이전 보스 소품 재질이 바로 그 순간에 버려져
+// 로딩이 시간 상한(10초)까지 멈췄다(2026-12-15). 같은 일을 직접 기다리되 버려진 재질은 건너뛴다.
+async function compileOnce(gl, scene, camera, until, now) {
+  if (typeof gl.compile !== 'function') return 'unsupported'
+  const materials = gl.compile(scene, camera)
+  if (!materials || !gl.properties) return 'compiled-sync'
+  for (const material of materials) {
+    // 버려진 재질은 currentProgram이 없다.
+    while (gl.properties.get(material).currentProgram?.isReady() === false) {
+      if (now() >= until) return 'timeout'
+      await wait(10)
+    }
   }
-  return Promise.resolve('unsupported')
+  return 'compiled'
 }
 
 // 새 프로그램이 0개인 패스가 나오면 끝. 반환값 = 마지막 상태(지표용).
@@ -46,10 +54,10 @@ export async function runStageEntryWarmup({ gl, scene, camera, isCancelled, now 
   let status = 'unsupported'
   for (let pass = 0; pass < STAGE_ENTRY_WARMUP_MAX_PASSES; pass += 1) {
     const before = gl.info?.programs?.length ?? 0
-    const remainingMs = STAGE_ENTRY_WARMUP_MAX_HOLD_MS - (now() - startedAt)
-    if (remainingMs <= 0) return 'timeout'
+    const until = startedAt + STAGE_ENTRY_WARMUP_MAX_HOLD_MS
+    if (now() >= until) return 'timeout'
     try {
-      status = await Promise.race([compileOnce(gl, scene, camera), wait(remainingMs).then(() => 'timeout')])
+      status = await compileOnce(gl, scene, camera, until, now)
     } catch {
       return 'failed'
     }
@@ -100,8 +108,8 @@ export default function StageEntryRuntimeDiagnostics({ gameKey }) {
     }
 
     // Start immediately in the real gameplay Canvas: no lobby WebGL context,
-    // no delay that could collide with the first wave.  gl.compileAsync(scene, camera)
-    // (or gl.compile(scene, camera) without it) runs inside runStageEntryWarmup.
+    // no delay that could collide with the first wave.  gl.compile(scene, camera)
+    // runs inside runStageEntryWarmup.
     runStageEntryWarmup({ gl, scene, camera, isCancelled: () => cancelled })
       .then((status) => {
         if (cancelled) return

@@ -47,6 +47,10 @@ export const UPDATE_NOTES = Object.freeze([
         '스테이지 3 체육 선생님과 스테이지 4 주방장이 나타나는 순간 게임이 멈추고 오류 화면이 뜨던 문제를 고쳤어요.',
         'Fixed the game stopping with an error screen the moment the Stage 3 PE teacher or the Stage 4 chef boss appeared.',
         'ステージ3の体育の先生とステージ4の料理長が現れた瞬間、ゲームが止まってエラー画面になる問題を直しました。'),
+      n('fix',
+        '보스를 물리치고 다음 스테이지로 바로 넘어갈 때 로딩이 10초쯤 멈추던 문제를 고쳤어요.',
+        'Fixed the loading screen hanging for about 10 seconds when moving straight on to the next stage after beating a boss.',
+        'ボスを倒して次のステージへ進むとき、ロード画面が10秒ほど止まることがある問題を直しました。'),
     ],
   },
   {

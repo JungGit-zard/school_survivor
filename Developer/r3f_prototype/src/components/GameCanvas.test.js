@@ -47,7 +47,6 @@ describe('GameCanvas reset ownership', () => {
   it('starts Canvas-local shader warmup in every build and gates only diagnostics to DEV', () => {
     const diagnostics = readFileSync(new URL('./StageEntryRuntimeDiagnostics.jsx', import.meta.url), 'utf8')
     expect(diagnostics).toContain('useLayoutEffect')
-    expect(diagnostics).toContain('gl.compileAsync(scene, camera)')
     expect(diagnostics).toContain('gl.compile(scene, camera)')
     expect(diagnostics).toContain('const devMetricsEnabled = import.meta.env.DEV')
     expect(diagnostics).toContain('lastWarmupGameKeyRef.current === gameKey')
