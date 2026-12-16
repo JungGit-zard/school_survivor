@@ -63,6 +63,10 @@ export const UPDATE_NOTES = Object.freeze([
         '플레이 화면 오른쪽 아래에 「시점」 버튼이 생겼어요. 누르면 로자리가 더 크게 보이고, 한 번 더 누르면 원래대로 돌아와요.',
         'There is a new view button at the lower right of the play screen. Tap it to see Rosari bigger, and tap again to go back.',
         'プレイ画面の右下に「視点」ボタンができました。押すとロザリが大きく見え、もう一度押すと元に戻ります。'),
+      n('ride',
+        '휴대폰에서 슬테라 런과 바이크 런을 할 때 차와 바이크가 손가락에 가려지지 않게 조금 위로 올렸어요.',
+        'On phones, the car and the bike now sit a little higher in the Sltera and bike races, so your thumb no longer covers them.',
+        'スマホのスルテラ・バイクのレースで、車とバイクが指に隠れないよう少し上に動かしました。'),
     ],
   },
   {
