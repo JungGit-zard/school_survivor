@@ -38,6 +38,21 @@ describe('view button', () => {
     expect(button().getAttribute('aria-pressed')).toBe('false')
   })
 
+  // A second finger (the first one holds the joystick) never gets a browser click, so the release itself must toggle once.
+  it('toggles once on touch release inside the button, and not when the finger slid off', () => {
+    button().getBoundingClientRect = () => ({ left: 300, right: 344, top: 500, bottom: 544 })
+    const release = (clientX, clientY) => {
+      const event = new Event('touchend', { bubbles: true, cancelable: true })
+      event.changedTouches = [{ clientX, clientY }]
+      act(() => button().dispatchEvent(event))
+      return event.defaultPrevented
+    }
+    expect(release(320, 520)).toBe(true) // default prevented: the browser adds no second click
+    expect(useViewZoom.getState().zoomedIn).toBe(true)
+    release(100, 520)
+    expect(useViewZoom.getState().zoomedIn).toBe(true)
+  })
+
   it('stays on across a restart and a stage change, and sits above the shop button where stages have shops', () => {
     click()
     expect(button().style.getPropertyValue('--hud-view-bottom')).toBe('152px')

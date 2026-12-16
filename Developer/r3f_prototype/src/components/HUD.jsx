@@ -617,6 +617,16 @@ function QuestBagIcon({ size = 28 }) {
   )
 }
 
+// 조이스틱을 잡은 채 다른 손가락으로 누르면 브라우저가 click을 만들지 않는다(첫 손가락만 click이 된다).
+// 손을 뗀 자리가 버튼 안이면 직접 click을 낸다. preventDefault로 브라우저 click은 막아 두 번 눌리지 않는다.
+export function clickOnTouchEnd(event) {
+  event.preventDefault()
+  const button = event.currentTarget
+  const touch = event.changedTouches[0]
+  const r = button.getBoundingClientRect()
+  if (touch.clientX >= r.left && touch.clientX <= r.right && touch.clientY >= r.top && touch.clientY <= r.bottom) button.click()
+}
+
 // 「시점」 버튼: 평소엔 돋보기 +, 확대 중엔 돋보기 −.
 function ViewZoomIcon({ zoomedIn }) {
   return (
@@ -1861,7 +1871,7 @@ export default function HUD({
               </>
             )}
           </div>
-          <button data-testid="bottom-right-pause" type="button" className="hud-pause-button" data-ui-sfx={phase === 'paused' ? 'confirm' : 'open'} aria-label={phase === 'paused' ? t('hud.resumeAria') : t('hud.pauseAria')} style={styles.pauseButton} onClick={() => { togglePause() }}>
+          <button data-testid="bottom-right-pause" type="button" className="hud-pause-button" data-ui-sfx={phase === 'paused' ? 'confirm' : 'open'} aria-label={phase === 'paused' ? t('hud.resumeAria') : t('hud.pauseAria')} style={styles.pauseButton} onTouchEnd={clickOnTouchEnd} onClick={() => { togglePause() }}>
             {phase === 'paused' ? '▶' : 'Ⅱ'}
           </button>
           <button
@@ -1875,6 +1885,7 @@ export default function HUD({
               '--hud-view-bottom': hasStageShops(currentStageId) ? '226px' : '152px',
               ...(viewZoomedIn && styles.viewButtonOn),
             }}
+            onTouchEnd={clickOnTouchEnd}
             onClick={toggleViewZoom}
           >
             <ViewZoomIcon zoomedIn={viewZoomedIn} />
