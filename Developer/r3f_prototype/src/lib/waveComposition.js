@@ -15,7 +15,7 @@
 //   1. 웨이브 = 경과 30초 한 칸. 240초 전 W1~W8, 이후 W9·W10을 번갈아(복습 웨이브). 칸이 바뀌면 웨이브 계수를 새로 센다.
 //   2. 몸의 급(classOf): 원거리(탄을 쏘는 종) · 거대(기본 HP 200 이상 — E06) · 무거움(HP 60 이상) · 중간(HP 14 이상 — E07 급)
 //      · 가벼움(그 밖 — E01·E03 급).
-//   3. 정규 경로(작성 행·형태 버스트·반복 증원·저밀도 보충·지배 스웜·오버타임)의 몸 하나가 나올 때:
+//   3. 정규 경로(작성 행·형태 버스트·반복 증원·지배 스웜·오버타임)의 몸 하나가 나올 때:
 //      - 그 웨이브 밥줄이나 특수 종이면 그대로(가벼운 특수는 몫 35%까지, 그 밖 급은 50%까지 — 넘으면 가벼운 것만 밥줄로).
 //      - 가벼운 몸 → 밥줄. 단 특수 몫이 30%보다 모자라고 같은 급(가벼움) 특수가 있으면 그 특수로.
 //      - 거대·무거움·원거리 몸 → 그 웨이브의 같은 급 특수(가장 적게 나온 종 → 체급이 가까운 종). 원거리는 장판·포격 특수도 받는다.
@@ -40,15 +40,16 @@
 //   9. (v3) 밥줄 보충: 원거리·거대 몸 때문에 밥줄 아닌 몫이 36%를 넘으면 그 몸 옆에 밥줄 1마리를 더 낸다(HP는 장부에서 빼고 경험치 0).
 //      이 규칙이 고른 몸만 — 보스 소환·고정 편대는 보충하지 않는다.
 //  10. (v3) 바뀐 몸은 원래 몸(t0)의 처치 경험치를 준다(enemyEntityPool.xpOverride) — 레벨 흐름은 트렁크 그대로.
-//  11. (v3) 스5 호출 레인도 웨이브 구성을 탄다(composeFixedSpawnType, 규칙 0 없이). 작성 행의 신규 특수는 스폰 시계 칸의 특수여도
-//      특수로 남는다(isSpecialNear — 따라잡기·스폰 보류로 행이 경과 시간 칸과 어긋나도 그 웨이브 특수가 사라지지 않게).
+//  11. (v3) 스5 호출 레인도 웨이브 구성을 탄다(composeFixedSpawnType, 규칙 0 없이).
+//  12. (2026-12-16) 우세 무리와 빈 화면 채우기는 그 스테이지 표에 아직 안 나온 종을 내지 않는다(첫 웨이브 밥줄은 0초부터).
+//      채우기(lib/screenFill.js)는 pickWaveFillType으로 고른다: 지금 웨이브의 밥줄 70% + 특수, 거대는 내지 않는다.
 //   7. 확정은 실제 스폰 때만: pick은 같은 시각 안에서만 '예약'하고, noteWaveSpawn(실제로 addEnemies에 들어간 몸)이 계수·장부를 넘긴다.
 //      150 천장에 잘리거나 자리를 못 받은 몸은 세지 않는다.
 
 import { WAVE_SPECIAL_ROLE, WAVE_STANDARD, WAVE_STANDARD_OVERTIME_START_SEC, WAVE_STANDARD_WAVE_SEC } from './waveStandard.js'
 import { isChiefType } from './stageChiefContent.js'
 import { LOOK_ALIVE_LIMIT, zombieLookCount } from './zombieLooks.js'
-import { getSpawnCatchUpOffsetSec } from './spawnCatchUp.js'
+import { getBurstEventsForStage } from './burstEvents.js'
 import { ROSTER_ROTATION_SHOOTER_TYPES, noteRosterRotationSpawn, pickRosterRotationType, pickRosterTankType } from './stageRosterRotation.js'
 
 export const WAVE_SPECIAL_SHARE = 0.3
@@ -59,8 +60,6 @@ export const WAVE_SPECIAL_HP_MUL_MAX = 1.6
 export const WAVE_FODDER_HP_RANGE = Object.freeze([0.5, 2])
 // v3(2026-11-22): 한 웨이브에서 밥줄이 아닌 몸의 최대 몫(밥줄 목표 65~70%). 넘치는 몸은 밥줄이 되고 그 위협은 특수에게 간다.
 export const WAVE_NONFODDER_SHARE_MAX = 0.33
-// 웨이브 칸을 스폰 시계로 셀지(false = 경과 시간, v2와 같음). 아래 sync 주석 참고.
-export const WAVE_USE_SPAWN_CLOCK = false
 const WAVE_QUOTA_KEEP_CLASSES = new Set(['giant', 'ranged'])
 // 규칙 9: 밥줄로 못 바꾸는 몸 하나 옆에 더 내는 밥줄 수 상한과 놓는 거리(u).
 export const WAVE_EXTRA_FODDER_MAX = 1
@@ -133,6 +132,7 @@ export function createWaveComposer(stageId, options = {}) {
     specials: 0,
     spawnedThisWave: new Map(),
     pendingSec: -Infinity,
+    debutSec: Infinity, // 이 시각까지 표에 나온 특수만 고른다(우세 무리). Infinity = 가리지 않음
     pending: new Map(), // final type → [host type…] (같은 시각 예약)
     pendingBodies: 0,
     pendingSpecials: 0,
@@ -154,9 +154,7 @@ export function createWaveComposer(stageId, options = {}) {
 }
 
 function sync(state, sec) {
-  // 웨이브 칸은 경과 시간 기준(v2와 같다). 스폰 시계(경과 + 따라잡기 앞당김) 기준도 시험했으나 작성 행의 사수가 제 웨이브에 몰려
-  // 회피 봇 탄 사망이 늘었다(사전 점검 2026-11-22: 스4 회피 v2 13% → 37%, 스5 +9~12%p). WAVE_USE_SPAWN_CLOCK로 남겨 둔다.
-  const waveSec = Math.max(0, sec + (WAVE_USE_SPAWN_CLOCK ? getSpawnCatchUpOffsetSec() : 0))
+  const waveSec = Math.max(0, sec)
   const windowId = Math.floor(waveSec / WAVE_STANDARD_WAVE_SEC)
   if (state.windowId !== windowId) {
     state.windowId = windowId
@@ -165,9 +163,6 @@ function sync(state, sec) {
     state.specials = 0
     state.spawnedThisWave.clear()
   }
-  // 작성 행은 스폰 시계(경과 + 따라잡기 앞당김)로 터져 경과 시간 칸과 어긋난다(스4 168초 행이 경과 120초에 터진 판이 있다). 그 행의
-  // 신규 특수가 스폰 시계 칸의 특수면 특수로 남긴다(isSpecialNear) — 웨이브 칸 자체는 경과 시간 그대로.
-  state.spawnClockWave = state.waves[waveIndexAt(Math.max(0, sec + getSpawnCatchUpOffsetSec()))]
   if (state.pendingSec !== sec) {
     state.pendingSec = sec
     state.pending.clear()
@@ -178,10 +173,6 @@ function sync(state, sec) {
 
 function isSpecialOf(wave, type) {
   return wave.specials.includes(type)
-}
-// 이 웨이브 특수이거나, 스폰 시계 칸의 특수가 어긋나 온 것(작성 행 — 표의 신규 특수 몸이 직접 올 때만 쓴다).
-function isSpecialNear(state, type) {
-  return isSpecialOf(state.wave, type) || Boolean(state.spawnClockWave && isSpecialOf(state.spawnClockWave, type))
 }
 
 function specialShareWith(state, extra, minBodies = 1) {
@@ -210,18 +201,22 @@ export function waveClassOf(state, type) {
   return 'light'
 }
 
+function underAliveCap(state, type, cls) {
+  const cap = BASIC_TYPES.has(type) ? Infinity : (WAVE_STAGE_ALIVE_CAP_OVERRIDE[state.stageId]?.[cls] ?? WAVE_NOVEL_SPECIAL_ALIVE_CAP[cls] ?? Infinity)
+  return state.aliveOf(type) + (state.pending.get(type)?.length ?? 0) < cap
+}
+
 // 같은 급 특수 중 이 웨이브에 가장 적게 나온 종 → 체급이 가까운 종. 원거리 몸은 장판·포격 특수(같은 '멀리서 때리는' 몫)도 받는다.
 function chooseSpecial(state, hostType, cls) {
   const hostHp = Math.max(1, state.hpOf(hostType) || 1)
   let best = null
   let bestKey = null
   for (const type of state.wave.specials) {
-    if (isWaveExemptType(type) || !underLookCap(state, type)) continue
+    if (isWaveExemptType(type) || !underLookCap(state, type) || stageFirstSecOf(state.stageId, type) > state.debutSec) continue
     const typeCls = waveClassOf(state, type)
     // 신규 특수의 동시 생존 상한(급별): 무거운 신규 특수(휘두르기·돌진 공격이 있다)가 덩치 자리를 몰아 받으면 접촉 피해가 커진다
     // (사전 점검 스3 E42 4.9 → 8마리, 접촉 피해 ×3.7). 넘치는 몸은 기본 종(E02·E05·E04 …)으로 남는다.
-    const aliveCap = BASIC_TYPES.has(type) ? Infinity : (WAVE_STAGE_ALIVE_CAP_OVERRIDE[state.stageId]?.[typeCls] ?? WAVE_NOVEL_SPECIAL_ALIVE_CAP[typeCls] ?? Infinity)
-    if (state.aliveOf(type) + (state.pending.get(type)?.length ?? 0) >= aliveCap) continue
+    if (!underAliveCap(state, type, typeCls)) continue
     const areaForRanged = cls === 'ranged' && WAVE_SPECIAL_ROLE[type] === '장판·포격'
     if (typeCls !== cls && !areaForRanged) continue
     const hp = Math.max(1, state.hpOf(type) || 1)
@@ -258,21 +253,27 @@ function unreserve(state, final) {
 
 // 정규 경로 몸 하나의 종을 정한다(예약만). 표가 없는 스테이지·손대지 않는 몸은 그대로.
 // fixed = true: 트렁크에서 순환을 타지 않던 고정 행(스5 호출 레인)을 웨이브 구성에만 맞춘다(규칙 0 건너뜀 — 트렁크 종 그대로가 t0).
-export function pickWaveType(state, hostType, sec, formation = false, fixed = false) {
+// debutedOnly = true: 우세 무리 — 그 스테이지 표에 아직 안 나온 종 대신 밥줄(규칙 12와 같은 거름).
+export function pickWaveType(state, hostType, sec, formation = false, fixed = false, debutedOnly = false) {
   if (!state || state.kind !== 'wave' || !Number.isFinite(sec) || isWaveExemptType(hostType)) return hostType
   sync(state, sec)
   // 규칙 0: 트렁크(옛 순환)가 이 자리에 냈을 종. 급 구성(가벼움·중간·무거움·원거리)이 트렁크와 같아져 위협·경험치가 맞는다.
   const type = fixed ? hostType : state.rotation
     ? (formation ? pickRosterTankType(state.rotation, hostType, sec) : pickRosterRotationType(state.rotation, hostType, sec))
     : hostType
-  const final = pickByClass(state, type, type === hostType)
+  state.debutSec = debutedOnly ? sec : Infinity
+  const final = pickByClass(state, type)
+  if (debutedOnly && final !== state.wave.fodder && stageFirstSecOf(state.stageId, final) > sec) {
+    unreserve(state, final)
+    return reserve(state, type, state.wave.fodder, false)
+  }
   // v3 규칙 8(밥줄 몫): 밥줄이 아닌 몸(특수 + 제 종으로 남은 기본 종)이 웨이브의 WAVE_NONFODDER_SHARE_MAX를 넘으면 그 몸도 밥줄로.
   // 예외: 이 웨이브에 아직 한 번도 안 나온 표의 특수(웨이브마다 특수가 꼭 보이게), 거대(E06), 원거리 몸. 원거리를 밥줄로 바꾸면
   // 탄 위협이 사라진다 — 사전 점검 스5 약한 봇 사망률 83% → 44%, 남은 사수 HP ×1.8로 돌려줘도 83% → 55%.
   // 밥줄로 옮긴 위협은 noteWaveSpawn의 위협 장부가 같은 웨이브 이후 특수의 HP로 돌려준다("적고 센 특수").
   const fodder = state.wave.fodder
   if (final !== fodder && final === state.pendingLast) {
-    const firstShow = isSpecialNear(state, final) && !state.spawnedThisWave.get(final) && (state.pending.get(final)?.length ?? 0) <= 1
+    const firstShow = isSpecialOf(state.wave, final) && !state.spawnedThisWave.get(final) && (state.pending.get(final)?.length ?? 0) <= 1
     const t0Cls = waveClassOf(state, type)
     if (!firstShow && !WAVE_QUOTA_KEEP_CLASSES.has(t0Cls) && specialShareWith(state, 0, WAVE_SHARE_MIN_BODIES) > WAVE_NONFODDER_SHARE_MAX) {
       unreserve(state, final)
@@ -282,7 +283,42 @@ export function pickWaveType(state, hostType, sec, formation = false, fixed = fa
   return final
 }
 
-function pickByClass(state, type, direct = false) {
+// 스테이지 표에서 각 종이 처음 나오는 초(mixedTypes 포함).
+const firstSecCache = new Map()
+function stageFirstSecOf(stageId, type) {
+  if (!firstSecCache.has(stageId)) {
+    const first = new Map()
+    for (const evt of getBurstEventsForStage(stageId) ?? []) {
+      for (const t of [evt.type, ...(evt.mixedTypes ?? [])]) if (evt.sec < (first.get(t) ?? Infinity)) first.set(t, evt.sec)
+    }
+    firstSecCache.set(stageId, first)
+  }
+  return firstSecCache.get(stageId).get(type) ?? Infinity
+}
+
+// 규칙 12: 빈 화면 채우기 몸 하나의 종(예약). 특수 몫이 30%에 못 미치면 가장 적게 나온 특수, 아니면 밥줄.
+export function pickWaveFillType(state, sec) {
+  sync(state, sec)
+  let best = null
+  let bestUsed = Infinity
+  if (specialShareWith(state, 1, WAVE_SHARE_MIN_BODIES) <= WAVE_SPECIAL_SHARE) {
+    for (const type of state.wave.specials) {
+      const cls = waveClassOf(state, type)
+      if (cls === 'giant' || isWaveExemptType(type) || stageFirstSecOf(state.stageId, type) > sec) continue
+      if (!underLookCap(state, type) || !underAliveCap(state, type, cls)) continue
+      const used = (state.spawnedThisWave.get(type) ?? 0) + (state.pending.get(type)?.length ?? 0)
+      if (used < bestUsed) { best = type; bestUsed = used }
+    }
+  }
+  if (best) return reserve(state, best, best, true)
+  // 예정된 웨이브의 밥줄(E01) 자리에는 E07·E02 몫(HP·경험치)이 섞여 있다(규칙 4·10). 채우기 밥줄도 그 종이 나온 뒤에는 그 몫을 받아
+  // 레벨 흐름을 지킨다(HP는 밥줄 범위인 기본의 2배까지만).
+  const fodder = state.wave.fodder
+  const host = fodder === 'E01' ? ['E02', 'E07'].find((type) => stageFirstSecOf(state.stageId, type) <= sec) ?? fodder : fodder
+  return reserve(state, host, fodder, false)
+}
+
+function pickByClass(state, type) {
   const wave = state.wave
   const fodder = wave.fodder
   const cls = waveClassOf(state, type)
@@ -293,7 +329,7 @@ function pickByClass(state, type, direct = false) {
     }
     return reserve(state, type, fodder, false)
   }
-  if (direct && !BASIC_TYPES.has(type) ? isSpecialNear(state, type) : isSpecialOf(wave, type)) {
+  if (isSpecialOf(wave, type)) {
     const cap = cls === 'light' ? WAVE_SPECIAL_SHARE_MAX : WAVE_CLASS_SPECIAL_SHARE_MAX
     if ((cls !== 'light' || specialShareWith(state, 1, WAVE_SHARE_MIN_BODIES) <= cap) && underLookCap(state, type)) return reserve(state, type, type, true)
     if (cls === 'light') return reserve(state, type, fodder, false)
@@ -378,7 +414,7 @@ export function noteWaveSpawn(state, entry, sec) {
     state.threatDebt -= threatPaid * rateOf(state, type)
     state.threatHp += threatPaid
     state.debt += hostHp - outHp + threatPaid
-  } else if (isSpecialNear(state, type)) {
+  } else if (isSpecialOf(wave, type)) {
     state.specials += 1
     state.spawnedThisWave.set(type, (state.spawnedThisWave.get(type) ?? 0) + 1)
     state.debt += hostHp - actualHp

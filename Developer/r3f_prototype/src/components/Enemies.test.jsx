@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs'
 import {
   countAliveSpecialZombies,
   countPendingZombieSchedules,
-  buildLowDensityReinforcementBatch,
   ELITE_BONUS,
   getEliteBonusTextbookXp,
   getKillTextbookXp,
@@ -88,11 +87,9 @@ import {
   overtimeMixedTypesForStage,
   buildOvertimeMixedReinforcementEntries,
   clampZombieSpawnRequest,
-  nextPendingSpawnSec,
   runPooledEnemyRuntimeSoak,
 } from './Enemies.jsx'
 
-import { advanceSpawnCatchUp, createSpawnCatchUpState } from '../lib/spawnCatchUp.js'
 import { CHEST_OPEN_DELAY_MS } from './TreasureChest.jsx'
 import { PLAYER_MESH_WORLD_HEIGHT } from '../lib/characterVisualScale.js'
 import { STAGE2_SPAWN_TELEGRAPHS, STAGE2_WAVE_PHASES, STAGE3_WAVE_PHASES, STAGE4_WAVE_PHASES } from '../lib/waveTimelines.js'
@@ -109,142 +106,7 @@ import { createEnemySimulationRuntime } from '../lib/enemySimulation.js'
 import { shouldRetryRewardBurst, REWARD_BURST_RETRY_WINDOW_SEC } from '../lib/burstEvents.js'
 import { resolveRangedEnemyVelocity } from './Enemy.jsx'
 
-describe('Team A low-density runtime integration', () => {
-  it('executes the real Enemies frame, scheduler and pool drain: pause, exact10, cap deferral and repeat', async () => {
-    const refs = []; const effects = []; const rafs = []; const cleanups = []
-    let frame; let refCursor = 0
-    const state = { phase: 'playing', currentStageId: 'stage1', gameKey: 91, elapsedMs: 0, bossSpawnSec: 150,
-      matildaSpawned: false, player: { hp: 1, maxHp: 100, speed: 1 }, weapons: [],
-      spawnBoss: vi.fn(), damagePlayer: vi.fn(), recordMissionEvent: vi.fn(), recordMissionEnemyKill: vi.fn() }
-    const React = await import('react')
-    vi.resetModules()
-    vi.doMock('react', () => ({ ...React,
-      useRef: (value) => {
-        const index = refCursor++
-        return refs[index] ?? (refs[index] = { current: value })
-      },
-      useState: (value) => [value, vi.fn()], useCallback: (callback) => callback,
-      useEffect: (callback) => effects.push(callback),
-    }))
-    vi.doMock('../store/useGameStore.js', () => ({ useGameStore: Object.assign((selector) => selector(state), { getState: () => state }) }))
-    vi.doMock('../lib/usePlayingFrame.js', () => ({ usePlayingFrame: (callback) => {
-      frame = (delta) => { if (state.phase === 'playing') callback({}, delta) }
-    } }))
-    // Isolate the reinforcement clock from existing catch-up's immediate table/overtime delivery.
-    // The real catch-up/dominance implementations are exercised separately in the regression suite.
-    const catchUpModule = await import('../lib/spawnCatchUp.js')
-    vi.doMock('../lib/spawnCatchUp.js', () => ({ ...catchUpModule, advanceSpawnCatchUp: vi.fn() }))
-    vi.stubGlobal('requestAnimationFrame', (callback) => { rafs.push(callback); return rafs.length })
-    vi.stubGlobal('cancelAnimationFrame', vi.fn())
-    let pool
-    const clearPool = () => {
-      if (!pool) return
-      for (let index = pool.highestActive; index >= 0; index--) {
-        if (pool.active[index]) pool.despawnIndex(index, pool.generation[index])
-      }
-    }
-    try {
-      const runtime = await import('./Enemies.jsx')
-      const runtimeRefs = await import('../lib/refs.js')
-      pool = runtimeRefs.enemyPool
-      clearPool()
-      runtime.default()
-      for (const effect of effects) { const cleanup = effect(); if (typeof cleanup === 'function') cleanups.push(cleanup) }
-      const queue = refs.find((ref) => ref.current?.scheduleKind)?.current
-      const cache = refs.find((ref) => ref.current?.burstEvents)?.current
-      // Isolate this new rule, not replace production catch-up/dominance: exhausted table, fixed game clock, low HP.
-      cache.burstEvents = []
-      runtimeRefs.playerPos.x = 0; runtimeRefs.playerPos.z = 0
-      frame(9.999)
-      expect(queue.scheduleCount).toBe(0)
-      state.phase = 'paused'; frame(100); state.phase = 'playing'
-      frame(0.001)
-      expect(queue.scheduleCount).toBe(1)
-      expect(runtime.countPendingZombieSchedules(queue)).toBe(1)
-      frame(0.001)
-      expect(queue.scheduleCount).toBe(1)
-      // Another earlier source wins capacity before the consumer; preserve one full-wave request.
-      const handle = {}
-      for (let i = 0; i < 140; i++) pool.spawnInto(handle, { type: 'E01', x: 100, y: 0, z: 100, hp: 8, maxHp: 8 })
-      rafs.shift()()
-      expect(queue.lowDensityDeferred).toBe(true)
-      expect(pool.activeCount).toBe(140)
-      expect(queue.spawnDrain.count).toBe(0)
-      clearPool()
-      frame(0.001)
-      expect(queue.scheduleCount).toBe(1)
-      expect(pool.activeCount).toBe(0)
-      rafs.shift()()
-      expect(pool.activeCount).toBe(20)
-      expect(queue.spawnDrain.count).toBe(0)
-      expect(queue.scheduleCount).toBe(0)
-      const counts = {}
-      let totalHp = 0
-      for (let index = 0; index <= pool.highestActive; index++) {
-        if (!pool.active[index]) continue
-        const type = enemyTypeFromCode(pool.type[index])
-        counts[type] = (counts[type] ?? 0) + 1
-        expect(pool.hp[index]).toBeGreaterThan(0)
-        expect(pool.maxHp[index]).toBe(pool.hp[index])
-        totalHp += pool.hp[index]
-      }
-      // 2026-11-21 웨이브 표준(lib/waveComposition.js) v2: 스1 W1(0–30초)은 밥줄 E01 + 특수 E34. 리필 20마리(E07×10 + E01×10)에서
-      // E07은 같은 급(중간) 특수가 없어 제 종 그대로지만 v3(11-22) 밥줄 몫 규칙이 밥줄 아닌 몸을 33%로 묶어 넘치는 E07은 밥줄(E01)이 된다.
-      expect(counts).toEqual({ E07: 3, E01: 14, E34: 3 })
-      // 앞 단계에서 확정된 몸의 장부 빚이 남아 있을 수 있어 합은 원래 묶음 이상, 강화 상한(×2.5) 이하로만 단언한다(정확한 장부는 waveComposition.test.js). 강화 상한은 ×1.6이지만 밥줄은 원래 몸 HP(최대 ×2)를 받는다.
-      const authoredHp = 10 * (stageHpOverride('E07', 'stage1')?.hp ?? ENEMY_STATS.E07.hp) + 10 * (stageHpOverride('E01', 'stage1')?.hp ?? ENEMY_STATS.E01.hp)
-      expect(totalHp).toBeGreaterThanOrEqual(authoredHp)
-      expect(totalHp).toBeLessThanOrEqual(authoredHp * 2.5)
-      frame(0.001) // >=4 resets
-      clearPool()
-      frame(9.999)
-      expect(queue.scheduleCount).toBe(0)
-      frame(0.001)
-      expect(queue.scheduleCount).toBe(1)
-      rafs.shift()()
-      expect(pool.activeCount).toBe(20) // repeat also delivers in one consumer
-      expect(queue.spawnDrain.count).toBe(0)
-      clearPool()
-      frame(9)
-      // The unrelated real gold timer can now be due; it is not a zombie schedule.
-      expect(runtime.countPendingZombieSchedules(queue)).toBe(0)
-      frame(1)
-      expect(runtime.countPendingZombieSchedules(queue)).toBe(1)
-      // Restart before dispatch: stale queued callback may not deliver into the new run.
-      state.gameKey += 1
-      rafs.shift()()
-      expect(pool.activeCount).toBe(0)
-      const effectStart = effects.length
-      refCursor = 0
-      runtime.default()
-      effects[effectStart]() // production stage/gameKey reset effect
-      refs.find((ref) => ref.current?.burstEvents).current.burstEvents = []
-      expect(queue.scheduleCount).toBe(0)
-      expect(queue.spawnDrain.count).toBe(0)
-      expect(queue.lowDensityDeferred).toBe(false)
-      frame(9.999)
-      expect(queue.scheduleCount).toBe(0)
-      frame(0.001)
-      expect(queue.scheduleCount).toBe(1)
-      rafs.shift()()
-      expect(pool.activeCount).toBe(20)
-      const restartedCounts = {}
-      for (let index = 0; index <= pool.highestActive; index++) {
-        if (!pool.active[index]) continue
-        const type = enemyTypeFromCode(pool.type[index])
-        restartedCounts[type] = (restartedCounts[type] ?? 0) + 1
-      }
-      // 새 런은 웨이브 구성도 새로 시작한다 — 시계 0초 리필은 다시 같은 구성이다.
-      expect(restartedCounts).toEqual({ E07: 3, E01: 14, E34: 3 })
-    } finally {
-      for (const cleanup of cleanups.reverse()) cleanup()
-      clearPool()
-      vi.doUnmock('react'); vi.doUnmock('../store/useGameStore.js'); vi.doUnmock('../lib/usePlayingFrame.js')
-      vi.doUnmock('../lib/spawnCatchUp.js')
-      vi.unstubAllGlobals(); vi.resetModules()
-    }
-  })
-
+describe('zombie counting helpers', () => {
   it('counts globally alive specials, excluding pending removals, invalid/dead bodies and nonzombie events', () => {
     const specials = ['live', 'removing', 'dead', 'invalid', 'reveal'].map((id) => ({ id, type: 'B01' }))
     specials.push({ id: 'doge', type: 'DOGE' })
@@ -255,39 +117,8 @@ describe('Team A low-density runtime integration', () => {
     ])
     expect(countAliveSpecialZombies(specials, ['removing', 'removing'], bodies)).toBe(2)
   })
-  it('recognizes low-density and dominance schedules across a wrapped ring while ignoring gold', () => {
+  it('recognizes screen-fill and dominance schedules across a wrapped ring while ignoring gold', () => {
     expect(countPendingZombieSchedules({ scheduleKind: Uint8Array.from([9, 1, 0, 8]), scheduleRead: 3, scheduleCount: 3 })).toBe(2)
-  })
-  it.each(['stage1', 'stage2', 'stage3', 'stage4'])('builds twenty ordinary-stat safe pooled entries in %s', (stageId) => {
-    const prior = { x: playerPos.x, z: playerPos.z }
-    playerPos.x = 0; playerPos.z = 0
-    try {
-      const batch = buildLowDensityReinforcementBatch({ id: stageId, bounds: getStageBounds(stageId), obstacles: getStageObjectSightObstacles(stageId) }, 20, () => 0.25)
-      expect(batch).toHaveLength(20)
-      expect(batch.filter((entry) => entry.type === 'E07')).toHaveLength(10)
-      expect(batch.filter((entry) => entry.type === 'E01')).toHaveLength(10)
-      for (const entry of batch) {
-        expect(isPooledEnemyType(entry.type)).toBe(true)
-        expect(entry.statOverride).toEqual(stageHpOverride(entry.type, stageId))
-        expect(spawnOverlapsObstacle(entry.pos[0], entry.pos[2], entry.type, getStageObjectSightObstacles(stageId))).toBe(false)
-      }
-      expect(buildLowDensityReinforcementBatch({ id: stageId, bounds: getStageBounds(stageId), obstacles: [] }, 7, () => 0.25)).toHaveLength(7)
-    } finally { playerPos.x = prior.x; playerPos.z = prior.z }
-  })
-  it('wires the independent global timer before catch-up and uses bounded ordinary HP drain with run resets', () => {
-    const source = readFileSync(new URL('./Enemies.jsx', import.meta.url), 'utf8')
-    expect(source).toContain('const lowDensityReinforcementRef')
-    expect(source).toContain('resetLowDensityReinforcementState(lowDensityReinforcementRef.current)')
-    expect(source).toContain('aliveEnemyCount: zombieCounts.pooledActive + zombieCounts.specialActive')
-    expect(source).toContain('enqueueScheduled(SCHEDULE_LOW_DENSITY_REINFORCEMENT)')
-    expect(source).toContain('finishLowDensityReinforcement(lowDensityReinforcementRef.current)')
-    expect(source.indexOf('const lowDensity = advanceLowDensityReinforcement')).toBeLessThan(source.indexOf('advanceSpawnCatchUp(catchUp, {'))
-    expect(source).toContain('if (count < 20 || batch.length !== 20)')
-    expect(source).toContain('queue.lowDensityDeferred = true')
-    expect(source).toContain('lowDensityReinforcementRef.current.pending && runtimeQueueRef.current.lowDensityDeferred')
-    const lowDensityBranch = source.slice(source.indexOf('} else if (kind === SCHEDULE_LOW_DENSITY_REINFORCEMENT)'), source.indexOf('} else if (kind === SCHEDULE_DOMINANCE_SWARM)'))
-    expect(lowDensityBranch).toContain('addEnemies(batch, false, cache.spawnToken)')
-    expect(lowDensityBranch).not.toContain('addEnemies(batch, true')
   })
 })
 
@@ -714,8 +545,7 @@ describe('all-stage overtime mixed ordinary reinforcements', () => {
     const playingFrameBody = source.match(/usePlayingFrame\(\(_, delta\) => \{([\s\S]*?)\n  \}\)/)?.[1] ?? ''
     expect(source).toContain('const SCHEDULE_OVERTIME = 7')
     expect(source).toContain('overtimeTickRef.current = -1')
-    // 스폰 게이트는 실시간 sec이 아니라 캐치업이 당긴 spawnSec을 읽는다(빈 화면 2초 상한).
-    expect(playingFrameBody).toContain('shouldScheduleOvertimeReinforcement(overtimeTickRef.current, spawnSec, stageRuntime.id)')
+    expect(playingFrameBody).toContain('shouldScheduleOvertimeReinforcement(overtimeTickRef.current, sec, stageRuntime.id)')
     expect(playingFrameBody).not.toContain('cache.id')
     expect(source).toContain('enqueueScheduled(SCHEDULE_OVERTIME)')
     expect(source).toContain('pooledActive: enemyPool.activeCount')
@@ -734,7 +564,7 @@ describe('all-stage overtime mixed ordinary reinforcements', () => {
   it('consumes Stage 3 repeating burst descriptors through the existing RAF queue without using one-shot fired slots', () => {
     const source = readFileSync(new URL('./Enemies.jsx', import.meta.url), 'utf8')
     expect(source).toContain('isRepeatingBurstEvent(evt)')
-    expect(source).toContain('repeatingBurstTickAt(evt, eventSpawnSec)')
+    expect(source).toContain('repeatingBurstTickAt(evt, sec)')
     expect(source).toContain('enqueueScheduled(SCHEDULE_BURST, burstIndex, tick)')
     expect(source).toContain('scheduledRepeatBurstTicksRef.current[burstIndex] = tick')
     expect(source).toContain('const firstTick = consumedRepeatBurstTicksRef.current[eventIndex] + 1')
@@ -1180,9 +1010,10 @@ describe('jarmob expected total keeps density separate from the user HP curve', 
     // base 총량이 거의 그대로라 m도 거의 안 움직였다(1.19379 → 1.19396).
     // 2026-11-16 좀비 배치 총검토(배치만 옮김 — 버스트 잡몹 base가 스2 +60·스3 +40·스4 +10, 스5 행 재배치)로 다시 풀린 값.
     // 2026-12-12 스4~8 난이도 재조정: 스4 버스트 잡몹 base 3,238 → 3,186(E01 +72, E04 −4, 184초 E06×2 → E02×2)로 1.19310 → 1.19761.
+    // 2026-12-16 스3 120초 E85 1기(base 8) 추가로 1.20152 → 1.20076.
     expect(STAGE_DENSITY_MULTIPLIER).toEqual({
       stage2: 0.8731323303525842,
-      stage3: 1.2015224983072685,
+      stage3: 1.200763794917162,
       stage4: 1.1976068211919473,
       // 2026-11-08 Stage 5 교무실: _STAGE_BLEND_IDS에 들어와 분석용 밀도 배율이 생겼다(factor 1.1^5).
       stage5: 1.3106328609614584,
@@ -1301,7 +1132,7 @@ describe('dancing doge event monster', () => {
   it('wires the doge event, chest drop, and coin jackpot into the spawn frame loop', () => {
     const source = readFileSync(new URL('./Enemies.jsx', import.meta.url), 'utf8')
     // 60초 스폰 게이트가 프레임 루프에 배선돼 있다.
-    expect(source).toContain('shouldSpawnDoge(spawnSec, dogeSpawnedRef.current)')
+    expect(source).toContain('shouldSpawnDoge(sec, dogeSpawnedRef.current)')
     expect(source).toContain('spawnDoge()')
     // 처치 → 상자, 상자 오픈 → 코인 산포 체인.
     expect(source).toContain("emitSfx({ id: 'chestDrop'")
@@ -1857,180 +1688,47 @@ describe('ranged enemy movement', () => {
     expect(source).toContain('stageCombatConfig.bossPressureStartSec')
     expect(source).toContain('stageCombatConfig.bossPressureEndSec')
     // 스2/스3는 보스 구간(bossWarning~escapePortal) E04 발사 억제를 유지한다.
-    // 발사 하한과 bossPressure 하한은 같은 스폰 시계(e04GateSec)를 본다 — 갈리면 발사 창이
-    // 공집합이 되어 E04가 한 발도 못 쏜다. 상한(탈출 포탈)만 실시간 elapsedSec이다.
-    expect(source).toContain('const e04GateSec = elapsedSec + getSpawnCatchUpOffsetSec()')
     expect(source).toContain('elapsedSec >= stageCombatConfig.bossPressureStartSec && elapsedSec < stageCombatConfig.bossPressureEndSec')
-    expect(source).toContain('fireArgs.elapsedSec = e04GateSec')
+    expect(source).toContain('fireArgs.elapsedSec = elapsedSec')
     // 스4는 원거리 "안전지대 소멸" 시그니처라 보스 구간에도 발사(bossPressure 미적용).
     expect(source).toContain("currentStageId === 'stage4'")
     expect(source).toContain('fireArgs.introSec = stageCombatConfig.e04IntroSec')
   })
 })
 
-describe('nextPendingSpawnSec — 스폰 캐치업 점프 폭', () => {
-  const flagsFor = (events, firedIndices = []) => {
-    const flags = new Uint8Array(events.length)
-    for (const index of firedIndices) flags[index] = 1
-    return flags
-  }
-  const repeatTicksFor = (events, ticks = {}) => {
-    const scheduled = new Int16Array(events.length).fill(-1)
-    for (const [index, tick] of Object.entries(ticks)) scheduled[Number(index)] = tick
-    return scheduled
-  }
-
-  it('아직 안 터진 단발 이벤트 중 가장 이른 시각을 고른다', () => {
-    const events = [{ sec: 5 }, { sec: 24 }, { sec: 40 }, { sec: 60 }]
-    expect(nextPendingSpawnSec(events, flagsFor(events), repeatTicksFor(events), 10)).toBe(24)
-  })
-
-  it('이미 발화한 이벤트는 후보에서 빠진다', () => {
-    const events = [{ sec: 5 }, { sec: 24 }, { sec: 40 }, { sec: 60 }]
-    const flags = flagsFor(events, [0, 1, 2])
-    expect(nextPendingSpawnSec(events, flags, repeatTicksFor(events), 10)).toBe(60)
-  })
-
-  it('현재 spawnSec과 같은 시각은 후보가 아니다 — 이번 프레임에 이미 터진다', () => {
-    const events = [{ sec: 40 }, { sec: 60 }]
-    expect(nextPendingSpawnSec(events, flagsFor(events), repeatTicksFor(events), 40)).toBe(60)
-  })
-
-  it('반복 이벤트는 마지막으로 예약된 tick의 다음 tick 시각을 후보로 낸다', () => {
-    const events = [
-      { sec: 25, repeatIntervalSec: 25, endExclusiveSec: 150 },
-      { sec: 200 },
-    ]
-    // tick 1(=50초)까지 예약됐다 → 다음 후보는 tick 2 = 75초.
-    expect(nextPendingSpawnSec(events, flagsFor(events), repeatTicksFor(events, { 0: 1 }), 55)).toBe(75)
-  })
-
-  it('반복 이벤트가 소진되면 그 이벤트는 후보를 내지 않는다', () => {
-    const events = [
-      { sec: 25, repeatIntervalSec: 25, endExclusiveSec: 150 },
-      { sec: 200 },
-    ]
-    // tickCount = ceil((150-25)/25) = 5 → 마지막 tick 4. 그 다음 tick 5는 null.
-    expect(nextPendingSpawnSec(events, flagsFor(events), repeatTicksFor(events, { 0: 4 }), 130)).toBe(200)
-  })
-
-  it('표가 소진되면 무한 반복인 오버타임 보강이 후보가 된다', () => {
-    const events = [{ sec: 5 }, { sec: 216 }]
-    const flags = flagsFor(events, [0, 1])
-    expect(nextPendingSpawnSec(events, flags, repeatTicksFor(events), 220, 'stage1', -1))
-      .toBe(getOvertimeReinforcementStartSec('stage1'))
-  })
-
-  it('오버타임 진입 후에는 다음 tick 시각을 낸다', () => {
-    const events = []
-    const start = getOvertimeReinforcementStartSec('stage1')
-    expect(nextPendingSpawnSec(events, new Uint8Array(0), new Int16Array(0), start + 5, 'stage1', 0))
-      .toBe(start + OVERTIME_REINFORCEMENT_INTERVAL_SEC)
-  })
-
-  it('단발·반복·오버타임 세 후보 중 최솟값을 고른다', () => {
-    const events = [
-      { sec: 25, repeatIntervalSec: 25, endExclusiveSec: 150 },  // 다음 tick 100
-      { sec: 216 },                                              // 단발
-    ]
-    const start = getOvertimeReinforcementStartSec('stage1')
-    expect(start).toBeGreaterThan(216)
-    expect(nextPendingSpawnSec(events, flagsFor(events), repeatTicksFor(events, { 0: 2 }), 80, 'stage1', -1)).toBe(100)
-  })
-
-  it('남은 후보가 하나도 없으면 null이다 — 없는 스폰을 만들지 않는다', () => {
-    const events = [{ sec: 5 }, { sec: 216 }]
-    const flags = flagsFor(events, [0, 1])
-    const start = getOvertimeReinforcementStartSec('stage1')
-    // 오버타임 tick 0(=start)까지 이미 발화했고 spawnSec이 그 다음 tick도 넘었다고 가정.
-    const spawnSec = start + OVERTIME_REINFORCEMENT_INTERVAL_SEC + 1
-    expect(nextPendingSpawnSec(events, flags, repeatTicksFor(events), spawnSec, 'stage1', 0)).toBeNull()
-  })
-
-  it('스테이지1 실표에서 첫 프레임 후보는 5초 오프닝이다', () => {
-    const events = getBurstEventsForStage('stage1')
-    expect(nextPendingSpawnSec(events, flagsFor(events), repeatTicksFor(events), 0, 'stage1', -1)).toBe(5)
-  })
-  it('스테이지3 실표에서도 첫 빈 화면 후보는 5초 오프닝이다', () => {
-    const events = getBurstEventsForStage('stage3')
-    expect(nextPendingSpawnSec(events, flagsFor(events), repeatTicksFor(events), 0, 'stage3', -1)).toBe(5)
-  })
-
-  it('스테이지3에서 5초 오프닝을 지운 뒤 빈 화면이면 24/25초 후속 스케줄을 후보로 잡는다', () => {
-    const events = getBurstEventsForStage('stage3')
-    const flags = flagsFor(events)
-    flags[events.findIndex((event) => event.sec === 5 && event.type === 'E01')] = 1
-    expect(nextPendingSpawnSec(events, flags, repeatTicksFor(events), 7, 'stage3', -1)).toBe(24)
-  })
-
-  it('빈 화면 캐치업은 보스 예고 3초 앞에서 멈추지 않고 실제 보스/보강 시각까지 당긴다', () => {
-    const events = [{ sec: 150, type: 'B03', count: 1 }]
-    expect(nextPendingSpawnSec(events, flagsFor(events), repeatTicksFor(events), 145, 'stage3', -1)).toBe(240)
-  })
-
-})
-
-describe('Stage 2 immediate low-density catch-up', () => {
-  it.each([0, 1, 2, 3])('pulls a real Stage 2 ordinary event on the first frame with %i visible enemies', (liveEnemyCount) => {
-    const events = getRuntimeSpawnEventsForStage('stage2')
-    const flags = Uint8Array.from(events, (event) => event.sec <= 30 ? 1 : 0)
-    const next = nextPendingSpawnSec(events, flags, new Int16Array(events.length).fill(-1), 30, 'stage2', -1)
-    const state = createSpawnCatchUpState()
-    expect(next).toBeGreaterThan(30)
-    expect(advanceSpawnCatchUp(state, { liveEnemyCount, spawnSec: 30, nextPendingSpawnSec: next })).toBeGreaterThan(0)
-    expect(30 + state.offsetSec).toBe(next)
-    expect(events.some((event) => !isBossType(event.type) && event.sec === next)).toBe(true)
-  })
-})
-
-describe('스폰 캐치업 배선 — 화면 3마리 이하 즉시 당겨오기', () => {
+describe('추가 좀비 배선 — 모든 일정은 실시간, 화면이 비면 채우기', () => {
   const source = readFileSync(new URL('./Enemies.jsx', import.meta.url), 'utf8')
   const playingFrameBody = source.match(/usePlayingFrame\(\(_, delta\) => \{([\s\S]*?)\n  \}\)/)?.[1] ?? ''
 
-  it('프레임 루프가 실시간 sec에서 spawnSec을 파생한다', () => {
-    expect(playingFrameBody).toContain('const spawnSec = sec + catchUp.offsetSec')
-    expect(playingFrameBody).toContain('advanceSpawnCatchUp(catchUp, {')
-    expect(playingFrameBody).toContain('publishSpawnCatchUpOffsetSec(catchUp.offsetSec)')
+  it('프레임 루프에 앞당겨진 스폰 시계가 없다', () => {
+    expect(playingFrameBody).not.toMatch(/spawnSec|offsetSec/)
+    expect(playingFrameBody).toContain('shouldScheduleOvertimeReinforcement(overtimeTickRef.current, sec, stageRuntime.id)')
   })
 
-  it('화면에 보이는 적을 세고 생성 대기 중에는 연속 당겨오기를 막는다', () => {
+  it('화면에 보이는 적(특수 적 몸 포함)으로 빈 화면을 판정하고 스테이지 리셋에서 상태를 비운다', () => {
     expect(playingFrameBody).toContain('const visibleEnemyCount = countVisiblePooledEnemies(enemyPool, screenBounds, playerPos.x, playerPos.z)')
     expect(playingFrameBody).toContain('+ countVisibleEnemyBodies(enemyBodies, screenBounds, playerPos.x, playerPos.z)')
-    // 골드 스케줄은 좀비가 아니다 — 통짜 scheduleCount를 세면 빈 화면이 4초까지 늘어난다.
-    expect(playingFrameBody).not.toContain('+ catchUpQueue.spawnDrain.count')
-    // 도지도 HP를 가진 적이라 춤추는 동안 화면은 비어 있지 않다.
-    expect(playingFrameBody).toContain('liveEnemyCount: visibleEnemyCount')
-    expect(playingFrameBody).toContain('nextPendingSpawnSec: visibleEnemyCount <= LOW_DENSITY_ENEMY_THRESHOLD')
-    expect(playingFrameBody).toContain('queuedEnemyCount: catchUpQueue.spawnDrain.count + countPendingZombieSchedules(catchUpQueue)')
-  })
-
-  it('스테이지 리셋에서 오프셋이 0으로 돌아간다', () => {
-    expect(source).toContain('resetSpawnCatchUpState(spawnCatchUpRef.current)')
-    expect(source).toContain('publishSpawnCatchUpOffsetSec(0)')
+    expect(playingFrameBody).toContain('visibleCount: visibleEnemyCount')
+    expect(source).toContain('resetScreenFillState(screenFillRef.current)')
+    expect(source).toContain('resetExtraPackNotice()')
   })
 
   it('적 AI 시뮬레이션 입력과 미션 스폰 기록은 실시간 sec을 유지한다 — 런 길이 불변', () => {
     expect(playingFrameBody).toContain('context.elapsedSec = sec')
     expect(playingFrameBody).toContain('enqueueScheduled(SCHEDULE_BURST, burstIndex, sec)')
-    // 보스 압박 하한은 spawnSec, 상한(탈출 포탈)은 실시간 sec.
     expect(playingFrameBody).toContain("sec >= bossSpawnSec && sec < (stageConfig.escapePortalSec ?? 210)")
   })
 
-  it('빈 화면 캐치업으로 스케줄을 당긴 직후 플레이어가 우세하면 약한 애들을 추가로 얹는다', () => {
-    const recordEmptyIndex = playingFrameBody.indexOf('if (visibleEnemyCount === 0) recordEmptyField(dominanceSwarmRef.current, sec * 1000)')
-    const catchUpIndex = playingFrameBody.indexOf('advanceSpawnCatchUp(catchUp, {')
-    const spawnSecIndex = playingFrameBody.indexOf('const spawnSec = sec + catchUp.offsetSec')
-    const dominanceIndex = playingFrameBody.indexOf('const dominance = evaluateDominanceSwarm(dominanceSwarmRef.current, {')
+  it('우세 무리 → 예정된 버스트 → 빈 화면 채우기 순서로 큐에 오른다', () => {
+    const recordEmptyIndex = playingFrameBody.indexOf('recordEmptyField(dominanceSwarmRef.current, sec * 1000)')
     const dominanceEnqueueIndex = playingFrameBody.indexOf('enqueueScheduled(SCHEDULE_DOMINANCE_SWARM, dominance.spawnCount, dominance.dominanceScore)')
     const burstLoopIndex = playingFrameBody.indexOf('for (let burstIndex = 0; burstIndex < burstEvents.length; burstIndex += 1)')
+    const fillIndex = playingFrameBody.indexOf('enqueueScheduled(SCHEDULE_SCREEN_FILL, fillCount, moveCount)')
 
     expect(recordEmptyIndex).toBeGreaterThanOrEqual(0)
-    expect(catchUpIndex).toBeGreaterThan(recordEmptyIndex)
-    expect(spawnSecIndex).toBeGreaterThan(catchUpIndex)
-    expect(dominanceIndex).toBeGreaterThan(spawnSecIndex)
-    expect(dominanceEnqueueIndex).toBeGreaterThan(dominanceIndex)
-    // 보너스 약몹은 일반 스케줄을 대체하지 않고, 같은 프레임의 버스트 발화 전에 추가 큐로 얹힌다.
+    expect(dominanceEnqueueIndex).toBeGreaterThan(recordEmptyIndex)
     expect(burstLoopIndex).toBeGreaterThan(dominanceEnqueueIndex)
+    expect(fillIndex).toBeGreaterThan(burstLoopIndex)
     expect(source).toContain('const SCHEDULE_DOMINANCE_SWARM = 8')
     expect(source).toContain('createDominanceSwarmSpawnPlan({ spawnCount: count }, { stageId: cache.id }, Math.random)')
   })
@@ -2072,13 +1770,13 @@ describe('stage XP bonus at textbook drop time', () => {
     expect(projectileSplitHostXp(8)).toBe(4)
   })
 
-  it('wires both death paths and the B04/B10 cap retry through the real Enemies source', () => {
+  it('wires both death paths and the boss cap retry through the real Enemies source', () => {
     const source = readFileSync(new URL('./Enemies.jsx', import.meta.url), 'utf8')
     expect(source).toContain('getKillTextbookXp(type, dropData.xp, dropStageId, dropLevel)')
     expect(source).toContain('value: scaleKillTextbookXp(dropData.xp, dropStageId, dropLevel)')
     expect(source).toContain('getKillTextbookXp(dropData.type, dropData.xp, store.currentStageId, dropLevel)')
     expect(source).toContain('dropTextbook(dropData.pos, scaleKillTextbookXp(dropData.xp, store.currentStageId, dropLevel))')
     expect(source).toContain('projectileSplitHostXp(slotXp)')
-    expect(source).toContain("(isExpansionBoss(evt.type) || evt.type === 'B04' || evt.type === 'B10') && (!bossBatch.length || clampZombieSpawnRequest(1,totalZombieCounts())<=0)")
+    expect(source).toContain("if (!bossBatch.length || clampZombieSpawnRequest(1,totalZombieCounts())<=0) {")
   })
 })

@@ -32,7 +32,6 @@ import QuestWorldLayer from './QuestWorldLayer.jsx'
 import { emitSfx } from '../lib/sfxEvents.js'
 import { getStage4CauldronFeedback } from '../lib/stage4CauldronFeedback.js'
 import { getStage5CallLaneFeedback, getStage5CallLaneVisual } from '../lib/stage5CallLane.js'
-import { getSpawnCatchUpOffsetSec } from '../lib/spawnCatchUp.js'
 import { createCriticalScreenShakeFrame, sampleCriticalScreenShake } from '../lib/criticalScreenShake.js'
 import { PUBLISH_INTERVAL_MS, advanceRuntimeTime, getRuntimeElapsedMs } from '../lib/gameRuntimeTime.js'
 import { clampGameplayFrameDelta, createGameplayFixedStepClock, runGameplayFixedSteps } from '../lib/gameplayFrameTime.js'
@@ -142,10 +141,9 @@ export default function Game() {
             try { emitSfx({ id: feedbackId }) } catch { /* gameplay continues */ }
           }
         }
-        // Stage 5 전교 호출: 호출은 스폰과 묶여 있어 스폰 시계(실시간 + 캐치업 오프셋)로 경계를 본다.
+        // Stage 5 전교 호출: 스폰과 같은 실시간 경계를 본다.
         if (gs.currentStageId === 'stage5') {
-          const offsetMs = getSpawnCatchUpOffsetSec() * 1000
-          const callFeedbackId = getStage5CallLaneFeedback(previousElapsedMs + offsetMs, elapsedMs + offsetMs, gs.currentStageId, gs.phase)
+          const callFeedbackId = getStage5CallLaneFeedback(previousElapsedMs, elapsedMs, gs.currentStageId, gs.phase)
           if (callFeedbackId) {
             const audio = callLaneAudioRef.current
             if (audio.gameKey !== gs.gameKey || audio.stageId !== gs.currentStageId) {
@@ -153,7 +151,7 @@ export default function Game() {
               audio.stageId = gs.currentStageId
               audio.chimeCycle = audio.startCycle = -1
             }
-            const cycle = getStage5CallLaneVisual(elapsedMs + offsetMs, gs.currentStageId, gs.phase, callLaneVisualRef.current).cycle
+            const cycle = getStage5CallLaneVisual(elapsedMs, gs.currentStageId, gs.phase, callLaneVisualRef.current).cycle
             const edge = callFeedbackId === 'stage5CallStart' ? 'startCycle' : 'chimeCycle'
             if (cycle > audio[edge]) {
               audio[edge] = cycle

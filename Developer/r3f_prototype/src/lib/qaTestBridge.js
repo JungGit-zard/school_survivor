@@ -72,7 +72,7 @@ export function drainQaSpawns(fn) {
   return list.length
 }
 
-// 빈 경기장: 예약 웨이브·초과시간·저밀도 보충 없이 시작한다(Enemies 초기화 효과가 읽는다).
+// 빈 경기장: 예약 웨이브·초과시간·빈 화면 채우기 없이 시작한다(Enemies 초기화 효과가 읽는다).
 export function setQaArenaEmpty(on) {
   if (!active()) return false
   arenaEmpty = on === true

@@ -28,8 +28,8 @@ async function runMatildaScenario(stageId) {
   }))
   vi.doMock('../store/useGameStore.js', () => ({ useGameStore: Object.assign(selector => selector(state), { getState: () => state }) }))
   vi.doMock('../lib/usePlayingFrame.js', () => ({ usePlayingFrame: callback => { frame = delta => { if (state.phase === 'playing') callback({}, delta) } } }))
-  const catchUp = await import('../lib/spawnCatchUp.js')
-  vi.doMock('../lib/spawnCatchUp.js', () => ({ ...catchUp, advanceSpawnCatchUp: vi.fn() }))
+  const screenFill = await import('../lib/screenFill.js')
+  vi.doMock('../lib/screenFill.js', () => ({ ...screenFill, advanceScreenFill: () => 0 }))
   vi.stubGlobal('requestAnimationFrame', callback => { rafs.push(callback); return rafs.length })
   vi.stubGlobal('cancelAnimationFrame', vi.fn())
   let pool
@@ -59,7 +59,7 @@ async function runMatildaScenario(stageId) {
   } finally {
     for (const cleanup of cleanups.reverse()) cleanup()
     clearPool()
-    vi.doUnmock('react'); vi.doUnmock('../store/useGameStore.js'); vi.doUnmock('../lib/usePlayingFrame.js'); vi.doUnmock('../lib/spawnCatchUp.js')
+    vi.doUnmock('react'); vi.doUnmock('../store/useGameStore.js'); vi.doUnmock('../lib/usePlayingFrame.js'); vi.doUnmock('../lib/screenFill.js')
     vi.unstubAllGlobals(); vi.resetModules()
   }
   return result

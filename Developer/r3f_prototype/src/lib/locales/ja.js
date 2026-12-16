@@ -481,6 +481,7 @@ export default {
   'hud.bossWarning': 'ボス出現',
   'hud.projectileWarning': '廊下の弾に注意',
   'hud.projectileWarning.stage5': 'プリント弾に注意',
+  'hud.extraPack': 'もうひと群れ！',
   'hud.portalAppeared': '脱出口が現れた！',
   'hud.portalDistance': '脱出口 {arrow} {distance}zm',
   'hud.portalMoveAria': '脱出口へ移動',

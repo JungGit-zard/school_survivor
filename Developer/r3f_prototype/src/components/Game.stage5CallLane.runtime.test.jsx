@@ -67,12 +67,7 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); container.remove(); resetRuntimeTime(); vi.useRealTimers() })
 
 // Stage 5 전교 호출 방송 SFX(스펙 Part B §7-2·§7-3). Game.jsx가 유일한 소유자다.
-// 호출은 스폰과 묶여 있어 스폰 시계(실시간 + 캐치업 오프셋)로 경계를 본다.
-import { publishSpawnCatchUpOffsetSec } from '../lib/spawnCatchUp.js'
-
 describe('Game stage5 call-lane audio owner', () => {
-  afterEach(() => publishSpawnCatchUpOffsetSec(0))
-
   it('차임(70s)과 호출 시작(73s)을 회차당 1회 낸다', () => {
     step(69990); expect(ids()).toEqual(['stage5CallChime'])
     step(70020); step(72000)
@@ -89,12 +84,6 @@ describe('Game stage5 call-lane audio owner', () => {
     step(69990)
     expect(ids().at(-1)).toBe('stage5CallChime')
     expect(ids()).toHaveLength(3)
-  })
-
-  it('캐치업으로 스폰 시계가 앞서면 그만큼 일찍 울린다', () => {
-    publishSpawnCatchUpOffsetSec(2)
-    step(67990)
-    expect(ids()).toEqual(['stage5CallChime'])
   })
 
   it('다른 스테이지에서는 울리지 않고, 리스너가 throw해도 진행은 계속된다', () => {

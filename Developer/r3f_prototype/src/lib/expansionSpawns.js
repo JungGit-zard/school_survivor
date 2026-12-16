@@ -64,13 +64,14 @@ function placeFixedOffscreen(x, z, radius, ctx) {
 // 화면 밖이던 점이 화면 안이 된다(프로브 실측: 3,376 중 5건, 대기 중 카메라가 1~2u 이동). 화면 밖 규칙이 있는 스테이지에서만
 // 나오는 순간의 화면 사각형으로 다시 보고, 안이면 가장 가까운 화면 밖 유효 점으로 옮긴다. 보스·치프·화면 밖 점이 없을 때는 그대로.
 // cache = { id, bounds, obstacles } (Enemies.jsx stageRuntimeCache와 같은 모양). 마릿수·타입·HP는 건드리지 않는다.
+export const SCREEN_FILL_EDGE_PAD = 0.2 // 빈 화면 채우기 몸은 화면 끝에서 이만큼만 밖(보통은 offscreenMarginUnits 1u)
 export const QUEUED_SPAWN_MIN_PLAYER_DISTANCE = 3.0 // 0.75블록 = 조회 줄 슬롯 최소 거리와 같다
 export function refreshQueuedExpansionSpawn(entry, cache, player, screenRect) {
  const stage=EXPANSION_STAGES[cache?.id]
 // 가게 문 앞 기습(entry.shopDoor, Stage 7)은 문 앞에 서 있는 것이 규칙이라 화면 안이어도 옮기지 않는다.
  if(!entry?.pos || !stage || !cache?.bounds || EXPANSION_BOSSES[entry.type] || isChiefType(entry.type) || entry.shopDoor)return entry
  const {radius}=bodyRadius(entry.type)
- const pad=offscreenPad(stage,radius,screenRect)
+ const pad=entry.screenFill?radius+SCREEN_FILL_EDGE_PAD:offscreenPad(stage,radius,screenRect)
  if(pad==null || !isInsideExpandedScreenRect(entry.pos[0],entry.pos[2],screenRect,pad))return entry
  const moved=relocateSpawnPoint(entry.pos[0],entry.pos[2],radius,{bounds:cache.bounds,obstacles:cache.obstacles??[],player,minPlayerDistance:QUEUED_SPAWN_MIN_PLAYER_DISTANCE,screenRect,pad})
  return moved?{...entry,pos:[moved[0],entry.pos[1],moved[1]]}:entry
@@ -117,6 +118,26 @@ export function expansionSpawnPosition(type,stageId,player,bounds,taken=[],obsta
   }
  }
  return fallback
+}
+
+// 빈 화면 채우기(lib/screenFill.js) 전용 자리: 일반 링(8.5~12.5u)은 느린 좀비가 화면까지 8초 넘게 걸려 화면 가장자리 바로 밖에서 낸다.
+// 플레이어 둘레 3~7u의 무작위 방향 점에서 가장 가까운 화면 밖 유효 점(맵 안·장애물·몸 겹침 없음). 없으면 일반 링 규칙.
+export function expansionEdgeSpawnPosition(type,stageId,player,bounds,taken=[],obstacles=[],random=Math.random,scaleOverride,screenRect=null) {
+ const {scale,radius}=bodyRadius(type,scaleOverride)
+ const angle=random()*Math.PI*2,r=3+random()*4
+ const at=relocateSpawnPoint(player.x+Math.sin(angle)*r,player.z+Math.cos(angle)*r,radius,{bounds,obstacles,taken,player,minPlayerDistance:QUEUED_SPAWN_MIN_PLAYER_DISTANCE,screenRect,pad:radius+SCREEN_FILL_EDGE_PAD})
+ return at?[at[0],.25*scale*4/3,at[1]]:expansionSpawnPosition(type,stageId,player,bounds,taken,obstacles,random,scaleOverride,screenRect)
+}
+
+// 뒤처진 좀비 옮기기(lib/screenFill.js takeLeftBehindMoves)용 자리: 플레이어가 가는 방향의 화면 끝(좌우로 ±4u 흩뿌림)에서 가장 가까운
+// 화면 밖 유효 점. 옆·뒤에 두면 달리는 플레이어를 못 따라와 화면에 안 들어온다. 없으면 null(옮기지 않는다).
+export function leftBehindMovePosition(type,player,facing,bounds,taken,obstacles=[],random=Math.random,scale,screenRect=null) {
+ const {radius}=bodyRadius(type,scale)
+ const len=Math.hypot(facing?.x??0,facing?.z??0),fx=len?facing.x/len:0,fz=len?facing.z/len:1
+ const toX=screenRect?(fx>0?screenRect.maxX-player.x:player.x-screenRect.minX)/Math.abs(fx):7
+ const toZ=screenRect?(fz>0?screenRect.maxZ-player.z:player.z-screenRect.minZ)/Math.abs(fz):7
+ const reach=Math.max(0,Math.min(fx?toX:Infinity,fz?toZ:Infinity)),side=(random()-.5)*8
+ return relocateSpawnPoint(player.x+fx*reach-fz*side,player.z+fz*reach+fx*side,radius,{bounds,obstacles:obstacles??[],taken,player,minPlayerDistance:QUEUED_SPAWN_MIN_PLAYER_DISTANCE,screenRect,pad:radius+SCREEN_FILL_EDGE_PAD})
 }
 
 // ── Stage 6 신규 포메이션(스펙 Part C C-5-3) ─────────────────────────────────────

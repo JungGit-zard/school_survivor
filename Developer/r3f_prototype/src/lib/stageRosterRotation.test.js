@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { ENEMY_STATS } from '../components/Enemy.jsx'
 import { ZOMBIE_PALETTE } from '../components/ZombieMesh.jsx'
-import { buildLowDensityReinforcementBatch, createStageRosterRotation } from '../components/Enemies.jsx'
+import { buildScreenFillBatch, createStageRosterRotation } from '../components/Enemies.jsx'
 import {
   getRuntimeSpawnEventsForStage,
   isBossType,
@@ -11,7 +11,6 @@ import {
   repeatingBurstSecAtTick,
   repeatingBurstTickCount,
 } from './burstEvents.js'
-import { LOW_DENSITY_REINFORCEMENT_ENTRIES } from './lowDensityReinforcement.js'
 import { EnemyEntityPool } from './enemyEntityPool.js'
 import { ENEMY_SIZE_MULTIPLIER, ENEMY_SPAWN_REVEAL_MS, createEnemySimulationRuntime } from './enemySimulation.js'
 import { ENEMY_STATE_NOVEL_APPROACH, isNovelAttackState, isNovelTelegraphState } from './novelZombieBehavior.js'
@@ -75,11 +74,14 @@ function scheduledMoments(stageId, durationSec) {
   return moments
 }
 
+// 옛 저밀도 리필 묶음(2026-12-16에 빈 화면 채우기로 대체). 순환 규칙을 오래 돌려 보는 입력으로만 남긴다.
+const REFILL_ENTRIES = [{ type: 'E07', count: 10 }, { type: 'E01', count: 10 }]
+
 function refillMoments(durationSec, everySec) {
   const moments = []
   if (!everySec) return moments
   for (let sec = 15; sec < durationSec; sec += everySec) {
-    for (const entry of LOW_DENSITY_REINFORCEMENT_ENTRIES) {
+    for (const entry of REFILL_ENTRIES) {
       moments.push({ sec, evt: { type: entry.type, count: entry.count, refill: true }, count: entry.count })
     }
   }
@@ -457,37 +459,39 @@ describe('순환 규칙 단위', () => {
   })
 })
 
-describe('저밀도 리필(정규 리스폰) 묶음 — 시계를 고정한 결정론 검사', () => {
+describe('빈 화면 채우기 묶음 — 시계를 고정한 결정론 검사', () => {
+  // 자리끼리 겹치지 않게 퍼지는 결정론 난수
+  const spread = () => { let n = 0; return () => (n++ * 0.618034) % 1 }
   const build = (stageId, sec) => {
     const prior = { x: playerPos.x, z: playerPos.z }
     playerPos.x = 0; playerPos.z = 0
     try {
       const cache = { id: stageId, bounds: getStageBounds(stageId), obstacles: [], rosterRotation: createStageRosterRotation(stageId), rosterRotationClock: () => sec }
-      return { cache, batch: buildLowDensityReinforcementBatch(cache, 20, () => 0.25) }
+      return { cache, batch: buildScreenFillBatch(cache, 20, spread()) }
     } finally { playerPos.x = prior.x; playerPos.z = prior.z }
   }
   const count = (batch) => batch.reduce((acc, e) => ({ ...acc, [e.type]: (acc[e.type] ?? 0) + 1 }), {})
 
-  // 2026-11-21 웨이브 표준(lib/waveComposition.js): 스테이지 1~6은 '밥줄 1종 + 그 웨이브 특수' 구성. 2026-11-22 v2부터는 이 옛 순환이
-  // 먼저 낼 종을 정하고(규칙 0), 웨이브 규칙이 그 몸의 급을 지켜 웨이브 종으로 바꾼다. 저밀도 리필 20마리도 같다(마릿수 20 그대로).
-  // v3(2026-11-22): 밥줄이 아닌 몸은 웨이브의 33%까지 — 넘치는 E07은 밥줄(E01)이 되고 그 위협은 특수 HP로 간다.
-  it('스1 0초(W1 밥줄 E01·특수 E34): E07 3 + 특수 E34 3 + 밥줄 14(밥줄 몫 70%)', () => {
-    expect(count(build('stage1', 0).batch)).toEqual({ E07: 3, E01: 14, E34: 3 })
+  // 2026-12-16: 채우기는 지금 웨이브의 밥줄 70% + 그 스테이지 표에 이미 나온 특수만 낸다.
+  it('스1 5초: 특수 E34의 첫 등장(24초) 전이라 밥줄 E01만 20마리', () => {
+    expect(count(build('stage1', 5).batch)).toEqual({ E01: 20 })
   })
 
-  it('스1 150초(W6 밥줄 E01·특수 E56/E90): 밥줄·그 웨이브 특수·기본 E07만, 마릿수 20', () => {
+  it('스1 26초: 특수 E34는 동시 생존 상한 4마리까지, 나머지는 밥줄 E01', () => {
+    expect(count(build('stage1', 26).batch)).toEqual({ E01: 16, E34: 4 })
+  })
+
+  it('스1 150초(W6 밥줄 E01·특수 E56/E90): 밥줄 70%와 그 웨이브 특수만, 마릿수 20', () => {
     const counts = count(build('stage1', 150).batch)
     expect(Object.values(counts).reduce((a, b) => a + b, 0)).toBe(20)
-    for (const type of Object.keys(counts)) expect(['E01', 'E07', 'E56', 'E90']).toContain(type)
-    expect(counts.E01).toBeGreaterThanOrEqual(1)
+    for (const type of Object.keys(counts)) expect(['E01', 'E56', 'E90']).toContain(type)
+    expect(counts.E01).toBeGreaterThanOrEqual(14)
   })
 
-  it('리필 묶음을 버리면(확정 없음) 다음 시각에 같은 구성이 다시 나온다', () => {
+  it('채우기 묶음을 버리면(확정 없음) 다음 시각에 같은 구성이 다시 나온다', () => {
     const first = build('stage1', 150)
-    const again = buildLowDensityReinforcementBatch(first.cache, 20, () => 0.25) // 같은 캐시·같은 시각, 확정(note) 없음
-    for (const type of Object.keys(count(again))) expect(['E01', 'E07', 'E56', 'E90']).toContain(type)
     first.cache.rosterRotationClock = () => 151
-    expect(count(buildLowDensityReinforcementBatch(first.cache, 20, () => 0.25))).toEqual(count(first.batch))
+    expect(count(buildScreenFillBatch(first.cache, 20, spread()))).toEqual(count(first.batch))
   })
 })
 

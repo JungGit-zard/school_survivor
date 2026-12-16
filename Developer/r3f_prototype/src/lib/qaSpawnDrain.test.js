@@ -88,8 +88,8 @@ describe('bridge consumers only work inside a sandbox run (T7)', () => {
     const enemies = readFileSync(new URL('../components/Enemies.jsx', import.meta.url), 'utf8')
     expect(enemies).toContain('if (isQaSandboxRunActive()) runQaFrame(stageRuntime)')
     expect(enemies).toMatch(/if \(isQaSandboxRunActive\(\)\) \{\s*const qaStartSec = takeQaStartSec\(\)/)
-    // 빈 경기장은 저밀도 보강·우세 스웜도 끈다(웨이브 없음).
-    expect(enemies).toContain('(lowDensity.shouldSpawn || retryLowDensity) && !stageRuntime.qaArenaEmpty')
+    // 빈 경기장은 빈 화면 채우기·우세 스웜도 끈다(웨이브 없음).
+    expect(enemies).toContain('!extraSpawnPaused && !stageRuntime.qaArenaEmpty && countPendingZombieSchedules(runtimeQueue) === 0')
     expect(enemies).toContain('dominance.shouldSpawn && !stageRuntime.qaArenaEmpty')
     // 시험 몸은 기존 addEnemies·spawnBoss·enqueueScheduled 경로로만 나온다.
     const qaBlock = enemies.slice(enemies.indexOf('const seedQaClock = '), enemies.indexOf('const runQaFrame = '))

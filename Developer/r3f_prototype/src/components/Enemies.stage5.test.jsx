@@ -88,9 +88,9 @@ describe('Stage5 production enemy runtime', () => {
     }))
     vi.doMock('../store/useGameStore.js', () => ({ useGameStore: Object.assign(selector => selector(state), { getState: () => state }) }))
     vi.doMock('../lib/usePlayingFrame.js', () => ({ usePlayingFrame: callback => { frame = delta => { if (state.phase === 'playing') callback({}, delta) } } }))
-    // Exact timetable isolation only: production catch-up has its own regression suite.
-    const catchUp = await import('../lib/spawnCatchUp.js')
-    vi.doMock('../lib/spawnCatchUp.js', () => ({ ...catchUp, advanceSpawnCatchUp: vi.fn() }))
+    // Exact timetable isolation only: the empty-screen fill has its own suite (Enemies.screenFill.test.jsx).
+    const screenFill = await import('../lib/screenFill.js')
+    vi.doMock('../lib/screenFill.js', () => ({ ...screenFill, advanceScreenFill: () => 0 }))
     vi.stubGlobal('requestAnimationFrame', callback => { rafs.push(callback); return rafs.length })
     vi.stubGlobal('cancelAnimationFrame', vi.fn())
     let pool, spy
@@ -158,7 +158,7 @@ describe('Stage5 production enemy runtime', () => {
         frame(0.016); flush()
         expect(spy.mock.calls.length, `no duplicate t=${sec}`).toBe(before)
       }
-      // 전교 호출 1회차(스폰 시계 73~83초): 플레이어가 서 있던 레인(L3, x 1.0~3.2) 양끝(z ±14.5)에서 정확히 10기.
+      // 전교 호출 1회차(73~83초): 플레이어가 서 있던 레인(L3, x 1.0~3.2) 양끝(z ±14.5)에서 정확히 10기.
       const lane = callLane.STAGE5_CALL_LANES[playerLane]
       expect(callLaneEntries).toHaveLength(10)
       // 웨이브 표준 v3: 호출 레인 몸도 웨이브 구성을 탄다 — 10몸(E03×8 + E07×2 자리)은 밥줄 E01·제 종 E03/E07·그 웨이브 특수 중 하나다.
@@ -211,7 +211,7 @@ describe('Stage5 production enemy runtime', () => {
     } finally {
       for (const cleanup of cleanups.reverse()) cleanup()
       spy?.mockRestore(); clearPool()
-      vi.doUnmock('react'); vi.doUnmock('../store/useGameStore.js'); vi.doUnmock('../lib/usePlayingFrame.js'); vi.doUnmock('../lib/spawnCatchUp.js')
+      vi.doUnmock('react'); vi.doUnmock('../store/useGameStore.js'); vi.doUnmock('../lib/usePlayingFrame.js'); vi.doUnmock('../lib/screenFill.js')
       vi.unstubAllGlobals(); vi.resetModules()
     }
   })

@@ -150,7 +150,6 @@ describe('C2 Stage 5', () => {
 
   // 게이트 자체(11.9s 불가·12s 가능)는 stage2ProjectileRules.test.js가 본다. 여기서는 프로브가 그 게이트를
   // 실제로 타서 Stage 5 사수가 초반에 쏘는지만 확인한다 — 옛 72초 게이트였다면 40초 창의 E04 피해는 0이다.
-  // (프로브·런타임의 게이트는 캐치업으로 앞당겨질 수 있는 스폰 시계를 본다.)
   // wave 4(2026-11-08): Stage 5는 책상 섬이 E04 사선을 끊는다 — 가운데 광장에 가만히 선 IDLE은 대개 사선 밖이라
   // 움직이는 KITE 봇으로 본다(레인에 들어서면 사선이 열린다). 여러 시드 중 하나라도 맞으면 게이트가 살아 있는 것이다.
   // 400판 실측(seed 1~200 × KITE 2종): E04 피해는 판당 약 5(≈ 0.6발) — 줄었지만 0은 아니다.
@@ -169,10 +168,9 @@ describe('C3 압력솥 회피 / C5 분해 지표', () => {
     }
   }, LONG)
 
-  it('210s 생존 여부, 210s 스폰 시계, 30s 구간 출처별 스폰 HP를 남긴다', () => {
+  it('210s 생존 여부, 30s 구간 출처별 스폰 HP를 남긴다', () => {
     const run = runStageRuntimeProbe({ stageId: 'stage2', seed: 6, bot: KITE4, immortal: true })
     expect(run.alive210).toBe(true)
-    expect(run.spawnClockAt210).toBeGreaterThanOrEqual(210)
     expect(run.spawnHpByBin[0].burst).toBeGreaterThan(0)
     const bossBin = run.spawnHpByBin[Math.floor(150 / 30)]
     expect(bossBin.boss).toBeGreaterThan(1000)
@@ -307,7 +305,10 @@ describe('S6 B05 시간 소환: 천장에 잘린 몫은 미뤘다가 자리가 �
     expect(original.map((q) => [Math.round(q.sec), q.spawned, q.requested])).toEqual([[192, 0, 6], [222, 0, 6]])
     // 미룬 몫은 재시도로 나오고, 합계가 요청 수(12)와 같다 — 버려지지도, 더 나오지도 않는다.
     const delivered = summons.filter((q) => q.sec >= 190).reduce((n, q) => n + q.spawned, 0)
-    expect(delivered).toBe(12)
+    // 2026-12-16 빈 화면 채우기: 처치가 거의 없는 이 봇은 190초 전 소환도 천장에 걸릴 수 있다 — 그때 미뤄 둔 몫도 함께 와야 한다.
+    const early = summons.filter((q) => q.sec < 190)
+    const carried = early.filter((q) => !q.retry).reduce((n, q) => n + q.requested, 0) - early.reduce((n, q) => n + q.spawned, 0)
+    expect(delivered).toBe(12 + carried)
     expect(summons.filter((q) => q.retry && q.sec >= freedAt).length).toBeGreaterThan(0)
     expect(run.stageMechanics.bosses[0].killSec).toBeNull()
     expect(maxTotal).toBeLessThanOrEqual(150)
@@ -370,7 +371,8 @@ describe('S6 A8: 풀 좀비 접촉 ×0.6 · 90초 전 행 2초 나눠 내기', (
     try {
       runStageRuntimeProbe({ stageId: 'stage6', seed: 1, bot: { kind: 'IDLE' }, immortal: true, maxSec: 9, onFrame: ({ sec }) => { now = sec } })
     } finally { enemyPool.spawnInto = origInto }
-    const row = times.filter((t) => t >= 4.9 && t < 9)
+    // 빈 화면 채우기(2026-12-16)는 빈 화면이 2초 이어진 7.0초부터 같은 종 E19를 더 부른다. 그 전까지가 작성 행의 몫이다.
+    const row = times.filter((t) => t >= 4.9 && t < 6.95)
     expect(row).toHaveLength(10)
     expect(Math.min(...row)).toBeLessThan(5.2)
     // i번째 몸 = 5 + 2 × i / 10초 → 마지막 몸 6.8초 무렵(드레인 한 프레임 여유).

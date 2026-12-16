@@ -5,7 +5,7 @@ import { usePlayingFrame } from '../lib/usePlayingFrame.js'
 import { playerPos, playerFacing, screenBounds, enemyBodies, enemyPool, enemySimulationRuntime, enemyProjectilePool, enemySightBlocked, enemyHandleScratch, projectileZombieShotPool, playerSlow, playerImpulse } from '../lib/refs.js'
 import Enemy, { ENEMY_SIZE_MULTIPLIER, ENEMY_STATS } from './Enemy.jsx'
 import { EXPANSION_STAGES, EXPANSION_ENEMIES, EXPANSION_BOSSES, isExpansionStage, isExpansionEnemy, isExpansionBoss, getStageContactDamageMultiplier } from '../lib/expansionContent.js'
-import { SALE_CROWD_DOOR_MARKER_RADIUS, SALE_CROWD_DOOR_WARNING_MS, SALE_CROWD_FORMATION, bossSummonSaleTag, buildSaleCrowdSpawns, scheduleSaleCrowdDoorWarning, expansionSpawnPosition, expansionRowPositions, expansionShopDoorPositions, expansionTrackLanePositions, refreshQueuedExpansionSpawn, shouldStaggerExpansionBurst, scheduleStaggeredBurst, takeDueStaggered } from '../lib/expansionSpawns.js'
+import { SALE_CROWD_DOOR_MARKER_RADIUS, SALE_CROWD_DOOR_WARNING_MS, SALE_CROWD_FORMATION, bossSummonSaleTag, buildSaleCrowdSpawns, scheduleSaleCrowdDoorWarning, expansionEdgeSpawnPosition, isInsideExpandedScreenRect, leftBehindMovePosition, expansionSpawnPosition, expansionRowPositions, expansionShopDoorPositions, expansionTrackLanePositions, refreshQueuedExpansionSpawn, shouldStaggerExpansionBurst, scheduleStaggeredBurst, takeDueStaggered } from '../lib/expansionSpawns.js'
 import EnemyDeathCollapse from './EnemyDeathCollapse.jsx'
 import { ZOMBIE_PALETTE } from './ZombieMesh.jsx'
 import { purifiedStudentPool, spawnPurifiedStudent } from '../lib/purifiedStudentPool.js'
@@ -60,7 +60,7 @@ import { getStageObjectSightObstacles, isStageObjectEnemyTrackingBlocked } from 
 import { createEnemyHitEventQueue } from '../lib/enemyHitEventQueue.js'
 import { getRuntimeElapsedMs, setRuntimeElapsedMs } from '../lib/gameRuntimeTime.js'
 import { createRosterRotation, noteRosterRotationSpawn, pickRosterRotationType, pickRosterTankType } from '../lib/stageRosterRotation.js'
-import { createWaveComposer, hasWaveStandard, noteWaveSpawn, pickWaveType } from '../lib/waveComposition.js'
+import { createWaveComposer, hasWaveStandard, noteWaveSpawn, pickWaveFillType, pickWaveType } from '../lib/waveComposition.js'
 import { advanceMatildaEntryGrace, canSpawnMatildaEntry, cancelMatildaEntryGrace, createMatildaEntryGrace } from '../lib/matildaEntryGrace.js'
 import { matildaHpFromWeapons } from '../lib/playerDpsEstimate.js'
 import { getPooledEnemyRenderTier, shouldRefreshEnemySight } from './PooledEnemyVisuals.js'
@@ -76,9 +76,10 @@ import { ROAD_ZOMBIE_TYPE_CODE } from '../lib/roadZombieRoster.js'
 // 크리스마스 한정 산타 좀비 XSG·XSL(2026-11-24, ~12-25 로컬). 기간·무대·스폰 초·수치 정본은 lib/santaEvent.js.
 import { SANTA_GIFT_TYPE, SANTA_GIFT_TYPE_CODE, SANTA_KILL_BONUS, SANTA_SLEIGH_TYPE, SANTA_SLEIGH_TYPE_CODE, getSantaRuntimeEvents, isSantaEvent, isSantaType, rollKillButtonDrop, santaKillBonus } from '../lib/santaEvent.js'
 import { KNOCK_FLIGHT_DEATH_STYLE, knockFlightDeathPool, spawnKnockFlightDeath } from '../lib/knockFlightDeath.js'
-import { BOSS_TELEGRAPH_LEAD_SEC, LOW_DENSITY_ENEMY_THRESHOLD, advanceSpawnCatchUp, createSpawnCatchUpState, publishSpawnCatchUpOffsetSec, resetSpawnCatchUpState } from '../lib/spawnCatchUp.js'
-import { LOW_DENSITY_REINFORCEMENT_ENTRIES, advanceLowDensityReinforcement, createLowDensityReinforcementState, finishLowDensityReinforcement, resetLowDensityReinforcementState } from '../lib/lowDensityReinforcement.js'
-import { createDominanceSwarmSpawnPlan, createDominanceSwarmState, evaluateDominanceSwarm, recordDominanceSwarmSpawn, recordEmptyField, recordEnemyKill, recordPlayerDamage, resetDominanceSwarmState } from '../lib/dominanceSwarmRespawn.js'
+import { LOW_DENSITY_ENEMY_THRESHOLD } from '../lib/spawnCatchUp.js'
+import { SCREEN_FILL, advanceScreenFill, createScreenFillState, isExtraSpawnPaused, firstRowSec, resetScreenFillState, screenFillConfig, takeLeftBehindMoves } from '../lib/screenFill.js'
+import { announceExtraPack, resetExtraPackNotice } from '../lib/extraPackNotice.js'
+import { createDominanceSwarmSpawnPlan, createDominanceSwarmState, evaluateDominanceSwarm, hasRecentKills, recordDominanceSwarmSpawn, recordEmptyField, recordEnemyKill, recordPlayerDamage, resetDominanceSwarmState } from '../lib/dominanceSwarmRespawn.js'
 // 테스트 페이지(샌드박스 판 전용, 2026-12-12 P1): N초부터 시작·건너뛰기·빈 경기장·소환 요청. 일반 판은 isQaSandboxRunActive() 한 번만 본다.
 import { isQaSandboxRunActive } from '../lib/qaSandbox.js'
 import { drainQaSpawns, isQaArenaEmpty, takeQaSkipSec, takeQaStartSec } from '../lib/qaTestBridge.js'
@@ -1368,8 +1369,8 @@ const SCHEDULE_BURST = 5
 const SCHEDULE_MATILDA = 6
 const SCHEDULE_OVERTIME = 7
 const SCHEDULE_DOMINANCE_SWARM = 8
-const SCHEDULE_LOW_DENSITY_REINFORCEMENT = 9
-// Stage 5 전교 호출 펄스(a = 펄스 버퍼 슬롯). 펄스 시각(스폰 시계) 도달 시 레인 양끝에 1기씩.
+const SCHEDULE_SCREEN_FILL = 9
+// Stage 5 전교 호출 펄스(a = 펄스 버퍼 슬롯). 펄스 시각 도달 시 레인 양끝에 1기씩.
 const SCHEDULE_STAGE5_CALL_LANE = 10
 // 보스 소환(a = 보스 x, b = 보스 z). B10 교무회의 소집 E54·E86·E103 3기 링(2026-12-12 재조정, 옛 E57·E51·E54).
 const SCHEDULE_BOSS_SUMMON = 11
@@ -1397,8 +1398,7 @@ export function shouldScheduleBurst(fired, elapsedSec, eventSec) {
 }
 
 // "아레나가 비었나" 판정용 대기열 집계. 스케줄 링버퍼에는 좀비와 무관한 SCHEDULE_GOLD도 섞여 있어서,
-// 통짜 scheduleCount를 쓰면 골드가 예약된 20~28초마다 "안 비었다"로 오판해 캐치업이 지연된다
-// (실측 최대 공백 2.03초 → 4.03초, 명세의 2배). 좀비를 만들어내는 종류만 센다.
+// 통짜 scheduleCount를 쓰면 골드가 예약된 20~28초마다 "안 비었다"로 오판해 채우기가 늦어진다. 좀비를 만들어내는 종류만 센다.
 export function countPendingZombieSchedules(queue) {
   if (!queue?.scheduleKind) return 0
   const capacity = queue.scheduleKind.length
@@ -1406,17 +1406,13 @@ export function countPendingZombieSchedules(queue) {
   let count = 0
   for (let offset = 0; offset < pending; offset += 1) {
     const kind = queue.scheduleKind[(queue.scheduleRead + offset) % capacity]
-    if (kind === SCHEDULE_BURST || kind === SCHEDULE_OVERTIME || kind === SCHEDULE_MATILDA || kind === SCHEDULE_DOGE || kind === SCHEDULE_DOMINANCE_SWARM || kind === SCHEDULE_LOW_DENSITY_REINFORCEMENT
+    if (kind === SCHEDULE_BURST || kind === SCHEDULE_OVERTIME || kind === SCHEDULE_MATILDA || kind === SCHEDULE_DOGE || kind === SCHEDULE_DOMINANCE_SWARM || kind === SCHEDULE_SCREEN_FILL
       || kind === SCHEDULE_STAGE5_CALL_LANE || kind === SCHEDULE_BOSS_SUMMON || kind === SCHEDULE_EXPANSION_SUMMON) count += 1
   }
   return count
 }
 
-// 스폰 시계(spawnSec) 기준으로 "아직 안 터진 다음 스폰"이 언제인지 — 캐치업 점프 폭의 단일 소스.
-// 후보는 런타임에 실제로 발화하는 세 경로뿐이다: 단발 버스트 · 반복 버스트 · 오버타임 보강.
-// (20~40초 랜덤 웨이브·중간 보강·보스 호위는 런타임에서 발화하지 않으므로 후보가 아니다.)
-// 아무 후보도 없으면 null — 호출자는 오프셋을 올리지 않는다.
-// Empty-field catch-up uses the actual camera rectangle. The renderer's
+// The empty-screen check uses the actual camera rectangle. The renderer's
 // culling margin is intentionally excluded because it can be offscreen.
 export function isInsideScreenBounds(bounds, x, z) {
   return Number.isFinite(x) && Number.isFinite(z)
@@ -1448,38 +1444,14 @@ export function countVisibleEnemyBodies(bodies, bounds, playerX, playerZ) {
   return count
 }
 
-export function nextPendingSpawnSec(burstEvents, firedFlags, scheduledRepeatTicks, spawnSec, stageId = 'stage1', overtimeTick = -1) {
-  if (!Number.isFinite(spawnSec)) return null
-  let best = Infinity
-  const events = burstEvents ?? []
-  for (let index = 0; index < events.length; index += 1) {
-    const evt = events[index]
-    if (!evt) continue
-    if (isBossType(evt.type)) continue
-    // 산타 보너스 행은 빈 화면 캐치업의 목표가 되지 않는다 — 기간 중에도 일반 웨이브 템포는 오늘과 같다.
-    if (isSantaEvent(evt)) continue
-    if (isRepeatingBurstEvent(evt)) {
-      const scheduled = scheduledRepeatTicks?.[index] ?? -1
-      const tickSec = repeatingBurstSecAtTick(evt, scheduled + 1)
-      if (Number.isFinite(tickSec) && tickSec > spawnSec && tickSec < best) best = tickSec
-      continue
-    }
-    if (firedFlags?.[index]) continue
-    if (Number.isFinite(evt.sec) && evt.sec > spawnSec && evt.sec < best) {
-      best = evt.sec
-    }
-  }
-  // 오버타임 보강은 무한 반복이라 표가 소진된 뒤에도 항상 후보가 남는다.
-  const nextOvertimeSec = getOvertimeReinforcementStartSec(stageId)
-    + (Math.floor(overtimeTick ?? -1) + 1) * OVERTIME_REINFORCEMENT_INTERVAL_SEC
-  if (Number.isFinite(nextOvertimeSec) && nextOvertimeSec > spawnSec && nextOvertimeSec < best) {
-    best = nextOvertimeSec
-  }
-  if (!Number.isFinite(best)) return null
-  // 빈 화면 캐치업은 실제 다음 스폰 시각까지 당긴다. 보스 경고 3초 리드는 HUD용으로만 유지하고,
-  // 여기서 3초 앞에 멈추면 오빠가 지적한 것처럼 Stage 3 보스 전후에 화면이 몇 초 더 비게 된다.
-  // 빈 화면 상한(2초)이 보스 예고 노출보다 우선이다.
-  return best
+// 화면 사각형을 margin(u)만큼 넓힌 안쪽의 살아 있는 풀 좀비 수 — 화면 안 + 걸어 들어오는 중.
+const nearBoundsScratch = { minX: 0, maxX: 0, minZ: 0, maxZ: 0 }
+export function countNearPooledEnemies(pool, bounds, margin = SCREEN_FILL.nearMarginUnits) {
+  nearBoundsScratch.minX = bounds.minX - margin
+  nearBoundsScratch.maxX = bounds.maxX + margin
+  nearBoundsScratch.minZ = bounds.minZ - margin
+  nearBoundsScratch.maxZ = bounds.maxZ + margin
+  return countVisiblePooledEnemies(pool, nearBoundsScratch)
 }
 
 // React special은 reveal 중 아직 body가 없더라도 살아 있다. 사망/삭제 대기는 즉시 제외한다.
@@ -1532,6 +1504,11 @@ export function rotateRegularSpawnType(cache, type, sec = cache?.rosterRotationC
   const state = cache?.rosterRotation
   return state?.kind === 'wave' ? pickWaveType(state, type, sec) : pickRosterRotationType(state, type, sec)
 }
+// 우세 무리: 웨이브 구성은 같고, 채우기처럼 그 스테이지 표에 아직 안 나온 종은 내지 않는다(그 몸은 밥줄이 된다).
+export function composeDominanceSpawnType(cache, type, sec = cache?.rosterRotationClock ? cache.rosterRotationClock() : rosterRotationNowSec()) {
+  const state = cache?.rosterRotation
+  return state?.kind === 'wave' ? pickWaveType(state, type, sec, false, false, true) : pickRosterRotationType(state, type, sec)
+}
 // 형태 버스트(ring/pincer…): 위치·타입은 작성 그대로, E05 탱커 감축 계수(5번째마다 신규 종)만 탄다.
 // 웨이브 표준 v3: 트렁크에서 순환을 타지 않던 고정 행(스5 호출 레인)을 웨이브 구성에만 맞춘다. 웨이브 표가 없으면 그대로.
 export function composeFixedSpawnType(cache, type, sec = cache?.rosterRotationClock ? cache.rosterRotationClock() : rosterRotationNowSec()) {
@@ -1543,26 +1520,54 @@ export function rotateFormationSpawnType(cache, type, sec = cache?.rosterRotatio
   return state?.kind === 'wave' ? pickWaveType(state, type, sec, true) : pickRosterTankType(state, type, sec)
 }
 
-export function buildLowDensityReinforcementBatch(cache, count = 20, random = Math.random) {
+// 빈 화면 채우기 묶음(lib/screenFill.js): 지금 시각·이 스테이지 웨이브 구성으로 count마리. 자리를 못 받은 몸은 건너뛴다(다음 프레임에 모자란 만큼 다시 부른다).
+export function buildScreenFillBatch(cache, count, random = Math.random) {
+  const state = cache.rosterRotation
+  const sec = cache.rosterRotationClock ? cache.rosterRotationClock() : rosterRotationNowSec()
   const batch = []
   const taken = []
-  const wanted = Math.min(20, Math.max(0, Math.floor(count) || 0))
-  for (const entry of LOW_DENSITY_REINFORCEMENT_ENTRIES) {
-    for (let index = 0; index < entry.count && batch.length < wanted; index += 1) {
-      // 정규 리스폰(저밀도 리필)도 스테이지 로스터를 섞는다(2026-11-14 Terry "정규 리스폰 웨이브에도 골고루 섞어").
-      const type = rotateRegularSpawnType(cache, entry.type)
-      // 기존 링/장애물 검사를 먼저 사용. 링 밀집으로 실패해도 안전한 기존 formation 탐색으로 보충한다.
-      const pos = spawnPosForBurstType(type, cache.bounds, taken, random, cache.obstacles)
-        ?? findNearestFreeFormationPosition(
-          [playerPos.x + SPAWN_MIN_RADIUS, BASE_COL_Y * ENEMY_STATS[type].scale * ENEMY_SIZE_MULTIPLIER, playerPos.z],
-          type, cache.bounds, cache.obstacles, taken,
-        )
-      if (!pos) continue
-      taken.push(pos)
-      batch.push({ id: ++_uid, type, pos, statOverride: stageHpOverride(type, cache.id) })
-    }
+  for (let index = 0; index < count; index += 1) {
+    // 웨이브 표가 없는 스테이지(9·10 초안)는 그 스테이지 우세 무리 종으로.
+    const type = state?.kind === 'wave'
+      ? pickWaveFillType(state, sec)
+      : rotateRegularSpawnType(cache, createDominanceSwarmSpawnPlan({ spawnCount: 1 }, { stageId: cache.id }, random)[0].type)
+    const pos = isExpansionStage(cache.id)
+      ? expansionEdgeSpawnPosition(type, cache.id, playerPos, cache.bounds, taken, cache.obstacles, random, ENEMY_STATS[type]?.scale, screenBounds)
+      : spawnPosForBurstType(type, cache.bounds, taken, random, cache.obstacles)
+    if (!pos) continue
+    taken.push(pos)
+    batch.push({ id: ++_uid, type, pos, statOverride: stageHpOverride(type, cache.id), screenFill: true })
   }
   return batch
+}
+
+// 뒤처진 좀비 옮기기(lib/screenFill.js): 화면 끝에서 moveMarginUnits보다 먼 단순 추격 좀비를 먼 순서로 count마리까지 플레이어가 가는 쪽 화면 바로 밖으로 옮긴다.
+// 새 몸은 만들지 않는다. 보스·마틸다는 풀 밖이고, 자리·동작 상태를 들고 있는 특수종과 치프에 묶인 몸·지휘받는 몸·세일 손님은 건드리지 않는다.
+const LEFT_BEHIND_MOVE_CODES = new Set(['E01', 'E02', 'E03', 'E07', 'E19', 'RDZ', 'E113'].map(enemyTypeToCode))
+export function moveLeftBehindZombies(pool, novel2, cache, count, facing = playerFacing, random = Math.random) {
+  const margin = SCREEN_FILL.moveMarginUnits
+  const taken = []
+  while (taken.length < count) {
+    let far = -1
+    let farDistSq = 0
+    for (let index = 0; index <= pool.highestActive; index += 1) {
+      if (!pool.active[index] || !LEFT_BEHIND_MOVE_CODES.has(pool.type[index]) || pool.saleShop[index] >= 0) continue
+      const x = pool.posX[index]
+      const z = pool.posZ[index]
+      const distSq = (x - playerPos.x) ** 2 + (z - playerPos.z) ** 2
+      if (distSq <= farDistSq || isInsideExpandedScreenRect(x, z, screenBounds, margin) || novel2.isChiefMinion(pool, index) || novel2.isCommanded(index)) continue
+      far = index
+      farDistSq = distSq
+    }
+    if (far < 0) break
+    const type = enemyTypeFromCode(pool.type[far])
+    const pos = leftBehindMovePosition(type, playerPos, facing, cache.bounds, taken, cache.obstacles, random, ENEMY_STATS[type]?.scale, screenBounds)
+    // 화면 밖에 설 자리가 없거나(화면이 맵을 다 덮음) 옮겨도 더 가까워지지 않으면 그만둔다.
+    if (!pos || (pos[0] - playerPos.x) ** 2 + (pos[1] - playerPos.z) ** 2 >= farDistSq) break
+    pool.relocateIndex(far, pos[0], pos[1])
+    taken.push([pos[0], 0, pos[1]])
+  }
+  return taken.length
 }
 
 // The scheduler and clock harness consume this same safe/capped authoring path.
@@ -1686,7 +1691,7 @@ export default function Enemies() {
   const enemiesRef                = useRef([])
   const runtimeQueueRef           = useRef({ specialRemovals: [], textbooks: [], gold: [], collapses: [], doges: [], chests: [], flushScheduled: false, raf: 0, scheduleKind: new Uint8Array(64), scheduleA: new Float32Array(64), scheduleB: new Float32Array(64), scheduleRead: 0, scheduleWrite: 0, scheduleCount: 0, processScheduled: null, matildaEntry: null, spawnDrain: createPooledEnemySpawnDrainQueue(), drainPooled: null, deathType: new Uint8Array(MAX_RUNTIME_QUEUE), deathX: new Float32Array(MAX_RUNTIME_QUEUE), deathY: new Float32Array(MAX_RUNTIME_QUEUE), deathZ: new Float32Array(MAX_RUNTIME_QUEUE), deathXp: new Float32Array(MAX_RUNTIME_QUEUE), deathScale: new Float32Array(MAX_RUNTIME_QUEUE), deathDamage: new Float32Array(MAX_RUNTIME_QUEUE), deathMaxHp: new Float32Array(MAX_RUNTIME_QUEUE), deathKnockback: new Float32Array(MAX_RUNTIME_QUEUE), deathStyle: new Uint8Array(MAX_RUNTIME_QUEUE), deathDirX: new Float32Array(MAX_RUNTIME_QUEUE), deathDirZ: new Float32Array(MAX_RUNTIME_QUEUE), deathRead: 0, deathWrite: 0, deathCount: 0, hitQueue: createEnemyHitEventQueue(), hitScratch: {} })
   const runtimeEventScratchRef    = useRef({})
-  const runtimeContextRef         = useRef({ delta: 0, playerX: 0, playerZ: 0, halfX: 1, halfZ: 1, elapsedSec: 0, spawnSec: 0, activeProjectileCount: 0, stageId: 'stage1', e04IntroSec: 72, bossPressure: false, obstacles: null, obstacleCount: 0, sightBlocked: enemySightBlocked, screenBounds: null, projectileZombieShotCount: 0 })
+  const runtimeContextRef         = useRef({ delta: 0, playerX: 0, playerZ: 0, halfX: 1, halfZ: 1, elapsedSec: 0, activeProjectileCount: 0, stageId: 'stage1', e04IntroSec: 72, bossPressure: false, obstacles: null, obstacleCount: 0, sightBlocked: enemySightBlocked, screenBounds: null, projectileZombieShotCount: 0 })
   const stageRuntimeCacheRef      = useRef(null)
   const projectileHitRef          = useRef(null)
   const firedBurstsRef            = useRef(new Uint8Array(2048))
@@ -1699,9 +1704,8 @@ export default function Enemies() {
   const goldTimerRef              = useRef(nextGoldInterval())
   const dogeSpawnedRef           = useRef(false)     // 60초 도지 이벤트 1회 스폰 가드
   const overtimeTickRef          = useRef(-1)
-  const spawnCatchUpRef          = useRef(createSpawnCatchUpState())
+  const screenFillRef            = useRef(createScreenFillState())
   const dominanceSwarmRef        = useRef(createDominanceSwarmState())
-  const lowDensityReinforcementRef = useRef(createLowDensityReinforcementState())
   const liveDogeCountRef         = useRef(0)   // 빈 화면 판정용 — 도지도 HP를 가진 적이다
   const stageSpawnTokenRef       = useRef(0)
   const sightGenerationRef       = useRef(new Uint16Array(MAX_ENEMIES))
@@ -1737,7 +1741,6 @@ export default function Enemies() {
     queue.scheduleCount = 0
     queue.matildaEntry = null
     const bounds = getStageBounds(currentStageId)
-    queue.lowDensityDeferred = false
     // Stage 5 전교 호출 펄스·상태와 보스 소환 요청은 런/스테이지가 바뀌면 전부 버린다(gameKey 태그도 함께 검사).
     queue.callPulses ??= createStage5CallLanePulseBuffer()
     clearStage5CallLanePulseBuffer(queue.callPulses)
@@ -1763,19 +1766,19 @@ export default function Enemies() {
       stageConfig: getStageConfig(currentStageId),
       // 런마다 새로 만든다 — 스테이지 로스터 순환 기한(lib/stageRosterRotation.js).
       rosterRotation: createStageRosterRotation(currentStageId),
-      // 치프는 런마다 한 번만 데뷔한다(캐치업 재생·중복 행에도).
+      // 치프는 런마다 한 번만 데뷔한다(중복 행에도).
       chiefDebuts: createChiefDebutLedger(),
     }
+    stageRuntimeCacheRef.current.firstRowSec = firstRowSec(stageRuntimeCacheRef.current.burstEvents)
     firedBurstsRef.current.fill(0)
     scheduledRepeatBurstTicksRef.current.fill(-1)
     consumedRepeatBurstTicksRef.current.fill(-1)
     trackLaneCueFiredRef.current.fill(0)
     overtimeTickRef.current = -1
     liveDogeCountRef.current = 0
-    resetSpawnCatchUpState(spawnCatchUpRef.current)
+    resetScreenFillState(screenFillRef.current)
     resetDominanceSwarmState(dominanceSwarmRef.current)
-    resetLowDensityReinforcementState(lowDensityReinforcementRef.current)
-    publishSpawnCatchUpOffsetSec(0)
+    resetExtraPackNotice()
     sightGenerationRef.current.fill(0)
     sightTierRef.current.fill(0)
     enemySightBlocked.fill(0)
@@ -1819,7 +1822,6 @@ export default function Enemies() {
         emitDamageNumber({ x: hit.x, y: Math.max(0.8, hit.numberY), z: hit.z, amount: hit.amount, colorHex: hit.critical ? DAMAGE_NUMBER_COLORS.critical : DAMAGE_NUMBER_COLORS.enemy, isCritical: hit.critical })
       }
       // 교과서 부스트 판정용 경과 초. 시체 하나마다 스토어를 읽지 않도록 루프 밖에서 한 번만 읽는다.
-      // 스폰 캐치업 시계가 아니라 실시간이어야 한다 — 부스트는 "플레이어가 체감하는 초반 2분"이다.
       const dropElapsedSec = queue.deathCount > 0
         ? getRuntimeElapsedMs(useGameStore.getState().elapsedMs) / 1000
         : Infinity
@@ -2131,7 +2133,7 @@ export default function Enemies() {
     addEnemies(batch, true, cache.spawnToken)
   }
 
-  // 호출 회차의 레인: 차임 프레임에 스냅샷한 값. 캐치업으로 차임을 건너뛰었으면 지금 플레이어 x로 스냅샷한다.
+  // 호출 회차의 레인: 차임 프레임에 스냅샷한 값. 차임을 건너뛰었으면 지금 플레이어 x로 스냅샷한다.
   const resolveStage5CallLane = (gameKey, cycle) => {
     const callState = getStage5CallLaneState()
     if (callState.gameKey === gameKey && callState.cycle === cycle && callState.laneIndex >= 0) return callState.laneIndex
@@ -2150,18 +2152,10 @@ export default function Enemies() {
       dropGoldCoin(pickGoldDropPos(cache.bounds))
     } else if (kind === SCHEDULE_DOGE) {
       spawnDoge()
-    } else if (kind === SCHEDULE_LOW_DENSITY_REINFORCEMENT) {
-      const count = clampZombieSpawnRequest(20, totalZombieCounts())
-      const batch = buildLowDensityReinforcementBatch(cache, count)
-      // 20마리 전체가 들어갈 때만 내보낸다. 같은 RAF에서 재예약 루프를 만들지 않는다.
-      if (count < 20 || batch.length !== 20) {
-        queue.lowDensityDeferred = true
-        return
-      }
-      // false는 기존 즉시 pooled 경로: 이 소비에서 정확히 20개만 생성, max3/RAF 큐는 사용하지 않는다.
-      addEnemies(batch, false, cache.spawnToken)
-      queue.lowDensityDeferred = false
-      finishLowDensityReinforcement(lowDensityReinforcementRef.current)
+    } else if (kind === SCHEDULE_SCREEN_FILL) {
+      const count = clampZombieSpawnRequest(a, totalZombieCounts())
+      if (count > 0) addEnemies(buildScreenFillBatch(cache, count), true, cache.spawnToken)
+      if (b > 0) moveLeftBehindZombies(enemyPool, enemySimulationRuntime.novel2, cache, b)
     } else if (kind === SCHEDULE_DOMINANCE_SWARM) {
       const requested = Math.max(0, Math.floor(a) || 0)
       const count = clampZombieSpawnRequest(requested, totalZombieCounts())
@@ -2169,13 +2163,14 @@ export default function Enemies() {
       const entries = createDominanceSwarmSpawnPlan({ spawnCount: count }, { stageId: cache.id }, Math.random)
       const batch = []
       for (let spawnIndex = 0; spawnIndex < entries.length; spawnIndex += 1) {
-        const type = rotateRegularSpawnType(cache, entries[spawnIndex].type)
+        const type = composeDominanceSpawnType(cache, entries[spawnIndex].type)
         const taken = batch.map((enemy) => enemy.pos)
         const pos = spawnPosForBurstType(type, cache.bounds, taken, Math.random, cache.obstacles)
         if (!pos) continue
         batch.push({ id: ++_uid, type, pos, statOverride: stageHpOverride(type, cache.id) })
       }
       addEnemies(batch, true, cache.spawnToken)
+      if (batch.length > 0) announceExtraPack()
     } else if (kind === SCHEDULE_OVERTIME) {
       // tick을 한 번만 읽는다. 마릿수는 매 회차 +10%, 개체 HP는 같은 tick에서 파생한 90초 계단을 탄다.
       const overtimeTick = overtimeTickRef.current
@@ -2339,7 +2334,7 @@ export default function Enemies() {
         const missionSpawnSec = getRuntimeElapsedMs(useGameStore.getState().elapsedMs) / 1000
         if (evt.formation === STAGE5_CALL_LANE_FORMATION) {
           // 전교 호출: 즉시 스폰하지 않고 레인 양끝 펄스(2초 간격)로 펼쳐 펄스 버퍼에 예약한다.
-          // 펄스 시각이 이미 지났으면(캐치업·RAF 지연) 바로 스폰한다 — 나머지는 프레임 루프가 시각에 맞춰 큐에 올린다.
+          // 펄스 시각이 이미 지났으면(RAF 지연) 바로 스폰한다 — 나머지는 프레임 루프가 시각에 맞춰 큐에 올린다.
           const portalSec = getStageConfig(cache.id).escapePortalSec
           const firstPulse = stage5CallLanePulseOffset(cache.burstEvents, eventIndex, STAGE5_CALL_LANE_FORMATION)
           for (let tick = firstTick; tick <= lastTick; tick += 1) {
@@ -2382,8 +2377,8 @@ export default function Enemies() {
         if (bossPos) bossBatch.push({ id: ++_uid, type: evt.type, pos: bossPos, statOverride: stageHpOverride(evt.type, cache.id) })
         // 자리를 못 받거나 동시 천장(150)이 차 있으면 다음 틱에 다시 시도한다 — spawnBoss()를 먼저 부르면 store는 보스가
         // 살아 있다고 세는데 addEnemies는 천장에서 끊겨 보스가 조용히 사라진다(잡을 수 없어 다음 스테이지가 안 열린다).
-        // 2026-12-12: 확장 보스(B05~B12)에만 있던 재시도를 B04·B10에도 붙였다(스4 몸 수 69 → 137). B01~B03은 그대로다.
-        if ((isExpansionBoss(evt.type) || evt.type === 'B04' || evt.type === 'B10') && (!bossBatch.length || clampZombieSpawnRequest(1,totalZombieCounts())<=0)) {
+        // 2026-12-16: 모든 보스(B01~B12)가 같다.
+        if (!bossBatch.length || clampZombieSpawnRequest(1,totalZombieCounts())<=0) {
           firedBurstsRef.current[Math.trunc(a)]=0
           return
         }
@@ -2627,53 +2622,13 @@ export default function Enemies() {
     if (!stageRuntime || stageRuntime.id !== currentStageId) return
     if (isQaSandboxRunActive()) runQaFrame(stageRuntime)
 
-    // 실제 전역 생존 좀비가 3마리 이하인 활성 10초. 캐치업 시계/HP/보스압력과 독립.
-    const zombieCounts = totalZombieCounts()
-    const lowDensity = advanceLowDensityReinforcement(lowDensityReinforcementRef.current, {
-      deltaSec: delta,
-      stageId: stageRuntime.id,
-      gameKey: stageRuntime.gameKey,
-      aliveEnemyCount: zombieCounts.pooledActive + zombieCounts.specialActive,
-      queuedEnemyCount: zombieCounts.pooledQueued + countPendingZombieSchedules(runtimeQueueRef.current),
-      availableSpawnSlots: clampZombieSpawnRequest(20, zombieCounts) === 20 ? 20 : 0,
-    })
-    const retryLowDensity = lowDensityReinforcementRef.current.pending && runtimeQueueRef.current.lowDensityDeferred
-      && clampZombieSpawnRequest(20, zombieCounts) === 20
-    if ((lowDensity.shouldSpawn || retryLowDensity) && !stageRuntime.qaArenaEmpty) {
-      runtimeQueueRef.current.lowDensityDeferred = !enqueueScheduled(SCHEDULE_LOW_DENSITY_REINFORCEMENT)
-    }
-
-    // ── 스폰 시계 캐치업 ───────────────────────────────────────────────────────────
-    // 화면 안 몹이 3마리 이하이고 생성 대기가 없으면 다음 일반 스폰을 즉시 당긴다.
-    // 남은 스케줄의 상대 간격은 유지한다. 스폰 게이트만 spawnSec을 읽고,
-    // HUD 타이머·탈출 포탈·마틸다·적 AI(context.elapsedSec)는 실시간 sec 그대로다.
-    const catchUpQueue = runtimeQueueRef.current
-    // 살아 있는 도지도 센다 — HP를 가진 이벤트 적이라 춤추는 동안 화면은 비어 있지 않다.
+    // 화면이 비었는지는 실제 화면 사각형으로 본다(특수 적 몸도 센다). 채우기는 이 프레임 끝에서 예정된 웨이브가 큐에 오른 뒤 판단한다.
+    const runtimeQueue = runtimeQueueRef.current
     const visibleEnemyCount = countVisiblePooledEnemies(enemyPool, screenBounds, playerPos.x, playerPos.z)
       + countVisibleEnemyBodies(enemyBodies, screenBounds, playerPos.x, playerPos.z)
-    const catchUp = spawnCatchUpRef.current
-    if (visibleEnemyCount === 0) recordEmptyField(dominanceSwarmRef.current, sec * 1000)
-    const pendingSpawnSec = sec + catchUp.offsetSec
-    advanceSpawnCatchUp(catchUp, {
-      deltaSec: delta,
-      liveEnemyCount: visibleEnemyCount,
-      queuedEnemyCount: catchUpQueue.spawnDrain.count + countPendingZombieSchedules(catchUpQueue),
-      spawnSec: pendingSpawnSec,
-      // 저밀도일 때만 다음 일반 스폰 후보를 계산한다.
-      nextPendingSpawnSec: visibleEnemyCount <= LOW_DENSITY_ENEMY_THRESHOLD
-        ? nextPendingSpawnSec(
-            stageRuntime.burstEvents,
-            firedBurstsRef.current,
-            scheduledRepeatBurstTicksRef.current,
-            pendingSpawnSec,
-            stageRuntime.id,
-            overtimeTickRef.current,
-          )
-        : null,
-    })
-    publishSpawnCatchUpOffsetSec(catchUp.offsetSec)
-    if (isExpansionStage(stageRuntime.id)) { catchUp.offsetSec=0; publishSpawnCatchUpOffsetSec(0) }
-    const spawnSec = sec + catchUp.offsetSec
+    if (visibleEnemyCount === 0 && sec >= stageRuntime.firstRowSec) recordEmptyField(dominanceSwarmRef.current, sec * 1000)
+    // 보스 등장 직후 잠깐은 추가 스폰(채우기·우세 무리)을 쉰다 — 보스를 읽을 시간.
+    const extraSpawnPaused = isExtraSpawnPaused(screenFillRef.current, useGameStore.getState().bossAliveCount, sec)
 
     const bounds = stageRuntime.bounds
     // 표준 적은 React/Rapier가 아닌 하나의 풀 step만 수행한다. 시야/장애물 배열은 stage 캐시를 그대로 쓴다.
@@ -2699,15 +2654,10 @@ export default function Enemies() {
     context.halfX = bounds.halfX
     context.halfZ = bounds.halfZ
     context.elapsedSec = sec
-    // E04 발사 인트로 게이트는 bossPressure와 같은 시계를 봐야 한다(둘 다 스폰 시계).
-    // elapsedSec 자체는 실시간 그대로 — 적 AI 전반은 캐치업의 영향을 받지 않는다.
-    context.spawnSec = spawnSec
     context.activeProjectileCount = enemyProjectilePool.activeCount
     context.stageId = currentStageId
     context.e04IntroSec = getE04IntroSec(currentStageId)
     context.rangedSightObstacles = stageRuntime.rangedBlockers
-    // 보스 등장은 버스트 표(= 스폰 시계)에서 당겨질 수 있으므로 하한도 spawnSec으로 본다.
-    // 상한(탈출 포탈)은 실시간 이벤트라 sec 그대로 — 런 길이는 캐치업의 영향을 받지 않는다.
     context.bossPressure = currentStageId !== 'stage4' && sec >= bossSpawnSec && sec < (stageConfig.escapePortalSec ?? 210)
     // 투사체 좀비 15종: 화면 게이트와 탄 상한(평시 14 / 보스 구간 6). E04의 activeProjectileCount와 섞지 않는다.
     context.screenBounds = screenBounds
@@ -2718,12 +2668,12 @@ export default function Enemies() {
       currentHp: player.hp,
       maxHp: player.maxHp,
       activeEnemyCount: enemyPool.activeCount + enemiesRef.current.length + liveDogeCountRef.current,
-      queuedEnemyCount: catchUpQueue.spawnDrain.count + countPendingZombieSchedules(catchUpQueue),
+      queuedEnemyCount: runtimeQueue.spawnDrain.count + countPendingZombieSchedules(runtimeQueue),
       stageId: currentStageId,
-      isBossActive: context.bossPressure,
+      isBossActive: context.bossPressure || extraSpawnPaused,
       isSpecialPatternActive: matildaSpawned || liveDogeCountRef.current > 0,
     })
-    if (!isExpansionStage(stageRuntime.id) && dominance.shouldSpawn && !stageRuntime.qaArenaEmpty && enqueueScheduled(SCHEDULE_DOMINANCE_SWARM, dominance.spawnCount, dominance.dominanceScore)) {
+    if (dominance.shouldSpawn && !stageRuntime.qaArenaEmpty && enqueueScheduled(SCHEDULE_DOMINANCE_SWARM, dominance.spawnCount, dominance.dominanceScore)) {
       recordDominanceSwarmSpawn(dominanceSwarmRef.current, sec * 1000)
     }
     // Stage 8 B12 셔터 벽(lib/marketShutter.js)이 서 있는 6초 동안만 벽 조각을 장애물 끝에 붙인다. 없으면 같은 배열 그대로.
@@ -2771,22 +2721,21 @@ export default function Enemies() {
     }
 
     // 춤추는 도지 이벤트 — 모든 스테이지 60초 시점에 중앙에서 1회 스폰(스폰 펑 연출 경유).
-    if (!isExpansionStage(stageRuntime.id) && shouldSpawnDoge(spawnSec, dogeSpawnedRef.current)) {
+    if (!isExpansionStage(stageRuntime.id) && shouldSpawnDoge(sec, dogeSpawnedRef.current)) {
       dogeSpawnedRef.current = true
       enqueueScheduled(SCHEDULE_DOGE)
     }
 
-    const overtime = shouldScheduleOvertimeReinforcement(overtimeTickRef.current, spawnSec, stageRuntime.id)
+    const overtime = shouldScheduleOvertimeReinforcement(overtimeTickRef.current, sec, stageRuntime.id)
     if (overtime.shouldSchedule) {
       overtimeTickRef.current = overtime.tick
       enqueueScheduled(SCHEDULE_OVERTIME)
     }
 
-    // Stage 5 전교 호출 방송: 스폰 시계로 차임/호출 단계를 판정해 발행하고(차임 진입 프레임에 레인 스냅샷),
+    // Stage 5 전교 호출 방송: 차임/호출 단계를 판정해 발행하고(차임 진입 프레임에 레인 스냅샷),
     // 시각이 된 펄스를 스케줄 큐에 올린다. 스칼라 쓰기만 한다(객체 생성은 RAF).
-    const runtimeQueue = runtimeQueueRef.current
     if (stageRuntime.id === STAGE5_CALL_STAGE_ID) {
-      const spawnMs = spawnSec * 1000
+      const spawnMs = sec * 1000
       runtimeQueue.lastSpawnMs = spawnMs
       const visual = getStage5CallLaneVisual(spawnMs, stageRuntime.id, 'playing', callLaneVisualScratchRef.current)
       const callState = getStage5CallLaneState()
@@ -2834,27 +2783,42 @@ export default function Enemies() {
     const burstEvents = stageRuntime.burstEvents
     for (let burstIndex = 0; burstIndex < burstEvents.length; burstIndex += 1) {
       const evt = burstEvents[burstIndex]
-      const eventSpawnSec = isBossType(evt.type) ? sec : spawnSec
       if (isRepeatingBurstEvent(evt)) {
-        const tick = repeatingBurstTickAt(evt, eventSpawnSec)
+        const tick = repeatingBurstTickAt(evt, sec)
         if (tick === null || tick <= scheduledRepeatBurstTicksRef.current[burstIndex]) continue
         if (enqueueScheduled(SCHEDULE_BURST, burstIndex, tick)) scheduledRepeatBurstTicksRef.current[burstIndex] = tick
         continue
       }
-      // 트랙 계주 대열 직전 호루라기(1회). 같은 스폰 시계로 1.2초 앞에서 울린다.
-      if (evt.formation === 'track_lanes' && !trackLaneCueFiredRef.current[burstIndex] && eventSpawnSec >= evt.sec - TRACK_LANE_CUE_LEAD_SEC) {
+      // 트랙 계주 대열 직전 호루라기(1회). 1.2초 앞에서 울린다.
+      if (evt.formation === 'track_lanes' && !trackLaneCueFiredRef.current[burstIndex] && sec >= evt.sec - TRACK_LANE_CUE_LEAD_SEC) {
         trackLaneCueFiredRef.current[burstIndex] = 1
         try { emitSfx({ id: STAGE6_SFX.relayWhistle, volume: 0.65 }) } catch { /* 오디오는 선택 사항 */ }
       }
-      if (!shouldScheduleBurst(firedBurstsRef.current[burstIndex], eventSpawnSec, evt.sec)) continue
+      if (!shouldScheduleBurst(firedBurstsRef.current[burstIndex], sec, evt.sec)) continue
       if (isExpansionStage(stageRuntime.id)) {
         if(enqueueScheduled(SCHEDULE_BURST,burstIndex,sec)) firedBurstsRef.current[burstIndex]=1
         continue
       }
       firedBurstsRef.current[burstIndex] = 1
       // 세 번째 인자는 미션 생존 집계용 스폰 실시각이다(runSurvivalSeconds와 뺄셈한다).
-      // 스폰 게이트만 당겨진 시계를 쓰고, 여기 기록은 실시간 sec을 유지해야 한다.
       enqueueScheduled(SCHEDULE_BURST, burstIndex, sec)
+    }
+
+    // 빈 화면 채우기: 화면 안이 3마리 이하면 최소 마릿수에 모자란 만큼만 부른다. 막 예약된 무리가 있으면 그 몸이 큐에 들어간 다음 프레임에 센다.
+    if (sec >= SCREEN_FILL.startSec && !extraSpawnPaused && !stageRuntime.qaArenaEmpty && countPendingZombieSchedules(runtimeQueue) === 0) {
+      const counts = totalZombieCounts()
+      const fillCount = clampZombieSpawnRequest(advanceScreenFill(screenFillRef.current, {
+        deltaSec: delta,
+        sec,
+        visibleCount: visibleEnemyCount,
+        nearCount: visibleEnemyCount > LOW_DENSITY_ENEMY_THRESHOLD ? visibleEnemyCount : countNearPooledEnemies(enemyPool, screenBounds),
+        aliveCount: counts.pooledActive + counts.specialActive,
+        queuedCount: counts.pooledQueued,
+      }, screenFillConfig(stageRuntime.id)), counts)
+      const moveCount = hasRecentKills(dominanceSwarmRef.current, SCREEN_FILL.moveMinKills, sec * 1000)
+        ? takeLeftBehindMoves(screenFillRef.current, sec, visibleEnemyCount, counts.pooledQueued + fillCount, screenFillConfig(stageRuntime.id))
+        : 0
+      if (fillCount > 0 || moveCount > 0) enqueueScheduled(SCHEDULE_SCREEN_FILL, fillCount, moveCount)
     }
 
   })

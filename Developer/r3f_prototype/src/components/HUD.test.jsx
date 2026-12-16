@@ -36,7 +36,6 @@ import { setScientificNotation } from '../lib/numberFormat.js'
 import { getRankingScore } from '../lib/rankingScorePolicy.js'
 import { subscribeSfx } from '../lib/sfxEvents.js'
 import { resetCriticalScreenShakeForTest, subscribeWholeScreenCriticalShake } from '../lib/criticalScreenShake.js'
-import { getSpawnCatchUpOffsetSec, publishSpawnCatchUpOffsetSec } from '../lib/spawnCatchUp.js'
 import { UPGRADE_EFFECTS } from '../lib/upgrades.js'
 import { installProgressTransactionTestClient } from '../../test/progressTransactionClient.js'
 
@@ -2117,11 +2116,9 @@ describe('stage4 HUD telegraphs', () => {
     }
   })
 
-  it('anchors the boss warning to the real clock even after a 120-second spawn catch-up', () => {
-    const previousOffset = getSpawnCatchUpOffsetSec()
+  it('anchors the boss warning to the real clock', () => {
     const bossSpawnSec = 173
     const { container, root } = renderPlayingStage('stage4', 51_000, { bossSpawnSec })
-    publishSpawnCatchUpOffsetSec(120)
     try {
       act(() => {
         root.render(<HUD onOpenCoinShop={() => {}} onGoToTitle={() => {}} />)
@@ -2136,7 +2133,6 @@ describe('stage4 HUD telegraphs', () => {
       })
       expect(container.textContent).not.toContain('보스 출현')
     } finally {
-      publishSpawnCatchUpOffsetSec(previousOffset)
       act(() => { root.unmount() })
     }
   })

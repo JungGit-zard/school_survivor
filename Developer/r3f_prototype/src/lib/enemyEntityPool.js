@@ -641,6 +641,27 @@ export class EnemyEntityPool {
     return true
   }
 
+  // 살아 있는 몸을 먼 자리로 옮긴다(화면 밖 → 화면 밖). 옛 자리에서 이어지던 이동 상태(넉백·끼임·우회·행동권)는 지운다. HP·종·보상은 그대로.
+  relocateIndex(index, x, z) {
+    if (!this.active[index] || !isStorableFloat(x) || !isStorableFloat(z)) return false
+    this.posX[index] = x
+    this.posZ[index] = z
+    this.velX[index] = 0
+    this.velZ[index] = 0
+    this.knockbackTimer[index] = 0
+    this.stuckMs[index] = 0
+    this.detourMs[index] = 0
+    this.detourSign[index] = 0
+    this.steerSign[index] = 0
+    this.steerMs[index] = 0
+    this.lastSafeX[index] = x
+    this.lastSafeZ[index] = z
+    this.homeX[index] = x
+    this.homeZ[index] = z
+    this.markSpatialChanged()
+    return true
+  }
+
   setVelocity(handle, x, z) {
     if (!this.isHandleAlive(handle) || !isStorableFloat(x) || !isStorableFloat(z)) return false
     this.velX[handle.index] = x

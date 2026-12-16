@@ -21,6 +21,12 @@ const STAGE_WEAK_SWARM_TYPES = Object.freeze({
   stage4: Object.freeze(['E01', 'E02', 'E05']),
   // Stage 5(교무실)는 S3·S4와 같은 풀. 없으면 S1 풀(E01 3 : E02 1)로 떨어진다.
   stage5: Object.freeze(['E01', 'E02', 'E05']),
+  // 확장 스테이지는 그 스테이지 밥줄(첫 행 종)만. 특수는 웨이브 구성 규칙이 섞는다.
+  stage6: Object.freeze(['E19']),
+  stage7: Object.freeze(['RDZ']),
+  stage8: Object.freeze(['E113']),
+  stage9: Object.freeze(['E28']),
+  stage10: Object.freeze(['E31']),
 })
 
 function pruneWindow(events, nowMs, windowMs) {
@@ -59,6 +65,12 @@ export function recordEnemyKill(state, nowMs) {
   state.kills.push({ t: nowMs })
   pruneWindow(state.kills, nowMs, DOMINANCE_SWARM_CONFIG.killWindowMs)
   return state
+}
+
+// 최근 windowMs 안에 count마리 이상 잡았나(기록은 시간순).
+export function hasRecentKills(state, count, nowMs, windowMs = DOMINANCE_SWARM_CONFIG.killWindowMs) {
+  const kills = state.kills
+  return kills.length >= count && nowMs - kills[kills.length - count].t <= windowMs
 }
 
 export function recordPlayerDamage(state, amount, nowMs) {

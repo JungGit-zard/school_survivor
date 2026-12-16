@@ -768,11 +768,13 @@ describe('wave 3 둘째 묶음 등록·배치', () => {
     // 2026-12-06 스6 붕어빵 리어카(동쪽 벽 띠 장애물, lib/classicCartStalls.js)가 생긴 뒤 이 프로브(로사리가 소품을 통과하는 기본 조건
     // playerCollidesProps 꺼짐)에서 시드 1은 천장이 차 편대가 잘렸다(0몸). 게임과 같은 조건(playerCollidesProps 켬)에서는 리어카 유무의
     // 처치 차이가 +0.5 ±3.7로 없다(측정) — 천장 운의 문제다. 검사 목적(작성 행이 순환에 살아 있음)대로 시드 여럿 중 하나라도 나오면 통과.
-    ['stage6', 'E106', 1, 196, { kind: 'KITE', radius: 6, direction: 1 }, [1, 2, 3, 4, 5]],
-  ])('%s: 기본 시드 프로브에서 %s가 실제로 나온다(몸 %i)', (stageId, id, bodies, maxSec, bot, seeds = [1]) => {
+    // 2026-12-16 빈 화면 채우기가 생겨 기본 연필 봇(처치 0.2/초)은 시드에 따라 천장에 걸린다(balanceqa 실측 시드 1~5: 4·0·3·0·0몸). 천장 운 대신 무기를 ×2로 올려
+    // 천장에 안 닿는 상태에서 본다 — 편대 4몸이 전부 나온다.
+    ['stage6', 'E106', 4, 196, { kind: 'KITE', radius: 6, direction: 1 }, [1], 2],
+  ])('%s: 기본 시드 프로브에서 %s가 실제로 나온다(몸 %i)', (stageId, id, bodies, maxSec, bot, seeds = [1], power = null) => {
     const seen = []
     for (const seed of seeds) {
-      const run = runStageRuntimeProbe({ stageId, seed, immortal: true, maxSec, ...(bot ? { bot } : {}) })
+      const run = runStageRuntimeProbe({ stageId, seed, immortal: true, maxSec, startDamageMultiplierOverride: power, ...(bot ? { bot } : {}) })
       const count = run.spawnCountByType[id] ?? 0
       seen.push({ seed, count, secs: run.spawnSecsByType?.[id] ?? null })
       if (count >= bodies) break

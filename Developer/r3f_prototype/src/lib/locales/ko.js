@@ -472,6 +472,7 @@ export default {
   'hud.bossWarning': '보스 출현',
   'hud.projectileWarning': '복도 탄환 주의',
   'hud.projectileWarning.stage5': '프린트 탄환 주의',
+  'hud.extraPack': '한 무리 더!',
   'hud.portalAppeared': '탈출구가 나타났다!',
   'hud.portalDistance': '탈출구 {arrow} {distance}zm',
   'hud.portalMoveAria': '탈출구로 이동',

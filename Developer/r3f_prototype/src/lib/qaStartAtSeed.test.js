@@ -2,7 +2,7 @@
 // 회귀 기준(inv-run-control): 표시 없이 147초에서 시작하면 스7·스8은 첫 프레임에 몸 172개가 한꺼번에 나온다.
 // 여기서는 Enemies.jsx 프레임 루프의 발화 규칙을 그대로 흉내 내, 시작 시각 T 전 행이 첫 프레임에 하나도 예약되지 않는지 본다.
 import { describe, expect, it } from 'vitest'
-import { DOGE_SPAWN_SEC, TRACK_LANE_CUE_LEAD_SEC, nextPendingSpawnSec, overtimeReinforcementTick, shouldScheduleBurst, shouldScheduleOvertimeReinforcement, shouldSpawnDoge } from '../components/Enemies.jsx'
+import { DOGE_SPAWN_SEC, TRACK_LANE_CUE_LEAD_SEC, overtimeReinforcementTick, shouldScheduleBurst, shouldScheduleOvertimeReinforcement, shouldSpawnDoge } from '../components/Enemies.jsx'
 import { getRuntimeSpawnEventsForStage, isRepeatingBurstEvent, repeatingBurstSecAtTick, repeatingBurstTickAt } from './burstEvents.js'
 import { SANTA_RUNTIME_EVENTS } from './santaEvent.js'
 import { EXPANSION_STAGES } from './expansionContent.js'
@@ -90,14 +90,12 @@ describe('seedQaStartAt — start a sandbox run at T without the backlog', () =>
     expect([refs.fired[0], refs.fired[1]]).toEqual([0, 1])
   })
 
-  it('overtime resumes at the next tick, and the empty-field catch-up never targets a passed tick', () => {
+  it('overtime resumes at the next tick', () => {
     for (const stageId of ['stage1', 'stage6', 'stage8']) {
       const start = EXPANSION_STAGES[stageId]?.overtime?.startSec ?? 240
       for (const T of [start - 3, start, start + 45]) {
-        const { overtimeTick, events, refs } = seed(stageId, T)
+        const { overtimeTick } = seed(stageId, T)
         expect(shouldScheduleOvertimeReinforcement(overtimeTick, T - 0.001, stageId).shouldSchedule).toBe(false)
-        const next = nextPendingSpawnSec(events, refs.fired, refs.scheduledRepeatTicks, T, stageId, overtimeTick)
-        if (next !== null) expect(next).toBeGreaterThan(T - 1e-9)
       }
     }
   })
@@ -135,7 +133,6 @@ describe('seedQaStartAt — start a sandbox run at T without the backlog', () =>
       const { events, refs, overtimeTick, dogeSpawned } = seed(stageId, QA_ARENA_EMPTY_SEC)
       for (const sec of [0.5, 60, 150, 250, 400]) expect(firstFrameSchedule(events, refs, sec), `${stageId}@${sec}`).toEqual([])
       expect(shouldScheduleOvertimeReinforcement(overtimeTick, 9999, stageId).shouldSchedule).toBe(false)
-      expect(nextPendingSpawnSec(events, refs.fired, refs.scheduledRepeatTicks, 10, stageId, overtimeTick)).toBe(null)
       expect(dogeSpawned).toBe(true)
     }
   })

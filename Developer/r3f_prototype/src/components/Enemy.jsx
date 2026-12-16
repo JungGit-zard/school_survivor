@@ -33,7 +33,6 @@ import {
 import { getStageBounds, getStageConfig, isSolidPropStage } from '../lib/stageConfig.js'
 import { getRuntimeElapsedMs } from '../lib/gameRuntimeTime.js'
 import { getMatildaDashSpeed } from '../lib/matildaDashSpeed.js'
-import { getSpawnCatchUpOffsetSec } from '../lib/spawnCatchUp.js'
 import { isBossType } from '../lib/burstEvents.js'
 import { deathSfxId } from '../lib/enemyDeathSfx.js'
 import {
@@ -2048,12 +2047,10 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
       if (_dir.length() > 0) _applyRotation(groupRef, _dir.x / _dir.length(), _dir.z / _dir.length())
 
       const elapsedSec = getRuntimeElapsedMs(useGameStore.getState().elapsedMs) / 1000
-      // E04 인트로는 일반 스폰 시계를 유지한다. 보스 구간 차단만 실제 game clock을 사용한다.
-      const e04GateSec = elapsedSec + getSpawnCatchUpOffsetSec()
       // stage4는 원거리 "안전지대 소멸"이 시그니처라 보스 구간에도 E04 발사를 유지한다(bossPressure 미적용).
       // 스2/스3의 보스 구간 발사 차단은 그대로.
       const fireArgs = e04FireArgsRef.current
-      fireArgs.elapsedSec = e04GateSec
+      fireArgs.elapsedSec = elapsedSec
       fireArgs.ageMs = enemyAgeMsRef.current
       fireArgs.activeProjectileCount = enemyProjectilePool.activeCount
       fireArgs.distanceToPlayer = dist

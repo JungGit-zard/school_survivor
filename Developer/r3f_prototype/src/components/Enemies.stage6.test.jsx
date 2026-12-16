@@ -126,7 +126,7 @@ describe('Stage6 production enemy runtime', () => {
     const refs = [], effects = [], cleanups = [], rafs = []
     let frame, refIndex = 0, stateIndex = 0
     const state = { phase: 'playing', currentStageId: 'stage6', gameKey: 601, elapsedMs: 0, bossSpawnSec: 150,
-      matildaSpawned: false, player: { hp: 100, maxHp: 100, speed: 1 }, weapons: [],
+      matildaSpawned: false, player: { hp: 1, maxHp: 100, speed: 1 }, weapons: [],
       spawnBoss: vi.fn(), damagePlayer: vi.fn(), recordMissionEvent: vi.fn(), recordMissionEnemyKill: vi.fn() }
     vi.doMock('react', () => ({ ...React,
       useRef: value => refs[refIndex++] ?? (refs[refIndex - 1] = { current: value }),
@@ -135,8 +135,8 @@ describe('Stage6 production enemy runtime', () => {
     }))
     vi.doMock('../store/useGameStore.js', () => ({ useGameStore: Object.assign(selector => selector(state), { getState: () => state }) }))
     vi.doMock('../lib/usePlayingFrame.js', () => ({ usePlayingFrame: callback => { frame = delta => { if (state.phase === 'playing') callback({}, delta) } } }))
-    const catchUp = await import('../lib/spawnCatchUp.js')
-    vi.doMock('../lib/spawnCatchUp.js', () => ({ ...catchUp, advanceSpawnCatchUp: vi.fn() }))
+    const screenFill = await import('../lib/screenFill.js')
+    vi.doMock('../lib/screenFill.js', () => ({ ...screenFill, advanceScreenFill: () => 0 }))
     vi.stubGlobal('requestAnimationFrame', callback => { rafs.push(callback); return rafs.length })
     vi.stubGlobal('cancelAnimationFrame', vi.fn())
     let pool, spy
@@ -241,7 +241,7 @@ describe('Stage6 production enemy runtime', () => {
     } finally {
       for (const cleanup of cleanups.reverse()) cleanup()
       spy?.mockRestore(); clearPool()
-      vi.doUnmock('react'); vi.doUnmock('../store/useGameStore.js'); vi.doUnmock('../lib/usePlayingFrame.js'); vi.doUnmock('../lib/spawnCatchUp.js')
+      vi.doUnmock('react'); vi.doUnmock('../store/useGameStore.js'); vi.doUnmock('../lib/usePlayingFrame.js'); vi.doUnmock('../lib/screenFill.js')
       vi.unstubAllGlobals(); vi.resetModules()
     }
   })

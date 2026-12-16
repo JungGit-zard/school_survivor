@@ -444,14 +444,16 @@ describe('stage3 체육교사 B03 단일 보스 + 형태 버스트 런타임 복
       { type: 'E40', count: 1 },
       { type: 'RZL', count: 13, formation: RUN_ZOMBIE_CREW_FORMATION },
       { type: 'E07', count: 3 }, { type: 'E02', count: 3 },
-      { type: 'E03', count: 4, formation: 'ring' }, { type: 'E97', count: 1 }, { type: 'E68', count: 1 }, { type: 'E42', count: 3, formation: 'ring' },
+      { type: 'E03', count: 4, formation: 'ring' }, { type: 'E97', count: 1 }, { type: 'E68', count: 1 },
+      // 2026-12-16: 120초 E85 1기 — 중반(90~150초)에도 돌진이 보이게(chargerSpread).
+      { type: 'E85', count: 1 }, { type: 'E42', count: 3, formation: 'ring' },
       { type: 'E02', count: 3, formation: 'pincer' },
       { type: 'E06', count: 2, formation: 'pincer' }, { type: 'E58', count: 1 }, { type: 'E82', count: 1 }, { type: 'E62', count: 1 },
       // 216초 앵커는 지운 E40 복습 대신 씨름부 E82 복습 행이 쓴다.
       { type: 'E82', count: 1 },
     ])
-    // 2026-11-14 2차 신규: E96 순증 1기 → 52 + 1 = 53. 2026-11-16 S3 재결정: −E40 1 + E58·E82·E62 3 + 216초 E82 복습 1 = 56.
-    expect(ordinary.reduce((sum, event) => sum + event.count, 0)).toBe(56)
+    // 2026-11-14 2차 신규: E96 순증 1기 → 52 + 1 = 53. 2026-11-16 S3 재결정: −E40 1 + E58·E82·E62 3 + 216초 E82 복습 1 = 56. 2026-12-16 + 120초 E85 1 = 57.
+    expect(ordinary.reduce((sum, event) => sum + event.count, 0)).toBe(57)
     const nonCrewHp = ordinary.reduce((sum, event) => sum + ({
       E01: 12, E02: 101, E03: 14, E04: 46, E05: 101, E06: 461, E07: 23,
       // host와 같은 stage3 실효 HP: E41←E03(14), E40←E05(101), E42←E02(101).
@@ -468,8 +470,8 @@ describe('stage3 체육교사 B03 단일 보스 + 형태 버스트 런타임 복
       E58: 12, E82: 23, E62: 101,
     }[event.type] ?? 0) * event.count, 0)
     // 2026-11-14 2차 신규: E96 순증 round(16 × 1.44) = 23 → 3,220 + 23 = 3,243.
-    // 2026-11-16 S3 재결정: 3,243 − E40 101 + E58 12 + E82 23 + E62 101 + 216초 E82 23 = 3,301.
-    expect(nonCrewHp + Math.round(90 * 1.44) + 12 * Math.round(28 * 1.44)).toBe(3301)
+    // 2026-11-16 S3 재결정: 3,243 − E40 101 + E58 12 + E82 23 + E62 101 + 216초 E82 23 = 3,301. 2026-12-16 + 120초 E85 12 = 3,313.
+    expect(nonCrewHp + Math.round(90 * 1.44) + 12 * Math.round(28 * 1.44)).toBe(3313)
     // 거대는 184초 앞뒤 벽 한 곳으로 모았다 — pincer는 ×2라야 성립하므로 ×1짜리 110초 건을 뺐다.
     expect(ordinary.filter((event) => event.type === 'E06').map(payloadWithoutSec))
       .toEqual([{ type: 'E06', count: 2, formation: 'pincer' }])
@@ -789,8 +791,8 @@ describe('스테이지 총체력 1.3배 사다리 (스1 앵커 고정)', () => {
   // — round(16 × 1.44) = 23. 8,214 → 8,237. 블록 좀비 맞교환은 전부 같은 hp라 그대로다.
   // 2026-11-16 좀비 배치 총검토 S3 재결정: 체육관 컨셉으로 표를 갈아엎은 안(8,303)은 S3 봇 사망률 +12~16pp(300시드, p < 0.004)로
   // 기준을 넘어 되돌렸다. 23df529d 표 그대로 + 216초 E40 복습 삭제(−101) + 184초 E58·E82·E62 추가(12 + 23 + 101) + 216초 E82 복습(23, 216초 앵커 유지)
-  // → 8,237 + 58 = 8,295.
-  const STAGE3_MEASURED_TOTAL_HP = 8295
+  // → 8,237 + 58 = 8,295. 2026-12-16: 120초 E85 1기(돌진 중반 복구) 12 → 8,307.
+  const STAGE3_MEASURED_TOTAL_HP = 8307
   const TARGETS = {
     stage1: STAGE1_TOTAL_HP,
     stage2: Math.round(STAGE1_TOTAL_HP * 1.3),

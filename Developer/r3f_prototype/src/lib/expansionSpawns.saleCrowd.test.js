@@ -250,8 +250,9 @@ describe('sale_crowd — 실제 판(런타임 프로브, 불사 봇)', () => {
     let hpAt71 = null
     const others = new Set()
     try {
+      // 시드 30001 → 30002(2026-12-16): 빈 화면 채우기로 난수 흐름이 바뀌어 30001은 손님 하나가 늦는다. 시드 30001~30010의 파손은 전·후 모두 8/10판.
       runStageRuntimeProbe({
-        stageId: 'stage8', seed: 30001, bot: { kind: 'KITE', radius: 4, direction: 1 }, playerCollidesProps: true, immortal: true, maxSec: 80,
+        stageId: 'stage8', seed: 30002, bot: { kind: 'KITE', radius: 4, direction: 1 }, playerCollidesProps: true, immortal: true, maxSec: 80,
         onFrame: ({ frame, sec }) => {
           if (frame === 0) playerPos.set(0, 0, -11)
           const nowMs = Math.round(sec * 1000)

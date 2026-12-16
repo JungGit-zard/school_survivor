@@ -318,6 +318,8 @@ export const STAGE3_BURST_EVENTS = [
   // 이벤트를 쪼개 150초에 두 번째 pincer를 더하는 안은 폐기했다 — 같은 초에 예고 배너가 두 번 떠서
   // waveTimelines의 "예고 ↔ formation 버스트 1:1" 계약을 깬다.
   // 포위 자체도 곡선 발맞춤 쪽이 더 맞는다: 차저 돌진은 72초 단발로 이미 도입돼 있다.
+  // 2026-12-16: 120~150초에 돌진이 한 번은 보이게 매점 아저씨 1기. 포위보다 먼저 둬야 웨이브 구성의 특수 몫에서 밥줄로 바뀌지 않는다. hp 8
+  { sec: 120, type: 'E85', count:  1 },
   { sec: 120, type: 'E42', count:  3, formation: 'ring' },      // 반원발맞춤형 포위
   { sec: 150, type: 'E02', count:  3, formation: 'pincer' },    // 탱커 앞뒤 협공(보스 구간) — 110초에서 이동
   { sec: 184, type: 'E06', count:  2, formation: 'pincer' },    // 보스 구간 거대 앞뒤 벽

@@ -77,6 +77,7 @@ describe('RDZ road zombie registration', () => {
       'lib/roadZombieRoster.js', 'lib/enemyEntityPool.js', 'lib/enemySimulation.js', 'lib/zombieLooks.js',
       'components/Enemy.jsx', 'components/Enemies.jsx', 'components/ZombieMesh.jsx', 'components/ZombieInstanceLayer.jsx',
       'lib/expansionContent.js', 'lib/waveStandard.js', 'lib/villageZombieContent.js',
+      'lib/dominanceSwarmRespawn.js', // Stage 7 우세 무리의 밥줄(2026-12-16)
     ])
     const hits = []
     const walk = (dir) => {

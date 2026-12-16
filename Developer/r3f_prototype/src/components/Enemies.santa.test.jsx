@@ -53,15 +53,6 @@ describe('Christmas santa zombies in the Enemies runtime', () => {
     expect(crew).toHaveLength(13)
   })
 
-  it('does not let empty-field catch-up jump the spawn clock to a santa row', () => {
-    const { nextPendingSpawnSec } = enemiesModule
-    const events = [{ sec: 50, type: 'E01', count: 1 }, ...getSantaRuntimeEvents('stage1', new Date(2026, 11, 1))]
-    const fired = new Uint8Array(16)
-    const repeats = new Int16Array(16).fill(-1)
-    // At 45 s the next santa row (47 s) is earlier than the E01 row (50 s) but must be ignored.
-    expect(nextPendingSpawnSec(events, fired, repeats, 45, 'stage1')).toBe(50)
-  })
-
   it('appends the santa rows to the run cache only through getSantaRuntimeEvents', async () => {
     const { readFileSync } = await import('node:fs')
     const source = readFileSync(new URL('./Enemies.jsx', import.meta.url), 'utf8')

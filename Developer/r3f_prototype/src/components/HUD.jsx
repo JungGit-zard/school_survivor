@@ -79,6 +79,7 @@ import Stage4HazardGuide from './Stage4HazardGuide.jsx'
 import Stage5CallGuide from './Stage5CallGuide.jsx'
 import B10StampImpactOverlay from './B10StampImpactOverlay.jsx'
 import WaveDebutToast from './WaveDebutToast.jsx'
+import ExtraPackToast from './ExtraPackToast.jsx'
 import Stage6HudCues from './Stage6HudCues.jsx'
 import Stage6Programme from './Stage6Programme.jsx'
 import Stage7BusSignal from './Stage7BusSignal.jsx'
@@ -1292,8 +1293,7 @@ export default function HUD({
   const bossWarning = useMemo(() => {
     if (bossSpawned || phase !== 'playing') return null
     const elapsedSec = elapsed / 1000
-    // 보스 등장은 스폰 시계(캐치업 오프셋만큼 앞당겨진 시각)에서 발화한다.
-    // 경고도 같은 만큼 당겨야 "3초 전 카운트다운"이 실제 등장과 어긋나지 않는다.
+    // 보스 등장도 이 경고도 실제 경과 시간을 본다 — "3초 전 카운트다운"이 실제 등장과 맞는다.
     const tableWarningSec = bossSpawnSec ?? stageConfig.bossWarningSec ?? 180
     const warningSec = tableWarningSec
     if (elapsedSec < warningSec - BOSS_TELEGRAPH_LEAD_SEC || elapsedSec >= warningSec) return null
@@ -1665,6 +1665,13 @@ export default function HUD({
     )
   }
 
+  // 짧은 안내(특수 첫 등장·추가 무리)는 경고·대화·확인창이 떠 있는 동안 나오지 않는다.
+  const quickNoticeHidden = phase !== 'playing' || !Number.isFinite(player.hp) || player.hp <= 0
+    || !!studentDialogue || !!introDialogue || !!questToast || questInventoryOpen
+    || bossWarning != null || e04IntroWarning != null || matildaWarning != null || formationWarning != null
+    || showMatildaDialogue || portalFlash || !!recentMilestone
+    || isTitleReturnConfirmOpen || (devToolsVisible && weaponCheatOpen)
+
   return (
     <div style={styles.root}>
       {/* Stage 5 B10 결재 도장 타격 순간 화면 도장 자국. 첫 자식 = 맨 아래 층: 뒤의 상단 HUD 띠·버튼·조이스틱이 항상 위에 그려진다. */}
@@ -1918,12 +1925,9 @@ export default function HUD({
       />
       <WaveDebutToast
         gameKey={gameKey}
-        hidden={phase !== 'playing' || !Number.isFinite(player.hp) || player.hp <= 0
-          || !!studentDialogue || !!introDialogue || !!questToast || questInventoryOpen
-          || bossWarning != null || e04IntroWarning != null || matildaWarning != null || formationWarning != null
-          || showMatildaDialogue || portalFlash || !!recentMilestone
-          || isTitleReturnConfirmOpen || (devToolsVisible && weaponCheatOpen)}
+        hidden={quickNoticeHidden}
       />
+      <ExtraPackToast gameKey={gameKey} hidden={quickNoticeHidden} />
 
       {devToolsVisible && weaponCheatOpen && (phase === 'playing' || phase === 'paused') && (
         <div data-testid="weapon-cheat-panel" style={styles.weaponCheatPanel}>

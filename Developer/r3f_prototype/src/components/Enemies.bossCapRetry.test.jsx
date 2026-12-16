@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 // 2026-12-12 스4~8 난이도 재조정(final-spec.json risks R1): 150초에 동시 천장(150)이 차 있으면 B04·B10이 조용히 사라졌다.
 // 예전 보스 분기는 spawnBoss()(store가 보스를 산 것으로 센다)를 먼저 부르고 addEnemies가 천장에서 끊겨 아무것도 놓지 않았다 —
 // 잡을 보스가 없으니 다음 스테이지가 열리지 않는다. 확장 보스(B05~B12)처럼 자리가 날 때까지 다음 틱에 다시 시도하는지 본다.
-// 스4는 이번 재조정으로 몸이 69 → 137기라 150초 천장이 실제로 가까워졌다.
+// 스4는 이번 재조정으로 몸이 69 → 137기라 150초 천장이 실제로 가까워졌다. 2026-12-16: B01~B03에도 같은 재시도를 붙였다.
 
 // 산타 한정 행(lib/santaEvent.js)은 실행 날짜에 따라 붙었다 빠지므로 끈다(Enemies.stage5.test.jsx와 같은 이유).
 vi.mock('../lib/santaEvent.js', async (importOriginal) => ({ ...(await importOriginal()), getSantaRuntimeEvents: () => [] }))
@@ -30,8 +30,8 @@ async function runBossCapScenario(stageId, bossType) {
   }))
   vi.doMock('../store/useGameStore.js', () => ({ useGameStore: Object.assign(selector => selector(state), { getState: () => state }) }))
   vi.doMock('../lib/usePlayingFrame.js', () => ({ usePlayingFrame: callback => { frame = delta => { if (state.phase === 'playing') callback({}, delta) } } }))
-  const catchUp = await import('../lib/spawnCatchUp.js')
-  vi.doMock('../lib/spawnCatchUp.js', () => ({ ...catchUp, advanceSpawnCatchUp: vi.fn() }))
+  const screenFill = await import('../lib/screenFill.js')
+  vi.doMock('../lib/screenFill.js', () => ({ ...screenFill, advanceScreenFill: () => 0 }))
   vi.stubGlobal('requestAnimationFrame', callback => { rafs.push(callback); return rafs.length })
   vi.stubGlobal('cancelAnimationFrame', vi.fn())
   let pool
@@ -74,14 +74,14 @@ async function runBossCapScenario(stageId, bossType) {
   } finally {
     for (const cleanup of cleanups.reverse()) cleanup()
     clearPool()
-    vi.doUnmock('react'); vi.doUnmock('../store/useGameStore.js'); vi.doUnmock('../lib/usePlayingFrame.js'); vi.doUnmock('../lib/spawnCatchUp.js')
+    vi.doUnmock('react'); vi.doUnmock('../store/useGameStore.js'); vi.doUnmock('../lib/usePlayingFrame.js'); vi.doUnmock('../lib/screenFill.js')
     vi.unstubAllGlobals(); vi.resetModules()
   }
   return result
 }
 
-describe('B04·B10 보스는 동시 천장(150)에서 사라지지 않고 자리가 날 때까지 다시 시도한다', () => {
-  it.each([['stage4', 'B04'], ['stage5', 'B10']])('%s %s', async (stageId, bossType) => {
+describe('스테이지 1~5 보스는 동시 천장(150)에서 사라지지 않고 자리가 날 때까지 다시 시도한다', () => {
+  it.each([['stage1', 'B01'], ['stage2', 'B02'], ['stage3', 'B03'], ['stage4', 'B04'], ['stage5', 'B10']])('%s %s', async (stageId, bossType) => {
     const result = await runBossCapScenario(stageId, bossType)
     expect(result).toEqual({
       spawnBossWhileFull: 0, bossesWhileFull: 0,

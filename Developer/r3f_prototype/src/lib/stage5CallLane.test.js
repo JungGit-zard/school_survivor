@@ -1,4 +1,4 @@
-// Stage 5 전교 호출 방송(스펙 Part B §7). 시계 = 스폰 시계 ms.
+// Stage 5 전교 호출 방송(스펙 Part B §7). 시계 = 실제 경과 ms.
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   STAGE5_CALL_LANES,

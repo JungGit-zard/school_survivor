@@ -481,6 +481,7 @@ export default {
   'hud.bossWarning': 'BOSS INCOMING',
   'hud.projectileWarning': 'Watch the corridor shots',
   'hud.projectileWarning.stage5': 'Flying printouts!',
+  'hud.extraPack': 'One more pack!',
   'hud.portalAppeared': 'The exit has appeared!',
   'hud.portalDistance': 'Exit {arrow} {distance}zm',
   'hud.portalMoveAria': 'Move to the exit',

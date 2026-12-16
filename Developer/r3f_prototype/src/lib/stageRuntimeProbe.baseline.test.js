@@ -37,7 +37,6 @@ function compact(result, label, extra = {}) {
     damage180to210: damageInWindow(result, 180, 210),
     damage180to240: damageInWindow(result, 180, 240),
     alive210: result.alive210,
-    spawnClockAt210: result.spawnClockAt210,
     spawnHpByBin: result.spawnHpByBin,
     damageBySource: result.damageBySource,
     damageByBin: result.damageByBin,
