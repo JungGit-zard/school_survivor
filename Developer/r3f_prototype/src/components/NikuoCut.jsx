@@ -193,7 +193,8 @@ export default function NikuoCut({
           </div>
         </div>
       )}
-      {racerOpen && (racerSrc ? <SlteraRunOverlay onExit={closeRacer} src={racerSrc} /> : <SlteraRunOverlay onExit={closeRacer} />)}
+      {/* 화면이 다 하얘지면 대사·선택지 뒤에서 레이서를 미리 불러오고, 탑니다는 보여 주기만 한다(같은 iframe — 다시 불러오지 않는다). */}
+      {(racerOpen || (whiteDone && step >= 0)) && <SlteraRunOverlay onExit={closeRacer} src={racerSrc} revealed={racerOpen} />}
     </>
   )
 }

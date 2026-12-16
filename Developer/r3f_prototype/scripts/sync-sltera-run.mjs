@@ -77,6 +77,16 @@ function replaceOnce(source, pattern, replacement, label) {
   return source.replace(pattern, replacement)
 }
 
+// import map을 <head> 맨 앞으로 옮기고 three·addon을 modulepreload한다 — 큰 본문 HTML과 나란히 내려받게(2026-12-17).
+// import map은 어떤 모듈 로드(modulepreload 포함)보다 먼저 나와야 한다.
+function preloadModules(html) {
+  const map = html.match(/<script type="importmap">[\s\S]*?<\/script>\r?\n?/)
+  if (!map) throw new Error('sync-sltera-run: import map not found')
+  const files = ['three.module.js', ...listRacerAddonImports(html).map((rel) => `addons/${rel}`)]
+  const head = map[0] + files.map((file) => `<link rel="modulepreload" href="./vendor/${file}">\n`).join('')
+  return replaceOnce(html.replace(map[0], ''), /<meta charset="utf-8">\r?\n/i, (meta) => meta + head, 'charset meta')
+}
+
 export function patchRacerHtml(html) {
   let out = html
   // 1) import map: CDN three → 같은 폴더의 vendor 사본
@@ -106,7 +116,8 @@ export function patchRacerHtml(html) {
   }
   // 4) 저장 금지 확인 — 이 미니게임은 아무 것도 남기지 않는다.
   if (/localStorage|sessionStorage|indexedDB|document\.cookie/.test(out)) throw new Error('sync-sltera-run: racer touches browser storage')
-  return out
+  // 5) 모듈 미리 받기
+  return preloadModules(out)
 }
 
 function main() {

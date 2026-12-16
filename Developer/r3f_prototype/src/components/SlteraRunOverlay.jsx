@@ -35,12 +35,17 @@ export function readSlteraRunResult(data) {
 }
 
 // src: 레이서 코스 주소. 기본은 Stage 3 체육관 → 식당 코스. QA 전환 컷(Stage 6 → 7)은 다른 코스를 넘긴다.
-export default function SlteraRunOverlay({ onExit, src = SLTERA_RUN_SRC }) {
+// revealed=false: 니쿠오 컷 대사 뒤에서 보이지 않게 미리 불러오는 중. 소리·포커스·탈출 타이머는 true가 될 때 시작한다.
+export default function SlteraRunOverlay({ onExit, src = SLTERA_RUN_SRC, revealed = true }) {
   const t = useT()
   const frameRef = useRef(null)
   const onExitRef = useRef(onExit)
   onExitRef.current = onExit
   const exitedRef = useRef(false)
+  const revealedRef = useRef(revealed)
+  revealedRef.current = revealed
+  const failedWhileHiddenRef = useRef(false)
+  const [ready, setReady] = useState(false)
   const [showFallback, setShowFallback] = useState(false)
   // onExit은 메시지·버튼·오류 어느 경로로 와도 딱 한 번만 부른다.
   const exitOnce = (result) => {
@@ -51,49 +56,68 @@ export default function SlteraRunOverlay({ onExit, src = SLTERA_RUN_SRC }) {
   const exitOnceRef = useRef(exitOnce)
 
   useEffect(() => {
-    // 레이서는 자기 엔진음·음악이 있다 — 그동안만 게임 BGM을 멈추고(재생 위치 유지) 돌아오면 다시 튼다.
-    stopDialogueVoice()
-    setStreamingBgmSuspended(true)
-    setRacerOverlayOpen(true) // 레이서 동안 게임 캔버스 렌더 정지(WebGL 두 개 동시 구동 방지)
-    const fallbackTimer = setTimeout(() => setShowFallback(true), SLTERA_RUN_READY_TIMEOUT_MS)
+    // 미리 불러올 때부터 게임 캔버스 렌더 정지(흰 층이 다 덮은 뒤다) — WebGL 두 개 동시 구동을 막고 로딩에 CPU를 몰아준다.
+    setRacerOverlayOpen(true)
     const onMessage = (event) => {
       // 우리 iframe에서 온 메시지만 받는다(같은 출처의 다른 창·프레임 무시).
       const frameWindow = frameRef.current?.contentWindow
       if (!frameWindow || event.source !== frameWindow) return
       if (isSlteraRunReadyMessage(event)) {
-        clearTimeout(fallbackTimer)
-        setShowFallback(false)
+        setReady(true)
         return
       }
       if (!isSlteraRunExitMessage(event)) return
+      // 숨은 채 실패하면 컷을 끝내지 않고 기억만 한다 — 질문은 그대로 보이고, 탑니다를 고르면 그때 실패로 처리한다.
+      if (!revealedRef.current) { failedWhileHiddenRef.current = true; return }
       exitOnceRef.current(readSlteraRunResult(event.data))
     }
     window.addEventListener('message', onMessage)
     return () => {
-      clearTimeout(fallbackTimer)
       window.removeEventListener('message', onMessage)
-      setStreamingBgmSuspended(false)
       setRacerOverlayOpen(false)
     }
   }, [])
 
-  // 로드 직후 포커스를 iframe으로 넘겨 키보드(방향키·Esc)가 바로 레이서로 간다.
+  // 보이는 순간과 로드 직후, 포커스를 iframe으로 넘겨 키보드(방향키·Esc)가 바로 레이서로 간다. 숨어 있을 땐 뺏지 않는다.
   const focusFrame = () => {
+    if (!revealedRef.current) return
     try { frameRef.current?.contentWindow?.focus() } catch { /* ignore */ }
   }
 
+  useEffect(() => {
+    if (!revealed) return undefined
+    if (failedWhileHiddenRef.current) {
+      exitOnceRef.current({ kills: 0, arrived: false })
+      return undefined
+    }
+    // 레이서는 자기 엔진음·음악이 있다 — 그동안만 게임 BGM을 멈추고(재생 위치 유지) 돌아오면 다시 튼다.
+    stopDialogueVoice()
+    setStreamingBgmSuspended(true)
+    focusFrame()
+    return () => setStreamingBgmSuspended(false)
+  }, [revealed])
+
+  // 탈출 버튼 8초는 화면에 나온 때부터 센다. 이미 준비됐으면 재지 않는다.
+  useEffect(() => {
+    if (!revealed || ready) return undefined
+    const id = setTimeout(() => setShowFallback(true), SLTERA_RUN_READY_TIMEOUT_MS)
+    return () => clearTimeout(id)
+  }, [revealed, ready])
+
   return (
-    <div data-testid="sltera-run-overlay" style={styles.root}>
+    <div data-testid="sltera-run-overlay" aria-hidden={revealed ? undefined : 'true'} style={revealed ? styles.root : styles.rootHidden}>
       <iframe
         ref={frameRef}
         data-testid="sltera-run-frame"
         title={t('hud.slteraRun.title')}
         src={src}
         allow="autoplay; fullscreen"
+        tabIndex={revealed ? undefined : -1}
         onLoad={focusFrame}
         style={styles.frame}
       />
-      {showFallback ? (
+      {revealed && !ready && <div data-testid="sltera-run-loading" role="status" style={styles.loading}>{t('loading.game')}</div>}
+      {showFallback && !ready ? (
         <button
           type="button"
           data-testid="sltera-run-fallback-exit"
@@ -114,6 +138,25 @@ const styles = {
     zIndex: 1000,
     background: '#000',
     pointerEvents: 'auto',
+  },
+  // display:none·visibility:hidden·화면 밖은 브라우저가 rAF를 멈출 수 있다 — 제 크기 그대로 투명하게, 흰 층(59) 아래에 둬야 셰이더까지 미리 컴파일된다.
+  rootHidden: {
+    position: 'fixed',
+    inset: 0,
+    zIndex: 58,
+    opacity: 0,
+    pointerEvents: 'none',
+  },
+  // ReadyGameApp의 ScreenLoading과 같은 모양.
+  loading: {
+    position: 'absolute',
+    inset: 0,
+    display: 'grid',
+    placeItems: 'center',
+    background: '#16121d',
+    color: '#f8fafc',
+    fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+    fontWeight: 800,
   },
   frame: {
     display: 'block',

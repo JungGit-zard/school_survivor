@@ -26,6 +26,10 @@
 /music/*
   Cache-Control: public, max-age=86400
 
+# 레이서 three.js 사본: 파일 이름에 버전이 없어 immutable 대신 하루 + 백그라운드 갱신. index.html은 기본값(재검증) 그대로.
+/minigame/sltera-run/vendor/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
 /share/x/*
   Cache-Control: public, max-age=86400
 
