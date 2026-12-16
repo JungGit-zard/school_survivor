@@ -36,6 +36,36 @@ const n = (tag, ko, en, ja) => ({ tag, ko, en, ja })
 
 export const UPDATE_NOTES = Object.freeze([
   {
+    date: '2026-12-16',
+    title: {
+      ko: '좀비가 몰려오는 방식 개선',
+      en: 'Better zombie waves',
+      ja: 'ゾンビの出現を改善',
+    },
+    items: [
+      n('balance',
+        '화면이 비면 그 시간대에 맞는 좀비가 바로 채워져요. 스테이지 6~8에서 한참 텅 비던 시간이 크게 줄었어요.',
+        'When the screen empties, zombies that fit that moment arrive right away. The long empty stretches in Stages 6 to 8 are much shorter.',
+        '画面が空くと、その時間帯に合ったゾンビがすぐにやって来ます。ステージ6〜8で長く空いていた時間がぐっと短くなりました。'),
+      n('balance',
+        '30마리 큰 무리는 이제 탈출구가 열린 뒤에만 몰려와요. 빨리 잡는다고 초반부터 쏟아지지 않아요.',
+        'The big packs of 30 now come only after the exit opens. Killing fast no longer brings them early.',
+        '30体の大群は、脱出口が開いたあとにだけ来るようになりました。早く倒しても序盤から押し寄せません。'),
+      n('zombie',
+        '좀비를 잘 잡으면 「한 무리 더!」 알림과 함께 추가 무리가 와요.',
+        'Play well and an extra pack joins in, with a "One more pack!" notice.',
+        'ゾンビをうまく倒すと「もうひと群れ！」の合図とともに追加の群れが来ます。'),
+      n('boss',
+        '보스가 나타난 직후에는 추가 좀비가 잠깐 쉬어서 보스를 살펴볼 틈이 생겼어요.',
+        'Extra zombies pause for a moment right after a boss appears, so you can size it up.',
+        'ボスが現れた直後は追加のゾンビが少し休むので、ボスの動きを見る余裕ができました。'),
+      n('ui',
+        '플레이 화면 오른쪽 아래에 「시점」 버튼이 생겼어요. 누르면 로자리가 더 크게 보이고, 한 번 더 누르면 원래대로 돌아와요.',
+        'There is a new view button at the lower right of the play screen. Tap it to see Rosari bigger, and tap again to go back.',
+        'プレイ画面の右下に「視点」ボタンができました。押すとロザリが大きく見え、もう一度押すと元に戻ります。'),
+    ],
+  },
+  {
     date: '2026-12-15',
     title: {
       ko: '보스 등장 멈춤 수정',
