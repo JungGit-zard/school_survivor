@@ -36,6 +36,24 @@ const n = (tag, ko, en, ja) => ({ tag, ko, en, ja })
 
 export const UPDATE_NOTES = Object.freeze([
   {
+    date: '2026-12-17',
+    title: {
+      ko: '레이싱 로딩 단축',
+      en: 'Races start faster',
+      ja: 'レースの読み込みを短縮',
+    },
+    items: [
+      n('ride',
+        '슬테라 런과 바이크 런을 니쿠오가 말하는 동안 미리 불러와요. 「탑니다」를 누르면 까만 화면 없이 거의 바로 시작해요.',
+        'The Sltera and bike races now load while Nikuo is talking, so they open almost at once when you choose to ride.',
+        'スルテラ・バイクのレースは、ニクオが話している間に先に読み込みます。「乗る」を押すと、黒い画面なしですぐに始まります。'),
+      n('ui',
+        '한 손가락으로 움직이면서 다른 손가락으로 「시점」과 일시정지 버튼을 누를 수 있어요.',
+        'You can now tap the view and pause buttons with another finger while you are moving.',
+        '移動しながら、別の指で「視点」ボタンと一時停止ボタンを押せるようになりました。'),
+    ],
+  },
+  {
     date: '2026-12-16',
     title: {
       ko: '좀비가 몰려오는 방식 개선',
