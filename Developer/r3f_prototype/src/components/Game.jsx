@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useGameStore } from '../store/useGameStore.js'
@@ -38,7 +38,8 @@ import { clampGameplayFrameDelta, createGameplayFixedStepClock, runGameplayFixed
 import { PLAYER_MESH_WORLD_HALF_WIDTH, PLAYER_MESH_WORLD_HEIGHT } from '../lib/characterVisualScale.js'
 import { EXPANSION_STAGE_VISUALS } from '../lib/expansionVisuals.js'
 import { stage6StoryCamera, stage6StoryState } from '../lib/stage6StoryScene.js'
-import { GAME_CAMERA_BACK, GAME_CAMERA_EDGE_INSET_FRACTION, GAME_CAMERA_HEIGHT, clampGameplayCameraFocus, getGameplayGroundReach, getStageCameraEndReveal, keepPlayerInsideCameraX } from '../lib/gameCameraFraming.js'
+import { GAME_CAMERA_BACK, GAME_CAMERA_EDGE_INSET_FRACTION, GAME_CAMERA_HEIGHT, getGameplayCameraView, getViewZoomFactor, stepViewZoomProgress } from '../lib/gameCameraFraming.js'
+import { useViewZoom } from '../lib/viewZoom.js'
 import {
   PRESSURE_CAULDRON_DAMAGE_RATIO,
   PRESSURE_CAULDRON_EXPLOSION_INTERVAL_MS,
@@ -63,6 +64,9 @@ export default function Game() {
   const { camera } = useThree()
   const previousCameraShakeOffsetRef = useRef(null)
   const gameplayClockRef = useRef(null)
+  // 「시점」 확대 진행도(0 평소 ~ 1 확대)와, 확대를 뺀 이번 스테이지의 평소 줌.
+  const viewZoomProgressRef = useRef(useViewZoom.getState().zoomedIn ? 1 : 0)
+  const plainZoomRef = useRef(null)
   if (previousCameraShakeOffsetRef.current === null) previousCameraShakeOffsetRef.current = new THREE.Vector3()
   if (gameplayClockRef.current === null) gameplayClockRef.current = createGameplayFixedStepClock()
   const phase      = useGameStore((s) => s.phase)
@@ -106,6 +110,18 @@ export default function Game() {
     const intervalId = window.setInterval(publishRuntimeElapsedMs, PUBLISH_INTERVAL_MS)
     return () => window.clearInterval(intervalId)
   }, [gameKey, phase, publishRuntimeElapsedMs])
+
+  // 마을버스 판은 camera.zoom을 그대로 읽어 화면·스폰 자리를 정한다. 확대한 채 시작해도 평소 줌으로 되돌려 놓는다(판이 끝나면 다시 다가간다).
+  const undoViewZoom = () => {
+    if (viewZoomProgressRef.current === 0) return
+    viewZoomProgressRef.current = 0
+    if (plainZoomRef.current === null) return
+    camera.zoom = plainZoomRef.current
+    camera.updateProjectionMatrix()
+  }
+  // 버스 장면의 프레임은 이 컴포넌트보다 먼저 돈다(우선순위 −1) — 첫 프레임부터 맞도록 판이 켜지는 커밋에서 되돌린다.
+  const busRound = useGameStore((s) => s.busRampage != null)
+  useLayoutEffect(() => { if (busRound) undoViewZoom() }) // eslint-disable-line react-hooks/exhaustive-deps
 
   useFrame((_, delta) => {
     // The previous transient offset must not participate in follow lerp. Remove
@@ -229,52 +245,45 @@ export default function Game() {
     }
 
     // 마을버스 판(store.busRampage가 있는 동안 — 판 중·결과 화면 뒤): 카메라·screenBounds는 BusRampageScene이 쓴다. 본편 추적은 건너뛴다.
-    if (useGameStore.getState().busRampage != null) return
+    if (useGameStore.getState().busRampage != null) { undoViewZoom(); return }
 
     // smooth camera follow + 경계 클램프.
     // 플레이어를 따라가되, 카메라 시야가 맵(±48)을 넘으면 focus를 맵 안으로 고정한다.
     // → 가장자리에서 스크롤이 멈추고 캐릭터는 화면 끝(벽)까지만, 빈/잘린 바닥이 안 보인다.
-    const base = getGameplayGroundReach(camera.fov, camera.aspect)
     const { halfX, halfZ } = getStageBounds(currentStageId)
-    // 가로 시야가 맵보다 넓으면(좌우 빈 바닥이 보이고 캐릭터가 화면 가로 끝에 못 닿는 상태 —
-    // 예: iPhone SE 등 넓은 비율) 맵 폭에 맞춰 카메라를 zoom-in 한다. → 좌우 벽이 화면 가로 끝에
-    // 오고 캐릭터가 화면 가로 끝까지 이동 가능. 맵이 시야보다 넓으면 zoom=1(기존 거동 불변).
-    // 세로로 긴 스테이지는 이때 세로로 스크롤된다(vfov도 같은 비율로 줄어 세로 빈 바닥은 안 생김).
-    const fitZoom = base.reachSideNear > halfX ? base.reachSideNear / halfX : 1
-    const reachSide = base.reachSideFar / fitZoom
-    const reachUp = base.reachUp / fitZoom
-    const reachDown = base.reachDown / fitZoom
-    const plainFz = clampGameplayCameraFocus(playerPos.z, reachUp, reachDown, halfZ)
-    // Stage 6 only: near the ends the rendered camera travels on past the arena edge (same zoom) to show the
-    // school front / gate (null elsewhere, so fz === plainFz). Gameplay screenBounds keep the plain clamp.
-    const endReveal = getStageCameraEndReveal(currentStageId, { fov: camera.fov, fitZoom, halfZ, playerZ: playerPos.z })
-    const cameraZoom = endReveal?.zoom ?? fitZoom
-    const fz = endReveal?.focusZ ?? plainFz
-    if (Math.abs((camera.zoom ?? 1) - cameraZoom) > 1e-3) {
+    const viewArgs = {
+      stageId: currentStageId, fov: camera.fov, aspect: camera.aspect, halfX, halfZ,
+      playerX: playerPos.x, playerY: playerPos.y + PLAYER_MESH_WORLD_HEIGHT, playerZ: playerPos.z,
+      playerHalfWidth: PLAYER_MESH_WORLD_HALF_WIDTH,
+      // Expansion furniture sits outside the collision-safe arena. Clamping the
+      // view to the floor hides it even at legal movement edges; follow there.
+      followPlayerX: ['stage6', 'stage7', 'stage8', 'stage9', 'stage10'].includes(currentStageId),
+    }
+    // 게임플레이(스폰·무기·컬링)가 쓰는 화면 사각형은 「시점」 버튼과 무관하게 언제나 평소 시야다.
+    const plainView = getGameplayCameraView(viewArgs)
+    screenBounds.minX = plainView.fx - plainView.reachSide
+    screenBounds.maxX = plainView.fx + plainView.reachSide
+    screenBounds.minZ = plainView.plainFz - plainView.reachUp
+    screenBounds.maxZ = plainView.plainFz + plainView.reachDown
+    plainZoomRef.current = plainView.zoom
+    // 아래는 그리는 카메라만: 「시점」을 켜면 1.3배까지 부드럽게 다가간다.
+    const previousProgress = viewZoomProgressRef.current
+    const viewProgress = stepViewZoomProgress(previousProgress, useViewZoom.getState().zoomedIn, cameraDt)
+    const viewZoomMoving = viewProgress !== previousProgress
+    viewZoomProgressRef.current = viewProgress
+    const { zoom: cameraZoom, fx, fz, reachSide } = viewProgress === 0
+      ? plainView
+      : getGameplayCameraView({ ...viewArgs, viewFactor: getViewZoomFactor(viewProgress) })
+    if (viewZoomMoving || Math.abs((camera.zoom ?? 1) - cameraZoom) > 1e-3) {
       camera.zoom = cameraZoom
       camera.updateProjectionMatrix()
     }
-    // Expansion furniture sits outside the collision-safe arena. Clamping the
-    // view to the floor hides it even at legal movement edges; follow there.
-    const mapFocusX = ['stage6', 'stage7', 'stage8', 'stage9', 'stage10'].includes(currentStageId)
-      ? playerPos.x
-      : clampGameplayCameraFocus(playerPos.x, reachSide, reachSide, halfX)
-    // 몸통보다 좁아지는 원근 가까운 행에서도 머리까지 화면 안에 둔다.
-    const fx = keepPlayerInsideCameraX({
-      focusX: mapFocusX,
-      focusZ: fz,
-      playerX: playerPos.x,
-      playerY: playerPos.y + PLAYER_MESH_WORLD_HEIGHT,
-      playerZ: playerPos.z,
-      playerHalfWidth: PLAYER_MESH_WORLD_HALF_WIDTH,
-      fov: camera.fov,
-      aspect: camera.aspect,
-      zoom: fitZoom,
-    })
-    screenBounds.minX = fx - reachSide
-    screenBounds.maxX = fx + reachSide
-    screenBounds.minZ = plainFz - reachUp
-    screenBounds.maxZ = plainFz + reachDown
+    if (viewZoomMoving) {
+      // 맵 가장자리에서는 시야 크기에 따라 초점도 달라진다. 그 몫은 추적 지연 없이 줌과 함께 옮겨 로자리가 화면 밖으로 밀리지 않게 한다.
+      const before = getGameplayCameraView({ ...viewArgs, viewFactor: getViewZoomFactor(previousProgress) })
+      camera.position.x += fx - before.fx
+      camera.position.z += fz - before.fz
+    }
     // Stage 6 스토리 컷(구출 장면)의 카메라 팬: 같은 높이·각도·줌으로 옆으로 미끄러지기만 한다(screenBounds는 그대로).
     // 컷이 끝나면 오프셋은 0 — 다음 프레임부터 일반 추적과 완전히 같다.
     const storyPan = stage6StoryState.active

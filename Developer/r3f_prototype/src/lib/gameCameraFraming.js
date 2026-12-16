@@ -88,3 +88,54 @@ export function getStageCameraEndReveal(stageId, { fov = 30, fitZoom = 1, halfZ,
     reachUp: r.up, reachDown: r.down,
   }
 }
+
+// ── 「시점」 버튼(Terry 2026-12-16): 로자리를 1.3배 크게 ─────────────────────────────────────────
+// 그리기 전용이다. 배율은 1(평소)~GAME_VIEW_ZOOM 사이만 오가며 평소보다 멀어지는 일은 없다.
+export const GAME_VIEW_ZOOM = 1.3
+export const GAME_VIEW_ZOOM_SEC = 0.25
+
+// 진행도 0(평소)~1(확대)을 시간만으로 옮긴다(프레임률 무관, 끝값은 정확히 0 또는 1).
+export function stepViewZoomProgress(progress, zoomedIn, deltaSec) {
+  const step = Math.max(0, Number(deltaSec) || 0) / GAME_VIEW_ZOOM_SEC
+  return zoomedIn ? Math.min(1, progress + step) : Math.max(0, progress - step)
+}
+
+export function getViewZoomFactor(progress) {
+  return 1 + (GAME_VIEW_ZOOM - 1) * progress * progress * (3 - 2 * progress)
+}
+
+// 본편 카메라 한 프레임의 구도. viewFactor = 1이 평소 화면이고, 게임플레이가 쓰는 screenBounds는 언제나 그 값으로 만든다.
+// viewFactor > 1은 그리는 카메라에만 쓴다 — 줄어든 시야로 초점을 다시 잡아 맵 가장자리에서도 로자리가 화면 안에 있게 한다.
+export function getGameplayCameraView({
+  stageId, fov, aspect, halfX, halfZ, playerX, playerY, playerZ, playerHalfWidth, followPlayerX = false, viewFactor = 1,
+}) {
+  const base = getGameplayGroundReach(fov, aspect)
+  // 가로 시야가 맵보다 넓으면(좌우 빈 바닥이 보이고 캐릭터가 화면 가로 끝에 못 닿는 상태 —
+  // 예: iPhone SE 등 넓은 비율) 맵 폭에 맞춰 카메라를 zoom-in 한다. → 좌우 벽이 화면 가로 끝에
+  // 오고 캐릭터가 화면 가로 끝까지 이동 가능. 맵이 시야보다 넓으면 zoom=1(기존 거동 불변).
+  // 세로로 긴 스테이지는 이때 세로로 스크롤된다(vfov도 같은 비율로 줄어 세로 빈 바닥은 안 생김).
+  const fitZoom = base.reachSideNear > halfX ? base.reachSideNear / halfX : 1
+  let reachSide = base.reachSideFar / fitZoom
+  let reachUp = base.reachUp / fitZoom
+  let reachDown = base.reachDown / fitZoom
+  if (viewFactor !== 1) {
+    // 바닥 시야는 줌에 정확히 반비례하지 않는다. 실제 시야의 비율로 줄여야 확대한 화면 끝이 맵 끝과 맞는다.
+    const reachAt = (zoom) => getGameplayGroundReach(Math.atan(Math.tan((Number(fov) || 30) * Math.PI / 360) / zoom) * 360 / Math.PI, aspect)
+    const from = reachAt(fitZoom)
+    const to = reachAt(fitZoom * viewFactor)
+    reachSide *= to.reachSideFar / from.reachSideFar
+    reachUp *= to.reachUp / from.reachUp
+    reachDown *= to.reachDown / from.reachDown
+  }
+  const zoom = fitZoom * viewFactor
+  const plainFz = clampGameplayCameraFocus(playerZ, reachUp, reachDown, halfZ)
+  // Stage 6~8 only: near the ends the rendered camera travels on past the arena edge (same zoom) to show the
+  // school front / gate (null elsewhere, so fz === plainFz). Gameplay screenBounds keep the plain clamp.
+  const fz = getStageCameraEndReveal(stageId, { fov, fitZoom: zoom, halfZ, playerZ })?.focusZ ?? plainFz
+  // 몸통보다 좁아지는 원근 가까운 행에서도 머리까지 화면 안에 둔다.
+  const fx = keepPlayerInsideCameraX({
+    focusX: followPlayerX ? playerX : clampGameplayCameraFocus(playerX, reachSide, reachSide, halfX),
+    focusZ: fz, playerX, playerY, playerZ, playerHalfWidth, fov, aspect, zoom,
+  })
+  return { zoom, fx, fz, plainFz, reachSide, reachUp, reachDown }
+}

@@ -605,6 +605,7 @@ export default {
   'hud.resumeAria': '게임 재개',
   'hud.questBagOpenAria': '퀘스트 가방 열기',
   'hud.questBagCloseAria': '퀘스트 가방 닫기',
+  'hud.viewZoomAria': '시점: 로자리 크게 보기',
   'hud.newQuestItemAria': '새 퀘스트 아이템',
   'hud.levelUp': '레벨 업! Lv.{level}',
   'hud.levelUpOwned': '보유중',

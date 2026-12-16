@@ -629,6 +629,7 @@ export default {
   'hud.resumeAria': 'ゲームを再開',
   'hud.questBagOpenAria': 'クエストバッグを開く',
   'hud.questBagCloseAria': 'クエストバッグを閉じる',
+  'hud.viewZoomAria': '視点：ロザリを大きく見る',
   'hud.newQuestItemAria': '新しいクエストアイテム',
   'hud.levelUp': 'レベルアップ！ Lv.{level}',
   'hud.levelUpOwned': '所持中',

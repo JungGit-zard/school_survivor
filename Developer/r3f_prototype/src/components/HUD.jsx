@@ -74,6 +74,7 @@ import { outfitEffectSummary, outfitName } from '../lib/outfitDisplay.js'
 import StageVendingPrompt from './StageVendingPrompt.jsx'
 import StageShopHud from './StageShopHud.jsx'
 import { hasStageShops } from '../lib/stageShops.js'
+import { useViewZoom } from '../lib/viewZoom.js'
 import { getShopRunSpend } from '../lib/stageShopUi.js'
 import Stage4HazardGuide from './Stage4HazardGuide.jsx'
 import Stage5CallGuide from './Stage5CallGuide.jsx'
@@ -616,6 +617,17 @@ function QuestBagIcon({ size = 28 }) {
   )
 }
 
+// 「시점」 버튼: 평소엔 돋보기 +, 확대 중엔 돋보기 −.
+function ViewZoomIcon({ zoomedIn }) {
+  return (
+    <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeLinecap="round">
+      <circle cx="13.5" cy="13.5" r="8.5" strokeWidth="2.8" />
+      <path d="M20 20l7 7" strokeWidth="4" />
+      <path d={zoomedIn ? 'M9.5 13.5h8' : 'M9.5 13.5h8M13.5 9.5v8'} strokeWidth="2.6" />
+    </svg>
+  )
+}
+
 function QuestItemPictureIcon({ visualKind, size = 62.4 }) {
   const kind = visualKind ?? 'book'
   const svgSize = Number((size * 0.875).toFixed(1))
@@ -873,6 +885,8 @@ export default function HUD({
   const devToolsVisible = DEV_CHEATS_ENABLED && devCheatsVisible
   const showMasterRoleBadge = isProjectMaster(authUser)
   const questBagButtonRef = useRef(null)
+  const viewZoomedIn = useViewZoom((s) => s.zoomedIn)
+  const toggleViewZoom = useViewZoom((s) => s.toggle)
   const questCloseButtonRef = useRef(null)
   const wasQuestInventoryOpenRef = useRef(false)
   const runOutfitId = useGameStore((s) => s.runOutfitId)
@@ -1540,7 +1554,10 @@ export default function HUD({
       @keyframes levelupCardPop { 0%{opacity:0;transform:translateY(14px) scale(0.92)} 100%{opacity:1;transform:translateY(0) scale(1)} }
       .hud-pause-button:focus-visible,
       .hud-quest-bag-button:focus-visible,
+      .hud-view-button:focus-visible,
       .levelup-upgrade-choice:focus-visible { outline:3px solid #fff8e8; outline-offset:3px; }
+      /* 낮은 가로 화면에서는 상점 버튼이 일시정지 왼쪽으로 내려간다(StageShop.css) — 시점 버튼은 늘 일시정지 바로 위. */
+      @media (min-width:700px) and (max-height:500px) { .hud-view-button { --hud-view-bottom:152px !important; } }
       /* HUD root is the query container (= game frame). A landscape phone shows the game in a
          ~202px-wide 9:16 frame, so window-based @media would pick the wide layout there. */
       @container (max-width:360px) {
@@ -1846,6 +1863,21 @@ export default function HUD({
           </div>
           <button data-testid="bottom-right-pause" type="button" className="hud-pause-button" data-ui-sfx={phase === 'paused' ? 'confirm' : 'open'} aria-label={phase === 'paused' ? t('hud.resumeAria') : t('hud.pauseAria')} style={styles.pauseButton} onClick={() => { togglePause() }}>
             {phase === 'paused' ? '▶' : 'Ⅱ'}
+          </button>
+          <button
+            data-testid="view-zoom"
+            type="button"
+            className="hud-view-button"
+            aria-label={t('hud.viewZoomAria')}
+            aria-pressed={viewZoomedIn}
+            style={{
+              ...styles.viewButton,
+              '--hud-view-bottom': hasStageShops(currentStageId) ? '226px' : '152px',
+              ...(viewZoomedIn && styles.viewButtonOn),
+            }}
+            onClick={toggleViewZoom}
+          >
+            <ViewZoomIcon zoomedIn={viewZoomedIn} />
           </button>
         </>
       )}
@@ -3252,6 +3284,25 @@ const styles = {
     cursor: 'pointer',
     boxShadow: uiShadows.pressSmall,
   },
+  // 일시정지 바로 위(간격 8px). 상점이 있는 스테이지는 그 자리에 상점 버튼(아래 158px, 높이 60px)이 뜨므로 그 위로 올린다.
+  viewButton: {
+    position: 'absolute', right: 'var(--hud-safe-right)', '--hud-safe-right': 'max(14px, env(safe-area-inset-right, 0px))',
+    bottom: 'calc(var(--hud-view-bottom) + env(safe-area-inset-bottom, 0px))',
+    width: 44,
+    height: 44,
+    padding: 0,
+    display: 'grid',
+    placeItems: 'center',
+    borderRadius: 8,
+    border: uiBorders.strong,
+    background: uiPalette.chalkboard,
+    color: uiPalette.paperLight,
+    pointerEvents: 'auto',
+    touchAction: 'manipulation',
+    cursor: 'pointer',
+    boxShadow: uiShadows.pressSmall,
+  },
+  viewButtonOn: { background: uiPalette.reward, color: uiPalette.ink },
   questBagButton: {
     position: 'relative',
     width: 44,

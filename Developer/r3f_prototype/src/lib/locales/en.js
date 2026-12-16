@@ -629,6 +629,7 @@ export default {
   'hud.resumeAria': 'Resume game',
   'hud.questBagOpenAria': 'Open quest bag',
   'hud.questBagCloseAria': 'Close quest bag',
+  'hud.viewZoomAria': 'View: zoom in on Rosari',
   'hud.newQuestItemAria': 'New quest item',
   'hud.levelUp': 'LEVEL UP! Lv.{level}',
   'hud.levelUpOwned': 'Owned',
