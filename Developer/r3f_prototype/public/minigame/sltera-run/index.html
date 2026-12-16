@@ -240,6 +240,7 @@ const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 1600);
 // (carY = fraction from the top, pitch derived in layout()) so the road ahead fills the phone
 const CAM_LAND = { back: 7.0, height: 2.3, pitch: 8 * Math.PI / 180, vHalfDeg: 25, minHTan: 0.33, near: 0.1 };
 const CAM_PORTRAIT = { back: 6.5, height: 17, pitch: 0, vHalfDeg: 36, minHTan: 0.5, near: 6, carY: 0.82 };
+const CAR_LIFT_PX = 80;
 const CAM = { ...CAM_LAND };
 // ponytail: plain near-plane clip so nothing right at the high lens can fill the screen; per-object fading if something thin still pops
 function setNear(n) { if (camera.near !== n) { camera.near = n; camera.updateProjectionMatrix(); } }
@@ -262,7 +263,14 @@ function layout() {
   camera.aspect = bw / bh;
   const vt = Math.max(Math.tan(CAM.vHalfDeg * Math.PI / 180), CAM.minHTan / camera.aspect);
   camera.fov = camera.userData.baseFov = 2 * Math.atan(vt) * 180 / Math.PI;
-  if (portrait) CAM.pitch = Math.atan2(CAM.height - 1, CAM.back) - Math.atan((2 * CAM.carY - 1) * vt);
+  if (portrait) {
+    // Terry 12-16: the steering thumb hid the ride, so it sits CAR_LIFT_PX higher. The camera orbits the car at the same
+    // distance and keeps its pitch: same ride size, same view of the road ahead
+    const dist = Math.hypot(CAM.height - 1, CAM.back);
+    CAM.pitch = Math.atan2(CAM.height - 1, CAM.back) - Math.atan((2 * CAM.carY - 1) * vt);
+    const down = CAM.pitch + Math.atan((2 * (CAM.carY - CAR_LIFT_PX / H) - 1) * vt);
+    CAM.back = dist * Math.cos(down); CAM.height = 1 + dist * Math.sin(down);
+  }
   camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', layout);
