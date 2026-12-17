@@ -30,7 +30,9 @@ import LobbySettingsModal from './LobbySettingsModal.jsx'
 import MusicRoomModal from './MusicRoomModal.jsx'
 import RosariRoomSignInPopup from './RosariRoomSignInPopup.jsx'
 import StageBossPreview from './StageBossPreview.jsx'
-import { StageLockPreview } from './StageLock.jsx'
+import StageLockSprite from './StageLockSprite.jsx'
+import LobbyIcon from './LobbyIcons.jsx'
+import { lobbyPlaceBackground } from '../lib/lobbyPlaces.js'
 import { preloadGameCanvasChunk } from './gameCanvasLoader.js'
 import { preloadStageEntryAssets } from '../lib/stageEntryPreload.js'
 
@@ -50,6 +52,11 @@ const STAGE_UNLOCK_HINT_KEYS = {
 const STAGE_SHOWTIME_MS = 1000
 const AMBIENT_DRIFT_INTERVAL_MS = 2400
 const TOUCH_FEEDBACK_MS = 320
+// 카드 그림 높이. 보스 캔버스는 그림보다 BOSS_POP_OUT만큼 커서 머리가 카드 틀 위로 살짝 넘어온다.
+const HERO_STAGE_HEIGHT = 212
+const CARD_STAGE_HEIGHT = 140
+const BOSS_POP_OUT = 14
+const STROKE = [[-2, 0], [2, 0], [0, -2], [0, 2], [-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5], [0, 3.5]].map(([x, y]) => `${x}px ${y}px 0 ${uiPalette.ink}`).join(', ')
 
 export const BOSS_SHOWTIME = Object.freeze({
   B01: { labelKey: 'lobby.showtime.B01', label: '돌진!', sounds: [{ id: 'bossRoar', volume: 0.9, rate: 0.9 }, { id: 'bossSpawn', volume: 0.62, delay: 170 }] },
@@ -162,7 +169,8 @@ export default function Lobby({ onStartStage, onOpenCoinShop, onOpenRanking, onO
     return loadPlayerRecords()
   }, [authUser?.uid, progressStatus, recordsRefreshVersion])
 
-  // 입장 버튼 무한 펄스는 추천 카드 하나(열린 스테이지 중 가장 마지막)만 돌린다. 카드마다 돌면 filter 리페인트가 카드 수만큼 쌓인다.
+  // 입장 버튼 무한 펄스는 추천 카드 하나(열린 스테이지 중 가장 마지막)만 돌린다(transform만 바꿔 다시 칠하지 않는다).
+  // 그 카드가 맨 위 큰 카드(hero)가 된다. DOM 순서(1→8)는 그대로 두고 보이는 순서만 바꾼다.
   const recommendedStageId = [...stageIds].reverse().find((id) => (
     (records == null ? id === 'stage1' : isStageUnlocked(id, records))
     && (getStageConfig(id).playable !== false || devAllStagesUnlocked)
@@ -265,16 +273,17 @@ export default function Lobby({ onStartStage, onOpenCoinShop, onOpenRanking, onO
     style.textContent = `
       @keyframes lobbyCardEnter { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
       @keyframes lobbyCtaPulse {
-        0%,100%{filter:drop-shadow(0 0 2px rgba(89,199,255,0.35)) brightness(1)}
-        50%{filter:drop-shadow(0 0 14px rgba(89,199,255,0.8)) brightness(1.16)}
+        0%,100%{transform:scale(1)}
+        50%{transform:scale(1.045)}
       }
+      @keyframes lobbyLockSpin { to{transform:translate3d(-100%,0,0)} }
       @keyframes lobbyTouchPulse {
         from{opacity:0.8;transform:translate(-50%,-50%) scale(0.25)}
         to{opacity:0;transform:translate(-50%,-50%) scale(1)}
       }
       /* 눌림 마이크로 인터랙션(인라인으로 불가) */
       .lobby-press{ transition: transform 90ms ease, filter 180ms ease, box-shadow 180ms ease }
-      .lobby-press:active{ transform: scale(0.96) }
+      .lobby-press:active{ transform: scale(0.96); animation: none !important }
       .lobby-press.lobby-touch-feedback{ filter:brightness(1.18);box-shadow:0 0 16px rgba(126,228,200,0.78) }
       .lobby-touch-pulse-active{ animation:lobbyTouchPulse 520ms ease-out both }
       /* ≡ 메뉴 항목 hover(마우스 기기만 — 터치에서 hover가 남지 않게) */
@@ -282,6 +291,16 @@ export default function Lobby({ onStartStage, onOpenCoinShop, onOpenRanking, onO
       /* 접근성/멀미 게이트: 모션 정지 */
       @media (prefers-reduced-motion: reduce){ .lobby-anim{ animation: none !important } }
       :root[data-reduced-effects] .lobby-anim{ animation: none !important }
+      /* 카드 장식(모두 고정 모양) */
+      .lobby-contact-shadow{ position:absolute;left:30%;bottom:5px;z-index:0;width:92px;height:20px;transform:translateX(-50%);pointer-events:none;background:radial-gradient(closest-side, rgba(8,6,20,0.72) 0%, rgba(8,6,20,0.5) 55%, rgba(8,6,20,0) 100%) }
+      .lobby-contact-shadow-hero{ bottom:2px;width:142px;height:28px }
+      .lobby-hero-tag{ position:absolute;top:-14px;right:10px;z-index:4;padding:5px 12px 6px;border:${uiBorders.strong};border-radius:999px;background:${uiPalette.danger};color:${uiPalette.paperLight};font-size:13px;line-height:1;font-weight:${uiType.weightHeavy};box-shadow:${uiShadows.pressSmall};pointer-events:none }
+      .lobby-rank-pill{ display:inline-flex;align-items:center;gap:4px;min-height:30px;padding:0 9px 0 6px;border:${uiBorders.strong};border-radius:999px;background:${uiPalette.chalkboard};color:${uiPalette.paperLight};font-size:11px;line-height:1;font-weight:${uiType.weightHeavy};box-sizing:border-box;white-space:nowrap }
+      .lobby-locked-text{ position:absolute;top:7px;left:8px;right:8px;z-index:2;pointer-events:none;text-align:left }
+      .lobby-locked-title{ display:grid;gap:2px;color:${uiPalette.paperLight};font-size:14px;line-height:1.15;font-weight:${uiType.weightHeavy};word-break:keep-all;text-shadow:${STROKE} }
+      .lobby-locked-number{ color:${uiPalette.reward};font-size:17px }
+      .lobby-lock-sprite{ position:absolute;left:5px;bottom:5px;z-index:4 }
+      .lobby-lock-hint{ position:absolute;left:0;right:0;bottom:0;z-index:3;min-height:34px;padding:4px 4px 4px 45px;border:0;background:rgba(8,10,28,0.78);color:#ffe9a8;font-family:inherit;font-size:11px;line-height:1.15;letter-spacing:-0.2px;font-weight:${uiType.weightHeavy};text-align:left;text-wrap:balance;word-break:keep-all;cursor:not-allowed }
       /* 배경 레이어(inset -15%)가 스크롤 영역을 넓혀 포커스 이동 때 컬럼이 옆으로 밀리지 않게 한다(clip 미지원이면 인라인 hidden). */
       .lobby-root{ overflow: clip !important }
       /* 가로 폰(세로 고정 컬럼 약 219px): 닉네임+코인을 첫 줄, 버튼 셋을 둘째 줄 오른쪽에 둔다. */
@@ -461,12 +480,14 @@ export default function Lobby({ onStartStage, onOpenCoinShop, onOpenRanking, onO
 
       <nav aria-label={t('lobby.menuAria')} style={styles.bottomNav}>
         <button type="button" className="lobby-press" data-ui-sfx="open" style={styles.bottomNavButton} onClick={() => { if (!showtimeStageId) { setWeaponModalInitialId(null); setModal('weapon') } }}>
+          <LobbyIcon name="weapon" />
           {t('lobby.weapons')}
           {newlyUnlockedWeaponIds?.length > 0 && <span data-testid="weapon-nav-new-badge" style={styles.weaponNewBadge}>NEW</span>}
         </button>
-        <button type="button" className="lobby-press" data-ui-sfx="open" style={styles.bottomNavButtonAccent} onClick={() => !showtimeStageId && onOpenRanking?.()}>{t('lobby.ranking')}</button>
-        <button type="button" className="lobby-press" data-ui-sfx="open" style={styles.bottomNavButtonReward} onClick={() => !showtimeStageId && onOpenCoinShop?.()}>{t('lobby.shop')}</button>
+        <button type="button" className="lobby-press" data-ui-sfx="open" style={styles.bottomNavButton} onClick={() => !showtimeStageId && onOpenRanking?.()}><LobbyIcon name="trophy" />{t('lobby.ranking')}</button>
+        <button type="button" className="lobby-press" data-ui-sfx="open" style={styles.bottomNavButtonReward} onClick={() => !showtimeStageId && onOpenCoinShop?.()}><LobbyIcon name="shop" />{t('lobby.shop')}</button>
         <button type="button" className="lobby-press" data-ui-sfx="open" style={styles.bottomNavButton} onClick={() => !showtimeStageId && onOpenMissionCenter?.()}>
+          <LobbyIcon name="mission" />
           {t('lobby.missions')}
           {claimableMissionCount > 0 && <span data-testid="mission-nav-badge" aria-label={t('missions.badgeAria', { count: claimableMissionCount })} style={styles.missionCountBadge}>{claimableMissionCount}</span>}
         </button>
@@ -483,6 +504,12 @@ export default function Lobby({ onStartStage, onOpenCoinShop, onOpenRanking, onO
       {rosariGateOpen && <RosariRoomSignInPopup onClose={() => setRosariGateOpen(false)} />}
     </div>
   )
+}
+
+// 영어 제목은 한국어보다 길어 보스 얼굴을 덮는다 — 길이에 따라 한 단계씩 줄인다(한국어·일본어는 12자 이하라 그대로).
+function longTitleStyle(title) {
+  if (title.length <= 12) return undefined
+  return { fontSize: title.length > 20 ? 'clamp(10px, 4.1cqw, 15px)' : 'clamp(11px, 4.9cqw, 18px)', lineHeight: 1.15 }
 }
 
 function showtimeLabel(translateFn, bossType) {
@@ -502,7 +529,9 @@ function StageCard({ index = 0, stageId, recommended = false, stage, unlocked, c
   const lobbyBossType = stage.lobbyBossType ?? stage.bossType
   // Card previews are decorative; the card/entry button owns the click.
   // Let swipes reach the list instead of either R3F Canvas capturing touch.
-  const previewStyle = { ...styles.cardBossPreview, pointerEvents: 'none', touchAction: 'pan-y' }
+  const hero = recommended && unlocked
+  const previewStyle = { ...styles.cardBossPreview, height: (hero ? HERO_STAGE_HEIGHT : CARD_STAGE_HEIGHT) + BOSS_POP_OUT, pointerEvents: 'none', touchAction: 'pan-y' }
+  const placeStyle = { ...styles.previewStack, height: hero ? HERO_STAGE_HEIGHT : CARD_STAGE_HEIGHT, ...lobbyPlaceBackground(stageId, true) }
   const playable = stage.playable !== false || devAllStagesUnlocked
   const unlockUnknown = recordsPending && !devAllStagesUnlocked && stageId !== 'stage1'
   const canStart = unlocked && playable && !unlockUnknown
@@ -550,8 +579,8 @@ function StageCard({ index = 0, stageId, recommended = false, stage, unlocked, c
       className="lobby-anim"
       style={{
         ...styles.card,
+        ...(hero ? styles.cardHero : null),
         ...(unlocked ? null : styles.cardLocked),
-        // 잠금 카드는 opacity:0.6 딤을 유지해야 하므로(fill:both가 1로 덮음) 해제 카드만 스태거.
         ...(unlocked
           ? {
               animation: 'lobbyCardEnter 420ms cubic-bezier(0.22, 1, 0.36, 1) both',
@@ -562,20 +591,23 @@ function StageCard({ index = 0, stageId, recommended = false, stage, unlocked, c
       aria-label={`${stage.label} ${localizedStageTitle}`}
       aria-describedby={isExpansionStage ? `${stageId}-description` : undefined}
       data-ui-sfx={cardUiSfx}
+      data-hero={hero ? 'true' : undefined}
       onClick={handleCardClick}
       onPointerEnter={() => preloadStageEntryAssets(stageId)}
       onFocus={() => preloadStageEntryAssets(stageId)}
     >
       {unlocked ? (
-        <div style={styles.previewStack} data-testid="stage-card-preview-row">
-          <StageBossPreview framing={stageBossPreview} bossType={lobbyBossType} motionToken={showtimeToken} reactOnTap={false} ariaLabel={t('lobby.bossPreviewAria', { stage: stageId })} style={previewStyle} />
+        <div style={placeStyle} data-testid="stage-card-preview-row">
+          <StageBossPreview stand framing={stageBossPreview} bossType={lobbyBossType} motionToken={showtimeToken} reactOnTap={false} ariaLabel={t('lobby.bossPreviewAria', { stage: stageId })} style={previewStyle} />
+          <span aria-hidden="true" className={hero ? 'lobby-contact-shadow lobby-contact-shadow-hero' : 'lobby-contact-shadow'} />
+          {hero ? <span data-testid="stage-card-hero-tag" className="lobby-hero-tag">{t('lobby.playNext')}</span> : null}
           {showtimeActive ? <span data-testid="stage-card-showtime" style={styles.showtimeLabel}>{isExpansionStage ? t(`stage.${stageId}.boss`) : showtimeLabel(t, lobbyBossType)}</span> : null}
           {cleared ? <span style={styles.previewClearBadge}>{t('lobby.cleared')}</span> : null}
           <div style={styles.previewTextLayer} data-testid="stage-card-preview-overlay">
             <div style={{ ...styles.cardTitleRow, ...styles.previewTitleRow }}>
-              <span style={styles.previewTitle}>
+              <span style={hero ? { ...styles.previewTitle, ...styles.previewTitleHero } : styles.previewTitle}>
                 <span>{stage.label}</span>
-                <span>{localizedStageTitle}</span>
+                <span style={longTitleStyle(localizedStageTitle)}>{localizedStageTitle}</span>
               </span>
             </div>
             <div style={styles.previewBest}>
@@ -588,16 +620,16 @@ function StageCard({ index = 0, stageId, recommended = false, stage, unlocked, c
                 type="button"
                 data-ui-sfx="none"
                 className="lobby-press lobby-anim"
-                style={recommended ? { ...styles.previewEnterButton, animation: 'lobbyCtaPulse 1600ms ease-in-out infinite' } : styles.previewEnterButton}
+                style={hero ? { ...styles.previewEnterButton, ...styles.previewEnterButtonHero, animation: 'lobbyCtaPulse 1600ms ease-in-out infinite' } : styles.previewEnterButton}
                 onClick={(event) => {
                   event.stopPropagation()
                   queueStart()
                 }}
-              >{t('lobby.enter')}</button>
-              <button type="button" className="lobby-press" data-ui-sfx="open" style={styles.rankingButton} onClick={(event) => {
+              >{hero ? <LobbyIcon name="play" size={20} /> : null}{t('lobby.enter')}</button>
+              <button type="button" className="lobby-press" data-ui-sfx="open" style={hero ? { ...styles.rankingButton, ...styles.rankingButtonHero } : styles.rankingButton} onClick={(event) => {
                 event.stopPropagation()
                 if (!showtimeStageId) onRanking()
-              }}>{t('lobby.scoreRecord')}</button>
+              }}><span className="lobby-rank-pill"><LobbyIcon name="trophy" size={16} />{t('lobby.scoreRecord')}</span></button>
             </>
           ) : (
             <>
@@ -614,51 +646,54 @@ function StageCard({ index = 0, stageId, recommended = false, stage, unlocked, c
                 data-ui-sfx={cardUiSfx}
                 disabled
                 onClick={(event) => event.stopPropagation()}
-              >{t('lobby.scoreRecord')}</button>
+              ><span className="lobby-rank-pill"><LobbyIcon name="trophy" size={16} />{t('lobby.scoreRecord')}</span></button>
             </>
           )}
         </div>
       ) : (
-        <div style={styles.previewStack} data-testid="stage-card-preview-row">
-          <StageLockPreview
-            ariaLabel={t('lobby.lockPreviewAria', { stage: stageId })}
-            style={previewStyle}
-          />
-          {cleared ? <span style={styles.previewClearBadge}>{t('lobby.cleared')}</span> : null}
-          <div style={styles.previewTextLayer} data-testid="stage-card-preview-overlay">
-            <div style={{ ...styles.cardTitleRow, ...styles.previewTitleRow }}>
-              <span style={styles.previewTitle}>
-                <span>{stage.label}</span>
-                <span>{localizedStageTitle}</span>
-              </span>
-            </div>
-            <div style={styles.previewBest}>
-              {t('lobby.bestRecord', { value: bestRecordValue })}
-            </div>
+        <div style={{ ...styles.previewStack, ...styles.lockedStack, ...lobbyPlaceBackground(stageId, false) }} data-testid="stage-card-preview-row">
+          {cleared ? <span style={{ ...styles.previewClearBadge, top: 'auto', bottom: 50 }}>{t('lobby.cleared')}</span> : null}
+          <div className="lobby-locked-text" data-testid="stage-card-preview-overlay">
+            <span className="lobby-locked-title">
+              <span className="lobby-locked-number">{stage.label}</span>
+              <span>{localizedStageTitle}</span>
+            </span>
+            {/* 잠긴 카드의 기록은 예전 기록이 남아 있을 때만 보인다("기록 없음"은 고장처럼 보였다). */}
+            {hasBestRecord ? <div style={styles.previewBest}>{t('lobby.bestRecord', { value: bestRecordValue })}</div> : null}
           </div>
+          <StageLockSprite ariaLabel={t('lobby.lockPreviewAria', { stage: stageId })} className="lobby-lock-sprite" />
           <button
             type="button"
-            style={{ ...styles.previewEnterButton, ...styles.previewDisabledButton, ...styles.lockedHintEntryButton }}
+            className="lobby-lock-hint"
             data-ui-sfx={cardUiSfx}
             disabled
             onClick={(event) => event.stopPropagation()}
           >{t(STAGE_UNLOCK_HINT_KEYS[stageId] ?? 'lobby.lockedDefault')}</button>
-          <button
-            type="button"
-            style={{ ...styles.rankingButton, ...styles.previewDisabledButton }}
-            data-ui-sfx={cardUiSfx}
-            disabled
-            onClick={(event) => event.stopPropagation()}
-          >{t('lobby.scoreRecord')}</button>
         </div>
       )}
       {isExpansionStage && (
-        <p id={`${stageId}-description`} style={styles.expansionDescription}>
+        <p id={`${stageId}-description`} style={unlocked ? styles.expansionDescription : styles.srOnly}>
           {t(`stage.${stageId}.description`, null, stage.description)}
         </p>
       )}
     </section>
   )
+}
+
+const bottomNavLayout = {
+  position: 'relative',
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: 3,
+  minWidth: 0,
+  minHeight: 58,
+  padding: '4px 4px 5px',
+  fontSize: 'clamp(10px, 3.6cqw, 13px)',
+  lineHeight: 1,
+  overflowWrap: 'anywhere',
+  boxShadow: uiShadows.pressSmall,
 }
 
 const styles = {
@@ -668,7 +703,7 @@ const styles = {
     height: '100%',
     display: 'flex',
     flexDirection: 'column',
-    background: 'linear-gradient(180deg, #18372f 0%, #131018 62%, #151019 100%)',
+    background: 'linear-gradient(180deg, #2c6653 0%, #1f4c3f 48%, #17382f 100%)',
     color: uiPalette.paperLight,
     fontFamily: uiType.family,
     boxSizing: 'border-box',
@@ -854,8 +889,8 @@ const styles = {
     padding: '7px 10px',
     border: uiBorders.strong,
     borderRadius: 8,
-    background: uiPalette.cta,
-    color: uiPalette.ink,
+    background: uiPalette.chalkboard,
+    color: uiPalette.paperLight,
     boxShadow: uiShadows.pressSmall,
   },
   seasonMainRow: {
@@ -869,8 +904,8 @@ const styles = {
     padding: '2px 7px',
     border: uiBorders.strong,
     borderRadius: 999,
-    background: uiPalette.ink,
-    color: uiPalette.reward,
+    background: uiPalette.reward,
+    color: uiPalette.ink,
     fontSize: 10,
     lineHeight: 1,
     fontWeight: uiType.weightHeavy,
@@ -890,7 +925,7 @@ const styles = {
     fontSize: 11,
     lineHeight: 1,
     fontWeight: 900,
-    color: 'rgba(5,2,9,0.72)',
+    color: uiPalette.mutedChalk,
   },
   stageList: {
     position: 'relative',
@@ -900,15 +935,20 @@ const styles = {
     width: '100%',
     maxWidth: 1080,
     alignSelf: 'center',
-    display: 'flex',
-    flexDirection: 'column',
+    // 열린 카드는 한 줄 전체, 잠긴 카드는 둘씩. 가로 화면의 좁은 컬럼(약 219px)에서는 잠긴 카드도 한 줄에 하나.
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+    alignContent: 'start',
+    containerType: 'inline-size', // 카드 글자가 컬럼 폭(cqw)에 맞춰 줄어든다
     gap: 12,
-    padding: '12px 12px max(16px, calc(env(safe-area-inset-bottom, 0px) + 12px))',
+    padding: '20px 12px max(16px, calc(env(safe-area-inset-bottom, 0px) + 12px))',
     overflowY: 'auto',
     boxSizing: 'border-box',
   },
   recordsPending: {
-    minHeight: 120,
+    gridColumn: '1 / -1',
+    order: -2,
+    minHeight: 44,
     display: 'grid',
     placeItems: 'center',
     color: uiPalette.paperLight,
@@ -931,34 +971,11 @@ const styles = {
   },
   bottomNavButton: {
     ...schoolButton('paper'),
-    position: 'relative',
-    minWidth: 0,
-    minHeight: 48,
-    padding: '0 4px',
-    fontSize: 'clamp(10px, 3.6cqw, 13px)',
-    lineHeight: 1,
-    overflowWrap: 'anywhere',
-    boxShadow: uiShadows.pressSmall,
-  },
-  bottomNavButtonAccent: {
-    ...schoolButton('primary'),
-    minWidth: 0,
-    minHeight: 48,
-    padding: '0 4px',
-    fontSize: 'clamp(10px, 3.6cqw, 13px)',
-    lineHeight: 1,
-    overflowWrap: 'anywhere',
-    boxShadow: uiShadows.pressSmall,
+    ...bottomNavLayout,
   },
   bottomNavButtonReward: {
     ...schoolButton('reward'),
-    minWidth: 0,
-    minHeight: 48,
-    padding: '0 4px',
-    fontSize: 'clamp(10px, 3.6cqw, 13px)',
-    lineHeight: 1,
-    overflowWrap: 'anywhere',
-    boxShadow: uiShadows.pressSmall,
+    ...bottomNavLayout,
   },
   weaponNewBadge: {
     position: 'absolute',
@@ -1003,6 +1020,8 @@ const styles = {
   },
   card: {
     ...schoolPanel('paper'),
+    gridColumn: '1 / -1',
+    minWidth: 0,
     flexShrink: 0,
     display: 'flex',
     flexDirection: 'column',
@@ -1010,8 +1029,13 @@ const styles = {
     padding: 5,
     boxSizing: 'border-box',
   },
+  cardHero: {
+    order: -1,
+    background: 'linear-gradient(180deg, #ffe27a 0%, #f2b233 100%)',
+  },
   cardLocked: {
-    opacity: 0.6,
+    gridColumn: 'auto',
+    background: '#3a4a86',
   },
   cardTop: {
     display: 'flex',
@@ -1020,9 +1044,33 @@ const styles = {
   previewStack: {
     position: 'relative',
     minWidth: 0,
+    border: uiBorders.strong,
+    borderRadius: 6,
+    boxSizing: 'border-box',
   },
   cardBossPreview: {
-    height: 144,
+    position: 'absolute',
+    left: 0,
+    bottom: 0,
+    zIndex: 1,
+    width: '60%',
+    border: 0,
+    borderRadius: 0,
+    background: 'none',
+  },
+  lockedStack: {
+    height: 130,
+    overflow: 'hidden',
+  },
+  srOnly: {
+    position: 'absolute',
+    width: 1,
+    height: 1,
+    margin: -1,
+    padding: 0,
+    overflow: 'hidden',
+    clipPath: 'inset(50%)',
+    whiteSpace: 'nowrap',
   },
   cardHead: {
     minWidth: 0,
@@ -1036,7 +1084,7 @@ const styles = {
   previewTextLayer: {
     position: 'absolute',
     top: 9,
-    left: 10,
+    left: '42%',
     right: 10,
     zIndex: 2,
     pointerEvents: 'none',
@@ -1071,16 +1119,29 @@ const styles = {
     fontWeight: uiType.weightHeavy,
     textShadow: `0 2px 0 ${uiPalette.ink}`,
   },
+  // 카드마다 파란 버튼이 셋씩 외치던 것을 정리: 큰 노란 버튼은 다음 판 하나, 나머지는 종이색.
   previewEnterButton: {
-    ...schoolButton('primary'),
+    ...schoolButton('paper'),
     position: 'absolute',
     right: 10,
     bottom: 10,
     zIndex: 3,
-    minWidth: 132,
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    minWidth: '30%',
     minHeight: 44,
-    fontSize: 16,
+    padding: '0 8px',
+    fontSize: 'clamp(12px, 4.4cqw, 16px)',
     letterSpacing: 0.5,
+  },
+  previewEnterButtonHero: {
+    ...schoolButton('reward'),
+    background: 'linear-gradient(180deg, #ffe95c 0%, #ffb800 100%)',
+    minWidth: '45%',
+    minHeight: 56,
+    fontSize: 'clamp(14px, 6cqw, 22px)',
   },
   cardTitleRow: {
     display: 'flex',
@@ -1105,10 +1166,15 @@ const styles = {
     display: 'grid',
     gap: 2,
     color: uiPalette.paperLight,
-    fontSize: 19,
+    fontSize: 'clamp(13px, 5.2cqw, 19px)',
     lineHeight: 1.15,
     fontWeight: uiType.weightHeavy,
-    textShadow: `0 2px 0 ${uiPalette.ink}, 2px 0 0 ${uiPalette.ink}, -2px 0 0 ${uiPalette.ink}`,
+    textShadow: STROKE,
+  },
+  previewTitleHero: {
+    marginTop: 8,
+    fontSize: 'clamp(15px, 7.1cqw, 26px)',
+    lineHeight: 1.1,
   },
   tagCleared: {
     flex: '0 0 auto',
@@ -1141,23 +1207,26 @@ const styles = {
   previewBest: {
     marginTop: 5,
     color: uiPalette.paperLight,
-    fontSize: 12,
+    fontSize: 'clamp(9px, 3.3cqw, 12px)',
     lineHeight: 1.2,
     fontWeight: 900,
-    textShadow: `0 2px 0 ${uiPalette.ink}, 1px 0 0 ${uiPalette.ink}, -1px 0 0 ${uiPalette.ink}`,
+    textShadow: STROKE,
   },
+  // 터치 영역은 44px, 보이는 알약은 30px.
   rankingButton: {
-    ...schoolButton('paper'),
     position: 'absolute',
-    top: 34,
-    left: 10,
+    right: 'calc(30% + 16px)',
+    bottom: 10,
     zIndex: 3,
-    width: 74,
-    minWidth: 74,
     minHeight: 44,
-    padding: '0 6px',
-    fontSize: 10,
-    lineHeight: 1.05,
+    padding: 0,
+    border: 0,
+    background: 'none',
+    cursor: 'pointer',
+  },
+  rankingButtonHero: {
+    right: 10,
+    bottom: 72,
   },
   previewDisabledButton: {
     background: '#9aa0a6',
@@ -1166,13 +1235,6 @@ const styles = {
     animation: 'none',
     opacity: 0.92,
     filter: 'none',
-  },
-  lockedHintEntryButton: {
-    padding: '0 8px',
-    fontSize: 11,
-    lineHeight: 1.12,
-    letterSpacing: 0,
-    whiteSpace: 'normal',
   },
   lockHint: {
     padding: '9px 11px',

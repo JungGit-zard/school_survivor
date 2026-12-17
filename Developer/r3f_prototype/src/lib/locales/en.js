@@ -103,6 +103,7 @@ export default {
   'lobby.cleared': 'CLEARED',
   'lobby.bestRecord': 'Best: {value}',
   'lobby.noRecord': 'No record',
+  'lobby.playNext': 'PLAY NEXT',
   'lobby.enter': 'ENTER',
   'lobby.scoreRecord': 'Score board',
   'lobby.comingSoon': 'Coming soon',

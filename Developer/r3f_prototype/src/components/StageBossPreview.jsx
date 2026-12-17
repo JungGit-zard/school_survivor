@@ -50,6 +50,21 @@ export function resolveBossPreviewZoom(baseZoom) {
   return baseZoom
 }
 
+// ── 서 있는 자세(로비 카드, 2026-12-18) ──────────────────────────────────────
+// 카드 그림의 바닥에 발을 딛도록 전신을 담는다. 값은 카메라 위쪽 방향으로 잰 전신의 위/발 끝(월드 단위, 그룹 원점 기준,
+// scripts/lobby_places/bakePlaces.jsx 로 보스를 그려 잰 값). 스튜디오 zoom은 상한으로 그대로 쓰고, 카드보다 크면 카드에 맞춘다.
+export const BOSS_STAND_EXTENT = Object.freeze({
+  B01: [1.27, -0.66], B02: [1.27, -0.63], B03: [1.21, -0.77], B04: [1.6, -0.88],
+  B05: [1.21, -0.82], B10: [1.23, -0.84], B11: [1.2, -0.8], B12: [1.5, -0.81],
+})
+const CAMERA_UP_Y = 5.5 / Math.hypot(5.5, 2.2) // 카메라 [0, 2.2, 5.5] → 원점 응시일 때 월드 Y가 화면 세로로 보이는 비율
+export function resolveStandingFrame(bossType, heightPx, studioZoom, footPx = 14) {
+  const [top, foot] = BOSS_STAND_EXTENT[bossType] ?? BOSS_STAND_EXTENT.B01
+  const h = heightPx > 0 ? heightPx : 144
+  const zoom = Math.min(studioZoom, (h - footPx - 4) / ((top - foot) * CAMERA_UP_Y))
+  return { zoom, baseY: -(h / 2 - footPx) / (CAMERA_UP_Y * zoom) - foot }
+}
+
 // 모션 게이트: prefers-reduced-motion 또는 data-reduced-effects면 완전 정적.
 function motionAllowed() {
   if (typeof window === 'undefined') return false
@@ -98,7 +113,7 @@ function LobbyFrameCap({ fps = LOBBY_BOSS_PREVIEW_FPS }) {
 // Canvas 자식: R3F 훅(useThree/useFrame)은 반드시 여기 안에서만 호출.
 // demand 루프 유지 — 버스트/패럴랙스가 진행 중일 때만 invalidate()로 프레임을 요청하고,
 // settle되면 아무 것도 안 해서 정적으로 되돌아간다.
-function ReactiveBoss({ framing, bossType, enabled, staticPose, burstRef, parallaxRef, invalidateRef }) {
+function ReactiveBoss({ framing, bossType, stand = false, enabled, staticPose, burstRef, parallaxRef, invalidateRef }) {
   const groupRef = useRef(null)
   const invalidate = useThree((s) => s.invalidate)
   const lastBurstRef = useRef(0)
@@ -106,7 +121,10 @@ function ReactiveBoss({ framing, bossType, enabled, staticPose, burstRef, parall
   const tiltRef = useRef({ x: 0, y: 0 })
 
   // 얼굴 중앙 앵커 기준 Y. panY/bobY는 그 위에서의 미세 오프셋으로 동작한다.
-  const baseY = resolveBossPreviewBaseY(bossType)
+  // stand: 발을 바닥선에 맞춘다(panY는 얼굴 중앙 기준 값이라 쓰지 않는다).
+  const heightPx = useThree((s) => s.size?.height ?? 0)
+  const baseY = stand ? resolveStandingFrame(bossType, heightPx, framing.zoom).baseY : resolveBossPreviewBaseY(bossType)
+  const panY = stand ? 0 : framing.panY
 
   // 래퍼 div의 포인터 핸들러가 온디맨드 프레임을 kick할 수 있도록 invalidate 노출.
   useEffect(() => {
@@ -124,7 +142,7 @@ function ReactiveBoss({ framing, bossType, enabled, staticPose, burstRef, parall
       g.scale.setScalar(1)
       g.rotation.x = BASE_ROT_X
       g.rotation.y = BASE_ROT_Y
-      g.position.y = baseY + framing.panY
+      g.position.y = baseY + panY
       return
     }
 
@@ -183,7 +201,7 @@ function ReactiveBoss({ framing, bossType, enabled, staticPose, burstRef, parall
 
     g.rotation.x = BASE_ROT_X + cur.x + pitchNudge
     g.rotation.y = BASE_ROT_Y + cur.y + yawNudge
-    g.position.y = baseY + framing.panY + bobY // 반동(bobY)은 얼굴 중앙 앵커 위 미세 오프셋
+    g.position.y = baseY + panY + bobY // 반동(bobY)은 얼굴 중앙 앵커 위 미세 오프셋
 
     if (active) invalidate() // 진행 중일 때만 다음 프레임 요청 → settle되면 demand 재개
   })
@@ -192,7 +210,7 @@ function ReactiveBoss({ framing, bossType, enabled, staticPose, burstRef, parall
     <group
       ref={groupRef}
       rotation={[BASE_ROT_X, BASE_ROT_Y, 0]}
-      position={[framing.panX, baseY + framing.panY, 0]}
+      position={[framing.panX, baseY + panY, 0]}
     >
       {/* showHealthBar={false}라 hp는 렌더에 쓰이지 않는다. 하드코딩 1150은 보스별 실제 HP와
           어긋난 채(B03은 1246, B04는 1500) 죽어 있던 값이라 제거했다 — 필요해지면
@@ -205,7 +223,9 @@ function ReactiveBoss({ framing, bossType, enabled, staticPose, burstRef, parall
 // R3F applies the Canvas camera prop only once, so zoom is synced here on the live
 // camera. Remounting the Canvas per zoom step (a Canvas keyed by zoom) created a new
 // WebGL context per wheel/slider step and could evict the Studio's main context.
-function ZoomSync({ zoom }) {
+function ZoomSync({ zoom: studioZoom, standBossType = null }) {
+  const heightPx = useThree((s) => s.size?.height ?? 0)
+  const zoom = standBossType ? resolveStandingFrame(standBossType, heightPx, studioZoom).zoom : studioZoom
   const camera = useThree((s) => s.camera)
   const invalidate = useThree((s) => s.invalidate)
   useLayoutEffect(() => {
@@ -226,6 +246,7 @@ export default function StageBossPreview({
   bossType = 'B01',
   motionToken = 0,
   reactOnTap = true,
+  stand = false,
 }) {
   const frame = normalizeStageBossPreview(framing)
   // 카드에 표시되는 zoom 값을 모든 보스의 실제 카메라 zoom에 그대로 반영한다.
@@ -355,13 +376,14 @@ export default function StageBossPreview({
           쇼타임 버스트는 이 보행과 별개인 바깥 래퍼 반응이며,
           framing 변경은 기존처럼 스튜디오 실시간 sync를 그대로 반영한다. */}
       <Canvas frameloop={frameloop} data-frame-cap={lobbyFrameCap ? LOBBY_BOSS_PREVIEW_FPS : undefined} orthographic camera={cameraOptions} dpr={[1, 1.5]} gl={{ stencil: true, antialias: true }}>
-        <ZoomSync zoom={renderZoom} />
+        <ZoomSync zoom={renderZoom} standBossType={stand ? bossType : null} />
         {lobbyFrameCap ? <LobbyFrameCap /> : null}
         <ambientLight intensity={0.7} />
         <directionalLight position={[3, 5, 4]} intensity={2.6} />
         <ReactiveBoss
           framing={frame}
           bossType={bossType}
+          stand={stand}
           enabled={motionEnabled}
           staticPose={staticPose}
           burstRef={burstRef}

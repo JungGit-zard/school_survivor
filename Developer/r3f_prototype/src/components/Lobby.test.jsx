@@ -44,12 +44,6 @@ vi.mock('../lib/sfxRegistry.js', () => ({
   playSfx: vi.fn(),
 }))
 
-vi.mock('./StageLock.jsx', () => ({
-  StageLockPreview: ({ style = null, testId = 'stage-lock-preview', ariaLabel = '잠긴 스테이지 3D 자물쇠' }) => (
-    <div data-testid={testId} aria-label={ariaLabel} style={style ?? undefined} />
-  ),
-}))
-
 vi.mock('./StageBossPreview.jsx', async () => {
   const ReactActual = await vi.importActual('react')
   const { default: React, useEffect, useState } = ReactActual
@@ -466,8 +460,11 @@ describe('Lobby', () => {
     const previewRows = Array.from(view.container.querySelectorAll('[data-testid="stage-card-preview-row"]'))
     const stageControls = previewRows.flatMap((row) => Array.from(row.querySelectorAll('button')))
 
-    expect(stageControls).toHaveLength(previewRows.length * 2)
-    stageControls.forEach((button) => {
+    // 열린 카드 = 입장 + 점수 기록, 잠긴 카드 = 여는 조건 띠 하나(누를 수 없는 안내라 44px 대상이 아니다).
+    expect(stageControls).toHaveLength(previewRows.length + 1)
+    const tappable = stageControls.filter((button) => !button.disabled)
+    expect(tappable).toHaveLength(2)
+    tappable.forEach((button) => {
       expect(Number.parseFloat(button.style.minHeight)).toBeGreaterThanOrEqual(44)
     })
 
@@ -531,32 +528,21 @@ describe('Lobby', () => {
     const stage4Card = findStageCard(view.container, 'Stage 4 급식실 대탈출')
     const lockPreview = stage4Card.querySelector('[data-testid="stage-lock-preview"]')
     const disabledEntry = findButtonByText(stage4Card, 'Stage 3 탈출 시 열림')
-    const rankingButton = findButtonByText(stage4Card, '점수 기록')
 
     expect(lockPreview).toBeTruthy()
     expect(lockPreview.getAttribute('aria-label')).toBe('stage4 잠김 3D 자물쇠')
     expect(stage4Card.querySelector('[data-testid="stage-boss-preview"]')).toBeFalsy()
     expect(stage4Card.textContent).not.toContain('🔒 Stage 3 탈출 시 열림')
     expect(disabledEntry.disabled).toBe(true)
-    expect(disabledEntry.style.position).toBe('absolute')
-    expect(disabledEntry.style.right).toBe('10px')
-    expect(disabledEntry.style.bottom).toBe('10px')
-    expect(disabledEntry.style.minWidth).toBe('132px')
-    expect(disabledEntry.style.minHeight).toBe('44px')
-    expect(disabledEntry.style.fontSize).toBe('11px')
-    expect(rankingButton.disabled).toBe(true)
-    expect(rankingButton.style.position).toBe('absolute')
-    expect(rankingButton.style.top).toBe('34px')
-    expect(rankingButton.style.left).toBe('10px')
-    expect(rankingButton.style.width).toBe('74px')
-    expect(rankingButton.style.minHeight).toBe('44px')
+    // 잠긴 카드(2026-12-18): 눌러도 안 되는 회색 '점수 기록'·'기록 없음'을 없애고 여는 조건만 아래 띠에 보인다.
+    expect(findButtonByText(stage4Card, '점수 기록')).toBeFalsy()
+    expect(stage4Card.textContent).not.toContain('기록 없음')
     expect(stage4Card.children).toHaveLength(1)
 
     act(() => {
       stage4Card.dispatchEvent(new MouseEvent('click', { bubbles: true }))
       lockPreview.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }))
       disabledEntry.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-      rankingButton.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     })
 
     expect(onStartStage).not.toHaveBeenCalled()
@@ -581,7 +567,6 @@ describe('Lobby', () => {
       const previewRow = card.querySelector('[data-testid="stage-card-preview-row"]')
       const lockPreview = card.querySelector('[data-testid="stage-lock-preview"]')
       const disabledEntry = findButtonByText(card, hint)
-      const rankingButton = findButtonByText(card, '점수 기록')
 
       expect(previewRow).toBeTruthy()
       expect(lockPreview).toBeTruthy()
@@ -589,18 +574,16 @@ describe('Lobby', () => {
       expect(card.querySelector('[data-testid="stage-boss-preview"]')).toBeFalsy()
       expect(card.textContent).not.toContain(`🔒 ${hint}`)
       expect(previewRow.contains(disabledEntry)).toBe(true)
-      expect(previewRow.contains(rankingButton)).toBe(true)
+      expect(findButtonByText(card, '점수 기록')).toBeFalsy()
       expect(disabledEntry.disabled).toBe(true)
-      expect(rankingButton.disabled).toBe(true)
-      expect(disabledEntry.style.position).toBe('absolute')
-      expect(rankingButton.style.position).toBe('absolute')
+      // 잠긴 카드는 WebGL 캔버스를 쓰지 않는다(폰의 컨텍스트 상한).
+      expect(card.querySelector('canvas')).toBeNull()
       expect(card.children).toHaveLength(1)
 
       act(() => {
         card.dispatchEvent(new MouseEvent('click', { bubbles: true }))
         lockPreview.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }))
         disabledEntry.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-        rankingButton.dispatchEvent(new MouseEvent('click', { bubbles: true }))
       })
     }
 
@@ -781,7 +764,11 @@ describe('Lobby', () => {
     const preview = previewRow.querySelector('[data-testid="stage-boss-preview"]')
     const overlay = previewRow.querySelector('[data-testid="stage-card-preview-overlay"]')
 
-    expect(preview.style.height).toBe('144px')
+    // Stage 1만 열린 계정: Stage 1이 다음 판 큰 카드. 보스 캔버스는 그림보다 커서 머리가 틀 위로 나온다.
+    const hero = previewRow.parentElement
+    expect(hero.dataset.hero).toBe('true')
+    expect(Number.parseFloat(preview.style.height)).toBeGreaterThan(Number.parseFloat(previewRow.style.height))
+    expect(previewRow.style.backgroundImage).toContain('stage1')
     expect(previewRow.parentElement.style.padding).toBe('5px')
     expect(previewRow.firstElementChild).toBe(preview)
     expect(overlay.style.position).toBe('absolute')
@@ -807,8 +794,7 @@ describe('Lobby', () => {
 
     const rankingButton = findButtonByText(view.container, '점수 기록')
     expect(rankingButton.style.position).toBe('absolute')
-    expect(rankingButton.style.top).toBe('34px')
-    expect(rankingButton.style.left).toBe('10px')
+    expect(rankingButton.style.minHeight).toBe('44px')
 
     view.unmount()
   })

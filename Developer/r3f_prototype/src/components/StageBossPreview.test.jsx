@@ -7,6 +7,8 @@ import * as THREE from 'three'
 import StageBossPreview, {
   resolveBossPreviewBaseY,
   resolveBossPreviewZoom,
+  resolveStandingFrame,
+  BOSS_STAND_EXTENT,
   FACE_LOCAL_Y,
   ENEMY_VISUAL_SCALE,
   LOBBY_BOSS_PREVIEW_FPS,
@@ -360,5 +362,17 @@ describe('StageBossPreview lobby scroll/load', () => {
     expect(canvas().dataset.frameloop).toBe('demand')
     expect(canvas().dataset.frameCap).toBe(String(LOBBY_BOSS_PREVIEW_FPS))
     expect(preview.dataset.onScreen).toBe('true')
+  })
+
+  it('stands every lobby boss on the card floor with the whole body inside the canvas', () => {
+    const up = 5.5 / Math.hypot(5.5, 2.2)
+    for (const [bossType, [top, foot]] of Object.entries(BOSS_STAND_EXTENT)) {
+      for (const height of [154, 226]) for (const studioZoom of [60, 110, 180]) {
+        const { zoom, baseY } = resolveStandingFrame(bossType, height, studioZoom, 14)
+        expect(zoom).toBeLessThanOrEqual(studioZoom)
+        expect(height / 2 + (baseY + foot) * up * zoom).toBeCloseTo(14, 5) // 발끝 = 아래에서 14px
+        expect(height / 2 + (baseY + top) * up * zoom).toBeLessThanOrEqual(height) // 머리끝이 잘리지 않는다
+      }
+    }
   })
 })

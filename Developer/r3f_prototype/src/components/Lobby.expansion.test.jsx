@@ -20,7 +20,7 @@ vi.mock('../lib/sfxRegistry.js', () => ({ playSfx: vi.fn() }))
 vi.mock('./gameCanvasLoader.js', () => ({ preloadGameCanvasChunk: vi.fn(() => Promise.resolve()) }))
 vi.mock('../lib/stageEntryPreload.js', () => ({ preloadStageEntryAssets: vi.fn() }))
 vi.mock('../lib/firebaseRanking.js', () => ({ getActiveSeason: () => ({ active: false }), fetchMyStageBests: async () => ({}) }))
-vi.mock('./StageLock.jsx', () => ({ StageLockPreview: ({ style }) => <div data-testid="locked-preview" style={style} /> }))
+vi.mock('./StageLockSprite.jsx', () => ({ default: () => <div data-testid="locked-preview" /> }))
 vi.mock('./StageBossPreview.jsx', () => ({ default: ({ bossType, style }) => <div data-testid="boss-preview" data-boss-type={bossType} style={style} /> }))
 
 const ids = ['stage6', 'stage7', 'stage8', 'stage9', 'stage10']
@@ -90,7 +90,7 @@ describe('expansion lobby UI', () => {
     const onStartStage = vi.fn()
     render({ onStartStage })
     expect(entry(card(id)).disabled).toBe(true)
-    expect(card(id).querySelector('[data-testid="locked-preview"]').style.pointerEvents).toBe('none')
+    expect(card(id).querySelector('[data-testid="locked-preview"]')).not.toBeNull()
     click(card(id))
     act(() => vi.advanceTimersByTime(1000))
     expect(onStartStage).not.toHaveBeenCalled()
