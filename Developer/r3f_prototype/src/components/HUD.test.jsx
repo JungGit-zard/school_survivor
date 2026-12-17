@@ -163,7 +163,7 @@ describe('bottom-right pause control', () => {
       expect(hp?.style.bottom).toBe('var(--hud-hp-bottom)')
       expect(hp?.style.getPropertyValue('--hud-hp-bottom')).toBe('calc(16px + env(safe-area-inset-bottom, 0px))')
       expect(weaponBar?.style.bottom).toBe('var(--hud-weapon-bottom)')
-      expect(weaponBar?.style.getPropertyValue('--hud-weapon-bottom')).toBe('calc(60px + env(safe-area-inset-bottom, 0px))')
+      expect(weaponBar?.style.getPropertyValue('--hud-weapon-bottom')).toBe('calc(46px + env(safe-area-inset-bottom, 0px))')
     } finally {
       act(() => { root.unmount() })
     }

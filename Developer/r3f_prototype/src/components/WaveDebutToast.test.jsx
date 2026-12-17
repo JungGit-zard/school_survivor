@@ -2,8 +2,11 @@
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import WaveDebutToast from './WaveDebutToast.jsx'
-import { announceWaveSpecialSpawn } from '../lib/waveDebutNotice.js'
+import WaveDebutToast, { debutHint } from './WaveDebutToast.jsx'
+import en from '../lib/locales/en.js'
+import ja from '../lib/locales/ja.js'
+import ko from '../lib/locales/ko.js'
+import { WAVE_DEBUT_ROLE_LINES, announceWaveSpecialSpawn } from '../lib/waveDebutNotice.js'
 import { useGameStore } from '../store/useGameStore.js'
 
 let root
@@ -28,14 +31,25 @@ afterEach(() => {
 })
 
 describe('WaveDebutToast', () => {
-  it('shows the role dot, the in-game name and the role line once per species', () => {
+  it('finds a short hint in every role line of every language', () => {
+    for (const dict of [ko, en, ja]) {
+      for (const key of Object.keys(WAVE_DEBUT_ROLE_LINES)) {
+        const line = dict[`waveDebut.role.${key}`]
+        expect(line.split(' · ').length).toBe(2)
+        expect(debutHint(line).length).toBeGreaterThan(1)
+      }
+    }
+  })
+
+  it('shows the role dot, the in-game name and a one-line hint once per species', () => {
     render()
     act(() => announceWaveSpecialSpawn('E02', '탱크'))
     const el = toast()
     expect(el).not.toBeNull()
     expect(el.dataset.role).toBe('tank')
     expect(el.textContent).toContain('덩치 좀비')
-    expect(el.textContent).toContain('탱크 · 단단함')
+    expect(el.textContent).toContain('단단함')
+    expect(el.textContent).not.toContain('탱크') // 종류는 왼쪽 칸 색이 말한다
     expect(host.querySelector('[data-testid="wave-debut-dot"]').style.background).toBe('rgb(224, 69, 58)')
     expect(el.style.pointerEvents).toBe('none')
     expect(el.querySelector('button')).toBeNull()

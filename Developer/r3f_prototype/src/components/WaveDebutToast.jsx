@@ -15,6 +15,9 @@ function guideBandTaken() {
   return typeof document !== 'undefined' && document.querySelector(GUIDE_BAND_SELECTOR) != null
 }
 
+// 역할 줄은 '종류 · 무엇을 하나' 꼴이다. 한 줄 안내에는 뒤쪽 풀이만 쓴다(종류는 왼쪽 칸 색이 말한다). 세 언어 모두 같은 꼴이다.
+export const debutHint = (line) => line.split(' · ').pop()
+
 // 웨이브 특수 첫 등장 자막(lib/waveDebutNotice.js). 프레임 경로에는 아무것도 붙이지 않는다:
 // 스폰 다리에서 첫 등장일 때만 깨어나 100ms 간격으로 줄을 넘기고, 리렌더는 자막이 바뀔 때뿐이다. 줄이 비면 타이머를 끈다.
 export default function WaveDebutToast({ gameKey, hidden = false }) {
@@ -69,7 +72,7 @@ export default function WaveDebutToast({ gameKey, hidden = false }) {
       className="wave-debut-in"
       lead={<span aria-hidden="true" className="hud-note-icon" data-icon="!" data-testid="wave-debut-dot" style={{ ...styles.dot, background: info.color }} />}
       title={getZombieTypeLabel(notice.type)}
-      sub={t(`waveDebut.role.${info.key}`, null, info.line)}
+      sub={debutHint(t(`waveDebut.role.${info.key}`, null, info.line))}
     >
       <style>{TOAST_CSS}</style>
     </HudNotice>
@@ -84,5 +87,5 @@ const TOAST_CSS = `
 
 // 자리·바탕은 HUD 안내 칸(HUD.jsx hud-notices)과 HudNotice가 정한다. 왼쪽 색 칸만 역할 색을 쓴다.
 const styles = {
-  dot: { flex: '0 0 auto', width: 24, height: 24, boxSizing: 'border-box', borderRadius: 5, display: 'grid', placeItems: 'center', color: uiPalette.ink, fontSize: 17, fontWeight: uiType.weightHeavy, lineHeight: 1 },
+  dot: { flex: '0 0 auto', width: 20, height: 20, boxSizing: 'border-box', borderRadius: 5, display: 'grid', placeItems: 'center', color: uiPalette.ink, fontSize: 15, fontWeight: uiType.weightHeavy, lineHeight: 1 },
 }

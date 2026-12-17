@@ -1566,6 +1566,7 @@ export default function HUD({
       .hud-note-icon::before { content:attr(data-icon); }
       /* 안내 칸: 한꺼번에 둘까지만. 경고가 DOM 앞쪽이라 항상 먼저 보인다. */
       .hud-notices > .hud-note ~ .hud-note ~ .hud-note { display:none !important; }
+      .hud-notices:has(> .hud-boss-bar) { padding-top:0 !important; }
       @keyframes gameoverGrayscaleFade {
         0%{opacity:0;backdrop-filter:grayscale(0);-webkit-backdrop-filter:grayscale(0)}
         100%{opacity:1;backdrop-filter:grayscale(1);-webkit-backdrop-filter:grayscale(1)}
@@ -1817,7 +1818,7 @@ export default function HUD({
       </div>
 
       {/* Active weapon icons — HP바 위 가로 나열 */}
-      <div data-testid="weapon-icon-bar" style={styles.weaponIconBar}>
+      <div data-testid="weapon-icon-bar" style={activeWeapons.length ? styles.weaponIconBar : { ...styles.weaponIconBar, display: 'none' }}>
         {activeWeapons.map(([k]) => {
           const src = getWeaponUpgradeIconSrc(WEAPON_KEY_TO_ICON[k])
           if (!src) return null
@@ -2699,10 +2700,11 @@ const styles = {
   clock: { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, height: 44 },
   notices: {
     position: 'absolute',
-    top: `calc(${HUD_SAFE_TOP} + ${HUD_HEADER_HEIGHT_PX + 8}px)`,
+    top: `calc(${HUD_SAFE_TOP} + ${HUD_HEADER_HEIGHT_PX}px)`,
     left: HUD_SAFE_LEFT,
     right: HUD_SAFE_RIGHT,
-    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6,
+    paddingTop: 7, // 보스 줄이 있으면 0 — 띠에 붙는다(.hud-notices:has)
+    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5,
     pointerEvents: 'none',
   },
   milestoneToast: { animation: 'milestonePop 2s ease-in-out forwards' },
@@ -2895,7 +2897,7 @@ const styles = {
   hpRow: {
     position: 'absolute', bottom: 'var(--hud-hp-bottom)', '--hud-hp-bottom': 'calc(16px + env(safe-area-inset-bottom, 0px))', left: '50%', transform: 'translateX(-50%)',
     display: 'flex', alignItems: 'center', gap: 8,
-    width: 'calc(100% - 28px)', maxWidth: 360, height: 36,
+    width: 'calc(100% - 28px)', maxWidth: 360, height: 32,
     boxSizing: 'border-box',
     // 2026-12-05 폰 QA: 눈송이·좀비가 지나가면 흰 HP 숫자가 묻혔다. 상단 띠와 같은 불투명한 판을 깔아 뒤에 무엇이 와도 읽힌다.
     padding: '0 6px 0 10px',
@@ -2906,27 +2908,28 @@ const styles = {
     // 표시 전용. 'auto'면 이 줄에서 시작한 터치가 캔버스에 닿지 않아 조이스틱이 안 뜬다.
     pointerEvents: 'none',
   },
-  hpLabel: { color: '#ffffff', fontSize: 16, fontWeight: uiType.weightHeavy, lineHeight: 1 },
+  hpLabel: { color: '#ffffff', fontSize: 15, fontWeight: uiType.weightHeavy, lineHeight: 1 },
   hpNum: {
     position: 'absolute', inset: 0, display: 'grid', placeItems: 'center',
     color: '#ffffff', fontFamily: uiType.numeric, fontSize: 15, fontWeight: uiType.weightHeavy, fontVariantNumeric: 'tabular-nums', lineHeight: 1,
     textShadow: `0 1px 0 ${uiPalette.ink}, 0 -1px 0 ${uiPalette.ink}, 1px 0 0 ${uiPalette.ink}, -1px 0 0 ${uiPalette.ink}`,
   },
-  xpRow: { display: 'flex', alignItems: 'stretch', height: 16, background: uiPalette.ink, pointerEvents: 'none' },
-  xpTrack: { position: 'relative', flex: 1, minWidth: 0, background: '#26302b', overflow: 'hidden', pointerEvents: 'none' },
+  xpRow: { display: 'flex', alignItems: 'stretch', height: 18, background: uiPalette.ink, pointerEvents: 'none' },
+  xpTrack: { position: 'relative', flex: 1, minWidth: 0, background: '#5b8270', overflow: 'hidden', pointerEvents: 'none' },
   // 열 칸 눈금 — 다음 레벨까지 얼마나 남았는지 칸 수로 읽힌다.
   xpTicks: {
     position: 'absolute', inset: 0,
-    background: `repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), ${uiPalette.ink} calc(10% - 2px) 10%)`,
+    background: `repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), rgba(5, 2, 9, 0.45) calc(10% - 2px) 10%)`,
   },
+  // 레벨 칸과 같은 라임색이라 '레벨 칸에서 자라나는 줄'로 읽힌다. 0이어도 시작점은 보인다.
   xpFill: {
-    height: '100%',
-    background: 'linear-gradient(180deg, #b4f79a 0%, #62d655 45%, #3fae3f 100%)',
+    height: '100%', minWidth: 7,
+    background: 'linear-gradient(180deg, #f1ff8f 0%, #c9f53a 40%, #a8dc1c 100%)',
     transition: 'width 0.15s',
   },
   playerLevelLabel: {
-    flex: '0 0 auto', padding: `0 8px 0 ${HUD_SAFE_LEFT}`, marginRight: 2, background: uiPalette.paper, color: uiPalette.ink,
-    fontFamily: uiType.numeric, fontSize: 13, fontWeight: uiType.weightHeavy, lineHeight: '16px', whiteSpace: 'nowrap', pointerEvents: 'none',
+    flex: '0 0 auto', padding: `0 8px 0 ${HUD_SAFE_LEFT}`, marginRight: 2, background: '#c9f53a', color: uiPalette.ink,
+    fontFamily: uiType.numeric, fontSize: 16, fontWeight: uiType.weightHeavy, lineHeight: '17px', whiteSpace: 'nowrap', pointerEvents: 'none',
   },
   barBg: {
     position: 'relative',
@@ -2940,16 +2943,17 @@ const styles = {
   },
   barFill: { height: '100%', transition: 'width 0.15s', boxShadow: 'inset 0 5px 0 rgba(255, 255, 255, 0.22)' },
   weaponIconBar: {
-    position: 'absolute', bottom: 'var(--hud-weapon-bottom)', '--hud-weapon-bottom': 'calc(60px + env(safe-area-inset-bottom, 0px))', left: '50%', transform: 'translateX(-50%)',
-    display: 'flex', flexDirection: 'row', gap: 4, alignItems: 'center',
+    // HP 판 윗변에 붙은 서랍(판 높이 32 + 아래 16 − 겹친 테두리 2). 떠 있는 아이콘은 바닥에 떨어진 물건처럼 보였다.
+    position: 'absolute', bottom: 'var(--hud-weapon-bottom)', '--hud-weapon-bottom': 'calc(46px + env(safe-area-inset-bottom, 0px))', left: 'max(24px, calc(50% - 170px))',
+    display: 'flex', flexDirection: 'row', gap: 3, alignItems: 'center',
+    padding: '3px 4px 2px', border: uiBorders.strong, borderBottom: 'none', borderRadius: '8px 8px 0 0', background: HUD_PLATE,
     pointerEvents: 'none',
   },
   weaponMiniIcon: {
-    width: 28, height: 28,
+    width: 25, height: 25,
     boxSizing: 'border-box',
-    background: HUD_PLATE,
-    border: uiBorders.strong,
-    borderRadius: 6,
+    background: '#3d6a57',
+    borderRadius: 5,
     display: 'flex', alignItems: 'center', justifyContent: 'center',
   },
   weaponMiniImg: {
