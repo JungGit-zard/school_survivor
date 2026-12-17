@@ -14,7 +14,7 @@
 .stage-shop-banner { animation: stageShopBanner 0.22s ease-out both; }
 @keyframes stageShopPop { 0% { transform: scale(0.86); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
 @keyframes stageShopBuffBlink { 0% { opacity: 1; } 100% { opacity: 0.35; } }
-@keyframes stageShopBanner { 0% { transform: translate(-50%, -6px) scale(0.94); opacity: 0; } 100% { transform: translate(-50%, 0) scale(1); opacity: 1; } }
+@keyframes stageShopBanner { 0% { transform: translateY(-6px) scale(0.94); opacity: 0; } 100% { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   .stage-shop-open, .stage-shop-banner { animation: none; }
   /* 깜빡임 대신 흐리게만(움직임 줄이기 설정). */

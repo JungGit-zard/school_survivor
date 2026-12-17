@@ -3,7 +3,9 @@ import { getRuntimeElapsedMs } from '../lib/gameRuntimeTime.js'
 import { EXPANSION_STAGES } from '../lib/expansionContent.js'
 import { VILLAGE_BUS_KIND, VILLAGE_BUS_PHASE, getRoadPassLaneId, getRoadPassStartMs, isVillageBusStage, villageBusLive } from '../lib/villageBus.js'
 import { useT } from '../lib/i18n.js'
-import { uiBorders, uiPalette, uiShadows, uiType } from '../lib/uiStyle.js'
+import { NOTICE_TONES, noticeStrip } from '../lib/hudLayout.js'
+import { uiType } from '../lib/uiStyle.js'
+import HudNotice from './HudNotice.jsx'
 
 // Stage 7 「학교 앞 마을」 스쿨존 신호등 HUD + "학원 버스 온다!" 배너(기획 §4 버스·§10 UI, 2026-12-01 Terry "다 만들어").
 // - 정본 시계: VillageBus.jsx가 매 프레임 발행하는 villageBusLive(lib/villageBus.js). 이 컴포넌트는 읽기만 한다.
@@ -15,7 +17,7 @@ import { uiBorders, uiPalette, uiShadows, uiType } from '../lib/uiStyle.js'
 //   배너 안에도 신호등이 있어 노란불이 계속 보인다(배너는 문구 + 도로 두 줄). 마일스톤 토스트(top 58)가 떠 있으면
 //   신호 줄·배너를 통째로 숨긴다(스6 순서표와 같다 — 줄이 토스트를 가린다). 토스트가 끝나면 바로 돌아오고, 예고가 아직 남았으면
 //   남은 예고 동안 배너로 돌아온다(배너는 예고 상태에서 바로 읽으므로 따로 줄 세우지 않는다). 경적 소리는 VillageBus.jsx 몫이라 그대로 난다.
-// - 자리: 스6 운동회 순서표와 같은 상단 가운데(안전 영역 + 30px), 폭 100% − 136px. 조이스틱(아래)·좌상단 가방·점수와 안 겹친다.
+// - 자리: 상단 안내 칸(HUD.jsx hud-notices) 첫 줄. 띠 아래라 가방·점수·조이스틱과 안 겹친다.
 //   pointer-events none(터치를 막지 않음). 외곽선 효과 없음, 실제 브랜드 표시 없음.
 // - phase !== 'playing'이거나 hidden이면 아무것도 그리지 않는다. 스테이지 7(busHazard가 있는 스테이지)만.
 export const STAGE7_BUS_POLL_MS = 100
@@ -90,13 +92,12 @@ export default function Stage7BusSignal({ stageId, phase, gameKey, hidden = fals
     return (
       <>
         <style>{CSS}</style>
-        <div data-testid="stage7-bus-banner" data-lane={lane} className="s7bus-banner" role="alert" aria-live="assertive" style={styles.banner}>
-          <TrafficLight light={signal.light} />
-          <span style={styles.bannerCol}>
-            <span style={styles.bannerText}>{t(lane === 'boss' ? 'hud.stage7.bus.bannerBoss' : 'hud.stage7.bus.banner')}</span>
-            <span data-testid="stage7-bus-lane" style={styles.bannerLane}>{laneLabel}</span>
-          </span>
-        </div>
+        <HudNotice data-testid="stage7-bus-banner" data-lane={lane} className="s7bus-banner" role="alert" aria-live="assertive"
+          lead={<TrafficLight light={signal.light} />}
+          title={t(lane === 'boss' ? 'hud.stage7.bus.bannerBoss' : 'hud.stage7.bus.banner')}
+          sub={<span data-testid="stage7-bus-lane">{laneLabel}</span>}
+          style={styles.banner}
+        />
       </>
     )
   }
@@ -111,43 +112,19 @@ export default function Stage7BusSignal({ stageId, phase, gameKey, hidden = fals
   )
 }
 
-const SAFE_TOP = 'max(14px, env(safe-area-inset-top, 0px))'
-
 const STATUS_COLOR = { green: '#9ff0b8', yellow: '#ffe27a', red: '#ffb3b3' }
 
 const CSS = `
 .s7bus-banner { animation: s7busPop 0.22s ease-out both; }
-@keyframes s7busPop { 0% { transform: translate(-50%, -6px) scale(0.94); opacity: 0; } 100% { transform: translate(-50%, 0) scale(1); opacity: 1; } }
+@keyframes s7busPop { 0% { transform: translateY(-6px) scale(0.94); opacity: 0; } 100% { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .s7bus-banner { animation: none; } }
 `
 
-const lampBase = { width: 10, height: 10, borderRadius: '50%', background: 'rgba(255, 255, 255, 0.14)', flex: '0 0 auto' }
+const lampBase = { width: 13, height: 13, borderRadius: '50%', background: 'rgba(255, 255, 255, 0.14)', flex: '0 0 auto' }
 
 const styles = {
-  strip: {
-    position: 'absolute',
-    top: `calc(${SAFE_TOP} + 30px)`,
-    left: '50%',
-    transform: 'translateX(-50%)',
-    boxSizing: 'border-box',
-    maxWidth: 'calc(100% - 136px)',
-    height: 24,
-    display: 'flex',
-    alignItems: 'center',
-    gap: 6,
-    padding: '0 9px 0 5px',
-    border: '1px solid rgba(255, 230, 150, 0.5)',
-    borderRadius: 12,
-    background: 'rgba(12, 14, 20, 0.88)',
-    color: '#f4f1e6',
-    fontFamily: uiType.family,
-    fontSize: 13,
-    lineHeight: 1,
-    whiteSpace: 'nowrap',
-    overflow: 'hidden',
-    pointerEvents: 'none',
-  },
-  stripRed: { border: '1px solid rgba(255, 110, 110, 0.75)', background: 'rgba(48, 8, 10, 0.9)' },
+  strip: noticeStrip,
+  stripRed: { background: 'rgba(84, 16, 20, 0.96)' },
   // 가로형 신호등(빨강·노랑·초록). 켜진 불만 밝고, 나머지는 어둡다.
   housing: {
     display: 'inline-flex', alignItems: 'center', gap: 3, flex: '0 0 auto',
@@ -159,34 +136,7 @@ const styles = {
   lampGreen: { background: '#3ee07a', boxShadow: '0 0 6px rgba(62, 224, 122, 0.85)' },
   // 좁은 화면(360px)에서는 도로 칩이 먼저 말줄임으로 줄고, 상태·남은 초는 항상 보인다.
   status: { flex: '0 0 auto', fontWeight: uiType.weightHeavy, fontVariantNumeric: 'tabular-nums' },
-  lane: { flex: '0 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', fontWeight: 700, color: '#e9eef5' },
-  // 스6 순서표 배너(마일스톤 토스트 모양)와 같은 종이 + 굵은 테두리. 버스 예고 동안 신호 줄 자리를 대신한다.
-  banner: {
-    position: 'absolute',
-    top: `calc(${SAFE_TOP} + 26px)`,
-    left: '50%',
-    transform: 'translateX(-50%)',
-    boxSizing: 'border-box',
-    maxWidth: 'calc(100% - 136px)',
-    display: 'flex',
-    alignItems: 'center',
-    gap: 6,
-    padding: '5px 10px 5px 6px',
-    border: uiBorders.strong,
-    borderRadius: 8,
-    background: '#ffd84a',
-    color: uiPalette.ink,
-    boxShadow: uiShadows.pressSmall,
-    fontFamily: uiType.family,
-    fontSize: 14,
-    fontWeight: uiType.weightHeavy,
-    lineHeight: 1.15,
-    whiteSpace: 'nowrap',
-    overflow: 'hidden',
-    pointerEvents: 'none',
-  },
-  // 두 줄: 위 = 경고 문구, 아래 = 어느 도로. 360px 폰에서도 도로 이름이 잘리지 않게(한 줄이면 224px을 넘는다 — 측정 12-01).
-  bannerCol: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 1, minWidth: 0 },
-  bannerText: { maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' },
-  bannerLane: { maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', fontSize: 12, fontWeight: uiType.weightStrong },
+  lane: { flex: '0 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', fontWeight: uiType.weightHeavy, color: '#ffffff' },
+  // 위험 예고라 아이콘 칸 대신 신호등을 크게 두고 테두리를 호박색으로 바꾼다.
+  banner: { border: `2px solid ${NOTICE_TONES.danger}` },
 }

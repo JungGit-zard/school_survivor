@@ -478,6 +478,7 @@ export default {
   'hud.matildaWarning': '⚠ 死神マチルダ出現',
   'hud.matildaDialogueAria': 'マチルダ登場セリフ',
   'hud.matildaPortraitAlt': 'マチルダの立ち絵',
+  'hud.bossTag': 'ボス',
   'hud.bossWarning': 'ボス出現',
   'hud.projectileWarning': '廊下の弾に注意',
   'hud.projectileWarning.stage5': 'プリント弾に注意',

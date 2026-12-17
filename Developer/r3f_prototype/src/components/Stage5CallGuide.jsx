@@ -3,7 +3,7 @@ import { getRuntimeElapsedMs } from '../lib/gameRuntimeTime.js'
 import { getStage5CallLaneState } from '../lib/stage5CallLaneRuntime.js'
 import { getBossSummonWarning } from '../lib/expansionBossSummons.js'
 import { useT } from '../lib/i18n.js'
-import { uiType } from '../lib/uiStyle.js'
+import HudNotice from './HudNotice.jsx'
 
 // Stage 5 「전교 호출 방송」 보조 문구(스펙 Part B §10-5). Stage4HazardGuide와 같은 상단 띠 자리.
 // 우선순위: chime > calling > bossSummon > bossIntro > orientation 3종 > bossDefeated/escape.
@@ -66,37 +66,18 @@ export default function Stage5CallGuide({ stageId, phase, gameKey, hidden = fals
   })
   if (hidden || !kind) return null
   return (
-    <div
+    <HudNotice
       data-testid="stage5-call-guide"
       data-kind={kind}
       role="status"
       aria-live="polite"
       aria-atomic="true"
+      tone={kind === 'chime' || kind === 'calling' ? 'call' : kind === 'bossIntro' || kind === 'bossSummon' ? 'danger' : 'info'}
+      title={t(`stage5Guide.${kind}`)}
       style={guideStyle}
-    >
-      {t(`stage5Guide.${kind}`)}
-    </div>
+    />
   )
 }
 
-// Stage4HazardGuide와 같은 자리·크기. 색만 파랑(호출 = 파란 통로 의미 통일). 버튼·포커스 대상 없음.
-const guideStyle = {
-  position: 'absolute',
-  top: 'calc(max(14px, env(safe-area-inset-top, 0px)) + 52px)',
-  left: 'calc(max(14px, env(safe-area-inset-left, 0px)) + min(34%, 116px) + 8px)',
-  right: 'max(14px, env(safe-area-inset-right, 0px))',
-  maxWidth: 480,
-  maxHeight: 44,
-  boxSizing: 'border-box',
-  overflow: 'hidden',
-  padding: '4px 8px',
-  border: '1px solid #8FB3FF',
-  borderRadius: 6,
-  background: 'rgba(20, 26, 40, 0.94)',
-  color: '#EAF1FF',
-  fontFamily: uiType.family,
-  fontSize: 12,
-  lineHeight: '16px',
-  textAlign: 'center',
-  pointerEvents: 'none',
-}
+// 자리·바탕은 HUD 안내 칸과 HudNotice가 정한다. 문장이 길어 글자만 한 단계 작게 쓴다(320px 폭에서 두 줄).
+const guideStyle = { fontSize: 14, lineHeight: 1.25 }

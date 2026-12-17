@@ -12,14 +12,15 @@ import { enemyPool } from '../lib/refs.js'
 import { chiefStatusView } from './ChiefStatusBar.jsx'
 import { useGameStore } from '../store/useGameStore.js'
 import { getLocale, useT } from '../lib/i18n.js'
-import { uiBorders, uiPalette, uiShadows, uiType } from '../lib/uiStyle.js'
+import { noticeStrip } from '../lib/hudLayout.js'
+import { uiType } from '../lib/uiStyle.js'
+import HudNotice from './HudNotice.jsx'
 
 // Stage 6 운동회 순서표 줄 + 안내 방송 배너 + 함성 꽃가루(기획서 2번 + 5번, 2026-11-19).
 // - 시계: 게임 시계(getRuntimeElapsedMs) — 스테이지 타임라인·Stage6HudCues와 같다. 일시정지·레벨업 카드·대화 동안 멈춘다.
-// - 자리: 상단 바(스테이지·시간) 바로 아래 한 줄(안전 영역 위 + 30px, 높이 ~22px). 경고 배너(top 72)·치프 바(112)·
-//   훈화(150)·형태 경고(188) 위, 좌상단 퀘스트 가방(44px)·좌측 점수 사이 폭(100% − 136px) 안. 터치를 막지 않는다.
-// - 안내 배너: 같은 자리에서 순서표 줄을 2초 대신한다(기존 마일스톤 토스트 모양·milestonePop 애니메이션 재사용).
-//   마일스톤 토스트(top 58)가 떠 있으면 줄을 숨기고 배너를 미룬다. 두 항목이 붙어 시작하면 차례로 줄 세운다.
+// - 자리: 상단 안내 칸(HUD.jsx hud-notices). 띠·보스 체력 줄 아래에 쌓이고 터치를 막지 않는다.
+// - 안내 배너: 순서표 줄을 2초 대신한다(milestonePop 애니메이션 재사용).
+//   마일스톤 토스트가 떠 있으면 줄을 숨기고 배너를 미룬다. 두 항목이 붙어 시작하면 차례로 줄 세운다.
 // - phase !== 'playing'(일시정지·레벨업·대화·결과)이면 아무것도 그리지 않고, 그 동안 시작 판정도 하지 않는다.
 // - 꽃가루: DOM/CSS만(드로콜 0). prefers-reduced-motion이면 꽃가루를 끄고 배너 애니메이션도 끈다.
 // 결승 테이프(정문, 3D)는 threemini 몫 — STAGE6_CELEBRATION_MOMENTS.finishTape 훅만 둔다.
@@ -140,13 +141,12 @@ export default function Stage6Programme({ stageId, phase, gameKey, hidden = fals
         </div>
       )}
       {banner && (
-        <div key={banner.key} data-testid="stage6-programme-banner" data-kind={banner.kind} data-id={banner.entry?.id ?? banner.cheerId}
+        <HudNotice key={banner.key} data-testid="stage6-programme-banner" data-kind={banner.kind} data-id={banner.entry?.id ?? banner.cheerId}
           className="s6p-banner" role="status" aria-live="polite"
-          style={banner.kind === 'cheer' ? styles.cheerBanner : styles.banner}>
-          {banner.kind === 'programme'
+          tone={banner.kind === 'cheer' ? 'reward' : 'info'} icon={banner.kind === 'cheer' ? '★' : '▸'}
+          title={banner.kind === 'programme'
             ? t('hud.stage6.programme.announce', { title: programmeTitle(t, banner.entry) })
-            : t(`hud.stage6.programme.shout.${banner.cheerId}`)}
-        </div>
+            : t(`hud.stage6.programme.shout.${banner.cheerId}`)} />
       )}
       {run.confetti && (
         <div key={run.confetti.key} data-testid="stage6-confetti" data-big={run.confetti.big ? '1' : '0'} className="s6p-confetti" aria-hidden="true" style={styles.confettiLayer}>
@@ -177,8 +177,6 @@ function confettiPieceStyle(i, big) {
   }
 }
 
-const SAFE_TOP = 'max(14px, env(safe-area-inset-top, 0px))'
-
 const CSS = `
 .s6p-banner { animation: milestonePop 2s ease-in-out forwards; }
 .s6p-piece { position:absolute; top:0; border-radius:1px; opacity:0; animation-name:s6pFall; animation-timing-function:cubic-bezier(.2,.6,.4,1); animation-fill-mode:forwards; will-change:transform,opacity; }
@@ -193,30 +191,8 @@ const CSS = `
 `
 
 const styles = {
-  strip: {
-    position: 'absolute',
-    top: `calc(${SAFE_TOP} + 30px)`,
-    left: '50%',
-    transform: 'translateX(-50%)',
-    boxSizing: 'border-box',
-    maxWidth: 'calc(100% - 136px)',
-    height: 22,
-    display: 'flex',
-    alignItems: 'center',
-    gap: 5,
-    padding: '0 8px 2px',
-    border: '1px solid rgba(255, 230, 150, 0.55)',
-    borderRadius: 11,
-    background: 'rgba(10, 18, 12, 0.86)',
-    color: '#fff4cf',
-    fontFamily: uiType.family,
-    fontSize: 12,
-    lineHeight: 1,
-    whiteSpace: 'nowrap',
-    overflow: 'hidden',
-    pointerEvents: 'none',
-  },
-  stripIcon: { fontSize: 11, flex: '0 0 auto' },
+  strip: { ...noticeStrip, gap: 6, paddingBottom: 3 },
+  stripIcon: { fontSize: 14, flex: '0 0 auto' },
   // 좁은 화면(360px)에서는 지금 항목 제목부터 말줄임으로 줄고(다음 항목이 소식이다), 남은 초는 항상 보인다.
   current: { fontWeight: uiType.weightHeavy, color: '#ffe27a', flex: '0 4 auto', minWidth: 28, overflow: 'hidden', textOverflow: 'ellipsis' },
   nextWrap: { display: 'flex', alignItems: 'center', gap: 4, flex: '0 1 auto', minWidth: 0, fontWeight: 700, color: '#e9f3ea' },
@@ -224,57 +200,12 @@ const styles = {
   nextTitle: { flex: '0 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' },
   nextSec: { flex: '0 0 auto', fontFamily: uiType.numeric, fontVariantNumeric: 'tabular-nums', color: '#ffffff' },
   progressTrack: {
-    position: 'absolute', left: 10, right: 10, bottom: 2, height: 2, borderRadius: 1, background: 'rgba(255, 255, 255, 0.18)', overflow: 'hidden',
+    position: 'absolute', left: 0, right: 0, bottom: 0, height: 3, background: 'rgba(255, 255, 255, 0.18)', overflow: 'hidden',
   },
   progressFill: { display: 'block', height: '100%', background: '#ffd84a', transition: 'width 0.1s linear' },
-  // 기존 마일스톤 토스트(종이 + 굵은 테두리 + milestonePop)와 같은 모양. 순서표 줄 자리에 2초.
-  banner: {
-    position: 'absolute',
-    top: `calc(${SAFE_TOP} + 26px)`,
-    left: '50%',
-    transform: 'translateX(-50%)',
-    boxSizing: 'border-box',
-    maxWidth: 'calc(100% - 136px)',
-    padding: '6px 12px',
-    border: uiBorders.strong,
-    borderRadius: 8,
-    background: uiPalette.paper,
-    color: uiPalette.ink,
-    boxShadow: uiShadows.pressSmall,
-    fontFamily: uiType.family,
-    fontSize: 14,
-    fontWeight: uiType.weightHeavy,
-    lineHeight: 1.15,
-    whiteSpace: 'nowrap',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    pointerEvents: 'none',
-  },
-  cheerBanner: {
-    position: 'absolute',
-    top: `calc(${SAFE_TOP} + 26px)`,
-    left: '50%',
-    transform: 'translateX(-50%)',
-    boxSizing: 'border-box',
-    maxWidth: 'calc(100% - 136px)',
-    padding: '6px 12px',
-    border: uiBorders.strong,
-    borderRadius: 8,
-    background: '#ffe27a',
-    color: uiPalette.ink,
-    boxShadow: uiShadows.pressSmall,
-    fontFamily: uiType.family,
-    fontSize: 14,
-    fontWeight: uiType.weightHeavy,
-    lineHeight: 1.15,
-    whiteSpace: 'nowrap',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    pointerEvents: 'none',
-  },
   confettiLayer: {
     position: 'absolute',
-    top: `calc(${SAFE_TOP} + 40px)`,
+    top: 16,
     left: '50%',
     transform: 'translateX(-50%)',
     width: 'min(100%, 420px)',

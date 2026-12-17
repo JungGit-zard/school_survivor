@@ -49,7 +49,7 @@ describe('ChiefSpawnBanner', () => {
     act(() => { vi.advanceTimersByTime(CHIEF_STATUS_POLL_MS) })
     expect(banner()?.textContent).toBe('중간보스 등장!')
     expect(banner().style.pointerEvents).toBe('none')
-    expect(banner().style.maxWidth).toBe('calc(100% - 32px)')
+    expect(banner().style.maxWidth).toBe('100%') // 폭은 HUD 안내 칸(좌우 14px 여백)이 정한다
     expect(host.querySelector('[data-testid="chief-status-bar"], [data-testid="chief-status-fill"]')).toBeNull()
     act(() => { vi.advanceTimersByTime(CHIEF_BANNER_MS) })
     expect(banner()).toBeNull()

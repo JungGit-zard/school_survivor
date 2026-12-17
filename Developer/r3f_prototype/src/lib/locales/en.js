@@ -478,6 +478,7 @@ export default {
   'hud.matildaWarning': '⚠ Reaper Matilda is here',
   'hud.matildaDialogueAria': 'Matilda entrance line',
   'hud.matildaPortraitAlt': 'Matilda portrait',
+  'hud.bossTag': 'BOSS',
   'hud.bossWarning': 'BOSS INCOMING',
   'hud.projectileWarning': 'Watch the corridor shots',
   'hud.projectileWarning.stage5': 'Flying printouts!',

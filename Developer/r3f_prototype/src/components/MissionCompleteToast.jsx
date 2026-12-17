@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { MISSION_BY_ID } from '../lib/missionCatalog.js'
 import { isMissionVisible } from '../lib/missionProgress.js'
 import { missionTitle, useT } from '../lib/i18n.js'
-import { uiBorders, uiPalette, uiShadows, uiType } from '../lib/uiStyle.js'
 import { useAuthStore } from '../store/useAuthStore.js'
 import { useGameStore } from '../store/useGameStore.js'
+import HudNotice from './HudNotice.jsx'
 
 const TOAST_MS = 2400
 
@@ -47,11 +47,18 @@ export default function MissionCompleteToast({ hidden }) {
   if (!toast || hidden) return null
   const mission = MISSION_BY_ID[toast.id]
   return (
-    <div key={toast.key} role="status" data-testid="mission-complete-toast" className="mission-toast-in" style={styles.root}>
+    <HudNotice
+      key={toast.key}
+      role="status"
+      data-testid="mission-complete-toast"
+      className="mission-toast-in"
+      tone="reward"
+      icon="★"
+      title={t('missions.toast.completed')}
+      sub={`${missionTitle(mission)}${toast.count > 1 ? ` ${t('missions.toast.more', { count: toast.count - 1 })}` : ''}`}
+    >
       <style>{TOAST_CSS}</style>
-      <strong style={styles.head}>★ {t('missions.toast.completed')}</strong>
-      <span style={styles.title}>{missionTitle(mission)}{toast.count > 1 ? ` ${t('missions.toast.more', { count: toast.count - 1 })}` : ''}</span>
-    </div>
+    </HudNotice>
   )
 }
 
@@ -60,9 +67,3 @@ const TOAST_CSS = `
 .mission-toast-in { animation: missionToastIn 180ms ease-out both }
 @media (prefers-reduced-motion: reduce) { .mission-toast-in { animation: none } }
 `
-
-const styles = {
-  root: { position: 'absolute', top: 'max(116px, calc(env(safe-area-inset-top, 0px) + 102px))', left: 14, zIndex: 6, maxWidth: 'min(240px, calc(100% - 28px))', display: 'grid', gap: 2, padding: '7px 11px', border: uiBorders.strong, borderRadius: 9, background: '#fff6cf', color: uiPalette.ink, boxShadow: uiShadows.pressSmall, pointerEvents: 'none', fontFamily: uiType.family },
-  head: { fontSize: 12, fontWeight: uiType.weightHeavy, color: uiPalette.rewardDeep },
-  title: { fontSize: 13, fontWeight: 800, lineHeight: 1.25, wordBreak: 'keep-all', overflowWrap: 'anywhere' },
-}

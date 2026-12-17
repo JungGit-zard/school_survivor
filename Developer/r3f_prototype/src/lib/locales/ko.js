@@ -469,6 +469,7 @@ export default {
   'hud.matildaWarning': '⚠ 사신 마틸다 출현',
   'hud.matildaDialogueAria': '마틸다 등장 대사',
   'hud.matildaPortraitAlt': '마틸다 프로필',
+  'hud.bossTag': '보스',
   'hud.bossWarning': '보스 출현',
   'hud.projectileWarning': '복도 탄환 주의',
   'hud.projectileWarning.stage5': '프린트 탄환 주의',
