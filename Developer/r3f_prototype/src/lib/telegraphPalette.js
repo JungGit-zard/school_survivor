@@ -5,11 +5,12 @@
 // 가장자리 번짐 지오메트리는 lib/telegraphStyle.js(이 파일을 다시 내보낸다).
 
 // ── 색 ──────────────────────────────────────────────────────────────────────
-// 채도 ×0.7(Terry 규칙 그대로). 명도는 0.6 쪽으로 50% 당긴다 — 2026-12-18 이전엔 0.45 쪽 30%라 빨강이 바닥 위에서 흙빛으로 가라앉았다.
+// 채도 ×0.7(Terry 규칙 그대로). 명도는 0.46 쪽으로 50% 당긴다 — 0.6 쪽이면 빨강이 분홍으로 떠서 붉은 길·크림 바닥에서 얼룩처럼 보였다(2026-12-18).
+// 위험은 '밝은 분홍'이 아니라 '바닥보다 짙은 빨강'으로 읽힌다.
 // 채도가 빠진 만큼 바닥과의 대비(ΔE)가 줄어드므로
 // 불투명도는 ×1.3(상한 0.92)으로 보정한다 — 잔디·나무·타일·트랙·포장 6종 바닥 근사색에서 대비 평균이 이전과 같고(1.05배)
 // 가장 나쁜 경우(나무 바닥 위 주황 착탄 원)도 이전의 0.78배다. 근거: F:/ezs-work/backup/telegraph_style_20261122/.
-export const TELEGRAPH_MUTE = Object.freeze({ saturationScale: 0.7, lightnessTarget: 0.6, lightnessPull: 0.5 })
+export const TELEGRAPH_MUTE = Object.freeze({ saturationScale: 0.7, lightnessTarget: 0.46, lightnessPull: 0.5 })
 export const TELEGRAPH_OPACITY = Object.freeze({ gain: 1.3, max: 0.92 })
 /** 예전 불투명도 → 채도를 낮춘 색에 맞춘 불투명도(×gain, 상한 max). */
 export function telegraphOpacity(base) {
@@ -57,23 +58,25 @@ export function muteTelegraphColor(hex) {
 
 // 원래 색(2026-11-22 이전 각 사이트의 리터럴). 역할 이름 = 사이트·상태.
 export const TELEGRAPH_SOURCE_COLORS = Object.freeze({
-  caution: '#f5ce69', // 확장 보스·확장 적 windup(노랑)
+  caution: '#ffdb7a', // 확장 보스·확장 적 windup(노랑)
   strike: '#f88578', // 확장 보스·확장 적 active
   danger: '#ff3b36', // 피해 예고 windup(빨강 — 보스·적 공통)
-  dangerStrike: '#ff2a1c', // 피해 예고 active(타격 순간)
+  dangerStrike: '#ff5a3a', // 피해 예고 active(타격 순간 — 예고보다 밝고 뜨겁게)
+  boss: '#a80010', // 보스 자신의 공격 예고(진한 진홍 — 일반 좀비 예고 danger보다 짙어 누구 것인지 읽힌다)
+  bossStrike: '#ff4426', // 보스 공격이 터지는 순간
   stamp: '#d7263d', // B10 결재 도장 무늬
-  blockade: '#22cbd2', // B02 복도 봉쇄선 예고
-  blockadeActive: '#24edf0', // B02 봉쇄선 활성
-  blockadeDone: '#0d6570', // B02 봉쇄선 종료
-  shuttle: '#ff8a2e', // B03 왕복달리기 레인 예고
-  shuttleOutbound: '#ff6a24', // B03 가는 길
-  shuttleReturn: '#ff5722', // B03 돌아오는 길
+  blockade: '#b00414', // B02 복도 봉쇄선 예고(피해가 있다 → 2026-12-18부터 보스 진홍, 이전 청록)
+  blockadeActive: '#ff2818', // B02 봉쇄선 활성
+  blockadeDone: '#6a1018', // B02 봉쇄선 종료
+  shuttle: '#ac0212', // B03 왕복달리기 레인 예고
+  shuttleOutbound: '#ff2c1a', // B03 가는 길
+  shuttleReturn: '#ff3420', // B03 돌아오는 길
   shuttleStun: '#c99a43', // B03 기절(안전)
-  soup: '#ff9326', // B04 국물 대폭발 예고
-  soupBlast: '#ff5a1c', // B04 폭발
-  cauldron: '#ff9a3a', // Stage 4 압력솥 끓는 중
-  cauldronFire: '#ff5620', // Stage 4 압력솥 분출
-  impactMarker: '#ff8a2a', // 투사체 좀비 착탄 예정 원
+  soup: '#b20a10', // B04 국물 대폭발 예고
+  soupBlast: '#ff3c1a', // B04 폭발
+  cauldron: '#b4060c', // Stage 4 압력솥 끓는 중(주황은 주황 타일 바닥에 묻혀 안 보였다 → 2026-12-18 진한 빨강)
+  cauldronFire: '#ff2a14', // Stage 4 압력솥 분출
+  impactMarker: '#ff4428', // 투사체 좀비 착탄 예정 원(위험 = 빨강 한 가지 — 주황은 주황 바닥·나무 바닥에 묻혔다)
   aimLine: '#ff3b3b', // 투사체 좀비 조준선
 })
 export const TELEGRAPH_PALETTE = Object.freeze(Object.fromEntries(

@@ -101,7 +101,7 @@ import { B10_SFX, STAGE5_BOSS_STATS, createB10SummonState, isAuthoredAttackBoss,
 import { pushBossSummon } from '../lib/bossSummonQueue.js'
 import MiniHealthBar from './MiniHealthBar.jsx'
 import { CHARGE_CUE_PULSE_RAD_PER_SEC } from '../lib/warningPulse.js'
-import { TELEGRAPH_PALETTE, telegraphOpacity } from '../lib/telegraphStyle.js'
+import { TELEGRAPH_PALETTE, circleLoop, createBossMark, setBossMark, telegraphOpacity } from '../lib/telegraphStyle.js'
 import TelegraphFeather from './TelegraphFeather.jsx'
 import {
   MATH_TEACHER_SWING_ARC_HALF_RAD,
@@ -860,6 +860,10 @@ export function isBigSpawnSmoke(visualScale) {
 // 0.55를 곱하면 1.68배로, 빌보드보다 아주 조금 크다. 부피감은 남고 몬스터는 가려지지 않는다.
 export const BIG_SPAWN_SMOKE_SIZE = 0.55
 
+// 보스·특수 적 피격 번쩍임(그림 전용): 켜 두는 시간, 꺼진 뒤 다음 번쩍임까지의 쉼.
+const HIT_FLASH_MS = 70
+const HIT_FLASH_GAP_MS = 140
+
 // 2026-11-14 Terry: 바닥 경고는 굵은 테두리 없이 색 채움만. 어두운 외곽선·그림자 띠를 없애고 띠 폭은
 // 실제 봉쇄선 폭(B02_BLOCKADE_LINE_WIDTH) 그대로다.
 // 2026-11-22 Terry "공격궤도 표시자는 채도를 낮추고 끝에 블러": 색은 공용 팔레트(채도 낮춤), 불투명도 ×1.3(대비 보정),
@@ -984,47 +988,22 @@ export function B04SoupBlastVisual({ phase, circles, stateRef }) {
 // B02 출석부 내려찍기 바닥 경고. 판정 원(반경 ATTENDANCE_SLAM_RADIUS)을 옅게 깔고, 그 안에서 진한 원이
 // 사이클마다 0 → 가득 자라 "가득 찬 순간 = 찍힘"을 읽게 한다. 착지 직후 잠깐 진한 색으로 번쩍인다.
 // React 상태 없이 slamRef(게임시간 경과)를 매 프레임 읽어 visible·위치·크기만 바꾼다.
-export const B02_ATTENDANCE_SLAM_VISUALS = Object.freeze({
-  area: Object.freeze({ surface: TELEGRAPH_PALETTE.danger, surfaceOpacity: telegraphOpacity(0.36) }),
-  fill: Object.freeze({ surface: TELEGRAPH_PALETTE.danger, surfaceOpacity: telegraphOpacity(0.66) }),
-  impact: Object.freeze({ surface: TELEGRAPH_PALETTE.dangerStrike, surfaceOpacity: telegraphOpacity(0.85) }),
-})
-
+// 2026-12-18: 옅은 원·채움·번쩍임·번짐을 메시 하나(createBossMark)로 합쳤다.
 export function B02AttendanceSlamTelegraph({ slamRef }) {
-  const groupRef = useRef(null)
-  const fillRef = useRef(null)
-  const impactRef = useRef(null)
+  const meshRef = useRef(null)
+  const mark = useMemo(() => createBossMark(circleLoop(ATTENDANCE_SLAM_RADIUS), [0, 0, ATTENDANCE_SLAM_RADIUS]), [])
+  useEffect(() => () => mark.dispose(), [mark])
   useFrame(() => {
-    const group = groupRef.current
+    const mesh = meshRef.current
     const slam = slamRef.current
-    if (!group) return
-    group.visible = !!slam?.active
-    if (!group.visible) return
-    group.position.set(slam.x, 0, slam.z)
+    if (!mesh) return
+    mesh.visible = !!slam?.active
+    if (!mesh.visible) return
+    mesh.position.set(slam.x, 0.045, slam.z)
     const phase = getAttendanceSlamPhase(slam.elapsedMs)
-    const fillScale = phase.slamIndex >= ATTENDANCE_SLAM_COUNT ? 0.001 : Math.max(0.001, phase.progress)
-    if (fillRef.current) fillRef.current.scale.set(fillScale, fillScale, 1)
-    if (impactRef.current) impactRef.current.visible = phase.impactAgeMs < ATTENDANCE_SLAM_IMPACT_FLASH_MS
+    setBossMark(mark.material, phase.slamIndex >= ATTENDANCE_SLAM_COUNT ? 0 : phase.progress, phase.impactAgeMs < ATTENDANCE_SLAM_IMPACT_FLASH_MS)
   })
-  const v = B02_ATTENDANCE_SLAM_VISUALS
-  return (
-    <group ref={groupRef} name="B02 출석부 내려찍기 표식" visible={false}>
-      <mesh name="b02-attendance-slam-area" position={[0, 0.045, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={8}>
-        <circleGeometry args={[ATTENDANCE_SLAM_RADIUS, 48]} />
-        <meshBasicMaterial color={v.area.surface} transparent opacity={v.area.surfaceOpacity} depthWrite={false} toneMapped={false} />
-        <TelegraphFeather disc={ATTENDANCE_SLAM_RADIUS} renderOrder={8} />
-      </mesh>
-      <mesh ref={fillRef} name="b02-attendance-slam-fill" position={[0, 0.047, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={9}>
-        <circleGeometry args={[ATTENDANCE_SLAM_RADIUS, 48]} />
-        <meshBasicMaterial color={v.fill.surface} transparent opacity={v.fill.surfaceOpacity} depthWrite={false} toneMapped={false} />
-      </mesh>
-      <mesh ref={impactRef} name="b02-attendance-slam-impact" position={[0, 0.049, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={10} visible={false}>
-        <circleGeometry args={[ATTENDANCE_SLAM_RADIUS, 48]} />
-        <meshBasicMaterial color={v.impact.surface} transparent opacity={v.impact.surfaceOpacity} depthWrite={false} toneMapped={false} />
-        <TelegraphFeather disc={ATTENDANCE_SLAM_RADIUS} renderOrder={10} />
-      </mesh>
-    </group>
-  )
+  return <mesh ref={meshRef} name="B02 출석부 내려찍기 표식" geometry={mark.geometry} material={mark.material} renderOrder={8} visible={false} />
 }
 
 export function getB03ShuttleRunVisualState({ phase, passIndex }) {
@@ -1298,6 +1277,7 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
     })
   }, [])
   const hitFlashRef           = useRef(false)  // ref mirror for instanced renderer
+  const hitFlashLeftMsRef     = useRef(-HIT_FLASH_GAP_MS) // >0 번쩍이는 중, 0..-HIT_FLASH_GAP_MS 쉬는 중(프레임 delta — 그림 전용)
   const hpRef                 = useRef(stats.hp)
   const stage4BoundedVelocityRef = useRef({ x: 0, z: 0 })
   const dead                  = useRef(false)
@@ -1560,9 +1540,12 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
         colorHex: criticalHit.isCritical ? DAMAGE_NUMBER_COLORS.critical : DAMAGE_NUMBER_COLORS.enemy,
         isCritical: criticalHit.isCritical,
       })
-      queueVisualState('hitFlash', true)
-      hitFlashRef.current = true
-      requestAnimationFrame(() => { queueVisualState('hitFlash', false); hitFlashRef.current = false })
+      // 흰 번쩍임: 한 프레임(16ms)은 폰에서 안 보였다 → 풀 좀비(90ms)와 비슷하게 잠깐 잡아 둔다. 연속 타격에도 계속 희지 않게 간격을 둔다.
+      if (hitFlashLeftMsRef.current <= -HIT_FLASH_GAP_MS) {
+        hitFlashLeftMsRef.current = HIT_FLASH_MS
+        queueVisualState('hitFlash', true)
+        hitFlashRef.current = true
+      }
       if (impact?.sfxId) emitSfx({ id: impact.sfxId, volume: 0.6 })
       // 2026-11-22 Terry "마틸다는 로자리의 어떤 공격에도 물리적으로 밀려나지 않게": 모든 무기·패시브·폭발·미사일·
       // 스타링크·Sltera 등 로자리 쪽 타격이 전부 이 _enemyHit을 지난다 → 여기 한 곳에서 마틸다의 넉백만 뺀다.
@@ -1641,6 +1624,11 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
   useEffect(() => registerPlanarShadowCaster(groupRef, isMatilda ? MATILDA_SHADOW_FIT : BOSS_SHADOW_FIT), [isMatilda])
 
   useFrame((_, delta) => {
+    if (hitFlashLeftMsRef.current > -HIT_FLASH_GAP_MS) {
+      const before = hitFlashLeftMsRef.current
+      hitFlashLeftMsRef.current = before - delta * 1000
+      if (before > 0 && hitFlashLeftMsRef.current <= 0) { queueVisualState('hitFlash', false); hitFlashRef.current = false }
+    }
     if (!spawnRevealedRef.current) {
       spawnRevealElapsedRef.current = advanceEnemySpawnTimer(spawnRevealElapsedRef.current, delta, phase)
       if (spawnRevealElapsedRef.current >= ENEMY_SPAWN_REVEAL_DELAY_MS) {

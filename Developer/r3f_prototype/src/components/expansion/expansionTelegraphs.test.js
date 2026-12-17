@@ -123,3 +123,40 @@ describe('B05 chant cross telegraph eases in and out (visual only)', () => {
   })
 
 })
+
+describe('lane arrows (2026-12-18)', () => {
+  // The arrows advance along uTelegraphLane.xy, so it must point from the attacker down the lane the fill grows along.
+  const growAlongLane = (root) => {
+    let sum = 0
+    let reach = 0
+    root.traverse((o) => {
+      const lane = o.material?.userData?.telegraphLane?.value
+      const grow = o.geometry?.getAttribute?.('telegraphGrow')
+      if (!lane || !grow) return
+      reach = lane.z
+      for (let i = 0; i < grow.count; i += 1) sum += grow.getX(i) * lane.x + grow.getY(i) * lane.y
+    })
+    return { sum, reach }
+  }
+  const base = { patternId: 'x', phase: 'windup', originXZ: [1, 2], rangeUnits: 6, widthUnits: 1, damage: 5, windupMs: 900, elapsedMs: 0 }
+
+  it.each([[0, 1], [1, 0], [0, -1], [-0.6, 0.8]])('points down the lane for direction %d,%d', (dx, dz) => {
+    const far = [1 + dx * 6, 2 + dz * 6]
+    const side = [dz * 0.5, -dx * 0.5]
+    const polygon = [[1 - side[0], 2 - side[1]], [1 + side[0], 2 + side[1]], [far[0] + side[0], far[1] + side[1]], [far[0] - side[0], far[1] - side[1]]]
+    const line = { ...base, shape: 'line', directionXZ: [dx, dz], yaw: Math.atan2(dx, dz) } // the runtime always sends yaw; the hit geometry reads it too
+    for (const event of [line, { ...line, safetyPolygons: [polygon] }]) {
+      const root = createExpansionTelegraphVisual(event)
+      const { sum, reach } = growAlongLane(root)
+      expect(reach).toBeGreaterThan(5.9)
+      expect(sum).toBeGreaterThan(1.5)
+      disposeExpansionTelegraphVisual(root)
+    }
+  })
+
+  it('draws no arrows on discs', () => {
+    const root = createExpansionTelegraphVisual({ ...base, shape: 'disk', radius: 1.5 })
+    expect(growAlongLane(root).reach).toBe(0)
+    disposeExpansionTelegraphVisual(root)
+  })
+})

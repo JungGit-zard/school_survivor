@@ -1,5 +1,6 @@
 // Stage 1~4 보스 필살기 바닥 경고와 소품(2026-12-05 Terry 승인 보스 필살기 업그레이드).
 // 공통 규칙(B02 출석부 내려찍기와 같은 문법): 실제 피격 범위 그대로의 옅은 전체 영역 → 안쪽 진한 채움이 자라 가득 찬 순간 = 타격
+// (2026-12-18부터 예고 하나 = 메시 하나: lib/telegraphStyle.js createBossMark. 옅은 영역·채움·번쩍임을 픽셀 안에서 나눈다.)
 // → 타격 순간 진한 색 번쩍임. 빨강 = 피해, 파랑 테두리 = 감속. 소품(컴퍼스·피구공·달걀·분필)은 툰 재질 + 검은 외곽선.
 // 전부 React 상태 없이 Enemy.jsx가 매 프레임 갱신하는 ref(게임시간)를 useFrame에서 읽어 visible·위치·크기만 바꾼다 — 리렌더·할당 없음.
 // 판정·타이밍 수치는 lib/b01CompassCircle.js · b02RollCall.js · b03WhistleDodgeball.js · b04PanFlip.js · b04SoupChain.js · mathTeacherSpecial.js.
@@ -8,10 +9,9 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { getCachedOutlineMat, getCachedToonMat, inflateScale } from '../lib/toon.js'
 import {
-  TELEGRAPH_PALETTE, buildTelegraphFeatherGeometry, circleLoop, createTelegraphFeatherMaterial, muteTelegraphColor,
-  syncTelegraphFeather, telegraphOpacity,
+  TELEGRAPH_PALETTE, buildTelegraphFeatherGeometry, circleLoop, createBossMark, createTelegraphFeatherMaterial, muteTelegraphColor,
+  rectLoop, setBossMark, syncTelegraphFeather, telegraphOpacity,
 } from '../lib/telegraphStyle.js'
-import TelegraphFeather from './TelegraphFeather.jsx'
 import {
   B01_COMPASS_INNER_RADIUS, B01_COMPASS_OUTER_RADIUS, B01_COMPASS_RING_RADIUS, getB01CompassAngle, getB01CompassPhase,
 } from '../lib/b01CompassCircle.js'
@@ -30,9 +30,9 @@ import { B04_SOUP_CHAIN_COUNT, B04_SOUP_CHAIN_RADIUS, getB04SoupChainCircleStage
 
 // ── 공용 색 ─────────────────────────────────────────────────────────────────
 export const BOSS_SPECIAL_VISUALS = Object.freeze({
-  area: Object.freeze({ surface: TELEGRAPH_PALETTE.danger, surfaceOpacity: telegraphOpacity(0.36) }),
-  fill: Object.freeze({ surface: TELEGRAPH_PALETTE.danger, surfaceOpacity: telegraphOpacity(0.66) }),
-  impact: Object.freeze({ surface: TELEGRAPH_PALETTE.dangerStrike, surfaceOpacity: telegraphOpacity(0.85) }),
+  area: Object.freeze({ surface: TELEGRAPH_PALETTE.boss, surfaceOpacity: telegraphOpacity(0.36) }),
+  fill: Object.freeze({ surface: TELEGRAPH_PALETTE.boss, surfaceOpacity: telegraphOpacity(0.66) }),
+  impact: Object.freeze({ surface: TELEGRAPH_PALETTE.bossStrike, surfaceOpacity: telegraphOpacity(0.85) }),
   // 감속(피해 없음) = 파랑 테두리. 웅덩이 안쪽은 기름 노랑.
   slowEdge: Object.freeze({ surface: muteTelegraphColor('#3f9bff'), surfaceOpacity: telegraphOpacity(0.7) }),
   oil: Object.freeze({ surface: '#d9b24a', surfaceOpacity: 0.5 }),
@@ -83,11 +83,8 @@ function cachedGeo(key, make) {
 // yaw는 Enemy.jsx _applyRotation 규약(정면 = (sin yaw, cos yaw)). 지오메트리 정면(+X 평면축)을 정면 벡터로 돌린다: rotation.y = yaw - π/2.
 export function BossFanTelegraph({ fanRef, radius, halfAngleRad, name = '보스 부채꼴 경고' }) {
   const groupRef = useRef(null)
-  const fillRef = useRef(null)
-  const impactRef = useRef(null)
-  const geometry = useMemo(() => new THREE.CircleGeometry(radius, 32, -halfAngleRad, halfAngleRad * 2), [radius, halfAngleRad])
-  const loops = useMemo(() => [fanLoop(radius, halfAngleRad)], [radius, halfAngleRad])
-  useEffect(() => () => geometry.dispose(), [geometry])
+  const mark = useMemo(() => createBossMark(fanLoop(radius, halfAngleRad), [0, 0, radius], { plane: 'xy' }), [radius, halfAngleRad])
+  useEffect(() => () => mark.dispose(), [mark])
   useFrame(() => {
     const g = groupRef.current
     const fan = fanRef.current
@@ -96,23 +93,11 @@ export function BossFanTelegraph({ fanRef, radius, halfAngleRad, name = '보스 
     if (!g.visible) return
     g.position.set(fan.x, 0, fan.z)
     g.rotation.y = fan.yaw - Math.PI / 2
-    const s = Math.max(0.001, Math.min(1, fan.progress))
-    if (fillRef.current) fillRef.current.scale.set(s, s, 1)
-    if (impactRef.current) impactRef.current.visible = fan.impactAgeMs < IMPACT_FLASH_MS
+    setBossMark(mark.material, fan.progress, fan.impactAgeMs < IMPACT_FLASH_MS)
   })
-  const v = BOSS_SPECIAL_VISUALS
   return (
     <group ref={groupRef} name={name} visible={false}>
-      <mesh name="boss-fan-area" geometry={geometry} position={[0, 0.045, 0]} rotation={FLAT} renderOrder={8}>
-        <meshBasicMaterial color={v.area.surface} transparent opacity={v.area.surfaceOpacity} depthWrite={false} toneMapped={false} />
-        <LoopFeather loops={loops} renderOrder={8} />
-      </mesh>
-      <mesh ref={fillRef} name="boss-fan-fill" geometry={geometry} position={[0, 0.047, 0]} rotation={FLAT} renderOrder={9}>
-        <meshBasicMaterial color={v.fill.surface} transparent opacity={v.fill.surfaceOpacity} depthWrite={false} toneMapped={false} />
-      </mesh>
-      <mesh ref={impactRef} name="boss-fan-impact" geometry={geometry} position={[0, 0.049, 0]} rotation={FLAT} renderOrder={10} visible={false}>
-        <meshBasicMaterial color={v.impact.surface} transparent opacity={v.impact.surfaceOpacity} depthWrite={false} toneMapped={false} />
-      </mesh>
+      <mesh name="boss-fan-mark" geometry={mark.geometry} material={mark.material} position={[0, 0.045, 0]} rotation={FLAT} renderOrder={8} />
     </group>
   )
 }
@@ -122,25 +107,40 @@ export function BossFanTelegraph({ fanRef, radius, halfAngleRad, name = '보스 
 // 바닥 각도 θ = atan2(z, x). 링 조각 i는 θ ∈ [start + i·s, start + (i+1)·s]. 조각 지오메트리는 θ ∈ [0, s]로 만들고(φ = -θ)
 // 그룹을 rotation.y = -(start + i·s)로 돌린다(Y축 회전 β는 바닥 각도를 -β만큼 옮긴다).
 const COMPASS_SEGMENTS = 36
-const COMPASS_SEG_RAD = (Math.PI * 2) / COMPASS_SEGMENTS
 const COMPASS_HEAD_Y = 2.3
 const WOOD = 0x9a6a3a
 const WOOD_DARK = 0x6e4524
 const PENCIL_YELLOW = 0xf2c230
 
+// 바닥 각도 θ = 0 → 2π 순서로 조각이 이어지는 고리(RingGeometry는 φ = -θ라 음의 각도로 만든다).
+function compassArcGeometry(inner, outer) {
+  const geometry = new THREE.RingGeometry(inner, outer, COMPASS_SEGMENTS * 2, 1, 0, -Math.PI * 2)
+  const a = geometry.index.array // 음의 각도는 면이 뒤집히므로 감김을 되돌린다(재질은 앞면만 그린다).
+  for (let i = 0; i < a.length; i += 3) { const k = a[i]; a[i] = a[i + 1]; a[i + 1] = k }
+  return geometry
+}
+const COMPASS_INDICES_PER_SEGMENT = 2 * 6
+function showCompassArc(mesh, segments) {
+  if (!mesh) return
+  mesh.visible = segments > 0
+  mesh.geometry.setDrawRange(0, segments * COMPASS_INDICES_PER_SEGMENT)
+}
+
 export function B01CompassVisual({ compassRef }) {
   const groupRef = useRef(null)
-  const fillSegs = useRef([])
-  const chalkSegs = useRef([])
-  const sweepSegs = useRef([])
+  const fillRef = useRef(null)
+  const chalkRef = useRef(null)
+  const sweepRef = useRef(null)
   const legRef = useRef(null)
   const lineRef = useRef(null)
   const bandGeo = useMemo(() => new THREE.RingGeometry(B01_COMPASS_INNER_RADIUS, B01_COMPASS_OUTER_RADIUS, 64), [])
-  const segGeo = useMemo(() => new THREE.RingGeometry(B01_COMPASS_INNER_RADIUS, B01_COMPASS_OUTER_RADIUS, 2, 1, -COMPASS_SEG_RAD, COMPASS_SEG_RAD), [])
-  const chalkGeo = useMemo(() => new THREE.RingGeometry(B01_COMPASS_RING_RADIUS - 0.045, B01_COMPASS_RING_RADIUS + 0.045, 2, 1, -COMPASS_SEG_RAD, COMPASS_SEG_RAD), [])
+  // 채움·쓸기·분필: 조각 36개를 메시 36개로 두지 않고, 한 고리 지오메트리의 앞에서부터 그린 만큼만 그린다(drawRange — 드로콜 최대 72 → 3).
+  const fillGeo = useMemo(() => compassArcGeometry(B01_COMPASS_INNER_RADIUS, B01_COMPASS_OUTER_RADIUS), [])
+  const sweepGeo = useMemo(() => compassArcGeometry(B01_COMPASS_INNER_RADIUS, B01_COMPASS_OUTER_RADIUS), [])
+  const chalkGeo = useMemo(() => compassArcGeometry(B01_COMPASS_RING_RADIUS - 0.045, B01_COMPASS_RING_RADIUS + 0.045), [])
   const loops = useMemo(() => [circleLoop(B01_COMPASS_OUTER_RADIUS, { segments: 64 }), circleLoop(B01_COMPASS_INNER_RADIUS, { segments: 48 })], [])
   const holes = useMemo(() => [false, true], [])
-  useEffect(() => () => { bandGeo.dispose(); segGeo.dispose(); chalkGeo.dispose() }, [bandGeo, segGeo, chalkGeo])
+  useEffect(() => () => { bandGeo.dispose(); fillGeo.dispose(); sweepGeo.dispose(); chalkGeo.dispose() }, [bandGeo, fillGeo, sweepGeo, chalkGeo])
   // 다리 길이·기울기: 머리(0, HEAD_Y, 0) → 바닥 (RING, 0, 0).
   const legLen = Math.hypot(B01_COMPASS_RING_RADIUS, COMPASS_HEAD_Y)
   const legTilt = Math.atan2(B01_COMPASS_RING_RADIUS, COMPASS_HEAD_Y)
@@ -160,11 +160,9 @@ export function B01CompassVisual({ compassRef }) {
     const { stage, drawProgress, sweepProgress } = getB01CompassPhase(c.elapsedMs)
     const drawn = Math.floor(drawProgress * COMPASS_SEGMENTS + 1e-6)
     const swept = stage === 'draw' ? 0 : Math.floor(sweepProgress * COMPASS_SEGMENTS + 1e-6)
-    for (let i = 0; i < COMPASS_SEGMENTS; i += 1) {
-      if (fillSegs.current[i]) fillSegs.current[i].visible = i < drawn && stage === 'draw'
-      if (chalkSegs.current[i]) chalkSegs.current[i].visible = i < drawn
-      if (sweepSegs.current[i]) sweepSegs.current[i].visible = stage === 'sweep' && i < swept
-    }
+    showCompassArc(fillRef.current, stage === 'draw' ? drawn : 0)
+    showCompassArc(chalkRef.current, drawn)
+    showCompassArc(sweepRef.current, stage === 'sweep' ? swept : 0)
     const angle = stage === 'draw'
       ? getB01CompassAngle(c.startAngle, drawProgress)
       : getB01CompassAngle(c.startAngle, sweepProgress)
@@ -179,13 +177,11 @@ export function B01CompassVisual({ compassRef }) {
     }
   })
   const v = BOSS_SPECIAL_VISUALS
-  const segs = (ref, geometry, color, opacity, y, order, name) => Array.from({ length: COMPASS_SEGMENTS }, (_, i) => (
-    <group key={`${name}${i}`} rotation={[0, -(i * COMPASS_SEG_RAD), 0]}>
-      <mesh ref={(m) => { ref.current[i] = m }} name={name} geometry={geometry} position={[0, y, 0]} rotation={FLAT} renderOrder={order} visible={false}>
-        <meshBasicMaterial color={color} transparent opacity={opacity} depthWrite={false} toneMapped={false} />
-      </mesh>
-    </group>
-  ))
+  const arc = (ref, geometry, color, opacity, y, order, name) => (
+    <mesh ref={ref} name={name} geometry={geometry} position={[0, y, 0]} rotation={FLAT} renderOrder={order} visible={false}>
+      <meshBasicMaterial color={color} transparent opacity={opacity} depthWrite={false} toneMapped={false} />
+    </mesh>
+  )
   return (
     <group ref={groupRef} name="B01 컴퍼스 원 그리기" visible={false}>
       <mesh name="b01-compass-area" geometry={bandGeo} position={[0, 0.045, 0]} rotation={FLAT} renderOrder={8}>
@@ -194,9 +190,9 @@ export function B01CompassVisual({ compassRef }) {
       </mesh>
       {/* 시작 각 기준 시계 방향 조각들. startAngle은 바깥 그룹 회전으로 준다(조각 그룹은 고정). */}
       <CompassStartRotation compassRef={compassRef}>
-        {segs(fillSegs, segGeo, v.fill.surface, v.fill.surfaceOpacity, 0.047, 9, 'b01-compass-fill')}
-        {segs(sweepSegs, segGeo, v.impact.surface, v.impact.surfaceOpacity, 0.049, 10, 'b01-compass-sweep')}
-        {segs(chalkSegs, chalkGeo, v.chalk, 0.95, 0.052, 11, 'b01-compass-chalk')}
+        {arc(fillRef, fillGeo, v.fill.surface, v.fill.surfaceOpacity, 0.047, 9, 'b01-compass-fill')}
+        {arc(sweepRef, sweepGeo, v.impact.surface, v.impact.surfaceOpacity, 0.049, 10, 'b01-compass-sweep')}
+        {arc(chalkRef, chalkGeo, v.chalk, 0.95, 0.052, 11, 'b01-compass-chalk')}
       </CompassStartRotation>
       {/* 진행선: 지금 그리는(또는 쓰는) 각도의 방사선. */}
       <group ref={lineRef} name="b01-compass-progress-line">
@@ -229,43 +225,25 @@ function CompassStartRotation({ compassRef, children }) {
 
 export function B02RollCallVisual({ rollRef }) {
   const markRefs = useRef([])
-  const discGeo = useMemo(() => new THREE.CircleGeometry(B02_ROLL_CALL_RADIUS, 40), [])
-  useEffect(() => () => discGeo.dispose(), [discGeo])
+  const marks = useMemo(() => Array.from({ length: B02_ROLL_CALL_MARK_COUNT }, () => createBossMark(circleLoop(B02_ROLL_CALL_RADIUS, { segments: 40 }), [0, 0, B02_ROLL_CALL_RADIUS])), [])
+  useEffect(() => () => marks.forEach((m) => m.dispose()), [marks])
   useFrame(() => {
     const r = rollRef.current
     for (let i = 0; i < B02_ROLL_CALL_MARK_COUNT; i += 1) {
       const m = markRefs.current[i]
       if (!m) continue
       const st = r?.active ? getB02RollCallMarkState(r.elapsedMs, i) : null
-      m.group.visible = !!st?.visible
-      if (!m.group.visible) continue
-      m.group.position.set(r.marks[i].x, 0, r.marks[i].z)
-      const s = Math.max(0.001, st.progress)
-      m.fill.scale.set(s, s, 1)
-      m.impact.visible = st.impactAgeMs < IMPACT_FLASH_MS
+      m.visible = !!st?.visible
+      if (!m.visible) continue
+      m.position.set(r.marks[i].x, 0.045, r.marks[i].z)
+      setBossMark(marks[i].material, st.progress, st.impactAgeMs < IMPACT_FLASH_MS)
     }
   })
-  const v = BOSS_SPECIAL_VISUALS
   return (
     <group name="B02 지각생 호명 표식">
-      {Array.from({ length: B02_ROLL_CALL_MARK_COUNT }, (_, i) => {
-        const slot = {}
-        return (
-          <group key={i} ref={(g) => { slot.group = g; markRefs.current[i] = slot }} visible={false}>
-            <mesh name="b02-roll-call-area" geometry={discGeo} position={[0, 0.045, 0]} rotation={FLAT} renderOrder={8}>
-              <meshBasicMaterial color={v.area.surface} transparent opacity={v.area.surfaceOpacity} depthWrite={false} toneMapped={false} />
-              <TelegraphFeather disc={B02_ROLL_CALL_RADIUS} renderOrder={8} />
-            </mesh>
-            <mesh ref={(m) => { slot.fill = m }} name="b02-roll-call-fill" geometry={discGeo} position={[0, 0.047, 0]} rotation={FLAT} renderOrder={9}>
-              <meshBasicMaterial color={v.fill.surface} transparent opacity={v.fill.surfaceOpacity} depthWrite={false} toneMapped={false} />
-            </mesh>
-            <mesh ref={(m) => { slot.impact = m }} name="b02-roll-call-impact" geometry={discGeo} position={[0, 0.049, 0]} rotation={FLAT} renderOrder={10} visible={false}>
-              <meshBasicMaterial color={v.impact.surface} transparent opacity={v.impact.surfaceOpacity} depthWrite={false} toneMapped={false} />
-              <TelegraphFeather disc={B02_ROLL_CALL_RADIUS} renderOrder={10} />
-            </mesh>
-          </group>
-        )
-      })}
+      {marks.map((mark, i) => (
+        <mesh key={i} ref={(m) => { markRefs.current[i] = m }} name="b02-roll-call-mark" geometry={mark.geometry} material={mark.material} renderOrder={8} visible={false} />
+      ))}
     </group>
   )
 }
@@ -283,15 +261,18 @@ export function B03DodgeballVisual({ dodgeRef }) {
   const seamGeo = cachedGeo('dodgeballSeam', () => new THREE.TorusGeometry(B03_DODGEBALL_BALL_RADIUS * 1.01, 0.018, 6, 20))
   const dustGeo = cachedGeo('dodgeDust', () => new THREE.RingGeometry(0.12, 0.3, 16))
   const L = B03_DODGEBALL_LANE_LENGTH
-  const W = B03_DODGEBALL_LANE_WIDTH
+  const marks = useMemo(() => Array.from({ length: B03_DODGEBALL_COUNT }, () => (
+    createBossMark(rectLoop(B03_DODGEBALL_LANE_WIDTH / 2, L / 2, 0, L / 2), [0, 0, L], { lane: [0, 1] })
+  )), [L])
+  useEffect(() => () => marks.forEach((m) => m.dispose()), [marks])
   useFrame(() => {
     const d = dodgeRef.current
     const active = !!d?.active
     const t = active ? d.elapsedMs : 0
     const telegraph = t < B03_DODGEBALL_TELEGRAPH_MS
     const dist = getB03DodgeballDistance(t)
-    // 깜빡임: 예고 900ms 동안 2번 밝아졌다 어두워진다.
-    const blink = telegraph ? 0.35 + 0.65 * (0.5 + 0.5 * Math.cos((t / B03_DODGEBALL_TELEGRAPH_MS) * LANE_BLINKS * Math.PI * 2)) : 0.55
+    // 깜빡임: 예고 900ms 동안 2번 밝아졌다 어두워진다(읽히는 선 아래로는 내려가지 않는다).
+    const blink = telegraph ? 0.7 + 0.3 * (0.5 + 0.5 * Math.cos((t / B03_DODGEBALL_TELEGRAPH_MS) * LANE_BLINKS * Math.PI * 2)) : 0.55
     for (let i = 0; i < B03_DODGEBALL_COUNT; i += 1) {
       const lane = laneRefs.current[i]
       if (!lane?.group) continue
@@ -299,10 +280,8 @@ export function B03DodgeballVisual({ dodgeRef }) {
       if (!active) continue
       lane.group.position.set(d.x, 0, d.z)
       lane.group.rotation.y = getB03DodgeballLaneYaw(d.yaw, i)
-      lane.areaMat.opacity = BOSS_SPECIAL_VISUALS.area.surfaceOpacity * blink
-      lane.fillGroup.visible = telegraph
-      lane.fillGroup.scale.z = Math.max(0.001, Math.min(1, t / B03_DODGEBALL_TELEGRAPH_MS))
-      lane.impact.visible = !telegraph && t - B03_DODGEBALL_TELEGRAPH_MS < IMPACT_FLASH_MS
+      // 공이 구르는 동안은 옅은 길만 남는다(progress 0).
+      setBossMark(marks[i].material, telegraph ? t / B03_DODGEBALL_TELEGRAPH_MS : 0, !telegraph && t - B03_DODGEBALL_TELEGRAPH_MS < IMPACT_FLASH_MS, blink)
       lane.ball.visible = dist != null
       if (dist != null) {
         lane.ball.position.set(0, getB03DodgeballHeight(dist), dist)
@@ -327,28 +306,13 @@ export function B03DodgeballVisual({ dodgeRef }) {
       }
     }
   })
-  const v = BOSS_SPECIAL_VISUALS
   return (
     <group name="B03 호루라기 피구공">
       {Array.from({ length: B03_DODGEBALL_COUNT }, (_, i) => {
         const slot = { dust: [] }
         return (
           <group key={i} ref={(g) => { slot.group = g; laneRefs.current[i] = slot }} visible={false}>
-            <mesh name="b03-dodgeball-lane-area" position={[0, 0.045, L / 2]} renderOrder={8}>
-              <boxGeometry args={[W, 0.024, L]} />
-              <meshBasicMaterial ref={(m) => { slot.areaMat = m }} color={v.area.surface} transparent opacity={v.area.surfaceOpacity} depthWrite={false} toneMapped={false} />
-              <TelegraphFeather rect={[W, L]} plane="xz" y={0.012} renderOrder={8} />
-            </mesh>
-            <group ref={(g) => { slot.fillGroup = g }}>
-              <mesh name="b03-dodgeball-lane-fill" position={[0, 0.047, L / 2]} renderOrder={9}>
-                <boxGeometry args={[W, 0.024, L]} />
-                <meshBasicMaterial color={v.fill.surface} transparent opacity={v.fill.surfaceOpacity} depthWrite={false} toneMapped={false} />
-              </mesh>
-            </group>
-            <mesh ref={(m) => { slot.impact = m }} name="b03-dodgeball-lane-impact" position={[0, 0.049, L / 2]} renderOrder={10} visible={false}>
-              <boxGeometry args={[W, 0.024, L]} />
-              <meshBasicMaterial color={v.impact.surface} transparent opacity={v.impact.surfaceOpacity} depthWrite={false} toneMapped={false} />
-            </mesh>
+            <mesh name="b03-dodgeball-lane-mark" geometry={marks[i].geometry} material={marks[i].material} position={[0, 0.045, 0]} renderOrder={8} />
             <group ref={(g) => { slot.ball = g }} name="b03-dodgeball" visible={false}>
               <ToonProp name="b03DodgeballBody" geometry={ballGeo} color={BALL_RED} emissive={0.1} outline={1.08} />
               <mesh geometry={seamGeo} material={getCachedToonMat(0x7a1712, 0.04)} rotation={[0, Math.PI / 2, 0]} renderOrder={5} />
@@ -460,45 +424,26 @@ export function B04PanEggsVisual({ panRef }) {
 // chainRef.current = createB04SoupChainState() 상태 그대로.
 export function B04SoupChainVisual({ chainRef }) {
   const slots = useRef([])
-  const discGeo = useMemo(() => new THREE.CircleGeometry(B04_SOUP_CHAIN_RADIUS, 48), [])
-  useEffect(() => () => discGeo.dispose(), [discGeo])
+  const marks = useMemo(() => Array.from({ length: B04_SOUP_CHAIN_COUNT }, () => createBossMark(circleLoop(B04_SOUP_CHAIN_RADIUS), [0, 0, B04_SOUP_CHAIN_RADIUS])), [])
+  useEffect(() => () => marks.forEach((m) => m.dispose()), [marks])
   useFrame(() => {
     const st = chainRef.current
     for (let i = 0; i < B04_SOUP_CHAIN_COUNT; i += 1) {
-      const slot = slots.current[i]
-      if (!slot?.group) continue
+      const mesh = slots.current[i]
+      if (!mesh) continue
       const circle = st?.circles?.[i]
       const { stage, progress } = circle ? getB04SoupChainCircleStage(st, i) : { stage: 'over', progress: 1 }
-      slot.group.visible = stage === 'telegraph' || stage === 'explode'
-      if (!slot.group.visible) continue
-      slot.group.position.set(circle.x, 0, circle.z)
-      slot.area.visible = stage === 'telegraph'
-      slot.fill.visible = stage === 'telegraph'
-      const s = Math.max(0.001, progress)
-      slot.fill.scale.set(s, s, 1)
-      slot.blast.visible = stage === 'explode'
+      mesh.visible = stage === 'telegraph' || stage === 'explode'
+      if (!mesh.visible) continue
+      mesh.position.set(circle.x, 0.045, circle.z)
+      setBossMark(marks[i].material, progress, stage === 'explode')
     }
   })
   return (
     <group name="B04 국물 연쇄 폭발">
-      {Array.from({ length: B04_SOUP_CHAIN_COUNT }, (_, i) => {
-        const slot = {}
-        return (
-          <group key={i} ref={(g) => { slot.group = g; slots.current[i] = slot }} visible={false}>
-            <mesh ref={(m) => { slot.area = m }} name="b04-soup-chain-area" geometry={discGeo} position={[0, 0.045, 0]} rotation={FLAT} renderOrder={8}>
-              <meshBasicMaterial color={TELEGRAPH_PALETTE.soup} transparent opacity={telegraphOpacity(0.32)} depthWrite={false} toneMapped={false} />
-              <TelegraphFeather disc={B04_SOUP_CHAIN_RADIUS} renderOrder={8} />
-            </mesh>
-            <mesh ref={(m) => { slot.fill = m }} name="b04-soup-chain-fill" geometry={discGeo} position={[0, 0.047, 0]} rotation={FLAT} renderOrder={9}>
-              <meshBasicMaterial color={TELEGRAPH_PALETTE.danger} transparent opacity={telegraphOpacity(0.55)} depthWrite={false} toneMapped={false} />
-            </mesh>
-            <mesh ref={(m) => { slot.blast = m }} name="b04-soup-chain-blast" geometry={discGeo} position={[0, 0.049, 0]} rotation={FLAT} renderOrder={10} visible={false}>
-              <meshBasicMaterial color={TELEGRAPH_PALETTE.soupBlast} transparent opacity={telegraphOpacity(0.85)} depthWrite={false} toneMapped={false} />
-              <TelegraphFeather disc={B04_SOUP_CHAIN_RADIUS} renderOrder={10} />
-            </mesh>
-          </group>
-        )
-      })}
+      {marks.map((mark, i) => (
+        <mesh key={i} ref={(m) => { slots.current[i] = m }} name="b04-soup-chain-mark" geometry={mark.geometry} material={mark.material} renderOrder={8} visible={false} />
+      ))}
     </group>
   )
 }

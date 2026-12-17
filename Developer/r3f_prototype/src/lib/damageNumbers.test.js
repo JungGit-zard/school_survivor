@@ -7,6 +7,7 @@ import {
   pickDamageNumberSlot,
   computeDamageNumberFrame,
   damageNumbersEnabled,
+  writeDamageDigits,
   DAMAGE_NUMBER_COLORS,
   DAMAGE_NUMBER_LIFE_MS,
   DAMAGE_NUMBER_FADE_START,
@@ -66,12 +67,23 @@ describe('computeDamageNumberFrame', () => {
     const beforeFade = 1000 + DAMAGE_NUMBER_LIFE_MS * (DAMAGE_NUMBER_FADE_START - 0.05)
     expect(computeDamageNumberFrame(slot, beforeFade).opacity).toBe(1)
   })
-  it('후반부엔 opacity가 감소하고 y가 더 높아진다', () => {
-    const late = 1000 + DAMAGE_NUMBER_LIFE_MS * 0.8
+  it('끝에서는 작아지며 사라지고 y가 더 높아진다(회색으로 오래 남지 않는다)', () => {
+    const late = 1000 + DAMAGE_NUMBER_LIFE_MS * 0.96
+    expect(computeDamageNumberFrame(slot, 1000 + DAMAGE_NUMBER_LIFE_MS * 0.88).opacity).toBe(1)
+    expect(computeDamageNumberFrame(slot, late).scale).toBeLessThan(0.5)
     const f = computeDamageNumberFrame(slot, late)
     expect(f.opacity).toBeGreaterThan(0)
     expect(f.opacity).toBeLessThan(1)
     expect(f.y).toBeGreaterThan(0.6)
+  })
+  it('숫자 칸 번호: 색 줄 × 10 + 숫자, 너무 긴 수는 99999', () => {
+    const out = []
+    expect(writeDamageDigits('207', DAMAGE_NUMBER_COLORS.enemy, out)).toBe(3)
+    expect(out.slice(0, 3)).toEqual([2, 0, 7])
+    expect(writeDamageDigits('41', DAMAGE_NUMBER_COLORS.critical, out)).toBe(2)
+    expect(out.slice(0, 2)).toEqual([14, 11])
+    expect(writeDamageDigits('1234567', DAMAGE_NUMBER_COLORS.player, out)).toBe(5)
+    expect(out.slice(0, 5)).toEqual([29, 29, 29, 29, 29])
   })
   it('수명 종료 시 done=true', () => {
     const f = computeDamageNumberFrame(slot, 1000 + DAMAGE_NUMBER_LIFE_MS + 1)

@@ -229,7 +229,7 @@ export default function PooledEnemyProjectileLayer({ resetKey }) {
     return createProjectileZombieShotMeshes({
       bodyMat: createShotBodyMaterial(getToonGradient()),
       outMat: createShotOutlineMaterial(),
-      decalMats: DECAL_OPACITY.map((opacity) => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })),
+      decalMats: DECAL_OPACITY.map((opacity) => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })),
     })
   }, [])
   useEffect(() => () => {

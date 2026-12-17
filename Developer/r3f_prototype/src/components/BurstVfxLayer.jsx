@@ -11,6 +11,7 @@ import { useEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { playerPos } from '../lib/refs.js'
+import { pushOffRosari } from '../lib/rosariClearZone.js'
 import { useGameStore } from '../store/useGameStore.js'
 import { markInstanceUpload } from '../lib/templateInstanceLayer.js'
 import {
@@ -23,10 +24,45 @@ import {
 } from '../lib/vfxShaders.js'
 import { VFX_BURST, VFX_BURST_KIND_COUNT, clearVfxBursts, drainVfxBursts, spawnVfxBurst } from '../lib/vfxBursts.js'
 
-// 2026-12-18: 빨강·주황은 위험 예고 전용 → 플레이어 타격은 흰 심 + 하늘색. 모양(Terry 2026-11-15 선택)은 그대로.
-const PLAYER_HIT_COLORS = { core: 0xffffff, mid: 0x8fe9ff, edge: 0x2f9dff }
-// 타격 그림 배율(그림만, 판정 무관).
-const HIT_SCALE = 1.35
+// 2026-12-18: 빨강·주황은 위험 예고 전용 → 플레이어 타격은 흰 심 + 노랑(Terry 2026-11-15 선택한 모양·크기·노랑 그대로, 바깥 주황만 금색).
+// 하늘색은 쓰지 않는다 — 파란 교복 좀비와 파란 바닥에 묻힌다.
+const PLAYER_HIT_COLORS = { core: 0xffffff, mid: 0xffec5c, edge: 0xffc21a }
+// 타격 바탕 별(2026-12-18): 호박색 겉별 + 노란 별 + 흰 속별(겉이 짙어야 크림·나무 바닥에서도 보인다)을 한 지오메트리에 담은 단색·딱딱한 모서리 그림. 무리 속에서도 "맞았다"가 읽힌다.
+// Terry가 고른 무기별 그림은 그대로 이 위에 얹힌다. 튀는 조각도 같은 메시를 작게 쓴다 → 타격 전체에 드로콜 +1, 셰이더 프로그램 +0
+// (as-is 스프라이트 프로그램에 3픽셀짜리 색 텍스처만 물린다). 검은 테두리 없음(이펙트 공통 규칙).
+const HIT_POP = Object.freeze({ size: 0.72, life: 0.4, chips: 5, chipSize: 0.2, chipFrom: 0.22, chipTo: 0.6 })
+function createHitPopGeometry() {
+  const pos = []; const uv = []
+  const star = (scale, u) => {
+    const at = (i) => {
+      const k = ((i % 16) + 16) % 16
+      const r = scale * (k % 2 ? 0.25 : k % 4 ? 0.37 : 0.5)
+      const a = k / 16 * Math.PI * 2 + 0.2
+      return [Math.cos(a) * r, Math.sin(a) * r, 0]
+    }
+    for (let i = 0; i < 16; i += 1) { pos.push(0, 0, 0, ...at(i), ...at(i + 1)); uv.push(u, 0.5, u, 0.5, u, 0.5) }
+  }
+  star(1, 5 / 6) // 호박색
+  star(0.78, 3 / 6) // 노랑
+  star(0.48, 1 / 6) // 흰 심
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  return g
+}
+function createHitPopMaterial() {
+  const material = createVfxSpriteMaterial('codemanu_impact_white', { mode: 'asis' })
+  const map = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255, 255, 222, 56, 255, 240, 138, 12, 255]), 3, 1)
+  map.needsUpdate = true
+  material.uniforms.map.value = map
+  material.uniforms.grid.value.set(1, 1)
+  material.addEventListener('dispose', () => map.dispose())
+  return material
+}
+
+// 로자리를 비켜 갈 때 쓰는 타격 그림의 보이는 반지름(world units).
+const HIT_CLEAR_RADIUS = 0.38
+const _clear = { x: 0, z: 0 }
 const LEVEL_UP_COLORS = { core: 0xffffff, mid: 0x9ff0ff, edge: 0x3aa0ff }
 
 // Piece layers in draw order (renderOrder = index + 20, after the floor/decals and below HUD-like sprites).
@@ -47,16 +83,34 @@ export const BURST_PIECE_LAYERS = Object.freeze([
   { key: 'healStar', cap: 16, make: () => createVfxSpriteMaterial('kenney_star_07', { mode: 'toon', color: 0xfff6b0 }) },
   { key: 'pickupTwinkle', cap: 24, make: () => createVfxSpriteMaterial('reebo_twinkle', { mode: 'toon', color: 0xffffff }) },
   { key: 'onigiriTwinkle', cap: 96, make: () => createVfxSpriteMaterial('reebo_twinkle', { mode: 'toon', color: 0xfff27a }) },
+  { key: 'hitPop', cap: 240, geometry: createHitPopGeometry, make: createHitPopMaterial },
   { key: 'pencilDot', cap: 48, make: () => createVfxSpriteMaterial('kenney_circle_05', { mode: 'toon', color: 0xffffff }) },
-  { key: 'pencilStar', cap: 48, make: () => createVfxSpriteMaterial('kenney_star_07', { mode: 'toon', color: 0x9fecff }) },
-  { key: 'lanternStar', cap: 64, make: () => createVfxSpriteMaterial('kenney_star_07', { mode: 'soft', color: 0xc9f6ff }) },
+  { key: 'pencilStar', cap: 48, make: () => createVfxSpriteMaterial('kenney_star_07', { mode: 'toon', color: 0xfff27a }) },
+  { key: 'lanternStar', cap: 64, make: () => createVfxSpriteMaterial('kenney_star_07', { mode: 'soft', color: 0xffe840 }) },
   { key: 'reeboFlash', cap: 32, make: () => createReeboMaterial('flash', { ...PLAYER_HIT_COLORS, u: { peak: 0.2, core: 0.35, crossAmt: 1, crossW: 0.09 } }) },
   { key: 'reeboRays', cap: 32, make: () => createReeboMaterial('rays', { ...PLAYER_HIT_COLORS, u: { count: 11, fill: 0.75, rw: 0.06 } }) },
-  { key: 'binbunStar', cap: 32, make: () => createBinbunStarMaterial({ primary: [1, 1, 1], secondary: [0.35, 0.8, 1] }) },
+  { key: 'binbunStar', cap: 32, make: () => createBinbunStarMaterial() },
   { key: 'codemanuImpact', cap: 48, make: () => createVfxSpriteMaterial('codemanu_impact_white', { mode: 'asis' }) },
   { key: 'pixelSpark', cap: 48, make: () => createVfxSpriteMaterial('px_hit_spark_48', { mode: 'asis', pixel: true }) },
   { key: 'chibikoStar', cap: 48, make: () => createVfxSpriteMaterial('kenney_star_06', { mode: 'toon', color: 0xfff6b0 }) },
 ])
+
+// 타격 공통: 맞은 자리에 단색 별이 톡 튀고 조각이 사방으로 흩어진다(투명도 없이 크기로만 사라진다). age = 초.
+function writeHitPop(e, age, put) {
+  const p = age / HIT_POP.life
+  if (p >= 1) return
+  // 톡 커져 잠깐 버티다가(읽히는 시간) 쪼그라든다.
+  const s = HIT_POP.size * (p < 0.15 ? 0.6 + p / 0.375 : p < 0.45 ? 1 : Math.sqrt(1 - (p - 0.45) / 0.55))
+  put('hitPop', e.x, e.y, e.z, s, s, 0, p, 1, 0)
+  const d = HIT_POP.chipFrom + (HIT_POP.chipTo - HIT_POP.chipFrom) * ease(p)
+  const c = HIT_POP.chipSize * Math.sqrt(1 - p)
+  for (let i = 0; i < HIT_POP.chips; i += 1) {
+    const a = e.seed + i * 1.7
+    const y = e.y + Math.sin(a) * d
+    pushOffRosari(_clear, e.x + Math.cos(a) * d, y, e.z, c * 0.5)
+    put('hitPop', _clear.x, y, _clear.z, c, c, 0, p, 1, 0)
+  }
+}
 
 const frameOf = (key, p) => {
   const frames = VFX_TEXTURES[key].frames
@@ -64,36 +118,36 @@ const frameOf = (key, p) => {
 }
 
 // Kind table. life = seconds (trial `life`), cap = simultaneous bursts kept (oldest replaced),
-// follow = sits on the player each frame. write(e, p, put) emits the pieces of one burst at progress p.
+// follow = sits on the player each frame. hit = player hit on a zombie: drawn beside Rosari, never over her. write(e, p, put) emits the pieces of one burst at progress p.
 // put(layerKey, x, y, z, sx, sy, rotZ, d0, d1, d2) — d0 progress/decay, d1 opacity, d2 frame/toon threshold.
 // 상어 미사일 폭발 그림 배율(2026-11-22 Terry: 이전 크기의 70%, 11-29 Terry: 다시 절반 → 0.35). 피해 반경과 무관한 그림 전용 값.
 export const SHARK_EXPLOSION_VISUAL_SCALE = 0.35
 export const BURST_KINDS = Object.freeze({
-  [VFX_BURST.HIT_PENCIL]: { life: 0.22, cap: 48, write(e, p, put) {
-    const dot = 0.55 * HIT_SCALE * pop(Math.min(1, p * 1.8))
+  [VFX_BURST.HIT_PENCIL]: { life: 0.3, cap: 48, hit: true, write(e, p, put) {
+    const dot = 0.55 * pop(Math.min(1, p * 1.8))
     put('pencilDot', e.x, e.y, e.z, dot, dot, 0, p, 1, 0.4 + 0.5 * p)
-    const s = (0.6 + 0.6 * ease(p * 1.6)) * HIT_SCALE
+    const s = (0.6 + 0.6 * ease(p * 1.6))
     put('pencilStar', e.x, e.y, e.z, s, s, 0, p, p < 0.8 ? 1 : (1 - p) / 0.2, 0.3 + 0.5 * p)
   } },
-  [VFX_BURST.HIT_REEBO]: { life: 0.3, cap: 32, write(e, p, put) {
-    put('reeboFlash', e.x, e.y, e.z, 0.9 * HIT_SCALE, 0.9 * HIT_SCALE, 0, p, 1, 0)
-    put('reeboRays', e.x, e.y, e.z, 1.1 * HIT_SCALE, 1.1 * HIT_SCALE, 0, p, 1, 0)
+  [VFX_BURST.HIT_REEBO]: { life: 0.3, cap: 32, hit: true, write(e, p, put) {
+    put('reeboFlash', e.x, e.y, e.z, 0.9, 0.9, 0, p, 1, 0)
+    put('reeboRays', e.x, e.y, e.z, 1.1, 1.1, 0, p, 1, 0)
   } },
-  [VFX_BURST.HIT_BINBUN]: { life: 0.25, cap: 32, write(e, p, put) {
-    const s = (0.4 + 0.6 * ease(p * 2)) * HIT_SCALE
+  [VFX_BURST.HIT_BINBUN]: { life: 0.25, cap: 32, hit: true, write(e, p, put) {
+    const s = (0.4 + 0.6 * ease(p * 2))
     put('binbunStar', e.x, e.y, e.z, s, s, 0, 1 - 0.75 * p, 1 - p * p, 0)
   } },
-  [VFX_BURST.HIT_CODEMANU]: { life: 0.35, cap: 48, write(e, p, put) {
-    put('codemanuImpact', e.x, e.y, e.z, 1.1 * HIT_SCALE, 1.1 * HIT_SCALE, 0, p, 1, frameOf('codemanu_impact_white', p))
+  [VFX_BURST.HIT_CODEMANU]: { life: 0.35, cap: 48, hit: true, write(e, p, put) {
+    put('codemanuImpact', e.x, e.y, e.z, 1.1, 1.1, 0, p, 1, frameOf('codemanu_impact_white', p))
   } },
-  [VFX_BURST.HIT_LANTERN]: { life: 0.22, cap: 64, write(e, p, put) {
-    const s = (0.4 + 0.5 * ease(p * 1.6)) * HIT_SCALE
+  [VFX_BURST.HIT_LANTERN]: { life: 0.22, cap: 64, hit: true, write(e, p, put) {
+    const s = (0.4 + 0.5 * ease(p * 1.6))
     put('lanternStar', e.x, e.y, e.z, s, s, 0, p, 1 - p, 0)
   } },
-  [VFX_BURST.HIT_PIXEL]: { life: 0.45, cap: 48, write(e, p, put) {
-    put('pixelSpark', e.x, e.y, e.z, 0.9 * HIT_SCALE, 0.9 * HIT_SCALE, 0, p, 1, frameOf('px_hit_spark_48', p))
+  [VFX_BURST.HIT_PIXEL]: { life: 0.45, cap: 48, hit: true, write(e, p, put) {
+    put('pixelSpark', e.x, e.y, e.z, 0.9, 0.9, 0, p, 1, frameOf('px_hit_spark_48', p))
   } },
-  [VFX_BURST.HIT_CHIBIKO]: { life: 0.35, cap: 16, write(e, p, put) {
+  [VFX_BURST.HIT_CHIBIKO]: { life: 0.35, cap: 16, hit: true, write(e, p, put) {
     const r = 0.4 + 0.6 * ease(p)
     put('chibikoRing', e.x, 0.05, e.z, r, r, 0, p, 1 - p, 0.5)
     const spread = 0.25 * ease(p)
@@ -105,13 +159,15 @@ export const BURST_KINDS = Object.freeze({
     }
   } },
   [VFX_BURST.KILL_PUFF]: { life: 0.45, cap: 24, write(e, p, put) {
-    const d = (0.18 + 0.62 * ease(p)) * e.s
-    const s = 0.72 * (1 - p * 0.8) * e.s
+    const d = (0.16 + 0.52 * ease(p)) * e.s
+    const s = 0.54 * (1 - p * 0.8) * e.s
     const y = e.y + (0.35 + 0.25 * p) * e.s
     const o = p < 0.7 ? 1 : (1 - p) / 0.3
     for (let i = 0; i < 5; i += 1) {
       const a = i / 5 * Math.PI * 2 + 0.3
-      put('killPuff', e.x + Math.cos(a) * d, y, e.z + Math.sin(a) * d, s, s, 0, p, o, 0)
+      // 바로 옆에서 쓰러진 좀비의 연기도 로자리 얼굴을 덮지 않는다.
+      pushOffRosari(_clear, e.x + Math.cos(a) * d, y, e.z + Math.sin(a) * d, s * 0.42)
+      put('killPuff', _clear.x, y, _clear.z, s, s, 0, p, o, 0)
     }
   } },
   [VFX_BURST.PICKUP]: { life: 0.35, cap: 24, write(e, p, put) {
@@ -167,7 +223,7 @@ export const BURST_KINDS = Object.freeze({
 
 function createPieceLayer(def, index) {
   const material = def.make()
-  const geometry = new THREE.PlaneGeometry(1, 1)
+  const geometry = def.geometry ? def.geometry() : new THREE.PlaneGeometry(1, 1)
   const data = new THREE.InstancedBufferAttribute(new Float32Array(def.cap * 4), 4)
   data.setUsage(THREE.DynamicDrawUsage)
   geometry.setAttribute('iData', data)
@@ -198,7 +254,7 @@ export function createBurstVfxSystem() {
   group.name = 'burst-vfx-layer'
   for (const layer of layers) group.add(layer.mesh)
 
-  const state = { time: 0, seedCounter: 0 }
+  const state = { time: 0, seedCounter: 0, steps: 0 }
   const effect = { x: 0, y: 0, z: 0, s: 1, seed: 0 }
 
   // put(): write one instance into the named piece layer (column-major instance matrix + iData).
@@ -240,6 +296,7 @@ export function createBurstVfxSystem() {
 
   function step(delta) {
     state.time += Math.min(0.1, Math.max(0, delta))
+    state.steps += 1
     drainVfxBursts(spawn)
     for (const layer of layers) layer.n = 0
     for (let kind = 1; kind < VFX_BURST_KIND_COUNT; kind += 1) {
@@ -249,17 +306,26 @@ export function createBurstVfxSystem() {
       for (let i = 0; i < pool.cap; i += 1) {
         if (!pool.active[i]) continue
         const p = (state.time - pool.t0[i]) / def.life
-        if (p >= 1) { pool.active[i] = 0; continue }
+        // 타격 바탕 별(HIT_POP.life)이 무기별 그림보다 조금 오래 남는다.
+        if (p >= 1 && !(def.hit && state.time - pool.t0[i] < HIT_POP.life)) { pool.active[i] = 0; continue }
         effect.x = def.follow ? playerPos.x : pool.x[i]
         effect.y = pool.y[i]
         effect.z = def.follow ? playerPos.z : pool.z[i]
         effect.s = pool.s[i]
+        if (def.hit) {
+          pushOffRosari(_clear, effect.x, effect.y, effect.z, HIT_CLEAR_RADIUS)
+          effect.x = _clear.x; effect.z = _clear.z
+        }
         effect.seed = pool.seed[i]
-        def.write(effect, p, put)
+        if (def.hit) writeHitPop(effect, state.time - pool.t0[i], put)
+        if (p < 1) def.write(effect, p, put)
       }
     }
     for (const material of reeboMaterials) material.uniforms.uTime.value = state.time
     for (const layer of layers) {
+      // 빈 층(25개 안팎)은 렌더 목록에서 뺀다 — count 0이어도 three는 프로그램·유니폼·텍스처를 매 프레임 묶는다.
+      // 첫 프레임들은 보이는 채로 두어 텍스처가 판 시작 때 올라가게 한다.
+      layer.mesh.visible = layer.n > 0 || state.steps <= 2
       if (layer.n === 0 && layer.lastN === 0) continue
       layer.mesh.count = layer.n
       markInstanceUpload(layer.mesh.instanceMatrix, layer.n, 16)

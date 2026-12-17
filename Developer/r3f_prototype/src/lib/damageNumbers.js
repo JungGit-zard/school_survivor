@@ -14,8 +14,8 @@ export const DAMAGE_NUMBER_COLORS = {
 
 // 수명/상승/페이드 파라미터. "아주 작게 · 짧게 떴다 사라짐".
 export const DAMAGE_NUMBER_LIFE_MS = 620
-export const DAMAGE_NUMBER_RISE = 0.9      // 수명 동안 위로 떠오르는 월드 거리
-export const DAMAGE_NUMBER_FADE_START = 0.45 // t가 이 값을 넘으면 페이드 시작
+export const DAMAGE_NUMBER_RISE = 0.42     // 수명 동안 위로 떠오르는 월드 거리(맞은 대상 곁에 머문다)
+export const DAMAGE_NUMBER_FADE_START = 0.78 // t가 이 값을 넘으면 작아지기 시작 — 그 전까지는 또렷한 불투명
 
 // 게임플레이 → 레이어. y는 대상 머리 위 높이(월드).
 export function emitDamageNumber(event) {
@@ -34,6 +34,18 @@ export function formatDamageAmount(amount) {
   const rounded = Math.round(amount)
   if (rounded <= 0) return null
   return String(rounded)
+}
+
+// 숫자 아틀라스: 가로 0~9, 세로 색(흰·노랑·빨강). 칸 번호 = 색 줄 × 10 + 숫자.
+export const DAMAGE_NUMBER_ATLAS_COLORS = Object.freeze([DAMAGE_NUMBER_COLORS.enemy, DAMAGE_NUMBER_COLORS.critical, DAMAGE_NUMBER_COLORS.player])
+export const MAX_DAMAGE_DIGITS = 5
+/** 문자열 → 아틀라스 칸 번호들을 out에 쓰고 자릿수를 돌려준다(할당 없음). 모르는 색은 흰 줄. 자릿수 상한을 넘으면 99999. */
+export function writeDamageDigits(text, colorHex, out) {
+  const row = Math.max(0, DAMAGE_NUMBER_ATLAS_COLORS.indexOf(colorHex)) * 10
+  const over = text.length > MAX_DAMAGE_DIGITS
+  const n = over ? MAX_DAMAGE_DIGITS : text.length
+  for (let i = 0; i < n; i += 1) out[i] = row + (over ? 9 : text.charCodeAt(i) - 48)
+  return n
 }
 
 // 풀에서 슬롯 하나 고르기: 비활성 우선, 없으면 가장 오래된 활성 슬롯 재활용.
@@ -65,19 +77,18 @@ export function computeDamageNumberFrame(slot, now = performance.now()) {
   // 상승: ease-out(초반 빠르게, 후반 느리게)
   const rise = DAMAGE_NUMBER_RISE * (1 - (1 - t) * (1 - t))
   const y = (slot.y0 ?? 0) + rise
-  // 페이드: FADE_START 전까지 불투명, 이후 선형 감쇠
-  const opacity = t < DAMAGE_NUMBER_FADE_START
-    ? 1
-    : clamp01(1 - (t - DAMAGE_NUMBER_FADE_START) / (1 - DAMAGE_NUMBER_FADE_START))
+  // 사라짐: FADE_START 전까지 또렷하게 있다가 빠르게 작아진다. 투명해지는 것은 맨 끝뿐 — 회색 얼룩으로 남지 않는다.
+  const left = t < DAMAGE_NUMBER_FADE_START ? 1 : clamp01((1 - t) / (1 - DAMAGE_NUMBER_FADE_START))
+  const opacity = clamp01(left * 3)
   // 팝: 처음 아주 잠깐 살짝 커졌다 원래 크기로.
-  const pop = 1 + 0.6 * Math.max(0, 1 - t / 0.16)
+  const pop = 1 + 0.35 * Math.max(0, 1 - t / 0.16)
   const criticalScale = Number.isFinite(slot.criticalScale) ? slot.criticalScale : 1
-  return { t, y, opacity, scale: pop * criticalScale, done }
+  return { t, y, opacity, scale: pop * criticalScale * Math.sqrt(left), done }
 }
 
 // 겹침 완화용 소량 랜덤 오프셋.
 export function damageNumberJitter() {
-  return { x: (Math.random() - 0.5) * 0.4, z: (Math.random() - 0.5) * 0.24 }
+  return { x: (Math.random() - 0.5) * 0.3, z: (Math.random() - 0.5) * 0.16 }
 }
 
 // reducedEffects 설정 시 데미지 숫자 생략(기존 가드 패턴과 동일).

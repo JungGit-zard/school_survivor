@@ -1,10 +1,10 @@
 // Stage 5~7 보스 특수기(2026-12-05) 바닥 예고·잔상 그림 — 읽기 전용 뷰. 규칙·판정 정본은 lib/bossSpecials.js + expansionAttackRuntime.
 // 정적 기하(도장·십자·시험지 X 칸)는 스냅샷의 safetyPolygons(sourceIndex = 하위 타격 번호)를 그대로 삼각형으로 깐다 → 바닥 = 실제 피격 범위.
 // 퍼지는 고리는 판정 함수와 같은 수식(반지름·폭·틈)을 셰이더 하나로 그린다(매 프레임 할당 없음).
-// 색 규칙(공통): 빨강 = 피해(TELEGRAPH_PALETTE.danger/dangerStrike), 노랑 = 방향 안내(caution — 고리 틈 화살표). 테두리 굵은 선 없음(2026-11-14 Terry).
+// 색 규칙(공통): 진홍 = 보스 피해(TELEGRAPH_PALETTE.boss/bossStrike), 노랑 = 방향 안내(caution — 고리 틈 화살표). 테두리 굵은 선 없음(2026-11-14 Terry).
 // 잉크 자국·글자(결재·X·O·♪)는 캔버스 텍스처를 모듈 수명 동안 한 장씩만 만든다(캔버스가 없으면 글자 없이 그린다).
 import * as THREE from 'three'
-import { TELEGRAPH_FEATHER, TELEGRAPH_PALETTE, addOpaqueVertexAlpha, addTelegraphGrow, buildTelegraphFeatherGeometry, createGrowingTelegraphMaterial, setTelegraphGrow, telegraphBoundaryEdges, telegraphOpacity } from '../../lib/telegraphStyle.js'
+import { TELEGRAPH_FEATHER, TELEGRAPH_PALETTE, addOpaqueVertexAlpha, addTelegraphGrow, buildTelegraphFeatherGeometry, createGrowingTelegraphMaterial, setTelegraphGrow, setTelegraphLane, telegraphBoundaryEdges, telegraphOpacity } from '../../lib/telegraphStyle.js'
 import { abacusBeadAlong, waveRingEmitMs, waveRingGapCenter, waveRingTravelMs } from '../../lib/bossSpecials.js'
 import { b11GridOrder, b11GridStrikeMs, b11OPopScale, b11PenPlan, b11SafeCellPopMs, b11XCellDoneMs, createB11GridOrder } from './bossProps/b11PenSchedule.js'
 
@@ -102,7 +102,7 @@ const piecesFor = (d, index) => (d.safetyPolygons ?? []).filter((p) => (p.source
 // ── 결재 라인 ────────────────────────────────────────────────────────────────────────────────────
 function buildStampLine(root, d, [ox, oz]) {
   const parts = d.hits.map((h, k) => {
-    const fill = createGrowingTelegraphMaterial(TELEGRAPH_PALETTE.danger, BOSS_SPECIAL_VISUAL.windupOpacity)
+    const fill = createGrowingTelegraphMaterial(TELEGRAPH_PALETTE.boss, BOSS_SPECIAL_VISUAL.windupOpacity)
     const [sx, sz] = d.diskOffsetsUnits[k]
     const area = polygonsMesh(piecesFor(d, k), ox, oz, fill, [d.originXZ[0] + sx - ox, d.originXZ[1] + sz - oz])
     area.name = `b10-stamp-${k}`
@@ -126,11 +126,11 @@ function updateStampLine(root, d) {
       const progress = clamp01(t / h.strikeAtMs)
       setTelegraphGrow(part.fill, progress)
       part.fill.opacity = V.windupOpacity + V.windupGain * progress
-      part.fill.color.set(TELEGRAPH_PALETTE.danger)
+      part.fill.color.set(TELEGRAPH_PALETTE.boss)
     } else {
       setTelegraphGrow(part.fill, 1, true)
       part.fill.opacity = V.strikeOpacity
-      part.fill.color.set(TELEGRAPH_PALETTE.dangerStrike)
+      part.fill.color.set(TELEGRAPH_PALETTE.bossStrike)
     }
     if (part.ink) part.ink.opacity = before ? 0 : V.inkOpacity * (1 - smooth01((t - h.strikeAtMs - (d.inkMarkMs ?? 2000) + 400) / 400))
   })
@@ -139,7 +139,7 @@ function updateStampLine(root, d) {
 // ── 교가 제창 3절 ────────────────────────────────────────────────────────────────────────────────
 function buildCrossSequence(root, d, [ox, oz]) {
   root.userData.parts = d.hits.map((h, k) => {
-    const fill = createGrowingTelegraphMaterial(TELEGRAPH_PALETTE.danger, 0)
+    const fill = createGrowingTelegraphMaterial(TELEGRAPH_PALETTE.boss, 0)
     const area = polygonsMesh(piecesFor(d, k), ox, oz, fill)
     area.name = `b05-chant-verse-${k}`
     root.add(area)
@@ -158,13 +158,13 @@ function updateCrossSequence(root, d) {
     if (t < h.strikeAtMs) {
       const p = clamp01((t - h.telegraphAtMs) / (h.strikeAtMs - h.telegraphAtMs))
       setTelegraphGrow(part.fill, p)
-      part.fill.color.set(TELEGRAPH_PALETTE.danger)
+      part.fill.color.set(TELEGRAPH_PALETTE.boss)
       part.fill.opacity = (V.windupOpacity + V.windupGain * p) * smooth01((t - h.telegraphAtMs) / 280)
       const s = 0.2 + 0.8 * smooth01((t - h.telegraphAtMs) / 280)
       part.area.scale.set(s, 1, s)
     } else {
       setTelegraphGrow(part.fill, 1, true)
-      part.fill.color.set(TELEGRAPH_PALETTE.dangerStrike)
+      part.fill.color.set(TELEGRAPH_PALETTE.bossStrike)
       part.area.scale.set(1, 1, 1)
       part.fill.opacity = t < end ? V.strikeOpacity : V.strikeOpacity * (1 - smooth01((t - end) / V.fadeOutMs))
     }
@@ -184,7 +184,7 @@ function buildTestGrid(root, d) {
     const a = new THREE.Mesh(new THREE.PlaneGeometry(0.04, cell * 3), lineMat); a.rotation.x = -Math.PI / 2; a.position.set(o, 0.004, 0); root.add(a)
     const b = new THREE.Mesh(new THREE.PlaneGeometry(cell * 3, 0.04), lineMat); b.rotation.x = -Math.PI / 2; b.position.set(0, 0.004, o); root.add(b)
   }
-  const fill = createGrowingTelegraphMaterial(TELEGRAPH_PALETTE.danger, 0)
+  const fill = createGrowingTelegraphMaterial(TELEGRAPH_PALETTE.boss, 0)
   const area = polygonsMesh(d.safetyPolygons ?? [], d.originXZ[0], d.originXZ[1], fill, 'each')
   area.name = 'b11-test-x-cells'
   root.add(area)
@@ -233,12 +233,12 @@ function updateTestGrid(root, d) {
   if (t < h.strikeAtMs) {
     const p = clamp01(t / h.strikeAtMs)
     setTelegraphGrow(part.fill, p)
-    part.fill.color.set(TELEGRAPH_PALETTE.danger)
+    part.fill.color.set(TELEGRAPH_PALETTE.boss)
     part.fill.opacity = (V.windupOpacity + V.windupGain * p) * appear
     part.area.scale.set(1, 1, 1)
   } else {
     setTelegraphGrow(part.fill, 1, true)
-    part.fill.color.set(TELEGRAPH_PALETTE.dangerStrike)
+    part.fill.color.set(TELEGRAPH_PALETTE.bossStrike)
     part.fill.opacity = V.strikeOpacity * fade
   }
 }
@@ -247,7 +247,7 @@ function updateTestGrid(root, d) {
 const RING_VERTEX = `varying vec2 vXZ; void main(){ vXZ = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`
 // vXZ = 평면 로컬(x, y). 평면은 x축 −90° 회전 → 로컬 y = 월드 −z. 판정 각도 atan2(x, z)와 맞추려고 z = −y.
 const RING_FRAGMENT = `
-uniform vec3 uOuter; uniform vec3 uGap; uniform float uWidth; uniform float uHalfGap; uniform float uOpacity; uniform vec3 uColor; uniform vec3 uCore;
+uniform vec3 uOuter; uniform vec3 uGap; uniform float uWidth; uniform float uHalfGap; uniform float uOpacity; uniform vec3 uColor;
 varying vec2 vXZ;
 float band(float d, float outer, float gc){
   if(outer <= 0.0) return 0.0;
@@ -257,13 +257,14 @@ float band(float d, float outer, float gc){
   float diff = abs(mod(a - gc + 3.14159265, 6.2831853) - 3.14159265);
   if(diff < uHalfGap) return 0.0;
   float edge = min(d - inner, outer - d) / (uWidth * 0.5);
-  return 0.55 + 0.45 * smoothstep(0.0, 1.0, edge);
+  return 0.62 + 0.38 * smoothstep(0.0, 0.7, edge);
 }
 void main(){
   float d = length(vXZ);
   float b = max(max(band(d, uOuter.x, uGap.x), band(d, uOuter.y, uGap.y)), band(d, uOuter.z, uGap.z));
   if(b <= 0.0) discard;
-  gl_FragColor = vec4(mix(uColor, uCore, b * 0.35), uOpacity * b);
+  gl_FragColor = vec4(uColor, uOpacity * b);
+  #include <colorspace_fragment>
 }`
 function buildWaveRings(root, d) {
   const size = d.ringMaxRadiusUnits * 2 + 0.4
@@ -274,8 +275,7 @@ function buildWaveRings(root, d) {
       uWidth: { value: d.ringWidthUnits },
       uHalfGap: { value: d.ringGapRad / 2 },
       uOpacity: { value: BOSS_SPECIAL_VISUAL.ringOpacity },
-      uColor: { value: new THREE.Color(TELEGRAPH_PALETTE.danger) },
-      uCore: { value: new THREE.Color('#ffe9ec') },
+      uColor: { value: new THREE.Color(TELEGRAPH_PALETTE.boss) },
     },
     vertexShader: RING_VERTEX, fragmentShader: RING_FRAGMENT, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
   })
@@ -358,8 +358,9 @@ function buildBeadGeometry(r) {
   return geometry
 }
 function buildAbacusVolley(root, d, [ox, oz]) {
-  const rays = d.rayAnglesRad.map((_, k) => {
-    const fill = createGrowingTelegraphMaterial(TELEGRAPH_PALETTE.danger, BOSS_SPECIAL_VISUAL.windupOpacity)
+  const rays = d.rayAnglesRad.map((angle, k) => {
+    const fill = createGrowingTelegraphMaterial(TELEGRAPH_PALETTE.boss, BOSS_SPECIAL_VISUAL.windupOpacity)
+    setTelegraphLane(fill, Math.sin(angle), Math.cos(angle), d.rayLengthsUnits?.[k] ?? d.rangeUnits)
     const area = polygonsMesh(piecesFor(d, k), ox, oz, fill)
     area.name = `b12-abacus-ray-${k}`
     root.add(area)
@@ -399,7 +400,7 @@ function updateAbacusVolley(root, d) {
     const struck = t >= d.windupMs
     ray.area.visible = t < ray.endMs + V.fadeOutMs
     setTelegraphGrow(ray.fill, progress, struck)
-    ray.fill.color.set(struck ? TELEGRAPH_PALETTE.dangerStrike : TELEGRAPH_PALETTE.danger)
+    ray.fill.color.set(struck ? TELEGRAPH_PALETTE.bossStrike : TELEGRAPH_PALETTE.boss)
     ray.fill.opacity = !struck ? V.windupOpacity + V.windupGain * progress
       : t < ray.endMs ? V.strikeOpacity * 0.75 : V.strikeOpacity * 0.75 * (1 - smooth01((t - ray.endMs) / V.fadeOutMs))
   })

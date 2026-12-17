@@ -19,6 +19,11 @@ import {
 } from './BossSpecialVisuals.jsx'
 import { createB04SoupChainState, startB04SoupChain, advanceB04SoupChain } from '../lib/b04SoupChain.js'
 import { getB04PanEggTargets } from '../lib/b04PanFlip.js'
+import { TELEGRAPH_GROW } from '../lib/telegraphStyle.js'
+
+// 2026-12-18: one mesh per warning — the light area, growing fill and impact flash are split inside one material.
+const growOf = (o) => o.material.userData.telegraphGrow.value
+const arcSegments = (state, name) => { const o = state.scene.getObjectByName(name); return o.visible ? o.geometry.drawRange.count / 12 : 0 }
 
 extend(THREE)
 const roots = []
@@ -68,11 +73,14 @@ describe('boss special visuals (12-05)', () => {
     expect(g.visible).toBe(true)
     expect(g.position.x).toBe(1)
     expect(g.rotation.y).toBeCloseTo(-Math.PI / 2)
-    expect(g.getObjectByName('boss-fan-fill').scale.x).toBeCloseTo(0.5)
-    expect(g.getObjectByName('boss-fan-impact').visible).toBe(false)
+    const mark = g.getObjectByName('boss-fan-mark')
+    expect(g.children).toHaveLength(1)
+    expect(growOf(mark)).toBeCloseTo(0.5)
+    const windup = mark.material.opacity
     fanRef.current.impactAgeMs = 0
     await frame(state)
-    expect(g.getObjectByName('boss-fan-impact').visible).toBe(true)
+    expect(growOf(mark)).toBe(TELEGRAPH_GROW.full)
+    expect(mark.material.opacity).toBeGreaterThan(windup)
   })
 
   it('compass: chalk ring draws clockwise segment by segment, then the sweep flash, with a toon+outline compass prop', async () => {
@@ -80,12 +88,22 @@ describe('boss special visuals (12-05)', () => {
     const state = await mount(<B01CompassVisual compassRef={compassRef} />)
     await frame(state)
     expect(visible(state, 'b01-compass-area')).toBe(true)
-    expect(countVisible(state, 'b01-compass-chalk')).toBe(18)
-    expect(countVisible(state, 'b01-compass-sweep')).toBe(0)
+    expect(arcSegments(state, 'b01-compass-chalk')).toBe(18)
+    expect(arcSegments(state, 'b01-compass-sweep')).toBe(0)
     compassRef.current.elapsedMs = 1400
     await frame(state)
-    expect(countVisible(state, 'b01-compass-chalk')).toBe(36)
-    expect(countVisible(state, 'b01-compass-sweep')).toBe(18)
+    expect(arcSegments(state, 'b01-compass-chalk')).toBe(36)
+    expect(arcSegments(state, 'b01-compass-sweep')).toBe(18)
+    // Segment i covers floor angle [i, i+1] * 10 degrees (theta = atan2(z, x)): the 18 swept ones are the z >= 0 half, facing up.
+    const sweep = state.scene.getObjectByName('b01-compass-sweep')
+    sweep.updateMatrixWorld(true)
+    const p = sweep.geometry.attributes.position
+    const at = (i) => new THREE.Vector3().fromBufferAttribute(p, sweep.geometry.index.getX(i)).applyMatrix4(sweep.matrixWorld)
+    for (let i = 0; i < 18 * 12; i += 3) {
+      const [a, b, c] = [at(i), at(i + 1), at(i + 2)]
+      expect(Math.min(a.z, b.z, c.z)).toBeGreaterThan(-1e-5)
+      expect(b.sub(a).cross(c.sub(a)).y).toBeGreaterThan(0)
+    }
     expect(visible(state, 'b01CompassPencilLeg')).toBe(true)
     // Outline mesh (inflated, BackSide outline material) sits under each prop mesh.
     const leg = state.scene.getObjectByName('b01CompassPencilLeg')
@@ -98,7 +116,7 @@ describe('boss special visuals (12-05)', () => {
     const state = await mount(<B02RollCallVisual rollRef={rollRef} />)
     rollRef.current.elapsedMs = 750
     await frame(state)
-    expect(countVisible(state, 'b02-roll-call-area')).toBe(2)
+    expect(countVisible(state, 'b02-roll-call-mark')).toBe(2)
     rollRef.current.elapsedMs = 1100
     await frame(state)
     expect(countVisible(state, 'b02RollCallChalk')).toBe(0)
@@ -108,13 +126,15 @@ describe('boss special visuals (12-05)', () => {
     const dodgeRef = { current: { active: true, x: 0, z: 0, yaw: 0, elapsedMs: 300 } }
     const state = await mount(<B03DodgeballVisual dodgeRef={dodgeRef} />)
     await frame(state)
-    expect(countVisible(state, 'b03-dodgeball-lane-area')).toBe(3)
-    expect(countVisible(state, 'b03-dodgeball-lane-fill')).toBe(3)
+    expect(countVisible(state, 'b03-dodgeball-lane-mark')).toBe(3)
+    const lane = state.scene.getObjectByName('b03-dodgeball-lane-mark')
+    expect(growOf(lane)).toBeGreaterThan(0)
+    expect(lane.material.userData.telegraphLane.value.z).toBeGreaterThan(0) // arrows point down the lane
     expect(countVisible(state, 'b03-dodgeball')).toBe(0)
     dodgeRef.current.elapsedMs = 1200
     await frame(state)
     expect(countVisible(state, 'b03-dodgeball')).toBe(3)
-    expect(countVisible(state, 'b03-dodgeball-lane-fill')).toBe(0)
+    expect(growOf(lane)).toBe(0)
   })
 
   it('pan eggs: eggs fly, then oil puddles with a blue slow edge for 3s', async () => {
@@ -138,9 +158,9 @@ describe('boss special visuals (12-05)', () => {
     advanceB04SoupChain(chainRef.current, 500)
     const state = await mount(<B04SoupChainVisual chainRef={chainRef} />)
     await frame(state)
-    expect(countVisible(state, 'b04-soup-chain-fill')).toBe(2)
+    expect(countVisible(state, 'b04-soup-chain-mark')).toBe(2)
     advanceB04SoupChain(chainRef.current, 800) // 1300
     await frame(state)
-    expect(countVisible(state, 'b04-soup-chain-blast')).toBe(1)
+    expect(state.scene.getObjectsByProperty('name', 'b04-soup-chain-mark').filter((o) => o.visible && growOf(o) === TELEGRAPH_GROW.full)).toHaveLength(1)
   })
 })

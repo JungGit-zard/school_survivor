@@ -127,11 +127,11 @@ function paint_() {
     part(new THREE.SphereGeometry(0.024, 6, 5), 0xd59bff, { x: -0.03, z: -0.18 }),
   ])
 }
-// E54 음파: 진행 방향으로 볼록한 노란 원호 두 겹.
+// E54 음파: 진행 방향으로 볼록한 두툼한 원호 두 겹(빨강 + 크림 심) — 날아오는 위험이라 빨강 계열.
 function soundWave() {
   return merge([
-    forwardArc(0.15, 0.022, Math.PI * 0.75, 0xf0512e),
-    forwardArc(0.085, 0.02, Math.PI * 0.7, 0xff9a5c),
+    forwardArc(0.15, 0.034, Math.PI * 0.75, 0xf0512e),
+    forwardArc(0.075, 0.03, Math.PI * 0.7, 0xffe2b0),
   ])
 }
 // E55 야구공: 흰 공 + 빨간 실밥 두 줄.

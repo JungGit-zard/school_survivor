@@ -233,13 +233,23 @@ function QuestNoticeSymbolMaterial({ color }) {
   )
 }
 
-// 2026-12-18: 노란 빛무리가 밝은 바닥에서 크림색 얼룩으로 떠 "!"가 안 읽혔다 → 납작한 파란 원판(퀘스트 = 파랑, 위험 = 빨강·주황).
+// 2026-12-18: 노란 빛무리가 밝은 바닥에서 크림색 얼룩으로 떠 "!"가 안 읽혔다 → 꼬리 달린 파란 말풍선.
+// 반투명 원판은 바닥의 공격 범위처럼 읽혔다 → 불투명하고 작게, 꼬리로 "말 걸기"임을 알린다(한 메시, 테두리 없음).
+const QUEST_BUBBLE_GEOMETRY = (() => {
+  const r = 0.72
+  const shape = new THREE.Shape()
+  const from = -Math.PI / 2 + 0.3
+  shape.absarc(0, 0, r, from, from + Math.PI * 2 - 0.6, false)
+  shape.lineTo(0, -r - 0.42)
+  shape.closePath()
+  return new THREE.ShapeGeometry(shape, 24)
+})()
+
 function QuestNoticeGlow() {
   return (
     <group name="quest-notice-symbol-glow">
-      <mesh position={[0, 0.02, -0.25]} scale={[1, 1, 0.02]}>
-        <sphereGeometry args={[0.8, 24, 10]} />
-        <meshBasicMaterial color={0x2b86e8} transparent opacity={0.92} depthWrite={false} toneMapped={false} />
+      <mesh position={[0, 0.02, -0.25]} geometry={QUEST_BUBBLE_GEOMETRY} dispose={null}>
+        <meshBasicMaterial color={0x1f6fd6} transparent toneMapped={false} />{/* 불투명 1 — transparent는 기존 경고 재질과 셰이더 프로그램을 나눠 쓰려는 것 */}
       </mesh>
     </group>
   )

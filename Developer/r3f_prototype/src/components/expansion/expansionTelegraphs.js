@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { createBossSpecialVisual, disposeBossSpecialVisual, isBossSpecialTelegraph, updateBossSpecialVisual } from './bossSpecialTelegraphs.js'
-import { TELEGRAPH_FEATHER, TELEGRAPH_PALETTE, addOpaqueVertexAlpha, addTelegraphGrow, buildTelegraphFeatherGeometry, circleLoop, createGrowingTelegraphMaterial, rectLoop, setTelegraphGrow, telegraphBoundaryEdges, telegraphOpacity, telegraphReach } from '../../lib/telegraphStyle.js'
+import { TELEGRAPH_FEATHER, TELEGRAPH_PALETTE, addOpaqueVertexAlpha, addTelegraphGrow, buildTelegraphFeatherGeometry, circleLoop, createGrowingTelegraphMaterial, rectLoop, setTelegraphGrow, setTelegraphLane, telegraphBoundaryEdges, telegraphOpacity, telegraphReach } from '../../lib/telegraphStyle.js'
 const tau=Math.PI*2
 // 2026-12-05 S5~S7 보스 특수기: b05_p1 퍼지는 고리 · b05_p2 십자 3절 · b10_p1 도장 4개 · b11_p2 시험지 칸 · b11_van 가로 길(그림은 VillageBus).
 export const EXPANSION_PATTERN_SHAPES=Object.freeze({b05_p1:'wave_rings',b05_p2:'cross',b06_p1:'disk',b06_p2:'three_disks',b07_p1:'three_lines',b07_p2:'annulus',b08_p1:'cross',b08_p2:'sector',b09_p1:'grid',b09_p2:'annulus',b10_p1:'disks',b10_p2:'sector',b11_p1:'sector',b11_p2:'cells',b11_van:'lane',b12_p1:'rays',b12_p2:'rays',b12_shutter:'shutter'})
@@ -53,7 +53,10 @@ export const EXPANSION_TELEGRAPH_FILL=Object.freeze({color:TELEGRAPH_PALETTE.cau
 export const NOVEL2_DAMAGE_TELEGRAPH_FILL=Object.freeze({color:TELEGRAPH_PALETTE.danger,activeColor:TELEGRAPH_PALETTE.dangerStrike})
 export function isNovel2DamageTelegraph(d){return d?.novel2===true&&(d.contactAttack===true||d.damage>0)}
 export function isDamageTelegraph(d){return isNovel2DamageTelegraph(d)||d?.damage>0||d?.damageRatio>0}
-function telegraphFillColor(d,active){const red=isDamageTelegraph(d),F=red?NOVEL2_DAMAGE_TELEGRAPH_FILL:EXPANSION_TELEGRAPH_FILL;return active?F.activeColor:F.color}
+// 보스(B05~B12)의 피해 예고는 일반 좀비보다 짙은 진홍 — 무리 속에서도 보스 것임이 읽힌다(2026-12-18).
+export const BOSS_DAMAGE_TELEGRAPH_FILL=Object.freeze({color:TELEGRAPH_PALETTE.boss,activeColor:TELEGRAPH_PALETTE.bossStrike})
+export function isBossTelegraph(d){return /^B\d\d/.test(d?.type??'')}
+function telegraphFillColor(d,active){const F=!isDamageTelegraph(d)?EXPANSION_TELEGRAPH_FILL:isBossTelegraph(d)?BOSS_DAMAGE_TELEGRAPH_FILL:NOVEL2_DAMAGE_TELEGRAPH_FILL;return active?F.activeColor:F.color}
 // ── Stage 6 B05 교장 「교가 제창」(b05_p2) 십자 경고만의 등장·퇴장 곡선 (Terry 2026-11-22 "노출시작과 종료를 좀 더 부드럽게") ──
 // 그림만이다. 피해 기하(safetyPolygons)·타이밍·판정은 그대로이고, 아래 곡선은 불투명도 배수(fade)와 원점 기준 XZ 배율(scale)만 준다.
 //   windup 앞 fadeInMs: 가운데서 펼쳐지며(startScale→1, easeOutCubic) 서서히 진해진다(fade 0→1, smoothstep). 그 뒤 타격까지 1 고정.
@@ -81,7 +84,7 @@ export function b05ChantTelegraphEnvelope(phase,elapsedMs,windupMs,activeMs,out=
 /** recovery 페이드가 아직 남았는가(ExpansionHazardLayer가 이미 그리던 b05_p2 십자만 recovery에도 남겨 둔다). */
 export function b05ChantTelegraphFading(event){return isB05ChantTelegraph(event)&&event.phase==='recovery'&&event.elapsedMs<event.windupMs+event.activeMs+B05_CHANT_TELEGRAPH.fadeOutMs}
 const chantEnvelope={fade:1,scale:1,flash:0}
-const CHANT_WINDUP_COLOR=new THREE.Color(EXPANSION_TELEGRAPH_FILL.color),CHANT_ACTIVE_COLOR=new THREE.Color(EXPANSION_TELEGRAPH_FILL.activeColor)
+const CHANT_WINDUP_COLOR=new THREE.Color(BOSS_DAMAGE_TELEGRAPH_FILL.color),CHANT_ACTIVE_COLOR=new THREE.Color(BOSS_DAMAGE_TELEGRAPH_FILL.activeColor)
 function updateB05ChantTelegraph(root,event,progress) {
  const F=EXPANSION_TELEGRAPH_FILL,C=B05_CHANT_TELEGRAPH,mat=root.userData.fillMat
  const env=b05ChantTelegraphEnvelope(event.phase,event.elapsedMs,event.windupMs,event.activeMs,chantEnvelope)
@@ -148,6 +151,7 @@ export function createExpansionTelegraphVisual(event) {
      for(const p of polygons)for(let i=1;i+1<p.length;i++)for(const v of [p[0],p[i],p[i+1]])fill.push(v[0]-x,0,v[1]-z)
      const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(fill,3));addOpaqueVertexAlpha(geometry)
      const [cu,cv]=shape==='three_disks'?d.offsetsUnits[k]:[0,0],centre=[cu,cv,telegraphReach(geometry,cu,cv),inner];centres.push(centre);addTelegraphGrow(geometry,[centre])
+     if(shape==='line')setTelegraphLane(fillMat,Math.sin(yaw),Math.cos(yaw),centre[2])
      const mesh=new THREE.Mesh(geometry,fillMat);mesh.renderOrder=3;root.add(mesh)
    }
    // 번짐: 잘린 조각들이 맞닿은 안쪽 변은 빼고(채움 안 줄무늬 방지) 바깥 경계에만 붙인다. 채움 메시들 뒤에 둔다(children[0] = 채움).
@@ -175,6 +179,7 @@ export function createExpansionTelegraphVisual(event) {
    const centre=[0,z,length] // 눕힌 XY 평면에서 그룹 원점(선 시작점)은 로컬 (0, z)
    groundMesh(group,addTelegraphGrow(new THREE.PlaneGeometry(width,l),[centre],{plane:'xy'}),fillMat,0,z)
    featherMesh(group,[rectLoop(width/2,l/2)],centre,0,z)
+   if(!both)setTelegraphLane(fillMat,0,-1,length) // 꺾쇠 = 공격이 가는 쪽(눕힌 평면에서 로컬 -y)
    root.add(group)
  }
  switch(shape) {

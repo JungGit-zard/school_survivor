@@ -9,12 +9,12 @@ import {
 } from './enemyHitVfx.js'
 
 describe('common enemy hit VFX', () => {
-  it('uses a small short-lived hit spark for every enemy hit', () => {
+  it('uses a very small short-lived hit spark for every enemy hit', () => {
     expect(COMMON_ENEMY_HIT_SPARK).toMatchObject({
       type: 'hitSpark',
       life: 180,
-      baseScale: 0.24,
-      growScale: 0.34,
+      baseScale: 0.16,
+      growScale: 0.22,
     })
   })
 
@@ -24,8 +24,8 @@ describe('common enemy hit VFX', () => {
       x: 1.5,
       y: 0.6,
       z: -2,
-      baseScale: 0.24,
-      growScale: 0.34,
+      baseScale: 0.16,
+      growScale: 0.22,
     })
   })
 

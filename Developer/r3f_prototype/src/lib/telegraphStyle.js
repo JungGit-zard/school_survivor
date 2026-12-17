@@ -7,13 +7,14 @@
 //    후처리·텍스처 없이 정점 알파(vertexColors + rgba color attribute)만 쓰며, 지오메트리는 경고가 생길 때 한 번 만든다
 //    (프레임마다 할당 없음).
 import * as THREE from 'three'
+import { TELEGRAPH_PALETTE, telegraphOpacity } from './telegraphPalette.js'
 
 export * from './telegraphPalette.js'
 
 // ── 가장자리 번짐 ─────────────────────────────────────────────────────────────
-// widthUnits 0.2u(0.05블록, 2026-12-18 이전 0.32): 부드럽되 어디까지 맞는지 읽히는 폭. 피격 범위 바깥에만 그린다.
+// widthUnits 0.15u(2026-12-18 이전 0.32): 부드럽되 어디까지 맞는지 읽히는 폭. 피격 범위 바깥에만 그린다.
 // midAlpha: 띠 가운데(폭 절반)의 알파 — 0.4면 선형보다 바깥이 빨리 사라져 가우시안 블러 꼬리처럼 보인다.
-export const TELEGRAPH_FEATHER = Object.freeze({ widthUnits: 0.2, midAlpha: 0.4, arcStepRad: Math.PI / 10, name: 'telegraph-feather' })
+export const TELEGRAPH_FEATHER = Object.freeze({ widthUnits: 0.15, midAlpha: 0.4, arcStepRad: Math.PI / 10, name: 'telegraph-feather' })
 
 const KEY_SCALE = 1e4
 const pointKey = (p) => `${Math.round(p[0] * KEY_SCALE)},${Math.round(p[1] * KEY_SCALE)}`
@@ -99,25 +100,37 @@ export function buildTelegraphFeatherGeometry(loops, { width = TELEGRAPH_FEATHER
 // 전체 피격 범위는 처음부터 옅게 다 보이고, 그 안에서 진한 채움이 중심 → 실제 경계로 자란다. 경계에 닿는 순간 = 타격
 // (BossSpecialVisuals·출석부·국물 원과 같은 문법). 메시를 더하지 않고 같은 채움 재질의 픽셀 셰이더에서만 나눈다(드로콜 +0).
 // 테두리는 그리지 않는다(2026-11-14 Terry). 정점 속성 telegraphGrow = (du, dv, inner)/(reach - inner) → 길이 - z가 0(시작)..1(경계).
-export const TELEGRAPH_GROW = Object.freeze({ pendingAlpha: 0.85, filledAlpha: 1.35, full: 4 })
+// 두 단계 빨강: 아직 안 찬 곳은 옅고, 찬 곳은 짙다(타격 순간엔 전체가 밝아진다. 경계는 또렷한 한 번의 단차 — 크림색 빛띠는 분홍 얼룩으로 떠서 뺐다).
+// 실제 경계에 가까울수록 서서히 짙어진다(edgeGain) → 선을 긋지 않고도 어디까지 맞는지 읽힌다. 테두리 선은 없다(Terry).
+// 길(레인) 예고는 setTelegraphLane으로 방향을 주면 공격이 가는 쪽을 가리키는 꺾쇠가 채움과 함께 나아간다(안 찬 곳은 짙은 빨강, 찬 곳은 달군 주황).
+export const TELEGRAPH_GROW = Object.freeze({ pendingAlpha: 0.8, filledAlpha: 1.6, edgeGain: 1.35, maxAlpha: 0.86, full: 4 })
 const GROW_VERTEX = 'attribute vec3 telegraphGrow;\nvarying vec3 vTelegraphGrow;\n'
 const GROW_FRAGMENT = `
   float tgAt = length(vTelegraphGrow.xy) - vTelegraphGrow.z;
-  float tgFilled = 1.0 - smoothstep(uTelegraphGrow - 0.012, uTelegraphGrow + 0.012, tgAt);
-  float tgFront = tgFilled * smoothstep(uTelegraphGrow - 0.22, uTelegraphGrow, tgAt);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.72, 0.5), tgFront * 0.45);
-  diffuseColor.a = min(0.95, diffuseColor.a * mix(${TELEGRAPH_GROW.pendingAlpha}, ${TELEGRAPH_GROW.filledAlpha}, tgFilled));
+  float tgFilled = 1.0 - smoothstep(uTelegraphGrow - 0.008, uTelegraphGrow + 0.008, tgAt);
+  float tgEdge = clamp((tgAt - 0.5) * 2.0, 0.0, 1.0);
+  diffuseColor.a = min(${TELEGRAPH_GROW.maxAlpha}, diffuseColor.a * mix(${TELEGRAPH_GROW.pendingAlpha}, ${TELEGRAPH_GROW.filledAlpha}, tgFilled) * mix(1.0, ${TELEGRAPH_GROW.edgeGain}, tgEdge * tgEdge));
+  diffuseColor.rgb *= 1.0 - 0.26 * tgFilled * step(uTelegraphGrow, 1.5);
+  if (uTelegraphLane.z > 0.0) {
+    vec2 tgP = vTelegraphGrow.xy * uTelegraphLane.z;
+    float tgC = fract(dot(tgP, uTelegraphLane.xy) + abs(tgP.x * uTelegraphLane.y - tgP.y * uTelegraphLane.x) * 0.9 - uTelegraphGrow * 2.0);
+    float tgBand = smoothstep(0.0, 0.07, tgC) * (1.0 - smoothstep(0.36, 0.43, tgC));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.3, 0.07), tgBand * 0.8 * tgFilled);
+    diffuseColor.a = min(0.86, diffuseColor.a * (1.0 + 0.5 * tgBand * (1.0 - tgFilled)));
+  }
 `
 const growCacheKey = () => 'telegraph-grow'
 /** 채움+번짐 공용 재질. 진행도는 setTelegraphGrow로만 바꾼다(유니폼 하나, 할당 없음). */
-export function createGrowingTelegraphMaterial(color, opacity) {
+export function createGrowingTelegraphMaterial(color, opacity, uniform = { value: 0 }) {
   const material = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, vertexColors: true })
-  const uniform = { value: 0 }
+  const lane = { value: new THREE.Vector3(0, 0, 0) }
   material.userData.telegraphGrow = uniform
+  material.userData.telegraphLane = lane
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uTelegraphGrow = uniform
+    shader.uniforms.uTelegraphLane = lane
     shader.vertexShader = GROW_VERTEX + shader.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n  vTelegraphGrow = telegraphGrow;')
-    shader.fragmentShader = `uniform float uTelegraphGrow;\nvarying vec3 vTelegraphGrow;\n${shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>${GROW_FRAGMENT}`)}`
+    shader.fragmentShader = `uniform float uTelegraphGrow;\nuniform vec3 uTelegraphLane;\nvarying vec3 vTelegraphGrow;\n${shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>${GROW_FRAGMENT}`)}`
   }
   material.customProgramCacheKey = growCacheKey
   return material
@@ -125,6 +138,10 @@ export function createGrowingTelegraphMaterial(color, opacity) {
 /** progress 0..1 = 채움이 자라는 중, struck = 타격(전체가 진하다). */
 export function setTelegraphGrow(material, progress, struck = false) {
   material.userData.telegraphGrow.value = struck ? TELEGRAPH_GROW.full : progress
+}
+/** 길 예고: 공격이 가는 방향(지오메트리 평면의 du, dv 단위 벡터)과 채움 길이(reach)를 주면 꺾쇠를 그린다. 안 부르면 꺾쇠 없음. */
+export function setTelegraphLane(material, du, dv, reach) {
+  material.userData.telegraphLane.value.set(du, dv, reach)
 }
 /** 중심 하나([u, v], 도넛이면 inner)에서 가장 먼 채움 꼭짓점까지의 거리 = 채움이 타격 순간 닿는 곳. */
 export function telegraphReach(geometry, cu, cv, plane = 'xz') {
@@ -227,4 +244,25 @@ export function syncTelegraphFeather(_renderer, _scene, _camera, _geometry, mate
   if (!source || Array.isArray(source)) return
   material.color.copy(source.color)
   material.opacity = source.opacity
+}
+
+// ── 보스 바닥 예고 한 장(2026-12-18) ──────────────────────────────────────────
+// 예전엔 옅은 영역 + 자라는 채움 + 번쩍임 + 번짐 둘 = 반투명 원 최대 5장이 겹쳤다. 이제 채움과 번짐을 한 지오메트리에 담아 자라는 재질 하나로 그린다
+// → 예고 하나 = 드로콜 1, 겹침 1장. 판정 모양(loop)은 그대로다.
+const BOSS_MARK = Object.freeze({ windup: telegraphOpacity(0.44), gain: telegraphOpacity(0.16), strike: telegraphOpacity(0.66) })
+const BOSS_COLOR = new THREE.Color(TELEGRAPH_PALETTE.boss)
+const BOSS_STRIKE_COLOR = new THREE.Color(TELEGRAPH_PALETTE.bossStrike)
+/** loop = 판정 윤곽 [u, v][]. centre [u, v, reach] = 채움이 자라기 시작하는 점. lane [du, dv] = 길 예고의 공격 방향. plane 'xz'면 바닥에 바로 놓는다. */
+export function createBossMark(loop, centre, { lane = null, plane = 'xz' } = {}) {
+  const geometry = addTelegraphGrow(createSoftFillGeometry(loop, { plane }), [centre], { plane })
+  const material = createGrowingTelegraphMaterial(TELEGRAPH_PALETTE.boss, BOSS_MARK.windup)
+  if (lane) setTelegraphLane(material, lane[0], lane[1], centre[2])
+  return { geometry, material, dispose() { geometry.dispose(); material.dispose() } }
+}
+/** 매 프레임: progress 0..1 채움, struck = 타격 순간 번쩍. fade = 불투명도 배수. 할당 없음. */
+export function setBossMark(material, progress, struck = false, fade = 1) {
+  const p = progress < 0 ? 0 : progress > 1 ? 1 : progress
+  setTelegraphGrow(material, p, struck)
+  material.color.copy(struck ? BOSS_STRIKE_COLOR : BOSS_COLOR)
+  material.opacity = (struck ? BOSS_MARK.strike : BOSS_MARK.windup + BOSS_MARK.gain * p) * fade
 }

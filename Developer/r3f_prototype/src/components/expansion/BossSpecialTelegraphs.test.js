@@ -70,7 +70,7 @@ describe('결재 라인(B10)', () => {
     expect(root.userData.bossSpecial).toBe('stamp_line')
     for (const h of s.hits) oracle(s, h, root.getObjectByName(`b10-stamp-${h.index}`))
     const parts = root.userData.parts
-    expect(parts.every((p) => p.fill.color.getHexString() === new THREE.Color(TELEGRAPH_PALETTE.danger).getHexString())).toBe(true)
+    expect(parts.every((p) => p.fill.color.getHexString() === new THREE.Color(TELEGRAPH_PALETTE.boss).getHexString())).toBe(true)
     a.playerX = 6; a.playerZ = -6
     const step = (ms) => { a.deltaMs = ms; stepExpansionAttack(state, a); syncExpansionTelegraphs(group, cache, expansionAttackSnapshots) }
     step(1010) // 첫 도장 찍힘
@@ -106,7 +106,7 @@ describe('교가 제창 3절(B05)', () => {
     expect(verse(1).area.visible).toBe(true) // 900ms에 2절 예고
     expect(verse(0).fill.opacity).toBeGreaterThan(0)
     step(500) // 1,450ms: 1절 타격
-    expect(verse(0).fill.color.getHexString()).toBe(new THREE.Color(TELEGRAPH_PALETTE.dangerStrike).getHexString())
+    expect(verse(0).fill.color.getHexString()).toBe(new THREE.Color(TELEGRAPH_PALETTE.bossStrike).getHexString())
     step(800) // 2,250ms: 1절은 페이드가 끝나 숨는다
     expect(verse(0).area.visible).toBe(false)
     expect(group.children[0]).toBe(root)
