@@ -9,6 +9,12 @@ describe('stage entry preload mapping', () => {
     expect(getStageEntryTextureUrls('stage4').join(' ')).toMatch(/tile_stage04_white_ceramic/)
   })
 
+  it('warms the shared indoor floor art atlas for Stages 1 to 5', () => {
+    for (const stageId of ['stage1', 'stage2', 'stage3', 'stage4', 'stage5']) {
+      expect(STAGE_ENTRY_TEXTURE_URLS[stageId].join(' ')).toMatch(/indoor_floor_atlas/)
+    }
+  })
+
   it('keeps the Stage 2 end-wall exclusive to Stage 2', () => {
     for (const stageId of Object.keys(STAGE_ENTRY_TEXTURE_URLS)) {
       const includesEndWall = getStageEntryTextureUrls(stageId).join(' ').includes('stage02_corridor_end_wall')

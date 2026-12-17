@@ -1,15 +1,16 @@
 import { useEffect, useMemo } from 'react'
 import { useLoader } from '@react-three/fiber'
 import * as THREE from 'three'
-import stage1TileUrl from '../assets/background_floor/tile_stage01.webp'
-import stage2TileUrl from '../assets/background_floor/tile_stage02_corridor.webp'
+import stage1TileUrl from '../assets/background_floor/tile_stage01_honey.webp'
+import stage2TileUrl from '../assets/background_floor/tile_stage02_corridor_cream.webp'
 import stage2EndWallUrl from '../assets/background_floor/stage02_corridor_end_wall.webp'
-import stage4TileUrl from '../assets/background_floor/tile_stage04_white_ceramic.webp'
+import stage4TileUrl from '../assets/background_floor/tile_stage04_white_ceramic_mint.webp'
 import { getStage2CorridorWallDisplay } from '../lib/stage2CorridorWall.js'
 import { getStageBounds, isSolidPropStage } from '../lib/stageConfig.js'
 import { buildStageFloorLightMap, stageFloorLightMapProps } from '../lib/stageFloorLightBake.js'
 import { STAGE_FLOOR_OCCLUSION } from '../lib/stageFloorLightBake.js'
 import Stage2CorridorDecor from './Stage2CorridorDecor.jsx'
+import IndoorFloorArt from './IndoorFloorArt.jsx'
 import { WALL_PUDDLE_WALL_RENDER_ORDER, wallStencilWriteProps } from '../lib/wallPuddleStencil.js'
 import { getStageObjectFootprint, getStageObjectSightObstacles } from './StageObjects/stageObjectColliders.js'
 import { getStageObjectPlacements } from './StageObjects/stageObjectPlacements.js'
@@ -24,6 +25,7 @@ const STAGE2_TILE_DENSITY_MULTIPLIER = 10
 // derives from depth so the rectangular arena never stretches a square source tile.
 export const STAGE4_TILE_LINEAR_SCALE = 1 / 3
 export const STAGE4_TILE_AREA_SCALE = 1 / 9
+export const STAGE4_TILES_PER_TEXTURE = 4
 const STAGE1_BOUNDS = getStageBounds('stage1')
 const STAGE4_BOUNDS = getStageBounds('stage4')
 export const STAGE1_FLOOR_WIDTH = STAGE1_BOUNDS.halfX * 2
@@ -59,8 +61,9 @@ export const STAGE_FLOOR_TILES = {
     // 2026-12-05 그래픽 전수 검토: 흰 세라믹이 평균 밝기 227로 거의 흰색이라 좀비·눈이 묻혔다(다른 스테이지 69~196).
     // 텍스처 색에 sRGB 0.8을 곱한다(화면 밝기 약 ×0.8). 카메라·조명은 그대로.
     tint: 0.8,
-    repeatX: STAGE4_TILE_REPEAT_X,
-    repeatZ: STAGE4_TILE_REPEAT_Z,
+    // 원본 한 장에 0.8 unit 타일 4×4칸(민트·흰 체커)이 들어 있다. 타일 크기 계약은 그대로다.
+    repeatX: STAGE4_TILE_REPEAT_X / STAGE4_TILES_PER_TEXTURE,
+    repeatZ: STAGE4_TILE_REPEAT_Z / STAGE4_TILES_PER_TEXTURE,
     floorWidth: STAGE4_FLOOR_WIDTH,
     floorDepth: STAGE4_FLOOR_DEPTH,
   },
@@ -120,11 +123,11 @@ export const STAGE2_CORRIDOR_LANES = {
 export const STAGE3_ARENA = {
   // 나무마루 텍스처 반복 수. FLOOR_SIZE(200) / repeat 로 판자 한 폭의 월드 크기가 정해진다.
   woodRepeat: 25, // 200 / 25 = 8 world units per canvas tile (판자 약 2유닛)
-  woodBase: '#c79a5b',
-  woodLight: '#d4a866',
-  woodDark: '#b6873f',
+  woodBase: '#d9a65c',
+  woodLight: '#eabb74',
+  woodDark: '#cf984b',
   courtLineColor: '#f4f1e8',
-  keyPaintColor: '#c1533b', // 센터/키 페인트 (코트 대비색)
+  keyPaintColor: '#3f8ac2', // 센터 서클 페인트 (코트 대비색)
   wallColor: '#e3e7ee',
   wallStripeColor: '#3b6ea5',
   wallHeight: 2.6,
@@ -135,7 +138,7 @@ export const STAGE3_ARENA = {
 // 체육관 나무마루 캔버스 텍스처를 절차적으로 생성한다(바이너리 에셋 불필요).
 function buildStage3WoodTexture() {
   if (typeof document === 'undefined') return null
-  const size = 512
+  const size = 1024
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = size
   const ctx = canvas.getContext('2d')
@@ -144,34 +147,22 @@ function buildStage3WoodTexture() {
   ctx.fillStyle = STAGE3_ARENA.woodBase
   ctx.fillRect(0, 0, size, size)
 
-  // 세로 판자: 4장을 한 타일에 담아 반복. 판자마다 밝기 교차 + 나뭇결 스트리크.
-  const planks = 4
+  // 세로 판자 12장(폭 약 0.67 unit). 세 가지 평평한 색과 어긋난 이음선만 쓴다 — 사진 같은 나뭇결은 없다.
+  const planks = 12
   const plankW = size / planks
+  const tones = [STAGE3_ARENA.woodLight, STAGE3_ARENA.woodBase, STAGE3_ARENA.woodLight, STAGE3_ARENA.woodDark, STAGE3_ARENA.woodBase]
   for (let i = 0; i < planks; i += 1) {
     const x = i * plankW
-    ctx.fillStyle = i % 2 === 0 ? STAGE3_ARENA.woodLight : STAGE3_ARENA.woodDark
-    ctx.globalAlpha = 0.35
-    ctx.fillRect(x, 0, plankW, size)
-    ctx.globalAlpha = 1
-
-    // 판자 경계 이음선
-    ctx.strokeStyle = 'rgba(90, 60, 25, 0.55)'
-    ctx.lineWidth = 2
-    ctx.beginPath()
-    ctx.moveTo(x, 0)
-    ctx.lineTo(x, size)
-    ctx.stroke()
-
-    // 나뭇결 스트리크
-    ctx.strokeStyle = 'rgba(120, 82, 40, 0.18)'
-    ctx.lineWidth = 1
-    for (let g = 0; g < 5; g += 1) {
-      const gx = x + plankW * (0.15 + 0.7 * ((g * 37) % 100) / 100)
-      ctx.beginPath()
-      ctx.moveTo(gx, 0)
-      ctx.bezierCurveTo(gx + 4, size * 0.33, gx - 4, size * 0.66, gx + 2, size)
-      ctx.stroke()
+    const joint = ((i * 5) % planks) * plankW
+    for (const [k, y] of [joint - size, joint - size / 2, joint, joint + size / 2].entries()) {
+      ctx.globalAlpha = 0.6
+      ctx.fillStyle = tones[(i * 2 + (k % 2)) % tones.length]
+      ctx.fillRect(x, y, plankW, size / 2)
+      ctx.globalAlpha = 1
+      ctx.fillStyle = 'rgba(140, 88, 34, 0.45)'
+      ctx.fillRect(x, y, plankW, 3)
     }
+    ctx.fillRect(x, 0, 3, size)
   }
 
   const tex = new THREE.CanvasTexture(canvas)
@@ -182,17 +173,17 @@ function buildStage3WoodTexture() {
   return tex
 }
 
-// Stage 5 교무실 리놀륨(스펙 Part B §3-3). 정사각 타일 1.2u, 베이스 세이지 그레이,
+// Stage 5 교무실 리놀륨(스펙 Part B §3-3). 정사각 타일 1.2u, 베이스 크림색(2026-12-18 세이지 그레이에서 교체 — 초록 좀비가 묻혔다),
 // 줄눈 폭 0.03u, 타일당 반점 6~10개(지름 0.02~0.05u). 캔버스 한 장에 4×4 타일을 담아
 // 반점 배치가 16타일 주기로만 반복되게 한다. 시드 고정 — 매 마운트 같은 바닥.
 export const STAGE5_LINOLEUM = Object.freeze({
   tileWorldSize: 1.2,
   tilesPerCanvas: 4,
   canvasSize: 512,
-  base: '#A7B4A0',
-  grout: '#8F9C89',
+  base: '#CFB27C',
+  grout: '#AD9160',
   groutWidth: 0.03,
-  speckle: '#C3CBB9',
+  speckle: '#E0C896',
   speckleMin: 6,
   speckleMax: 10,
   speckleDiameterMin: 0.02,
@@ -319,14 +310,9 @@ function Stage2EndWall() {
 
   return (
     <group position={[0, 0.012, 0]}>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} renderOrder={1}>
-        <planeGeometry args={[26, FLOOR_SIZE]} />
-        <meshBasicMaterial color={0x2f3942} transparent opacity={0.16} depthWrite={false} />
-      </mesh>
-      <mesh position={[0, 0.004, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
-        <planeGeometry args={[5.2, FLOOR_SIZE]} />
-        <meshBasicMaterial color={0x4e725f} transparent opacity={0.07} depthWrite={false} />
-      </mesh>
+      {/* 복도 전체를 덮던 회색 반투명 막 2장은 바닥을 어둡게만 해서 걷었다(2026-12-18). 빈 그룹은 끝벽 파츠 순번을 지킨다. */}
+      <group />
+      <group />
       {Array.from({ length: STAGE2_CORRIDOR_END.repeatX }, (_, i) => {
         const centerOffset = i - (STAGE2_CORRIDOR_END.repeatX - 1) / 2
         return (
@@ -505,6 +491,9 @@ export default function ClassroomFloor({ stageId = 'stage1' }) {
       {stageId === 'stage2' && <Stage2CorridorDecor />}
 
       {stageId === 'stage3' && <Stage3Arena stageId={stageId} />}
+
+      {/* 마지막 자식으로 둔다 — 앞선 바닥 파츠의 Studio 순번이 바뀌지 않는다. */}
+      <IndoorFloorArt stageId={stageId} width={floorPlaneWidth} depth={floorPlaneDepth} lightBake={lightBake} />
     </group>
   )
 }
@@ -531,7 +520,7 @@ function Stage3Arena({ stageId = 'stage3' }) {
   )
   const paintMat = useMemo(
     () => new THREE.MeshBasicMaterial({
-      color: A.keyPaintColor, transparent: true, opacity: 0.22,
+      color: A.keyPaintColor,
       polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
     }),
     [],

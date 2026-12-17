@@ -1,6 +1,6 @@
 import { EXPANSION_VISUALS, EXPANSION_STAGE_VISUALS } from './expansionVisuals.js'
-import stage1FloorUrl from '../assets/background_floor/tile_stage01.webp'
-import stage2FloorUrl from '../assets/background_floor/tile_stage02_corridor.webp'
+import stage1FloorUrl from '../assets/background_floor/tile_stage01_honey.webp'
+import stage2FloorUrl from '../assets/background_floor/tile_stage02_corridor_cream.webp'
 import stage2EndWallUrl from '../assets/background_floor/stage02_corridor_end_wall.webp'
 import pencilIconUrl from '../assets/weapon_icon/01_wea_pencil.png.webp'
 import rulerIconUrl from '../assets/weapon_icon/02_wea_30ruller.png.webp'
@@ -345,7 +345,7 @@ export const GRAPHICS_STUDIO_CATALOG = Object.freeze([
     runtimePreviewComponent: 'FloorVisual',
     stageId: 'stage1',
     assetUrl: stage1FloorUrl,
-    applyTargets: ['components/Floor.jsx', 'components/ClassroomFloor.jsx', 'assets/background_floor/tile_stage01.webp'],
+    applyTargets: ['components/Floor.jsx', 'components/ClassroomFloor.jsx', 'assets/background_floor/tile_stage01_honey.webp'],
   },
   {
     id: 'stage-floor-stage2',
@@ -363,7 +363,7 @@ export const GRAPHICS_STUDIO_CATALOG = Object.freeze([
       'components/Floor.jsx',
       'components/ClassroomFloor.jsx',
       'lib/stage2CorridorWall.js',
-      'assets/background_floor/tile_stage02_corridor.webp',
+      'assets/background_floor/tile_stage02_corridor_cream.webp',
       'assets/background_floor/stage02_corridor_end_wall.webp',
     ],
   },
