@@ -103,6 +103,7 @@ export default {
   'lobby.cleared': 'クリア',
   'lobby.bestRecord': '自己ベスト: {value}',
   'lobby.noRecord': '記録なし',
+  'lobby.playNext': 'つぎはここ！',
   'lobby.enter': '入場する',
   'lobby.scoreRecord': 'スコア記録',
   'lobby.comingSoon': '準備中',

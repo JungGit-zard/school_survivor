@@ -99,6 +99,7 @@ export default {
   'lobby.cleared': '클리어',
   'lobby.bestRecord': '내 최고 기록: {value}',
   'lobby.noRecord': '기록 없음',
+  'lobby.playNext': '지금 도전!',
   'lobby.enter': '입장하기',
   'lobby.scoreRecord': '점수 기록',
   'lobby.comingSoon': '준비 중',

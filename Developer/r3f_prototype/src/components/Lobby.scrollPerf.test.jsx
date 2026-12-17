@@ -18,8 +18,8 @@ vi.mock('../lib/sfxRegistry.js', () => ({ playSfx: vi.fn() }))
 vi.mock('./gameCanvasLoader.js', () => ({ preloadGameCanvasChunk: vi.fn(() => Promise.resolve()) }))
 vi.mock('../lib/stageEntryPreload.js', () => ({ preloadStageEntryAssets: vi.fn() }))
 vi.mock('../lib/firebaseRanking.js', () => ({ getActiveSeason: () => ({ active: false }), fetchMyStageBests: async () => ({}) }))
-vi.mock('./StageLock.jsx', () => ({ StageLockPreview: ({ style }) => <div data-testid="locked-preview" style={style} /> }))
-vi.mock('./StageBossPreview.jsx', () => ({ default: ({ bossType, style }) => <div data-testid="boss-preview" data-boss-type={bossType} style={style} /> }))
+vi.mock('./StageLockSprite.jsx', () => ({ default: () => <div data-testid="locked-preview" /> }))
+vi.mock('./LobbyBoss.jsx', () => ({ default: ({ bossType, style }) => <div data-testid="boss-preview" data-boss-type={bossType} style={style} /> }))
 
 let container, root
 beforeEach(() => {
@@ -57,7 +57,8 @@ describe('lobby scroll/load', () => {
     const previews = container.querySelectorAll('[data-testid="boss-preview"], [data-testid="locked-preview"]')
     expect(previews.length).toBe(container.querySelectorAll('section').length)
     expect(card('stage1').querySelector('[data-testid="boss-preview"]').dataset.bossType).toBe('B01')
-    for (const el of previews) {
+    // 잠긴 카드는 캔버스가 아닌 그림 띠라 스와이프를 가로채지 않는다(StageLockSprite, pointer-events none).
+    for (const el of container.querySelectorAll('[data-testid="boss-preview"]')) {
       expect(el.style.pointerEvents).toBe('none')
       expect(el.style.touchAction).toBe('pan-y')
     }
@@ -70,5 +71,8 @@ describe('lobby scroll/load', () => {
     expect(entry(card('stage1')).disabled).toBe(false)
     expect(entry(card('stage2')).disabled).toBe(false)
     expect(pulsing()).toEqual([card('stage3')])
+    // 같은 카드 하나만 맨 위 큰 카드가 된다.
+    expect([...container.querySelectorAll('[data-hero]')]).toEqual([card('stage3')])
+    expect(card('stage3').style.order).toBe('-1')
   })
 })
