@@ -269,11 +269,11 @@ function MissileExplosion({ id, x, z, radius, onDone }) {
     <>
       <mesh ref={meshRef} rotation={[-Math.PI / 2, 0, 0]} position={[x, 0.07, z]} renderOrder={4}>
         <circleGeometry args={[0.5, 48]} />
-        <meshBasicMaterial color={0xff9933} transparent opacity={0.44} depthWrite={false} side={THREE.DoubleSide} />
+        <meshBasicMaterial color={0x4fc3ff} transparent opacity={0.44} depthWrite={false} side={THREE.DoubleSide} />
       </mesh>
       <mesh ref={ringRef} rotation={[-Math.PI / 2, 0, 0]} position={[x, 0.09, z]} renderOrder={5}>
         <ringGeometry args={[0.3, 0.55, 48]} />
-        <meshBasicMaterial color={0xffee88} transparent opacity={0.28} depthWrite={false} side={THREE.DoubleSide} />
+        <meshBasicMaterial color={0xd6f6ff} transparent opacity={0.28} depthWrite={false} side={THREE.DoubleSide} />
       </mesh>
     </>
   )

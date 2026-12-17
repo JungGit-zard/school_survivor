@@ -5,10 +5,10 @@ import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
 import {
   TELEGRAPH_FEATHER, TELEGRAPH_OPACITY, TELEGRAPH_PALETTE, TELEGRAPH_SOURCE_COLORS,
-  buildTelegraphFeatherGeometry, circleLoop, createSoftFillGeometry, createSoftRectGeometry, muteTelegraphColor, rectLoop,
+  TELEGRAPH_GROW, buildTelegraphFeatherGeometry, circleLoop, createSoftFillGeometry, createSoftRectGeometry, muteTelegraphColor, rectLoop,
   rgbToHsl, syncTelegraphFeather, telegraphBoundaryEdges, telegraphHex, telegraphOpacity,
 } from './telegraphStyle.js'
-import { B10_STAMP_DECAL, EXPANSION_TELEGRAPH_FILL, NOVEL2_DAMAGE_TELEGRAPH_FILL, createExpansionTelegraphVisual, disposeExpansionTelegraphVisual } from '../components/expansion/expansionTelegraphs.js'
+import { B10_STAMP_DECAL, EXPANSION_TELEGRAPH_FILL, NOVEL2_DAMAGE_TELEGRAPH_FILL, createExpansionTelegraphVisual, disposeExpansionTelegraphVisual, updateExpansionTelegraphVisual } from '../components/expansion/expansionTelegraphs.js'
 import { B02_CORRIDOR_BLOCKADE_VISUALS, B03_SHUTTLE_RUN_VISUALS, B04_SOUP_BLAST_VISUALS } from '../components/Enemy.jsx'
 import { STAGE4_CAULDRON_GROUND_FILL } from '../components/StageObjects/Stage4CauldronGroundWarning.jsx'
 import { SHOT_KIND, SHOT_KIND_INFO } from './projectileZombieShotPool.js'
@@ -157,5 +157,37 @@ describe('soft edge (feather) lies outside the fill; the opaque core is exactly 
     syncTelegraphFeather.call(child, null, null, null, child.geometry, child.material)
     expect(child.material.color.getHex()).toBe(parent.material.color.getHex())
     expect(child.material.opacity).toBe(0.37)
+  })
+})
+
+describe('growing fill: the front reaches the real edge exactly at the hit (2026-12-18)', () => {
+  const at = (g, i) => { const a = g.attributes.telegraphGrow; return Math.hypot(a.getX(i), a.getY(i)) - a.getZ(i) }
+  const SHAPES = [
+    { shape: 'disk', radius: 1.6 },
+    { shape: 'annulus', radius: 4, innerRadius: 2.8 },
+    { shape: 'sector', radius: 3, angleDeg: 70 },
+    { shape: 'line', length: 4, width: 0.8 },
+    { shape: 'cross', length: 3, width: 0.6 },
+    { shape: 'disk', rangeUnits: 2, safetyPolygons: [circleLoop(2, { cu: 3, cv: -1 })] },
+  ]
+  it.each(SHAPES)('$shape', (authored) => {
+    const event = { ...authored, phase: 'windup', originXZ: [3, -1], windupMs: 1000, elapsedMs: 0, damage: 5 }
+    const root = createExpansionTelegraphVisual(event)
+    let max = 0; let outside = Infinity
+    root.traverse((n) => {
+      if (!n.isMesh) return
+      const g = n.geometry
+      for (let i = 0; i < g.attributes.position.count; i += 1) {
+        if (n.name === TELEGRAPH_FEATHER.name) { if (alphaAt(g, i) === 0) outside = Math.min(outside, at(g, i)) } else max = Math.max(max, at(g, i))
+      }
+    })
+    // Edge = 1 (a lane's square end may pass 1 by the corner only); the annulus hole side starts at or below 0.
+    expect(max).toBeGreaterThan(0.999); expect(max).toBeLessThan(1.03)
+    const grow = root.userData.fillMat.userData.telegraphGrow
+    expect(grow.value).toBe(0)
+    updateExpansionTelegraphVisual(root, { ...event, elapsedMs: 500 }); expect(grow.value).toBe(0.5)
+    updateExpansionTelegraphVisual(root, { ...event, elapsedMs: 1000, phase: 'active' }); expect(grow.value).toBe(TELEGRAPH_GROW.full)
+    if (authored.shape === 'disk') expect(outside).toBeGreaterThan(1)
+    disposeExpansionTelegraphVisual(root)
   })
 })

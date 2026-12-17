@@ -9,7 +9,7 @@
 // props.stageId(Game.jsx가 넘긴다): 그 스테이지 보스의 스텁만 붙인다(W1~W4가 각자 자기 스테이지 줄만 채운다).
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
-import { buildTelegraphFeatherGeometry, circleLoop, createTelegraphFeatherMaterial } from '../../lib/telegraphStyle.js'
+import { addTelegraphGrow, buildTelegraphFeatherGeometry, circleLoop, createGrowingTelegraphMaterial, createTelegraphFeatherMaterial } from '../../lib/telegraphStyle.js'
 import { B04PropShaderPrewarmStub } from './B04Props.jsx'
 import SchoolBossPropPrewarm from '../expansion/bossProps/SchoolBossPropPrewarm.jsx'
 import { SCHOOL_BOSS_PROP_STAGES } from '../expansion/bossProps/schoolBossPropKit.js'
@@ -34,9 +34,20 @@ function W1Stubs() {
   )
 }
 
+// 자라는 바닥 경고 재질(확장 보스·확장 적·2차 좀비 공용, 프로그램 1개). 모든 스테이지에서 진입 때 만든다.
+function GrowingTelegraphStub() {
+  const stub = useMemo(() => ({
+    geometry: addTelegraphGrow(buildTelegraphFeatherGeometry([circleLoop(0.1, { segments: 8 })]), [[0, 0, 0.1]]),
+    material: createGrowingTelegraphMaterial(0xffffff, 0.5),
+  }), [])
+  useEffect(() => () => { stub.geometry.dispose(); stub.material.dispose() }, [stub])
+  return <mesh name="telegraph-grow-prewarm" geometry={stub.geometry} material={stub.material} />
+}
+
 export default function BossPropShaderPrewarm({ stageId } = {}) {
   return (
     <group name="boss-prop-shader-prewarm" visible={false}>
+      <GrowingTelegraphStub />
       {W1_STAGES.has(stageId) && <W1Stubs />}
       {stageId === 'stage4' && <B04PropShaderPrewarmStub />}{/* W2 B04: 국자 그림자(MeshBasic 텔레그래프 플래그). 국자·거품·파·튐·손 재료는 공유 ingredient 재질 */}
       {SCHOOL_BOSS_PROP_STAGES.includes(stageId) && <SchoolBossPropPrewarm />}{/* W3: B10(S5)·B05(S6) 소품 재질 4종 */}

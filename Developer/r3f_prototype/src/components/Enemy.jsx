@@ -985,8 +985,8 @@ export function B04SoupBlastVisual({ phase, circles, stateRef }) {
 // 사이클마다 0 → 가득 자라 "가득 찬 순간 = 찍힘"을 읽게 한다. 착지 직후 잠깐 진한 색으로 번쩍인다.
 // React 상태 없이 slamRef(게임시간 경과)를 매 프레임 읽어 visible·위치·크기만 바꾼다.
 export const B02_ATTENDANCE_SLAM_VISUALS = Object.freeze({
-  area: Object.freeze({ surface: TELEGRAPH_PALETTE.danger, surfaceOpacity: telegraphOpacity(0.28) }),
-  fill: Object.freeze({ surface: TELEGRAPH_PALETTE.danger, surfaceOpacity: telegraphOpacity(0.55) }),
+  area: Object.freeze({ surface: TELEGRAPH_PALETTE.danger, surfaceOpacity: telegraphOpacity(0.36) }),
+  fill: Object.freeze({ surface: TELEGRAPH_PALETTE.danger, surfaceOpacity: telegraphOpacity(0.66) }),
   impact: Object.freeze({ surface: TELEGRAPH_PALETTE.dangerStrike, surfaceOpacity: telegraphOpacity(0.85) }),
 })
 

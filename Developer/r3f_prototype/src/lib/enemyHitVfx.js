@@ -1,9 +1,9 @@
 export const COMMON_ENEMY_HIT_SPARK = {
   type: 'hitSpark',
-  color: 0xfff0a6,
+  color: 0xd8f6ff,
   life: 180,
-  baseScale: 0.16,
-  growScale: 0.22,
+  baseScale: 0.24,
+  growScale: 0.34,
 }
 
 export const COMMON_ENEMY_CRITICAL_HIT_BURST = {

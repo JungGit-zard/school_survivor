@@ -5,11 +5,11 @@
 
 const listeners = new Set()
 
-// 적 피해는 연노랑(흰색 계열), 플레이어 피해는 빨강.
+// 적 피해는 흰색(치명타는 노랑), 플레이어 피해는 빨강.
 export const DAMAGE_NUMBER_COLORS = {
-  enemy: '#fff4c2',
+  enemy: '#ffffff',
   player: '#ff5347',
-  critical: '#ffb000',
+  critical: '#ffd91a',
 }
 
 // 수명/상승/페이드 파라미터. "아주 작게 · 짧게 떴다 사라짐".
@@ -70,7 +70,7 @@ export function computeDamageNumberFrame(slot, now = performance.now()) {
     ? 1
     : clamp01(1 - (t - DAMAGE_NUMBER_FADE_START) / (1 - DAMAGE_NUMBER_FADE_START))
   // 팝: 처음 아주 잠깐 살짝 커졌다 원래 크기로.
-  const pop = 1 + 0.35 * Math.max(0, 1 - t / 0.16)
+  const pop = 1 + 0.6 * Math.max(0, 1 - t / 0.16)
   const criticalScale = Number.isFinite(slot.criticalScale) ? slot.criticalScale : 1
   return { t, y, opacity, scale: pop * criticalScale, done }
 }

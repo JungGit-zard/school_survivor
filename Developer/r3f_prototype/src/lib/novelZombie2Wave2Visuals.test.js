@@ -293,14 +293,14 @@ describe('예고 색: 피해 예고 빨강 / 피해 0 안내 노랑 / 보스 그
     expect(along).toBeCloseTo(E92_TRAIN.lineLength, 4)
   })
 
-  it('피해 0 안내(E89·E103 모양)는 노랑 그대로, novel2가 아닌 보스 예고도 노랑 그대로', () => {
+  it('피해 0 안내(E89·E103 모양)는 노랑 그대로, 피해가 있는 보스 예고는 빨강(2026-12-18 빨강 = 위험 통일)', () => {
     const info = makeZeroDamageSnapshot('t:e89', 'E89', 'e89_command', 'disk', 0, 0, 4, 0, 1200, 800, 0)
     expect(isNovel2DamageTelegraph(info)).toBe(false)
     expect(createExpansionTelegraphVisual(info).userData.fillMat.color.getHexString()).toBe(hex(EXPANSION_TELEGRAPH_FILL.color))
     const boss = { key: 'b', type: 'B06', id: 'b06_p1', shape: 'disk', originXZ: [0, 0], rangeUnits: 2, phase: 'windup', elapsedMs: 0, windupMs: 1000, damage: 20 }
     expect(isNovel2DamageTelegraph(boss)).toBe(false)
-    expect(createExpansionTelegraphVisual(boss).userData.fillMat.color.getHexString()).toBe(hex(EXPANSION_TELEGRAPH_FILL.color))
-    expect(createExpansionTelegraphVisual({ ...boss, phase: 'active' }).userData.fillMat.color.getHexString()).toBe(hex(EXPANSION_TELEGRAPH_FILL.activeColor))
+    expect(createExpansionTelegraphVisual(boss).userData.fillMat.color.getHexString()).toBe(hex(NOVEL2_DAMAGE_TELEGRAPH_FILL.color))
+    expect(createExpansionTelegraphVisual({ ...boss, phase: 'active' }).userData.fillMat.color.getHexString()).toBe(hex(NOVEL2_DAMAGE_TELEGRAPH_FILL.activeColor))
   })
 
   it('E95 줄 내려침 예고도 빨강(피해 10)', () => {

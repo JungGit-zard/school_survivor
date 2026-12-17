@@ -23,6 +23,10 @@ import {
 } from '../lib/vfxShaders.js'
 import { VFX_BURST, VFX_BURST_KIND_COUNT, clearVfxBursts, drainVfxBursts, spawnVfxBurst } from '../lib/vfxBursts.js'
 
+// 2026-12-18: 빨강·주황은 위험 예고 전용 → 플레이어 타격은 흰 심 + 하늘색. 모양(Terry 2026-11-15 선택)은 그대로.
+const PLAYER_HIT_COLORS = { core: 0xffffff, mid: 0x8fe9ff, edge: 0x2f9dff }
+// 타격 그림 배율(그림만, 판정 무관).
+const HIT_SCALE = 1.35
 const LEVEL_UP_COLORS = { core: 0xffffff, mid: 0x9ff0ff, edge: 0x3aa0ff }
 
 // Piece layers in draw order (renderOrder = index + 20, after the floor/decals and below HUD-like sprites).
@@ -44,11 +48,11 @@ export const BURST_PIECE_LAYERS = Object.freeze([
   { key: 'pickupTwinkle', cap: 24, make: () => createVfxSpriteMaterial('reebo_twinkle', { mode: 'toon', color: 0xffffff }) },
   { key: 'onigiriTwinkle', cap: 96, make: () => createVfxSpriteMaterial('reebo_twinkle', { mode: 'toon', color: 0xfff27a }) },
   { key: 'pencilDot', cap: 48, make: () => createVfxSpriteMaterial('kenney_circle_05', { mode: 'toon', color: 0xffffff }) },
-  { key: 'pencilStar', cap: 48, make: () => createVfxSpriteMaterial('kenney_star_07', { mode: 'toon', color: 0xfff27a }) },
-  { key: 'lanternStar', cap: 64, make: () => createVfxSpriteMaterial('kenney_star_07', { mode: 'soft', color: 0xffe840 }) },
-  { key: 'reeboFlash', cap: 32, make: () => createReeboMaterial('flash', { u: { peak: 0.2, core: 0.35, crossAmt: 1, crossW: 0.09 } }) },
-  { key: 'reeboRays', cap: 32, make: () => createReeboMaterial('rays', { u: { count: 11, fill: 0.75, rw: 0.06 } }) },
-  { key: 'binbunStar', cap: 32, make: () => createBinbunStarMaterial() },
+  { key: 'pencilStar', cap: 48, make: () => createVfxSpriteMaterial('kenney_star_07', { mode: 'toon', color: 0x9fecff }) },
+  { key: 'lanternStar', cap: 64, make: () => createVfxSpriteMaterial('kenney_star_07', { mode: 'soft', color: 0xc9f6ff }) },
+  { key: 'reeboFlash', cap: 32, make: () => createReeboMaterial('flash', { ...PLAYER_HIT_COLORS, u: { peak: 0.2, core: 0.35, crossAmt: 1, crossW: 0.09 } }) },
+  { key: 'reeboRays', cap: 32, make: () => createReeboMaterial('rays', { ...PLAYER_HIT_COLORS, u: { count: 11, fill: 0.75, rw: 0.06 } }) },
+  { key: 'binbunStar', cap: 32, make: () => createBinbunStarMaterial({ primary: [1, 1, 1], secondary: [0.35, 0.8, 1] }) },
   { key: 'codemanuImpact', cap: 48, make: () => createVfxSpriteMaterial('codemanu_impact_white', { mode: 'asis' }) },
   { key: 'pixelSpark', cap: 48, make: () => createVfxSpriteMaterial('px_hit_spark_48', { mode: 'asis', pixel: true }) },
   { key: 'chibikoStar', cap: 48, make: () => createVfxSpriteMaterial('kenney_star_06', { mode: 'toon', color: 0xfff6b0 }) },
@@ -66,28 +70,28 @@ const frameOf = (key, p) => {
 export const SHARK_EXPLOSION_VISUAL_SCALE = 0.35
 export const BURST_KINDS = Object.freeze({
   [VFX_BURST.HIT_PENCIL]: { life: 0.22, cap: 48, write(e, p, put) {
-    const dot = 0.55 * pop(Math.min(1, p * 1.8))
+    const dot = 0.55 * HIT_SCALE * pop(Math.min(1, p * 1.8))
     put('pencilDot', e.x, e.y, e.z, dot, dot, 0, p, 1, 0.4 + 0.5 * p)
-    const s = 0.6 + 0.6 * ease(p * 1.6)
+    const s = (0.6 + 0.6 * ease(p * 1.6)) * HIT_SCALE
     put('pencilStar', e.x, e.y, e.z, s, s, 0, p, p < 0.8 ? 1 : (1 - p) / 0.2, 0.3 + 0.5 * p)
   } },
   [VFX_BURST.HIT_REEBO]: { life: 0.3, cap: 32, write(e, p, put) {
-    put('reeboFlash', e.x, e.y, e.z, 0.9, 0.9, 0, p, 1, 0)
-    put('reeboRays', e.x, e.y, e.z, 1.1, 1.1, 0, p, 1, 0)
+    put('reeboFlash', e.x, e.y, e.z, 0.9 * HIT_SCALE, 0.9 * HIT_SCALE, 0, p, 1, 0)
+    put('reeboRays', e.x, e.y, e.z, 1.1 * HIT_SCALE, 1.1 * HIT_SCALE, 0, p, 1, 0)
   } },
   [VFX_BURST.HIT_BINBUN]: { life: 0.25, cap: 32, write(e, p, put) {
-    const s = 0.4 + 0.6 * ease(p * 2)
+    const s = (0.4 + 0.6 * ease(p * 2)) * HIT_SCALE
     put('binbunStar', e.x, e.y, e.z, s, s, 0, 1 - 0.75 * p, 1 - p * p, 0)
   } },
   [VFX_BURST.HIT_CODEMANU]: { life: 0.35, cap: 48, write(e, p, put) {
-    put('codemanuImpact', e.x, e.y, e.z, 1.1, 1.1, 0, p, 1, frameOf('codemanu_impact_white', p))
+    put('codemanuImpact', e.x, e.y, e.z, 1.1 * HIT_SCALE, 1.1 * HIT_SCALE, 0, p, 1, frameOf('codemanu_impact_white', p))
   } },
   [VFX_BURST.HIT_LANTERN]: { life: 0.22, cap: 64, write(e, p, put) {
-    const s = 0.4 + 0.5 * ease(p * 1.6)
+    const s = (0.4 + 0.5 * ease(p * 1.6)) * HIT_SCALE
     put('lanternStar', e.x, e.y, e.z, s, s, 0, p, 1 - p, 0)
   } },
   [VFX_BURST.HIT_PIXEL]: { life: 0.45, cap: 48, write(e, p, put) {
-    put('pixelSpark', e.x, e.y, e.z, 0.9, 0.9, 0, p, 1, frameOf('px_hit_spark_48', p))
+    put('pixelSpark', e.x, e.y, e.z, 0.9 * HIT_SCALE, 0.9 * HIT_SCALE, 0, p, 1, frameOf('px_hit_spark_48', p))
   } },
   [VFX_BURST.HIT_CHIBIKO]: { life: 0.35, cap: 16, write(e, p, put) {
     const r = 0.4 + 0.6 * ease(p)
@@ -101,8 +105,8 @@ export const BURST_KINDS = Object.freeze({
     }
   } },
   [VFX_BURST.KILL_PUFF]: { life: 0.45, cap: 24, write(e, p, put) {
-    const d = (0.15 + 0.45 * ease(p)) * e.s
-    const s = 0.42 * (1 - p * 0.8) * e.s
+    const d = (0.18 + 0.62 * ease(p)) * e.s
+    const s = 0.72 * (1 - p * 0.8) * e.s
     const y = e.y + (0.35 + 0.25 * p) * e.s
     const o = p < 0.7 ? 1 : (1 - p) / 0.3
     for (let i = 0; i < 5; i += 1) {

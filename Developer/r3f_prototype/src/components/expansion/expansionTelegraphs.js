@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { createBossSpecialVisual, disposeBossSpecialVisual, isBossSpecialTelegraph, updateBossSpecialVisual } from './bossSpecialTelegraphs.js'
-import { TELEGRAPH_FEATHER, TELEGRAPH_PALETTE, addOpaqueVertexAlpha, buildTelegraphFeatherGeometry, circleLoop, rectLoop, telegraphBoundaryEdges, telegraphOpacity } from '../../lib/telegraphStyle.js'
+import { TELEGRAPH_FEATHER, TELEGRAPH_PALETTE, addOpaqueVertexAlpha, addTelegraphGrow, buildTelegraphFeatherGeometry, circleLoop, createGrowingTelegraphMaterial, rectLoop, setTelegraphGrow, telegraphBoundaryEdges, telegraphOpacity, telegraphReach } from '../../lib/telegraphStyle.js'
 const tau=Math.PI*2
 // 2026-12-05 S5~S7 보스 특수기: b05_p1 퍼지는 고리 · b05_p2 십자 3절 · b10_p1 도장 4개 · b11_p2 시험지 칸 · b11_van 가로 길(그림은 VillageBus).
 export const EXPANSION_PATTERN_SHAPES=Object.freeze({b05_p1:'wave_rings',b05_p2:'cross',b06_p1:'disk',b06_p2:'three_disks',b07_p1:'three_lines',b07_p2:'annulus',b08_p1:'cross',b08_p2:'sector',b09_p1:'grid',b09_p2:'annulus',b10_p1:'disks',b10_p2:'sector',b11_p1:'sector',b11_p2:'cells',b11_van:'lane',b12_p1:'rays',b12_p2:'rays',b12_shutter:'shutter'})
@@ -48,10 +48,12 @@ const EXPANSION_WINDUP_OPACITY=telegraphOpacity(.4)
 export const EXPANSION_TELEGRAPH_FILL=Object.freeze({color:TELEGRAPH_PALETTE.caution,activeColor:TELEGRAPH_PALETTE.strike,windupOpacity:EXPANSION_WINDUP_OPACITY,windupOpacityGain:Math.round((telegraphOpacity(.58)-EXPANSION_WINDUP_OPACITY)*1000)/1000,activeOpacity:telegraphOpacity(.55)})
 // 2차 신규 좀비(novel2) 계열만 색으로 피해 여부를 가른다(2026-11-15 threemini): 피해 0 안내(E89 "차렷!" 원·E103 커피)는
 // 위 노랑 그대로, 피해가 있는 예고는 빨강. E92 기관사 돌진선은 스냅샷 피해가 0(피해는 머리 접촉)이라 contactAttack 표식으로
-// 피해 예고임을 알린다. 보스·확장 적(novel2가 아닌 스냅샷)의 색은 바꾸지 않는다. 불투명도 규칙은 위와 같다.
+// 피해 예고임을 알린다. 불투명도 규칙은 위와 같다.
+// 2026-12-18: 보스·확장 적도 같은 규칙이다 — 피해가 있으면 빨강, 노랑은 피해 0 안내뿐(같은 피해를 예고 노랑 → 타격 빨강으로 바꿔 부르지 않는다).
 export const NOVEL2_DAMAGE_TELEGRAPH_FILL=Object.freeze({color:TELEGRAPH_PALETTE.danger,activeColor:TELEGRAPH_PALETTE.dangerStrike})
 export function isNovel2DamageTelegraph(d){return d?.novel2===true&&(d.contactAttack===true||d.damage>0)}
-function telegraphFillColor(d,active){const red=isNovel2DamageTelegraph(d),F=red?NOVEL2_DAMAGE_TELEGRAPH_FILL:EXPANSION_TELEGRAPH_FILL;return active?F.activeColor:F.color}
+export function isDamageTelegraph(d){return isNovel2DamageTelegraph(d)||d?.damage>0||d?.damageRatio>0}
+function telegraphFillColor(d,active){const red=isDamageTelegraph(d),F=red?NOVEL2_DAMAGE_TELEGRAPH_FILL:EXPANSION_TELEGRAPH_FILL;return active?F.activeColor:F.color}
 // ── Stage 6 B05 교장 「교가 제창」(b05_p2) 십자 경고만의 등장·퇴장 곡선 (Terry 2026-11-22 "노출시작과 종료를 좀 더 부드럽게") ──
 // 그림만이다. 피해 기하(safetyPolygons)·타이밍·판정은 그대로이고, 아래 곡선은 불투명도 배수(fade)와 원점 기준 XZ 배율(scale)만 준다.
 //   windup 앞 fadeInMs: 가운데서 펼쳐지며(startScale→1, easeOutCubic) 서서히 진해진다(fade 0→1, smoothstep). 그 뒤 타격까지 1 고정.
@@ -94,6 +96,7 @@ export function updateExpansionTelegraphVisual(root,event) {
  if(root.userData.bossSpecial){updateBossSpecialVisual(root,event);return}
  const raw=event.windupMs>0?event.elapsedMs/event.windupMs:event.progress??0
  const progress=Number.isFinite(raw)?Math.max(0,Math.min(1,raw)):0
+ setTelegraphGrow(root.userData.fillMat,progress,event.phase==='active'||event.phase==='recovery')
  if(root.userData.b05Chant){updateB05ChantTelegraph(root,event,progress);return}
  const F=EXPANSION_TELEGRAPH_FILL
  root.userData.fillMat.opacity=event.phase==='active'?F.activeOpacity:F.windupOpacity+progress*F.windupOpacityGain
@@ -121,30 +124,35 @@ export function createExpansionTelegraphVisual(event) {
  const root=new THREE.Group();root.name=`expansion-${shape}-${d.phase??'telegraph'}`;root.position.set(x,.035,z)
  const active=d.phase==='active',F=EXPANSION_TELEGRAPH_FILL
  // vertexColors: 번짐 띠가 같은 재질을 쓰며 정점 알파로 사라진다. 채움 지오메트리에는 알파 1 color를 붙인다.
- const fillMat=new THREE.MeshBasicMaterial({color:telegraphFillColor(d,active),transparent:true,opacity:active?F.activeOpacity:F.windupOpacity,side:THREE.DoubleSide,depthWrite:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-2,vertexColors:true})
+ const fillMat=createGrowingTelegraphMaterial(telegraphFillColor(d,active),active?F.activeOpacity:F.windupOpacity)
+ setTelegraphGrow(fillMat,0,active)
+ // 채움이 자라기 시작하는 반지름(도넛만 0보다 크다).
+ const inner=shape==='annulus'?d.innerRadius??Math.max(0,radius-width):0
  root.userData.fillMat=fillMat
  function groundMesh(parent,geometry,mat,px=0,pz=0) {
    if(!geometry.attributes.color)addOpaqueVertexAlpha(geometry)
    const mesh=new THREE.Mesh(geometry,mat);mesh.rotation.x=-Math.PI/2;mesh.position.set(px,.003,pz);mesh.renderOrder=3;parent.add(mesh);return mesh
  }
  // 채움 윤곽 바깥쪽 번짐(XY 평면 — groundMesh가 채움과 같은 회전으로 눕힌다).
- function featherMesh(parent,loops,px=0,pz=0,holes=null) {
-   const mesh=groundMesh(parent,buildTelegraphFeatherGeometry(loops,{plane:'xy',holes}),fillMat,px,pz);mesh.name=TELEGRAPH_FEATHER.name;return mesh
+ function featherMesh(parent,loops,centre,px=0,pz=0,holes=null) {
+   const mesh=groundMesh(parent,addTelegraphGrow(buildTelegraphFeatherGeometry(loops,{plane:'xy',holes}),[centre],{plane:'xy'}),fillMat,px,pz);mesh.name=TELEGRAPH_FEATHER.name;return mesh
  }
  if(Array.isArray(d.safetyPolygons)) {
    // Locked WORLD polygons already include map and wall clipping. Never draw
    // the unclipped authored footprint over a safe/damage-free area.
    const chunks=Array.from({length:shape==='three_disks'?d.offsetsUnits.length:1},()=>[])
    d.safetyPolygons.forEach(p=>chunks[p.sourceIndex??0].push(p))
-   for(const polygons of chunks){
+   const centres=[]
+   for(const [k,polygons]of chunks.entries()){
      const fill=[]
      for(const p of polygons)for(let i=1;i+1<p.length;i++)for(const v of [p[0],p[i],p[i+1]])fill.push(v[0]-x,0,v[1]-z)
      const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(fill,3));addOpaqueVertexAlpha(geometry)
+     const [cu,cv]=shape==='three_disks'?d.offsetsUnits[k]:[0,0],centre=[cu,cv,telegraphReach(geometry,cu,cv),inner];centres.push(centre);addTelegraphGrow(geometry,[centre])
      const mesh=new THREE.Mesh(geometry,fillMat);mesh.renderOrder=3;root.add(mesh)
    }
    // 번짐: 잘린 조각들이 맞닿은 안쪽 변은 빼고(채움 안 줄무늬 방지) 바깥 경계에만 붙인다. 채움 메시들 뒤에 둔다(children[0] = 채움).
    const loops=d.safetyPolygons.filter(p=>p.length>=3).map(p=>p.map(v=>[v[0]-x,v[1]-z]))
-   if(loops.length){const feather=new THREE.Mesh(buildTelegraphFeatherGeometry(loops,{boundary:telegraphBoundaryEdges(loops)}),fillMat);feather.name=TELEGRAPH_FEATHER.name;feather.renderOrder=3;root.add(feather)}
+   if(loops.length){const feather=new THREE.Mesh(addTelegraphGrow(buildTelegraphFeatherGeometry(loops,{boundary:telegraphBoundaryEdges(loops)}),centres),fillMat);feather.name=TELEGRAPH_FEATHER.name;feather.renderOrder=3;root.add(feather)}
    if(shape==='disk')addB10StampDecal(root,d,radius)
    root.userData.expansionSnapshot=d
    updateExpansionTelegraphVisual(root,d)
@@ -155,16 +163,18 @@ export function createExpansionTelegraphVisual(event) {
  function circle(px,pz,inner=0,outer=radius,angle=tau) {
    if(outer<=inner||inner<0)return
    const start=-Math.PI/2-angle/2
-   groundMesh(root,inner===0?new THREE.CircleGeometry(outer,48,start,angle):new THREE.RingGeometry(inner,outer,48,1,start,angle),fillMat,px,pz)
+   const centre=[0,0,outer,inner]
+   groundMesh(root,addTelegraphGrow(inner===0?new THREE.CircleGeometry(outer,48,start,angle):new THREE.RingGeometry(inner,outer,48,1,start,angle),[centre],{plane:'xy'}),fillMat,px,pz)
    const loops=[circleLoop(outer,{segments:48,start,angle})]
    if(inner>0)loops.push(circleLoop(inner,{segments:48,start,angle}))
-   featherMesh(root,loops,px,pz,inner>0?[false,true]:null)
+   featherMesh(root,loops,centre,px,pz,inner>0?[false,true]:null)
  }
  function line(angle,offsetX=0,offsetZ=0,both=false) {
    const group=new THREE.Group();group.rotation.y=angle;group.position.set(offsetX,0,offsetZ)
    const l=both?length*2:length,z=both?0:l/2
-   groundMesh(group,new THREE.PlaneGeometry(width,l),fillMat,0,z)
-   featherMesh(group,[rectLoop(width/2,l/2)],0,z)
+   const centre=[0,z,length] // 눕힌 XY 평면에서 그룹 원점(선 시작점)은 로컬 (0, z)
+   groundMesh(group,addTelegraphGrow(new THREE.PlaneGeometry(width,l),[centre],{plane:'xy'}),fillMat,0,z)
+   featherMesh(group,[rectLoop(width/2,l/2)],centre,0,z)
    root.add(group)
  }
  switch(shape) {

@@ -20,12 +20,12 @@ import {
 
 // 동시 표시 상한(과제 요구: 24~32). 초과 시 pickDamageNumberSlot이 가장 오래된 것을 재활용.
 const POOL_SIZE = 28
-const CANVAS_W = 96
-const CANVAS_H = 48
-// "아주 작게": 월드 높이. 화면에서 아주 작은 숫자로 보이도록.
-const NUMBER_WORLD_H = 0.36
+const CANVAS_W = 128
+const CANVAS_H = 64
+// 월드 높이. 2026-12-18: 0.36 → 0.54(폰에서 맞았는지가 안 읽혔다).
+const NUMBER_WORLD_H = 0.54
 const NUMBER_WORLD_W = NUMBER_WORLD_H * (CANVAS_W / CANVAS_H)
-const FONT_PX = 34
+const FONT_PX = 46
 
 function drawDamageText(ctx, text, colorHex) {
   ctx.clearRect(0, 0, CANVAS_W, CANVAS_H)

@@ -11,9 +11,9 @@ import * as THREE from 'three'
 export * from './telegraphPalette.js'
 
 // ── 가장자리 번짐 ─────────────────────────────────────────────────────────────
-// widthUnits 0.32u(0.08블록): 폰 화면에서 손가락 한 마디 남짓한 부드러운 가장자리. 피격 범위 바깥에만 그린다.
+// widthUnits 0.2u(0.05블록, 2026-12-18 이전 0.32): 부드럽되 어디까지 맞는지 읽히는 폭. 피격 범위 바깥에만 그린다.
 // midAlpha: 띠 가운데(폭 절반)의 알파 — 0.4면 선형보다 바깥이 빨리 사라져 가우시안 블러 꼬리처럼 보인다.
-export const TELEGRAPH_FEATHER = Object.freeze({ widthUnits: 0.32, midAlpha: 0.4, arcStepRad: Math.PI / 10, name: 'telegraph-feather' })
+export const TELEGRAPH_FEATHER = Object.freeze({ widthUnits: 0.2, midAlpha: 0.4, arcStepRad: Math.PI / 10, name: 'telegraph-feather' })
 
 const KEY_SCALE = 1e4
 const pointKey = (p) => `${Math.round(p[0] * KEY_SCALE)},${Math.round(p[1] * KEY_SCALE)}`
@@ -93,6 +93,59 @@ export function buildTelegraphFeatherGeometry(loops, { width = TELEGRAPH_FEATHER
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4))
   g.name = TELEGRAPH_FEATHER.name
   return g
+}
+
+// ── 자라는 채움(2026-12-18) ───────────────────────────────────────────────────
+// 전체 피격 범위는 처음부터 옅게 다 보이고, 그 안에서 진한 채움이 중심 → 실제 경계로 자란다. 경계에 닿는 순간 = 타격
+// (BossSpecialVisuals·출석부·국물 원과 같은 문법). 메시를 더하지 않고 같은 채움 재질의 픽셀 셰이더에서만 나눈다(드로콜 +0).
+// 테두리는 그리지 않는다(2026-11-14 Terry). 정점 속성 telegraphGrow = (du, dv, inner)/(reach - inner) → 길이 - z가 0(시작)..1(경계).
+export const TELEGRAPH_GROW = Object.freeze({ pendingAlpha: 0.85, filledAlpha: 1.35, full: 4 })
+const GROW_VERTEX = 'attribute vec3 telegraphGrow;\nvarying vec3 vTelegraphGrow;\n'
+const GROW_FRAGMENT = `
+  float tgAt = length(vTelegraphGrow.xy) - vTelegraphGrow.z;
+  float tgFilled = 1.0 - smoothstep(uTelegraphGrow - 0.012, uTelegraphGrow + 0.012, tgAt);
+  float tgFront = tgFilled * smoothstep(uTelegraphGrow - 0.22, uTelegraphGrow, tgAt);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.72, 0.5), tgFront * 0.45);
+  diffuseColor.a = min(0.95, diffuseColor.a * mix(${TELEGRAPH_GROW.pendingAlpha}, ${TELEGRAPH_GROW.filledAlpha}, tgFilled));
+`
+const growCacheKey = () => 'telegraph-grow'
+/** 채움+번짐 공용 재질. 진행도는 setTelegraphGrow로만 바꾼다(유니폼 하나, 할당 없음). */
+export function createGrowingTelegraphMaterial(color, opacity) {
+  const material = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, vertexColors: true })
+  const uniform = { value: 0 }
+  material.userData.telegraphGrow = uniform
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uTelegraphGrow = uniform
+    shader.vertexShader = GROW_VERTEX + shader.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n  vTelegraphGrow = telegraphGrow;')
+    shader.fragmentShader = `uniform float uTelegraphGrow;\nvarying vec3 vTelegraphGrow;\n${shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>${GROW_FRAGMENT}`)}`
+  }
+  material.customProgramCacheKey = growCacheKey
+  return material
+}
+/** progress 0..1 = 채움이 자라는 중, struck = 타격(전체가 진하다). */
+export function setTelegraphGrow(material, progress, struck = false) {
+  material.userData.telegraphGrow.value = struck ? TELEGRAPH_GROW.full : progress
+}
+/** 중심 하나([u, v], 도넛이면 inner)에서 가장 먼 채움 꼭짓점까지의 거리 = 채움이 타격 순간 닿는 곳. */
+export function telegraphReach(geometry, cu, cv, plane = 'xz') {
+  const p = geometry.attributes.position
+  let reach = 0
+  for (let i = 0; i < p.count; i += 1) reach = Math.max(reach, Math.hypot(p.getX(i) - cu, (plane === 'xy' ? p.getY(i) : p.getZ(i)) - cv))
+  return reach
+}
+/** centres: [u, v, reach, inner=0][]. 꼭짓점마다 pick(i)번(없으면 가장 가까운) 중심을 쓴다. */
+export function addTelegraphGrow(geometry, centres, { plane = 'xz', pick = null } = {}) {
+  const p = geometry.attributes.position
+  const out = new Float32Array(p.count * 3)
+  for (let i = 0; i < p.count; i += 1) {
+    const u = p.getX(i); const v = plane === 'xy' ? p.getY(i) : p.getZ(i)
+    let c = pick ? centres[pick(i)] : centres[0]
+    if (!pick) for (const o of centres) if (Math.hypot(u - o[0], v - o[1]) < Math.hypot(u - c[0], v - c[1])) c = o
+    const inner = c[3] ?? 0; const span = Math.max(1e-4, c[2] - inner)
+    out[i * 3] = (u - c[0]) / span; out[i * 3 + 1] = (v - c[1]) / span; out[i * 3 + 2] = inner / span
+  }
+  geometry.setAttribute('telegraphGrow', new THREE.Float32BufferAttribute(out, 3))
+  return geometry
 }
 
 /** 같은 재질(vertexColors)을 채움과 번짐이 함께 쓸 때, 채움 지오메트리에 알파 1 color를 붙인다(없으면 검게 그려진다). */
