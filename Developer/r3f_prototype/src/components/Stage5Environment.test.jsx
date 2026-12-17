@@ -47,7 +47,7 @@ describe('Stage5 staff room environment (spec Part B §3-3)', () => {
     const canvasWorld = STAGE5_LINOLEUM.tileWorldSize * STAGE5_LINOLEUM.tilesPerCanvas
     expect(repeat.x * canvasWorld).toBeCloseTo(18.72, 6)
     expect(repeat.z * canvasWorld).toBeCloseTo(32, 6)
-    expect(STAGE5_LINOLEUM).toMatchObject({ tileWorldSize: 1.2, base: '#CFB27C', grout: '#AD9160', groutWidth: 0.03, speckle: '#E0C896' })
+    expect(STAGE5_LINOLEUM).toMatchObject({ tileWorldSize: 1.2, base: '#DCC79A', grout: '#BFA673', groutWidth: 0.03, speckle: '#EADAB5' })
   })
 
   it('bakes contact shadows for the 20 solid staff room props into the floor lightMap', () => {

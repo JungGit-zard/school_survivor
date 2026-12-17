@@ -261,7 +261,7 @@ describe('P1 — stage4 접지 음영·경계 띠 계수', () => {
 describe('P1 — 굽기 결과', () => {
   // 변경 전과 같은 rgb 경로 + 알파 255. stage1~3 바이트가 1바이트라도 바뀌면 이 해시가 깨진다.
   const STAGE_1_TO_3_BAKE_SHA256 = {
-    stage1: '402d5661d88746457b98d71856da6de8fa16e3a0432a12e7a425765087f839e8',
+    stage1: 'a7ef0962c240e3b019aa65382050da1425e09fa26d75584aadcc438ab7c12649',
     stage2: '9c897eb5c76eb668b5155be64166b85e0581daa1f57015b9c8035f2956195725',
     stage3: '08f9e2813a24671a3d4e075376c920e308b62f09e9d94c971a588a590f9497df',
   }

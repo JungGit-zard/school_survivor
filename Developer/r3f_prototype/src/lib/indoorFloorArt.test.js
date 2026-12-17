@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
 import { buildIndoorFloorArt, FLOOR_ART_DECAL_Y, FLOOR_ART_LAYER_Y, getIndoorFloorLayout } from './indoorFloorArt.js'
+import { solid } from './indoorFloorRelief.js'
 import { getStageBounds } from './stageConfig.js'
 import { createFloorDecalMaterial, createFloorZoneMaterial } from '../components/IndoorFloorArt.jsx'
 import { FLASK_ZONE_POOL_Y } from '../components/Weapons/Flask.jsx'
@@ -18,7 +19,7 @@ describe('indoor floor art (Stages 1 to 5)', () => {
   it('stays two small flat meshes that face up, under the flask puddle and the boss warnings', () => {
     for (const stageId of STAGES) {
       const art = buildIndoorFloorArt(stageId, floorOf(stageId))
-      expect((art.zones.index.count + art.decals.index.count) / 3).toBeLessThan(1500)
+      expect((art.zones.index.count + art.decals.index.count) / 3).toBeLessThan(2900) // Stage 2 신발장 줄까지 포함. 드로우콜은 그대로 2개
       for (const geometry of [art.zones, art.decals]) {
         const p = geometry.attributes.position
         const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]
@@ -34,6 +35,27 @@ describe('indoor floor art (Stages 1 to 5)', () => {
         geometry.dispose()
       }
     }
+  })
+
+  it('paints no blue floor: the basic zombie wears royal blue and the Stage 5 call lane is the only blue ground sign', () => {
+    const hsl = {}
+    for (const stageId of STAGES) {
+      const { zones, decals } = getIndoorFloorLayout(stageId)
+      const tints = [...zones.flatMap((z) => [z.tint, z.tint2]), ...decals.map((d) => (Array.isArray(d) ? d[4] : d.tint))].filter(Boolean)
+      for (const tint of tints) {
+        new THREE.Color(tint).getHSL(hsl, THREE.SRGBColorSpace)
+        expect(hsl.s > 0.12 && hsl.h > 0.5 && hsl.h < 0.75, `${stageId} ${tint}`).toBe(false)
+      }
+    }
+  })
+
+  it('draws painted boxes with a top moved north by their height, a south face and a shadow', () => {
+    const [shadow, ...faces] = solid(0, 0, 2, 1, 0.3, 0, '#C0A080')
+    const top = faces.at(-1)
+    expect(Math.max(...shadow.pts.map(([x]) => x))).toBeGreaterThan(1)
+    expect(faces).toHaveLength(2)
+    expect(top.pts.map(([, z]) => z)).toEqual([-0.8, -0.8, 0.2, 0.2])
+    expect(Math.max(...faces[0].pts.map(([, z]) => z))).toBeCloseTo(0.5)
   })
 
   it('keeps the Stage 3 centre decal between the court paint and the court lines', () => {

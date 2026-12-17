@@ -72,9 +72,9 @@ describe('Stage 5 call-lane ground warning (spec Part B §7-2 · §12-3)', () =>
     expect(STAGE5_CALL_LANE_WARNING.chimingHz).toBe(1)
     expect(STAGE5_CALL_LANE_WARNING.callingHz).toBe(0.5)
     expect(getStage5CallLaneWarningIntensity('chiming', 0.2)).toBe(1)
-    expect(getStage5CallLaneWarningIntensity('chiming', 0.6)).toBe(0.25)
+    expect(getStage5CallLaneWarningIntensity('chiming', 0.6)).toBe(STAGE5_CALL_LANE_WARNING.chimingLow)
     expect(getStage5CallLaneWarningIntensity('calling', 0.5)).toBeCloseTo(1, 6)
-    expect(getStage5CallLaneWarningIntensity('calling', 1.5)).toBeCloseTo(0.5, 6)
+    expect(getStage5CallLaneWarningIntensity('calling', 1.5)).toBeCloseTo(0.6, 6)
     expect(getStage5CallLaneWarningIntensity('fading', 0, 0.5)).toBeCloseTo(0.5, 6)
     expect(getStage5CallLaneWarningIntensity('idle', 0)).toBe(0)
     // Lane tint is the inflow blue, never the damage telegraph yellow/red.

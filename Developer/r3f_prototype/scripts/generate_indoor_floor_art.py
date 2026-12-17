@@ -145,7 +145,7 @@ def pat_hazard():
     d = ImageDraw.Draw(img)
     for k in range(-2, 4):
         x = k * n // 2
-        d.polygon([(x, n), (x + n // 4, n), (x + n // 4 + n, 0), (x + n, 0)], fill=(92, 88, 92))
+        d.polygon([(x, n), (x + n // 4, n), (x + n // 4 + n, 0), (x + n, 0)], fill=(176, 160, 146))
     return img.resize((CORE, CORE), Image.LANCZOS)
 
 
@@ -358,7 +358,7 @@ def atlas():
 
 
 if __name__ == '__main__':
-    save(planks(1024, 8, [(216, 150, 78), (225, 162, 90), (205, 138, 68), (232, 174, 102)], (150, 92, 42), None, 11), 'tile_stage01_honey.webp')
-    save(tiles(768, 4, lambda r, c, n: n.choice([(232, 203, 148), (239, 214, 163), (224, 193, 136)]), (186, 150, 98), 0.045, 2, 3), 'tile_stage02_corridor_cream.webp')
-    save(tiles(1024, 4, lambda r, c, n: n.choice([(255, 253, 243), (248, 246, 234)]) if (r + c) % 2 else n.choice([(142, 214, 194), (132, 206, 186)]), (128, 172, 164), 0.05, 4), 'tile_stage04_white_ceramic_mint.webp')
+    save(planks(1024, 12, [(219, 168, 106), (227, 179, 118), (209, 157, 95), (233, 188, 130)], (158, 106, 60), None, 11), 'tile_stage01_honey.webp')
+    save(tiles(768, 4, lambda r, c, n: n.choice([(231, 203, 152), (237, 212, 167), (223, 193, 140)]), (184, 152, 102), 0.045, 2, 3), 'tile_stage02_corridor_cream.webp')
+    save(tiles(1024, 4, lambda r, c, n: n.choice([(252, 249, 238), (246, 243, 231)]) if (r + c) % 2 else n.choice([(168, 214, 198), (160, 207, 190)]), (158, 190, 178), 0.05, 4), 'tile_stage04_white_ceramic_mint.webp')
     atlas()

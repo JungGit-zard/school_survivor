@@ -123,13 +123,13 @@ export const STAGE2_CORRIDOR_LANES = {
 export const STAGE3_ARENA = {
   // 나무마루 텍스처 반복 수. FLOOR_SIZE(200) / repeat 로 판자 한 폭의 월드 크기가 정해진다.
   woodRepeat: 25, // 200 / 25 = 8 world units per canvas tile (판자 약 2유닛)
-  woodBase: '#d9a65c',
-  woodLight: '#eabb74',
-  woodDark: '#cf984b',
+  woodBase: '#dfae6e',
+  woodLight: '#e8bd82',
+  woodDark: '#d29f5d',
   courtLineColor: '#f4f1e8',
-  keyPaintColor: '#3f8ac2', // 센터 서클 페인트 (코트 대비색)
+  keyPaintColor: '#7db5a3', // 센터 서클 페인트. 파란 교복 좀비가 묻히지 않는 청록(2026-12-18)
   wallColor: '#e3e7ee',
-  wallStripeColor: '#3b6ea5',
+  wallStripeColor: '#4f8a79',
   wallHeight: 2.6,
   wallThickness: 0.4,
   wallStripeHeight: 0.55,
@@ -159,7 +159,7 @@ function buildStage3WoodTexture() {
       ctx.fillStyle = tones[(i * 2 + (k % 2)) % tones.length]
       ctx.fillRect(x, y, plankW, size / 2)
       ctx.globalAlpha = 1
-      ctx.fillStyle = 'rgba(140, 88, 34, 0.45)'
+      ctx.fillStyle = 'rgba(136, 88, 38, 0.45)'
       ctx.fillRect(x, y, plankW, 3)
     }
     ctx.fillRect(x, 0, 3, size)
@@ -180,10 +180,10 @@ export const STAGE5_LINOLEUM = Object.freeze({
   tileWorldSize: 1.2,
   tilesPerCanvas: 4,
   canvasSize: 512,
-  base: '#CFB27C',
-  grout: '#AD9160',
+  base: '#DCC79A',
+  grout: '#BFA673',
   groutWidth: 0.03,
-  speckle: '#E0C896',
+  speckle: '#EADAB5',
   speckleMin: 6,
   speckleMax: 10,
   speckleDiameterMin: 0.02,
