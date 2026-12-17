@@ -98,6 +98,25 @@ describe('KayKit furniture asset', () => {
   })
 })
 
+describe('in-stage furniture shading', () => {
+  it('gives each face one normal with the same triangles, and leaves the title / Studio geometry alone', () => {
+    const entry = getKaykitFurnitureAssets(getKaykitTestScene()).get('table_medium_long', {})
+    const { geometry, backgroundGeometry: flat } = entry
+    expect(flat).not.toBe(geometry); expect(entry.backgroundGeometry).toBe(flat)
+    expect(flat.attributes.position.count).toBe(geometry.index ? geometry.index.count : geometry.attributes.position.count)
+    const n = flat.attributes.normal
+    for (let i = 0; i < n.count; i += 3) for (const k of [i + 1, i + 2]) expect([n.getX(k), n.getY(k), n.getZ(k)]).toEqual([n.getX(i), n.getY(i), n.getZ(i)])
+    // baked sun faces: every face that looks up is brighter than its own colour, the foot of the side faces is darker; the title / Studio geometry has none
+    expect(geometry.attributes.color).toBeUndefined()
+    const c = flat.attributes.color; const p = flat.attributes.position; const { min, max } = flat.boundingBox
+    for (let i = 0; i < n.count; i += 1) {
+      if (n.getY(i) > 0.8) expect(c.getX(i)).toBeGreaterThan(1)
+      else { expect(c.getX(i)).toBeLessThanOrEqual(1); if (p.getY(i) < min.y + (max.y - min.y) * 0.1) expect(c.getX(i)).toBeLessThan(0.75) }
+    }
+    flat.boundingBox.min.toArray().forEach((v, a) => expect(v).toBeCloseTo(geometry.boundingBox.min.getComponent(a), 5))
+  })
+})
+
 describe('KayKit recipes keep the old collider footprints', () => {
   it.each(KAYKIT_STAGE_OBJECT_TYPES)('%s main part stays inside its unchanged collider footprint', (type) => {
     const assets = getKaykitFurnitureAssets(getKaykitTestScene())

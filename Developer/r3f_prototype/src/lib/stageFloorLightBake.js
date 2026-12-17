@@ -12,6 +12,7 @@
 // - 8bit 캔버스는 0~1만 담는다. 실제 irradiance는 1을 넘으므로 peak로 정규화해 굽고,
 //   그 peak를 `lightMapIntensity`로 되돌려 곱한다.
 import * as THREE from 'three'
+import { SHADOW_KX, SHADOW_KZ } from './planarShadow.js'
 import { getStageLightingProfile } from './stageLightingProfile.js'
 
 // 색 얼룩은 완만한 그라데이션이라 이 해상도로 충분하다. 스테이지 진입 시 1회만 굽는다.
@@ -144,7 +145,7 @@ function linearToSrgbByte(value) {
 // 0 아래로 내릴 수 없고, 가구가 몰린 벽가는 스팟 원뿔 밖이다. 그래서 같은 캔버스의 알파에
 // 계수를 굽고 바닥 머티리얼이 직접광+간접광 전체에 곱한다(draw·머티리얼·텍스처 증가 0).
 export const STAGE_FLOOR_OCCLUSION = Object.freeze({
-  strength: 0.42, // 발자국 가장자리 최대 어둡힘
+  strength: 0.24, // 발자국 가장자리 최대 어둡힘(해 그림자가 또렷한 그늘을 맡으므로 은은하게만, 2026-12-18)
   falloff: 0.6, // 발자국 밖으로 번지는 폭(units)
   edgeStrength: 0.45, // 맵 경계 띠 최대 어둡힘
   edgeWidth: 0.45, // 경계 띠 폭(units)
@@ -174,6 +175,37 @@ export function stageFloorOcclusionAt(occlusion, x, z) {
     * (1 - edgeStrength * (1 - smoothstep(0, edgeWidth, edge)))
 }
 
+// 창으로 든 햇빛(2026-12-18): 그림자와 같은 방향으로 비스듬히 눕는 크고 흐린 빛 자리. 바닥에서 어두운 모양은 물체 그림자뿐이어야 하므로
+// 빛 자리와 나머지의 차이는 물체 그림자의 1/4쯤이고, 창살·책상 윗면 무늬는 없다.
+// 바닥 셰이더 안에서 식으로 그린다: 드로콜·텍스처 0. 맵 가장자리에서는 사라진다.
+// 좌표: a = z − slope·x (그림자 방향을 가로지르는 축), b = x. 창 한 장 = a·b 격자 한 칸.
+export const SUN_WINDOW_LIGHT = [1.18, 1.12, 1.0] // 빛 자리(선형으로 곱하는 값)
+export const SUN_WINDOW_DARK = [0.92, 0.92, 0.95] // 나머지 바닥, 살짝 푸르게
+const SUN_EDGE_FADE = 1.4
+export const STAGE_SUN_WINDOWS = Object.freeze({
+  stage3: Object.freeze({ rowPeriod: 7.6, rowOpen: 4.2, rowOffset: 1.6, colPeriod: 9, colOpen: 7, colOffset: 3.4, soft: 0.3 }),
+  stage5: Object.freeze({ rowPeriod: 7.6, rowOpen: 4.2, rowOffset: 2.2, colPeriod: 9, colOpen: 7, colOffset: 3.4, soft: 0.3 }),
+})
+const SUN_SLOPE = SHADOW_KZ / SHADOW_KX
+
+const f = (n) => n.toFixed(5)
+const vec = (v) => `vec3(${v.map(f).join(', ')})`
+// 굽기 캔버스 uv → 월드 x, z(getStageFloorLightMapTransform의 역).
+export function sunWindowShaderChunk(sun, span) {
+  return `
+	{
+		vec2 sunXZ = vec2( vLightMapUv.x - 0.5, 0.5 - vLightMapUv.y ) * ${f(span)};
+		vec2 sunP = vec2( sunXZ.y - ${f(SUN_SLOPE)} * sunXZ.x + ${f(sun.rowOffset)}, sunXZ.x + ${f(sun.colOffset)} );
+		sunP = mod( sunP, vec2( ${f(sun.rowPeriod)}, ${f(sun.colPeriod)} ) );
+		vec2 sunOpen = vec2( ${f(sun.rowOpen)}, ${f(sun.colOpen)} );
+		vec2 sunIn = 1.0 - smoothstep( sunOpen * 0.5 - ${f(sun.soft)}, sunOpen * 0.5, abs( sunP - sunOpen * 0.5 ) );
+		vec2 sunEdge = vec2( ${f(sun.halfX)}, ${f(sun.halfZ)} ) - abs( sunXZ );
+		vec3 sunTint = mix( vec3( 1.0 ), mix( ${vec(SUN_WINDOW_DARK)}, ${vec(SUN_WINDOW_LIGHT)}, sunIn.x * sunIn.y ), smoothstep( 0.0, ${f(SUN_EDGE_FADE)}, min( sunEdge.x, sunEdge.y ) ) );
+		reflectedLight.directDiffuse *= sunTint;
+		reflectedLight.indirectDiffuse *= sunTint;
+	}`
+}
+
 const STAGE_FLOOR_OCCLUSION_CHUNK = `#include <aomap_fragment>
 	float stageFloorOcclusion = texture2D( lightMap, vLightMapUv ).a;
 	reflectedLight.directDiffuse *= stageFloorOcclusion;
@@ -189,6 +221,11 @@ const stageFloorOcclusionCacheKey = () => 'stage-floor-occlusion'
 export function stageFloorLightMapProps(bake) {
   if (!bake) return {}
   const props = { lightMap: bake.texture, lightMapIntensity: bake.intensity }
+  if (bake.sun) {
+    const chunk = (bake.occlusion ? STAGE_FLOOR_OCCLUSION_CHUNK : '#include <aomap_fragment>') + sunWindowShaderChunk(bake.sun, bake.span)
+    const key = `stage-floor-sun-${bake.occlusion}-${JSON.stringify(bake.sun)}`
+    return { ...props, onBeforeCompile: (shader) => { shader.fragmentShader = shader.fragmentShader.replace('#include <aomap_fragment>', chunk) }, customProgramCacheKey: () => key }
+  }
   if (!bake.occlusion) return props
   return { ...props, onBeforeCompile: applyStageFloorOcclusion, customProgramCacheKey: stageFloorOcclusionCacheKey }
 }
@@ -198,6 +235,7 @@ export function buildStageFloorLightMap(stageId, {
   depth,
   resolution = STAGE_FLOOR_LIGHT_BAKE_RESOLUTION,
   occlusion = null,
+  sun = null, // { ...STAGE_SUN_WINDOWS[stageId], halfX, halfZ }
 } = {}) {
   const lights = getStageLightingProfile(stageId)
   if (lights.length === 0) return null
@@ -268,5 +306,5 @@ export function buildStageFloorLightMap(stageId, {
   texture.repeat.set(repeatX, repeatY)
   texture.offset.set(offsetX, offsetY)
 
-  return { texture, intensity: peak, span, occlusion: Boolean(alpha) }
+  return { texture, intensity: peak, span, occlusion: Boolean(alpha), sun }
 }

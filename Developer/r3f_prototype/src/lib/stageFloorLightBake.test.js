@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import {
   STAGE_FLOOR_LIGHT_BAKE_RESOLUTION,
   STAGE_FLOOR_OCCLUSION,
+  STAGE_SUN_WINDOWS,
   accumulateStageFloorIrradiance,
   buildStageFloorLightMap,
   getStageFloorLightHalfExtent,
@@ -12,7 +13,10 @@ import {
   sampleStageFloorIrradiance,
   stageFloorLightMapProps,
   stageFloorOcclusionAt,
+  SUN_WINDOW_DARK,
+  SUN_WINDOW_LIGHT,
 } from './stageFloorLightBake.js'
+import { DEFAULT_SHADOW_TINT } from './planarShadow.js'
 import { getStageLightingProfile, STAGE_LIGHTING_PROFILES } from './stageLightingProfile.js'
 
 const PLAYABLE_STAGE_IDS = ['stage1', 'stage2', 'stage3', 'stage4']
@@ -274,6 +278,19 @@ describe('P1 — 굽기 결과', () => {
     expect(bake.occlusion).toBe(false)
     expect(stageFloorLightMapProps(bake).onBeforeCompile).toBeUndefined()
     for (let p = 3; p < data.length; p += 4) if (data[p] !== 255) throw new Error(`alpha ${p}`)
+  })
+
+  it('창빛은 물체 그림자보다 훨씬 옅고(1/3 이하), 굽지 않고 셰이더 식으로만 그린다', () => {
+    const sun = { ...STAGE_SUN_WINDOWS.stage3, halfX: 7.5, halfZ: 19.2 }
+    const srgb = (v) => v ** (1 / 2.2)
+    for (const k of [0, 1, 2]) expect(1 - srgb(SUN_WINDOW_DARK[k] / SUN_WINDOW_LIGHT[k])).toBeLessThan((1 - DEFAULT_SHADOW_TINT[k]) / 3)
+    const { data, bake } = bakeWithFakeCanvas('stage3', { width: 200, depth: 200, sun })
+    expect(sha256(data)).toBe(STAGE_1_TO_3_BAKE_SHA256.stage3)
+    const props = stageFloorLightMapProps(bake); const shader = { fragmentShader: '#include <aomap_fragment>' }
+    props.onBeforeCompile(shader)
+    expect(shader.fragmentShader).toContain('reflectedLight.directDiffuse *= sunTint'); expect(shader.fragmentShader).not.toContain('stageFloorOcclusion')
+    const withProps = bakeWithFakeCanvas('stage5', { width: 20, depth: 32, sun, occlusion: { boxes: [], circles: [], halfX: 9, halfZ: 16 } }).bake
+    stageFloorLightMapProps(withProps).onBeforeCompile(shader); expect(props.customProgramCacheKey()).not.toBe(stageFloorLightMapProps(withProps).customProgramCacheKey())
   })
 
   it('stage4 접지 음영은 알파에만 들어가고 rgb·intensity는 그대로다', () => {

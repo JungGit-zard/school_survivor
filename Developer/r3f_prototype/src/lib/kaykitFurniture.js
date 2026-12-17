@@ -94,6 +94,32 @@ export function fitKaykitGeometry(geometry, fit = {}) {
   return geometry
 }
 
+// In-stage furniture: one normal per face (same triangles). The pack's averaged normals cross a toon step in the middle
+// of a big table top and draw a dark arc on it; flat faces give one bright top and clean darker sides.
+export function flatShadeGeometry(geometry) {
+  const flat = geometry.index ? geometry.toNonIndexed() : geometry.clone()
+  flat.computeVertexNormals()
+  flat.computeBoundingBox()
+  flat.computeBoundingSphere()
+  flat.setAttribute('color', bakeSunFaceColors(flat))
+  return flat
+}
+
+// Multiplied into the lit atlas colour (linear): faces that look up are the brightest and warm; side faces keep their colour
+// near the top and get darker and cooler toward the floor, so legs sit in shade and the top reads as a raised plane.
+// Only "up" and height matter, so one bake is right for every yaw the prop is placed at.
+const SUN_TOP_COLOR = [1.42, 1.3, 1.1]
+const SUN_SIDE_FOOT_COLOR = [0.6, 0.58, 0.68]
+const SUN_SIDE_FULL_HEIGHT = 0.8
+function bakeSunFaceColors({ attributes: { position, normal }, boundingBox: { min, max } }) {
+  const out = new Float32Array(position.count * 3)
+  for (let i = 0; i < position.count; i += 1) {
+    const t = Math.min(1, (position.getY(i) - min.y) / Math.max(1e-6, (max.y - min.y) * SUN_SIDE_FULL_HEIGHT))
+    for (let k = 0; k < 3; k += 1) out[i * 3 + k] = normal.getY(i) > 0.8 ? SUN_TOP_COLOR[k] : SUN_SIDE_FOOT_COLOR[k] + (1 - SUN_SIDE_FOOT_COLOR[k]) * t
+  }
+  return new THREE.BufferAttribute(out, 3)
+}
+
 export function createKaykitPropMaterial(map = null) {
   const material = toonMat(0xffffff, KAYKIT_EMISSIVE_INTENSITY, THREE.DoubleSide)
   material.name = 'kaykit-furniture-toon'
@@ -114,9 +140,12 @@ export function getKaykitFurnitureAssets(scene) {
   let map = null
   scene.traverse((object) => { if (!map && object.isMesh && object.material?.map) map = object.material.map })
   const material = createKaykitPropMaterial(map)
+  const backgroundMaterial = createKaykitPropMaterial(map) // in-stage furniture: same look + baked sun faces
+  backgroundMaterial.vertexColors = true
   const geometries = new Map()
   assets = {
     material,
+    backgroundMaterial,
     hasNode: (name) => Boolean(scene.getObjectByName(name)),
     get(name, fit = {}) {
       const key = `${name}|${JSON.stringify(fit)}`
@@ -126,10 +155,12 @@ export function getKaykitFurnitureAssets(scene) {
         ? (() => {
           const geometry = fitKaykitGeometry(baked, fit)
           let backgroundHull = null // built on first in-stage use only
+          let faceted = null
           return {
             geometry,
             outlineGeometry: createOutlineGeometry(geometry, KAYKIT_OUTLINE_THICKNESS),
             get backgroundOutlineGeometry() { return (backgroundHull ??= createOutlineGeometry(geometry, KAYKIT_BACKGROUND_OUTLINE_THICKNESS)) },
+            get backgroundGeometry() { return (faceted ??= flatShadeGeometry(geometry)) },
           }
         })()
         : null

@@ -47,7 +47,7 @@ function KaykitPartMeshes({ entry, material, outlineMaterial, background = false
     <>
       <mesh
         name="kaykit-fill"
-        geometry={entry.geometry}
+        geometry={background ? entry.backgroundGeometry : entry.geometry}
         material={material}
         castShadow={false}
         receiveShadow={false}
@@ -138,7 +138,7 @@ function KaykitStagePropBatchInner({ type, placements }) {
             partIndex={part.partIndex}
             partCount={recipe.parts.length}
             entry={entry}
-            material={assets.material}
+            material={assets.backgroundMaterial}
             outlineMaterial={outlineMaterial}
             matrices={part.matrices}
           />
@@ -179,7 +179,7 @@ function KaykitPropModelInner({ kind, variant, background }) {
               matrix.decompose(position, quaternion, scale)
               return (
                 <group key={slot} name={`kaykit-slot-${slot}`} position={position} quaternion={quaternion} scale={scale}>
-                  <KaykitPartMeshes entry={entry} material={assets.material} outlineMaterial={outlineMaterial} background={background} />
+                  <KaykitPartMeshes entry={entry} material={background ? assets.backgroundMaterial : assets.material} outlineMaterial={outlineMaterial} background={background} />
                 </group>
               )
             })}

@@ -73,6 +73,8 @@ export function outlineMat(opacity = 0.96, color = 0x050209) {
   m.stencilWrite = true
   m.stencilRef   = OUTLINE_STENCIL_REF
   m.stencilFunc  = THREE.NotEqualStencilFunc
+  // 해 그림자(64)·벽 웅덩이(128) 비트는 보지 않는다: 그늘진 책상 윗면에서도 외곽선 규칙이 같다.
+  m.stencilFuncMask = 63
   m.stencilZPass = THREE.KeepStencilOp
   m.stencilFail  = THREE.KeepStencilOp
   m.stencilZFail = THREE.KeepStencilOp

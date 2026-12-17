@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import {
-  STATIC_SHADOW_RENDER_ORDER, createBoxShadowGeometry, createCharacterShadowMesh, createPlanarShadowMaterial,
-  planarShadowCasters, registerPlanarShadowCaster, writeCasterShadows,
+  STATIC_SHADOW_RENDER_ORDER, createBoxContactGeometry, createBoxShadowGeometry, createCharacterShadowMesh, createPlanarShadowMaterial,
+  planarShadowCasters, registerPlanarShadowCaster, setPlanarShadowStage, writeCasterShadows,
 } from '../lib/planarShadow.js'
 import { bakeStaticShadows, isStaticShadowCaster, trackStaticShadowSources } from '../lib/planarShadowBake.js'
 import { isStageEntryWarmupPending } from './StageEntryRuntimeDiagnostics.jsx'
@@ -38,12 +38,15 @@ export default function StagePlanarShadows({ resetKey, stageId }) {
     mesh.name = 'planar-static-shadow'; mesh.frustumCulled = false; mesh.renderOrder = STATIC_SHADOW_RENDER_ORDER; mesh.raycast = () => null
     return mesh
   }, [])
-  const moving = useMemo(() => ({ humanoid: createCharacterShadowMesh(16), box: createCharacterShadowMesh(4, createBoxShadowGeometry()) }), [])
+  const moving = useMemo(() => ({ humanoid: createCharacterShadowMesh(16), box: createCharacterShadowMesh(4, createBoxShadowGeometry(), createBoxContactGeometry()) }), [])
   const refresh = useRef(null); const sinceRefresh = useRef(0)
+  const partsCache = useRef(null) // 진입 때 몇 번 다시 굽는 동안만 들고 있는 조각 목록
 
   useEffect(() => () => {
     for (const mesh of [staticMesh, moving.humanoid, moving.box]) { mesh.geometry.dispose(); mesh.material.dispose(); mesh.dispose?.() }
   }, [staticMesh, moving])
+
+  useLayoutEffect(() => setPlanarShadowStage(stageId), [stageId])
 
   useEffect(() => {
     let signature = ''; let releaseVendors = []
@@ -54,7 +57,7 @@ export default function StagePlanarShadows({ resetKey, stageId }) {
       signature = next
       const t0 = performance.now()
       scene.updateMatrixWorld(true) // 뼈대가 있는 노점은 뼈 행렬까지 최신이어야 한다
-      const baked = bakeStaticShadows(meshes)
+      const baked = bakeStaticShadows(meshes, { cache: (partsCache.current ??= new Map()) })
       staticMesh.geometry.dispose()
       staticMesh.geometry = baked.geometry
       staticMesh.visible = baked.sources.length > 0
@@ -66,7 +69,7 @@ export default function StagePlanarShadows({ resetKey, stageId }) {
     let timers = []
     const tick = () => {
       bake()
-      timers = isStageEntryWarmupPending(resetKey) ? [setTimeout(tick, WARMUP_CHECK_MS)] : AFTER_WARMUP_CHECKS_MS.map((ms) => setTimeout(bake, ms))
+      timers = isStageEntryWarmupPending(resetKey) ? [setTimeout(tick, WARMUP_CHECK_MS)] : AFTER_WARMUP_CHECKS_MS.map((ms, i, all) => setTimeout(() => { bake(); if (i === all.length - 1) partsCache.current = null }, ms))
     }
     timers = [setTimeout(tick, 0)]
     return () => { timers.forEach(clearTimeout); releaseVendors.forEach((release) => release()); refresh.current = null; staticMesh.visible = false }

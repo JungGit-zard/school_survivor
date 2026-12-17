@@ -8,7 +8,7 @@ import stage4TileUrl from '../assets/background_floor/tile_stage04_white_ceramic
 import { getStage2CorridorWallDisplay } from '../lib/stage2CorridorWall.js'
 import { getStageBounds, isSolidPropStage } from '../lib/stageConfig.js'
 import { buildStageFloorLightMap, stageFloorLightMapProps } from '../lib/stageFloorLightBake.js'
-import { STAGE_FLOOR_OCCLUSION } from '../lib/stageFloorLightBake.js'
+import { STAGE_FLOOR_OCCLUSION, STAGE_SUN_WINDOWS } from '../lib/stageFloorLightBake.js'
 import Stage2CorridorDecor from './Stage2CorridorDecor.jsx'
 import IndoorFloorArt from './IndoorFloorArt.jsx'
 import { WALL_PUDDLE_WALL_RENDER_ORDER, wallStencilWriteProps } from '../lib/wallPuddleStencil.js'
@@ -448,6 +448,7 @@ export default function ClassroomFloor({ stageId = 'stage1' }) {
       width: floorPlaneWidth,
       depth: floorPlaneDepth,
       occlusion: JSON.parse(occlusionKey),
+      sun: STAGE_SUN_WINDOWS[stageId] ? { ...STAGE_SUN_WINDOWS[stageId], ...getStageBounds(stageId) } : null,
     }),
     [stageId, floorPlaneWidth, floorPlaneDepth, occlusionKey],
   )

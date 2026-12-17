@@ -6,6 +6,7 @@ import { useGameStore } from '../store/useGameStore.js'
 import { emitSfx } from '../lib/sfxEvents.js'
 import { emitVfx } from '../lib/vfxEvents.js'
 import { createEnemyHitSparkEvent } from '../lib/enemyHitVfx.js'
+import { registerPlanarShadowCaster } from '../lib/planarShadow.js'
 import { DancingDoge } from './DogeMesh.jsx'
 import MiniHealthBar from './MiniHealthBar.jsx'
 import {
@@ -70,6 +71,9 @@ export default function DancingDogeEvent({
   const lastKnockbackAtRef = useRef(-Infinity) // 넉백 쿨다운(연속 접촉 스팸 방지)
   const escapePosRef = useRef([...position])
   const phase = useGameStore((s) => s.phase)
+
+  // 바닥 해 그림자(StagePlanarShadows.jsx). 도지 선 키 1.5, 머리 폭 0.5 기준이며 뒤뚱거림까지 그대로 따라간다.
+  useEffect(() => registerPlanarShadowCaster(waddleRef, { width: 1.4 * scale, height: 1.5 * scale }), [scale])
 
   // 스폰 리빌 타이머 — 연기가 앞 300ms 완전히 보인 뒤 도지가 등장(정본 스폰 연출).
   useFrame((_, delta) => {

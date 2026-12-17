@@ -4,7 +4,7 @@ import { applySavedStudioPartTunings, applyStudioTuning, getStudioTransformProps
 import { createExpansionRig, collectExpansionLeaves, animateExpansionRig, disposeExpansionRig } from './expansionRig.js'
 import { getToonGradient } from '../../lib/toon.js'
 import { ZOMBIE_LOOKS } from '../../lib/zombieLooks.js'
-import { createCharacterShadowMesh, writeCharacterShadow, ZOMBIE_SHADOW_HEIGHT, ZOMBIE_SHADOW_WIDTH } from '../../lib/planarShadow.js'
+import { createCharacterShadowMesh, writeCharacterShadow, writePuffShadow, ZOMBIE_SHADOW_HEIGHT, ZOMBIE_SHADOW_WIDTH } from '../../lib/planarShadow.js'
 import { crowdLeafHex } from '../../lib/crowdPalette.js'
 import { beginLookAccessories, createLookAccessoryMeshes, disposeLookAccessoryMeshes, endLookAccessories, getLookAccessoryPlan, writeLookAccessories } from '../zombieLookAccessories.js'
 
@@ -131,6 +131,7 @@ export function updateExpansionInstances(state,pool,{time=0,cameraQuaternion,red
        p.set(x+Math.sin(k*2.1)*scale*.5,y+scale*(.5+progress*.7),z+Math.cos(k*2.1)*scale*.4)
        s.setScalar(scale*(.35+progress*.5));matrix.compose(p,up,s);state.smoke.setMatrixAt(state.smoke.count++,matrix)
      }
+     writePuffShadow(state.shadow,state.shadow.count++,x,z,scale*(1.2+progress*.9))
      continue
    }
    const root=state.rigs.get(code)
