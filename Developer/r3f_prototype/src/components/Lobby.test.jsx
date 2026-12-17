@@ -44,7 +44,7 @@ vi.mock('../lib/sfxRegistry.js', () => ({
   playSfx: vi.fn(),
 }))
 
-vi.mock('./StageBossPreview.jsx', async () => {
+vi.mock('./LobbyBoss.jsx', async () => {
   const ReactActual = await vi.importActual('react')
   const { default: React, useEffect, useState } = ReactActual
   return {
@@ -764,7 +764,7 @@ describe('Lobby', () => {
     const preview = previewRow.querySelector('[data-testid="stage-boss-preview"]')
     const overlay = previewRow.querySelector('[data-testid="stage-card-preview-overlay"]')
 
-    // Stage 1만 열린 계정: Stage 1이 다음 판 큰 카드. 보스 캔버스는 그림보다 커서 머리가 틀 위로 나온다.
+    // Stage 1만 열린 계정: Stage 1이 다음 판 큰 카드. 보스 그림은 카드 그림보다 커서 들어 올린 소품이 틀 위로 나온다.
     const hero = previewRow.parentElement
     expect(hero.dataset.hero).toBe('true')
     expect(Number.parseFloat(preview.style.height)).toBeGreaterThan(Number.parseFloat(previewRow.style.height))
@@ -793,7 +793,7 @@ describe('Lobby', () => {
     expect(clearBadge.style.left).toBe('10px')
 
     const rankingButton = findButtonByText(view.container, '점수 기록')
-    expect(rankingButton.style.position).toBe('absolute')
+    expect(rankingButton.querySelector('img')).toBeTruthy() // 글자는 화면낭독용, 보이는 것은 트로피
     expect(rankingButton.style.minHeight).toBe('44px')
 
     view.unmount()

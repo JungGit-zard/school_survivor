@@ -30,7 +30,7 @@ vi.mock('./MusicRoomBgm.jsx', () => ({
 vi.mock('./LobbyBgm.jsx', () => ({ default: () => null }))
 vi.mock('./WeaponModal.jsx', () => ({ default: () => null }))
 vi.mock('./LobbySettingsModal.jsx', () => ({ default: () => null }))
-vi.mock('./StageBossPreview.jsx', () => ({ default: () => <div /> }))
+vi.mock('./LobbyBoss.jsx', () => ({ default: () => <div /> }))
 vi.mock('./gameCanvasLoader.js', () => ({ preloadGameCanvasChunk: vi.fn(async () => {}) }))
 vi.mock('../lib/stageEntryPreload.js', () => ({ preloadStageEntryAssets: vi.fn() }))
 vi.mock('../lib/sfxRegistry.js', () => ({ playSfx: vi.fn() }))

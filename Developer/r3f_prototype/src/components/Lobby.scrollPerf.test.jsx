@@ -19,7 +19,7 @@ vi.mock('./gameCanvasLoader.js', () => ({ preloadGameCanvasChunk: vi.fn(() => Pr
 vi.mock('../lib/stageEntryPreload.js', () => ({ preloadStageEntryAssets: vi.fn() }))
 vi.mock('../lib/firebaseRanking.js', () => ({ getActiveSeason: () => ({ active: false }), fetchMyStageBests: async () => ({}) }))
 vi.mock('./StageLockSprite.jsx', () => ({ default: () => <div data-testid="locked-preview" /> }))
-vi.mock('./StageBossPreview.jsx', () => ({ default: ({ bossType, style }) => <div data-testid="boss-preview" data-boss-type={bossType} style={style} /> }))
+vi.mock('./LobbyBoss.jsx', () => ({ default: ({ bossType, style }) => <div data-testid="boss-preview" data-boss-type={bossType} style={style} /> }))
 
 let container, root
 beforeEach(() => {

@@ -29,10 +29,11 @@ import WeaponModal from './WeaponModal.jsx'
 import LobbySettingsModal from './LobbySettingsModal.jsx'
 import MusicRoomModal from './MusicRoomModal.jsx'
 import RosariRoomSignInPopup from './RosariRoomSignInPopup.jsx'
-import StageBossPreview from './StageBossPreview.jsx'
+import LobbyBoss from './LobbyBoss.jsx'
 import StageLockSprite from './StageLockSprite.jsx'
 import LobbyIcon from './LobbyIcons.jsx'
 import { lobbyPlaceBackground } from '../lib/lobbyPlaces.js'
+import doodleUrl from '../assets/lobby_icons/doodle.svg'
 import { preloadGameCanvasChunk } from './gameCanvasLoader.js'
 import { preloadStageEntryAssets } from '../lib/stageEntryPreload.js'
 
@@ -52,10 +53,11 @@ const STAGE_UNLOCK_HINT_KEYS = {
 const STAGE_SHOWTIME_MS = 1000
 const AMBIENT_DRIFT_INTERVAL_MS = 2400
 const TOUCH_FEEDBACK_MS = 320
-// 카드 그림 높이. 보스 캔버스는 그림보다 BOSS_POP_OUT만큼 커서 머리가 카드 틀 위로 살짝 넘어온다.
-const HERO_STAGE_HEIGHT = 212
-const CARD_STAGE_HEIGHT = 140
-const BOSS_POP_OUT = 14
+// 카드 그림 높이와 보스 몸 높이. 큰 카드에서는 모자·들어 올린 소품이 카드 틀 위로 살짝 넘어온다.
+const HERO_STAGE_HEIGHT = 272
+const HERO_BODY_HEIGHT = 236
+const TILE_STAGE_HEIGHT = 112
+const TILE_BODY_HEIGHT = 103
 const STROKE = [[-2, 0], [2, 0], [0, -2], [0, 2], [-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5], [0, 3.5]].map(([x, y]) => `${x}px ${y}px 0 ${uiPalette.ink}`).join(', ')
 
 export const BOSS_SHOWTIME = Object.freeze({
@@ -276,6 +278,20 @@ export default function Lobby({ onStartStage, onOpenCoinShop, onOpenRanking, onO
         0%,100%{transform:scale(1)}
         50%{transform:scale(1.045)}
       }
+      @keyframes lobbyBossIdle {
+        0%,100%{transform:rotate(-0.8deg) scale(1,1)}
+        50%{transform:rotate(1deg) scale(0.985,1.022)}
+      }
+      @keyframes lobbyBossShowtime {
+        0%{transform:scale(1)}
+        14%{transform:scale(1.05,0.93)}
+        36%{transform:translateY(-5%) rotate(5deg) scale(1.15)}
+        52%{transform:rotate(-4deg) scale(1.13)}
+        68%{transform:rotate(3deg) scale(1.1)}
+        100%{transform:scale(1)}
+      }
+      .lobby-boss-idle{ animation:lobbyBossIdle 2600ms ease-in-out infinite }
+      .lobby-boss-showtime{ animation:lobbyBossShowtime 1000ms ease-out both }
       @keyframes lobbyLockSpin { to{transform:translate3d(-100%,0,0)} }
       @keyframes lobbyTouchPulse {
         from{opacity:0.8;transform:translate(-50%,-50%) scale(0.25)}
@@ -292,10 +308,8 @@ export default function Lobby({ onStartStage, onOpenCoinShop, onOpenRanking, onO
       @media (prefers-reduced-motion: reduce){ .lobby-anim{ animation: none !important } }
       :root[data-reduced-effects] .lobby-anim{ animation: none !important }
       /* 카드 장식(모두 고정 모양) */
-      .lobby-contact-shadow{ position:absolute;left:30%;bottom:5px;z-index:0;width:92px;height:20px;transform:translateX(-50%);pointer-events:none;background:radial-gradient(closest-side, rgba(8,6,20,0.72) 0%, rgba(8,6,20,0.5) 55%, rgba(8,6,20,0) 100%) }
-      .lobby-contact-shadow-hero{ bottom:2px;width:142px;height:28px }
+      .lobby-contact-shadow{ position:absolute;pointer-events:none;background:radial-gradient(closest-side, rgba(8,6,20,0.78) 0%, rgba(8,6,20,0.5) 55%, rgba(8,6,20,0) 100%) }
       .lobby-hero-tag{ position:absolute;top:-14px;right:10px;z-index:4;padding:5px 12px 6px;border:${uiBorders.strong};border-radius:999px;background:${uiPalette.danger};color:${uiPalette.paperLight};font-size:13px;line-height:1;font-weight:${uiType.weightHeavy};box-shadow:${uiShadows.pressSmall};pointer-events:none }
-      .lobby-rank-pill{ display:inline-flex;align-items:center;gap:4px;min-height:30px;padding:0 9px 0 6px;border:${uiBorders.strong};border-radius:999px;background:${uiPalette.chalkboard};color:${uiPalette.paperLight};font-size:11px;line-height:1;font-weight:${uiType.weightHeavy};box-sizing:border-box;white-space:nowrap }
       .lobby-locked-text{ position:absolute;top:7px;left:8px;right:8px;z-index:2;pointer-events:none;text-align:left }
       .lobby-locked-title{ display:grid;gap:2px;color:${uiPalette.paperLight};font-size:14px;line-height:1.15;font-weight:${uiType.weightHeavy};word-break:keep-all;text-shadow:${STROKE} }
       .lobby-locked-number{ color:${uiPalette.reward};font-size:17px }
@@ -308,7 +322,14 @@ export default function Lobby({ onStartStage, onOpenCoinShop, onOpenRanking, onO
         .lobby-profile-row{ flex-wrap: wrap; row-gap: 6px }
         .lobby-profile-block{ flex: 1 0 calc(100% - 110px) !important }
         .lobby-rosari-btn{ margin-left: auto }
+        .lobby-rosari-btn img{ display: none }
+        /* 너비 0 상자라 발 위치를 기준으로 줄어든다. */
+        [data-hero] > [data-testid=stage-card-preview-row]{ height: 226px !important }
+        .lobby-hero-actions{ width: auto !important; left: 10px }
+        [data-hero] .lobby-boss{ transform: scale(0.64); transform-origin: 0 100% }
       }
+      /* 좁은 폰: 닉네임이 먼저 보이도록 얼굴 그림을 뺀다. */
+      @media (max-width: 379px){ .lobby-rosari-btn img{ display: none } }
     `
     // StrictMode 이중 마운트 안전: 항상 교체(remove → append).
     document.getElementById('lobby-keyframes')?.remove()
@@ -386,6 +407,7 @@ export default function Lobby({ onStartStage, onOpenCoinShop, onOpenRanking, onO
               else setRosariGateOpen(true)
             }}
           >
+            <LobbyIcon name="rosari" size={26} />
             {t('rosariRoom.title')}
           </button>
           <button
@@ -399,10 +421,10 @@ export default function Lobby({ onStartStage, onOpenCoinShop, onOpenRanking, onO
             style={styles.gearButton}
             onClick={() => !showtimeStageId && setMenuOpen((open) => !open)}
           >
-            ≡
+            <LobbyIcon name="menu" size={24} />
           </button>
           <button type="button" data-ui-sfx="open" aria-label={t('lobby.openSettings')} style={styles.gearButton} onClick={() => !showtimeStageId && setModal('settings')}>
-            ⚙
+            <LobbyIcon name="gear" size={27} />
           </button>
         </div>
         {menuOpen ? (
@@ -485,7 +507,7 @@ export default function Lobby({ onStartStage, onOpenCoinShop, onOpenRanking, onO
           {newlyUnlockedWeaponIds?.length > 0 && <span data-testid="weapon-nav-new-badge" style={styles.weaponNewBadge}>NEW</span>}
         </button>
         <button type="button" className="lobby-press" data-ui-sfx="open" style={styles.bottomNavButton} onClick={() => !showtimeStageId && onOpenRanking?.()}><LobbyIcon name="trophy" />{t('lobby.ranking')}</button>
-        <button type="button" className="lobby-press" data-ui-sfx="open" style={styles.bottomNavButtonReward} onClick={() => !showtimeStageId && onOpenCoinShop?.()}><LobbyIcon name="shop" />{t('lobby.shop')}</button>
+        <button type="button" className="lobby-press" data-ui-sfx="open" style={styles.bottomNavButton} onClick={() => !showtimeStageId && onOpenCoinShop?.()}><LobbyIcon name="shop" />{t('lobby.shop')}</button>
         <button type="button" className="lobby-press" data-ui-sfx="open" style={styles.bottomNavButton} onClick={() => !showtimeStageId && onOpenMissionCenter?.()}>
           <LobbyIcon name="mission" />
           {t('lobby.missions')}
@@ -506,10 +528,10 @@ export default function Lobby({ onStartStage, onOpenCoinShop, onOpenRanking, onO
   )
 }
 
-// 영어 제목은 한국어보다 길어 보스 얼굴을 덮는다 — 길이에 따라 한 단계씩 줄인다(한국어·일본어는 12자 이하라 그대로).
+// 영어 제목은 한국어보다 길다 — 길이에 따라 한 단계씩 줄인다(한국어·일본어는 12자 이하라 그대로).
 function longTitleStyle(title) {
   if (title.length <= 12) return undefined
-  return { fontSize: title.length > 20 ? 'clamp(10px, 4.1cqw, 15px)' : 'clamp(11px, 4.9cqw, 18px)', lineHeight: 1.15 }
+  return { fontSize: title.length > 20 ? 'clamp(11px, 4.8cqw, 18px)' : 'clamp(12px, 5.6cqw, 21px)', lineHeight: 1.15 }
 }
 
 function showtimeLabel(translateFn, bossType) {
@@ -527,11 +549,11 @@ function StageCard({ index = 0, stageId, recommended = false, stage, unlocked, c
   const soundTimerRefs = useRef([])
   const showtimePendingRef = useRef(false)
   const lobbyBossType = stage.lobbyBossType ?? stage.bossType
-  // Card previews are decorative; the card/entry button owns the click.
-  // Let swipes reach the list instead of either R3F Canvas capturing touch.
+  // 보스 그림은 장식이다 — 누르기는 카드/입장 버튼이 받고, 세로 스와이프는 목록으로 넘긴다.
   const hero = recommended && unlocked
-  const previewStyle = { ...styles.cardBossPreview, height: (hero ? HERO_STAGE_HEIGHT : CARD_STAGE_HEIGHT) + BOSS_POP_OUT, pointerEvents: 'none', touchAction: 'pan-y' }
-  const placeStyle = { ...styles.previewStack, height: hero ? HERO_STAGE_HEIGHT : CARD_STAGE_HEIGHT, ...lobbyPlaceBackground(stageId, true) }
+  const picStyle = { ...styles.previewStack, ...lobbyPlaceBackground(stageId, true, hero) }
+  // 발 위치(왼쪽 %)와 바닥선. 높이는 큰 카드 그림보다 커서 소품이 틀 위로 나온다.
+  const bossStyle = { ...styles.cardBoss, left: hero ? '30%' : '53%', bottom: hero ? 17 : 8, height: hero ? HERO_STAGE_HEIGHT + 8 : TILE_BODY_HEIGHT }
   const playable = stage.playable !== false || devAllStagesUnlocked
   const unlockUnknown = recordsPending && !devAllStagesUnlocked && stageId !== 'stage1'
   const canStart = unlocked && playable && !unlockUnknown
@@ -574,13 +596,17 @@ function StageCard({ index = 0, stageId, recommended = false, stage, unlocked, c
     queueStart()
   }
 
+  const boss = unlocked ? (
+    <LobbyBoss hero={hero} bodyHeight={hero ? HERO_BODY_HEIGHT : TILE_BODY_HEIGHT} framing={stageBossPreview} bossType={lobbyBossType} motionToken={showtimeToken} ariaLabel={t('lobby.bossPreviewAria', { stage: stageId })} style={bossStyle} />
+  ) : null
+
   return (
     <section
       className="lobby-anim"
       style={{
         ...styles.card,
         ...(hero ? styles.cardHero : null),
-        ...(unlocked ? null : styles.cardLocked),
+        ...(unlocked ? (hero ? null : styles.cardTile) : styles.cardLocked),
         ...(unlocked
           ? {
               animation: 'lobbyCardEnter 420ms cubic-bezier(0.22, 1, 0.36, 1) both',
@@ -597,58 +623,54 @@ function StageCard({ index = 0, stageId, recommended = false, stage, unlocked, c
       onFocus={() => preloadStageEntryAssets(stageId)}
     >
       {unlocked ? (
-        <div style={placeStyle} data-testid="stage-card-preview-row">
-          <StageBossPreview stand framing={stageBossPreview} bossType={lobbyBossType} motionToken={showtimeToken} reactOnTap={false} ariaLabel={t('lobby.bossPreviewAria', { stage: stageId })} style={previewStyle} />
-          <span aria-hidden="true" className={hero ? 'lobby-contact-shadow lobby-contact-shadow-hero' : 'lobby-contact-shadow'} />
+        <div style={hero ? { ...picStyle, height: HERO_STAGE_HEIGHT } : styles.tileStack} data-testid="stage-card-preview-row">
+          {hero ? boss : <div style={{ ...picStyle, height: TILE_STAGE_HEIGHT }}>{boss}</div>}
+          {hero ? <span aria-hidden="true" style={styles.heroShade} /> : null}
           {hero ? <span data-testid="stage-card-hero-tag" className="lobby-hero-tag">{t('lobby.playNext')}</span> : null}
-          {showtimeActive ? <span data-testid="stage-card-showtime" style={styles.showtimeLabel}>{isExpansionStage ? t(`stage.${stageId}.boss`) : showtimeLabel(t, lobbyBossType)}</span> : null}
-          {cleared ? <span style={styles.previewClearBadge}>{t('lobby.cleared')}</span> : null}
-          <div style={styles.previewTextLayer} data-testid="stage-card-preview-overlay">
-            <div style={{ ...styles.cardTitleRow, ...styles.previewTitleRow }}>
-              <span style={hero ? { ...styles.previewTitle, ...styles.previewTitleHero } : styles.previewTitle}>
-                <span>{stage.label}</span>
-                <span style={longTitleStyle(localizedStageTitle)}>{localizedStageTitle}</span>
-              </span>
-            </div>
-            <div style={styles.previewBest}>
-              {t('lobby.bestRecord', { value: bestRecordValue })}
-            </div>
+          {showtimeActive ? <span data-testid="stage-card-showtime" style={hero ? styles.showtimeLabel : { ...styles.showtimeLabel, top: TILE_STAGE_HEIGHT - 26, right: 6 }}>{isExpansionStage ? t(`stage.${stageId}.boss`) : showtimeLabel(t, lobbyBossType)}</span> : null}
+          {cleared ? <span style={hero ? styles.previewClearBadge : { ...styles.previewClearBadge, left: 'auto', right: 1, top: TILE_STAGE_HEIGHT + 2, padding: '2px 7px', fontSize: 9 }}>{t('lobby.cleared')}</span> : null}
+          <div style={hero ? styles.heroText : styles.tileText} data-testid="stage-card-preview-overlay">
+            <span style={hero ? styles.heroNumber : styles.tileNumber}>{stage.label}</span>
+            <span style={hero ? { ...styles.heroTitle, ...longTitleStyle(localizedStageTitle) } : styles.tileTitle}>{localizedStageTitle}</span>
+            <span style={hero ? styles.heroBest : styles.tileBest}>{t('lobby.bestRecord', { value: bestRecordValue })}</span>
           </div>
-          {playable && !unlockUnknown ? (
-            <>
-              <button
-                type="button"
-                data-ui-sfx="none"
-                className="lobby-press lobby-anim"
-                style={hero ? { ...styles.previewEnterButton, ...styles.previewEnterButtonHero, animation: 'lobbyCtaPulse 1600ms ease-in-out infinite' } : styles.previewEnterButton}
-                onClick={(event) => {
+          <div className={hero ? 'lobby-hero-actions' : undefined} style={hero ? styles.heroActions : styles.tileActions}>
+            {playable && !unlockUnknown ? (
+              <>
+                <button
+                  type="button"
+                  data-ui-sfx="none"
+                  className="lobby-press lobby-anim"
+                  style={hero ? { ...styles.enterButton, ...styles.enterButtonHero, animation: 'lobbyCtaPulse 1600ms ease-in-out infinite' } : styles.enterButton}
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    queueStart()
+                  }}
+                >{hero ? <LobbyIcon name="play" size={20} /> : null}{t('lobby.enter')}</button>
+                <button type="button" className="lobby-press" data-ui-sfx="open" style={styles.rankingButton} onClick={(event) => {
                   event.stopPropagation()
-                  queueStart()
-                }}
-              >{hero ? <LobbyIcon name="play" size={20} /> : null}{t('lobby.enter')}</button>
-              <button type="button" className="lobby-press" data-ui-sfx="open" style={hero ? { ...styles.rankingButton, ...styles.rankingButtonHero } : styles.rankingButton} onClick={(event) => {
-                event.stopPropagation()
-                if (!showtimeStageId) onRanking()
-              }}><span className="lobby-rank-pill"><LobbyIcon name="trophy" size={16} />{t('lobby.scoreRecord')}</span></button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                style={{ ...styles.previewEnterButton, ...styles.previewDisabledButton }}
-                data-ui-sfx={cardUiSfx}
-                disabled
-                onClick={(event) => event.stopPropagation()}
-              >{unlockUnknown ? t('loading.game') : t('lobby.comingSoon')}</button>
-              <button
-                type="button"
-                style={{ ...styles.rankingButton, ...styles.previewDisabledButton }}
-                data-ui-sfx={cardUiSfx}
-                disabled
-                onClick={(event) => event.stopPropagation()}
-              ><span className="lobby-rank-pill"><LobbyIcon name="trophy" size={16} />{t('lobby.scoreRecord')}</span></button>
-            </>
-          )}
+                  if (!showtimeStageId) onRanking()
+                }}><LobbyIcon name="trophy" size={25} /><span style={styles.srOnly}>{t('lobby.scoreRecord')}</span></button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  style={{ ...styles.enterButton, ...styles.previewDisabledButton }}
+                  data-ui-sfx={cardUiSfx}
+                  disabled
+                  onClick={(event) => event.stopPropagation()}
+                >{unlockUnknown ? t('loading.game') : t('lobby.comingSoon')}</button>
+                <button
+                  type="button"
+                  style={{ ...styles.rankingButton, ...styles.previewDisabledButton }}
+                  data-ui-sfx={cardUiSfx}
+                  disabled
+                  onClick={(event) => event.stopPropagation()}
+                ><LobbyIcon name="trophy" size={25} /><span style={styles.srOnly}>{t('lobby.scoreRecord')}</span></button>
+              </>
+            )}
+          </div>
         </div>
       ) : (
         <div style={{ ...styles.previewStack, ...styles.lockedStack, ...lobbyPlaceBackground(stageId, false) }} data-testid="stage-card-preview-row">
@@ -659,7 +681,7 @@ function StageCard({ index = 0, stageId, recommended = false, stage, unlocked, c
               <span>{localizedStageTitle}</span>
             </span>
             {/* 잠긴 카드의 기록은 예전 기록이 남아 있을 때만 보인다("기록 없음"은 고장처럼 보였다). */}
-            {hasBestRecord ? <div style={styles.previewBest}>{t('lobby.bestRecord', { value: bestRecordValue })}</div> : null}
+            {hasBestRecord ? <div style={styles.lockedBest}>{t('lobby.bestRecord', { value: bestRecordValue })}</div> : null}
           </div>
           <StageLockSprite ariaLabel={t('lobby.lockPreviewAria', { stage: stageId })} className="lobby-lock-sprite" />
           <button
@@ -672,12 +694,21 @@ function StageCard({ index = 0, stageId, recommended = false, stage, unlocked, c
         </div>
       )}
       {isExpansionStage && (
-        <p id={`${stageId}-description`} style={unlocked ? styles.expansionDescription : styles.srOnly}>
+        <p id={`${stageId}-description`} style={hero ? styles.expansionDescription : styles.srOnly}>
           {t(`stage.${stageId}.description`, null, stage.description)}
         </p>
       )}
     </section>
   )
+}
+
+// 로비 버튼 한 벌: 위는 밝은 모서리, 아래는 두툼한 턱. 노란색은 지금 도전할 판의 입장 버튼만 쓴다.
+const chunkButton = {
+  ...schoolButton('paper'),
+  minHeight: 44,
+  borderRadius: 10,
+  background: 'linear-gradient(180deg, #fffaf0 0%, #f6e6c4 100%)',
+  boxShadow: 'inset 0 2px 0 #ffffff, inset 0 -4px 0 #d9b987, 0 3px 0 #050209',
 }
 
 const bottomNavLayout = {
@@ -689,11 +720,10 @@ const bottomNavLayout = {
   gap: 3,
   minWidth: 0,
   minHeight: 58,
-  padding: '4px 4px 5px',
+  padding: '3px 4px 7px',
   fontSize: 'clamp(10px, 3.6cqw, 13px)',
   lineHeight: 1,
   overflowWrap: 'anywhere',
-  boxShadow: uiShadows.pressSmall,
 }
 
 const styles = {
@@ -703,7 +733,9 @@ const styles = {
     height: '100%',
     display: 'flex',
     flexDirection: 'column',
-    background: 'linear-gradient(180deg, #2c6653 0%, #1f4c3f 48%, #17382f 100%)',
+    backgroundColor: '#2f8a70',
+    backgroundImage: `url("${doodleUrl}"), linear-gradient(180deg, #4fb896 0%, #359478 45%, #236f5b 100%)`,
+    backgroundSize: '220px 220px, 100% 100%',
     color: uiPalette.paperLight,
     fontFamily: uiType.family,
     boxSizing: 'border-box',
@@ -753,27 +785,28 @@ const styles = {
     flexDirection: 'column',
     gap: 8,
     padding: 'max(12px, calc(env(safe-area-inset-top, 0px) + 10px)) 12px 10px',
-    background: 'rgba(16,40,32,0.96)',
+    background: 'linear-gradient(180deg, #256150 0%, #184638 100%)',
     borderBottom: uiBorders.strong,
-    boxShadow: uiShadows.pressSmall,
+    boxShadow: 'inset 0 -3px 0 rgba(126,228,200,0.22), 0 3px 0 rgba(5,2,9,0.35)',
   },
   profileRow: {
     display: 'flex',
     alignItems: 'center',
-    gap: 10,
+    gap: 7,
   },
   // 우상단 진입점. 상태바의 compact 버튼 언어(rankingButton)를 따르고, 색만 로자리 아이덴티티
   // (분홍→크림, 잉크빛 자주 글자)를 쓴다. 44px 터치 타깃. 2026-12-05 폰 QA: 고정 폭 58px에서 「로자리의 방」이
   // 두 줄로 꺾였다 → 글자 폭만큼 넓히고 한 줄 고정. 좁아지는 쪽은 닉네임(말줄임)이 흡수한다.
   rosariRoomButton: {
-    ...schoolButton('paper'),
+    ...chunkButton,
     flex: '0 0 auto',
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 3,
     width: 'auto',
     minWidth: 58,
     minHeight: 44,
-    padding: '0 8px',
-    background: 'linear-gradient(180deg, #ffd4e6 0%, #fff0c9 100%)',
-    color: '#5f2d58',
+    padding: '0 8px 3px 5px',
     fontSize: 12,
     lineHeight: 1.1,
     letterSpacing: 0,
@@ -808,7 +841,7 @@ const styles = {
     display: 'flex',
     alignItems: 'center',
     gap: 6,
-    padding: '5px 11px',
+    padding: '5px 9px',
     border: uiBorders.strong,
     borderRadius: 999,
     background: uiPalette.reward,
@@ -868,30 +901,22 @@ const styles = {
     boxSizing: 'border-box',
   },
   gearButton: {
+    ...chunkButton,
     flex: '0 0 auto',
     width: 44,
     height: 44,
     display: 'grid',
     placeItems: 'center',
-    border: uiBorders.strong,
-    borderRadius: 8,
-    background: uiPalette.paperLight,
-    color: uiPalette.ink,
-    fontSize: 20,
-    fontWeight: uiType.weightStrong,
-    cursor: 'pointer',
-    boxShadow: uiShadows.pressSmall,
+    padding: '0 0 3px',
   },
   seasonStrip: {
     display: 'flex',
     flexDirection: 'column',
     gap: 8,
-    padding: '7px 10px',
-    border: uiBorders.strong,
-    borderRadius: 8,
-    background: uiPalette.chalkboard,
+    padding: '4px 10px 4px 4px',
+    borderRadius: 999,
+    background: 'rgba(5,2,9,0.34)',
     color: uiPalette.paperLight,
-    boxShadow: uiShadows.pressSmall,
   },
   seasonMainRow: {
     width: '100%',
@@ -965,16 +990,12 @@ const styles = {
     containerType: 'inline-size',
     padding: '8px 10px max(10px, calc(env(safe-area-inset-bottom, 0px) + 8px))',
     borderTop: uiBorders.strong,
-    background: 'rgba(16,40,32,0.97)',
-    boxShadow: '0 -3px 0 #050209',
+    background: 'linear-gradient(180deg, #256150 0%, #153d31 100%)',
+    boxShadow: 'inset 0 3px 0 rgba(126,228,200,0.22)',
     boxSizing: 'border-box',
   },
   bottomNavButton: {
-    ...schoolButton('paper'),
-    ...bottomNavLayout,
-  },
-  bottomNavButtonReward: {
-    ...schoolButton('reward'),
+    ...chunkButton,
     ...bottomNavLayout,
   },
   weaponNewBadge: {
@@ -1031,35 +1052,46 @@ const styles = {
   },
   cardHero: {
     order: -1,
-    background: 'linear-gradient(180deg, #ffe27a 0%, #f2b233 100%)',
+    background: 'linear-gradient(180deg, #fff0a0 0%, #ffcf45 30%, #ef9f1f 100%)',
+    borderRadius: 14,
+    boxShadow: 'inset 0 2px 0 rgba(255,255,255,0.75), 0 5px 0 #050209',
+  },
+  cardTile: {
+    gridColumn: 'auto',
+    background: 'linear-gradient(180deg, #fffaf0 0%, #f3e0bb 100%)',
+    borderRadius: 12,
   },
   cardLocked: {
     gridColumn: 'auto',
-    background: '#3a4a86',
-  },
-  cardTop: {
-    display: 'flex',
-    alignItems: 'flex-start',
+    background: '#4a5ca6',
+    borderRadius: 12,
   },
   previewStack: {
     position: 'relative',
     minWidth: 0,
     border: uiBorders.strong,
-    borderRadius: 6,
+    borderRadius: 9,
     boxSizing: 'border-box',
   },
-  cardBossPreview: {
+  // 너비 0: 발 위치가 원점이고 그림은 LobbyBoss가 그 점에 맞춰 놓는다.
+  cardBoss: {
     position: 'absolute',
-    left: 0,
-    bottom: 0,
     zIndex: 1,
-    width: '60%',
-    border: 0,
-    borderRadius: 0,
-    background: 'none',
+    width: 0,
+    pointerEvents: 'none',
+    touchAction: 'pan-y',
+  },
+  tileStack: {
+    position: 'relative',
+    flex: 1,
+    minWidth: 0,
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 5,
   },
   lockedStack: {
-    height: 130,
+    flex: 1,
+    minHeight: 132,
     overflow: 'hidden',
   },
   srOnly: {
@@ -1072,30 +1104,99 @@ const styles = {
     clipPath: 'inset(50%)',
     whiteSpace: 'nowrap',
   },
-  cardHead: {
-    minWidth: 0,
-    display: 'flex',
-    flexDirection: 'column',
-    gap: 6,
-  },
-  cardHeadFull: {
-    flex: 1,
-  },
-  previewTextLayer: {
+  // 글자 쪽만 어둡게: 위는 방이 보이고 아래(제목·버튼)로 갈수록 짙다.
+  heroShade: {
     position: 'absolute',
-    top: 9,
-    left: '42%',
-    right: 10,
+    inset: 0,
+    zIndex: 0,
+    borderRadius: 7,
+    pointerEvents: 'none',
+    background: 'radial-gradient(78% 92% at 100% 92%, rgba(18,10,48,0.90) 0%, rgba(18,10,48,0.80) 42%, rgba(18,10,48,0.34) 76%, rgba(18,10,48,0) 100%)',
+  },
+  heroText: {
+    position: 'absolute',
+    right: 12,
+    bottom: 80,
+    left: '47%',
     zIndex: 2,
+    display: 'grid',
+    gap: 3,
+    justifyItems: 'end',
     pointerEvents: 'none',
     textAlign: 'right',
+    wordBreak: 'keep-all',
+  },
+  heroNumber: {
+    color: uiPalette.reward,
+    fontSize: 'clamp(12px, 4.4cqw, 17px)',
+    lineHeight: 1.1,
+    fontWeight: uiType.weightHeavy,
+    textShadow: `0 2px 0 ${uiPalette.ink}`,
+  },
+  heroTitle: {
+    color: '#ffffff',
+    fontSize: 'clamp(15px, 7.4cqw, 28px)',
+    lineHeight: 1.08,
+    fontWeight: uiType.weightHeavy,
+    textShadow: STROKE,
+  },
+  heroBest: {
+    marginTop: 4,
+    color: '#f3ecff',
+    fontSize: 'clamp(9px, 3.4cqw, 13px)',
+    lineHeight: 1.2,
+    fontWeight: 800,
+  },
+  heroActions: {
+    position: 'absolute',
+    right: 10,
+    bottom: 12,
+    zIndex: 3,
+    width: '54%',
+    display: 'flex',
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 8,
+  },
+  tileText: {
+    display: 'grid',
+    gap: 1,
+    padding: '0 4px',
+    color: uiPalette.ink,
+    textAlign: 'left',
+    pointerEvents: 'none',
+    wordBreak: 'keep-all',
+  },
+  tileNumber: {
+    color: '#a3561b',
+    fontSize: 11,
+    lineHeight: 1.15,
+    fontWeight: uiType.weightHeavy,
+  },
+  tileTitle: {
+    fontSize: 15,
+    lineHeight: 1.15,
+    letterSpacing: -0.3,
+    fontWeight: uiType.weightHeavy,
+  },
+  tileBest: {
+    color: '#5d4a3c',
+    fontSize: 11,
+    lineHeight: 1.25,
+    fontWeight: 800,
+  },
+  tileActions: {
+    marginTop: 'auto',
+    display: 'flex',
+    flexDirection: 'row-reverse',
+    gap: 6,
   },
   previewClearBadge: {
     position: 'absolute',
     top: 9,
     left: 10,
     zIndex: 3,
-    padding: '2px 8px',
+    padding: '3px 8px',
     border: uiBorders.strong,
     borderRadius: 999,
     background: uiPalette.infection,
@@ -1107,7 +1208,7 @@ const styles = {
   showtimeLabel: {
     position: 'absolute',
     right: 10,
-    bottom: 58,
+    top: 24,
     zIndex: 4,
     padding: '4px 8px',
     border: uiBorders.strong,
@@ -1119,114 +1220,42 @@ const styles = {
     fontWeight: uiType.weightHeavy,
     textShadow: `0 2px 0 ${uiPalette.ink}`,
   },
-  // 카드마다 파란 버튼이 셋씩 외치던 것을 정리: 큰 노란 버튼은 다음 판 하나, 나머지는 종이색.
-  previewEnterButton: {
-    ...schoolButton('paper'),
-    position: 'absolute',
-    right: 10,
-    bottom: 10,
-    zIndex: 3,
+  // 큰 노란 버튼은 다음 판 하나, 나머지는 종이색.
+  enterButton: {
+    ...chunkButton,
+    flex: 1,
+    minWidth: 0,
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    minWidth: '30%',
-    minHeight: 44,
-    padding: '0 8px',
-    fontSize: 'clamp(12px, 4.4cqw, 16px)',
-    letterSpacing: 0.5,
+    padding: '0 6px 3px',
+    whiteSpace: 'nowrap',
+    fontSize: 'clamp(12px, 4.2cqw, 15px)',
   },
-  previewEnterButtonHero: {
-    ...schoolButton('reward'),
-    background: 'linear-gradient(180deg, #ffe95c 0%, #ffb800 100%)',
-    minWidth: '45%',
-    minHeight: 56,
+  enterButtonHero: {
+    background: 'linear-gradient(180deg, #fff06a 0%, #ffc414 60%, #ffae00 100%)',
+    boxShadow: 'inset 0 2px 0 #fffbd0, inset 0 -5px 0 #d97f00, 0 4px 0 #050209',
+    minHeight: 58,
+    padding: '0 6px 5px',
+    borderRadius: 13,
     fontSize: 'clamp(14px, 6cqw, 22px)',
   },
-  cardTitleRow: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: 8,
-    flexWrap: 'wrap',
-  },
-  previewTitleRow: {
-    justifyContent: 'flex-end',
-  },
-  cardTitle: {
-    minWidth: 0,
-    display: 'grid',
-    gap: 2,
-    color: uiPalette.ink,
-    fontSize: 18,
-    lineHeight: 1.15,
-    fontWeight: uiType.weightHeavy,
-  },
-  previewTitle: {
-    minWidth: 0,
-    display: 'grid',
-    gap: 2,
+  lockedBest: {
+    marginTop: 4,
     color: uiPalette.paperLight,
-    fontSize: 'clamp(13px, 5.2cqw, 19px)',
-    lineHeight: 1.15,
-    fontWeight: uiType.weightHeavy,
-    textShadow: STROKE,
-  },
-  previewTitleHero: {
-    marginTop: 8,
-    fontSize: 'clamp(15px, 7.1cqw, 26px)',
-    lineHeight: 1.1,
-  },
-  tagCleared: {
-    flex: '0 0 auto',
-    padding: '2px 8px',
-    border: uiBorders.strong,
-    borderRadius: 999,
-    background: uiPalette.infection,
-    color: uiPalette.ink,
-    fontSize: 10,
-    lineHeight: 1,
-    fontWeight: uiType.weightHeavy,
-  },
-  tagUncleared: {
-    flex: '0 0 auto',
-    padding: '2px 8px',
-    border: uiBorders.hairline,
-    borderRadius: 999,
-    background: 'rgba(5,2,9,0.08)',
-    color: 'rgba(5,2,9,0.6)',
-    fontSize: 10,
-    lineHeight: 1,
-    fontWeight: uiType.weightHeavy,
-  },
-  cardBest: {
-    color: '#493f4d',
-    fontSize: 12,
-    lineHeight: 1.2,
-    fontWeight: 800,
-  },
-  previewBest: {
-    marginTop: 5,
-    color: uiPalette.paperLight,
-    fontSize: 'clamp(9px, 3.3cqw, 12px)',
+    fontSize: 11,
     lineHeight: 1.2,
     fontWeight: 900,
     textShadow: STROKE,
   },
-  // 터치 영역은 44px, 보이는 알약은 30px.
   rankingButton: {
-    position: 'absolute',
-    right: 'calc(30% + 16px)',
-    bottom: 10,
-    zIndex: 3,
-    minHeight: 44,
-    padding: 0,
-    border: 0,
-    background: 'none',
-    cursor: 'pointer',
-  },
-  rankingButtonHero: {
-    right: 10,
-    bottom: 72,
+    ...chunkButton,
+    flex: '0 0 auto',
+    width: 44,
+    display: 'grid',
+    placeItems: 'center',
+    padding: '0 0 3px',
   },
   previewDisabledButton: {
     background: '#9aa0a6',
@@ -1235,16 +1264,5 @@ const styles = {
     animation: 'none',
     opacity: 0.92,
     filter: 'none',
-  },
-  lockHint: {
-    padding: '9px 11px',
-    border: uiBorders.hairline,
-    borderRadius: 8,
-    background: 'rgba(24,55,47,0.14)',
-    color: '#493f4d',
-    fontSize: 12,
-    lineHeight: 1.3,
-    fontWeight: 800,
-    textAlign: 'center',
   },
 }

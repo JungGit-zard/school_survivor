@@ -14,7 +14,7 @@ import stage6Locked from '../assets/lobby_places/stage6_locked.webp'
 import stage7Locked from '../assets/lobby_places/stage7_locked.webp'
 import stage8Locked from '../assets/lobby_places/stage8_locked.webp'
 
-// 로비 카드 뒤 장소 그림(우리 소품을 구운 정지 그림). 만드는 법: scripts/lobby_places (bakePlaces.jsx → composePlaces.py).
+// 로비 카드 뒤 장소 그림(우리 소품을 구운 정지 그림). 만드는 법: scripts/lobby_places (dumpScene.jsx → renderCards.py(Blender) → composePlaces.py).
 // color = 그림이 오기 전 바탕색. 잠긴 그림에는 저녁빛과 그 스테이지 보스의 그림자가 함께 구워져 있다.
 export const LOBBY_PLACES = Object.freeze({
   stage1: { open: stage1, color: '#e9c27a' },
@@ -28,12 +28,15 @@ export const LOBBY_PLACES = Object.freeze({
 })
 
 // 긴 이름(backgroundImage …)으로 나눠 쓴다: 로비는 자주 새로 그려지는데 background 축약형은 해석이 훨씬 느리다.
-export function lobbyPlaceBackground(stageId, unlocked = true) {
+// 열린 카드는 보스 뒤(발 위치와 같은 자리)에 부드러운 빛을 깔아 인물과 방을 떼어 놓는다.
+export function lobbyPlaceBackground(stageId, unlocked = true, hero = false) {
   const place = LOBBY_PLACES[stageId]
   if (!place) return { backgroundColor: '#24554a' }
+  const url = `url("${unlocked ? place.open : place.locked ?? place.open}")`
+  const glow = `radial-gradient(circle at ${hero ? '30% 46%' : '53% 50%'}, rgba(255,250,214,0.85) 0%, rgba(255,246,200,0.4) 30%, rgba(255,246,200,0) 62%)`
   return {
     backgroundColor: unlocked ? place.color : '#26305c',
-    backgroundImage: `url("${unlocked ? place.open : place.locked ?? place.open}")`,
+    backgroundImage: unlocked ? `${glow}, ${url}` : url,
     backgroundSize: 'cover',
     backgroundRepeat: 'no-repeat',
     backgroundPosition: 'center bottom', // 바닥선이 카드 높이와 상관없이 같은 자리에 온다

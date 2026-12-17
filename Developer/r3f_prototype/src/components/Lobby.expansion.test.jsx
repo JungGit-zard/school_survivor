@@ -21,7 +21,7 @@ vi.mock('./gameCanvasLoader.js', () => ({ preloadGameCanvasChunk: vi.fn(() => Pr
 vi.mock('../lib/stageEntryPreload.js', () => ({ preloadStageEntryAssets: vi.fn() }))
 vi.mock('../lib/firebaseRanking.js', () => ({ getActiveSeason: () => ({ active: false }), fetchMyStageBests: async () => ({}) }))
 vi.mock('./StageLockSprite.jsx', () => ({ default: () => <div data-testid="locked-preview" /> }))
-vi.mock('./StageBossPreview.jsx', () => ({ default: ({ bossType, style }) => <div data-testid="boss-preview" data-boss-type={bossType} style={style} /> }))
+vi.mock('./LobbyBoss.jsx', () => ({ default: ({ bossType, style }) => <div data-testid="boss-preview" data-boss-type={bossType} style={style} /> }))
 
 const ids = ['stage6', 'stage7', 'stage8', 'stage9', 'stage10']
 // stage7 = B11 학원 원장(2026-11-29 마을 개편; 옛 과학실 B06은 보관 행).

@@ -213,7 +213,7 @@ function Staffroom() {
 }
 
 // 야외 셋은 실제 스테이지 환경(FloorVisual) 안에 카메라만 낮게 세운다.
-const PLACES = {
+export const PLACES = {
   stage1: { el: <Classroom /> }, stage2: { el: <Corridor /> }, stage3: { el: <Gym /> }, stage4: { el: <Cafeteria /> }, stage5: { el: <Staffroom /> },
   stage6: { el: <FloorVisual stageId="stage6" />, cam: [-2.2, 4.4, -4.5], look: [-0.6, 1.9, -20], fov: 34, sky: ['#63c2f5', '#d9f3ff'] },
   stage7: { el: <FloorVisual stageId="stage7" />, cam: [4.5, 3.3, 1.5], look: [-6.5, 2.0, -9.5], fov: 40, sky: ['#ff9d6e', '#ffe6b0'] },

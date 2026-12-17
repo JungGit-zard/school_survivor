@@ -25,7 +25,7 @@ const state = vi.hoisted(() => ({
 vi.mock('./LobbyBgm.jsx', () => ({ default: () => null }))
 vi.mock('./WeaponModal.jsx', () => ({ default: () => null }))
 vi.mock('./LobbySettingsModal.jsx', () => ({ default: () => null }))
-vi.mock('./StageBossPreview.jsx', () => ({ default: () => <div /> }))
+vi.mock('./LobbyBoss.jsx', () => ({ default: () => <div /> }))
 vi.mock('./StageLock.jsx', () => ({ StageLockPreview: () => <div /> }))
 vi.mock('./gameCanvasLoader.js', () => ({ preloadGameCanvasChunk: vi.fn(async () => {}) }))
 vi.mock('../lib/stageEntryPreload.js', () => ({ preloadStageEntryAssets: vi.fn() }))
@@ -232,7 +232,7 @@ describe('Lobby menu button', () => {
 
     expect(button).not.toBeNull()
     expect(button.getAttribute('aria-label')).toBe('메뉴')
-    expect(button.nextElementSibling.textContent.trim()).toBe('⚙')
+    expect(button.nextElementSibling.getAttribute('aria-label')).toBe('설정 열기')
     expect(Number.parseFloat(button.style.height)).toBeGreaterThanOrEqual(44)
     expect(button.getAttribute('aria-expanded')).toBe('false')
     expect(panel()).toBeNull()
