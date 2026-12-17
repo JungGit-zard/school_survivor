@@ -1,13 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
 import { buildIndoorFloorArt, FLOOR_ART_DECAL_Y, FLOOR_ART_LAYER_Y, getIndoorFloorLayout } from './indoorFloorArt.js'
-import { solid } from './indoorFloorRelief.js'
+import { FLAT_RISE_MAX, RELIEF_SHADOW, rack, solid } from './indoorFloorRelief.js'
 import { getStageBounds } from './stageConfig.js'
+import { getPlayerMovementBounds } from './playerMovementBounds.js'
+import { moveEnemyWithObstacleSlideInto } from './enemySimulation.js'
 import { createFloorDecalMaterial, createFloorZoneMaterial } from '../components/IndoorFloorArt.jsx'
 import { FLASK_ZONE_POOL_Y } from '../components/Weapons/Flask.jsx'
 import { STAGE3_COURT_DECAL_Y } from '../components/ClassroomFloor.jsx'
 
 const STAGES = ['stage1', 'stage2', 'stage3', 'stage4', 'stage5']
+// 걸어 다니는 자리 = 맵 경계 안 전부. 로사리는 더 안쪽에서 멈추지만 좀비 몸은 벽선까지 닿는다.
+// 소품 콜라이더 안쪽도 빼 주지 않는다(더 엄격한 쪽). 감싸는 사각형으로 보므로 걸치기만 해도 걸린다.
+const EPS = 1e-4
+const reachesWalkable = ({ halfX, halfZ }, xs, zs) => Math.min(...xs) < halfX - EPS && Math.max(...xs) > -halfX + EPS
+  && Math.min(...zs) < halfZ - EPS && Math.max(...zs) > -halfZ + EPS
+const tallInside = (bounds, polygons) => polygons.filter(({ pts, rise = 0 }) => rise > FLAT_RISE_MAX && reachesWalkable(bounds, pts.map(([x]) => x), pts.map(([, z]) => z)))
 const floorOf = (stageId) => ({ width: getStageBounds(stageId).halfX * 2, depth: getStageBounds(stageId).halfZ * 2 })
 
 describe('indoor floor art (Stages 1 to 5)', () => {
@@ -35,6 +43,45 @@ describe('indoor floor art (Stages 1 to 5)', () => {
         geometry.dispose()
       }
     }
+  })
+
+  it('measures the walkable area from the movement code: zombies reach the wall line, Rosari stops inside it', () => {
+    for (const stageId of STAGES) {
+      const { halfX, halfZ } = getStageBounds(stageId)
+      const out = { x: 0, z: 0, blocked: 0 }
+      moveEnemyWithObstacleSlideInto(out, 0, 0, 999, 999, 1, 0.2, [], 0, halfX, halfZ)
+      expect(out.x + 0.2).toBeCloseTo(halfX)
+      expect(out.z + 0.2).toBeCloseTo(halfZ)
+      const player = getPlayerMovementBounds(stageId)
+      expect(Math.max(-player.minX, player.maxX)).toBeLessThan(halfX)
+      expect(Math.max(-player.minZ, player.maxZ)).toBeLessThan(halfZ)
+    }
+  })
+
+  it('keeps everything that is, or looks, taller than 0.1 unit out of the walkable area', () => {
+    for (const stageId of STAGES) {
+      const bounds = getStageBounds(stageId)
+      const art = buildIndoorFloorArt(stageId, floorOf(stageId))
+      for (const geometry of [art.zones, art.decals]) {
+        const p = geometry.attributes.position
+        for (let i = 0; i < p.count; i += 1) {
+          if (p.getY(i) > FLAT_RISE_MAX) expect(reachesWalkable(bounds, [p.getX(i)], [p.getZ(i)]), `${stageId} vertex ${i}`).toBe(false)
+        }
+        geometry.dispose()
+      }
+      // 이 그림은 전부 바닥 높이에 그려지므로 정점 y만으로는 "서 보이는" 물건을 못 잡는다. 그린 높이(rise)를 검사한다.
+      const polygons = getIndoorFloorLayout(stageId).decals.filter((item) => !Array.isArray(item))
+      expect(tallInside(bounds, polygons).map(({ pts }) => pts[0]), stageId).toEqual([])
+      // 그림자를 그리면 높이가 있다는 뜻이다. 높이를 적지 않은 그림자는 검사를 빠져나간다.
+      expect(polygons.filter(({ tint, rise }) => tint === RELIEF_SHADOW && !(rise > 0)), stageId).toEqual([])
+    }
+  })
+
+  it('catches a painted box or shelf that stands in the room, even when only its top reaches in', () => {
+    const bounds = getStageBounds('stage1')
+    expect(tallInside(bounds, solid(0, 0, 1, 1, 0.4, 0, '#C0A080')).length).toBeGreaterThan(0)
+    expect(tallInside(bounds, rack(0, bounds.halfZ + 0.4, 1.7, '#B5804E', [])).length).toBeGreaterThan(0)
+    expect(tallInside(bounds, rack(bounds.halfX + 1, 0, 1.7, '#B5804E', []))).toEqual([])
   })
 
   it('paints no blue floor: the basic zombie wears royal blue and the Stage 5 call lane is the only blue ground sign', () => {

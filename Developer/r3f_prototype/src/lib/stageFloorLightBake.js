@@ -176,15 +176,15 @@ export function stageFloorOcclusionAt(occlusion, x, z) {
 }
 
 // 창으로 든 햇빛(2026-12-18): 그림자와 같은 방향으로 비스듬히 눕는 크고 흐린 빛 자리. 바닥에서 어두운 모양은 물체 그림자뿐이어야 하므로
-// 빛 자리와 나머지의 차이는 물체 그림자의 1/4쯤이고, 창살·책상 윗면 무늬는 없다.
+// 빛 자리와 나머지의 차이는 물체 그림자의 0.4배쯤(상한 절반)이고, 창살·책상 윗면 무늬는 없다.
 // 바닥 셰이더 안에서 식으로 그린다: 드로콜·텍스처 0. 맵 가장자리에서는 사라진다.
 // 좌표: a = z − slope·x (그림자 방향을 가로지르는 축), b = x. 창 한 장 = a·b 격자 한 칸.
-export const SUN_WINDOW_LIGHT = [1.18, 1.12, 1.0] // 빛 자리(선형으로 곱하는 값)
-export const SUN_WINDOW_DARK = [0.92, 0.92, 0.95] // 나머지 바닥, 살짝 푸르게
+export const SUN_WINDOW_LIGHT = [1.24, 1.18, 1.04] // 빛 자리(선형으로 곱하는 값)
+export const SUN_WINDOW_DARK = [0.77, 0.77, 0.84] // 나머지 바닥, 살짝 푸르게
 const SUN_EDGE_FADE = 1.4
 export const STAGE_SUN_WINDOWS = Object.freeze({
-  stage3: Object.freeze({ rowPeriod: 7.6, rowOpen: 4.2, rowOffset: 1.6, colPeriod: 9, colOpen: 7, colOffset: 3.4, soft: 0.3 }),
-  stage5: Object.freeze({ rowPeriod: 7.6, rowOpen: 4.2, rowOffset: 2.2, colPeriod: 9, colOpen: 7, colOffset: 3.4, soft: 0.3 }),
+  stage3: Object.freeze({ rowPeriod: 7.6, rowOpen: 4.2, rowOffset: 1.6, colPeriod: 9, colOpen: 7, colOffset: 3.4, soft: 0.5 }),
+  stage5: Object.freeze({ rowPeriod: 7.6, rowOpen: 4.2, rowOffset: 2.2, colPeriod: 9, colOpen: 7, colOffset: 3.4, soft: 0.5 }),
 })
 const SUN_SLOPE = SHADOW_KZ / SHADOW_KX
 

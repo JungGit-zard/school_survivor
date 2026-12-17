@@ -4,7 +4,7 @@
 // 비주얼 전용이다 — 콜라이더·스폰·경고 판정과 무관하다. 물체 그림자는 여기서 그리지 않는다.
 import * as THREE from 'three'
 import { getStageBounds } from './stageConfig.js'
-import { books, counter, fade, flat, kerbSide, pad, paper, rack, riser, solid, tray, windowLight } from './indoorFloorRelief.js'
+import { inlay, paper, rack, tray, windowLight } from './indoorFloorRelief.js'
 
 export const FLOOR_PATTERN = Object.freeze({ tile: 0, parquet: 1, carpet: 2, plain: 3, stripe: 4, hazard: 5, plate: 6, boards: 7 })
 export const FLOOR_DECAL = Object.freeze({
@@ -115,29 +115,40 @@ function pushDecal(buffer, floor, [name, x, z, size, tint, alpha = 1, rot = 0]) 
   )
 }
 
-// 데칼 층의 단색 볼록 다각형(위에서 볼 때 북서부터 시계 방향). alphas가 있으면 꼭짓점마다 다르다.
-function pushPolygon(buffer, floor, { pts, tint, gain = 1, alpha = 1, alphas = null }) {
+// 데칼 층의 단색 볼록 다각형(위에서 볼 때 북서부터 시계 방향).
+function pushPolygon(buffer, floor, { pts, tint, gain = 1, alpha = 1 }) {
   const start = buffer.position.length / 3
   const [u, v] = patternUv(FLOOR_PATTERN.plain, 0.5, 0.5)
   const rgb = rgbOf(tint).map((k) => k * gain)
-  pts.forEach(([x, z], i) => pushVertex(buffer, floor, x, FLOOR_ART_DECAL_Y, z, u, v, rgb, alphas ? alphas[i] : alpha))
+  pts.forEach(([x, z]) => pushVertex(buffer, floor, x, FLOOR_ART_DECAL_Y, z, u, v, rgb, alpha))
   for (let i = 1; i < pts.length - 1; i += 1) buffer.index.push(start, start + i + 1, start + i)
 }
 
 const B = (stageId) => getStageBounds(stageId)
 const mirrorX = (rect) => [rect, [-rect[2], rect[1], -rect[0], rect[3]]]
 
-// ── 색 규칙(2026-12-18 4차): 방마다 주인 색 하나를 두되 넓은 면은 밝고 탁하게, 진한 색은 턱·수납장·테두리처럼 선 물건에만 쓴다.
-// 기본 좀비가 파란 교복이라 바닥에 파랑·남색을 쓰지 않는다. 싸우는 자리의 표시 그림은 작고 옅게, 물건은 가장자리에 모아 세운다.
+// ── 색 규칙(2026-12-18 4차): 방마다 주인 색 하나를 두되 넓은 면은 밝고 탁하게, 진한 색은 문턱 띠·깔개 테두리 같은 좁은 곳에만 쓴다.
+// 기본 좀비가 파란 교복이라 바닥에 파랑·남색을 쓰지 않는다. 싸우는 자리의 표시 그림은 작고 옅게 둔다.
+// 걸어 다니는 자리(맵 경계 안 전부 — 좀비는 벽선까지 온다)에는 깔개·띠·타일·종이처럼 납작한 것만 둔다. 충돌체 없는 물건이 서 있으면 장애물로 오해한다.
+// 솟아 보이는 그림은 맵 경계 밖에만 둔다(정본 검사: indoorFloorArt.test.js).
 // 꿀색 마루+칠판색 교단 · 크림 통로+벽돌색 벽쪽+세이지 건널목 · 단풍 코트+청록 · 청록/흰 체커+벽돌색 주방 · 장밋빛 카펫.
 
-const WOOD = '#B5804E'
-const SPINES = Object.freeze(['#D9785A', '#F0E2C6', '#6FA98E', '#E7BE5B', '#B95B45', '#F0E2C6', '#3F8571'])
-const BAGS = Object.freeze(['#D9785A', '#6FA98E', '#E7BE5B'])
 const SHOES = Object.freeze(['#F4E7CC', '#E0AE4C', null, '#F4E7CC', '#7FA58C', '#D9785A', '#F4E7CC'])
 const shoesFrom = (n) => SHOES.map((_, i) => SHOES[(i + n * 2) % SHOES.length])
 
-// ── Stage 1 교실: 꿀색 마루 + 한 단 높은 칠판색 교단 + 놀이 러그 + 책 읽는 자리 + 한 단 낮은 현관 ──────────────
+// 구역 사이 문턱: 바닥과 같은 높이의 납작한 띠. 양쪽 가장자리가 똑같이 밝아 어느 쪽도 높아 보이지 않는다.
+const trim = ([x0, z0, x1, z1], tint, edge = '#F1E0BC', layer = 1) => {
+  const k = 0.05
+  const inner = x1 - x0 > z1 - z0 ? [x0, z0 + k, x1, z1 - k] : [x0 + k, z0, x1 - k, z1]
+  return [{ rect: [x0, z0, x1, z1], tint: edge, layer }, { rect: inner, tint, layer: layer + 1 }]
+}
+// 납작한 깔개: 천 무늬 한 장과 안쪽 줄. 옆면도 그림자도 없다.
+const mat = ([x0, z0, x1, z1], tint, line, { pattern = 'carpet', cell = 1.4, layer = 1, inset = 0.12, width = 0.07, tint2 = tint } = {}) => [
+  { rect: [x0, z0, x1, z1], pattern, cell, tint, tint2, layer },
+  { frame: true, rect: [x0 + inset, z0 + inset, x1 - inset, z1 - inset], width, tint: line, layer: layer + 1 },
+]
+
+// ── Stage 1 교실: 꿀색 마루 + 칠판색 교단 + 놀이 러그 + 책 읽는 자리 + 현관 ──────────────
 function classroom() {
   const { halfX, halfZ } = B('stage1')
   const zones = [
@@ -149,18 +160,20 @@ function classroom() {
     { rect: [-2.5, -3.3, 2.5, 2.7], tint: '#5C9C86' },
     { rect: [-2.22, -3.02, 2.22, 2.42], tint: '#F3E7CB', layer: 1 },
     { rect: [-2.1, -2.9, 2.1, 2.3], pattern: 'carpet', cell: 1.4, tint: '#E4CB9B', tint2: '#EFDDB5', layer: 2 },
+    // 교단·현관 문턱 띠
+    ...trim([-halfX, -6.72, halfX, -6.5], '#B5804E'), ...trim([-halfX, 6.7, halfX, 6.92], '#B5804E'),
+    // 러그 왼쪽 책 읽는 자리
+    ...mat([-4.5, -0.9, -2.86, 2.5], '#D4917A', '#F7E6C6'),
+    // 아래 왼쪽 글자 퍼즐 깔개 네 칸
+    ...[['#DE9A80', 0, 0], ['#EBCB7E', 1, 0], ['#8DBBA3', 0, 1], ['#F3E7CB', 1, 1]].map(([tint, i, j]) => ({ rect: [-4.6 + i * 0.95, 4 + j * 0.95, -3.65 + i * 0.95, 4.95 + j * 0.95], pattern: 'carpet', cell: 0.95, tint, layer: 1 })),
+    // 현관 발 닦는 깔개
+    ...mat([-1.9, 7.6, 1.9, 8.9], '#7FAE98', '#F4E7CC', { pattern: 'stripe', cell: 1.3 }),
     // 사방치기(분필)
     ...[0, 1, 2, 3].map((i) => ({ frame: true, rect: [3.15, 2.2 + i * 0.95, 4.15, 3.2 + i * 0.95], width: 0.07, tint: '#FFF8E6' })),
   ]
   const chalk = '#FBF7E8'
   const sunny = '#FFE9A6'
   const decals = [
-    // 교단 앞턱 + 디딤판 2개, 현관으로 내려가는 턱
-    ...riser(-halfX, halfX, -6.6, 0.62, '#9A6236'),
-    ...solid(-1.9, -5.72, 1.7, 0.56, 0.24, 0, '#DDB27E'), ...solid(6.6, -5.72, 1.7, 0.56, 0.24, 0, '#DDB27E'),
-    ...riser(-halfX, halfX, 6.8, 0.46, '#9A6236'),
-    // 러그 두께
-    flat([-2.5, 2.7, 2.5, 2.82], '#356655'), fade([-2.44, 2.82, 2.56, 3.1], 'south', 0.4), fade([2.5, -3.2, 2.74, 2.82], 'east', 0.4),
     // 왼쪽 창 햇빛: 화면에 하나씩 크게
     ...windowLight(-4.7, -4.9, 2.1, 3.6, { alpha: 0.3 }), ...windowLight(-4.9, 3.2, 2.3, 4, { alpha: 0.3 }), ...windowLight(-5.2, -13, 2.2, 4, { alpha: 0.2 }), ...windowLight(-4, 8.8, 2.2, 4, { alpha: 0.28 }),
     ['A', -1.25, -1.95, 1.15, '#D9694C', 0.68], ['B', 0, -1.95, 1.15, '#3F8571', 0.68], ['C', 1.25, -1.95, 1.15, '#D69A2C', 0.68],
@@ -172,35 +185,22 @@ function classroom() {
     [1, 1, -8.6, 1.15, chalk, 0.95, 0.04], ['plus', 1.8, -8.6, 1.15, chalk, 0.95, 0.04], [2, 2.6, -8.6, 1.15, chalk, 0.95, 0.04], ['equals', 3.4, -8.6, 1.15, chalk, 0.95, 0.04], [3, 4.2, -8.6, 1.15, sunny, 0.95, 0.04],
     ['flower', -7.8, -11, 2, '#F7D6C4', 0.95], ['heart', 7.3, -12.3, 1.5, '#F7D6C4', 0.95, -0.2],
     ['star', 0, 10.4, 2.6, '#FFF3DC', 0.9, 0.2],
-    // 책 읽는 자리: 러그 왼쪽에 돗자리·방석 셋·책 더미
-    ...pad([-4.5, -0.9, -2.86, 2.5], '#CE8567', { line: '#F7E6C6' }),
-    ...solid(-3.95, -0.1, 0.72, 0.72, 0.16, 0.2, '#E7BE5B', 'seam'), ...solid(-3.4, 1, 0.72, 0.72, 0.16, -0.25, '#6FA98E', 'seam'), ...solid(-4, 2, 0.72, 0.72, 0.16, 0.4, '#F0E2C6', 'seam'),
-    ...books(-3.25, 0.02, 0.2, ['#3F8571', '#D9A23A', '#B95B45']), ...paper(-3.3, 2.05, 0.56, 0.4),
-    // 러그 오른쪽 같은 자리
-    ...solid(3.5, -1.9, 0.72, 0.72, 0.16, 0.3, '#6FA98E', 'seam'), ...solid(3.75, -0.95, 0.72, 0.72, 0.16, -0.2, '#E7BE5B', 'seam'), ...books(3.1, -1.1, -0.3, ['#B95B45', '#F0E2C6']),
-    // 교단 앞 분실 상자 무더기
-    ...solid(-4.3, -5, 0.8, 0.56, 0.46, -0.12, '#C99458', 'tape'), ...solid(-3.5, -4.7, 0.56, 0.44, 0.34, 0.25, '#DDB47C', 'tape'), ...paper(-2.95, -4.6, 0.56, 0.6),
-    // 책 자리 위 책장, 러그 오른쪽 책장
-    ...rack(-3.9, -1.75, 1.75, WOOD, SPINES, { kind: 'book' }), ...books(-4.35, -2.32, 0.1, ['#E7BE5B', '#B95B45']),
-    ...rack(3.7, -2.95, 1.7, WOOD, SPINES, { kind: 'book' }), ...solid(3.4, -3.5, 0.4, 0.3, 0.22, 0.1, '#6FA98E'),
-    // 아래 벽 쪽 가방장 줄과 쏟아진 짐
-    ...rack(-4, 4.15, 1.75, WOOD, BAGS, { kind: 'bag', rows: 1, cols: 3 }), ...rack(-4, 5.75, 1.75, WOOD, SPINES, { kind: 'book' }),
-    ...solid(-2.65, 5.8, 0.66, 0.5, 0.42, 0.18, '#C99458', 'tape'), ...books(-2.7, 4.75, 0.3, ['#3F8571', '#D9A23A', '#F0E2C6']), ...paper(-2, 5.2, 0.6, -0.4),
-    ...rack(1.6, 5.75, 1.75, WOOD, BAGS, { kind: 'bag', rows: 1, cols: 3 }), ...solid(2.95, 5.8, 0.6, 0.46, 0.4, -0.2, '#DDB47C', 'tape'),
-    // 러그 앞 나무 블록 무더기
-    ...solid(-0.85, 3.9, 0.36, 0.36, 0.32, 0.12, '#D9785A'), ...solid(-0.42, 4, 0.36, 0.36, 0.32, -0.1, '#E7BE5B'), ...solid(-0.64, 3.64, 0.36, 0.36, 0.32, 0.3, '#6FA98E'), ...solid(0.2, 4.25, 0.36, 0.36, 0.32, 0.5, '#F0E2C6'),
-    ...solid(1.1, -7.15, 0.36, 0.2, 0.12, 0.3, '#EADFC8'), ...paper(1.7, -7.3, 0.62, -0.4), ...paper(2.1, 8.2, 0.62, 0.2), ...paper(2.6, 8.6, 0.62, 1),
-    // 현관 신발 줄
-    ...[-3.6, -1.75, 1.75, 3.6].flatMap((x, i) => rack(x, 8.55, 1.7, WOOD, shoesFrom(i))),
+    // 앉는 자리 표시: 책 자리 셋, 러그 오른쪽 둘
+    ...inlay(-3.95, 0, 0.72, 0.72, 0.2, '#EBCB7E', '#FBF1DC'), ...inlay(-3.4, 1, 0.72, 0.72, -0.25, '#8DBBA3', '#FBF1DC'), ...inlay(-4, 1.95, 0.72, 0.72, 0.4, '#F3E7CB', '#D4917A'),
+    ...inlay(3.5, -1.9, 0.72, 0.72, 0.3, '#8DBBA3', '#FBF1DC'), ...inlay(3.75, -0.85, 0.72, 0.72, -0.2, '#EBCB7E', '#FBF1DC'),
+    // 퍼즐 깔개 그림
+    ['sun', -4.12, 4.48, 0.66, '#FFF3DC', 0.9], ['flower', -3.17, 4.48, 0.66, '#B9793A', 0.6], ['heart', -4.12, 5.43, 0.6, '#FFF3DC', 0.9], ['star', -3.17, 5.43, 0.66, '#C9785C', 0.7],
+    // 현관 신 벗는 자리
+    ...[-3.6, 3.6].map((x) => ['feet', x, 8.2, 1.1, '#FFF3DC', 0.85]),
+    ...paper(-3.3, -0.35, 0.56, 0.4), ...paper(-2.95, -4.6, 0.56, 0.6), ...paper(1.7, -7.3, 0.62, -0.4), ...paper(2.1, 10.2, 0.62, 0.2), ...paper(2.6, 10.6, 0.62, 1),
   ]
   return { zones, decals }
 }
 
-// ── Stage 2 복도: 크림색 통행로 + 한 단 높은 벽돌색 벽쪽(신발장 줄) + 교실 문 앞 세이지색 건널목 ─────────────
+// ── Stage 2 복도: 크림색 통행로 + 벽돌색 벽쪽(타일 줄무늬) + 교실 문 앞 세이지색 건널목, 벽 밖 신발장 ─────────────
 const CROSSINGS = Object.freeze([-10.4, 0.2, 10.8])
 function corridor() {
   const { halfX, halfZ } = B('stage2')
-  const kerb = '#84492F'
   const cream = '#FFF3D6'
   const dark = '#4C3E38'
   const zones = [
@@ -228,11 +228,14 @@ function corridor() {
       decals.push([2, x - 0.52, z, 0.92, cream, 0.85], ['minus', x, z, 0.64, cream, 0.85], [n, x + 0.52, z, 0.92, cream, 0.85])
     }
   }
-  // 벽쪽 바닥은 통행로보다 한 단 높다. 왼쪽 턱은 통행로에 그림자를, 건널목 북쪽 끝은 남쪽 앞면을 보인다.
+  // 벽쪽과 통행로 사이는 같은 높이의 납작한 띠
   for (let k = 0; k < ends.length; k += 2) {
-    const [z0, z1] = [ends[k], ends[k + 1]]
-    if (z1 < halfZ) decals.push(...riser(-halfX, -2.12, z1, 0.6, kerb), ...riser(2.12, halfX, z1, 0.6, kerb))
-    decals.push(...kerbSide(-2.5, z0, z1, 0.38, kerb, 1), ...kerbSide(2.5, z0, z1, 0.38, kerb, -1))
+    for (const x of [-2.5, 2.5]) zones.push(...trim([x - 0.11, ends[k], x + 0.11, ends[k + 1]], '#B5714F', cream))
+  }
+  // 교실 문 앞 발 닦는 깔개(문 자리는 Stage2CorridorDecor CORRIDOR_DOORS, 건널목 줄에 걸치지 않게 조금 옮겼다)
+  for (const [side, z] of [[-1, -10.4], [1, -6], [-1, 5], [1, 11.1]]) {
+    const x = side * 6.5
+    zones.push(...mat([x - 0.6, z - 0.8, x + 0.6, z + 0.8], '#8DB79F', cream, { pattern: 'stripe', cell: 1.2, layer: 2 }))
   }
   // 왼쪽 창에서 들어온 햇빛: 칸마다 하나
   for (const z of [-17, -7.6, 3.4, 13.4]) decals.push(...windowLight(-1.65, z, 2.3, 3.6, { alpha: 0.24 }))
@@ -240,20 +243,20 @@ function corridor() {
   for (const z of [-15.6, -5.2, 5.6, 16]) {
     decals.push(['arrow', 1.05, z, 1.1, '#C58C4E', 0.8], ['arrow', -1.05, z - 0.6, 1.1, '#C58C4E', 0.8, Math.PI])
   }
-  // 칸마다 벽쪽에 줄지어 선 신발장(앞면이 남쪽). 좌우 같은 간격이라 복도가 한 줄로 읽힌다.
-  const shelves = [-17.4, -15.4, -13.4, -7.5, -5.5, -3.5, 2.8, 4.8, 13.4, 15.4, 17.4]
+  // 벽쪽 바닥의 마름모 타일 줄. 좌우 같은 간격이라 복도가 한 줄로 읽힌다.
+  const diamonds = [-17.4, -15.4, -13.4, -7.5, -5.5, -3.5, 2.8, 4.8, 6.8, 13.4, 15.4, 17.4]
+  // 벽 밖에 선 신발장: 벽에 붙었을 때 화면 위쪽에 보인다. 교실 문 자리는 비운다.
+  const shelves = [-17.2, -15, -13, -8.6, -3.4, -1.2, 2.4, 7.4, 9.4, 14.4, 16.6]
   decals.push(
     ['crack', 1.3, -8, 1.1, '#B4925F', 0.55, 0.3],
-    ...shelves.flatMap((z, i) => [-1, 1].flatMap((side) => rack(side * 3.55, z, 1.75, '#A8764A', shoesFrom(i + (side > 0 ? 3 : 0))))),
-    // 신발장 위·사이의 분실물 상자와 유인물 무더기
-    ...solid(3.4, -2.2, 0.78, 0.56, 0.46, 0.12, '#D8AC74', 'tape'), ...solid(4.1, -2.1, 0.56, 0.46, 0.34, -0.2, '#E4C08E', 'tape'), ...solid(-3.4, -2.2, 0.78, 0.56, 0.46, -0.14, '#D8AC74', 'tape'), ...books(-4.1, -2.15, 0.15, ['#B95B45', '#E0AE4C', '#F4E7CC']),
-    ...solid(3.4, 6.7, 0.78, 0.56, 0.46, -0.14, '#D8AC74', 'tape'), ...books(3.4, 6.12, 0.1, ['#3F8571', '#E0AE4C']), ...solid(4.1, 7.2, 0.56, 0.46, 0.34, 0.2, '#E4C08E', 'tape'), ...solid(-3.45, 6.8, 0.78, 0.56, 0.46, 0.1, '#D8AC74', 'tape'), ...solid(-3.35, 8.2, 0.56, 0.46, 0.34, -0.25, '#E4C08E', 'tape'), ...books(3.5, 8.3, -0.2, ['#3F8571', '#E0AE4C', '#F4E7CC']),
+    ...diamonds.flatMap((z) => [-3.6, 3.6].flatMap((x) => inlay(x, z, 0.62, 0.62, Math.PI / 4, '#E9CFAF', '#B97B5C'))),
+    ...shelves.flatMap((z, i) => [-1, 1].flatMap((side) => rack(side * (halfX + 0.6), z, 1.1, '#A8764A', shoesFrom(i + (side > 0 ? 3 : 0)), { cols: 2 }))),
     ...paper(1.6, -3.9, 0.6, 0.4), ...paper(1.2, -3.5, 0.56, -0.5), ...paper(-1.6, 2.8, 0.6, 1.1), ...paper(1.5, 13.1, 0.6, -0.3), ...paper(-1.4, -14.4, 0.6, 0.9),
   )
   return { zones, decals }
 }
 
-// ── Stage 3 체육관: 단풍나무 코트 + 한 단 진한 청록 바깥 코트 + 벽돌색 골밑 + 매트 ─────────────────────────
+// ── Stage 3 체육관: 단풍나무 코트 + 청록 바깥 코트 + 벽돌색 골밑 + 바닥에 편 매트 ─────────────────────────
 function gym() {
   const { halfX, halfZ } = B('stage3')
   const outer = { pattern: 'boards', cell: 2.4, tint: '#6FA896', tint2: '#7AB2A0' }
@@ -277,28 +280,27 @@ function gym() {
     zones.push({ arc: true, center: [0, dir * 13.2], inner: 0, outer: 1.75, from: arc[0], to: arc[1], tint: '#D98A5E', layer: 1, segments: 20 })
     zones.push({ arc: true, center: [0, dir * 13.2], inner: 1.68, outer: 1.82, from: arc[0], to: arc[1], tint: white, layer: 2, segments: 20 })
   }
-  const MATS = ['#D98A5E', '#E9C07A', '#6FA98E']
-  // 나무 뜀틀: 세 단 + 흰 쿠션
-  const vault = (x, z) => [...solid(x, z, 1.5, 0.66, 0.34, 0, '#C98F55'), ...solid(x, z - 0.36, 1.36, 0.58, 0.3, 0, '#D9A469').slice(1), ...solid(x, z - 0.68, 1.22, 0.52, 0.2, 0, '#F7EFDC').slice(1)]
-  const mat = (x, z, w, d, rot, tint) => solid(x, z, w, d, 0.3, rot, tint, 'seam')
+  // 코트 네 모서리에 한 장씩 펴 놓은 접이식 매트(접는 선 둘)와 뜀뛰기 발판 두 장
+  for (const [x, z, tint, tint2] of [[-2.95, 5.6, '#85B8A3', '#92C2AE'], [2.95, 5.9, '#DFA07A', '#E6AC88'], [-3, -9.4, '#DFA07A', '#E6AC88'], [3, -7.6, '#85B8A3', '#92C2AE']]) {
+    zones.push(
+      { rect: [x - 0.75, z - 1.05, x + 0.75, z + 1.05], pattern: 'plain', tint, layer: 2 },
+      ...[-0.35, 0.35].map((k) => ({ rect: [x - 0.75, z + k - 0.02, x + 0.75, z + k + 0.02], tint: white, layer: 3 })),
+      { frame: true, rect: [x - 0.65, z - 0.95, x + 0.65, z + 0.95], width: 0.06, tint: tint2, layer: 3 },
+    )
+  }
+  for (const [x, z] of [[-3, 3], [3, -5.1]]) zones.push(...mat([x - 0.7, z - 0.45, x + 0.7, z + 0.45], '#E9CB91', white, { layer: 2, cell: 0.9 }))
   const decals = [
-    // 높은 창 햇빛: 코트 반쪽마다 하나
-    ...[-8.4, 1.8, 8.6].flatMap((z) => windowLight(-3, z, 2.6, 5, { cols: 3, alpha: 0.2 })),
     ['ball', 0, 0, 3.3, white, 0.95],
     [1, 6.1, -9, 1.7, white, 0.95], [2, 6.1, 0.3, 1.7, white, 0.95], [3, 6.1, 9, 1.7, white, 0.95],
     [4, -6.1, -9, 1.7, white, 0.95], [5, -6.1, 3, 1.7, white, 0.95], [6, -6.1, 9, 1.7, white, 0.95],
     ['star', 0, -15.2, 1.8, white, 0.95], ['star', 0, 15.2, 1.8, white, 0.95],
-    // 코트 네 모서리에 포개 쌓은 구르기 매트와 뜀틀
-    ...[[-2.95, 5.6, 1], [2.95, 5.9, 0], [-3, -9.4, 0], [3, -7.6, 1]].flatMap(([x, z, k]) => [
-      ...mat(x, z, 1.5, 1.9, 0.05 - k * 0.1, MATS[k]), ...mat(x + 0.05, z - 0.36, 1.45, 1.8, 0.02 + k * 0.08, MATS[k + 1]),
-    ]),
-    ...vault(-3, 3.2), ...vault(3, -5),
-    ...paper(2.7, -5.4, 0.62, 0.5), ...paper(3.1, -5.1, 0.6, -0.3), ...paper(-2.7, 3, 0.62, -0.4),
+    ['feet', -3, 3, 0.8, '#B9793A', 0.6], ['feet', 3, -5.1, 0.8, '#B9793A', 0.6],
+    ...paper(2.2, -6.2, 0.62, 0.5), ...paper(2.6, -5.9, 0.6, -0.3), ...paper(-2.1, 3.9, 0.62, -0.4),
   ]
   return { zones, decals }
 }
 
-// ── Stage 4 급식실: 또렷한 청록·흰 체커 식당 + 한 단 높은 벽돌색 조리 구역 + 스테인리스 배식 라인 ─────────────
+// ── Stage 4 급식실: 또렷한 청록·흰 체커 식당 + 벽돌색 조리 구역 + 스테인리스 배수로와 설비 바닥 ─────────────
 // 노랑·빨강 원은 위험 예고다. 배식 표시 원은 청록이라 경고와 헷갈리지 않는다.
 function cafeteria() {
   const { halfX, halfZ } = B('stage4')
@@ -311,6 +313,14 @@ function cafeteria() {
     { frame: true, rect: kitchen, width: 0.34, tint: '#EBD9B8', pattern: 'hazard', cell: 0.68, layer: 1 },
     { rect: [-halfX, -halfZ, halfX, -10.9], ...steel }, { rect: [-halfX, 12.3, halfX, halfZ], ...steel },
     { rect: [-halfX, -11, halfX, -10.8], tint: '#E9EDE4', layer: 1 },
+    // 식당과 뒤쪽 설비 바닥 사이, 조리 구역 둘레의 납작한 띠
+    ...trim([-halfX, 12.2, halfX, 12.42], '#8FA4A3', '#E9EDE4'),
+    { frame: true, rect: [kitchen[0] - 0.1, kitchen[1] - 0.1, kitchen[2] + 0.1, kitchen[3] + 0.1], width: 0.1, tint: '#B9764F' },
+    // 조리 구역 앞쪽 바닥 배수로(뚜껑이 바닥과 같은 높이), 드나드는 자리 깔개
+    ...mirrorX([1.5, 3.1, kitchen[2] - 0.34, 3.5]).flatMap((rect) => [{ rect, tint: '#F0E4D8', layer: 1 }, { rect: [rect[0] + 0.06, rect[1] + 0.06, rect[2] - 0.06, rect[3] - 0.06], pattern: 'stripe', cell: 0.28, tint: '#8E9C99', layer: 2 }]),
+    ...mat([-1.2, 4.55, 1.2, 5.45], '#7FB09B', cream, { pattern: 'stripe', cell: 0.9 }),
+    // 조리대 앞 미끄럼 방지 깔개
+    ...[[-3.75, 1.9], [3.75, 1.9], [3.75, -2.8], [-3.75, -2.8]].flatMap(([x, z]) => mat([x - 0.6, z - 0.42, x + 0.6, z + 0.42], '#A9BBA6', cream, { cell: 0.84 })),
     ...mirrorX([6, -10.8, halfX, 12.2]).map((rect) => ({ rect, ...steel })),
     ...mirrorX([5.86, -10.8, 6, 12.2]).map((rect) => ({ rect, tint: '#E9EDE4', layer: 1 })),
     // 배식 줄
@@ -321,29 +331,19 @@ function cafeteria() {
       { arc: true, center: [0, z], inner: 1.26, outer: 1.36, tint: cream, layer: 2, segments: 32 },
     ]),
   ]
-  // 돗자리 급식 자리: 식판과 방석
+  // 돗자리 급식 자리: 자리 표시와 납작한 식판
+  const spots = [[-3.05, 8.1], [3.05, 9.2], [-3.2, -8.2], [3.2, -8]]
+  zones.push(...spots.flatMap(([x, z]) => mat([x - 0.85, z - 1.5, x + 0.85, z + 1.5], '#E6BE79', '#FFF3D6', { layer: 2 })))
   const picnic = (x, z) => [
-    ...pad([x - 0.85, z - 1.5, x + 0.85, z + 1.5], '#E2B15F', { line: '#FFF3D6' }),
     ...tray(x - 0.36, z - 0.75, 0.08), ...tray(x + 0.34, z + 0.1, -0.12), ...tray(x - 0.34, z + 0.9, 0.15),
-    ...solid(x + 0.4, z - 0.85, 0.56, 0.56, 0.14, 0.2, '#D98A5E', 'seam'), ...solid(x - 0.4, z + 0.2, 0.56, 0.56, 0.14, -0.15, '#F5E8CC', 'seam'), ...solid(x + 0.4, z + 1, 0.56, 0.56, 0.14, 0.1, '#6FA98E', 'seam'),
+    ...inlay(x + 0.4, z - 0.85, 0.56, 0.56, 0.2, '#DFA07A', '#FFF3D6'), ...inlay(x - 0.4, z + 0.2, 0.56, 0.56, -0.15, '#F5E8CC', '#DFA07A'), ...inlay(x + 0.4, z + 1, 0.56, 0.56, 0.1, '#8DBBA3', '#FFF3D6'),
   ]
   const decals = [
     ['cutlery', 0, 8.6, 1.9, cream, 0.85], ['cutlery', 0, -8.4, 1.9, cream, 0.85],
-    // 조리 구역은 한 단 높다: 남쪽 앞면과 오른쪽 그림자, 남쪽 계단 두 칸
-    ...riser(kitchen[0], kitchen[2], kitchen[3], 0.5, '#94523A'), fade([kitchen[2], kitchen[1] + 0.1, kitchen[2] + 0.55, kitchen[3] + 0.45], 'east', 0.45),
-    ...solid(0, 5.35, 2.3, 0.5, 0.2, 0, '#E2B48D'), ...solid(0, 4.92, 2.3, 0.5, 0.36, 0, '#EBC5A2').slice(1),
-    // 조리 구역 앞턱을 따라 길게 이어진 배식대와 식판, 그릇 더미. 가운데는 드나드는 자리
-    ...counter(kitchen[0], -1.3, kitchen[3] - 0.02), ...counter(1.3, kitchen[2], kitchen[3] - 0.02),
-    ...mirrorX([1.3, 0, kitchen[2], 0]).flatMap(([x0]) => [0.62, 1.6, 2.58].flatMap((k, i) => (i === 1 ? solid(x0 + k, 3.56, 0.5, 0.4, 0.3, 0, '#E9B45C') : tray(x0 + k, 3.52, i ? 0.06 : -0.05)))),
-    // 식당과 뒤쪽 설비 바닥 사이의 턱
-    ...riser(-halfX, halfX, 12.2, 0.3, '#7E8E8B'), fade([-halfX, -10.8, halfX, -10.4], 'south', 0.3),
     ...windowLight(-5.4, 6.2, 2.3, 4, { alpha: 0.22 }), ...windowLight(-4.6, -10, 2.2, 4, { alpha: 0.22 }),
-    ...[[-4, -4.4], [4, -4.4], [-4, 3.4], [4, 3.4]].map(([x, z]) => ['drain', x, z, 0.8, '#F0E4D8', 0.9]),
+    ...[[-4, -4.4], [4, -4.4]].map(([x, z]) => ['drain', x, z, 0.8, '#F0E4D8', 0.9]),
     ['crack', 3.4, 1.2, 1.1, '#A66F4C', 0.5, 1.2],
-    // 조리 구역 모서리의 받침·상자 무더기
-    ...solid(-4, 2, 1.05, 0.7, 0.26, 0.06, '#B98755'), ...solid(-3.95, 1.78, 0.66, 0.5, 0.4, -0.15, '#E0BE8C', 'tape'), ...solid(-4.05, 0.85, 0.6, 0.5, 0.44, 0.2, '#E0BE8C', 'tape'),
-    ...solid(4.02, 2.1, 1.05, 0.7, 0.26, -0.08, '#B98755'), ...solid(4, -2.8, 1.05, 0.7, 0.26, 0.1, '#B98755'), ...solid(4.02, -3.02, 0.62, 0.5, 0.42, -0.1, '#E0BE8C', 'tape'), ...solid(-4, -3, 1.05, 0.7, 0.26, -0.12, '#B98755'),
-    ...picnic(-3.05, 8.1), ...picnic(3.05, 9.2), ...picnic(-3.2, -8.2), ...picnic(3.2, -8),
+    ...spots.flatMap(([x, z]) => picnic(x, z)),
     ...paper(-2.1, 10.9, 0.46, 0.5, '#FFFBF0', '#E2DACA'), ...paper(-2.5, 11.1, 0.46, -0.3, '#FFFBF0', '#E2DACA'),
   ]
   return { zones, decals }
@@ -372,19 +372,12 @@ function staffroom() {
     { rect: [-1.75, -15.6, 1.75, -12], pattern: 'stripe', cell: 1.2, tint: '#6F9E8C', layer: 1 }, { frame: true, rect: [-1.75, -15.6, 1.75, -12], width: 0.16, tint: '#3F6E5E', layer: 2 },
   ]
   const decals = [
-    // 카펫·러그 두께
-    ...[[-6.4, 6.4, -1.5], [-6.4, 6.4, 11.4]].flatMap(([x0, x1, z]) => [flat([x0, z, x1, z + 0.12], '#57323A'), fade([x0, z + 0.12, x1 + 0.05, z + 0.38], 'south', 0.38)]),
-    ...desk.map(([, z0, x1, z1]) => fade([x1, z0 + 0.05, x1 + 0.28, z1 + 0.1], 'east', 0.38)),
-    flat([-8.5, -11, -2.5, -10.88], '#8A6530'), flat([-1.75, -12, 1.75, -11.88], '#294D40'),
-    // 창 햇빛: 통로에 크게 둘, 책상 사이에 하나씩
-    ...windowLight(-4.6, -0.95, 2, 3.4, { alpha: 0.3 }), ...windowLight(4.6, -0.95, 2, 3.4, { alpha: 0.3 }), ...windowLight(-1.5, 11.9, 2.1, 3.6, { alpha: 0.36 }),
-    ...windowLight(-2.7, 7.6, 2, 2.6, { alpha: 0.2 }), ...windowLight(-2.7, -7.8, 2, 2.6, { alpha: 0.2 }),
     ['crest', 0, 0.25, 2.1, '#C39A58', 0.7], ['crest', 0, 13.6, 2.4, '#C39A58', 0.7],
     ['arrow', -7.8, -6, 1.2, guide, 0.95], ['arrow', 7.8, -6, 1.2, guide, 0.95], ['arrow', -7.6, 8.4, 1.2, guide, 0.95], ['arrow', 7.8, 7, 1.2, guide, 0.95], ['arrow', 0, -11, 1.1, guide, 0.95],
     ['coffee', 2.1, -5.6, 0.7, '#7A5548', 0.7, 0.5], ['coffee', -2.1, 6.6, 0.7, '#7A5548', 0.7, 2],
-    // 책상 사이에 쏟아진 서류 무더기와 서류 상자
+    // 책상 사이에 쏟아진 서류
     ...paper(1.9, -3, 0.62, 0.4), ...paper(2.35, -2.5, 0.62, -0.5), ...paper(1.95, -2.2, 0.58, 1.1), ...paper(1.8, 4.4, 0.62, 0.7), ...paper(2.3, 4.8, 0.6, -0.3), ...paper(2.2, 8.8, 0.62, -0.6), ...paper(6.9, 0.9, 0.62, 0.9), ...paper(-7, -3.4, 0.62, 0.2),
-    ...solid(-2.1, -2.3, 0.72, 0.54, 0.44, 0.15, '#CFA468', 'tape'), ...books(-2.15, -3.2, 0.2, ['#3F8571', '#E0AE4C', '#F4E7CC']), ...solid(2.2, 5.9, 0.72, 0.54, 0.44, -0.15, '#CFA468', 'tape'), ...solid(-2.2, 9.9, 0.72, 0.54, 0.44, 0.2, '#CFA468', 'tape'), ...books(-2.1, 3.2, -0.2, ['#B95B45', '#F4E7CC', '#3F8571']), ...solid(7.2, 3.6, 0.72, 0.54, 0.44, 0.1, '#CFA468', 'tape'),
+    ...paper(-2.2, -2.5, 0.62, 0.3), ...paper(-1.9, 3.3, 0.6, -0.5), ...paper(-2.2, 9.8, 0.62, 0.8), ...paper(7.2, 3.6, 0.62, -0.2),
   ]
   return { zones, decals }
 }
