@@ -203,7 +203,7 @@ function setPlayerBodyFlash(root, flashMat, active) {
   })
 }
 
-export default function PlayerMesh({ groupRef, movingRef, hitFlashToken = 0, previewArmAction = null, outfit = 'default', idleRig = null }) {
+export default function PlayerMesh({ groupRef, movingRef, hitFlashToken = 0, previewArmAction = null, outfit = 'default', idleRig = null, shadow = true }) {
   // 의상(titleSettings.playerOutfit)은 옷 블록의 기본색을 바꾸고, 스테이지 의상은 디테일 블록을 더한다.
   // default는 원래 색 그대로, 디테일 없음.
   const garment = (slot, baseColor) => resolvePlayerMeshGarmentColor(slot, baseColor, outfit)
@@ -318,7 +318,7 @@ export default function PlayerMesh({ groupRef, movingRef, hitFlashToken = 0, pre
     <group ref={setRoot}>
       <StudioTunedGroup itemId="player">
         <group position={[0, PLAYER_FLOOR_LIFT, 0]} scale={[PLAYER_MESH_SCALE, PLAYER_MESH_SCALE, PLAYER_MESH_SCALE]}>
-          <mesh
+          {shadow && <mesh
             rotation={[-Math.PI / 2, 0, 0]}
             position={PLAYER_MESH_LAYOUT.floorShadow.position}
             scale={PLAYER_MESH_LAYOUT.floorShadow.scale}
@@ -326,7 +326,7 @@ export default function PlayerMesh({ groupRef, movingRef, hitFlashToken = 0, pre
             material={shadowMat}
           >
             <circleGeometry args={[1, 36]} />
-          </mesh>
+          </mesh>}
 
       <PlayerOuterOutline />
 

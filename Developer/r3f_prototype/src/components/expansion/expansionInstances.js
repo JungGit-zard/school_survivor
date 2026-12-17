@@ -4,6 +4,7 @@ import { applySavedStudioPartTunings, applyStudioTuning, getStudioTransformProps
 import { createExpansionRig, collectExpansionLeaves, animateExpansionRig, disposeExpansionRig } from './expansionRig.js'
 import { getToonGradient } from '../../lib/toon.js'
 import { ZOMBIE_LOOKS } from '../../lib/zombieLooks.js'
+import { createCharacterShadowMesh, writeCharacterShadow, ZOMBIE_SHADOW_HEIGHT, ZOMBIE_SHADOW_WIDTH } from '../../lib/planarShadow.js'
 import { beginLookAccessories, createLookAccessoryMeshes, disposeLookAccessoryMeshes, endLookAccessories, getLookAccessoryPlan, writeLookAccessories } from '../zombieLookAccessories.js'
 
 // Look variants (lib/zombieLooks.js, E19/E21 in Stage 6): per-instance colour multipliers on the existing
@@ -29,7 +30,7 @@ export function createExpansionInstanceState(capacity=200) {
    const rig=createExpansionRig(def.id)
    rigs.set(def.typeCode,rig);leaves.set(def.typeCode,collectExpansionLeaves(rig))
  }
- const shadow=dynamicMesh(new THREE.CircleGeometry(1,12),new THREE.MeshBasicMaterial({color:'#111524',transparent:true,opacity:.22,depthWrite:false}),capacity)
+ const shadow=createCharacterShadowMesh(capacity);shadow.visible=true
  const healthBack=dynamicMesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:'#191824',depthTest:false}),capacity)
  const health=dynamicMesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:0xffd23c,depthTest:false}),capacity)
  healthBack.renderOrder=10;health.renderOrder=11
@@ -144,7 +145,7 @@ export function updateExpansionInstances(state,pool,{time=0,cameraQuaternion,red
      headFrame.multiplyMatrices(parent,frames.head.matrixWorld);bodyFrame.multiplyMatrices(parent,frames.body.matrixWorld)
      writeLookAccessories(state.acc,getLookAccessoryPlan(code*32+lookIndex,look,frames.headHalf,frames.bodyHalf),headFrame,bodyFrame,flashing)
    }
-   p.set(x,.019,z);s.set(scale*.64,scale*.39,1);matrix.compose(p,up,s);state.shadow.setMatrixAt(state.shadow.count++,matrix)
+   writeCharacterShadow(state.shadow,state.shadow.count++,x,z,pool.yaw[i],scale*ZOMBIE_SHADOW_WIDTH,scale*ZOMBIE_SHADOW_HEIGHT)
    const bar=state.health.count,ratio=Math.max(0,Math.min(1,pool.maxHp[i]>0?pool.hp[i]/pool.maxHp[i]:1))
    // 2026-12-05 graphics audit: no bar until the first hit (crowds no longer stack bars over Rosari's face).
    if(!(ratio<HEALTH_BAR_FULL))continue

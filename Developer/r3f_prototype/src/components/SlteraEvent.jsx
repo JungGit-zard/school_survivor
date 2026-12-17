@@ -43,6 +43,7 @@ import { registerSlteraInstantSpawnTarget } from '../lib/slteraInstantSpawn.js'
 import { KNOCK_FLIGHT_DEATH_STYLE } from '../lib/knockFlightDeath.js'
 import SlteraCar, { SLTERA_GLOW_PARTS } from './SlteraCar.jsx'
 import SlteraTailTrail from './SlteraTailTrail.jsx'
+import { registerPlanarShadowCaster } from '../lib/planarShadow.js'
 import NikuoBike, { nikuoBikeLean, sampleNikuoBikeTailTrail } from './NikuoBike.jsx'
 
 // 등장 점프 회전축 높이(차 옆 1회전 SLTERA_ROLL_PIVOT_Y · 바이크 정면 1회전 NIKUO_BIKE_FLIP_PIVOT_Y)는 lib 정본 —
@@ -372,6 +373,12 @@ export default function SlteraEvent({ stageId, gameKey }) {
       flip.rotation.z = spin.z
     }
   })
+
+  useEffect(() => {
+    const releaseCar = registerPlanarShadowCaster(carRef, { width: 1.8, depth: 3.6, height: 1, shape: 'box' })
+    const releaseBike = registerPlanarShadowCaster(bikeRef, { width: 0.5, depth: 2, height: 1.2, shape: 'box' })
+    return () => { releaseCar(); releaseBike() }
+  }, [])
 
   return (
     <>

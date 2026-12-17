@@ -238,7 +238,7 @@ function PlayerRosariLanternModel() {
   )
 }
 
-export default function PlayerRosariModel({ groupRef, movingRef, animateRef = null, hitFlashToken = 0, previewArmAction = null, gameplay = false, outfit = DEFAULT_ROSARI_OUTFIT_ID }) {
+export default function PlayerRosariModel({ groupRef, movingRef, animateRef = null, hitFlashToken = 0, previewArmAction = null, gameplay = false, outfit = DEFAULT_ROSARI_OUTFIT_ID, shadow = true }) {
   const modelScale = PLAYER_ROSARI_SCALE * (gameplay ? 0.9 : 1)
   const floorY = -0.32 - PLAYER_ROSARI_RAW_MIN_Y * modelScale
   const gltf = useGLTF(PLAYER_ROSARI_MODEL_URL)
@@ -363,7 +363,7 @@ export default function PlayerRosariModel({ groupRef, movingRef, animateRef = nu
     <group ref={setRoot}>
       <StudioTunedGroup itemId="player-rosari">
         <group name="player-rosari-model" ref={modelRef} position={[0, floorY, 0]} scale={[modelScale, modelScale, modelScale]}>
-          <PlayerRosariShadow />
+          {shadow && <PlayerRosariShadow />}
           <primitive object={scene} />
           <group name="player-rosari-lantern" ref={lanternRef} visible={false}>
             <PlayerRosariLanternModel />

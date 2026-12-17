@@ -25,6 +25,7 @@ import RollingBallLayer from './RollingBallLayer.jsx'
 import Wave3bMotionLayer from './Wave3bMotionLayer.jsx'
 import PooledEnemyProjectileLayer from './PooledEnemyProjectileLayer.jsx'
 import { useStage6StoryActive } from './expansion/useStage6StoryActive.js'
+import StagePlanarShadows from './StagePlanarShadows.jsx'
 import StageEntryRuntimeDiagnostics, { isStageEntryWarmupPending, subscribeStageEntryWarmup } from './StageEntryRuntimeDiagnostics.jsx'
 import { useGameStore } from '../store/useGameStore.js'
 import { isRacerOverlayOpen, subscribeRacerOverlay } from '../lib/racerOverlayState.js'
@@ -171,6 +172,10 @@ export default function GameCanvas({ gameKey, phase }) {
         <ExpansionHazardLayer events={expansionAttackSnapshots} resetKey={gameKey} />
         {/* S5~S8 보스 공격 소품(3D, 같은 스냅샷 읽기 전용). 스테이지 내내 살아 있고 텔레그래프 dispose 경로를 타지 않는다. */}
         <ExpansionBossPropLayer events={expansionAttackSnapshots} resetKey={gameKey} stageId={currentStageId} />
+      </group>
+      {/* 고정된 해 하나의 바닥 그림자(배경 소품은 진입 때 한 번 굽고, 로사리·보스·탈것은 매 프레임). */}
+      <group visible={!busRampageOn}>
+        <StagePlanarShadows resetKey={gameKey} stageId={currentStageId} />
       </group>
       <StageEntryRuntimeDiagnostics gameKey={gameKey} />
       {/* 마틸다 즉사 손키스 하트(frameloop='never' 동안 자기 rAF로만 그린다). */}

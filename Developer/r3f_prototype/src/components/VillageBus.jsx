@@ -32,6 +32,7 @@ import {
   startBossVanPass, stepVillageBus,
 } from '../lib/villageBus.js'
 import VillageBusModel from './VillageBusModel.jsx'
+import { registerPlanarShadowCaster } from '../lib/planarShadow.js'
 
 const MATILDA_TYPE = 'B01'
 const WARN_Y = 0.04
@@ -222,6 +223,12 @@ export default function VillageBus({ stageId, gameKey }) {
       try { emitSfx({ id: 'slteraCrash', volume: 0.55, rate: 0.85 }) } catch { /* 오디오는 선택 사항 */ }
     }
   })
+
+  useEffect(() => {
+    const releaseBus = registerPlanarShadowCaster(busRef, { width: 1.8, depth: 3.7, height: 1.85, shape: 'box' })
+    const releaseVan = registerPlanarShadowCaster(vanRef, { width: 1.8 * VAN_MODEL_SCALE, depth: 3.7 * VAN_MODEL_SCALE, height: 1.85 * VAN_MODEL_SCALE, shape: 'box' })
+    return () => { releaseBus(); releaseVan() }
+  }, [])
 
   if (!cfg) return null
   return (

@@ -102,9 +102,9 @@ function drawnBodyInstances() {
   }
   return n
 }
-// The blob shadow: the only instanced MeshBasicMaterial at 30% black (see ZombieInstanceLayer).
+// The planar floor shadow (lib/planarShadow.js, see ZombieInstanceLayer).
 function drawnShadowInstances() {
-  const shadow = meshes.find((mesh) => mesh instanceof THREE.InstancedMesh && mesh.material?.type === 'MeshBasicMaterial' && mesh.material.opacity === 0.3 && mesh.material.color.getHex() === 0)
+  const shadow = meshes.find((mesh) => mesh instanceof THREE.InstancedMesh && mesh.name === 'planar-character-shadow')
   return shadow ? shadow.count : 0
 }
 function nonZeroInstances(mesh) {

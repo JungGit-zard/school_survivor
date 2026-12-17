@@ -131,7 +131,7 @@ describe('ZombieInstanceLayer GPU prefix uploads', () => {
     expect(source).toContain('markResetMeshes(all.out, { matrix: true })')
     expect(source).toContain('markResetMeshes(all.bars, { matrix: true, alpha: true })')
     expect(source).toContain('markResetMeshes(all.cue, { matrix: true, color: true })')
-    expect(source).toContain('markInstancedMeshFullUpdate(all.shadow, { matrix: true, alpha: true })')
+    expect(source).toContain('markInstancedMeshFullUpdate(all.shadow, { matrix: true })')
     expect(source).toContain('markInstancedMeshFullUpdate(all.smoke, { matrix: true, alpha: true })')
   })
 })

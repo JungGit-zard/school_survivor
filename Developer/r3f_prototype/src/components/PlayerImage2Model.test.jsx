@@ -12,7 +12,7 @@ describe('Player graphics rollback with comparison-only Image2 GLB', () => {
     const player = read('./Player.jsx')
 
     expect(player).toContain("import PlayerV9Model from './PlayerV9Model.jsx'")
-    expect(player).toContain('<PlayerV9Model movingRef={movingRef} hitFlashToken={hitFlashToken} previewArmAction={previewArmAction} gameplay={gameplay} outfit={outfit} />')
+    expect(player).toContain('<PlayerV9Model movingRef={movingRef} hitFlashToken={hitFlashToken} previewArmAction={previewArmAction} gameplay={gameplay} outfit={outfit} shadow={floorShadow} />')
     expect(player).not.toContain('modelVariant="image2"')
   })
 
@@ -24,7 +24,7 @@ describe('Player graphics rollback with comparison-only Image2 GLB', () => {
     expect(playerMesh).not.toContain('PLAYER_IMAGE2_GLB_PARTS')
     expect(playerMesh).not.toContain('PlayerImage2Mesh')
     expect(playerMesh).not.toContain('modelVariant')
-    expect(playerMesh).toContain("export default function PlayerMesh({ groupRef, movingRef, hitFlashToken = 0, previewArmAction = null, outfit = 'default', idleRig = null })")
+    expect(playerMesh).toContain("export default function PlayerMesh({ groupRef, movingRef, hitFlashToken = 0, previewArmAction = null, outfit = 'default', idleRig = null, shadow = true })")
     expect(playerMesh).toContain('<StudioTunedGroup itemId="player">')
     expect(playerMesh).toContain('getCachedChamferedBoxGeo(...size, PLAYER_CHARACTER_CHAMFER_STEPS)')
   })

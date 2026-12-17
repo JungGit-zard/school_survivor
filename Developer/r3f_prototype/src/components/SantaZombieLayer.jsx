@@ -3,18 +3,19 @@
 // Same split as ProceduralFaceZombieLayer (E07):
 //  - simulation (movement, flee, contact, HP, death)   : enemyPool + enemySimulation (levelmini)
 //  - health bar / spawn "poof" smoke                    : ZombieInstanceLayer (santa codes = 0 instanced parts)
-//  - body + soft ground shadow                          : this layer
+//  - body                                               : this layer
+//  - ground shadow                                      : StagePlanarShadows (registered below)
 //
 // Only one of each type is alive at a time (santaEvent.js skips a spawn while one lives),
 // so each type gets two fixed slots (headroom for a death/spawn overlap frame).
 // Facing comes from the slot's own position deltas (pool.yaw as the first-frame fallback),
 // and XSG's flee gait reads pool.state (6 = COIN_FLEE) with measured speed as backup.
-import { createRef, useMemo } from 'react'
-import * as THREE from 'three'
+import { createRef, useEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { enemyPool, screenBounds } from '../lib/refs.js'
 import { enemyTypeToCode } from '../lib/enemyEntityPool.js'
 import { SPAWN_REVEAL_MS } from './PooledEnemyVisuals.js'
+import { registerPlanarShadowCaster } from '../lib/planarShadow.js'
 import SantaZombieMesh, { SANTA_SACK_ZOMBIE_TYPE, SANTA_SLEIGH_ZOMBIE_TYPE } from './SantaZombieMeshes.jsx'
 
 const MAX_POOL_SLOTS = 200
@@ -24,9 +25,11 @@ const POOL_STATE_COIN_LURE = 5
 // The sleigh is long: keep drawing it while its centre is up to this far outside the
 // gameplay rectangle so Rudolph can enter before the entity centre does.
 const OFFSCREEN_MARGIN = 3.2
-// Shadow ellipse (model units before the per-entity scale): sack Santa ~ round, sleigh long.
-const SHADOW_SIZE = Object.freeze({ XSG: [1.25, 1.05], XSL: [1.25, 3.7] })
-const SHADOW_OFFSET_Z = Object.freeze({ XSG: -0.12, XSL: 0 })
+// Planar shadow size (model units before the per-entity scale): sack Santa = a person, sleigh = a long box.
+const SHADOW_FIT = Object.freeze({
+  XSG: { width: 2, height: 1.75, footY: -0.63 },
+  XSL: { width: 0.95, depth: 3, height: 1.1, footY: -0.63, shape: 'box' },
+})
 
 export function getSantaLayerTypeCodes() {
   return { XSG: enemyTypeToCode(SANTA_SACK_ZOMBIE_TYPE), XSL: enemyTypeToCode(SANTA_SLEIGH_ZOMBIE_TYPE) }
@@ -47,30 +50,18 @@ export function santaSackFleeHint(poolState) {
   return undefined
 }
 
-let _shadowGeometry = null
-let _shadowMaterial = null
-function shadowGeometry() {
-  if (!_shadowGeometry) _shadowGeometry = new THREE.CircleGeometry(0.5, 24).rotateX(-Math.PI / 2)
-  return _shadowGeometry
-}
-function shadowMaterial() {
-  if (!_shadowMaterial) _shadowMaterial = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false })
-  return _shadowMaterial
-}
-
 function makeSlots(type) {
   return Array.from({ length: SANTA_LAYER_SLOTS_PER_TYPE }, () => ({
     type,
     group: createRef(),
     turn: createRef(),
-    shadow: createRef(),
     state: { current: { flash: false, fleeing: undefined } },
     track: { index: -1, generation: -1, x: 0, z: 0, yaw: 0 },
   }))
 }
 
 function driveSlot(slot, pool, index, delta) {
-  const group = slot.group.current; const turn = slot.turn.current; const shadow = slot.shadow.current
+  const group = slot.group.current; const turn = slot.turn.current
   if (!group || !turn) return
   const track = slot.track
   const x = pool.posX[index]; const z = pool.posZ[index]
@@ -94,11 +85,6 @@ function driveSlot(slot, pool, index, delta) {
   group.scale.setScalar(scale)
   group.visible = true
   turn.rotation.y = track.yaw
-  if (shadow) {
-    // ground shadow: flat at the floor, oriented with the body. No outline under the feet.
-    shadow.position.set(0, (0.018 - pool.posY[index]) / scale, SHADOW_OFFSET_Z[slot.type])
-    shadow.visible = true
-  }
   slot.state.current.flash = pool.hitFlashTimer[index] > 0
   slot.state.current.fleeing = slot.type === SANTA_SACK_ZOMBIE_TYPE ? santaSackFleeHint(pool.state[index]) : undefined
 }
@@ -113,6 +99,10 @@ function hideSlot(slot) {
 export default function SantaZombieLayer() {
   const slots = useMemo(() => ({ XSG: makeSlots(SANTA_SACK_ZOMBIE_TYPE), XSL: makeSlots(SANTA_SLEIGH_ZOMBIE_TYPE) }), [])
   const codes = useMemo(() => getSantaLayerTypeCodes(), [])
+  useEffect(() => {
+    const releases = ['XSG', 'XSL'].flatMap((type) => slots[type].map((slot) => registerPlanarShadowCaster(slot.turn, SHADOW_FIT[type])))
+    return () => releases.forEach((release) => release())
+  }, [slots])
 
   useFrame((_, delta) => {
     const pool = enemyPool
@@ -134,7 +124,6 @@ export default function SantaZombieLayer() {
       {['XSG', 'XSL'].flatMap((type) => slots[type].map((slot, n) => (
         <group key={`${type}${n}`} ref={slot.group} visible={false} name={`santa-layer-${type}-${n}`}>
           <group ref={slot.turn}>
-            <mesh ref={slot.shadow} geometry={shadowGeometry()} material={shadowMaterial()} scale={[SHADOW_SIZE[type][0], 1, SHADOW_SIZE[type][1]]} renderOrder={1} raycast={() => null} />
             <SantaZombieMesh type={type} stateRef={slot.state} />
           </group>
         </group>

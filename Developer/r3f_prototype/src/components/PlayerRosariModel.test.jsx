@@ -534,7 +534,7 @@ describe('Player rosari gameplay outfit', () => {
     expect(source()).toContain("from '../lib/rosariOutfits.js'")
     expect(source(), 'v9 전용 리맵을 import하면 안 된다').not.toMatch(/^import .*playerV9Outfits/m)
     // 게임플레이 로자리 분기도 의상을 받는다.
-    expect(read('./Player.jsx')).toContain('<PlayerRosariModel movingRef={movingRef} hitFlashToken={hitFlashToken} previewArmAction={previewArmAction} gameplay={gameplay} outfit={outfit} />')
+    expect(read('./Player.jsx')).toContain('<PlayerRosariModel movingRef={movingRef} hitFlashToken={hitFlashToken} previewArmAction={previewArmAction} gameplay={gameplay} outfit={outfit} shadow={floorShadow} />')
   })
 })
 

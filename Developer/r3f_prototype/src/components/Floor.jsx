@@ -31,7 +31,7 @@ export default function Floor({ stageId = 'stage1' }) {
   const { halfX, halfZ } = getStageBounds(stageId)
 
   return (
-    <group>
+    <group name="stage-floor-root">
       <FloorVisual stageId={stageId} />
       {/* 맵 밖 카메라 이탈 자리를 바닥 타일로 채운다(Stage 1·4만, 충돌체 없음). */}
       <FloorBackdrop stageId={stageId} />

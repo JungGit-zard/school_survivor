@@ -79,6 +79,7 @@ import { getStageObjectSightObstacles, isStageObjectEnemyTrackingBlocked, isStag
 import { MATILDA_SHOVE_DISTANCE, MATILDA_SHOVE_MS, resolveMatildaShoveTarget } from '../lib/pajamaGuard.js'
 import { isPlayerWeaponSightBlocked } from '../lib/weaponTargeting.js'
 import ZombieMesh from './ZombieMesh.jsx'
+import { registerPlanarShadowCaster } from '../lib/planarShadow.js'
 import { BossPropRefsContext, createBossPropRefs } from './bossProps/bossPropRefs.js'
 import { B01WorldProps } from './bossProps/B01Props.jsx'
 import { B02WorldProps } from './bossProps/B02Props.jsx'
@@ -1255,6 +1256,10 @@ export function SpawnSmokeEffect(props) {
     : <BillboardSpawnSmokeEffect {...props} />
 }
 
+// 바닥 그림자 크기(모델 로컬 단위). 그림뿐이며 판정과 무관하다.
+const BOSS_SHADOW_FIT = Object.freeze({ width: 1.75, height: 1.69, footY: -0.63 })
+const MATILDA_SHADOW_FIT = Object.freeze({ width: 1.35, height: 1.35, footY: -0.31 })
+
 export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverride, isMatilda = false, runCrewDir = null }) {
   const rb       = useRef()
   const groupRef = useRef()
@@ -1632,6 +1637,8 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
       enemyBodies.delete(id)
     }
   }, [id, onDeath, spawnPos, stats.xp, type, cs, spawnRevealed, isMatilda])
+
+  useEffect(() => registerPlanarShadowCaster(groupRef, isMatilda ? MATILDA_SHADOW_FIT : BOSS_SHADOW_FIT), [isMatilda])
 
   useFrame((_, delta) => {
     if (!spawnRevealedRef.current) {

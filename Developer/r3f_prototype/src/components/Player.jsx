@@ -21,6 +21,7 @@ import { useAuthStore } from '../store/useAuthStore.js'
 import { resolvePlayerOutfitId } from '../lib/playerV9Outfits.js'
 import { DEFAULT_PLAYER_APPEARANCE, isPlayerAppearance } from '../lib/playerAppearance.js'
 import PlayerV9Model from './PlayerV9Model.jsx'
+import { registerPlanarShadowCaster } from '../lib/planarShadow.js'
 import { applyStage6StoryRosariPose } from '../lib/stage6StoryScene.js'
 import PlayerRosariModel from './PlayerRosariModel.jsx'
 import PlayerMesh from './PlayerMesh.jsx'
@@ -156,17 +157,17 @@ function PlayerHealEffect({ token = 0 }) {
   return null
 }
 
-export function PlayerVisual({ meshGroup, movingRef, hp, maxHp, hitFlashToken = 0, healFlashToken = 0, showHealthBar = true, previewArmAction = null, visualPose = PLAYER_UPRIGHT_POSE, comparisonModel = null, gameplay = false, outfit = 'default' }) {
+export function PlayerVisual({ meshGroup, movingRef, hp, maxHp, hitFlashToken = 0, healFlashToken = 0, showHealthBar = true, previewArmAction = null, visualPose = PLAYER_UPRIGHT_POSE, comparisonModel = null, gameplay = false, outfit = 'default', floorShadow = true }) {
   const appearance = resolvePlayerAppearance(comparisonModel ?? DEFAULT_PLAYER_APPEARANCE)
   return (
     <>
       <group position={visualPose.position} rotation={visualPose.rotation}>
         <group ref={meshGroup}>
           {appearance === 'legacy'
-            ? <PlayerMesh movingRef={movingRef} hitFlashToken={hitFlashToken} previewArmAction={previewArmAction} outfit={outfit} />
+            ? <PlayerMesh movingRef={movingRef} hitFlashToken={hitFlashToken} previewArmAction={previewArmAction} outfit={outfit} shadow={floorShadow} />
             : appearance === 'rosari'
-              ? <PlayerRosariModel movingRef={movingRef} hitFlashToken={hitFlashToken} previewArmAction={previewArmAction} gameplay={gameplay} outfit={outfit} />
-              : <PlayerV9Model movingRef={movingRef} hitFlashToken={hitFlashToken} previewArmAction={previewArmAction} gameplay={gameplay} outfit={outfit} />}
+              ? <PlayerRosariModel movingRef={movingRef} hitFlashToken={hitFlashToken} previewArmAction={previewArmAction} gameplay={gameplay} outfit={outfit} shadow={floorShadow} />
+              : <PlayerV9Model movingRef={movingRef} hitFlashToken={hitFlashToken} previewArmAction={previewArmAction} gameplay={gameplay} outfit={outfit} shadow={floorShadow} />}
         </group>
       </group>
       <PlayerHealEffect token={healFlashToken} />
@@ -214,6 +215,8 @@ export default function Player() {
   const currentStageId  = useGameStore((s) => s.currentStageId)
   const kissStage = useSyncExternalStore(subscribeMatildaKissStage, getMatildaKissStage)
   const visualPose = getPlayerVisualPoseTransform({ phase, deathCause, kissStage })
+  // 발밑 둥근 얼룩 대신 고정된 해의 방향 그림자(StagePlanarShadows.jsx). 쓰러지면 누운 모양 그대로 따라간다.
+  useEffect(() => registerPlanarShadowCaster(meshGroup, { width: 1, height: 0.9, footY: -0.32 }), [])
   if (gameplayClockRef.current === null) gameplayClockRef.current = createGameplayFixedStepClock()
 
   // The arm/bag pose globals are shared with every other player model (title, Studio
@@ -394,7 +397,7 @@ export default function Player() {
     >
       <CuboidCollider args={[0.136, 0.32, 0.136]} />
       <group ref={launchLiftRef}>
-        <PlayerVisual meshGroup={meshGroup} movingRef={movingRef} hp={hp} maxHp={maxHp} hitFlashToken={hitFlashToken} healFlashToken={healFlashToken} visualPose={visualPose} comparisonModel={comparisonModel ?? savedAppearance} outfit={savedOutfit} gameplay />
+        <PlayerVisual meshGroup={meshGroup} movingRef={movingRef} hp={hp} maxHp={maxHp} hitFlashToken={hitFlashToken} healFlashToken={healFlashToken} visualPose={visualPose} comparisonModel={comparisonModel ?? savedAppearance} outfit={savedOutfit} gameplay floorShadow={false} />
       </group>
       {import.meta.env.DEV && comparisonModel && (
         <Html position={[0, 1.12, 0]} center style={{ pointerEvents: 'none', whiteSpace: 'nowrap', fontSize: 12, color: '#fff', background: '#111c', padding: '3px 6px', borderRadius: 4 }}>
