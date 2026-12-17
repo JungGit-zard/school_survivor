@@ -16,14 +16,14 @@ import kerbUrl from '../../assets/textures/schoolyard/kerb.webp?url'
 // Stage 6/7 look like another game next to the painted Stage 1-5 floors (Terry 12-04 「갑자기 너무 달라」). Everything is flat (no colliders) and derived
 // from the arena size + goal data, so it follows whatever stage 6 bounds the stage data defines.
 // One draw call per mesh, same meshes as before.
-// 2026-12-18: the lawn map is one clean green with small hard blade marks (scripts/paint_schoolyard_grass.py) and the
-// in-shader cloud variation is gone; the mowing stripes are two clean greens. Goalmouth mud, tufts and balls live in
-// schoolyardGroundDetail.js.
+// 2026-12-18: the lawn is the Grass004 photo again with its blades visible, cleaned (scripts/paint_schoolyard_grass.py: no
+// clouds, no brown, crisp blades) and brighter; the in-shader cloud variation is gone and the mowing stripes are two clear
+// greens. Goalmouth mud, tufts and balls live in schoolyardGroundDetail.js.
 //
 // Detail maps are plain multipliers (mean 0.80, no colour space); the toon material colour sets each such
 // surface's average tone. grass.webp is an sRGB colour map: its material colour is only a light tint.
 // Colours were checked in the browser against real telegraphs: yellow cue ≥ 20 ΔE and red ≥ 33.5 ΔE on
-// every surface a telegraph can hit. (2026-12-18 greens, material tones: yellow ≥ 27 ΔE, red ≥ 45.)
+// every surface a telegraph can hit.
 export const SCHOOLYARD_GROUND_COLORS = Object.freeze({
   // Measured 2026-11-17 on the textured surfaces (start-of-windup telegraphs, 0.4 opacity; ΔE76 mean /
   // darkest 10% / lightest 10% of the ground under the circle, white paint excluded):
@@ -33,8 +33,10 @@ export const SCHOOLYARD_GROUND_COLORS = Object.freeze({
   paving: '#C9C2B4', line: '#F7F4EA',
 })
 // World units per texture repeat.
-const TILE = Object.freeze({ grass: 4, track: 2.2, kerb: 1.6, sand: 2.4, paving: 2.6 })
+const TILE = Object.freeze({ grass: 6, track: 2.2, kerb: 1.6, sand: 2.4, paving: 2.6 })
 const DETAIL_MEAN = 0.8
+// Mean colour of grass.webp in linear light (PROVENANCE.json maps.grass.meanLinear; checked by OutdoorGroundDetail.test.js).
+export const GRASS_MEAN_LINEAR = Object.freeze([0.1231, 0.3452, 0.062])
 const URLS = { grass: grassUrl, track: trackUrl, kerb: kerbUrl, sand: sandUrl, paving: pavingUrl }
 // Colour (sRGB) maps; the others are grayscale detail multipliers.
 const COLOUR_MAPS = new Set(['grass'])
@@ -63,6 +65,13 @@ export function getSchoolyardTrackLayout({ halfX, halfZ, trackX = null }, goals 
   const touchX = turfR - 0.4 * k
   const goalLineZ = goals.length ? Math.min(...goals.map((g) => Math.abs(g.zUnits) - g.halfZUnits)) : zc
   return { k, lanes, laneW, band, kerbW, R, Ri, Ro, zc, turfR, touchX, goalLineZ }
+}
+
+// Mowing band of a point (0 = light, 1 = dark) and the average lawn colour there (linear rgb, for paint that fades into it).
+export const schoolyardStripe = ({ k, zc, turfR }, z) => Math.floor((z + zc + turfR) / (2 * k)) % 2
+export function schoolyardLawnTone(layout, z) {
+  const tint = new THREE.Color(schoolyardStripe(layout, z) ? SCHOOLYARD_GROUND_COLORS.grassStripe : SCHOOLYARD_GROUND_COLORS.grass)
+  return [tint.r * GRASS_MEAN_LINEAR[0], tint.g * GRASS_MEAN_LINEAR[1], tint.b * GRASS_MEAN_LINEAR[2]]
 }
 
 // ── geometry helpers (flat, y-up, world-xz UVs) ──

@@ -61,11 +61,11 @@ const groundMaps = (ground) => {
 const srcOf = (texture) => String(texture.userData.url ?? '')
 
 describe('Stage 6/7 painted ground maps', () => {
-  it('every map file is a painted 256 px WebP and the photo JPEGs are gone', () => {
+  it('every map file is a painted WebP (256 px, the lawn 512 px) and the photo JPEGs are gone', () => {
     for (const name of PAINTED) {
       const file = resolve(DIR, `${name}.webp`)
       expect(existsSync(file), name).toBe(true)
-      expect(webpSize(readFileSync(file)), name).toEqual([256, 256])
+      expect(webpSize(readFileSync(file)), name).toEqual(name === 'grass' ? [512, 512] : [256, 256])
       expect(existsSync(resolve(DIR, `${name}.jpg`)), `${name}.jpg`).toBe(false)
     }
     const prov = JSON.parse(readFileSync(resolve(DIR, 'PROVENANCE.json'), 'utf8'))
@@ -74,10 +74,11 @@ describe('Stage 6/7 painted ground maps', () => {
       const m = prov.maps[name]
       expect(m.bytes, name).toBe(readFileSync(resolve(DIR, `${name}.webp`)).byteLength)
       expect(m.amplitude, name).toBeLessThanOrEqual(0.11) // painted: low contrast (the photo maps were 0.09-0.15 + the raw grass photo)
-      expect(m.levels, name).toBeLessThanOrEqual(4)
+      if (name !== 'grass') expect(m.levels, name).toBeLessThanOrEqual(4)
     }
     expect(prov.maps.grass.kind).toBe('colour')
-    // 2026-12-18: the lawn is drawn by its own script (clean green + hard blade marks, no photo clouds).
+    // 2026-12-18: the lawn is the Grass004 photo Terry chose, cleaned by its own script (blades visible, no clouds).
+    expect(prov.maps.grass.source).toBe('ambientCG Grass004')
     expect(prov.maps.grass.script).toMatch(/paint_schoolyard_grass\.py/)
     expect(prov.script).toMatch(/build_schoolyard_ground_textures\.mjs/)
   })

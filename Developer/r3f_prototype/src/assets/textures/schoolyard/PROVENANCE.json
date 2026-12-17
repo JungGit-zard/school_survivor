@@ -70,23 +70,32 @@
       "median": 5
     },
     "grass": {
-      "source": "original (drawn by the script, no photo)",
-      "previous": "ambientCG Grass004 (painted 2026-12-05)",
+      "source": "ambientCG Grass004",
+      "member": "Grass004_1K-JPG_Color.jpg",
+      "memberSha256": "9e1c60da44b34a9738b1256ba827541f097dc583521b1d281e61b5f4b4217bc5",
       "script": "scripts/paint_schoolyard_grass.py",
-      "bytes": 918,
-      "sha256": "05ae0d23cfdc2e7275af212680f7d23a7c2cfbc8cc0806738ba81cb093f42a52",
+      "bytes": 24244,
+      "sha256": "d61d2dae141b16d549e6405e082f671b289d9bae0f6a39acb222c7ce648e6937",
       "kind": "colour",
-      "size": 256,
-      "amplitude": 0.1,
-      "levels": 4,
-      "meanLinearLuminance": 0.1676
+      "size": 512,
+      "quality": 60,
+      "amplitude": 0.07,
+      "cloudSigma": 30,
+      "kuwaharaRadius": 2,
+      "hue": 0.65,
+      "meanLinear": [
+        0.1231,
+        0.3452,
+        0.062
+      ],
+      "meanLinearLuminance": 0.1768
     }
   },
   "modifications": [
     "Detail maps (track, sand, paving, kerb), painted 2026-12-05: only the 1K Color map of each material is used; it is converted to luminance, blurred (blurSigma, removes the photo grain), hard-posterised to a few flat levels, median-filtered into rounded painted blobs, lightly anti-aliased, normalised to mean 0.80 with the small listed amplitude and written as a 256x256 WebP. paving also gets thin painted joint lines from its own AmbientOcclusion map (seams: darkest share of texels, depth darker). At runtime the map multiplies a toon material colour chosen per surface (schoolyardGround.js / villageGround.js), so these files carry no colour of their own.",
     "grass.webp, painted 2026-12-05: the Grass004 photo reduced to its own mean colour plus flat, softly edged lighter/darker patches (posterised large-scale luminance, median-filtered; lighter patches lean warm, darker cool) and a faint trace (grain share) of the blade grain, 256x256 sRGB WebP. It covers the whole Stage 6 field floor and the Stage 7 grass under a light tint, with the cheap in-shader macro variation from the same map.",
     "2026-12-05: the photographic JPEG maps (grass.jpg, track.jpg, sand.jpg, paving.jpg, kerb.jpg) were replaced by the painted WebP maps; 2026-11-21: the former turf.jpg, outfield.jpg and dirt.jpg were removed.",
-    "grass.webp, repainted 2026-12-18 (gauntlet \"outdoor\"): the soft cloudy patches read as a stretched photo under the blocky characters, so the lawn is now one clean green with small hard-edged blade marks (4 tones, lossless WebP); the mowing stripes are vertex tints in schoolyardGround.js."
+    "grass.webp, cleaned 2026-12-18: the whole Grass004 photo with its blades visible; slow clouds and brown/grey tints removed, photo noise smoothed into small crisp blades (edge-keeping filter), brighter clear green, 512x512 sRGB WebP. The mowing stripes are vertex tints in schoolyardGround.js."
   ],
   "script": "scripts/build_schoolyard_ground_textures.mjs (--src F:/ezs-work/assets_cc0/textures)"
 }

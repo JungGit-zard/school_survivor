@@ -7,11 +7,14 @@ import { createGroundPaint, createGroundScatter, groundHash as hash } from './gr
 // On top: tactile paving at the crossings, manholes and drains, a chalk hopscotch, dropped worksheets and fallen leaves.
 // Three draw calls (inlay, decals, scatter). No colliders: everything is flat, leaves and sprouts are ankle-high.
 export const VILLAGE_PLAZA_COLORS = Object.freeze({
-  checker: '#A39A8F', lattice: '#776D64', border: '#5A4F47', brick: '#7C5244', brickDark: '#694437', tan: '#93806A', trim: '#BDB4A5',
-  crest: '#43627A', petal: '#CFC6B6', petalTip: '#B98088', heart: '#BE9138',
+  checker: '#A39A8F', slabLight: '#AEA598', slabWarm: '#A08F80', lattice: '#776D64', border: '#5A4F47', cabochon: '#83594A', trim: '#BDB4A5',
+  // light clay, not deep red: the red charge lines and circles have to stand out on the walk
+  brick: '#97705C', brickLight: '#A27D68', brickDeep: '#89634F',
+  // the crest lies in the middle of the fight: tones of the plaza itself, about a third closer together than the rest
+  crestRim: '#6E645B', wedge: '#8E7566', tan: '#978A7B', crestTrim: '#ABA193', crest: '#5F7482', petal: '#B9B0A2', petalTip: '#A68A89', heart: '#A98E5C',
 })
 const C = VILLAGE_PLAZA_COLORS
-const D = { face: '#6F6A63', joint: '#8F8A81', tactile: '#BE9130', dome: '#DDB34A', iron: '#55585C', rim: '#85888C', slot: '#2E3033', seam: '#35383C', crack: '#655C54', paper: '#E9E5DA', ink: '#8E99A8', chalk: '#DDD7CA', chalkPink: '#DDA0AE', chalkBlue: '#97BCD2' }
+const D = { face: '#6F6A63', joint: '#8F8A81', tactile: '#BE9130', dome: '#DDB34A', iron: '#55585C', rim: '#85888C', slot: '#2E3033', seam: '#44474B', crack: '#655C54', paper: '#E9E5DA', ink: '#8E99A8', chalk: '#DDD7CA', chalkPink: '#DDA0AE', chalkBlue: '#97BCD2' }
 const LEAVES = ['#C8742C', '#D6A03E', '#A44C2A', '#B8892F']
 // Heights: between the shop-front pavers (−0.026) and the roads (−0.022), and above the kerbs (−0.016), see villageGround.js.
 export const VILLAGE_DETAIL_Y = Object.freeze({ inlay: -0.0225, decals: -0.0105 })
@@ -30,9 +33,14 @@ export function createVillageGroundDetail({ layout, obstacles = [] }) {
     // checkered field + stone lattice (rows mirrored about the crest)
     const cols = [-5.2, -3.9, -2.4, -0.9, 0.9, 2.4, 3.9, 5.2], rows = [z0 + B, -6, -4.5, -1.5, 0, z1 - B]
     for (let i = 0; i < cols.length - 1; i++) for (let j = 0; j < rows.length - 1; j++) if ((i + j) % 2) inlay.box(cols[i], cols[i + 1], rows[j], rows[j + 1], C.checker, { tile: 2.2 })
+    // replaced slabs: single stones in two close tones, so the field is not one even sheet
+    for (let i = 0; i < 26; i++) {
+      const x = Math.round(((hash(i * 3.7) - 0.5) * 9.6) / 0.6) * 0.6, z = rows[0] + 0.15 + Math.floor((hash(i * 5.3) * (rows[5] - rows[0] - 0.4)) / 0.3) * 0.3
+      inlay.rect(x, z, 0.56, 0.27, i % 2 ? C.slabLight : C.slabWarm, { tile: 2.2 })
+    }
     for (const x of cols.slice(1, -1)) inlay.box(x - 0.05, x + 0.05, rows[0], rows[rows.length - 1], C.lattice)
     for (const z of rows.slice(1, -1)) inlay.box(-plazaX, plazaX, z - 0.05, z + 0.05, C.lattice)
-    for (const x of cols.slice(1, -1)) for (const z of rows.slice(1, -1)) inlay.rect(x, z, 0.27, 0.27, C.brick, { yaw: Math.PI / 4 })
+    for (const x of cols.slice(1, -1)) for (const z of rows.slice(1, -1)) inlay.rect(x, z, 0.27, 0.27, C.cabochon, { yaw: Math.PI / 4 })
     // slab borders along both roads and down the shop fronts
     for (const [a, b, inner] of [[z0, z0 + B, z0 + B], [z1 - B, z1, z1 - B], [Z.village[0] + kerbW, Z.village[0] + kerbW + B, Z.village[0] + kerbW + B], [Z.schoolWall[1] - kerbW - B, Z.schoolWall[1] - kerbW, Z.schoolWall[1] - kerbW - B]]) {
       inlay.box(-FAR, FAR, a, b, C.border, { tile: 4.4 })
@@ -42,6 +50,11 @@ export function createVillageGroundDetail({ layout, obstacles = [] }) {
     // brick walk: crosswalk A → crest → road B, and from the crest to the planters and shops
     const walk = (x0, x1, a, b, along) => {
       inlay.box(x0, x1, a, b, C.brick, { tile: 1.3 })
+      // single bricks in two close tones
+      for (let i = 0, n = Math.round((x1 - x0) * (b - a) * 2.2); i < n; i++) {
+        const w = along === 'z' ? 0.27 : 0.13, d = 0.4 - w, u = hash(i * 3.1 + x1), v = hash(i * 7.3 + a)
+        inlay.rect(x0 + 0.2 + Math.floor((u * (x1 - x0 - 0.4)) / w) * w, a + 0.2 + Math.floor((v * (b - a - 0.4)) / d) * d, w - 0.02, d - 0.02, i % 2 ? C.brickLight : C.brickDeep, { tile: 1.3 })
+      }
       if (along === 'z') for (const x of [x0, x1]) inlay.box(x - 0.045, x + 0.045, a, b, C.trim)
       else for (const z of [a, b]) inlay.box(x0, x1, z - 0.045, z + 0.045, C.trim)
     }
@@ -52,10 +65,10 @@ export function createVillageGroundDetail({ layout, obstacles = [] }) {
     for (const o of obstacles.filter((i) => /planter/.test(i.id))) { inlay.box(o.xUnits - 1, o.xUnits + 1, o.zUnits - 1, o.zUnits + 1, C.trim); inlay.box(o.xUnits - 0.93, o.xUnits + 0.93, o.zUnits - 0.93, o.zUnits + 0.93, C.border, { tile: 4.4 }) }
     // the school crest
     const { x, z, r } = K
-    inlay.disc(x, z, r, C.border, { n: 40, tile: 4.4 })
-    inlay.disc(x, z, r - 0.24, C.trim, { n: 40 })
-    for (let i = 0; i < 20; i++) inlay.ring(x, z, 1.5, r - 0.34, i % 2 ? C.brick : C.tan, { n: 2, a0: (i / 20) * Math.PI * 2, a1: ((i + 1) / 20) * Math.PI * 2, tile: 1.3 })
-    inlay.disc(x, z, 1.56, C.trim, { n: 30 })
+    inlay.disc(x, z, r, C.crestRim, { n: 40, tile: 4.4 })
+    inlay.disc(x, z, r - 0.24, C.crestTrim, { n: 40 })
+    for (let i = 0; i < 20; i++) inlay.ring(x, z, 1.5, r - 0.34, i % 2 ? C.wedge : C.tan, { n: 2, a0: (i / 20) * Math.PI * 2, a1: ((i + 1) / 20) * Math.PI * 2, tile: 1.3 })
+    inlay.disc(x, z, 1.56, C.crestTrim, { n: 30 })
     inlay.disc(x, z, 1.44, C.crest, { n: 30, tile: 2.2 })
     for (let i = 0; i < 5; i++) { // five-petal blossom, the usual shape of a Korean school badge
       const a = (i / 5) * Math.PI * 2, ux = Math.sin(a), uz = -Math.cos(a)
@@ -90,7 +103,7 @@ export function createVillageGroundDetail({ layout, obstacles = [] }) {
     for (const x of [-8, -0.1, 3.2, 8.2]) drain(x, Z.roadB[0] + 0.26)
     for (const x of [-5.6, 2.4, 5.8]) drain(x, Z.roadA[1] - 0.26)
     // tar seam round the asphalt repairs of road B (villageGround.js road-b-patches)
-    for (const [x, dz, w, d] of [[-6.6, 2.8, 1.7, 0.9], [1.4, 0.9, 2.3, 0.8], [5.6, 2.5, 1.3, 1.2]]) { const z = Z.roadB[0] + dz; for (const s of [-1, 1]) { decals.box(x - w / 2 - 0.03, x + w / 2 + 0.03, z + s * d / 2 - 0.03, z + s * d / 2 + 0.03, D.seam); decals.box(x + s * w / 2 - 0.03, x + s * w / 2 + 0.03, z - d / 2, z + d / 2, D.seam) } }
+    for (const [x, dz, w, d] of [[-6.6, 2.8, 1.7, 0.9], [1.4, 0.9, 2.3, 0.8], [5.6, 2.5, 1.3, 1.2]]) { const z = Z.roadB[0] + dz; for (const s of [-1, 1]) { decals.box(x - w / 2 - 0.016, x + w / 2 + 0.016, z + s * d / 2 - 0.016, z + s * d / 2 + 0.016, D.seam); decals.box(x + s * w / 2 - 0.016, x + s * w / 2 + 0.016, z - d / 2, z + d / 2, D.seam) } }
     // cracks in the plaza
     for (const pts of [[[-3.5, -5.2], [-3.1, -5.6], [-3.2, -6.1], [-2.6, -6.5]], [[3.4, -0.6], [3.0, -0.2], [3.3, 0.3]], [[2.9, -6.9], [2.4, -6.5], [2.5, -6.0]]]) for (let i = 1; i < pts.length; i++) decals.line(...pts[i - 1], ...pts[i], 0.045, D.crack)
     // chalk hopscotch beside the walk (사방치기) and a chalk flower across from it
@@ -118,7 +131,7 @@ export function createVillageGroundDetail({ layout, obstacles = [] }) {
   const scatter = createGroundScatter()
   const leaves = (cx, cz, rx, rz, n, seed) => { for (let i = 0; i < n; i++) { const a = hash(seed + i * 2.1) * Math.PI * 2, r = Math.sqrt(hash(seed + i * 5.7)); scatter.leaf(cx + Math.cos(a) * rx * r, cz + Math.sin(a) * rz * r, 0.9 + hash(seed + i) * 0.7, hash(seed + i * 3.9) * 6.28, LEAVES[i % LEAVES.length], 0.02 + hash(i) * 0.025) } }
   for (const o of obstacles.filter((i) => /planter/.test(i.id))) leaves(o.xUnits - Math.sign(o.xUnits) * 0.5, o.zUnits + 0.95, 0.9, 0.3, 20, o.xUnits * 7)
-  leaves(-2.6, z1 - 0.25, 0.7, 0.2, 18, 3); leaves(3.1, z1 - 0.2, 0.6, 0.2, 16, 8); leaves(-2.9, z0 + 0.3, 0.8, 0.22, 16, 14); leaves(2.2, z0 + 0.25, 0.5, 0.2, 12, 21); leaves(0, -4, 6, 4, 20, 33); leaves(1, 11, 6, 3.5, 12, 47)
+  leaves(-2.6, z1 - 0.25, 0.7, 0.2, 18, 3); leaves(3.1, z1 - 0.2, 0.6, 0.2, 16, 8); leaves(-2.9, z0 + 0.3, 0.8, 0.22, 16, 14); leaves(2.2, z0 + 0.25, 0.5, 0.2, 12, 21); leaves(-3.9, -7.4, 0.8, 0.3, 8, 33); leaves(4.4, -7.3, 0.6, 0.3, 8, 47)
   for (let i = 0; i < 18; i++) scatter.tuft((hash(i * 2.7) - 0.5) * 2 * halfX, i % 2 ? z1 + 0.02 : z1 - B - 0.02, 0.7 + hash(i) * 0.4, '#3F6E2E', '#6FA348', i)
   for (const [x, z] of [[-3.1, -5.6], [-2.6, -6.5], [3.0, -0.2], [2.4, -6.5]]) scatter.tuft(x, z, 0.9, '#3F6E2E', '#6FA348', x)
   group.add(scatter.build('village-ground-scatter'))

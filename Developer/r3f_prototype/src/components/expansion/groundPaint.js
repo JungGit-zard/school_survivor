@@ -9,10 +9,12 @@ export const groundHash = (n) => { const v = Math.sin(n * 127.1 + 311.7) * 43758
 
 export function createGroundPaint() {
   const P = [], UV = [], C = [], I = [], color = new THREE.Color()
+  // `hex` is one colour, or a function (point index, x, z) => hex | [r, g, b] (linear) for shaded pieces
   const push = (points, tris, hex, tile = 1.6) => {
     const base = P.length / 2
-    color.set(hex)
-    for (const [x, z] of points) { P.push(x, z); UV.push(x / tile, -z / tile); C.push(color.r, color.g, color.b) }
+    const tone = (c) => (Array.isArray(c) ? color.setRGB(c[0], c[1], c[2]) : color.set(c))
+    if (typeof hex !== 'function') tone(hex)
+    points.forEach(([x, z], i) => { if (typeof hex === 'function') tone(hex(i, x, z)); P.push(x, z); UV.push(x / tile, -z / tile); C.push(color.r, color.g, color.b) })
     I.push(...upTris(P, tris.map((i) => i + base)))
   }
   const api = {
@@ -36,17 +38,17 @@ export function createGroundPaint() {
       for (let i = 0; i < n; i++) { const k = i * 2; tris.push(k, k + 1, k + 2, k + 2, k + 1, k + 3) }
       push(points, tris, hex, tile)
     },
-    // Patch with a hard stepped edge (a ragged ellipse on a square grid, one rectangle per grid row).
-    stepped(cx, cz, rx, rz, hex, { cell = 0.14, seed = 1, rough = 0.28, tile } = {}) {
-      const rows = Math.ceil(rz / cell)
-      for (let r = -rows; r < rows; r++) {
-        const v = ((r + 0.5) * cell) / rz
-        if (Math.abs(v) >= 1) continue
-        const half = Math.sqrt(1 - v * v) * rx
-        const side = (k) => Math.round((half * (1 - rough * groundHash(seed * 17.3 + r * 3.7 + k))) / cell) * cell
-        const l = side(1), w = side(2)
-        if (l + w > 0) api.box(cx - l, cx + w, cz + r * cell, cz + (r + 1) * cell, hex, { tile })
+    // Patch with a soft uneven edge, still opaque: the middle is `hex`, the rim fades into `around` (the tone of the ground
+    // under it: hex, or (x, z) => [r, g, b] linear), so no see-through layer is needed.
+    soft(cx, cz, rx, rz, hex, around, { n = 18, seed = 1, rough = 0.3, core = 0.7, yaw = 0, tile } = {}) {
+      const c = Math.cos(yaw), s = Math.sin(yaw), points = [[cx, cz]], tris = []
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2, wave = Math.sin(a * 2 + seed * 1.7) * 0.3 + Math.sin(a * 3 + seed * 4.1) * 0.3 + (groundHash(seed * 13.7 + i) - 0.5) * 0.8
+        const r = 1 - rough * (0.5 + 0.5 * wave), inner = r * (core + (groundHash(seed * 7.9 + i) - 0.5) * 0.16)
+        for (const k of [inner, r]) { const x = Math.cos(a) * rx * k, z = Math.sin(a) * rz * k; points.push([cx + x * c + z * s, cz - x * s + z * c]) }
       }
+      for (let i = 0; i < n; i++) { const a = 1 + i * 2, b = 1 + ((i + 1) % n) * 2; tris.push(0, a, b, a, a + 1, b, b, a + 1, b + 1) }
+      push(points, tris, (i, x, z) => (i && i % 2 === 0 ? (typeof around === 'function' ? around(x, z) : around) : hex), tile)
     },
     quads: () => I.length / 6,
     build(name, { y, map, surface, renderOrder }) {

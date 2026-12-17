@@ -28,7 +28,7 @@ export const VILLAGE_GROUND_COLORS = Object.freeze({
   line: '#F4F2EA', yellow: '#E2B23A',
 })
 const MAP = Object.freeze({ paver: 'paving', road: 'track', kerb: 'kerb', sand: 'sand', grass: 'grass' })
-const TILE = Object.freeze({ paver: 2.2, road: 1.6, kerb: 1.6, sand: 2.4, grass: 4, urethane: 2.2 })
+const TILE = Object.freeze({ paver: 2.2, road: 1.6, kerb: 1.6, sand: 2.4, grass: 6, urethane: 2.2 })
 // Top faces (all below the telegraphs and the bus warning).
 // Overlapping layers keep ≥ 0.003 apart (2026-12-11 깜빡임): white stop lines cross the yellow centre lines and the
 // 「어린이 보호구역」 letters cross the white zigzags, so white / yellow / letters each get their own height

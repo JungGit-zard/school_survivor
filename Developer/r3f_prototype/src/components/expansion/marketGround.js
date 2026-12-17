@@ -18,13 +18,15 @@ import { expansionObstacleRotationY } from '../../lib/expansionContent.js'
 // side face along both edges; plot borders, plaza kerbs, gate lines and the paving checker moved under it (marketGroundDetail.js);
 // the grey shade pools and pale stains are gone, what lies on the path now reads as a puddle or a batter spill.
 // One mesh per surface; the small coloured details are vertex-coloured: 8 draw calls in all.
+// The path bricks are light clay with a grey stone band, not deep red (2026-12-18): red and orange attack warnings cross this path
+// all the time and sank into it (OutdoorGroundDetail.test.js checks the contrast). Nothing white lies on it: snowflakes do.
 export const MARKET_GROUND_COLORS = Object.freeze({
   // Mid-tones (Lab L ≈ 45–60) so the yellow caution and red danger telegraphs read on every surface (same rule as S7).
-  outer: '#948A80', path: '#AB5D47', pathBand: '#7E4033', pathEdge: '#8A4637', tile: '#7F5647', sidewalk: '#8B8782', plaza: '#8E8A84', asphalt: '#5D6064',
-  kerb: '#B9B5AC', drain: '#66686C', grate: '#7A7D82', pathKerb: '#C3BFB6', pathKerbFace: '#6E6A65', pathKerbJoint: '#97938B', diamond: '#CDBFA4',
+  outer: '#948A80', path: '#9A7360', pathLight: '#AB866C', pathDeep: '#94705A', pathBand: '#6B6862', pathBandStone: '#7A766E', pathBandJoint: '#5C5953', pathEdge: '#6F5547', tile: '#7F5647', sidewalk: '#8B8782', plaza: '#8E8A84', asphalt: '#5D6064',
+  kerb: '#B9B5AC', drain: '#66686C', grate: '#7A7D82', pathKerb: '#C3BFB6', pathKerbFace: '#6E6A65', pathKerbJoint: '#97938B', diamond: '#8E8A80',
   puddleRim: '#5B6F7C', puddle: '#7F9FB2', glint: '#F1F6F8', batterRim: '#A9813F', batter: '#E9D7A6', ring: '#A9A49B', ringDark: '#7F7B75',
   line: '#F4F2EA', yellow: '#E2B23A', iron: '#55585C', ironRim: '#94979A',
-  cardboard: '#B8936A', cardboardDark: '#9A7650', paper: '#EDE8DC', leaf: '#6E9A4A', chili: '#B8443A',
+  cardboard: '#B8936A', cardboardDark: '#9A7650', paper: '#C3B190', leaf: '#6E9A4A', chili: '#B8443A',
   // per-shop paver patches in front of each shop (west/east, north → south, plan §4-3)
   patchesWest: ['#A0857E', '#9C9078', '#7F9488', '#A08894', '#8A8098', '#8E9A7E'],
   patchesEast: ['#A09078', '#86949A', '#7F8C9E', '#A0889A', '#A08A90', '#8C9096'],
@@ -223,9 +225,20 @@ export function createMarketGround({ halfX, halfZ, obstacles = [], start, exit }
     if (path.length) paint(C.pathKerb, () => { const p = path[0]; rect(P, I, p.x, p.z, (hw + kerbW) * 2, kerbW, Math.atan2(p.tx, p.tz)) }) // end kerb at the gate
     paint(C.pathKerbJoint, () => { for (const line of edges) for (let i = 2; i < line.length - 1; i += 3) { const a = line[i - 1], b = line[i + 1]; rect(P, I, line[i][0], line[i][1], kerbW, 0.035, Math.atan2(b[0] - a[0], b[1] - a[1])) } })
     paint(C.pathEdge, () => { for (const side of [-1, 1]) polyline(P, I, offsetPath(path, side * (hw - 0.09)), 0.17) })
-    // centre band of darker bricks with cream diamonds, and an iron drain cover every 3 u of walk
+    // single bricks in two close tones, laid along the walk
+    for (const [hex, seed] of [[C.pathLight, 2.3], [C.pathDeep, 8.9]]) paint(hex, () => {
+      for (let i = 1; i < path.length - 1; i++) for (let j = 0; j < 2; j++) {
+        if (hash(i * 4.3 + j * 2.9 + seed) > 0.55) continue
+        const p = path[i], row = Math.floor(hash(i * seed + j * 5.1) * 4), off = (j ? 1 : -1) * (0.3 + row * 0.15)
+        rect(P, I, p.x - p.tz * off, p.z + p.tx * off, 0.135, 0.28, Math.atan2(p.tx, p.tz))
+      }
+    })
+    // centre gutter of grey setts: even cross joints, a lighter stone every fourth course, an iron drain cover every 3 u of walk
     paint(C.pathBand, () => ribbon(P, I, path, -0.2, 0.2))
-    paint(C.diamond, () => { for (let i = 1; i < path.length; i += 2) { const p = path[i]; rect(P, I, p.x, p.z, 0.17, 0.17, Math.atan2(p.tx, p.tz) + Math.PI / 4) } })
+    const courses = (hex, from, step, w, d) => paint(hex, () => { for (let i = from; i < path.length; i += step) { const p = path[i]; rect(P, I, p.x, p.z, w, d, Math.atan2(p.tx, p.tz)) } })
+    courses(C.pathBandStone, 2, 4, 0.4, 0.26)
+    courses(C.diamond, 2, 8, 0.2, 0.2)
+    courses(C.pathBandJoint, 1, 1, 0.4, 0.028)
     const drains = []
     if (path.length) for (let s = 1.5, i = 0; s < path[path.length - 1].s - 0.5; s += 3) { while (i < path.length - 1 && path[i].s < s) i++; drains.push(path[i]) }
     paint(C.ironRim, () => { for (const p of drains) rect(P, I, p.x, p.z, 0.42, 0.6, Math.atan2(p.tx, p.tz)) })
