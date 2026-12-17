@@ -30,8 +30,8 @@ import { B04_SOUP_CHAIN_COUNT, B04_SOUP_CHAIN_RADIUS, getB04SoupChainCircleStage
 
 // ── 공용 색 ─────────────────────────────────────────────────────────────────
 export const BOSS_SPECIAL_VISUALS = Object.freeze({
-  area: Object.freeze({ surface: TELEGRAPH_PALETTE.danger, surfaceOpacity: telegraphOpacity(0.28) }),
-  fill: Object.freeze({ surface: TELEGRAPH_PALETTE.danger, surfaceOpacity: telegraphOpacity(0.55) }),
+  area: Object.freeze({ surface: TELEGRAPH_PALETTE.danger, surfaceOpacity: telegraphOpacity(0.36) }),
+  fill: Object.freeze({ surface: TELEGRAPH_PALETTE.danger, surfaceOpacity: telegraphOpacity(0.66) }),
   impact: Object.freeze({ surface: TELEGRAPH_PALETTE.dangerStrike, surfaceOpacity: telegraphOpacity(0.85) }),
   // 감속(피해 없음) = 파랑 테두리. 웅덩이 안쪽은 기름 노랑.
   slowEdge: Object.freeze({ surface: muteTelegraphColor('#3f9bff'), surfaceOpacity: telegraphOpacity(0.7) }),

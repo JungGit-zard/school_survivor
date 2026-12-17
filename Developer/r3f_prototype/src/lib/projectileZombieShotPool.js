@@ -83,7 +83,7 @@ export const SHOT_KIND_INFO = Object.freeze({
   21: { key: 'musicNote', color: 0xff6fb0, size: 1.2 },
   22: { key: 'flask', color: 0x9bf04a, size: 1.3 },
   23: { key: 'paint', color: 0xb05cff, size: 1.1 },
-  24: { key: 'soundWave', color: 0xf0c23a, size: 1.4 },
+  24: { key: 'soundWave', color: 0xf0512e, size: 1.4 },
   25: { key: 'baseball', color: 0xffffff, size: 1.0 },
   26: { key: 'healCapsule', color: 0x7cf07c, size: 1.2 },
   27: { key: 'attendanceCard', color: 0xf4e8c8, size: 1.2 },

@@ -5,10 +5,11 @@
 // 가장자리 번짐 지오메트리는 lib/telegraphStyle.js(이 파일을 다시 내보낸다).
 
 // ── 색 ──────────────────────────────────────────────────────────────────────
-// 채도 ×0.7, 명도는 0.45 쪽으로 30% 당긴다(네온이 빠지고 살짝 차분해진다). 채도가 빠진 만큼 바닥과의 대비(ΔE)가 줄어드므로
+// 채도 ×0.7(Terry 규칙 그대로). 명도는 0.6 쪽으로 50% 당긴다 — 2026-12-18 이전엔 0.45 쪽 30%라 빨강이 바닥 위에서 흙빛으로 가라앉았다.
+// 채도가 빠진 만큼 바닥과의 대비(ΔE)가 줄어드므로
 // 불투명도는 ×1.3(상한 0.92)으로 보정한다 — 잔디·나무·타일·트랙·포장 6종 바닥 근사색에서 대비 평균이 이전과 같고(1.05배)
 // 가장 나쁜 경우(나무 바닥 위 주황 착탄 원)도 이전의 0.78배다. 근거: F:/ezs-work/backup/telegraph_style_20261122/.
-export const TELEGRAPH_MUTE = Object.freeze({ saturationScale: 0.7, lightnessTarget: 0.45, lightnessPull: 0.3 })
+export const TELEGRAPH_MUTE = Object.freeze({ saturationScale: 0.7, lightnessTarget: 0.6, lightnessPull: 0.5 })
 export const TELEGRAPH_OPACITY = Object.freeze({ gain: 1.3, max: 0.92 })
 /** 예전 불투명도 → 채도를 낮춘 색에 맞춘 불투명도(×gain, 상한 max). */
 export function telegraphOpacity(base) {
@@ -58,20 +59,20 @@ export function muteTelegraphColor(hex) {
 export const TELEGRAPH_SOURCE_COLORS = Object.freeze({
   caution: '#f5ce69', // 확장 보스·확장 적 windup(노랑)
   strike: '#f88578', // 확장 보스·확장 적 active
-  danger: '#e5333d', // 2차 신규 좀비 피해 예고 windup(빨강)
-  dangerStrike: '#c8102e', // 2차 신규 좀비 피해 예고 active
+  danger: '#ff3b36', // 피해 예고 windup(빨강 — 보스·적 공통)
+  dangerStrike: '#ff2a1c', // 피해 예고 active(타격 순간)
   stamp: '#d7263d', // B10 결재 도장 무늬
   blockade: '#22cbd2', // B02 복도 봉쇄선 예고
   blockadeActive: '#24edf0', // B02 봉쇄선 활성
   blockadeDone: '#0d6570', // B02 봉쇄선 종료
-  shuttle: '#f5b83d', // B03 왕복달리기 레인 예고
-  shuttleOutbound: '#ffd34e', // B03 가는 길
-  shuttleReturn: '#e6a81f', // B03 돌아오는 길
+  shuttle: '#ff8a2e', // B03 왕복달리기 레인 예고
+  shuttleOutbound: '#ff6a24', // B03 가는 길
+  shuttleReturn: '#ff5722', // B03 돌아오는 길
   shuttleStun: '#c99a43', // B03 기절(안전)
-  soup: '#f4ad32', // B04 국물 대폭발 예고
-  soupBlast: '#ff6b1f', // B04 폭발
-  cauldron: '#ffe576', // Stage 4 압력솥 끓는 중
-  cauldronFire: '#ff6b24', // Stage 4 압력솥 분출
+  soup: '#ff9326', // B04 국물 대폭발 예고
+  soupBlast: '#ff5a1c', // B04 폭발
+  cauldron: '#ff9a3a', // Stage 4 압력솥 끓는 중
+  cauldronFire: '#ff5620', // Stage 4 압력솥 분출
   impactMarker: '#ff8a2a', // 투사체 좀비 착탄 예정 원
   aimLine: '#ff3b3b', // 투사체 좀비 조준선
 })

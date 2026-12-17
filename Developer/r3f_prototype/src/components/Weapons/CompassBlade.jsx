@@ -148,7 +148,7 @@ function CompassBladeExplosion({ id, x, z, radius, onDone }) {
       blending: THREE.AdditiveBlending,
     }),
     innerRing: new THREE.MeshBasicMaterial({
-      color: 0xfff0a6,
+      color: 0xc9f4ff,
       transparent: true,
       opacity: 0.82,
       depthWrite: false,
@@ -156,7 +156,7 @@ function CompassBladeExplosion({ id, x, z, radius, onDone }) {
       blending: THREE.AdditiveBlending,
     }),
     outerRing: new THREE.MeshBasicMaterial({
-      color: 0xff8b35,
+      color: 0x3fa9ff,
       transparent: true,
       opacity: 0.72,
       depthWrite: false,
@@ -164,14 +164,14 @@ function CompassBladeExplosion({ id, x, z, radius, onDone }) {
       blending: THREE.AdditiveBlending,
     }),
     burst: new THREE.MeshBasicMaterial({
-      color: 0xffd76a,
+      color: 0x9fe8ff,
       transparent: true,
       opacity: 0.68,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     }),
     spark: new THREE.MeshBasicMaterial({
-      color: 0xfff0a6,
+      color: 0xc9f4ff,
       transparent: true,
       opacity: 0.95,
       depthWrite: false,

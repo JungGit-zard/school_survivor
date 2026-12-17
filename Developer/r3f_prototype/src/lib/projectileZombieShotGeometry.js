@@ -130,8 +130,8 @@ function paint_() {
 // E54 음파: 진행 방향으로 볼록한 노란 원호 두 겹.
 function soundWave() {
   return merge([
-    forwardArc(0.15, 0.022, Math.PI * 0.75, 0xf0c23a),
-    forwardArc(0.085, 0.02, Math.PI * 0.7, 0xffe38a),
+    forwardArc(0.15, 0.022, Math.PI * 0.75, 0xf0512e),
+    forwardArc(0.085, 0.02, Math.PI * 0.7, 0xff9a5c),
   ])
 }
 // E55 야구공: 흰 공 + 빨간 실밥 두 줄.

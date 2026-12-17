@@ -273,7 +273,7 @@ export const LineDrawTrailEffect = forwardRef(function LineDrawTrailEffect({
   const flashGeometry = getLineDrawFlashGeometry()
 
   const trailMat = useMemo(() => new THREE.MeshBasicMaterial({
-    color: 0xff2f42,
+    color: 0x3fd8ff,
     transparent: true,
     opacity: 0,
     depthWrite: false,
@@ -283,7 +283,7 @@ export const LineDrawTrailEffect = forwardRef(function LineDrawTrailEffect({
 
   const flashMats = useMemo(() => (
     Array.from({ length: LINE_DRAW_FLASH_POOL }, () => new THREE.MeshBasicMaterial({
-      color: 0xfff0f0,
+      color: 0xe8fbff,
       transparent: true,
       opacity: 0,
       depthWrite: false,

@@ -65,7 +65,7 @@ function upload(attribute, count, itemSize) {
 }
 
 export function createWaveRoleRingMeshes() {
-  const ring = ringMesh(WAVE_ROLE_RING_INNER, 1, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92, depthWrite: false, toneMapped: false }))
+  const ring = ringMesh(WAVE_ROLE_RING_INNER, 1, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false }))
   ring.setColorAt(0, color.setHex(0xffffff)); ring.instanceColor.setUsage(THREE.DynamicDrawUsage)
   ring.name = 'wave-role-ring'
   return { ring }

@@ -21,12 +21,13 @@ const CAULDRON_WARNING_OPACITY = telegraphOpacity(0.3)
 export const STAGE4_CAULDRON_GROUND_FILL = Object.freeze({
   warningColor: TELEGRAPH_PALETTE.cauldron, warningOpacity: CAULDRON_WARNING_OPACITY,
   warningOpacityGain: Math.round((telegraphOpacity(0.48) - CAULDRON_WARNING_OPACITY) * 1000) / 1000,
-  fireColor: TELEGRAPH_PALETTE.cauldronFire, fireOpacity: telegraphOpacity(0.55),
+  fireColor: TELEGRAPH_PALETTE.cauldronFire, fireOpacity: telegraphOpacity(0.55), growOpacity: telegraphOpacity(0.42),
 })
 export default function Stage4CauldronGroundWarning() {
   const scene = useThree((state) => state.scene)
   const root = useRef()
   const fill = useRef()
+  const grow = useRef()
   const fire = useRef()
   useFrame(() => {
     const state = useGameStore.getState()
@@ -44,12 +45,14 @@ export default function Stage4CauldronGroundWarning() {
     root.current.visible = visual.boiling || visual.bursting
     root.current.userData.progress = progress
     root.current.userData.hazardState = visual.bursting ? 'fire' : visual.boiling ? 'warning' : 'idle'
-    // 2026-11-14 Terry: 테두리·눈금 없이 원형 색상 하나. 남은 시간은 채움이 점점 진해지는 것으로만 읽힌다(맥동 없음).
+    // 2026-11-14 Terry: 테두리·눈금 없이 원형 색상만(맥동 없음). 2026-12-18: 안쪽 진한 원이 0 → 피해 반경으로 자라 닿는 순간 = 분출.
+    const clamped = Math.min(1, Math.max(0, progress))
+    if (grow.current) { grow.current.visible = visual.boiling && !visual.bursting; grow.current.scale.set(Math.max(0.001, clamped), Math.max(0.001, clamped), 1) }
     const material = fill.current?.material
     if (material) {
       const W = STAGE4_CAULDRON_GROUND_FILL
       material.color.set(visual.bursting ? W.fireColor : W.warningColor)
-      material.opacity = visual.bursting ? W.fireOpacity : W.warningOpacity + W.warningOpacityGain * Math.min(1, Math.max(0, progress))
+      material.opacity = visual.bursting ? W.fireOpacity : W.warningOpacity + W.warningOpacityGain * clamped
     }
     fire.current.visible = visual.bursting
   })
@@ -60,6 +63,10 @@ export default function Stage4CauldronGroundWarning() {
         <circleGeometry args={[radius, 64]} />
         <meshBasicMaterial color={STAGE4_CAULDRON_GROUND_FILL.warningColor} transparent opacity={STAGE4_CAULDRON_GROUND_FILL.warningOpacity} depthWrite={false} toneMapped={false} />
         <TelegraphFeather disc={radius} segments={64} renderOrder={8} />
+      </mesh>
+      <mesh ref={grow} name="pressure-cauldron-world-grow" visible={false} position={[0, 0.037, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={9}>
+        <circleGeometry args={[radius, 64]} />
+        <meshBasicMaterial color={STAGE4_CAULDRON_GROUND_FILL.fireColor} transparent opacity={STAGE4_CAULDRON_GROUND_FILL.growOpacity} depthWrite={false} toneMapped={false} />
       </mesh>
       <group ref={fire} visible={false} name="pressure-cauldron-world-fire">
         {Array.from({ length: 8 }, (_, index) => {

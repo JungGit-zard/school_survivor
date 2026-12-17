@@ -14,7 +14,7 @@ import {
 
 describe('DAMAGE_NUMBER_COLORS', () => {
   it('defines a distinct critical-hit color for enemy damage feedback', () => {
-    expect(DAMAGE_NUMBER_COLORS.critical).toBe('#ffb000')
+    expect(DAMAGE_NUMBER_COLORS.critical).toBe('#ffd91a')
     expect(DAMAGE_NUMBER_COLORS.critical).not.toBe(DAMAGE_NUMBER_COLORS.enemy)
   })
 })

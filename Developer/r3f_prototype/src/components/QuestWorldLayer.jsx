@@ -233,12 +233,13 @@ function QuestNoticeSymbolMaterial({ color }) {
   )
 }
 
-function QuestNoticeGlow({ color }) {
+// 2026-12-18: 노란 빛무리가 밝은 바닥에서 크림색 얼룩으로 떠 "!"가 안 읽혔다 → 납작한 파란 원판(퀘스트 = 파랑, 위험 = 빨강·주황).
+function QuestNoticeGlow() {
   return (
     <group name="quest-notice-symbol-glow">
-      <mesh position={[0, 0.02, -0.035]}>
-        <sphereGeometry args={[0.72, 16, 10]} />
-        <meshBasicMaterial color={color} transparent opacity={0.16} depthWrite={false} blending={THREE.AdditiveBlending} />
+      <mesh position={[0, 0.02, -0.25]} scale={[1, 1, 0.02]}>
+        <sphereGeometry args={[0.8, 24, 10]} />
+        <meshBasicMaterial color={0x2b86e8} transparent opacity={0.92} depthWrite={false} toneMapped={false} />
       </mesh>
     </group>
   )
@@ -342,7 +343,7 @@ export function QuestNoticeMarker({ position, symbol = '!', color = 0xffd84a }) 
   return (
     <group ref={groupRef} position={position} name={`quest-notice-marker-${symbol === '!' ? 'start' : 'question'}`}>
       <Billboard follow lockX={false} lockY={false} lockZ={false}>
-        <QuestNoticeGlow color={color} />
+        <QuestNoticeGlow />
         <group ref={symbolRef}>
           <QuestNoticeSymbol3D symbol={symbol} color={color} />
         </group>
