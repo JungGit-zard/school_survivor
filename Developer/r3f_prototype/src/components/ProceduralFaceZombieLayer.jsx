@@ -68,7 +68,7 @@ export function getCopyPaperMat() {
   if (!_paperMat) _paperMat = toonMat(COPY_PAPER_COLORS.body, 0.08)
   return _paperMat
 }
-// Same sky-blue uniform as the E07 bodies ZombieInstanceLayer draws (lib/crowdPalette.js).
+// Same uniform as the E07 bodies ZombieInstanceLayer draws (lib/crowdPalette.js).
 const UNIFORM = Object.freeze({ body: CROWD_UNIFORMS.E07.shirt, skin: CROWD_UNIFORMS.E07.skin, bottom: CROWD_UNIFORMS.E07.pants })
 const eaten = { scale: 1, lift: 0, spin: 0 }
 const FLASH = 1

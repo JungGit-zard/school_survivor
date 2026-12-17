@@ -19,6 +19,7 @@ import { getExpansionStageConfig } from '../../lib/expansionContent.js'
 import { VISIBLE_STAGE_IDS, getStageBounds } from '../../lib/stageConfig.js'
 import { EXPANSION_STAGE_VISUALS } from '../../lib/expansionVisuals.js'
 import { outlineMat } from '../../lib/toon.js'
+import { createCrowdOutlineMaterial } from '../../lib/crowdOutline.js'
 
 vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
   fillStyle: '', font: '', textAlign: '', textBaseline: '',
@@ -81,14 +82,18 @@ describe('zombie outlines are never hidden by the stage ground', () => {
     })
   }
 
-  it('the shared toon outline and every zombie layer test against that same stencil ref', () => {
+  it('the shared toon outline tests against that same stencil ref; the crowd layers no longer depend on it at all', () => {
     const hull = outlineMat()
     expect(hull.stencilRef).toBe(ZOMBIE_OUTLINE_STENCIL_REF)
     expect(hull.stencilFunc).toBe(THREE.NotEqualStencilFunc)
-    for (const file of ['../ZombieInstanceLayer.jsx', '../BlockyZombieLayer.jsx', '../MiniZombieLayer.jsx']) {
+    // 2026-12-18 lib/crowdOutline.js: the hull is pushed back in depth instead, so it also shows on bodies and desks
+    // behind a zombie. Only Rosari's pixels (stencil 3) keep it out.
+    const line = createCrowdOutlineMaterial()
+    expect(line.stencilRef).toBe(3); expect(line.stencilFunc).toBe(THREE.NotEqualStencilFunc); expect(line.stencilZPass).toBe(THREE.KeepStencilOp)
+    for (const file of ['../ZombieInstanceLayer.jsx', '../BlockyZombieLayer.jsx', '../MiniZombieLayer.jsx', '../zombieLookAccessories.js']) {
       const source = readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8')
-      expect(source, file).toMatch(new RegExp(`const OUTLINE = ${ZOMBIE_OUTLINE_STENCIL_REF}\\b`))
-      expect(source, file).toMatch(/stencilFunc = THREE\.NotEqualStencilFunc/)
+      expect(source, file).toMatch(/createCrowdOutlineMaterial\(|setCrowdOutlineState\(/)
+      expect(source, file).not.toMatch(/stencilFunc = THREE\.NotEqualStencilFunc; return x|stencilFunc = THREE\.NotEqualStencilFunc\n  return material/)
     }
   })
 })

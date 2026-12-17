@@ -18,8 +18,7 @@ import { ENEMY_RENDER_CULLED, ENEMY_VISUAL_WORLD_SCALE, POOLED_ENEMY_CAPACITY, S
 
 // Outer radius in body-local units (× visualScale × 0.333): just outside the arms (±0.5) and the blob shadow.
 export const WAVE_ROLE_RING_RADIUS = 0.62
-// 2026-12-18: a hint, not an alarm — half the band (was 74 %…100 %) and half the opacity, so danger marks and Rosari's
-// own ring (components/HeroSight.jsx) stand above it.
+// 2026-12-18: a hint, not an alarm — half the band (was 74 %…100 %) and half the opacity, so danger marks stand above it.
 export const WAVE_ROLE_RING_INNER = 0.87 // coloured band = 87 %…100 % of the radius
 export const WAVE_ROLE_RING_OPACITY = 0.5
 export const WAVE_ROLE_RING_Y = 0.026 // above floor decals (≤ 0.015) and the blob shadow (0.018)

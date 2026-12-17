@@ -22,6 +22,8 @@ import ErrorBoundary from './ErrorBoundary.jsx'
 import miniZombiesUrl from '../assets/models/kenney_mini/mini_zombies_kenney.glb?url'
 import { enemyPool, enemySimulationRuntime, playerPos, screenBounds } from '../lib/refs.js'
 import { getCrowdToonGradient } from '../lib/crowdToon.js'
+import { pushOutlineBack, setCrowdOutlineState } from '../lib/crowdOutline.js'
+import { crowdLookSet } from '../lib/crowdPalette.js'
 import { createOutlineGeometry } from '../lib/projectileZombieShotGeometry.js'
 import { markInstanceUpload } from '../lib/templateInstanceLayer.js'
 import { getBurstEventsForStage } from '../lib/burstEvents.js'
@@ -126,8 +128,10 @@ function makeBodyMaterial(atlas) {
 function makeOutlineMaterial() {
   const material = new THREE.MeshBasicMaterial({ color: 0x050209, side: THREE.BackSide, transparent: true, opacity: 0.96, depthWrite: false })
   material.name = 'mini-zombie-outline'
-  material.stencilWrite = true; material.stencilRef = OUTLINE; material.stencilFunc = THREE.NotEqualStencilFunc
-  return material
+  // Same line rule as the other crowd layers (lib/crowdOutline.js): it shows on every body behind this one.
+  material.onBeforeCompile = (shader) => { shader.vertexShader = pushOutlineBack(shader.vertexShader) }
+  material.customProgramCacheKey = () => 'mini-zombie-outline'
+  return setCrowdOutlineState(material)
 }
 
 // ── 모습 묶음 재질(시장 좀비 전용) ─────────────────────────────────────────────
@@ -177,7 +181,7 @@ export function makeLookBodyMaterial(atlas) {
 export function makeLookOutlineMaterial() {
   const material = makeOutlineMaterial()
   material.name = 'mini-zombie-look-outline'
-  material.onBeforeCompile = (shader) => { shader.vertexShader = injectLook(shader.vertexShader, false) }
+  material.onBeforeCompile = (shader) => { shader.vertexShader = pushOutlineBack(injectLook(shader.vertexShader, false)) }
   material.customProgramCacheKey = () => 'mini-zombie-look-outline'
   return material
 }
@@ -289,7 +293,7 @@ export function getMiniVariantSet(state, visualId, variantIndex) {
   const capacity = visual.chief ? CHIEF_CAPACITY : POOLED_ENEMY_CAPACITY
   let set
   if (visual.lookSet) {
-    const built = getMarketLookSet(state.assets.raw, visualId, visual.lookSet, createOutlineGeometry)
+    const built = getMarketLookSet(state.assets.raw, visualId, crowdLookSet(visualId, visual.lookSet), createOutlineGeometry)
     set = createLookSet(built, ensureLookResources(state), state.materials, capacity, `mini-${visualId}-${variantIndex}`)
     set.lurk = Boolean(visual.lurk)
     set.saleMarker = Boolean(visual.saleMarker)

@@ -12,7 +12,8 @@ import { DEFAULT_STUDIO_TUNING, GRAPHICS_STUDIO_TUNING_EVENT, getStudioZombieIte
 import { composeStudioPartMultiplier, composeStudioPartOffset, composeStudioPartTransformCache, getStudioOutlineScaleFactor, getStudioTransformProps, hasStudioMaterialTuning, tuneStudioColorInto } from './StudioTunedGroup.jsx'
 import { getCachedChamferedBoxGeo } from '../lib/toon.js'
 import { getCrowdToonGradient } from '../lib/crowdToon.js'
-import { crowdLook, crowdPalette, crowdRoleHex, separateSkin } from '../lib/crowdPalette.js'
+import { DEFAULT_OUTLINE_RGBA, createCrowdOutlineMaterial, fillDefaultOutline, installInstanceOutline } from '../lib/crowdOutline.js'
+import { CROWD_KIND_COLORS, CROWD_UNIFORMS, crowdLook, crowdPalette, crowdRoleHex, separateSkin } from '../lib/crowdPalette.js'
 import { POSED_ZOMBIE_ANIM_BASE_ROTATION, POSED_ZOMBIE_BASE, POSED_ZOMBIE_FIRST_TYPE_CODE, POSED_ZOMBIE_MARK_SLOT, POSED_ZOMBIE_PART_KEYS, POSED_ZOMBIE_PART_OUTLINES, POSED_ZOMBIE_PART_ROLES, POSED_ZOMBIE_TYPES, ZOMBIE_PALETTE, buildPosedZombieParts, buildPosedZombiePartsFromRig, buildPosedZombieStatePose, buildPosedZombieStatePoseFromRig } from './ZombieMesh.jsx'
 import { PROJECTILE_ZOMBIE_TYPE_CODES, PROJECTILE_ZOMBIE_TYPE_NAME_SLOTS, projectileZombieFaceId, PROJECTILE_ZOMBIE_MAX_PROPS, PROJECTILE_ZOMBIE_PROP_PARENTS, PROJECTILE_ZOMBIE_PROP_SHAPES, PROJECTILE_ZOMBIE_STATE_POSE_DELTAS, PROJECTILE_ZOMBIE_TYPES, PROJECTILE_ZOMBIE_VISUALS, getProjectileZombieSlotColors, getProjectileZombieTelegraphProgress, projectileZombieStatePhase } from '../lib/projectileZombieVisuals.js'
 import { NOVEL2_FIRST_TYPE_CODE, NOVEL2_TYPE_CODES, NOVEL2_TYPE_IDS } from '../lib/novelZombie2Content.js'
@@ -54,9 +55,9 @@ const tuneBase = new THREE.Color(); const tuneOut = new THREE.Color()
 export const HEALTH_BAR_STUDIO_ITEM_ID = 'ui-mini-health-bar'
 export const SPAWN_PUFF_STUDIO_ITEM_ID = 'vfx-zombie-spawn-puff'
 // 스튜디오 기본 외곽선(#050209, 불투명도 .96) — 인스턴스 외곽선 속성의 기본값이다.
-const DEFAULT_OUTLINE_RGBA = (() => { const c = new THREE.Color(DEFAULT_STUDIO_TUNING.outlineColor); return new Float32Array([c.r, c.g, c.b, DEFAULT_STUDIO_TUNING.outlineOpacity]) })()
 // 재질 표 한 칸 = 렌더 파트 하나: [r, g, b, 발광, 외곽선 r, g, b, 외곽선 불투명도, 외곽선 굵기 배율]
 export const MATERIAL_STRIDE = 9
+const MATERIAL_KEY_PARTS = 256 // colour key of a table slot = -2 - type * this - part (writePartLook)
 const OUTLINE = 1
 const RUN_TYPES = new Set([7, 8])
 const COIN_JINGLE_TYPE = 16
@@ -105,6 +106,9 @@ export function isDisguisedMimic(pool, i) { return pool.type[i] === MIMIC_TYPE_C
 const TYPE_ITEM_IDS = TYPE_NAMES.map((type) => type ? getStudioZombieItemId(type) : '')
 // Play-screen colours (lib/crowdPalette.js): the canonical palette with one uniform per fodder kind, skin apart from shirt, no near-black.
 const TYPE_PALETTES = TYPE_NAMES.map((type) => crowdPalette(type, ZOMBIE_PALETTE[type] || ZOMBIE_PALETTE.E01))
+// Outline hull spread per type: every body has a dark line, so a pile splits into bodies; the few specials get a clearly
+// thicker one than the fodder around them.
+const TYPE_OUTLINE_SPREAD = TYPE_NAMES.map((type) => (CROWD_UNIFORMS[type] ? 1.6 : 2.3))
 // Look variants (lib/zombieLooks.js, 2026-11-19): pool.look picks a colour set, build and accessories per zombie.
 // Look 0 is the original look and takes none of these paths.
 const LOOKS_BY_TYPE = TYPE_NAMES.map((type) => (type && !ZOMBIE_LOOK_EXCLUDED.includes(type) && ZOMBIE_LOOKS[type]?.map((look) => crowdLook(type, look))) || null)
@@ -112,7 +116,7 @@ const LOOKS_BY_TYPE = TYPE_NAMES.map((type) => (type && !ZOMBIE_LOOK_EXCLUDED.in
 const BASE_LOOK_BY_TYPE = TYPE_NAMES.map((type) => (type && ZOMBIE_BASE_LOOKS[type] && crowdLook(type, ZOMBIE_BASE_LOOKS[type])) || null)
 function lookPartHex(look, key, role) {
   const hex = role === 'skin' ? look.skin : role === 'shorts' ? look.pants : role === 'trim' ? look.band
-    : role === 'body' || role === 'jersey' ? (key === 'legL' || key === 'legR' ? look.pants : look.shirt) : null
+    : role === 'body' || role === 'jersey' ? (key === 'legL' || key === 'legR' ? look.pants : key === 'armL' || key === 'armR' ? look.sleeve ?? look.shirt : look.shirt) : null
   return hex ?? -1
 }
 const lookPlans = []
@@ -180,6 +184,25 @@ const RZG_OFFSET = RZT_OFFSET + RZT.length
 const COIN_JINGLE_OFFSET = RZG_OFFSET + RZG.length
 const POSED_SLOT_BASE = COIN_JINGLE_OFFSET + COIN_JINGLE.length
 const ALL_PARTS = STANDARD.concat(RUN, RZT, RZG, COIN_JINGLE, POSED)
+// One instanced mesh per box SHAPE, not per part (2026-12-18): left and right limbs, and the limbs of the box families
+// (standard, run, posed …), are the same boxes with the same material, so they share one body + outline pair of draw
+// calls. Part slots stay what they were for Studio tuning, level of detail and colours; only the mesh is shared.
+export const PART_MESH = new Int16Array(ALL_PARTS.length)
+export const MESH_PARTS = [] // a sample part of each mesh
+export const MESH_CAPACITY = [] // pool size x how often one zombie uses that shape
+{
+  const byShape = new Map(); let slot = 0
+  for (const family of [STANDARD, RUN, RZT, RZG, COIN_JINGLE, POSED]) {
+    const used = new Map()
+    for (const part of family) {
+      const key = `${part[2].join()}|${part[6] === 'chamfer2' ? 2 : 1}`
+      if (!byShape.has(key)) { byShape.set(key, MESH_PARTS.length); MESH_PARTS.push(part); MESH_CAPACITY.push(0) }
+      const index = byShape.get(key); PART_MESH[slot++] = index
+      used.set(index, (used.get(index) || 0) + 1)
+    }
+    for (const [index, n] of used) MESH_CAPACITY[index] = Math.max(MESH_CAPACITY[index], n * POOLED_ENEMY_CAPACITY)
+  }
+}
 
 // 타입별 파트 행. 12종이 같은 슬롯(= 같은 InstancedMesh)을 쓰면서 피벗·오프셋·포즈·비례만
 // 다르게 들고 간다. ZombieMesh의 buildPosedZombieParts 한 표에서 만들어지므로 공유 박스
@@ -221,8 +244,8 @@ const PROJ_STATE_POSE_BY_TYPE = PROJECTILE_ZOMBIE_TYPES.map((type) => {
 })
 // Slots: skin 0·5·7, shirt 3·4·6, trousers 8·10, shoes 9·11.
 const PROJ_SLOT_COLORS = PROJECTILE_ZOMBIE_TYPES.map((type) => {
-  const raw = getProjectileZombieSlotColors(type); const shirt = crowdRoleHex('body', raw[3])
-  return raw.map((hex, j) => (j === 0 || j === 5 || j === 7 ? separateSkin(hex, shirt) : j === 3 || j === 4 || j === 6 ? shirt : crowdRoleHex(j === 8 || j === 10 ? 'pants' : j === 9 || j === 11 ? 'shoe' : '', hex)))
+  const raw = getProjectileZombieSlotColors(type); const own = CROWD_KIND_COLORS[type]; const shirt = own?.shirt ?? crowdRoleHex('body', raw[3])
+  return raw.map((hex, j) => (j === 0 || j === 5 || j === 7 ? separateSkin(hex, shirt) : j === 3 || j === 4 || j === 6 ? shirt : j === 8 || j === 10 ? own?.pants ?? crowdRoleHex('pants', hex) : crowdRoleHex(j === 9 || j === 11 ? 'shoe' : '', hex)))
 })
 const PROJ_HEAD_BOX = PROJECTILE_ZOMBIE_TYPES.map((type) => PROJECTILE_ZOMBIE_VISUALS[type].rig.head.scale)
 const PROJ_FACE_ASPECT = PROJ_HEAD_BOX.map((box) => getFaceAspect(box))
@@ -285,8 +308,10 @@ function createDefaultStudioEmissive() {
 const partHexCache = []
 function pooledPartHex(type, role, pal, key = '') {
   const leg = role === 'body' && (key === 'legL' || key === 'legR')
+  const sleeve = role === 'body' && Number.isFinite(pal.sleeve) && (key === 'armL' || key === 'armR') // short sleeves
+  if (sleeve) return pal.sleeve
   const cache = partHexCache[type] ??= {}; const id = leg ? 'leg' : role
-  return cache[id] ??= leg && Number.isFinite(pal.bottom) ? pal.bottom : crowdRoleHex(role, canonicalPartHex(type, role, pal))
+  return cache[id] ??= leg && Number.isFinite(pal.bottom) ? pal.bottom : role === 'body' ? pal.body : crowdRoleHex(role, canonicalPartHex(type, role, pal)) // pal.body is a play-screen colour already
 }
 function canonicalPartHex(type, role, pal) {
   const run = type === 7; const fugitive = type === 13; const guard = type === 14
@@ -384,21 +409,32 @@ function setPartRotation(dst, key, time, type, state, posed = 0) {
   return dst.set(state === 'charge' ? .45 : 0, 0, 0)
 }
 function makeMat(eye = false) { const x = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: getCrowdToonGradient(), emissive: 0, emissiveIntensity: eye ? .9 : .12 }); x.stencilWrite = true; x.stencilRef = OUTLINE; x.stencilFunc = THREE.AlwaysStencilFunc; x.stencilZPass = THREE.ReplaceStencilOp; return x }
-function makeOutline() { const x = new THREE.MeshBasicMaterial({ color: 0x050209, side: THREE.BackSide, transparent: true, opacity: .96, depthWrite: false }); x.stencilWrite = true; x.stencilRef = OUTLINE; x.stencilFunc = THREE.NotEqualStencilFunc; return x }
 function makeCueMat() { const x = new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, depthWrite: false, toneMapped: false }); return x }
-function im(part, material) { const chamferSteps = part[6] === 'chamfer2' ? 2 : 1; const geometry = getCachedChamferedBoxGeo(...part[2], chamferSteps); const x = new THREE.InstancedMesh(geometry, material, POOLED_ENEMY_CAPACITY); x.frustumCulled = false; x.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i=0;i<POOLED_ENEMY_CAPACITY;i++) x.setMatrixAt(i,ZERO); x.count=0; x.visible=false; return x }
+function im(part, material, capacity) { const chamferSteps = part[6] === 'chamfer2' ? 2 : 1; const geometry = getCachedChamferedBoxGeo(...part[2], chamferSteps); const x = new THREE.InstancedMesh(geometry, material, capacity); x.frustumCulled = false; x.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i=0;i<capacity;i++) x.setMatrixAt(i,ZERO); x.count=0; x.visible=false; return x }
 export function installInstanceAlpha(geometry, material, count) { const alpha = new THREE.InstancedBufferAttribute(new Float32Array(count).fill(1), 1); geometry.setAttribute('instanceAlpha', alpha); material.onBeforeCompile = (shader) => { shader.vertexShader = `attribute float instanceAlpha; varying float pooledInstanceAlpha;\n${shader.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\npooledInstanceAlpha = instanceAlpha;'); shader.fragmentShader = `varying float pooledInstanceAlpha;\n${shader.fragmentShader}`.replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a *= pooledInstanceAlpha;') }; material.customProgramCacheKey = () => 'pooled-instance-alpha-v1'; return alpha }
 // 몸통 발광: 재질 발광은 흰색 × 1로 두고, 셰이더에서 인스턴스 색 × 인스턴스 발광 세기를 곱한다.
 // 결과는 스튜디오의 applyStudioTuning(발광 = 튜닝된 색 × emissiveIntensity)과 같다.
 export function installInstanceEmissive(geometry, material, count) { const emissive = new THREE.InstancedBufferAttribute(new Float32Array(count), 1); emissive.setUsage(THREE.DynamicDrawUsage); geometry.setAttribute('instanceEmissive', emissive); material.onBeforeCompile = (shader) => { shader.vertexShader = `attribute float instanceEmissive; varying float pooledInstanceEmissive;\n${shader.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\npooledInstanceEmissive = instanceEmissive;'); shader.fragmentShader = `varying float pooledInstanceEmissive;\n${shader.fragmentShader}`.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR\ntotalEmissiveRadiance *= vColor;\n#endif\ntotalEmissiveRadiance *= pooledInstanceEmissive;') }; material.customProgramCacheKey = () => 'pooled-zombie-emissive-v1'; return emissive }
-// 외곽선 색·불투명도: 재질은 흰색 × 1, 인스턴스 vec4(rgb, a)를 diffuseColor에 곱한다.
-export function installInstanceOutline(geometry, material, count) { const outline = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4); outline.setUsage(THREE.DynamicDrawUsage); fillDefaultOutline(outline.array); geometry.setAttribute('instanceOutline', outline); material.onBeforeCompile = (shader) => { shader.vertexShader = `attribute vec4 instanceOutline; varying vec4 pooledInstanceOutline;\n${shader.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\npooledInstanceOutline = instanceOutline;'); shader.fragmentShader = `varying vec4 pooledInstanceOutline;\n${shader.fragmentShader}`.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor *= pooledInstanceOutline;') }; material.customProgramCacheKey = () => 'pooled-zombie-outline-v1'; return outline }
-function fillDefaultOutline(array) { for (let i = 0; i < array.length; i += 4) { array[i] = DEFAULT_OUTLINE_RGBA[0]; array[i + 1] = DEFAULT_OUTLINE_RGBA[1]; array[i + 2] = DEFAULT_OUTLINE_RGBA[2]; array[i + 3] = DEFAULT_OUTLINE_RGBA[3] } }
+// Outline hull (colour, size, depth push): lib/crowdOutline.js.
+export { installInstanceOutline }
 // 인스턴스 속성은 지오메트리에 붙으므로, 다른 메시와 공유하는 캐시 박스를 복사해 메시마다 따로 쓴다.
-function bodyIM(part) { const x = im(part, makeMat()); x.material.emissive.setHex(0xffffff); x.material.emissiveIntensity = 1; x.geometry = new THREE.BufferGeometry().copy(x.geometry); x.userData.instanceEmissive = installInstanceEmissive(x.geometry, x.material, POOLED_ENEMY_CAPACITY); x.setColorAt(0, color.setHex(0xffffff)); x.instanceColor.setUsage(THREE.DynamicDrawUsage); return x }
-function outlineIM(part) { const x = im(part, makeOutline()); x.material.color.setHex(0xffffff); x.material.opacity = 1; x.geometry = new THREE.BufferGeometry().copy(x.geometry); x.userData.instanceOutline = installInstanceOutline(x.geometry, x.material, POOLED_ENEMY_CAPACITY); return x }
+function bodyIM(part, mesh) { const capacity = MESH_CAPACITY[mesh]; const x = im(part, makeMat(), capacity); x.material.emissive.setHex(0xffffff); x.material.emissiveIntensity = 1; x.geometry = new THREE.BufferGeometry().copy(x.geometry); x.userData.instanceEmissive = installInstanceEmissive(x.geometry, x.material, capacity); x.setColorAt(0, color.setHex(0xffffff)); x.instanceColor.setUsage(THREE.DynamicDrawUsage); x.userData.colorKey = new Int32Array(capacity).fill(-1); return x }
+function outlineIM(part, mesh) { const capacity = MESH_CAPACITY[mesh]; const x = im(part, createCrowdOutlineMaterial(), capacity); x.geometry = new THREE.BufferGeometry().copy(x.geometry); x.userData.instanceOutline = installInstanceOutline(x.geometry, x.material, capacity); x.userData.outlineScale = x.geometry.attributes.instanceOutlineScale; return x }
 // MiniHealthBar와 같은 계층: 좀비 위치 · Studio 루트 · (0, y, 0) · 카메라 회전 · 바별 x 오프셋 · 크기.
 function setBarMatrix(mesh, slot, dx, sx, sy) { barPart.makeScale(sx, sy, 1); barPart.elements[12] = dx; a.multiplyMatrices(barBase, barPart); mesh.setMatrixAt(slot, a) }
+// Enemy bars lie over the whole crowd but never over Rosari (2026-12-18): stencil 3 = her visible surfaces, and the
+// see-through copy of her (lib/heroSight.js) sits in the nearest 1 % of the depth range, just in front of the bars.
+function barMaterial(hex, opacity) {
+  const x = new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity, depthWrite: false })
+  x.stencilWrite = true; x.stencilRef = 3; x.stencilFuncMask = 3; x.stencilFunc = THREE.NotEqualStencilFunc
+  return x
+}
+function barPlane(hex, opacity) {
+  const x = plane(barMaterial(hex, opacity)); const withAlpha = x.material.onBeforeCompile
+  x.material.onBeforeCompile = (shader) => { withAlpha(shader); shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position.z = -.97 * gl_Position.w;') }
+  x.material.customProgramCacheKey = () => 'pooled-enemy-bar-v1'
+  return x
+}
 function createDefaultStudioSmoke() { return { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), scale: new THREE.Vector3(1, 1, 1) } }
 function composeStudioRoot(out, transform) { p.set(transform.position[0], transform.position[1], transform.position[2]); e.set(transform.rotation[0], transform.rotation[1], transform.rotation[2]); q.setFromEuler(e); s.set(transform.scale[0], transform.scale[1], transform.scale[2]); return out.compose(p, q, s) }
 function plane(material) { const geometry=new THREE.PlaneGeometry(1,1); const x = new THREE.InstancedMesh(geometry,material,POOLED_ENEMY_CAPACITY); x.frustumCulled=false; x.instanceMatrix.setUsage(THREE.DynamicDrawUsage); x.userData.instanceAlpha=installInstanceAlpha(geometry,material,POOLED_ENEMY_CAPACITY); for(let i=0;i<POOLED_ENEMY_CAPACITY;i++) x.setMatrixAt(i,ZERO); x.count=0; x.visible=false; return x }
@@ -407,6 +443,33 @@ function clearRanges(attribute) { if (!attribute) return; if (typeof attribute.c
 export function markInstanceAttributePrefix(attribute, count, itemSize) { clearRanges(attribute); if (!attribute || count <= 0) return false; const safeCount = Math.min(count, attribute.count); attribute.addUpdateRange(0, safeCount * itemSize); attribute.needsUpdate = true; return true }
 export function markInstancedMeshPrefixUpdate(x, count, options = {}) { x.visible = count > 0; return { matrix: options.matrix ? markInstanceAttributePrefix(x.instanceMatrix, count, 16) : false, color: options.color ? markInstanceAttributePrefix(x.instanceColor, count, 3) : false, alpha: options.alpha ? markInstanceAttributePrefix(x.userData.instanceAlpha, count, 1) : false } }
 export function markInstancedMeshFullUpdate(x, options = {}) { x.visible = x.count > 0; return { matrix: options.matrix ? markInstanceAttributePrefix(x.instanceMatrix, x.instanceMatrix?.count || 0, 16) : false, color: options.color ? markInstanceAttributePrefix(x.instanceColor, x.instanceColor?.count || 0, 3) : false, alpha: options.alpha ? markInstanceAttributePrefix(x.userData.instanceAlpha, x.userData.instanceAlpha?.count || 0, 1) : false } }
+// Colour, glow and hull size of a body part change when a slot gets another zombie or flashes, not every frame: only
+// then are they written and uploaded (2026-12-18). Before, every part mesh sent all of them each frame.
+// key = the colour (0xRRGGBB), or ≤ -2 for one slot of a Studio material table; -1 = never written.
+function writePartLook(mesh, outline, slot, key, mat, mo, emissive, scale) {
+  const { colorKey, instanceEmissive } = mesh.userData
+  if (colorKey[slot] !== key) { colorKey[slot] = key; mesh.setColorAt(slot, mat ? color.fromArray(mat, mo) : color.setHex(key)); mesh.instanceColor.dirty = true }
+  if (instanceEmissive.array[slot] !== Math.fround(emissive)) { instanceEmissive.array[slot] = emissive; instanceEmissive.dirty = true }
+  const size = outline.userData.outlineScale
+  const at = slot * 3
+  if (size.array[at] !== Math.fround(scale)) { size.array[at] = size.array[at + 1] = size.array[at + 2] = scale; size.dirty = true }
+}
+// A range that was marked but not drawn yet (hidden layer, paused frame) is kept, so no slot is ever lost.
+export function markInstanceAttributeIfDirty(attribute, count, itemSize) {
+  if (!attribute?.dirty || count <= 0) return false
+  let items = Math.min(count, attribute.count)
+  for (const range of attribute.updateRanges) items = Math.max(items, (range.start + range.count) / itemSize)
+  attribute.dirty = false
+  return markInstanceAttributePrefix(attribute, items, itemSize)
+}
+function markPartLooks(body, out, counts) {
+  for (let i = 0; i < body.length; i += 1) {
+    markInstanceAttributeIfDirty(body[i].instanceColor, counts[i], 3)
+    markInstanceAttributeIfDirty(body[i].userData.instanceEmissive, counts[i], 1)
+    markInstanceAttributeIfDirty(out[i].userData.outlineScale, counts[i], 3)
+  }
+}
+function forgetPartColors(body) { for (let i = 0; i < body.length; i += 1) body[i].userData.colorKey.fill(-1) }
 function markResetMeshes(meshes, options) { for (let i=0;i<meshes.length;i++) markInstancedMeshFullUpdate(meshes[i], options) }
 function markFrameMeshes(meshes, counts, options) { for (let i=0;i<meshes.length;i++) markInstancedMeshPrefixUpdate(meshes[i], counts[i], options) }
 function markFrameMeshesUniform(meshes, count, options) { for (let i=0;i<meshes.length;i++) markInstancedMeshPrefixUpdate(meshes[i], count, options) }
@@ -448,19 +511,19 @@ export default function ZombieInstanceLayer({ resetKey }) {
   const { camera } = useThree(); const smokeTexture = useLoader(THREE.TextureLoader, spawnSmokeUrl)
   const studio = useRef({ revision: null, rootMatrices: [], rootScaleX: new Float32Array(TYPE_NAMES.length), rootScaleZ: new Float32Array(TYPE_NAMES.length), supported: new Uint8Array(TYPE_NAMES.length), partTransforms: createDefaultStudioPartTransforms(), material: [], emissive: createDefaultStudioEmissive(), outlineTuned: false, barRoot: new THREE.Matrix4(), smoke: createDefaultStudioSmoke() }); const cueOverflowRef = useRef(0); const cueIndicesRef = useRef(new Int16Array(16))
   const renderTiers = useRef(new Uint8Array(POOLED_ENEMY_CAPACITY))
-  const partCounts = useRef(new Int16Array(PART_COUNT))
+  const partCounts = useRef(new Int16Array(MESH_PARTS.length))
   const health = useRef({ generation:new Uint16Array(200), lastRatio:new Float32Array(200), trailRatio:new Float32Array(200), flash:new Float32Array(200), ratio:new Float32Array(200), visibleTrailRatio:new Float32Array(200) })
   const healthBarLayout = useRef(new Float32Array(3))
   const propCountsRef = useRef(new Int16Array(PROJECTILE_ZOMBIE_PROP_SHAPES.length))
   const all = useMemo(() => {
-    const body = ALL_PARTS.map(bodyIM); const out=ALL_PARTS.map(outlineIM)
+    const body = MESH_PARTS.map(bodyIM); const out=MESH_PARTS.map(outlineIM); for(let i=0;i<out.length;i++)out[i].instanceMatrix=body[i].instanceMatrix // one set of matrices per shape
     const shadow=createCharacterShadowMesh(POOLED_ENEMY_CAPACITY);
-    const bars=[plane(new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.88,depthTest:false,depthWrite:false})),plane(new THREE.MeshBasicMaterial({color:0xd72832,transparent:true,opacity:.95,depthTest:false,depthWrite:false})),plane(new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,depthTest:false,depthWrite:false})),plane(new THREE.MeshBasicMaterial({color:0xffd23c,transparent:true,opacity:1,depthTest:false,depthWrite:false}))]
+    const bars=[barPlane(0,.88),barPlane(0xd72832,.95),barPlane(0xffffff,.9),barPlane(0xffd23c,1)]
     smokeTexture.colorSpace=THREE.SRGBColorSpace; const smoke=plane(new THREE.MeshBasicMaterial({map:smokeTexture,transparent:true,depthTest:false,depthWrite:false,alphaTest:.01,toneMapped:false}))
     const cue=CUE.map(def=>cueIM(def,makeCueMat()))
     // 신규 투사체 15종 소품: 형태 클래스 4종 × (툰 + 외곽선) = 최대 8 드로콜.
     const propGeometries=PROJECTILE_ZOMBIE_PROP_SHAPES.map(createPropGeometry)
-    const propBody=propGeometries.map(g=>alwaysVisibleIM(g,makeMat(false),PROP_CAPACITY)); const propOut=propGeometries.map(g=>alwaysVisibleIM(g,makeOutline(),PROP_CAPACITY))
+    const propBody=propGeometries.map(g=>alwaysVisibleIM(g,makeMat(false),PROP_CAPACITY)); const propOut=propGeometries.map(g=>{const hull=new THREE.BufferGeometry().copy(g);const mat=createCrowdOutlineMaterial();installInstanceOutline(hull,mat,PROP_CAPACITY);return alwaysVisibleIM(hull,mat,PROP_CAPACITY)})
     for(let i=0;i<propBody.length;i++){propBody[i].setColorAt(0,color.setHex(0xffffff));propBody[i].instanceColor.setUsage(THREE.DynamicDrawUsage)}
     // 얼굴: 분기 셰이더 1개 = 1 드로콜. vec4 aFace(id, time, tele, progress) + vec2 aFaceAux(aspect, flash).
     const faceGeometry=new THREE.PlaneGeometry(1,1); const faceAttr=new THREE.InstancedBufferAttribute(new Float32Array(POOLED_ENEMY_CAPACITY*4),4); const faceAux=new THREE.InstancedBufferAttribute(new Float32Array(POOLED_ENEMY_CAPACITY*2),2); faceAttr.setUsage(THREE.DynamicDrawUsage); faceAux.setUsage(THREE.DynamicDrawUsage); faceGeometry.setAttribute('aFace',faceAttr); faceGeometry.setAttribute('aFaceAux',faceAux)
@@ -480,19 +543,19 @@ export default function ZombieInstanceLayer({ resetKey }) {
     for (let i=0;i<all.cue.length;i++) dispose(all.cue[i])
     dispose(all.shadow); dispose(all.smoke)
     // 박스 소품 지오메트리는 toon.js 공용 캐시라 해제하지 않는다.
-    for (let i=0;i<all.propBody.length;i++) { if (PROJECTILE_ZOMBIE_PROP_SHAPES[i] !== 'box') all.propBody[i].geometry.dispose(); all.propBody[i].material.dispose(); all.propOut[i].material.dispose() }
+    for (let i=0;i<all.propBody.length;i++) { if (PROJECTILE_ZOMBIE_PROP_SHAPES[i] !== 'box') all.propBody[i].geometry.dispose(); all.propBody[i].material.dispose(); dispose(all.propOut[i]) }
     dispose(all.face); dispose(all.e07Face); disposeLookAccessoryMeshes(all.lookAcc)
   }, [all])
   useLayoutEffect(() => {
     // A keyed Physics reset must never show old instance matrices for even one
     // frame.  The meshes themselves stay allocated and are repopulated by the
     // next pool frame, so no GPU buffer is recreated.
-    for (let i = 0; i < all.body.length; i += 1) for (let slot = 0; slot < POOLED_ENEMY_CAPACITY; slot += 1) all.body[i].setMatrixAt(slot, ZERO)
-    for (let i = 0; i < all.out.length; i += 1) for (let slot = 0; slot < POOLED_ENEMY_CAPACITY; slot += 1) all.out[i].setMatrixAt(slot, ZERO)
+    for (let i = 0; i < all.body.length; i += 1) for (let slot = 0; slot < MESH_CAPACITY[i]; slot += 1) all.body[i].setMatrixAt(slot, ZERO)
     for (let i = 0; i < all.bars.length; i += 1) for (let slot = 0; slot < POOLED_ENEMY_CAPACITY; slot += 1) all.bars[i].setMatrixAt(slot, ZERO)
     for (let i = 0; i < all.cue.length; i += 1) for (let slot = 0; slot < 16; slot += 1) all.cue[i].setMatrixAt(slot, ZERO)
     for (let slot = 0; slot < POOLED_ENEMY_CAPACITY; slot += 1) { all.shadow.setMatrixAt(slot, ZERO); all.smoke.setMatrixAt(slot, ZERO) }
     for (let i = 0; i < all.body.length; i += 1) all.body[i].instanceColor?.array.fill(0)
+    forgetPartColors(all.body)
     for (let i = 0; i < all.cue.length; i += 1) all.cue[i].instanceColor?.array.fill(0)
     // Matrix zeroing alone hides the old run, but stale alpha/health trail
     // state can bleed into a recycled slot before its next full visual update.
@@ -524,19 +587,20 @@ export default function ZombieInstanceLayer({ resetKey }) {
     markAlwaysVisibleUpdate(all.face, 0)
     for (let slot = 0; slot < POOLED_ENEMY_CAPACITY; slot += 1) all.e07Face.setMatrixAt(slot, ZERO)
     markAlwaysVisibleUpdate(all.e07Face, 0); beginLookAccessories(all.lookAcc); endLookAccessories(all.lookAcc)
-    markResetMeshes(all.body, { matrix: true, color: true }); markResetMeshes(all.out, { matrix: true }); markResetMeshes(all.bars, { matrix: true, alpha: true }); markResetMeshes(all.cue, { matrix: true, color: true }); markInstancedMeshFullUpdate(all.shadow, { matrix: true }); markInstancedMeshFullUpdate(all.smoke, { matrix: true, alpha: true })
+    markResetMeshes(all.body, { matrix: true, color: true }); markResetMeshes(all.out); markResetMeshes(all.bars, { matrix: true, alpha: true }); markResetMeshes(all.cue, { matrix: true, color: true }); markInstancedMeshFullUpdate(all.shadow, { matrix: true }); markInstancedMeshFullUpdate(all.smoke, { matrix: true, alpha: true })
   }, [all, resetKey])
   useEffect(() => { const refresh=()=>{ const state=getFirebaseStudioRuntimeState(); if (!state?.datasets || !Number.isInteger(state.revision)) return; const tunings=loadStudioTunings(); const rootMatrices=[]; const rootScaleX=new Float32Array(TYPE_NAMES.length);const rootScaleZ=new Float32Array(TYPE_NAMES.length); const supported=new Uint8Array(TYPE_NAMES.length); const partTransforms=createDefaultStudioPartTransforms(); for(const t of STUDIO_TUNED_TYPE_CODES){const id=TYPE_ITEM_IDS[t];const transform=getStudioTransformProps(tunings[id]);const root=new THREE.Matrix4();p.set(transform.position[0],transform.position[1],transform.position[2]);e.set(transform.rotation[0],transform.rotation[1],transform.rotation[2]);q.setFromEuler(e);s.set(transform.scale[0],transform.scale[1],transform.scale[2]);root.compose(p,q,s);rootMatrices[t]=root;rootScaleX[t]=transform.scale[0];rootScaleZ[t]=transform.scale[2];supported[t]=1;const base=t*PART_COUNT*PART_STRIDE;for(let part=0;part<PART_COUNT;part+=1){partTransforms[base+part*PART_STRIDE+6]=1;partTransforms[base+part*PART_STRIDE+7]=1;partTransforms[base+part*PART_STRIDE+8]=1}applyPooledZombieStudioPartTunings(partTransforms,t,PART_COUNT,id,tunings,getStudioTransformProps,composeStudioPartTransformCache,partSlotScratch)}
     // Studio 재질(색·밝기·채도·색 강도·발광·외곽선 색/불투명도/굵기): 재질 값이 있는 타입만 표를 굽는다.
     const material=[]; const emissive=createDefaultStudioEmissive(); let outlineTuned=false
     for(let n=0;n<STUDIO_TUNED_TYPE_CODES.length;n+=1){const t=STUDIO_TUNED_TYPE_CODES[n];const table=buildPooledStudioMaterialTable(t,TYPE_ITEM_IDS[t],tunings);if(table){material[t]=table;outlineTuned=true}}
     // 튜닝이 사라지면 프레임 루프가 외곽선 속성을 더 쓰지 않으므로 여기서 기본값으로 한 번 되돌린다.
-    if(!outlineTuned&&studio.current.outlineTuned)for(let i=0;i<all.out.length;i+=1){fillDefaultOutline(all.out[i].userData.instanceOutline.array);markInstanceAttributePrefix(all.out[i].userData.instanceOutline,POOLED_ENEMY_CAPACITY,4)}
+    if(!outlineTuned&&studio.current.outlineTuned)for(let i=0;i<all.out.length;i+=1){fillDefaultOutline(all.out[i].userData.instanceOutline.array);markInstanceAttributePrefix(all.out[i].userData.instanceOutline,MESH_CAPACITY[i],4)}
     // 미니 체력바·스폰 연기: 보스 체력바(MiniHealthBar)·스폰 연기와 같은 Studio 아이템의 루트 변환과 색.
     const barTuning=normalizeStudioTuning(tunings[HEALTH_BAR_STUDIO_ITEM_ID]); const barRoot=composeStudioRoot(new THREE.Matrix4(),getStudioTransformProps(barTuning))
     for(let i=0;i<all.bars.length;i+=1){const barMaterial=all.bars[i].material;tuneStudioColorInto(barMaterial.color,barMaterial.userData.pooledBaseColor,barTuning)}
     const smokeTuning=normalizeStudioTuning(tunings[SPAWN_PUFF_STUDIO_ITEM_ID]); const smokeTransform=getStudioTransformProps(smokeTuning); const smoke=createDefaultStudioSmoke(); smoke.position.fromArray(smokeTransform.position); smoke.quaternion.setFromEuler(e.set(smokeTransform.rotation[0],smokeTransform.rotation[1],smokeTransform.rotation[2])); smoke.scale.fromArray(smokeTransform.scale)
     tuneStudioColorInto(all.smoke.material.color,all.smoke.material.userData.pooledBaseColor,smokeTuning)
+    forgetPartColors(all.body) // the tables behind the colour keys are new
     studio.current={revision:state.revision,rootMatrices,rootScaleX,rootScaleZ,supported,partTransforms,material,emissive,outlineTuned,barRoot,smoke} }; refresh(); window.addEventListener(GRAPHICS_STUDIO_TUNING_EVENT,refresh); return()=>window.removeEventListener(GRAPHICS_STUDIO_TUNING_EVENT,refresh) },[all])
   useFrame((frame,delta) => {
     const pool=enemyPool; if (!pool) return; all.e07Face.material.uniforms.uTime.value=frame?.clock?frame.clock.getElapsedTime():0; beginLookAccessories(all.lookAcc); let e07FaceCount=0; const max=Math.min(199,Number.isInteger(pool.highestActive)?pool.highestActive:199); const tiers=renderTiers.current;const counts=partCounts.current;counts.fill(0)
@@ -551,7 +615,7 @@ export default function ZombieInstanceLayer({ resetKey }) {
         const lookIndex=LOOKS_BY_TYPE[type]&&pool.look?pool.look[i]:0;const look=lookIndex?LOOKS_BY_TYPE[type][lookIndex]:BASE_LOOK_BY_TYPE[type];const lookW=look?.scale?look.scale[0]:1;const lookH=look?.scale?look.scale[1]:1;const e07Box=type===E07_TYPE&&partCount>0;let framed=0
         const screenRunnerLift=type===13||type===14?scale*.45:0;p.set(pool.posX[i],pool.posY[i]+screenRunnerLift+eaten.lift,pool.posZ[i]);e.set(0,pool.yaw[i]+eaten.spin,0);q.setFromEuler(e);s.set(scale*lookW,scale*lookH,scale*lookW);m.compose(p,q,s);m.multiply(rootMatrix)
         if(!disguised&&!santa)writeCharacterShadow(all.shadow,bodyCount++,pool.posX[i],pool.posZ[i],pool.yaw[i]+eaten.spin,Math.max(.05,scale*lookW*(studio.current.rootScaleX[type]||1)*ZOMBIE_SHADOW_WIDTH),Math.max(.05,scale*lookH*ZOMBIE_SHADOW_HEIGHT),eaten.lift)
-        for(let j=0;j<partCount;j++){const part=renderParts[j];const slot=offset+j;if((proj&&PROJ_SKIPPED_SLOT[j])||(e07Box&&(j===1||j===2))||!shouldRenderPooledEnemyPart(type,(posed||proj)?j:slot,tier)||(part[6]==='leader'&&type!==7))continue;const partRenderSlot=counts[slot]++;const partBase=type*PART_COUNT*PART_STRIDE+slot*PART_STRIDE;const pose=part[7];a.copy(m);translate.makeTranslation(composeStudioPartOffset(part[3][0],studio.current.partTransforms[partBase]),composeStudioPartOffset(part[3][1],studio.current.partTransforms[partBase+1]),composeStudioPartOffset(part[3][2],studio.current.partTransforms[partBase+2]));a.multiply(translate);setPartRotation(e,part[0],time,type,state,posed||proj);e.set(composeStudioPartOffset(e.x,studio.current.partTransforms[partBase+3],(pose?pose[0]:0)+(statePose?statePose[j][0]:0)),composeStudioPartOffset(e.y,studio.current.partTransforms[partBase+4],(pose?pose[1]:0)+(statePose?statePose[j][1]:0)),composeStudioPartOffset(e.z,studio.current.partTransforms[partBase+5],(pose?pose[2]:0)+(statePose?statePose[j][2]:0)));rotate.makeRotationFromEuler(e);a.multiply(rotate);inflate.makeScale(composeStudioPartMultiplier(1,studio.current.partTransforms[partBase+6]),composeStudioPartMultiplier(1,studio.current.partTransforms[partBase+7]),composeStudioPartMultiplier(1,studio.current.partTransforms[partBase+8]));a.multiply(inflate);if(proj&&PROJ_SLOT_TO_PARENT[j]>=0)parentMats[PROJ_SLOT_TO_PARENT[j]].copy(a);translate.makeTranslation(part[4][0],part[4][1],part[4][2]);a.multiply(translate);if(j===0){headFrame.copy(a);framed|=1}else if(j===(RUN_TYPES.has(type)?6:3)){bodyFrame.copy(a);framed|=2}const box=part[8];if(box){inflate.makeScale(box[0],box[1],box[2]);a.multiply(inflate)}all.body[slot].setMatrixAt(partRenderSlot,a);const mo=j*MATERIAL_STRIDE;if(flashing)color.setHex(0xffffff);else if(paper)color.setHex(copyPaperHex(part[1]));else if(look&&lookPartHex(look,part[0],part[1])>=0)color.setHex(lookPartHex(look,part[0],part[1]));else if(mat)color.fromArray(mat,mo);else color.setHex(proj?PROJ_SLOT_COLORS[proj-1][j]:pooledPartHex(type,part[1],pal,part[0]));all.body[slot].setColorAt(partRenderSlot,color);all.body[slot].userData.instanceEmissive.array[partRenderSlot]=mat?mat[mo+3]:baseEmissive;if(outlineTuned){const ol=all.out[slot].userData.instanceOutline.array;const oo=partRenderSlot*4;const src=mat||DEFAULT_OUTLINE_RGBA;const so=mat?mo+4:0;ol[oo]=src[so];ol[oo+1]=src[so+1];ol[oo+2]=src[so+2];ol[oo+3]=src[so+3]}const outlineScale=(1+(part[5]-1)*2)*(mat?mat[mo+8]:1);inflate.makeScale(outlineScale,outlineScale,outlineScale);a.multiply(inflate);all.out[slot].setMatrixAt(partRenderSlot,a)}
+        for(let j=0;j<partCount;j++){const part=renderParts[j];const slot=offset+j;if((proj&&PROJ_SKIPPED_SLOT[j])||(e07Box&&(j===1||j===2))||!shouldRenderPooledEnemyPart(type,(posed||proj)?j:slot,tier)||(part[6]==='leader'&&type!==7))continue;const mesh=PART_MESH[slot];const partRenderSlot=counts[mesh]++;const partBase=type*PART_COUNT*PART_STRIDE+slot*PART_STRIDE;const pose=part[7];a.copy(m);translate.makeTranslation(composeStudioPartOffset(part[3][0],studio.current.partTransforms[partBase]),composeStudioPartOffset(part[3][1],studio.current.partTransforms[partBase+1]),composeStudioPartOffset(part[3][2],studio.current.partTransforms[partBase+2]));a.multiply(translate);setPartRotation(e,part[0],time,type,state,posed||proj);e.set(composeStudioPartOffset(e.x,studio.current.partTransforms[partBase+3],(pose?pose[0]:0)+(statePose?statePose[j][0]:0)),composeStudioPartOffset(e.y,studio.current.partTransforms[partBase+4],(pose?pose[1]:0)+(statePose?statePose[j][1]:0)),composeStudioPartOffset(e.z,studio.current.partTransforms[partBase+5],(pose?pose[2]:0)+(statePose?statePose[j][2]:0)));rotate.makeRotationFromEuler(e);a.multiply(rotate);inflate.makeScale(composeStudioPartMultiplier(1,studio.current.partTransforms[partBase+6]),composeStudioPartMultiplier(1,studio.current.partTransforms[partBase+7]),composeStudioPartMultiplier(1,studio.current.partTransforms[partBase+8]));a.multiply(inflate);if(proj&&PROJ_SLOT_TO_PARENT[j]>=0)parentMats[PROJ_SLOT_TO_PARENT[j]].copy(a);translate.makeTranslation(part[4][0],part[4][1],part[4][2]);a.multiply(translate);if(j===0){headFrame.copy(a);framed|=1}else if(j===(RUN_TYPES.has(type)?6:3)){bodyFrame.copy(a);framed|=2}const box=part[8];if(box){inflate.makeScale(box[0],box[1],box[2]);a.multiply(inflate)}all.body[mesh].setMatrixAt(partRenderSlot,a);const mo=j*MATERIAL_STRIDE;let hex=flashing?0xffffff:paper?copyPaperHex(part[1]):look?lookPartHex(look,part[0],part[1]):-1;const fromTable=hex<0&&mat!=null;if(hex<0)hex=fromTable?-2-type*MATERIAL_KEY_PARTS-j:proj?PROJ_SLOT_COLORS[proj-1][j]:pooledPartHex(type,part[1],pal,part[0]);if(outlineTuned){const ol=all.out[mesh].userData.instanceOutline.array;const oo=partRenderSlot*4;const src=mat||DEFAULT_OUTLINE_RGBA;const so=mat?mo+4:0;ol[oo]=src[so];ol[oo+1]=src[so+1];ol[oo+2]=src[so+2];ol[oo+3]=src[so+3]}const outlineScale=(1+(part[5]-1)*TYPE_OUTLINE_SPREAD[type])*(mat?mat[mo+8]:1);writePartLook(all.body[mesh],all.out[mesh],partRenderSlot,hex,fromTable?mat:null,mo,mat?mat[mo+3]:baseEmissive,outlineScale)}
         if(look&&look.acc.length&&framed===3)writeLookAccessories(all.lookAcc,lookPlan(type,lookIndex,look,renderParts),headFrame,bodyFrame,flashing)
         if(e07Box&&framed&1){a.multiplyMatrices(headFrame,E07_FACE_LOCAL);all.e07Face.setMatrixAt(e07FaceCount++,a)}
         if(proj&&tier!==ENEMY_RENDER_FAR){const props=PROJ_PROPS[proj-1];for(let k=0;k<props.length;k++){const item=props[k];const shape=item.shape;const propSlot=propCounts[shape];if(propSlot>=PROP_CAPACITY)continue;propCounts[shape]=propSlot+1;a.multiplyMatrices(parentMats[item.parent],item.local);all.propBody[shape].setMatrixAt(propSlot,a);color.setHex(flashing?0xffffff:item.color);all.propBody[shape].setColorAt(propSlot,color);a.multiplyMatrices(parentMats[item.parent],item.outline);all.propOut[shape].setMatrixAt(propSlot,a)}
@@ -566,7 +630,7 @@ export default function ZombieInstanceLayer({ resetKey }) {
     for(let i=0;i<all.propBody.length;i++){markAlwaysVisibleUpdate(all.propBody[i],propCounts[i],[all.propBody[i].instanceColor]);markAlwaysVisibleUpdate(all.propOut[i],propCounts[i])}
     markAlwaysVisibleUpdate(all.face,faceCount,[all.face.userData.faceAttr,all.face.userData.faceAux])
     markAlwaysVisibleUpdate(all.e07Face,e07FaceCount); endLookAccessories(all.lookAcc)
-    markFrameMeshes(all.body, counts, { matrix: true, color: true }); markFrameUserAttribute(all.body, counts, 'instanceEmissive', 1); markFrameMeshes(all.out, counts, { matrix: true }); if (outlineTuned) markFrameUserAttribute(all.out, counts, 'instanceOutline', 4); markInstancedMeshPrefixUpdate(all.shadow, bodyCount, { matrix: true }); markInstancedMeshPrefixUpdate(all.bars[0], healthCount, { matrix: true }); markInstancedMeshPrefixUpdate(all.bars[1], healthCount, { matrix: true }); markInstancedMeshPrefixUpdate(all.bars[2], healthCount, { matrix: true, alpha: true }); markInstancedMeshPrefixUpdate(all.bars[3], healthCount, { matrix: true }); markInstancedMeshPrefixUpdate(all.smoke, smokeCount, { matrix: true, alpha: true }); markFrameMeshesUniform(all.cue, cueCount, { matrix: true, color: true })
+    markFrameMeshes(all.body, counts, { matrix: true }); markFrameMeshes(all.out, counts); markPartLooks(all.body, all.out, counts); if (outlineTuned) markFrameUserAttribute(all.out, counts, 'instanceOutline', 4); markInstancedMeshPrefixUpdate(all.shadow, bodyCount, { matrix: true }); markInstancedMeshPrefixUpdate(all.bars[0], healthCount, { matrix: true }); markInstancedMeshPrefixUpdate(all.bars[1], healthCount, { matrix: true }); markInstancedMeshPrefixUpdate(all.bars[2], healthCount, { matrix: true, alpha: true }); markInstancedMeshPrefixUpdate(all.bars[3], healthCount, { matrix: true }); markInstancedMeshPrefixUpdate(all.smoke, smokeCount, { matrix: true, alpha: true }); markFrameMeshesUniform(all.cue, cueCount, { matrix: true, color: true })
   })
-  return <>{<primitive object={all.shadow}/>} {ALL_PARTS.map((x,i)=><primitive key={`b${i}`} object={all.body[i]} renderOrder={2}/>)} {ALL_PARTS.map((x,i)=><primitive key={`o${i}`} object={all.out[i]} renderOrder={1}/>)} {all.bars.map((x,i)=><primitive key={`h${i}`} object={all.bars[i]} renderOrder={20+i}/>)} {all.cue.map((x,i)=><primitive key={`cue${i}`} object={all.cue[i]} renderOrder={30}/>)} <primitive object={all.smoke} renderOrder={100}/> {all.propBody.map((x,i)=><primitive key={`pb${i}`} object={x} renderOrder={2}/>)} {all.propOut.map((x,i)=><primitive key={`po${i}`} object={x} renderOrder={1}/>)} <primitive object={all.face} renderOrder={0.5}/> <primitive object={all.e07Face} renderOrder={3}/> <primitive object={all.lookAcc.body} renderOrder={2}/> <primitive object={all.lookAcc.out} renderOrder={1}/></>
+  return <>{<primitive object={all.shadow}/>} {MESH_PARTS.map((x,i)=><primitive key={`b${i}`} object={all.body[i]} renderOrder={2}/>)} {MESH_PARTS.map((x,i)=><primitive key={`o${i}`} object={all.out[i]} renderOrder={1}/>)} {all.bars.map((x,i)=><primitive key={`h${i}`} object={all.bars[i]} renderOrder={20+i}/>)} {all.cue.map((x,i)=><primitive key={`cue${i}`} object={all.cue[i]} renderOrder={30}/>)} <primitive object={all.smoke} renderOrder={100}/> {all.propBody.map((x,i)=><primitive key={`pb${i}`} object={x} renderOrder={2}/>)} {all.propOut.map((x,i)=><primitive key={`po${i}`} object={x} renderOrder={1}/>)} <primitive object={all.face} renderOrder={0.5}/> <primitive object={all.e07Face} renderOrder={3}/> <primitive object={all.lookAcc.body} renderOrder={2}/> <primitive object={all.lookAcc.out} renderOrder={1}/></>
 }

@@ -1,28 +1,13 @@
-// Rosari's ground ring and see-through body (lib/heroSight.js has the why and the builders). Play screen only:
-// Player.jsx mounts both; title, Studio and her room never do. Costs at most 4 draw calls and 2 shader programs.
+// Rosari's see-through body (lib/heroSight.js has the why and the builders). Play screen only:
+// Player.jsx mounts it; title, Studio and her room never do. Costs at most 3 draw calls and 1 shader program.
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { GRAPHICS_STUDIO_TUNING_EVENT } from '../lib/graphicsStudioConfig.js'
 import { enemyBodies, enemyPool, playerPos } from '../lib/refs.js'
-import { HERO_SIGHT_MAX_PARTS, buildHeroRingGeometry, buildHeroSightGeometry, collectHeroParts, createHeroRingMaterials, createHeroSightMaterials, crowdMayCoverHero, writeHeroPartRows } from '../lib/heroSight.js'
+import { HERO_SIGHT_MAX_PARTS, buildHeroSightGeometry, collectHeroParts, createHeroSightMaterials, crowdMayCoverHero, setHeroRim, stepHeroRim, writeHeroPartRows } from '../lib/heroSight.js'
 
-// World radius: a little wider than her shoulders, always wider than a fodder zombie's feet.
-export const HERO_RING_RADIUS = 0.46
-export const HERO_RING_Y = 0.034 // over floor decals, shadows (0.018) and enemy rings (0.026)
 const noRaycast = () => null
-
-export function HeroGroundRing({ y = HERO_RING_Y }) {
-  const geometry = useMemo(() => buildHeroRingGeometry(), [])
-  const materials = useMemo(() => createHeroRingMaterials(), [])
-  useEffect(() => () => { geometry.dispose(); materials.ring.dispose(); materials.through.dispose() }, [geometry, materials])
-  return (
-    <group name="hero-ground-ring" position={[0, y, 0]} scale={[HERO_RING_RADIUS, 1, HERO_RING_RADIUS]}>
-      <mesh geometry={geometry} material={materials.ring} renderOrder={3} raycast={noRaycast} />
-      <mesh geometry={geometry} material={materials.through} renderOrder={89} raycast={noRaycast} />
-    </group>
-  )
-}
 
 // Sits next to the model inside its group (so the hit blink hides both). buildKey = model + outfit.
 export function HeroSeeThrough({ rootRef, buildKey }) {
@@ -33,11 +18,12 @@ export function HeroSeeThrough({ rootRef, buildKey }) {
     const empty = new THREE.BufferGeometry()
     for (const [name, size] of [['position', 3], ['normal', 3], ['aRim', 3], ['aColor', 3], ['aPart', 1]]) empty.setAttribute(name, new THREE.BufferAttribute(new Float32Array(3 * size), size))
     const mesh = (material, order) => { const x = new THREE.Mesh(empty, material); x.frustumCulled = false; x.renderOrder = order; x.raycast = noRaycast; x.userData.heroSight = true; return x }
-    const rim = mesh(materials.rim, 91); const fill = mesh(materials.fill, 92)
+    const fill = mesh(materials.fill, 91); const rim = mesh(materials.rim, 92); const edge = mesh(materials.edge, 93)
     const parts = []
-    rim.onBeforeRender = () => { writeHeroPartRows(rows, parts); materials.rim.uniformsNeedUpdate = true }
-    fill.onBeforeRender = () => { materials.fill.uniformsNeedUpdate = true }
-    return { rows, materials, empty, rim, fill, parts }
+    fill.onBeforeRender = () => { writeHeroPartRows(rows, parts); materials.fill.uniformsNeedUpdate = true }
+    rim.onBeforeRender = () => { materials.rim.uniformsNeedUpdate = true }
+    edge.onBeforeRender = () => { materials.edge.uniformsNeedUpdate = true }
+    return { rows, materials, empty, rim, edge, fill, parts, grow: 0 }
   }, [])
   const wait = useRef(0)
   useEffect(() => {
@@ -48,9 +34,9 @@ export function HeroSeeThrough({ rootRef, buildKey }) {
   }, [buildKey])
   useEffect(() => () => {
     if (state.fill.geometry !== state.empty) state.fill.geometry.dispose()
-    state.empty.dispose(); state.materials.rim.dispose(); state.materials.fill.dispose()
+    state.empty.dispose(); state.materials.rim.dispose(); state.materials.edge.dispose(); state.materials.fill.dispose()
   }, [state])
-  useFrame(() => {
+  useFrame((_, delta) => {
     if (wait.current > 0 && --wait.current === 0) {
       const root = rootRef.current
       root?.updateWorldMatrix(true, true)
@@ -59,14 +45,16 @@ export function HeroSeeThrough({ rootRef, buildKey }) {
       else {
         const old = state.fill.geometry
         const geometry = buildHeroSightGeometry(state.parts)
-        state.rim.geometry = geometry; state.fill.geometry = geometry
+        state.rim.geometry = state.edge.geometry = state.fill.geometry = geometry
         if (old !== state.empty) old.dispose()
       }
     }
     const built = state.fill.geometry !== state.empty
     // Bosses, Matilda and event actors live outside the pool (enemyBodies): keep the copy on while any of them is alive.
-    const show = !built || enemyBodies.size > 0 || crowdMayCoverHero(enemyPool, playerPos.x, playerPos.z)
-    state.rim.visible = show; state.fill.visible = show
+    const crowded = built && crowdMayCoverHero(enemyPool, playerPos.x, playerPos.z)
+    state.grow = stepHeroRim(state.grow, crowded, delta); setHeroRim(state.materials, state.grow)
+    const show = !built || state.grow > 0 || enemyBodies.size > 0
+    state.rim.visible = state.edge.visible = state.fill.visible = show
   })
-  return <><primitive object={state.rim} /><primitive object={state.fill} /></>
+  return <><primitive object={state.rim} /><primitive object={state.edge} /><primitive object={state.fill} /></>
 }

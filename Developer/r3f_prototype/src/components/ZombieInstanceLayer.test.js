@@ -47,9 +47,9 @@ describe('ZombieInstanceLayer pooled visibility', () => {
 
   it('keeps cluster culling disabled but compacts every visible zombie mesh to contiguous GPU slots', () => {
     expect(source).toContain('x.frustumCulled = false')
-    expect(source).toContain('const partRenderSlot=counts[slot]++')
-    expect(source).toContain('all.body[slot].setMatrixAt(partRenderSlot,a)')
-    expect(source).toContain('all.out[slot].setMatrixAt(partRenderSlot,a)')
+    expect(source).toContain('const partRenderSlot=counts[mesh]++')
+    expect(source).toContain('all.body[mesh].setMatrixAt(partRenderSlot,a)')
+    expect(source).toContain('out[i].instanceMatrix=body[i].instanceMatrix')
     expect(source).toContain('all.body[i].count=counts[i]')
     expect(source).toContain('all.out[i].count=counts[i]')
     expect(source).toContain('all.shadow.count=bodyCount')
@@ -116,8 +116,10 @@ describe('ZombieInstanceLayer GPU prefix uploads', () => {
   it('marks only active meshes, uploads each required active prefix, and keeps static attributes untouched', () => {
     expect(source).toContain('x.visible=false')
     expect(source).toContain('x.visible = count > 0')
-    expect(source).toContain('markFrameMeshes(all.body, counts, { matrix: true, color: true })')
-    expect(source).toContain('markFrameMeshes(all.out, counts, { matrix: true })')
+    // Colours, glow and hull size go up only when they change; the hull shares the body's matrices.
+    expect(source).toContain('markFrameMeshes(all.body, counts, { matrix: true })')
+    expect(source).toContain('markFrameMeshes(all.out, counts)')
+    expect(source).toContain('markPartLooks(all.body, all.out, counts)')
     expect(source).toContain('markInstancedMeshPrefixUpdate(all.shadow, bodyCount, { matrix: true })')
     expect(source).toContain('markInstancedMeshPrefixUpdate(all.bars[2], healthCount, { matrix: true, alpha: true })')
     expect(source).toContain('markInstancedMeshPrefixUpdate(all.smoke, smokeCount, { matrix: true, alpha: true })')
@@ -128,7 +130,7 @@ describe('ZombieInstanceLayer GPU prefix uploads', () => {
 
   it('fully uploads cleared buffers while hiding every pooled primitive during a reset', () => {
     expect(source).toContain('markResetMeshes(all.body, { matrix: true, color: true })')
-    expect(source).toContain('markResetMeshes(all.out, { matrix: true })')
+    expect(source).toContain('markResetMeshes(all.out)')
     expect(source).toContain('markResetMeshes(all.bars, { matrix: true, alpha: true })')
     expect(source).toContain('markResetMeshes(all.cue, { matrix: true, color: true })')
     expect(source).toContain('markInstancedMeshFullUpdate(all.shadow, { matrix: true })')

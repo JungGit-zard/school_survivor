@@ -26,6 +26,8 @@ import { createBlockyPose, fillBlockyZombiePose } from '../lib/blockyZombiePose.
 import { phase as pooledPhase } from './ZombieInstanceLayer.jsx'
 import { ENEMY_RENDER_CULLED, POOLED_ENEMY_CAPACITY, SPAWN_REVEAL_MS, getPooledEnemyAnimationTime, getPooledEnemyRenderTier } from './PooledEnemyVisuals.js'
 import { ZOMBIE_LOOKS } from '../lib/zombieLooks.js'
+import { createCrowdOutlineMaterial, installInstanceOutline } from '../lib/crowdOutline.js'
+import { CROWD_ATLAS_TINTS } from '../lib/crowdPalette.js'
 import { beginLookAccessories, createLookAccessoryMeshes, disposeLookAccessoryMeshes, endLookAccessories, getLookAccessoryPlan, writeLookAccessories } from './zombieLookAccessories.js'
 
 const OUTLINE = 1
@@ -49,6 +51,9 @@ const ATLAS_OFFSET_BY_INDEX = [[0, 0]].concat(BLOCKY_ZOMBIE_TYPES.map((type) => 
 // build (visual only), accessories go into one shared instanced pair (2 draw calls) framed on the head / torso box.
 const LOOKS_BY_INDEX = [null].concat(BLOCKY_ZOMBIE_TYPES.map((type) => ZOMBIE_LOOKS[type] ?? null))
 const LOOK_TINTS = LOOKS_BY_INDEX.map((list) => list ? list.map((look) => (look?.tint != null ? new THREE.Color(look.tint) : null)) : null)
+// Play-screen colour of a whole kind (lib/crowdPalette.js), under every look tint.
+const KIND_TINTS = LOOKS_BY_INDEX.map((list, i) => (i && CROWD_ATLAS_TINTS[BLOCKY_ZOMBIE_TYPES[i - 1]] ? new THREE.Color().setRGB(...CROWD_ATLAS_TINTS[BLOCKY_ZOMBIE_TYPES[i - 1]]) : null))
+LOOK_TINTS.forEach((tints, i) => { if (tints && KIND_TINTS[i]) tints.forEach((tint, k) => { tints[k] = tint ? tint.multiply(KIND_TINTS[i]) : KIND_TINTS[i] }) })
 function partBox(key) {
   const part = KENNEY_BLOCKY_PARTS.find((item) => item.key === key)
   const min = [Infinity, Infinity, Infinity]; const max = [-Infinity, -Infinity, -Infinity]
@@ -113,12 +118,6 @@ function makeBodyMaterial(atlas) {
   return material
 }
 
-function makeOutlineMaterial() {
-  const material = new THREE.MeshBasicMaterial({ color: 0x050209, side: THREE.BackSide, transparent: true, opacity: 0.96, depthWrite: false })
-  material.stencilWrite = true; material.stencilRef = OUTLINE; material.stencilFunc = THREE.NotEqualStencilFunc
-  return material
-}
-
 // 컴파일 프리웜(compileAsync는 traverseVisible만 돈다)을 위해 visible은 늘 true, count만 0으로 둔다.
 function instanced(geometry, material) {
   const mesh = new THREE.InstancedMesh(geometry, material, LIMIT)
@@ -161,7 +160,7 @@ function BlockyZombieLayerInner({ resetKey }) {
     atlas.generateMipmaps = false
     atlas.needsUpdate = true
     const bodyMaterial = makeBodyMaterial(atlas)
-    const outlineMaterial = makeOutlineMaterial()
+    const outlineMaterial = createCrowdOutlineMaterial()
     const body = KENNEY_BLOCKY_PARTS.map((part) => {
       const geometry = buildPartGeometry(part)
       const atlasAttr = new THREE.InstancedBufferAttribute(new Float32Array(LIMIT * 2), 2)
@@ -173,7 +172,11 @@ function BlockyZombieLayerInner({ resetKey }) {
       mesh.userData.atlas = atlasAttr
       return mesh
     })
-    const outline = KENNEY_BLOCKY_PARTS.map((part) => instanced(buildPartGeometry(part, OUTLINE_THICKNESS[part.key]), outlineMaterial))
+    const outline = KENNEY_BLOCKY_PARTS.map((part, k) => {
+      const geometry = buildPartGeometry(part, OUTLINE_THICKNESS[part.key]); installInstanceOutline(geometry, outlineMaterial, LIMIT)
+      const mesh = instanced(geometry, outlineMaterial); mesh.instanceMatrix = body[k].instanceMatrix // the hull shares the body's matrices
+      return mesh
+    })
     const lookAcc = createLookAccessoryMeshes(LIMIT)
     return { body, outline, bodyMaterial, outlineMaterial, lookAcc }
   }, [atlas])
@@ -211,7 +214,7 @@ function BlockyZombieLayerInner({ resetKey }) {
         const looks = LOOKS_BY_INDEX[index]; const lookIndex = looks && pool.look ? pool.look[i] : 0
         const look = lookIndex && lookIndex < looks.length ? looks[lookIndex] : null
         const lookW = look?.scale ? look.scale[0] : 1; const lookH = look?.scale ? look.scale[1] : 1
-        const tint = look ? LOOK_TINTS[index][lookIndex] : null
+        const tint = look ? LOOK_TINTS[index][lookIndex] : KIND_TINTS[index]
         pos.set(pool.posX[i], pool.posY[i] + out[19] * scale, pool.posZ[i])
         euler.set(0, pool.yaw[i], 0); quat.setFromEuler(euler); scl.set(scale * lookW, scale * lookH, scale * lookW)
         base.compose(pos, quat, scl)
@@ -225,7 +228,6 @@ function BlockyZombieLayerInner({ resetKey }) {
           if (k === TORSO_INDEX) partMat.copy(torsoMat)
           else composePart(partMat, PARENT_TORSO[k] ? torsoMat : base, part, out, POSE_OFFSET[part.key])
           all.body[k].setMatrixAt(slot, partMat)
-          all.outline[k].setMatrixAt(slot, partMat)
           all.body[k].setColorAt(slot, flashing ? color.setRGB(FLASH_GAIN, FLASH_GAIN, FLASH_GAIN) : tint ? color.copy(tint) : color.setRGB(1, 1, 1))
           const atlasAttr = all.body[k].userData.atlas.array
           atlasAttr[slot * 2] = ox; atlasAttr[slot * 2 + 1] = oz
@@ -245,7 +247,6 @@ function BlockyZombieLayerInner({ resetKey }) {
         markInstanceUpload(bodyMesh.instanceMatrix, count, 16)
         markInstanceUpload(bodyMesh.instanceColor, count, 3)
         markInstanceUpload(bodyMesh.userData.atlas, count, 2)
-        markInstanceUpload(outlineMesh.instanceMatrix, count, 16)
       }
     }
     endLookAccessories(all.lookAcc)

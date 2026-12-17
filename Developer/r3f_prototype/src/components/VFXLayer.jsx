@@ -31,6 +31,9 @@ function setLiveOpacity(mesh, opacity) {
   if (material) material.opacity = opacity
 }
 
+// 2026-12-18: hits on the bodies around her never cover Rosari (stencil 3 = her visible surfaces).
+const NEVER_OVER_ROSARI = Object.freeze({ stencilWrite: true, stencilRef: 3, stencilFuncMask: 3, stencilFunc: THREE.NotEqualStencilFunc })
+
 // ── 효과 1: HitSpark — 무기 적중 지점 작은 별/십자 ────────────────────────────
 export function HitSpark({ event, onDone, anchored = false }) {
   const ref = useRef()
@@ -63,6 +66,7 @@ export function HitSpark({ event, onDone, anchored = false }) {
           transparent
           opacity={1}
           depthWrite={false}
+          {...NEVER_OVER_ROSARI}
         />
       </mesh>
       {shardAngles.map((angle) => (
@@ -73,6 +77,7 @@ export function HitSpark({ event, onDone, anchored = false }) {
             transparent
             opacity={0.86}
             depthWrite={false}
+            {...NEVER_OVER_ROSARI}
           />
         </mesh>
       ))}

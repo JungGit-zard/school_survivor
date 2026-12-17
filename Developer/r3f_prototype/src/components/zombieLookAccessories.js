@@ -5,6 +5,7 @@
 import * as THREE from 'three'
 import { getCachedBoxGeo } from '../lib/toon.js'
 import { getCrowdToonGradient } from '../lib/crowdToon.js'
+import { createCrowdOutlineMaterial, installInstanceOutline } from '../lib/crowdOutline.js'
 import { accessoryBoxes } from '../lib/zombieLooks.js'
 
 export const LOOK_ACC_PER_ZOMBIE = 8
@@ -27,18 +28,19 @@ export function createLookAccessoryMeshes(zombieCapacity) {
   const geometry = getCachedBoxGeo(1, 1, 1)
   const toon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: getCrowdToonGradient() })
   toon.stencilWrite = true; toon.stencilRef = OUTLINE_STENCIL; toon.stencilFunc = THREE.AlwaysStencilFunc; toon.stencilZPass = THREE.ReplaceStencilOp
-  const line = new THREE.MeshBasicMaterial({ color: 0x050209, side: THREE.BackSide, transparent: true, opacity: 0.96, depthWrite: false })
-  line.stencilWrite = true; line.stencilRef = OUTLINE_STENCIL; line.stencilFunc = THREE.NotEqualStencilFunc
-  const body = mesh(geometry, toon, capacity); const out = mesh(geometry, line, capacity)
+  const line = createCrowdOutlineMaterial(); const hull = new THREE.BufferGeometry().copy(geometry)
+  installInstanceOutline(hull, line, capacity)
+  const body = mesh(geometry, toon, capacity); const out = mesh(hull, line, capacity)
+  out.instanceMatrix = body.instanceMatrix; out.userData.outlineScale = hull.attributes.instanceOutlineScale
   body.setColorAt(0, color.setHex(0xffffff)); body.instanceColor.setUsage(THREE.DynamicDrawUsage)
   body.name = 'zombie-look-accessories'; out.name = 'zombie-look-accessories-outline'
   body.renderOrder = 2; out.renderOrder = 1
-  return { body, out, capacity, count: 0 }
+  return { body, out, capacity, count: 0, colorKey: new Int32Array(capacity).fill(-1), colorEnd: 0, hullOf: new Array(capacity).fill(null), hullEnd: 0 }
 }
 
 export function disposeLookAccessoryMeshes(acc) {
-  // The box geometry is the shared toon.js cache; only the materials are ours.
-  acc.body.material.dispose(); acc.out.material.dispose(); acc.body.dispose(); acc.out.dispose()
+  // The body's box geometry is the shared toon.js cache; the hull's copy and the materials are ours.
+  acc.body.material.dispose(); acc.out.material.dispose(); acc.out.geometry.dispose(); acc.body.dispose(); acc.out.dispose()
 }
 
 // Local matrices for one look on one part layout, built once per key (caller: layer + type + look).
@@ -51,8 +53,8 @@ export function getLookAccessoryPlan(id, look, headHalf, bodyHalf) {
   for (const item of look?.acc ?? []) {
     for (const box of accessoryBoxes(item.kind, frames)) {
       const local = new THREE.Matrix4().makeTranslation(box.pos[0], box.pos[1], box.pos[2]).multiply(new THREE.Matrix4().makeScale(box.size[0], box.size[1], box.size[2]))
-      const outline = local.clone().multiply(new THREE.Matrix4().makeScale(...box.size.map((v) => (v + OUTLINE_THICKNESS) / v)))
-      plan.push({ frame: box.frame === 'head' ? 0 : 1, local, outline, color: box.tone ? item.color2 : item.color })
+      const line = look.thinOutline ? OUTLINE_THICKNESS * 0.8 : OUTLINE_THICKNESS * 1.15
+      plan.push({ frame: box.frame === 'head' ? 0 : 1, local, hull: box.size.map((v) => (v + line) / v), color: box.tone ? item.color2 : item.color })
     }
   }
   plans.set(id, plan)
@@ -66,16 +68,20 @@ export function writeLookAccessories(acc, plan, headFrame, bodyFrame, flashing) 
     if (acc.count >= acc.capacity) return
     const item = plan[k]; const frame = item.frame === 0 ? headFrame : bodyFrame; const slot = acc.count++
     acc.body.setMatrixAt(slot, work.multiplyMatrices(frame, item.local))
-    acc.body.setColorAt(slot, color.setHex(flashing ? 0xffffff : item.color))
-    acc.out.setMatrixAt(slot, work.multiplyMatrices(frame, item.outline))
+    // A colour is written and uploaded only when this slot gets another box (2026-12-18), not every frame.
+    const hex = flashing ? 0xffffff : item.color
+    if (acc.colorKey[slot] !== hex) { acc.colorKey[slot] = hex; acc.body.setColorAt(slot, color.setHex(hex)); acc.colorEnd = slot + 1 }
+    if (acc.hullOf[slot] !== item.hull) { acc.hullOf[slot] = item.hull; acc.out.userData.outlineScale.array.set(item.hull, slot * 3); acc.hullEnd = slot + 1 }
   }
+}
+function uploadUpTo(attribute, end) {
+  for (const range of attribute.updateRanges) end = Math.max(end, range.start + range.count) // marked before, not drawn yet
+  attribute.clearUpdateRanges(); attribute.addUpdateRange(0, end); attribute.needsUpdate = true
 }
 export function endLookAccessories(acc) {
   const n = acc.count
-  for (const x of [acc.body, acc.out]) {
-    x.count = n; x.visible = n > 0
-    if (!n) continue
-    x.instanceMatrix.clearUpdateRanges(); x.instanceMatrix.addUpdateRange(0, n * 16); x.instanceMatrix.needsUpdate = true
-  }
-  if (n) { const c = acc.body.instanceColor; c.clearUpdateRanges(); c.addUpdateRange(0, n * 3); c.needsUpdate = true }
+  acc.body.count = n; acc.out.count = n; acc.body.visible = acc.out.visible = n > 0
+  if (n) { const m = acc.body.instanceMatrix; m.clearUpdateRanges(); m.addUpdateRange(0, n * 16); m.needsUpdate = true } // the hull shares it
+  if (acc.colorEnd) { uploadUpTo(acc.body.instanceColor, acc.colorEnd * 3); acc.colorEnd = 0 }
+  if (acc.hullEnd) { uploadUpTo(acc.out.userData.outlineScale, acc.hullEnd * 3); acc.hullEnd = 0 }
 }

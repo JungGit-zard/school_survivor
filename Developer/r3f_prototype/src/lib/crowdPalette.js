@@ -2,10 +2,14 @@
 //
 // Why: at play size the crowd melted into one dark green lump. Skin and shirt were the same mid green, trousers,
 // hair and shoes were near black, and every fodder zombie wore a different loud hat. Rules here:
-//   1. one solid uniform colour per fodder kind (torso, arms and trousers of the same hue family);
-//   2. skin always clearly lighter (or, on a white uniform, darker) than the shirt, so head and body separate;
-//   3. nothing near black on a zombie — black is the outline's job;
-//   4. bright red and pink head-tops belong to Rosari (pink hair, red jacket), so fodder hats do not use them.
+//   1. one big colour sign per fodder kind, head-top and shirt together: E01 green, E03 white, E07 yellow. E01 (the bulk of
+//      every wave) is a lime head over a dull plum uniform with long sleeves. From above a pile is mostly heads and arms, so
+//      one light head on one dark body is what keeps neighbours apart. (Navy read as a blue police squad; pale blue
+//      shirts with brown hair broke every body into patches; green shirts with bare green arms melted into one lump.)
+//      The plum is greyed: no floor has it, Stage 5's loud violet specials and Rosari's red and blue stay their own;
+//   2. skin and shirt always apart in lightness, so head and body separate; green skin is a real green, not grey;
+//   3. nothing near black on a zombie — black is the outline's job — and no special kind in E01's colours;
+//   4. bright red and pink head-tops belong to Rosari (pink hair, red jacket), so fodder headgear does not use them.
 // A kind that is recognised by its colour (E02 purple, E04 orange, E05 red, E06 dark red …) keeps that hue.
 //
 // Render-only and gameplay-only: ZOMBIE_PALETTE / ZOMBIE_LOOKS stay the canonical data, because the title screen and
@@ -13,11 +17,28 @@
 
 // The fodder kinds (≈ 70 % of every wave). Far apart in lightness, so they also read for colour-blind players.
 export const CROWD_UNIFORMS = Object.freeze({
-  E01: Object.freeze({ shirt: 0x3f62c4, pants: 0x31478f, skin: 0xb4dc82, hat: 0x27397a }), // royal-blue school uniform
-  E03: Object.freeze({ shirt: 0xf1efe2, pants: 0x3d9a5c, skin: 0x9fca74, hat: 0x2f7d49 }), // white gym shirt, green shorts
-  E07: Object.freeze({ shirt: 0x7cc7ea, pants: 0x3f7fa8, skin: 0x74a85c, hat: 0x2f6488 }), // sky-blue uniform, smile face
-  E19: Object.freeze({ shirt: 0xf06a08, pants: 0x3d5687, skin: 0xbfe08e, hat: 0x3d5687 }), // Stage 6 assembly: orange gym shirt on green grass
+  // sleeve = colour of the arms (left out: the shirt's). hat = the one tone headgear and hair lean to (left out: their own).
+  E01: Object.freeze({ shirt: 0x644a66, pants: 0x3b3d4e, skin: 0x6fc23e, hat: 0x93d84f }),
+  E03: Object.freeze({ shirt: 0xf1efe2, sleeve: 0x7cb84e, pants: 0x4a6f8a, skin: 0x7cb84e, hat: 0xe6e3d4 }),
+  E07: Object.freeze({ shirt: 0xf7c21c, pants: 0x46506a, skin: 0x58a544, hat: 0xf2b81a }), // smile face
+  E19: Object.freeze({ shirt: 0xf06a08, pants: 0x3d5687, skin: 0xbfe08e }), // Stage 6 assembly: orange gym shirt on green grass
 })
+// Special kinds whose own colour drowns in the green crowd, or in the cream and wood floors.
+export const CROWD_KIND_COLORS = Object.freeze({
+  E58: Object.freeze({ shirt: 0xf4f1e6, pants: 0x3b6fc4 }), // jump-rope ambusher: white gym top (was green)
+})
+// Stage 8 shoppers (MiniZombieLayer look sets) are painted with cells of one palette texture: same idea, nearest cells.
+// Hats, hair styles and the things in their hands stay; only a channel the look already paints is changed.
+export const CROWD_LOOK_SLOTS = Object.freeze({
+  'v8-shopper': Object.freeze({ skin: 'zGreen', hair: 'zOlive', hat: 'zPale', top: 'zShadow', bottom: 'suitCharcoal' }),
+})
+export function crowdLookSet(visualId, lookSet) {
+  const to = CROWD_LOOK_SLOTS[visualId]
+  if (!to) return lookSet
+  return { ...lookSet, looks: lookSet.looks.map((look) => ({ ...look, slots: Object.fromEntries(Object.entries(look.slots).map(([channel, slot]) => [channel, to[channel] ?? slot])) })) }
+}
+// Multiplied with the atlas colours of BlockyZombieLayer. E77 crash dummy: cool steel instead of tan on a cream mat.
+export const CROWD_ATLAS_TINTS = Object.freeze({ E77: Object.freeze([0.36, 0.56, 2.3]) })
 
 const MIN_SHIRT_L = 0.36
 const MIN_PANTS_L = 0.32
@@ -25,6 +46,11 @@ const MIN_HAIR_L = 0.24
 const MIN_SHOE_L = 0.26
 const SKIN_GAP_L = 0.22
 const SKIN_L = 0.68
+const GREEN_SKIN_L = 0.58
+const SPECIAL_GREEN_L = 0.56
+const HEAD_MIX = 0.8 // headgear and hair lean to the kind's one head tone
+const WORN_MIX = 0.55 // bags, ties and scarves lean to the uniform
+const WORN_KINDS = new Set(['bag', 'tie', 'scarf', 'mask'])
 
 export function hexToHsl(hex) {
   const r = ((hex >> 16) & 255) / 255; const g = ((hex >> 8) & 255) / 255; const b = (hex & 255) / 255
@@ -48,6 +74,8 @@ export function liftHex(hex, min) {
 // Skin pushed away from the shirt: pale on a dark or mid shirt, mid on a white one.
 export function separateSkin(skin, shirt) {
   const [h, s, l] = hexToHsl(skin); const shirtL = hexToHsl(shirt)[2]
+  // Green skin has its hue to stand apart with: keep it saturated and mid-light instead of washing it out.
+  if (h > 0.17 && h < 0.45) return hslToHex(h, Math.max(s, 0.42), shirtL > 0.66 ? Math.min(l, shirtL - SKIN_GAP_L) : Math.max(l, GREEN_SKIN_L, shirtL > 0.44 ? Math.min(0.72, shirtL + 0.14) : 0))
   const want = shirtL > 0.66 ? Math.min(l, shirtL - SKIN_GAP_L) : Math.max(l, SKIN_L, shirtL + SKIN_GAP_L)
   return want === l ? skin : hslToHex(h, Math.min(0.6, Math.max(s, 0.3)), Math.min(0.86, want))
 }
@@ -57,12 +85,22 @@ export function isHeroHue(hex) {
   return s > 0.45 && l > 0.3 && l < 0.85 && (h > 0.86 || h < 0.035)
 }
 
+export function mixHex(a, b, t) {
+  const ch = (k) => Math.round(((a >> k) & 255) * (1 - t) + ((b >> k) & 255) * t) << k
+  return ch(16) | ch(8) | ch(0)
+}
+
 // Colour for one role of a kind. `hex` = the canonical colour.
 export function crowdRoleHex(role, hex) {
   if (!Number.isFinite(hex)) return hex
   if (role === 'foot' || role === 'shoe') return liftHex(hex, MIN_SHOE_L)
   if (role === 'hair') return liftHex(hex, MIN_HAIR_L)
   if (role === 'pants' || role === 'shorts' || role === 'bottom') return liftHex(hex, MIN_PANTS_L)
+  if (role === 'body') {
+    // Dark green to teal sank into the pile: the specials of that family keep the hue and go light.
+    const [h, s, l] = hexToHsl(hex)
+    if (h > 0.17 && h < 0.55 && s > 0.08 && l < SPECIAL_GREEN_L) return hslToHex(h, Math.min(0.6, Math.max(s, 0.35)), SPECIAL_GREEN_L)
+  }
   if (role === 'body' || role === 'coat' || role === 'uniform' || role === 'jersey' || role === 'cap') return liftHex(hex, MIN_SHIRT_L)
   return hex
 }
@@ -80,8 +118,9 @@ export function crowdPalette(type, palette) {
 }
 function buildCrowdPalette(type, palette) {
   const u = CROWD_UNIFORMS[type]
-  if (u) return Object.freeze({ ...palette, body: u.shirt, skin: u.skin, bottom: u.pants })
-  const body = crowdRoleHex('body', palette.body)
+  if (u) return Object.freeze({ ...palette, body: u.shirt, skin: u.skin, bottom: u.pants, sleeve: u.sleeve })
+  const own = CROWD_KIND_COLORS[type]
+  const body = own?.shirt ?? crowdRoleHex('body', palette.body)
   const out = { ...palette, body, skin: separateSkin(palette.skin, body) }
   if (Number.isFinite(palette.bottom)) out.bottom = crowdRoleHex('bottom', palette.bottom)
   return Object.freeze(out)
@@ -92,7 +131,7 @@ function buildCrowdPalette(type, palette) {
 export function crowdLook(type, look) {
   if (!look || !Object.keys(look).length) return look
   const u = CROWD_UNIFORMS[type]
-  const shirt = u ? u.shirt : look.shirt != null ? crowdRoleHex('body', look.shirt) : look.shirt
+  const shirt = u ? u.shirt : look.shirt != null ? (CROWD_KIND_COLORS[type]?.shirt ?? crowdRoleHex('body', look.shirt)) : look.shirt
   const pants = u ? u.pants : look.pants != null ? crowdRoleHex('pants', look.pants) : look.pants
   let skin = look.skin
   if (u) {
@@ -101,10 +140,15 @@ export function crowdLook(type, look) {
     skin = hslToHex(h, s, l + Math.max(-0.04, Math.min(0.04, (own - 0.5) * 0.5)))
   } else if (skin != null && shirt != null) skin = separateSkin(skin, shirt)
   const acc = (look.acc ?? []).map((item) => {
-    const fix = (hex) => (u && isHeroHue(hex) ? u.hat : liftHex(hex, MIN_HAIR_L))
+    const worn = WORN_KINDS.has(item.kind)
+    const fix = (hex) => {
+      if (!u?.hat) return u && isHeroHue(hex) ? u.pants : liftHex(hex, MIN_HAIR_L)
+      const to = worn ? u.shirt : u.hat
+      return isHeroHue(hex) ? to : mixHex(hex, to, worn ? WORN_MIX : HEAD_MIX)
+    }
     return Object.freeze({ ...item, color: fix(item.color), color2: fix(item.color2) })
   })
-  return Object.freeze({ ...look, shirt, pants, skin, acc: Object.freeze(acc) })
+  return Object.freeze({ ...look, shirt, pants, skin, sleeve: u?.sleeve ? skin : undefined, thinOutline: Boolean(u), acc: Object.freeze(acc) })
 }
 
 // Stage 6+ rigs (components/expansion/expansionInstances.js) colour whole leaves: field = shirt | pants | skin | cap |
@@ -112,7 +156,7 @@ export function crowdLook(type, look) {
 export function crowdLeafHex(type, field, hex, shirtHex) {
   const u = CROWD_UNIFORMS[type]
   if (u && (field === 'shirt' || field === 'pants' || field === 'skin')) return u[field]
-  if (field === 'skin') return separateSkin(hex, crowdRoleHex('body', shirtHex))
+  if (field === 'skin') return separateSkin(hex, crowdRoleHex('coat', shirtHex))
   if (field === 'cap' && isHeroHue(hex)) { const [h, s, l] = hexToHsl(hex); return hslToHex((h + 0.35) % 1, s * 0.7, l) }
-  return crowdRoleHex(field === 'shirt' ? 'body' : field, hex)
+  return crowdRoleHex(field === 'shirt' ? 'coat' : field, hex)
 }

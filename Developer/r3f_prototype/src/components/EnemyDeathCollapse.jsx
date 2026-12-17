@@ -18,6 +18,7 @@ import StudioTunedGroup from './StudioTunedGroup.jsx'
 
 function resolvePartColor(part, palette) {
   if (part.color === 'foot') return 0x1a1a1a
+  if (part.color === 'body' && palette.sleeve != null && part.key.startsWith('arm')) return palette.sleeve // short sleeves (lib/crowdPalette.js)
   return palette[part.color] ?? palette.body
 }
 

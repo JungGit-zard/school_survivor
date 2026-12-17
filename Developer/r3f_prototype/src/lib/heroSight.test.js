@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
-import { HERO_SIGHT_MAX_PARTS, buildHeroSightGeometry, collectHeroParts, createHeroSightMaterials, crowdMayCoverHero, writeHeroPartRows } from './heroSight.js'
+import { HERO_SIGHT_MAX_PARTS, buildHeroSightGeometry, collectHeroParts, createHeroSightMaterials, crowdMayCoverHero, setHeroRim, stepHeroRim, writeHeroPartRows } from './heroSight.js'
 import { HERO_HEALTH_BAR_STYLE, MINI_HEALTH_BAR_STYLE } from './miniHealthBarStyle.js'
 
 describe('hero sight', () => {
@@ -19,10 +19,19 @@ describe('hero sight', () => {
     const v = new THREE.Vector3(0.5, 1, -0.5); const world = v.clone().applyMatrix4(body.matrixWorld)
     expect([0, 1, 2].map((r) => rows[r * 4] * v.x + rows[r * 4 + 1] * v.y + rows[r * 4 + 2] * v.z + rows[r * 4 + 3])).toEqual(world.toArray())
   })
-  it('draws the rim only behind something and never over her own pixels', () => {
-    const { rim, fill } = createHeroSightMaterials(new Float32Array(HERO_SIGHT_MAX_PARTS * 12))
+  it('draws the rim only behind something, never over her own pixels, and marks both as hers (outlines, bars, sparks stay off)', () => {
+    const { rim, edge, fill } = createHeroSightMaterials(new Float32Array(HERO_SIGHT_MAX_PARTS * 12))
     expect(rim.depthFunc).toBe(THREE.GreaterDepth)
-    for (const m of [rim, fill]) expect([m.stencilFunc, m.stencilRef, m.stencilZPass]).toEqual([THREE.NotEqualStencilFunc, 3, THREE.KeepStencilOp])
+    for (const m of [rim, edge, fill]) expect([m.stencilFunc, m.stencilRef, m.stencilZPass]).toEqual([THREE.NotEqualStencilFunc, 3, THREE.ReplaceStencilOp])
+  })
+  it('closes the line around her whole body while the crowd is on her, and lets go when she is free', () => {
+    const materials = createHeroSightMaterials(new Float32Array(HERO_SIGHT_MAX_PARTS * 12))
+    let grow = 0; for (let i = 0; i < 10; i += 1) grow = stepHeroRim(grow, true, 1 / 60)
+    expect(grow).toBe(1); setHeroRim(materials, grow)
+    expect([materials.rim.depthFunc, materials.edge.depthFunc]).toEqual([THREE.AlwaysDepth, THREE.AlwaysDepth])
+    expect(materials.edge.uniforms.uRim.value).toBeGreaterThan(materials.rim.uniforms.uRim.value)
+    for (let i = 0; i < 10; i += 1) grow = stepHeroRim(grow, false, 1 / 60)
+    expect(grow).toBe(0); setHeroRim(materials, grow); expect(materials.rim.depthFunc).toBe(THREE.GreaterDepth)
   })
   it('switches on only for bodies on the camera side of her', () => {
     const pool = { active: [1], highestActive: 0, posX: [0], posZ: [0.5], visualScale: [1] }

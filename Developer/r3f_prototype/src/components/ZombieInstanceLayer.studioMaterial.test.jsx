@@ -20,11 +20,11 @@ vi.mock('@react-three/fiber', () => ({
 // window.navigator.userAgent를 읽는다(navigator 없는 스텁이면 TypeError로 파일 전체가 안 돈다).
 globalThis.window = globalThis.window || { addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true }, navigator: globalThis.navigator ?? { userAgent: 'node', platform: '', maxTouchPoints: 0 } }
 const {
-  default: ZombieInstanceLayer, MATERIAL_STRIDE, POSED_SLOT_BASE, buildPooledStudioMaterialTable,
+  default: ZombieInstanceLayer, MATERIAL_STRIDE, MESH_CAPACITY, MESH_PARTS, PART_COUNT, PART_MESH, POSED_SLOT_BASE, buildPooledStudioMaterialTable,
   installInstanceEmissive, installInstanceOutline, resolvePooledZombieVisual,
 } = await import('./ZombieInstanceLayer.jsx')
 const { crowdRoleHex } = await import('../lib/crowdPalette.js')
-const { PROCEDURAL_FACE_ZOMBIE_CAPACITY } = await import('./PooledEnemyVisuals.js')
+const { POOLED_ENEMY_CAPACITY, PROCEDURAL_FACE_ZOMBIE_CAPACITY } = await import('./PooledEnemyVisuals.js')
 const { applyStudioTuning, tuneStudioColorInto } = await import('./StudioTunedGroup.jsx')
 const { DEFAULT_STUDIO_TUNING, normalizeStudioTuning } = await import('../lib/graphicsStudioConfig.js')
 const { commitFirebaseStudioRuntime } = await import('../lib/studioRuntimeState.js')
@@ -105,7 +105,7 @@ describe('pooled zombie Studio material table', () => {
     // slot 0 = head: the part entry wins over the group entry on the same path
     expect([table[0], table[1], table[2]].map((v) => Number(v.toFixed(6)))).toEqual([1, 0, 0])
     expect(table[3]).toBeCloseTo(0.5, 6)
-    // slot 6 = right arm: transform-only entry keeps the root tint
+    // slot 6 = right arm (long sleeves, the shirt): transform-only entry keeps the root tint
     const ref = tuneStudioColorInto(new THREE.Color(), new THREE.Color(paint.body), normalizeStudioTuning({ brightness: 1.4 }))
     const o = 6 * MATERIAL_STRIDE
     expect(table[o]).toBeCloseTo(ref.r, 6)
@@ -120,16 +120,26 @@ describe('ZombieInstanceLayer Studio material frame path', () => {
     setTunings({})
     clearPool(); spawn('E01', 0, 1); spawn('E46', 1.5, 1); spawn('E08', -1.5, 1)
     frame()
-    expect(bodies[0].count).toBe(1)
+    // E01 and E46 heads are the same box: one mesh, two instances, each with its own glow
+    expect(PART_MESH[POSED_SLOT_BASE]).toBe(PART_MESH[0])
+    expect(bodies[0].count).toBe(2)
     expect(bodies[0].userData.instanceEmissive.array[0]).toBeCloseTo(DEFAULT_STUDIO_TUNING.emissiveIntensity, 6)
-    expect(bodies[0].userData.instanceEmissive.updateRanges).toEqual([{ start: 0, count: 1 }])
-    expect(bodies[POSED_SLOT_BASE].count).toBe(1)
-    expect(bodies[POSED_SLOT_BASE].userData.instanceEmissive.array[0]).toBe(0)
-    const coin = resolvePooledZombieVisual(16).slotBase
+    expect(bodies[0].userData.instanceEmissive.array[1]).toBe(0)
+    expect(bodies[0].userData.instanceEmissive.updateRanges).toEqual([{ start: 0, count: 2 }])
+    const coin = PART_MESH[resolvePooledZombieVisual(16).slotBase]
     expect(bodies[coin].count).toBe(1)
     expect(bodies[coin].userData.instanceEmissive.array[0]).toBe(0)
     // default outline stays static: no per-frame outline upload
     expect(outlines[0].userData.instanceOutline.updateRanges).toEqual([])
+  })
+
+  it('draws equal boxes with one mesh: left + right limbs share it, and a full pool still fits', () => {
+    expect(MESH_PARTS.length).toBeLessThan(PART_COUNT * 0.6)
+    expect(PART_MESH[6]).toBe(PART_MESH[4]); expect(PART_MESH[10]).toBe(PART_MESH[8])
+    expect(MESH_CAPACITY[PART_MESH[4]]).toBe(POOLED_ENEMY_CAPACITY * 2)
+    setTunings({}); clearPool(); spawn('E01', 0, 1); spawn('E01', 1, 1); frame()
+    expect(bodies[PART_MESH[4]].count).toBe(4)
+    expect(bodies.length).toBe(MESH_PARTS.length)
   })
 
   it('paints instances from the table, writes outline colour/alpha while tuned, and restores the default outline after', () => {
@@ -143,13 +153,30 @@ describe('ZombieInstanceLayer Studio material frame path', () => {
     const outline = outlines[0].userData.instanceOutline
     expect(Array.from(outline.array.slice(0, 4)).map((v) => Number(v.toFixed(5)))).toEqual([table[4], table[5], table[6], table[7]].map((v) => Number(v.toFixed(5))))
     expect(outline.updateRanges).toEqual([{ start: 0, count: 4 }])
-    // hull scale = inflate(head 1.08) × Studio outline thickness factor
-    expect(xScale(outlines[0], 0) / xScale(bodies[0], 0)).toBeCloseTo((1 + (1.08 - 1) * 2) * table[8], 5)
+    // hull scale = inflate(head 1.08, fodder spread 1.6) × Studio outline thickness factor, on the body's own matrices
+    expect(outlines[0].instanceMatrix).toBe(bodies[0].instanceMatrix)
+    expect(outlines[0].userData.outlineScale.array[0]).toBeCloseTo((1 + (1.08 - 1) * 1.6) * table[8], 5)
 
     setTunings({})
     const base = new THREE.Color(DEFAULT_STUDIO_TUNING.outlineColor)
     expect(Array.from(outline.array.slice(0, 4))).toEqual(Array.from(new Float32Array([base.r, base.g, base.b, DEFAULT_STUDIO_TUNING.outlineOpacity])))
     frame()
+    bodies[0].getColorAt(0, c)
+    expect(c.getHex()).toBe(new THREE.Color(paint.skin).getHex())
+  })
+
+  it('uploads colour, glow and hull size only when a slot changes, and never loses a slot', () => {
+    setTunings({}); clearPool(); spawn('E01', 0, 1); spawn('E01', 1, 1); frame()
+    const colors = bodies[0].instanceColor; const glow = bodies[0].userData.instanceEmissive
+    const drawn = () => { colors.clearUpdateRanges(); glow.clearUpdateRanges() } // what the renderer does after an upload
+    drawn(); const version = colors.version
+    frame()
+    expect(colors.version).toBe(version); expect(colors.updateRanges).toEqual([]); expect(glow.updateRanges).toEqual([])
+    // another kind lands in the slots: repaint; two changes without a draw in between keep the wider range
+    clearPool(); spawn('E02', 0, 1); spawn('E02', 1, 1); frame()
+    expect(colors.updateRanges).toEqual([{ start: 0, count: 6 }])
+    clearPool(); spawn('E01', 0, 1); frame()
+    expect(colors.updateRanges).toEqual([{ start: 0, count: 6 }])
     bodies[0].getColorAt(0, c)
     expect(c.getHex()).toBe(new THREE.Color(paint.skin).getHex())
   })
@@ -166,12 +193,12 @@ describe('ZombieInstanceLayer Studio material frame path', () => {
     let lookedE07 = 0
     for (let i = 0; i < enemyPool.look.length; i++) if (enemyPool.active[i] && enemyPool.look[i] > 0) lookedE07 += 1
     expect(lookedE07).toBeGreaterThan(0)
-    expect(bodies[3].count).toBe(lookedE07)
-    const plain = xScale(bodies[3], 0)
-    expect(bodies[3].userData.instanceEmissive.array[0]).toBeCloseTo(DEFAULT_STUDIO_TUNING.emissiveIntensity, 6)
+    expect(bodies[PART_MESH[3]].count).toBe(lookedE07)
+    const plain = xScale(bodies[PART_MESH[3]], 0)
+    expect(bodies[PART_MESH[3]].userData.instanceEmissive.array[0]).toBeCloseTo(DEFAULT_STUDIO_TUNING.emissiveIntensity, 6)
     setTunings({ 'zombie-procedural-face-test': { scale: 2 } })
     frame()
-    expect(xScale(bodies[3], 0) / plain).toBeCloseTo(2, 5)
+    expect(xScale(bodies[PART_MESH[3]], 0) / plain).toBeCloseTo(2, 5)
     setTunings({})
   })
 
@@ -242,7 +269,8 @@ describe('pooled Studio shader patches (three r164 chunks)', () => {
     material.onBeforeCompile(shader)
     expect(shader.vertexShader).toContain('pooledInstanceOutline = instanceOutline;')
     expect(shader.fragmentShader.indexOf('diffuseColor *= pooledInstanceOutline;')).toBeGreaterThan(shader.fragmentShader.indexOf('#include <color_fragment>'))
-    expect(material.customProgramCacheKey()).toBe('pooled-zombie-outline-v1')
+    expect(material.customProgramCacheKey()).toBe('crowd-outline-v1')
+    expect(shader.vertexShader.indexOf('transformed *= instanceOutlineScale;')).toBeGreaterThan(shader.vertexShader.indexOf('#include <begin_vertex>'))
     geometry.dispose(); material.dispose()
   })
 
