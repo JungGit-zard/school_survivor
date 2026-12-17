@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { getRuntimeElapsedMs } from '../lib/gameRuntimeTime.js'
 import { useT } from '../lib/i18n.js'
-import { uiType } from '../lib/uiStyle.js'
+import { uiPalette, uiType } from '../lib/uiStyle.js'
 import { advanceWaveDebut, createWaveDebutQueue, isWaveDebutIdle, noteWaveDebut, setWaveDebutListener, waveDebutRoleInfo } from '../lib/waveDebutNotice.js'
 import { getZombieTypeLabel } from '../lib/zombieEncyclopedia.js'
 import { useGameStore } from '../store/useGameStore.js'
+import HudNotice from './HudNotice.jsx'
 
 const TICK_MS = 100
 // 같은 오른쪽 위 자리를 쓰는 스테이지 안내(Stage4HazardGuide·Stage5CallGuide)가 떠 있으면 비켜서 기다린다.
@@ -57,7 +58,7 @@ export default function WaveDebutToast({ gameKey, hidden = false }) {
   const info = waveDebutRoleInfo(notice.code)
   if (!info) return null
   return (
-    <div
+    <HudNotice
       key={`${gameKey}:${notice.type}`}
       role="status"
       aria-live="polite"
@@ -66,77 +67,22 @@ export default function WaveDebutToast({ gameKey, hidden = false }) {
       data-type={notice.type}
       data-role={info.key}
       className="wave-debut-in"
-      style={styles.root}
+      lead={<span aria-hidden="true" className="hud-note-icon" data-icon="!" data-testid="wave-debut-dot" style={{ ...styles.dot, background: info.color }} />}
+      title={getZombieTypeLabel(notice.type)}
+      sub={t(`waveDebut.role.${info.key}`, null, info.line)}
     >
       <style>{TOAST_CSS}</style>
-      <span aria-hidden="true" data-testid="wave-debut-dot" style={{ ...styles.dot, background: info.color }} />
-      <span style={styles.text}>
-        <strong style={styles.name}>{getZombieTypeLabel(notice.type)}</strong>
-        <span style={styles.role}>{t(`waveDebut.role.${info.key}`, null, info.line)}</span>
-      </span>
-    </div>
+    </HudNotice>
   )
 }
 
 const TOAST_CSS = `
-@keyframes waveDebutIn { from { transform: translateX(10px); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes waveDebutIn { from { transform: translateY(-8px); opacity: 0 } to { transform: none; opacity: 1 } }
 .wave-debut-in { animation: waveDebutIn 180ms ease-out both }
 @media (prefers-reduced-motion: reduce) { .wave-debut-in { animation: none } }
 `
 
-// 자리(2026-11-22 uimini): 오른쪽 위, 금화 칩(안전 위 + 0~44px) 아래 안내 띠(+54px). 왼쪽 점수 열(min(34%, 116px)) 오른쪽만 쓴다.
-// 높이 44px 이하라 아래 미션 완료 토스트(왼쪽, 안전 위 + 102px)와 겹치지 않는다. 아래쪽 엄지(조이스틱)·HP·무기 칸과는 멀다.
-// % 는 HUD 루트(= 게임 프레임) 폭. 버튼·포커스 대상 없음, pointer-events 없음.
-const SAFE_TOP = 'max(14px, env(safe-area-inset-top, 0px))'
-const SAFE_LEFT = 'max(14px, env(safe-area-inset-left, 0px))'
-const SAFE_RIGHT = 'max(14px, env(safe-area-inset-right, 0px))'
-
+// 자리·바탕은 HUD 안내 칸(HUD.jsx hud-notices)과 HudNotice가 정한다. 왼쪽 색 칸만 역할 색을 쓴다.
 const styles = {
-  root: {
-    position: 'absolute',
-    top: `calc(${SAFE_TOP} + 54px)`,
-    right: SAFE_RIGHT,
-    zIndex: 6,
-    maxWidth: `calc(100% - ${SAFE_LEFT} - min(34%, 116px) - 8px - ${SAFE_RIGHT})`,
-    maxHeight: 44,
-    boxSizing: 'border-box',
-    overflow: 'hidden',
-    display: 'flex',
-    alignItems: 'center',
-    gap: 8,
-    padding: '3px 11px 3px 9px',
-    border: '1px solid rgba(255, 243, 214, 0.45)',
-    borderRadius: 8,
-    background: 'rgba(18, 20, 28, 0.9)',
-    color: '#ffffff',
-    fontFamily: uiType.family,
-    pointerEvents: 'none',
-    userSelect: 'none',
-  },
-  dot: {
-    flex: '0 0 auto',
-    width: 14,
-    height: 14,
-    boxSizing: 'border-box',
-    borderRadius: '50%',
-    border: '2px solid #ffffff',
-  },
-  text: { display: 'grid', minWidth: 0 },
-  name: {
-    fontSize: 15,
-    lineHeight: '18px',
-    fontWeight: uiType.weightHeavy,
-    whiteSpace: 'nowrap',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-  },
-  role: {
-    fontSize: 13,
-    lineHeight: '16px',
-    fontWeight: 800,
-    color: '#ffe9b8',
-    whiteSpace: 'nowrap',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-  },
+  dot: { flex: '0 0 auto', width: 24, height: 24, boxSizing: 'border-box', borderRadius: 5, display: 'grid', placeItems: 'center', color: uiPalette.ink, fontSize: 17, fontWeight: uiType.weightHeavy, lineHeight: 1 },
 }

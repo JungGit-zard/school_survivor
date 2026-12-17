@@ -76,17 +76,14 @@ describe('Stage4 nonmodal contextual guide', () => {
     }
     render({ phase: 'playing', stageId: 'stage1' }); expect(guide()).toBe(null)
   })
-  it('is pointer transparent, nonmodal, nonfocusable and stays in the dedicated upper HUD gap', () => {
+  it('is pointer transparent, nonmodal, nonfocusable and takes its place from the HUD notice stack', () => {
     render()
     const el = guide()
     expect(el.style.pointerEvents).toBe('none')
-    expect(el.style.top).toContain('safe-area-inset-top')
-    expect(el.style.top).toContain('52px')
-    expect(el.style.maxHeight).toBe('44px')
-    expect(el.style.left).toContain('34%') // reserve the live-score column, measured against the game frame (not vw)
-    expect(el.style.left).not.toContain('vw')
-    expect(el.style.right).toBe('var(--stage4-guide-right)')
-    expect(el.style.getPropertyValue('--stage4-guide-right')).toContain('safe-area-inset-right')
+    // 자리를 스스로 잡지 않는다 — HUD.jsx hud-notices가 쌓는다(겹침 방지).
+    expect([el.style.top, el.style.left, el.style.right]).toEqual(['', '', ''])
+    expect(el.style.position).toBe('relative')
+    expect(el.className).toContain('hud-note')
     expect(el.querySelector('button, input, [tabindex], [role="dialog"]')).toBe(null)
     expect(el.getAttribute('aria-live')).toBe('polite')
   })

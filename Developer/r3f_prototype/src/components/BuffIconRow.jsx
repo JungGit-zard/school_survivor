@@ -78,7 +78,8 @@ export default function BuffIconRow({ phase, gameKey, hidden = false }) {
 const styles = {
   row: {
     position: 'absolute',
-    top: 'calc(max(14px, env(safe-area-inset-top, 0px)) + 96px)',
+    // 상단 안내 칸의 두 줄(보스 체력 + 안내) 아래.
+    top: 'calc(max(14px, env(safe-area-inset-top, 0px)) + 132px)',
     left: 'max(14px, env(safe-area-inset-left, 0px))',
     zIndex: 12,
     margin: 0,

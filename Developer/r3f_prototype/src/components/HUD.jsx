@@ -119,6 +119,10 @@ import escapeSuccessSrc from '../assets/escape_success.webp'
 import NikuoCut, { STAGE7_RIDE_LINES, STAGE7_RIDE_QUESTION_KEY, STAGE7_RIDE_RACER_SRC, isNikuoCutStage as isNikuoCutStageFor } from './NikuoCut.jsx'
 import BusDriverCut, { isBusDriverCutStage as isBusDriverCutStageFor } from './BusDriverCut.jsx'
 import BusRampageHud from './BusRampageHud.jsx'
+import HudNotice from './HudNotice.jsx'
+import StageBossBar from './StageBossBar.jsx'
+import StageShopNotices from './StageShopNotices.jsx'
+import { HUD_HEADER_HEIGHT_PX, HUD_PLATE, HUD_SAFE_LEFT, HUD_SAFE_RIGHT, HUD_SAFE_TOP, noticeBox } from '../lib/hudLayout.js'
 import { prepareBusRampageAudio } from '../lib/busRampageAudio.js'
 import Stage6StoryCut from './Stage6StoryCut.jsx'
 import { shouldPlayStage6Story } from '../lib/stage6StoryScene.js'
@@ -877,6 +881,12 @@ export function UpgradeIcon({ type, ownedBadge = null }) {
   )
 }
 
+// 상단 띠 왼쪽 칸의 점수: 6자리까지는 같은 크기, 그 뒤로는 자릿수만큼 줄여 시간 칸으로 넘어가지 않게 한다. cqw = 게임 프레임 폭.
+function fitScoreFontSize(text) {
+  const scale = Math.min(1, 6 / Math.max(1, String(text).length))
+  return `min(${(18 * scale).toFixed(1)}px, ${(4.2 * scale).toFixed(2)}cqw)`
+}
+
 export default function HUD({
   onOpenCoinShop,
   onGoToTitle,
@@ -1551,8 +1561,11 @@ export default function HUD({
     style.textContent = `
       @keyframes hpBlink { 0%,100%{opacity:1} 50%{opacity:0.25} }
       @keyframes vignettePulse { 0%,100%{opacity:0.40} 50%{opacity:0.65} }
-      @keyframes milestonePop { 0%{transform:translate(-50%,-8px);opacity:0} 16%,82%{transform:translate(-50%,0);opacity:1} 100%{transform:translate(-50%,-8px);opacity:0} }
-      @keyframes bossPulse { 0%,100%{transform:translate(-50%,0) scale(1);opacity:0.95} 50%{transform:translate(-50%,0) scale(1.06);opacity:1} }
+      @keyframes milestonePop { 0%{transform:translateY(-8px);opacity:0} 16%,82%{transform:none;opacity:1} 100%{transform:translateY(-8px);opacity:0} }
+      @keyframes bossPulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.06)} }
+      .hud-note-icon::before { content:attr(data-icon); }
+      /* 안내 칸: 한꺼번에 둘까지만. 경고가 DOM 앞쪽이라 항상 먼저 보인다. */
+      .hud-notices > .hud-note ~ .hud-note ~ .hud-note { display:none !important; }
       @keyframes gameoverGrayscaleFade {
         0%{opacity:0;backdrop-filter:grayscale(0);-webkit-backdrop-filter:grayscale(0)}
         100%{opacity:1;backdrop-filter:grayscale(1);-webkit-backdrop-filter:grayscale(1)}
@@ -1576,10 +1589,16 @@ export default function HUD({
         .levelup-upgrade-choice .levelup-choice-desc { font-size:11px !important; line-height:1.2 !important; }
       }
       @container (max-width:300px) {
-        .hud-top-bar { flex-direction:column; gap:2px !important; }
-        .hud-gold-chip { display:grid !important; grid-template-columns:auto auto; justify-content:end; align-items:center; gap:3px 5px !important; }
-        .hud-gold-chip [data-testid="player-level-label"] { order:-1; grid-column:1 / -1; justify-self:end; }
-        .hud-gold-chip .hud-run-buttons { grid-column:1 / -1; justify-self:end; }
+        /* 가로로 든 폰(게임 틀 폭 약 202px): 점수는 시간 아래로, 스테이지 이름은 숨긴다. */
+        .hud-header-row { padding:0 8px !important; grid-template-rows:26px 14px; align-content:center; column-gap:4px !important; }
+        .hud-clock { grid-area:1 / 2; height:26px !important; }
+        .hud-stage-chip, .hud-live-score-label { display:none !important; }
+        .hud-timer { font-size:22px !important; line-height:26px !important; }
+        .hud-live-score { grid-area:2 / 2; padding-left:0 !important; align-items:center !important; }
+        .hud-live-score-value { font-size:12px !important; }
+        .hud-gold-chip { grid-area:1 / 3 / 3 / 4; }
+        .hud-count-pill { padding:0 6px 0 4px !important; gap:3px !important; height:21px !important; font-size:12px !important; }
+        .hud-note { font-size:13px !important; gap:6px !important; }
         .hud-pause-panel { padding:20px 14px !important; width:calc(100% - 24px) !important; }
         .hud-matilda-dialogue { grid-template-columns:52px minmax(0, 1fr) !important; gap:8px !important; padding:10px !important; min-height:0 !important; }
         .hud-matilda-dialogue > :first-child { width:52px !important; height:52px !important; }
@@ -1699,6 +1718,11 @@ export default function HUD({
     || showMatildaDialogue || portalFlash || !!recentMilestone
     || isTitleReturnConfirmOpen || (devToolsVisible && weaponCheatOpen)
 
+  // 상단 안내 칸의 줄들은 죽음·대화·가방·확인창이 떠 있는 동안 모두 비켜선다.
+  const noticesBlocked = !Number.isFinite(player.hp) || player.hp <= 0
+    || !!studentDialogue || !!introDialogue || questInventoryOpen
+    || isTitleReturnConfirmOpen || (devToolsVisible && weaponCheatOpen)
+
   return (
     <div style={styles.root}>
       {/* Stage 5 B10 결재 도장 타격 순간 화면 도장 자국. 첫 자식 = 맨 아래 층: 뒤의 상단 HUD 띠·버튼·조이스틱이 항상 위에 그려진다. */}
@@ -1710,33 +1734,6 @@ export default function HUD({
           background: 'radial-gradient(ellipse at center, transparent 40%, rgba(200,0,0,0.55) 100%)',
           animation: 'vignettePulse 0.8s ease-in-out infinite',
         }} />
-      )}
-      {recentMilestone && (
-        <div style={styles.milestoneToast}>
-          <span style={styles.milestoneLabel}>{milestoneLabel(recentMilestone.label)}</span>
-          <span style={styles.milestoneGold}>{t('hud.milestoneGold', { gold: recentMilestone.gold })}</span>
-        </div>
-      )}
-      {bossWarning != null && (
-        <div style={styles.bossWarning}>
-          <div style={styles.bossWarningLabel}>{t('hud.bossWarning')}</div>
-          <div style={styles.bossWarningCount}>{bossWarning}</div>
-        </div>
-      )}
-      {e04IntroWarning != null && (
-        <div style={styles.projectileWarning}>
-          <div style={styles.projectileWarningLabel}>{t(E04_INTRO_WARNING_KEYS[currentStageId] ?? 'hud.projectileWarning')}</div>
-          <div style={styles.projectileWarningCount}>{e04IntroWarning}</div>
-        </div>
-      )}
-      {matildaWarning != null && (
-        <div data-testid="matilda-warning" style={styles.matildaWarning}>
-          <div style={styles.matildaWarningLabel}>{t('hud.matildaWarning')}</div>
-          <div data-testid="matilda-warning-count" style={styles.matildaWarningCount}>{matildaWarning}</div>
-          {currentStageId === 'stage6' && (
-            <div data-testid="matilda-warning-flavor" style={styles.matildaWarningFlavor}>{t('hud.stage6.matildaFlavor')}</div>
-          )}
-        </div>
       )}
       {showMatildaDialogue && (
         <div
@@ -1761,16 +1758,6 @@ export default function HUD({
           </div>
         </div>
       )}
-      {formationWarning != null && (
-        <div style={styles.formationWarning} role="alert" aria-live="assertive">
-          <div style={styles.formationWarningLabel}>⚠ {formationWarning}</div>
-        </div>
-      )}
-      {portalFlash && (
-        <div style={styles.portalFlash}>
-          {t('hud.portalAppeared')}
-        </div>
-      )}
       {portalObjective && (
         <>
           <div data-testid="portal-objective" style={styles.portalObjective} aria-hidden="true">
@@ -1779,16 +1766,38 @@ export default function HUD({
           <div role="status" aria-label={t('hud.portalMoveAria')} style={styles.screenReaderOnly}>{t('hud.portalMoveAria')}</div>
         </>
       )}
-      {/* Top bar — 스테이지 번호 + 시간만 한 줄 */}
-      <div className="hud-top-bar" style={styles.topBar}>
-        <span style={styles.stageChip}>{stageConfig.label}</span>
-        <span style={styles.timer}>{runClock}</span>
-      </div>
-
-      {/* 좌하단 실시간 점수 */}
-      <div data-testid="live-score" style={styles.liveScore} aria-label={t('hud.scoreAria', { score: liveScore })} role="status">
-        <span style={styles.liveScoreLabel}>{t('hud.score')}</span>
-        <span style={styles.liveScoreValue}>{gameNumber(liveScore)}</span>
+      {/* 상단 띠 — 가방(따로 그림) · 점수 | 스테이지 + 시간(가장 큼) | 금화·단추, 그 아래 레벨 + XP 한 줄. 표시 전용(터치는 캔버스로). */}
+      <div data-testid="hud-header" style={styles.header}>
+        <div className="hud-header-row" style={styles.headerRow}>
+          <div data-testid="live-score" className="hud-live-score" style={styles.liveScore} aria-label={t('hud.scoreAria', { score: liveScore })} role="status">
+            <span className="hud-live-score-label" style={styles.liveScoreLabel}>{t('hud.score')}</span>
+            <span className="hud-live-score-value" style={{ ...styles.liveScoreValue, fontSize: fitScoreFontSize(gameNumber(liveScore)) }}>{gameNumber(liveScore)}</span>
+          </div>
+          <div className="hud-clock" style={styles.clock}>
+            <span className="hud-stage-chip" style={styles.stageChip}>{stageConfig.label}</span>
+            <span data-testid="run-clock" className="hud-timer" style={{ ...styles.timer, fontSize: runClock.length > 5 ? 'min(23px, 6.3cqw)' : 'min(32px, 8.8cqw)' }}>{runClock}</span>
+          </div>
+          <div data-testid="gold-chip" className="hud-gold-chip" style={styles.goldChip}>
+            <span className="hud-count-pill" style={{ ...styles.countPill, ...(runButtons > 0 ? null : styles.countPillAlone) }}>
+              <span style={styles.goldDot} />
+              <span data-testid="gold-amount" style={styles.goldNum}>{goldSession}</span>
+            </span>
+            {runButtons > 0 && (
+              <span key={runButtons} data-testid="run-buttons" className="hud-run-buttons hud-count-pill" aria-label={t('hud.buttonsAria', { n: runButtons })} style={{ ...styles.countPill, ...styles.runButtons }}>
+                <ButtonCurrencyIcon size={12} /><span aria-hidden="true">{runButtons}</span>
+              </span>
+            )}
+          </div>
+        </div>
+        <div data-testid="hud-xp-row" style={styles.xpRow}>
+          <span data-testid="player-level-label" aria-label={`Lv.${player.level}`} style={styles.playerLevelLabel}>Lv.{player.level}</span>
+          {!stage6StoryOpen && (
+            <div data-testid="player-xp-bar" style={styles.xpTrack}>
+              <div style={{ ...styles.xpFill, width: `${(player.xp / player.xpToNext) * 100}%` }} />
+              <div aria-hidden="true" style={styles.xpTicks} />
+            </div>
+          )}
+        </div>
       </div>
 
       {/* HP bar — Stage 6 스토리 컷 동안은 아래 대사 상자와 겹치므로 숨긴다(무기 아이콘 줄도). 컷이 끝나면 그대로 돌아온다. */}
@@ -1802,14 +1811,9 @@ export default function HUD({
             background: lowHp ? '#ff2030' : '#e03040',
             animation: lowHp ? 'hpBlink 0.6s ease-in-out infinite' : 'none',
           }} />
+          {/* 의상 피해 배율로 체력이 소수가 될 수 있다(R-9). 표시는 올림 — 살아 있으면 최소 1. */}
+          <span style={styles.hpNum}>{Math.ceil(player.hp)}/{player.maxHp}</span>
         </div>
-        {/* 의상 피해 배율로 체력이 소수가 될 수 있다(R-9). 표시는 올림 — 살아 있으면 최소 1. */}
-        <span style={styles.hpNum}>{Math.ceil(player.hp)}/{player.maxHp}</span>
-      </div>
-
-      {/* XP bar — 화면 최상단 전체 폭 얇은 스트립 */}
-      <div data-testid="player-xp-bar" style={styles.xpRow}>
-        <div style={{ ...styles.xpFill, width: `${(player.xp / player.xpToNext) * 100}%` }} />
       </div>
 
       {/* Active weapon icons — HP바 위 가로 나열 */}
@@ -1821,18 +1825,6 @@ export default function HUD({
         })}
       </div>
       </>)}
-
-      {/* Modals */}
-      <div data-testid="gold-chip" className="hud-gold-chip" style={styles.goldChip}>
-        <span style={styles.goldDot} />
-        <span data-testid="player-level-label" aria-label={`Lv.${player.level}`} style={styles.playerLevelLabel}>Lv.{player.level}</span>
-        <span data-testid="gold-amount" style={styles.goldNum}>{goldSession}</span>
-        {runButtons > 0 && (
-          <span key={runButtons} data-testid="run-buttons" className="hud-run-buttons" aria-label={t('hud.buttonsAria', { n: runButtons })} style={styles.runButtons}>
-            <ButtonCurrencyIcon size={12} /><span aria-hidden="true">{runButtons}</span>
-          </span>
-        )}
-      </div>
 
       {(phase === 'playing' || (phase === 'paused' && pauseSource !== 'dialogue' && pauseSource !== 'intro' && pauseSource !== 'vending' && pauseSource !== 'shop')) && (
         <>
@@ -1893,67 +1885,35 @@ export default function HUD({
         </>
       )}
 
-      <Stage5CallGuide
-        stageId={currentStageId}
-        phase={phase}
-        gameKey={gameKey}
-        bossDefeated={bossDefeated}
-        escapePortalActive={escapePortalActive}
-        hidden={!Number.isFinite(player.hp) || player.hp <= 0
-          || !!studentDialogue || !!introDialogue || !!questToast || questInventoryOpen
-          || bossWarning != null || e04IntroWarning != null || matildaWarning != null || formationWarning != null
-          || showMatildaDialogue || portalFlash || !!recentMilestone
-          || isTitleReturnConfirmOpen || (devToolsVisible && weaponCheatOpen)}
-      />
-      <ChiefSpawnBanner
-        phase={phase}
-        hidden={!Number.isFinite(player.hp) || player.hp <= 0
-          || !!studentDialogue || !!introDialogue || questInventoryOpen
-          || isTitleReturnConfirmOpen || (devToolsVisible && weaponCheatOpen)}
-      />
-      <Stage6HudCues
-        stageId={currentStageId}
-        phase={phase}
-        gameKey={gameKey}
-        escapePortalActive={escapePortalActive}
-        hidden={!Number.isFinite(player.hp) || player.hp <= 0
-          || !!studentDialogue || !!introDialogue || questInventoryOpen
-          || isTitleReturnConfirmOpen || (devToolsVisible && weaponCheatOpen)}
-      />
-      <Stage6Programme
-        stageId={currentStageId}
-        phase={phase}
-        gameKey={gameKey}
-        deferBanner={!!recentMilestone}
-        hidden={!Number.isFinite(player.hp) || player.hp <= 0
-          || !!studentDialogue || !!introDialogue || questInventoryOpen
-          || isTitleReturnConfirmOpen || (devToolsVisible && weaponCheatOpen)}
-      />
-      <Stage7BusSignal
-        stageId={currentStageId}
-        phase={phase}
-        gameKey={gameKey}
-        deferBanner={!!recentMilestone}
-        hidden={!Number.isFinite(player.hp) || player.hp <= 0
-          || !!studentDialogue || !!introDialogue || questInventoryOpen
-          || isTitleReturnConfirmOpen || (devToolsVisible && weaponCheatOpen)}
-      />
-      <Stage4HazardGuide
-        stageId={currentStageId}
-        phase={phase}
-        gameKey={gameKey}
-        bossDefeated={bossDefeated}
-        escapePortalActive={escapePortalActive}
-        hidden={!Number.isFinite(player.hp) || player.hp <= 0
-          || !!studentDialogue || !!introDialogue || !!questToast || questInventoryOpen
-          || bossWarning != null || e04IntroWarning != null || matildaWarning != null || formationWarning != null
-          || showMatildaDialogue || portalFlash || !!recentMilestone
-          || isTitleReturnConfirmOpen || (devToolsVisible && weaponCheatOpen)}
-      />
-      <StageVendingPrompt />
-      {/* 스8 「새싹 상점가」 상점 화면 — 상점이 있는 스테이지에서만 마운트한다(스1~7은 아무것도 붙지 않는다). */}
-      {hasStageShops(currentStageId) && (
-        <StageShopHud
+      {/* 안내 칸 — 상단 띠 바로 아래 한 자리. 위에서부터 보스 체력 → 경고 → 스테이지 줄 → 안내. 한 번에 안내는 둘까지만 보인다(.hud-note). */}
+      <div data-testid="hud-notices" className="hud-notices" style={styles.notices}>
+        <StageBossBar phase={phase} bossSpawned={bossSpawned} gameKey={gameKey} hidden={noticesBlocked || phase === 'cleared' || phase === 'gameover'} />
+        {bossWarning != null && (
+          <HudNotice tone="danger" count={{ value: bossWarning }} title={t('hud.bossWarning')} style={styles.bossWarning} />
+        )}
+        {e04IntroWarning != null && (
+          <HudNotice tone="danger" count={{ value: e04IntroWarning }} title={t(E04_INTRO_WARNING_KEYS[currentStageId] ?? 'hud.projectileWarning')} style={styles.projectileWarning} />
+        )}
+        {matildaWarning != null && (
+          <HudNotice
+            data-testid="matilda-warning"
+            tone="matilda"
+            count={{ value: matildaWarning, props: { 'data-testid': 'matilda-warning-count' } }}
+            title={t('hud.matildaWarning').replace(/^⚠\s*/, '')}
+            sub={currentStageId === 'stage6' ? <span data-testid="matilda-warning-flavor">{t('hud.stage6.matildaFlavor')}</span> : null}
+            style={styles.matildaWarning}
+          />
+        )}
+        {formationWarning != null && (
+          <HudNotice role="alert" aria-live="assertive" tone="danger" title={formationWarning} style={styles.formationWarning} />
+        )}
+        <ChiefSpawnBanner
+          phase={phase}
+          hidden={!Number.isFinite(player.hp) || player.hp <= 0
+            || !!studentDialogue || !!introDialogue || questInventoryOpen
+            || isTitleReturnConfirmOpen || (devToolsVisible && weaponCheatOpen)}
+        />
+        <Stage7BusSignal
           stageId={currentStageId}
           phase={phase}
           gameKey={gameKey}
@@ -1962,15 +1922,83 @@ export default function HUD({
             || !!studentDialogue || !!introDialogue || questInventoryOpen
             || isTitleReturnConfirmOpen || (devToolsVisible && weaponCheatOpen)}
         />
+        <Stage6Programme
+          stageId={currentStageId}
+          phase={phase}
+          gameKey={gameKey}
+          deferBanner={!!recentMilestone}
+          hidden={!Number.isFinite(player.hp) || player.hp <= 0
+            || !!studentDialogue || !!introDialogue || questInventoryOpen
+            || isTitleReturnConfirmOpen || (devToolsVisible && weaponCheatOpen)}
+        />
+        <Stage6HudCues
+          stageId={currentStageId}
+          phase={phase}
+          gameKey={gameKey}
+          escapePortalActive={escapePortalActive}
+          hidden={!Number.isFinite(player.hp) || player.hp <= 0
+            || !!studentDialogue || !!introDialogue || questInventoryOpen
+            || isTitleReturnConfirmOpen || (devToolsVisible && weaponCheatOpen)}
+        />
+        <Stage4HazardGuide
+          stageId={currentStageId}
+          phase={phase}
+          gameKey={gameKey}
+          bossDefeated={bossDefeated}
+          escapePortalActive={escapePortalActive}
+          hidden={!Number.isFinite(player.hp) || player.hp <= 0
+            || !!studentDialogue || !!introDialogue || !!questToast || questInventoryOpen
+            || bossWarning != null || e04IntroWarning != null || matildaWarning != null || formationWarning != null
+            || showMatildaDialogue || portalFlash || !!recentMilestone
+            || isTitleReturnConfirmOpen || (devToolsVisible && weaponCheatOpen)}
+        />
+        <Stage5CallGuide
+          stageId={currentStageId}
+          phase={phase}
+          gameKey={gameKey}
+          bossDefeated={bossDefeated}
+          escapePortalActive={escapePortalActive}
+          hidden={!Number.isFinite(player.hp) || player.hp <= 0
+            || !!studentDialogue || !!introDialogue || !!questToast || questInventoryOpen
+            || bossWarning != null || e04IntroWarning != null || matildaWarning != null || formationWarning != null
+            || showMatildaDialogue || portalFlash || !!recentMilestone
+            || isTitleReturnConfirmOpen || (devToolsVisible && weaponCheatOpen)}
+        />
+        {portalFlash && <HudNotice tone="exit" icon="↓" title={t('hud.portalAppeared')} style={styles.portalFlash} />}
+        {hasStageShops(currentStageId) && (
+          <StageShopNotices
+            stageId={currentStageId}
+            phase={phase}
+            gameKey={gameKey}
+            deferBanner={!!recentMilestone}
+            hidden={noticesBlocked}
+          />
+        )}
+        <MissionCompleteToast
+          hidden={phase !== 'playing' || bossWarning != null || e04IntroWarning != null || matildaWarning != null || formationWarning != null || questInventoryOpen}
+        />
+        {recentMilestone && (
+          <HudNotice tone="reward" icon="★" title={milestoneLabel(recentMilestone.label)} sub={t('hud.milestoneGold', { gold: recentMilestone.gold })} style={styles.milestoneToast} />
+        )}
+        <WaveDebutToast
+          gameKey={gameKey}
+          hidden={quickNoticeHidden}
+        />
+        <ExtraPackToast gameKey={gameKey} hidden={quickNoticeHidden} />
+      </div>
+      <StageVendingPrompt />
+      {/* 스8 「새싹 상점가」 상점 화면 — 상점이 있는 스테이지에서만 마운트한다(스1~7은 아무것도 붙지 않는다). */}
+      {hasStageShops(currentStageId) && (
+        <StageShopHud
+          stageId={currentStageId}
+          phase={phase}
+          gameKey={gameKey}
+          notices={false}
+          hidden={!Number.isFinite(player.hp) || player.hp <= 0
+            || !!studentDialogue || !!introDialogue || questInventoryOpen
+            || isTitleReturnConfirmOpen || (devToolsVisible && weaponCheatOpen)}
+        />
       )}
-      <MissionCompleteToast
-        hidden={phase !== 'playing' || bossWarning != null || e04IntroWarning != null || matildaWarning != null || formationWarning != null || questInventoryOpen}
-      />
-      <WaveDebutToast
-        gameKey={gameKey}
-        hidden={quickNoticeHidden}
-      />
-      <ExtraPackToast gameKey={gameKey} hidden={quickNoticeHidden} />
 
       {devToolsVisible && weaponCheatOpen && (phase === 'playing' || phase === 'paused') && (
         <div data-testid="weapon-cheat-panel" style={styles.weaponCheatPanel}>
@@ -2652,116 +2680,41 @@ const styles = {
   missionCenterBtn: {
     ...schoolButton('paper'), minHeight: 44, marginTop: 3, fontSize: 13,
   },
-  topBar: {
-    position: 'absolute', top: 'var(--hud-safe-top)', '--hud-safe-top': 'max(14px, env(safe-area-inset-top, 0px))', left: '50%', transform: 'translateX(-50%)',
-    display: 'flex', gap: 10, alignItems: 'center',
+  // 상단 띠: 칠판 초록 판 하나가 점수·시간·금화·XP를 모두 받친다. 흐림 효과 없음(폰 채움 비용).
+  header: {
+    position: 'absolute', top: 0, left: 0, right: 0,
+    height: `calc(${HUD_SAFE_TOP} + ${HUD_HEADER_HEIGHT_PX}px)`,
+    paddingTop: HUD_SAFE_TOP,
+    boxSizing: 'border-box',
+    background: HUD_PLATE,
+    borderBottom: uiBorders.strong,
+    boxShadow: '0 3px 0 rgba(5, 2, 9, 0.35)',
     pointerEvents: 'none',
   },
-  milestoneToast: {
+  // 좌우 칸 폭이 같아 시간은 항상 화면 한가운데다. 금화가 몇 자리로 늘어도 자기 칸 안에서만 자란다.
+  headerRow: {
+    display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)', alignItems: 'center', columnGap: 6,
+    height: 44, padding: `0 ${HUD_SAFE_RIGHT} 0 ${HUD_SAFE_LEFT}`, boxSizing: 'border-box',
+  },
+  clock: { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, height: 44 },
+  notices: {
     position: 'absolute',
-    top: 58,
-    left: '50%',
-    transform: 'translateX(-50%)',
-    display: 'flex',
-    alignItems: 'center',
-    gap: 8,
-    background: uiPalette.paper,
-    border: uiBorders.strong,
-    borderRadius: 8,
-    padding: '7px 12px',
-    boxShadow: uiShadows.pressSmall,
-    animation: 'milestonePop 2s ease-in-out forwards',
-    pointerEvents: 'auto',
+    top: `calc(${HUD_SAFE_TOP} + ${HUD_HEADER_HEIGHT_PX + 8}px)`,
+    left: HUD_SAFE_LEFT,
+    right: HUD_SAFE_RIGHT,
+    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6,
+    pointerEvents: 'none',
   },
-  milestoneLabel: {
-    color: uiPalette.ink,
-    fontSize: 13,
-    fontWeight: 800,
-  },
-  milestoneGold: {
-    color: uiPalette.rewardDeep,
-    fontSize: 13,
-    fontWeight: 900,
-  },
+  milestoneToast: { animation: 'milestonePop 2s ease-in-out forwards' },
+  // 2026-11-14 Terry: 경고 크기 맥동은 절반 속도(0.8 → 1.6s, 마틸다 0.5 → 1.0s, 편대 0.7 → 1.4s). 자리·모양은 안내 칸(HudNotice)이 정한다.
   bossWarning: {
-    position: 'absolute',
-    left: '50%',
-    top: 72,
-    transform: 'translateX(-50%)',
-    minWidth: 158,
-    textAlign: 'center',
-    background: 'rgba(132, 32, 44, 0.9)',
-    border: uiBorders.strong,
-    borderRadius: 10,
-    padding: '14px 18px',
-    boxShadow: `${uiShadows.press}, ${uiShadows.glowDanger}`,
-    animation: 'bossPulse 1.6s ease-in-out infinite',  // 2026-11-14 Terry: 경고 크기 맥동 절반 속도(0.8s → 1.6s)
-    pointerEvents: 'none',
-  },
-  bossWarningLabel: {
-    color: '#ffd8d8',
-    fontSize: 16,
-    fontWeight: 900,
-  },
-  bossWarningCount: {
-    color: '#ffffff',
-    fontSize: 48,
-    fontWeight: 900,
-    lineHeight: 1,
-    marginTop: 4,
+    animation: 'bossPulse 1.6s ease-in-out infinite',
   },
   projectileWarning: {
-    position: 'absolute',
-    left: '50%',
-    top: 72,
-    transform: 'translateX(-50%)',
-    minWidth: 170,
-    textAlign: 'center',
-    background: 'rgba(24, 55, 47, 0.9)',
-    border: uiBorders.strong,
-    borderRadius: 10,
-    padding: '11px 16px',
-    boxShadow: `${uiShadows.press}, 0 0 20px rgba(84, 224, 200, 0.35)`,
-    animation: 'bossPulse 1.6s ease-in-out infinite',  // 2026-11-14 Terry: 경고 크기 맥동 절반 속도(0.8s → 1.6s)
-    pointerEvents: 'none',
-  },
-  projectileWarningLabel: {
-    color: '#d8fffa',
-    fontSize: 15,
-    fontWeight: 900,
-  },
-  projectileWarningCount: {
-    color: '#ffffff',
-    fontSize: 40,
-    fontWeight: 900,
-    lineHeight: 1,
-    marginTop: 3,
+    animation: 'bossPulse 1.6s ease-in-out infinite',
   },
   matildaWarning: {
-    position: 'absolute',
-    left: '50%',
-    top: 72,
-    transform: 'translateX(-50%)',
-    minWidth: 200,
-    textAlign: 'center',
-    background: 'rgba(60, 0, 80, 0.95)',
-    border: '2px solid #cc44ff',
-    borderRadius: 10,
-    padding: '14px 18px',
-    boxShadow: `${uiShadows.press}, 0 0 24px rgba(180, 0, 255, 0.5)`,
-    animation: 'bossPulse 1.0s ease-in-out infinite',  // 2026-11-14 Terry: 경고 크기 맥동 절반 속도(0.5s → 1.0s)
-    pointerEvents: 'none',
-  },
-  matildaWarningLabel: {
-    color: '#f0aaff',
-    fontSize: 15,
-    fontWeight: 900,
-  },
-  matildaWarningFlavor: {
-    color: '#f0aaff',
-    fontSize: 13,
-    fontWeight: 900,
-    marginTop: 6,
+    animation: 'bossPulse 1.0s ease-in-out infinite',
   },
   // 버튼처럼 보이지 않는 비활성 예고 배지(점선 테두리, 낮은 채도, 탭 무반응).
   part1EndlessTeaser: {
@@ -2777,13 +2730,6 @@ const styles = {
     textAlign: 'center',
     pointerEvents: 'none',
     userSelect: 'none',
-  },
-  matildaWarningCount: {
-    color: '#ffffff',
-    fontSize: 48,
-    fontWeight: 900,
-    lineHeight: 1,
-    marginTop: 4,
   },
   matildaDialogueBox: {
     position: 'absolute',
@@ -2855,62 +2801,21 @@ const styles = {
     textShadow: '0 1px 0 rgba(255,255,255,0.75)',
   },
   formationWarning: {
-    position: 'absolute',
-    left: '50%',
-    // 보스/마틸다/탄환 경고(top:72, 높이 ~108)와 세로로 겹치지 않게 아래에 배치.
-    // Stage 3 보스 경고(147~150s)와 편대 예고(147.5~150s)가 동시에 뜬다.
-    top: 188,
-    transform: 'translateX(-50%)',
-    maxWidth: 'min(88vw, 320px)',
-    textAlign: 'center',
-    background: 'rgba(70, 38, 8, 0.92)',
-    border: '2px solid #ffb340',
-    borderRadius: 10,
-    padding: '11px 18px',
-    boxShadow: `${uiShadows.press}, 0 0 22px rgba(255, 168, 48, 0.45)`,
-    animation: 'bossPulse 1.4s ease-in-out infinite',  // 2026-11-14 Terry: 경고 크기 맥동 절반 속도(0.7s → 1.4s)
-    pointerEvents: 'none',
-  },
-  formationWarningLabel: {
-    color: '#ffe6bf',
-    fontSize: 15,
-    fontWeight: 900,
-    lineHeight: 1.25,
+    animation: 'bossPulse 1.4s ease-in-out infinite',
   },
   portalFlash: {
-    position: 'absolute',
-    left: '50%',
-    top: '38%',
-    transform: 'translateX(-50%)',
-    background: 'rgba(0, 255, 200, 0.15)',
-    border: '2px solid #00ffcc',
-    borderRadius: 12,
-    padding: '12px 24px',
-    color: '#00ffee',
-    fontSize: 20,
-    fontWeight: 900,
-    textAlign: 'center',
-    boxShadow: '0 0 28px rgba(0, 255, 200, 0.45)',
     animation: 'bossPulse 0.8s ease-in-out infinite',
-    pointerEvents: 'none',
   },
   portalObjective: {
+    ...noticeBox,
     position: 'absolute',
     left: '50%',
     bottom: 102,
     transform: 'translateX(-50%)',
-    minWidth: 148,
-    padding: '7px 12px',
-    border: '2px solid #00d9b5',
-    borderRadius: 9,
-    background: 'rgba(7, 44, 43, 0.94)',
-    color: '#d8fff7',
-    fontSize: 15,
-    fontWeight: uiType.weightHeavy,
-    lineHeight: 1.2,
+    maxWidth: 'calc(100% - 140px)',
+    padding: '7px 14px',
+    background: '#0d4a40',
     textAlign: 'center',
-    boxShadow: '0 2px 0 rgba(0,0,0,0.35)',
-    pointerEvents: 'none',
   },
   screenReaderOnly: {
     position: 'absolute',
@@ -2925,65 +2830,46 @@ const styles = {
   },
   stageChip: {
     color: uiPalette.reward,
-    fontSize: 15,
+    fontSize: 11,
     fontWeight: uiType.weightHeavy,
-    lineHeight: 1,
+    lineHeight: '11px',
     whiteSpace: 'nowrap',
-    textShadow: '0 1px 3px rgba(0,0,0,0.85)',
   },
-  // 좌하단. 모바일 조이스틱은 화면 하단을 터치로 쓰므로 pointerEvents를 끄고 얹는다 -
-  // 점수판이 조이스틱 입력을 삼키면 이동이 막힌다.
+  // 왼쪽 칸. 앞 52px는 가방 버튼(topLeftControls) 자리다.
   liveScore: {
-    position: 'absolute',
-    left: 'max(14px, env(safe-area-inset-left, 0px))',
-    top: 'var(--hud-live-score-top)',
-    '--hud-safe-top': 'max(14px, env(safe-area-inset-top, 0px))',
-    '--hud-live-score-top': 'calc(var(--hud-safe-top) + 50px)',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'flex-start',
-    gap: 1,
-    maxWidth: 'min(34vw, 116px)',
-    pointerEvents: 'none',
-    userSelect: 'none',
+    display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2,
+    minWidth: 0, paddingLeft: 52, pointerEvents: 'none', userSelect: 'none',
   },
   liveScoreLabel: {
-    color: uiPalette.paperLight,
-    fontFamily: uiType.numeric,
-    fontSize: 10,
-    fontWeight: uiType.weightHeavy,
-    letterSpacing: 1,
-    opacity: 0.78,
-    textShadow: '0 1px 3px rgba(0,0,0,0.85)',
+    color: uiPalette.mutedChalk, fontSize: 11, fontWeight: uiType.weightStrong, lineHeight: 1, whiteSpace: 'nowrap',
   },
+  // 글자 크기는 자릿수에 맞춰 줄어든다(fitScoreFontSize) — 옆 칸의 시간으로 넘어가지 않는다.
   liveScoreValue: {
-    color: uiPalette.paperLight,
-    fontFamily: uiType.numeric,
-    fontSize: 20,
-    fontWeight: uiType.weightHeavy,
-    lineHeight: 1,
-    // 자릿수가 늘어나도 줄바꿈으로 무너지지 않게 한 줄로 두고, 화면 밖으로 나가지 않게 자른다.
-    whiteSpace: 'nowrap',
-    maxWidth: 'calc(100vw - 32px)',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    textShadow: '0 1px 3px rgba(0,0,0,0.85)',
+    color: uiPalette.paperLight, fontFamily: uiType.numeric, fontWeight: uiType.weightHeavy, fontVariantNumeric: 'tabular-nums',
+    lineHeight: 1, whiteSpace: 'nowrap', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis',
   },
   timer: {
-    color: uiPalette.paperLight,
+    color: '#ffffff',
     fontFamily: uiType.numeric,
-    fontSize: 22,
     fontWeight: uiType.weightHeavy,
-    lineHeight: 1,
+    fontVariantNumeric: 'tabular-nums',
+    lineHeight: '29px',
+    letterSpacing: 0.5,
     whiteSpace: 'nowrap',
-    textShadow: '0 1px 3px rgba(0,0,0,0.85)',
+    textShadow: `0 2px 0 ${uiPalette.ink}`,
   },
+  // 오른쪽 칸: 그림과 숫자가 한 알약 안에 있다. 금화 위, 단추 아래.
   goldChip: {
-    position: 'absolute',
-    top: 'var(--hud-safe-top)', '--hud-safe-top': 'max(14px, env(safe-area-inset-top, 0px))', right: 14,
-    display: 'flex', alignItems: 'center', gap: 5,
-    pointerEvents: 'none',
+    display: 'flex', flexDirection: 'column', alignItems: 'flex-end', justifyContent: 'center', gap: 2,
+    minWidth: 0, pointerEvents: 'none',
   },
+  countPill: {
+    boxSizing: 'border-box', maxWidth: '100%', height: 21,
+    display: 'inline-flex', alignItems: 'center', gap: 5, padding: '0 9px 0 5px',
+    borderRadius: 999, background: uiPalette.ink, fontSize: 16,
+    fontFamily: uiType.numeric, fontVariantNumeric: 'tabular-nums', lineHeight: 1, whiteSpace: 'nowrap',
+  },
+  countPillAlone: { height: 26, fontSize: 18 },
   goldDot: {
     width: 13, height: 13, borderRadius: '50%',
     background: 'radial-gradient(circle at 35% 35%, #fff5b0 0%, #ffd23c 55%, #aa7000 100%)',
@@ -2991,9 +2877,7 @@ const styles = {
     flexShrink: 0,
   },
   runButtons: {
-    display: 'inline-flex', alignItems: 'center', gap: 2,
-    color: '#ffd6e0', fontSize: 12, fontWeight: uiType.weightHeavy, lineHeight: 1,
-    textShadow: '0 1px 3px rgba(0,0,0,0.85)',
+    color: '#ffd6e0', fontSize: 14, fontWeight: uiType.weightHeavy,
     animation: 'hudButtonPulse 420ms ease-out',
   },
   // 결과창 단추 한 줄(Terry 12-02 "단추크기 3배": 아이콘 14→42px). 액션 버튼 열의 resultButtons와
@@ -3005,67 +2889,68 @@ const styles = {
     textShadow: '0 1px 3px rgba(0,0,0,0.85)',
   },
   goldNum: {
-    color: uiPalette.reward,
-    fontSize: 15,
+    color: '#ffffff',
     fontWeight: uiType.weightHeavy,
-    textShadow: '0 1px 3px rgba(0,0,0,0.85)',
   },
   hpRow: {
     position: 'absolute', bottom: 'var(--hud-hp-bottom)', '--hud-hp-bottom': 'calc(16px + env(safe-area-inset-bottom, 0px))', left: '50%', transform: 'translateX(-50%)',
     display: 'flex', alignItems: 'center', gap: 8,
-    width: 'calc(100% - 48px)', maxWidth: 320,
+    width: 'calc(100% - 28px)', maxWidth: 360, height: 36,
     boxSizing: 'border-box',
-    // 2026-12-05 폰 QA: 크리스마스 눈송이(흰색)가 지나가면 흰 HP 숫자가 묻혔다. 눈은 캔버스(HUD 아래)에 그려지므로
-    // HP 줄에 어두운 받침을 깔아 뒤에 무엇이 지나가도 글자 대비가 유지되게 한다.
-    padding: '3px 8px',
-    borderRadius: 999,
-    background: 'rgba(10, 8, 14, 0.62)',
+    // 2026-12-05 폰 QA: 눈송이·좀비가 지나가면 흰 HP 숫자가 묻혔다. 상단 띠와 같은 불투명한 판을 깔아 뒤에 무엇이 와도 읽힌다.
+    padding: '0 6px 0 10px',
+    border: uiBorders.strong,
+    borderRadius: 9,
+    background: HUD_PLATE,
+    boxShadow: uiShadows.pressSmall,
     // 표시 전용. 'auto'면 이 줄에서 시작한 터치가 캔버스에 닿지 않아 조이스틱이 안 뜬다.
     pointerEvents: 'none',
   },
-  hpLabel: { color: uiPalette.paperLight, fontSize: 13, fontWeight: uiType.weightHeavy, width: 22, textShadow: `0 1px 2px ${uiPalette.ink}` },
-  hpNum:   { color: uiPalette.paperLight, fontSize: 12, fontWeight: 800, width: 60, textAlign: 'right', textShadow: `0 1px 2px ${uiPalette.ink}, 0 0 3px ${uiPalette.ink}` },
-  xpRow: {
-    position: 'absolute', top: 0, left: 0,
-    width: '100%', height: 9,
-    background: 'rgba(10,8,14,0.78)',
-    boxShadow: 'inset 0 -1px 0 rgba(255,255,255,0.18)',
-    pointerEvents: 'none',
+  hpLabel: { color: '#ffffff', fontSize: 16, fontWeight: uiType.weightHeavy, lineHeight: 1 },
+  hpNum: {
+    position: 'absolute', inset: 0, display: 'grid', placeItems: 'center',
+    color: '#ffffff', fontFamily: uiType.numeric, fontSize: 15, fontWeight: uiType.weightHeavy, fontVariantNumeric: 'tabular-nums', lineHeight: 1,
+    textShadow: `0 1px 0 ${uiPalette.ink}, 0 -1px 0 ${uiPalette.ink}, 1px 0 0 ${uiPalette.ink}, -1px 0 0 ${uiPalette.ink}`,
+  },
+  xpRow: { display: 'flex', alignItems: 'stretch', height: 16, background: uiPalette.ink, pointerEvents: 'none' },
+  xpTrack: { position: 'relative', flex: 1, minWidth: 0, background: '#26302b', overflow: 'hidden', pointerEvents: 'none' },
+  // 열 칸 눈금 — 다음 레벨까지 얼마나 남았는지 칸 수로 읽힌다.
+  xpTicks: {
+    position: 'absolute', inset: 0,
+    background: `repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), ${uiPalette.ink} calc(10% - 2px) 10%)`,
   },
   xpFill: {
     height: '100%',
-    background: 'linear-gradient(180deg, #8af07e 0%, #4cc44c 100%)',
-    boxShadow: '0 0 6px rgba(96,224,96,0.8)',
+    background: 'linear-gradient(180deg, #b4f79a 0%, #62d655 45%, #3fae3f 100%)',
     transition: 'width 0.15s',
   },
   playerLevelLabel: {
-    minWidth: 42, padding: '3px 6px', border: `1.5px solid ${uiPalette.ink}`, borderRadius: 999,
-    background: 'rgba(18, 49, 28, 0.94)', color: '#dfffdc', fontFamily: uiType.numeric,
-    fontSize: 14, fontWeight: uiType.weightHeavy, lineHeight: 1.1, textAlign: 'center', whiteSpace: 'nowrap',
-    textShadow: '0 1px 2px rgba(0,0,0,0.85)', pointerEvents: 'none',
+    flex: '0 0 auto', padding: `0 8px 0 ${HUD_SAFE_LEFT}`, marginRight: 2, background: uiPalette.paper, color: uiPalette.ink,
+    fontFamily: uiType.numeric, fontSize: 13, fontWeight: uiType.weightHeavy, lineHeight: '16px', whiteSpace: 'nowrap', pointerEvents: 'none',
   },
   barBg: {
+    position: 'relative',
     flex: 1,
-    height: 10,
-    background: '#2d2832',
-    border: `1.5px solid ${uiPalette.ink}`,
-    borderRadius: 999,
+    height: 22,
+    background: '#3a1218',
+    border: uiBorders.strong,
+    borderRadius: 5,
     overflow: 'hidden',
     boxSizing: 'border-box',
   },
-  barFill: { height: '100%', borderRadius: 5, transition: 'width 0.15s' },
+  barFill: { height: '100%', transition: 'width 0.15s', boxShadow: 'inset 0 5px 0 rgba(255, 255, 255, 0.22)' },
   weaponIconBar: {
-    position: 'absolute', bottom: 'var(--hud-weapon-bottom)', '--hud-weapon-bottom': 'calc(50px + env(safe-area-inset-bottom, 0px))', left: '50%', transform: 'translateX(-50%)',
+    position: 'absolute', bottom: 'var(--hud-weapon-bottom)', '--hud-weapon-bottom': 'calc(60px + env(safe-area-inset-bottom, 0px))', left: '50%', transform: 'translateX(-50%)',
     display: 'flex', flexDirection: 'row', gap: 4, alignItems: 'center',
     pointerEvents: 'none',
   },
   weaponMiniIcon: {
     width: 28, height: 28,
-    background: 'rgba(24,55,47,0.86)',
-    border: uiBorders.chalk,
-    borderRadius: 5,
+    boxSizing: 'border-box',
+    background: HUD_PLATE,
+    border: uiBorders.strong,
+    borderRadius: 6,
     display: 'flex', alignItems: 'center', justifyContent: 'center',
-    boxShadow: '0 1px 3px rgba(0,0,0,0.4)',
   },
   weaponMiniImg: {
     width: 22, height: 22,
@@ -3257,17 +3142,17 @@ const styles = {
   },
   topLeftControls: {
     position: 'absolute',
-    top: 'var(--hud-safe-top)', '--hud-safe-top': 'max(14px, env(safe-area-inset-top, 0px))',
-    left: 14,
+    top: HUD_SAFE_TOP,
+    left: HUD_SAFE_LEFT,
     display: 'flex',
     alignItems: 'center',
     gap: 8,
     pointerEvents: 'auto',
   },
   masterRoleBadge: {
-    display: 'inline-block',
-    marginTop: 1,
-    padding: '1px 4px',
+    // 가방 버튼 아래 모서리에 겹쳐 그린다 — 줄에 끼우면 가방이 밀려 점수 칸을 덮는다(관리자 계정).
+    position: 'absolute', left: 22, bottom: 1, transform: 'translateX(-50%)', zIndex: 1,
+    padding: '0 4px',
     borderRadius: 4,
     border: uiBorders.strong,
     background: '#5e2ca5',
@@ -3329,7 +3214,7 @@ const styles = {
   },
   questNewBadge: {
     position: 'absolute',
-    top: -6,
+    top: -2,
     right: -6,
     width: 18,
     height: 18,

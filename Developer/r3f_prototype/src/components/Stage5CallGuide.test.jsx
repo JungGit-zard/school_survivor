@@ -54,7 +54,7 @@ describe('Stage5CallGuide render', () => {
   const render = (props = {}) => act(() => root.render(<Stage5CallGuide stageId="stage5" phase="playing" gameKey={7} {...props} />))
   const guide = () => container.querySelector('[data-testid="stage5-call-guide"]')
 
-  it('shows the chime and calling copy from the published lane state, styled like the stage4 band in blue', () => {
+  it('shows the chime and calling copy from the published lane state, in the shared notice style with the blue call tile', () => {
     setRuntimeElapsedMs(70_500)
     publishStage5CallLaneState(7, 0, 2, 'chiming')
     render()
@@ -62,8 +62,8 @@ describe('Stage5CallGuide render', () => {
     expect(guide().textContent).toBe('딩동댕동! 파란 통로에서 벗어나요')
     expect(guide().getAttribute('role')).toBe('status')
     expect(guide().style.pointerEvents).toBe('none')
-    expect(guide().style.maxHeight).toBe('44px')
-    expect(guide().style.fontSize).toBe('12px')
+    expect(guide().style.fontSize).toBe('14px')
+    expect(guide().querySelector('.hud-note-icon').style.background).toBe('rgb(143, 179, 255)')
 
     setRuntimeElapsedMs(75_000)
     publishStage5CallLaneState(7, 0, 2, 'calling')

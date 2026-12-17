@@ -112,7 +112,7 @@ describe('portal direction objective', () => {
 })
 
 describe('persistent player level label', () => {
-  it('keeps the current level immediately left of the gold amount and updates immediately', () => {
+  it('keeps the current level at the left end of the XP row and updates immediately', () => {
     useGameStore.getState().resetGame('stage1')
     useGameStore.setState((state) => ({ player: { ...state.player, level: 7 } }))
     const container = document.createElement('div')
@@ -124,11 +124,11 @@ describe('persistent player level label', () => {
       })
 
       const levelLabel = container.querySelector('[data-testid="player-level-label"]')
-      const goldChip = container.querySelector('[data-testid="gold-chip"]')
-      const goldAmount = container.querySelector('[data-testid="gold-amount"]')
+      const xpRow = container.querySelector('[data-testid="hud-xp-row"]')
+      const xpBar = container.querySelector('[data-testid="player-xp-bar"]')
       expect(levelLabel?.textContent).toBe('Lv.7')
-      expect(levelLabel?.parentElement).toBe(goldChip)
-      expect(levelLabel?.nextElementSibling).toBe(goldAmount)
+      expect(levelLabel?.parentElement).toBe(xpRow)
+      expect(levelLabel?.nextElementSibling).toBe(xpBar)
       expect(levelLabel?.style.position).toBe('')
 
       act(() => {
@@ -157,15 +157,13 @@ describe('bottom-right pause control', () => {
       const hp = container.querySelector('[data-testid="hud-hp-row"]')
       const weaponBar = container.querySelector('[data-testid="weapon-icon-bar"]')
 
-      expect(score?.style.top).toBe('var(--hud-live-score-top)')
-      expect(score?.style.bottom).toBe('')
-      expect(score?.style.getPropertyValue('--hud-live-score-top')).toBe('calc(var(--hud-safe-top) + 50px)')
-      expect(score?.style.getPropertyValue('--hud-safe-top')).toBe('max(14px, env(safe-area-inset-top, 0px))')
-      expect(score?.style.maxWidth).toBe('min(34vw, 116px)')
+      // 점수는 상단 띠 안에 있고 스스로 자리를 잡지 않는다.
+      expect(score?.closest('[data-testid="hud-header"]')).not.toBeNull()
+      expect(score?.style.position).toBe('')
       expect(hp?.style.bottom).toBe('var(--hud-hp-bottom)')
       expect(hp?.style.getPropertyValue('--hud-hp-bottom')).toBe('calc(16px + env(safe-area-inset-bottom, 0px))')
       expect(weaponBar?.style.bottom).toBe('var(--hud-weapon-bottom)')
-      expect(weaponBar?.style.getPropertyValue('--hud-weapon-bottom')).toBe('calc(50px + env(safe-area-inset-bottom, 0px))')
+      expect(weaponBar?.style.getPropertyValue('--hud-weapon-bottom')).toBe('calc(60px + env(safe-area-inset-bottom, 0px))')
     } finally {
       act(() => { root.unmount() })
     }
@@ -2283,9 +2281,8 @@ describe('landscape game-frame HUD fixes', () => {
       }
       expect(container.querySelector('[data-testid="player-xp-bar"]').style.zIndex).toBe('')
       const css = document.getElementById('hud-keyframes')?.textContent ?? ''
-      // top:72 warnings keep their top edge; only the horizontal centring is animated with them.
-      expect(css).toContain('transform:translate(-50%,0) scale(1.06)')
-      expect(css).not.toContain('translate(-50%,-50%)')
+      // Warnings are centred by the notice stack, so their pulse only scales.
+      expect(css).toContain('@keyframes bossPulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.06)} }')
       expect(css).toContain('@container (max-width:300px)')
     } finally {
       act(() => root.unmount())

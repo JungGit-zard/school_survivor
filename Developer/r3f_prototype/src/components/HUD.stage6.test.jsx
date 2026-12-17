@@ -108,14 +108,14 @@ describe('Stage 6 in-run HUD', () => {
     expect(container.querySelector('[data-testid="stage6-speech-cue"]')).toBeNull()
   })
 
-  it('points to the gate from 192 s until the exit opens, above the joystick area', () => {
+  it('points to the gate from 192 s until the exit opens, in the shared notice stack', () => {
     renderStage6(191_000)
     expect(container.querySelector('[data-testid="stage6-gate-hint"]')).toBeNull()
     nudge(195_000)
     const hint = container.querySelector('[data-testid="stage6-gate-hint"]')
     expect(hint.textContent).toContain('곧 정문이 열린다')
-    expect(hint.textContent).toContain('↓')
-    expect(hint.style.bottom).toContain('96px')
+    expect(hint.querySelector('.hud-note-icon').dataset.icon).toBe('↓')
+    expect(hint.parentElement.dataset.testid).toBe('hud-notices')
     act(() => useGameStore.setState({ escapePortalActive: true, elapsedMs: 195_100 }))
     expect(container.querySelector('[data-testid="stage6-gate-hint"]')).toBeNull()
   })

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { EXTRA_PACK_NOTICE_SHOW_MS, resetExtraPackNotice, setExtraPackListener } from '../lib/extraPackNotice.js'
 import { useT } from '../lib/i18n.js'
-import { uiBorders, uiPalette, uiShadows, uiType } from '../lib/uiStyle.js'
+import HudNotice from './HudNotice.jsx'
 
 const TICK_MS = 100
 // HUD가 상태로 모르는 가운데 위쪽 경고(치프 등장, 스6 트랙 소환·훈화). 떠 있으면 이쪽이 물러난다.
@@ -42,41 +42,14 @@ export default function ExtraPackToast({ gameKey, hidden = false }) {
 
   if (!visible || hidden) return null
   return (
-    <div data-testid="extra-pack-toast" role="status" aria-live="polite" className="extra-pack-in" style={styles.root}>
+    <HudNotice data-testid="extra-pack-toast" role="status" aria-live="polite" className="extra-pack-in" tone="reward" icon="+" title={t('hud.extraPack')}>
       <style>{TOAST_CSS}</style>
-      {t('hud.extraPack')}
-    </div>
+    </HudNotice>
   )
 }
 
 const TOAST_CSS = `
-@keyframes extraPackIn { 0% { transform: translateX(-50%) scale(0.8); opacity: 0 } 70% { transform: translateX(-50%) scale(1.06); opacity: 1 } 100% { transform: translateX(-50%) scale(1); opacity: 1 } }
+@keyframes extraPackIn { 0% { transform: scale(0.8); opacity: 0 } 70% { transform: scale(1.06); opacity: 1 } 100% { transform: scale(1); opacity: 1 } }
 .extra-pack-in { animation: extraPackIn 220ms ease-out both }
 @media (prefers-reduced-motion: reduce) { .extra-pack-in { animation: none } }
 `
-
-// 편대 예고 배너(HUD formationWarning, top 188)와 같은 자리·모양. 어두운 경고색 대신 밝은 금색이라 보상으로 읽힌다.
-const styles = {
-  root: {
-    position: 'absolute',
-    left: '50%',
-    top: 188,
-    transform: 'translateX(-50%)',
-    maxWidth: 'min(88vw, 320px)',
-    boxSizing: 'border-box',
-    padding: '9px 18px',
-    border: uiBorders.strong,
-    borderRadius: 10,
-    background: uiPalette.reward,
-    boxShadow: `${uiShadows.press}, ${uiShadows.glowReward}`,
-    color: uiPalette.ink,
-    fontFamily: uiType.family,
-    fontSize: 18,
-    fontWeight: uiType.weightHeavy,
-    lineHeight: 1.25,
-    textAlign: 'center',
-    whiteSpace: 'nowrap',
-    pointerEvents: 'none',
-    userSelect: 'none',
-  },
-}
