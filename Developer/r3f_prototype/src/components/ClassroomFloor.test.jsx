@@ -11,6 +11,7 @@ import {
   STAGE3_ARENA,
   STAGE4_TILE_AREA_SCALE,
   STAGE4_TILE_LINEAR_SCALE,
+  STAGE4_TILES_PER_TEXTURE,
   STAGE4_TILE_REPEAT_X,
   STAGE4_TILE_REPEAT_Z,
   STAGE4_TILE_WORLD_SIZE,
@@ -40,10 +41,10 @@ describe('ClassroomFloor tiling', () => {
     expect(STAGE2_CORRIDOR_END.bottomZ).toBeLessThan(-getStageBounds('stage2').halfZ)
   })
 
-  it('uses one single-tile white ceramic source across the exact Stage 4 combat bounds', () => {
+  it('uses one 4 x 4 mint and white ceramic source across the exact Stage 4 combat bounds', () => {
     const { halfX, halfZ } = getStageBounds('stage4')
 
-    expect(STAGE_FLOOR_TILES.stage4.src).toMatch(/tile_stage04_white_ceramic\.webp/)
+    expect(STAGE_FLOOR_TILES.stage4.src).toMatch(/tile_stage04_white_ceramic_mint\.webp/)
     expect(STAGE_FLOOR_TILES.stage4.src).not.toMatch(/tile_stage04_cafeteria/)
     expect(STAGE_FLOOR_TILES.stage4.floorWidth).toBe(halfX * 2)
     expect(STAGE_FLOOR_TILES.stage4.floorDepth).toBe(halfZ * 2)
@@ -54,12 +55,10 @@ describe('ClassroomFloor tiling', () => {
     expect(STAGE4_TILE_WORLD_SIZE).toBeCloseTo(0.8)
     expect(STAGE4_TILE_REPEAT_X).toBeCloseTo(23.4)
     expect(STAGE4_TILE_REPEAT_Z).toBeCloseTo(40)
-    expect(STAGE_FLOOR_TILES.stage4.repeatX).toBe(STAGE4_TILE_REPEAT_X)
-    expect(STAGE_FLOOR_TILES.stage4.repeatZ).toBeCloseTo(STAGE4_TILE_REPEAT_Z)
-    expect(STAGE_FLOOR_TILES.stage4.floorWidth / STAGE_FLOOR_TILES.stage4.repeatX)
-      .toBeCloseTo(STAGE4_TILE_WORLD_SIZE)
-    expect(STAGE_FLOOR_TILES.stage4.floorDepth / STAGE_FLOOR_TILES.stage4.repeatZ)
-      .toBeCloseTo(STAGE4_TILE_WORLD_SIZE)
+    // 2026-12-18: one texture now holds 4 x 4 checker tiles; the 0.8-unit tile on screen is unchanged.
+    expect(STAGE4_TILES_PER_TEXTURE).toBe(4)
+    expect(STAGE_FLOOR_TILES.stage4.repeatX * STAGE4_TILES_PER_TEXTURE).toBeCloseTo(STAGE4_TILE_REPEAT_X)
+    expect(STAGE_FLOOR_TILES.stage4.repeatZ * STAGE4_TILES_PER_TEXTURE).toBeCloseTo(STAGE4_TILE_REPEAT_Z)
     expect(STAGE_FLOOR_TILES.stage4.floorWidth / STAGE_FLOOR_TILES.stage4.repeatX)
       .toBeCloseTo(STAGE_FLOOR_TILES.stage4.floorDepth / STAGE_FLOOR_TILES.stage4.repeatZ)
     expect(STAGE4_TILE_WORLD_SIZE ** 2)
@@ -99,7 +98,7 @@ describe('ClassroomFloor tiling', () => {
   it('uses one cached tile source on one floor mesh and changes only UV repeat, not draw or memory cost', () => {
     const source = readFileSync(new URL('./ClassroomFloor.jsx', import.meta.url), 'utf8')
     expect(source).toContain('useLoader(THREE.TextureLoader, floorTile.src)')
-    expect(source).toContain("import stage4TileUrl from '../assets/background_floor/tile_stage04_white_ceramic.webp'")
+    expect(source).toContain("import stage4TileUrl from '../assets/background_floor/tile_stage04_white_ceramic_mint.webp'")
     expect(source).toContain('tex.repeat.set(tile.userData.floorRepeatX, tile.userData.floorRepeatZ)')
     expect(source).toContain('tex.anisotropy = 8')
     expect(source).toContain('tex.generateMipmaps = true')
@@ -117,12 +116,12 @@ describe('ClassroomFloor tiling', () => {
   })
 
   it('keeps the optimized Stage 4 ceramic source as WebP only in the project asset tree', () => {
-    const webp = join(process.cwd(), 'src/assets/background_floor/tile_stage04_white_ceramic.webp')
+    const webp = join(process.cwd(), 'src/assets/background_floor/tile_stage04_white_ceramic_mint.webp')
     const png = join(process.cwd(), 'src/assets/background_floor/tile_stage04_white_ceramic.png')
 
     expect(existsSync(webp)).toBe(true)
     expect(existsSync(png)).toBe(false)
-    expect(STAGE_FLOOR_TILES.stage4.src).toMatch(/tile_stage04_white_ceramic\.webp/)
+    expect(STAGE_FLOOR_TILES.stage4.src).toMatch(/tile_stage04_white_ceramic_mint\.webp/)
   })
 
   it('bakes prop ground occlusion and the edge band into the Stage 4 floor only', () => {
