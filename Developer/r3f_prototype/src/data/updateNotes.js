@@ -36,6 +36,36 @@ const n = (tag, ko, en, ja) => ({ tag, ko, en, ja })
 
 export const UPDATE_NOTES = Object.freeze([
   {
+    date: '2026-12-18',
+    title: {
+      ko: '그래픽 다듬기',
+      en: 'A fresh coat of paint',
+      ja: 'グラフィックを一新',
+    },
+    items: [
+      n('stage',
+        '모든 물건과 캐릭터에 한 방향 그림자가 생겨 바닥에 단단히 서 있어 보여요. 교실·복도·체육관·급식실·교무실 바닥도 방마다 새로 칠했어요.',
+        'Every object and character now casts a shadow in one direction, so they stand firmly on the ground. Each indoor room also has a freshly painted floor of its own.',
+        'すべての物とキャラクターに同じ向きの影がつき、床にしっかり立って見えます。教室・廊下・体育館・給食室・職員室の床も部屋ごとに塗り直しました。'),
+      n('stage',
+        '운동장 잔디, 학교 앞 광장, 상점가 길을 새로 깔았어요. 빨간 공격 경고가 어느 바닥에서도 잘 보여요.',
+        'The school field, the plaza in front of the school and the market street have new ground, and red attack warnings are easy to see on all of them.',
+        '運動場の芝、学校前の広場、商店街の道を新しくしました。赤い攻撃の警告がどの床でもよく見えます。'),
+      n('zombie',
+        '좀비 무리 속에서도 한 마리씩 구분돼요. 좀비에 가려지면 로자리가 흰 외곽선으로 보여요.',
+        'Zombies in a crowd are easier to tell apart, and Rosari shows through with a white outline when zombies cover her.',
+        'ゾンビの群れでも一体ずつ見分けやすくなりました。ゾンビに隠れると、ロザリが白い輪郭で見えます。'),
+      n('stage',
+        '공격 경고가 채워지며 남은 시간을 보여 주고, 직선 공격에는 방향 화살표가 붙어요. 피해 숫자는 더 작게 바꿨어요.',
+        'Attack warnings fill up to show the time left, straight attacks show an arrow for their direction, and damage numbers are smaller.',
+        '攻撃の警告は満ちていく形で残り時間を示し、直線の攻撃には向きの矢印がつきます。ダメージの数字は小さくしました。'),
+      n('ui',
+        '화면 위쪽 점수·시간·코인을 한 줄로 정리하고, 로비는 다음 도전 스테이지를 크게 보여 줘요.',
+        'Score, time and coins at the top of the screen are tidied into one bar, and the lobby shows your next stage big and clear.',
+        '画面上のスコア・時間・コインを一列にまとめ、ロビーでは次に挑むステージを大きく表示します。'),
+    ],
+  },
+  {
     date: '2026-12-17',
     title: {
       ko: '레이싱 로딩 단축',
