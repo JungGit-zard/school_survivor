@@ -8,6 +8,7 @@ import { captureStudioPartBaseTransforms, composeStudioPartPosition, composeStud
 import { createSchoolyardProps, animateSchoolyardProps, disposeSchoolyardProps, getSchoolyardStandHalf, getSchoolyardJungleGymAnchor, getSchoolyardGateHalf, getSchoolyardFenceSpan, SCHOOLYARD_FENCE } from './schoolyardProps.js'
 import { getSchoolyardDressingLayout, schoolyardDressingFootprint, disposeSchoolyardDressing } from './schoolyardDressing.js'
 import { createSchoolyardGround, disposeSchoolyardGround } from './schoolyardGround.js'
+import { createSchoolyardGroundDetail } from './schoolyardGroundDetail.js'
 import { createVillageEnvironment } from './villageEnvironment.js'
 import { createMarketEnvironment } from './marketEnvironment.js'
 
@@ -391,6 +392,9 @@ function createSchoolyardEnvironment(stageId,art,{halfX,halfZ}) {
  const trackX=Array.isArray(lanePts)&&lanePts.length?Math.max(...lanePts.map(p=>Math.abs(p[0]))):null
  const ground=createSchoolyardGround({halfX,halfZ,goals,trackX});root.add(ground)
  root.userData.schoolyardGround=ground
+ // Wear, tufts and balls on the pitch: root child 6 (appended after the ground).
+ const groundDetail=createSchoolyardGroundDetail({layout:ground.userData.layout,goals});root.add(groundDetail)
+ root.userData.schoolyardGroundDetail=groundDetail
  root.userData.staticPartCount=records.length+ground.userData.pieces
  root.userData.obstacleVisualIds=obstacleVisualIds;root.userData.gateLeaves=leaves;root.userData.gateOpenness=0
  captureStudioPartBaseTransforms(root)
@@ -439,6 +443,7 @@ export function disposeExpansionEnvironment(root) {
  if(root?.userData.schoolyardProps)disposeSchoolyardProps(root.userData.schoolyardProps)
  if(root?.userData.schoolyardDressingSlot)disposeSchoolyardDressing(root.userData.schoolyardDressingSlot)
  if(root?.userData.schoolyardGround)disposeSchoolyardGround(root.userData.schoolyardGround)
+ if(root?.userData.schoolyardGroundDetail)disposeSchoolyardGround(root.userData.schoolyardGroundDetail)
  root?.userData.disposeVillage?.()
  root?.traverse(node=>{if(node.isInstancedMesh)node.dispose()})
  // Shared unit geometry/cached materials are not disposed on floor switches.

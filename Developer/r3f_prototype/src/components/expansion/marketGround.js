@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { flatGeometry, rect, upTris, getSchoolyardGroundMaterial } from './schoolyardGround.js'
+import { flatGeometry, quad, rect, upTris, getSchoolyardGroundMaterial } from './schoolyardGround.js'
 import { expansionObstacleRotationY } from '../../lib/expansionContent.js'
 
 // Stage 8 「JY상점가」 textured ground (2026-12-05, phase A; plan §3-3·§3-8). No flat single-colour floor anywhere:
@@ -14,22 +14,26 @@ import { expansionObstacleRotationY } from '../../lib/expansionContent.js'
 // north gate around each row's open end, west of the clock tower, to the exit and out of the south gate) — derived from the
 // stage data (stall centres + yawDeg), never a second copy of the table; each stall stands on a faded red tile laid at its own
 // angle (stall-local UVs); everything else is paving block / plaza granite / gate asphalt.
+// 2026-12-18 (solid, curbed look): the path lies ABOVE the stall plots and every border line, with a light kerb and a darker
+// side face along both edges; plot borders, plaza kerbs, gate lines and the paving checker moved under it (marketGroundDetail.js);
+// the grey shade pools and pale stains are gone, what lies on the path now reads as a puddle or a batter spill.
 // One mesh per surface; the small coloured details are vertex-coloured: 8 draw calls in all.
 export const MARKET_GROUND_COLORS = Object.freeze({
   // Mid-tones (Lab L ≈ 45–60) so the yellow caution and red danger telegraphs read on every surface (same rule as S7).
-  outer: '#948A80', path: '#A65E4C', pathBand: '#8E4E40', tile: '#A27A70', sidewalk: '#958B82', plaza: '#8E8A84', asphalt: '#5D6064',
-  kerb: '#B9B5AC', drain: '#66686C', grate: '#7A7D82', stainTile: '#7E5A52', stainPath: '#8A5A4C', ring: '#A9A49B', ringDark: '#7F7B75',
-  line: '#F4F2EA', yellow: '#E2B23A', joint: '#7C7266', shade: '#7A6E62', shadeSoft: '#8C8072', iron: '#6E7074', ironRim: '#A3A5A8',
+  outer: '#948A80', path: '#AB5D47', pathBand: '#7E4033', pathEdge: '#8A4637', tile: '#7F5647', sidewalk: '#8B8782', plaza: '#8E8A84', asphalt: '#5D6064',
+  kerb: '#B9B5AC', drain: '#66686C', grate: '#7A7D82', pathKerb: '#C3BFB6', pathKerbFace: '#6E6A65', pathKerbJoint: '#97938B', diamond: '#CDBFA4',
+  puddleRim: '#5B6F7C', puddle: '#7F9FB2', glint: '#F1F6F8', batterRim: '#A9813F', batter: '#E9D7A6', ring: '#A9A49B', ringDark: '#7F7B75',
+  line: '#F4F2EA', yellow: '#E2B23A', iron: '#55585C', ironRim: '#94979A',
   cardboard: '#B8936A', cardboardDark: '#9A7650', paper: '#EDE8DC', leaf: '#6E9A4A', chili: '#B8443A',
   // per-shop paver patches in front of each shop (west/east, north → south, plan §4-3)
   patchesWest: ['#A0857E', '#9C9078', '#7F9488', '#A08894', '#8A8098', '#8E9A7E'],
   patchesEast: ['#A09078', '#86949A', '#7F8C9E', '#A0889A', '#A08A90', '#8C9096'],
 })
-const TILE = Object.freeze({ path: 1.05, tile: 0.9, sidewalk: 1.6, plaza: 3.2, asphalt: 1.6, kerb: 1.4, outer: 2.2 })
+const TILE = Object.freeze({ path: 1.25, tile: 1.3, sidewalk: 1.6, plaza: 3.2, asphalt: 1.6, kerb: 1.4, outer: 2.2 })
 // details −0.009 (was −0.006, 2026-12-11 깜빡임): background/character outline hulls reach ≈0.006 below the floor line
 // (Rosari's line ≈ 0.0061 world), so their bottoms sat exactly on the details paint and flickered around shoes and stalls.
-// The stall tiles move down with them (−0.012 → −0.015) so the details stay ≥ 6 mm above every other ground piece.
-const Y = Object.freeze({ outer: -0.03, asphalt: -0.026, sidewalk: -0.024, plaza: -0.022, patch: -0.02, path: -0.018, tile: -0.015, details: -0.009 })
+// The details stay ≥ 6 mm above every other ground piece. Since 2026-12-18 the path is the top surface (over the stall plots).
+const Y = Object.freeze({ outer: -0.03, asphalt: -0.027, sidewalk: -0.027, plaza: -0.024, patch: -0.021, tile: -0.018, path: -0.015, details: -0.009 })
 const FAR = 48
 // The stall tiles overlap at the paired stalls' seams and the coplanar details overlap each other: both draw after every other
 // opaque ground piece without writing depth (later paints cover earlier ones by build order, never z-fight), see createMarketGround.
@@ -39,6 +43,7 @@ export const MARKET_GROUND_DETAILS_RENDER_ORDER = 1
 // Child order = Studio part order (append only). 'aisle-paving' is the red-brick street path since 2026-12-09.
 export const MARKET_GROUND_PIECES = Object.freeze(['outer-floor', 'gate-asphalt', 'sidewalks', 'shop-patches', 'plaza-granite', 'aisle-paving', 'stall-tiles', 'details'])
 export const MARKET_PATH_HALF_WIDTH = 1.05
+export const MARKET_PATH_KERB_WIDTH = 0.15
 // Stall tile around each collider (stall local): sides and back margin, front apron where customers stand.
 export const MARKET_STALL_TILE = Object.freeze({ side: 0.3, back: 0.3, front: 0.55 })
 
@@ -183,7 +188,7 @@ export function createMarketGround({ halfX, halfZ, obstacles = [], start, exit }
     tiles.renderOrder = MARKET_GROUND_TILES_RENDER_ORDER
     tiles.material.depthWrite = false
   }
-  // details (one vertex-coloured mesh): kerbs, drain covers, stains, plaza rings, stop lines, litter
+  // details (one vertex-coloured mesh): path kerbs and bands, drain covers, puddles, spills, plaza rings, litter
   {
     const P = [], I = [], colors = []
     const paint = (hex, fn) => { const n0 = P.length / 2; fn(); const c = new THREE.Color(hex); for (let k = n0; k < P.length / 2; k++) colors.push(c.r, c.g, c.b) }
@@ -209,45 +214,42 @@ export function createMarketGround({ halfX, halfZ, obstacles = [], start, exit }
       const p = path[Math.min(path.length - 1, Math.max(0, Math.round(f * (path.length - 1))))]
       return [p.x - p.tz * off, p.z + p.tx * off, Math.atan2(p.tx, p.tz)]
     }
-    // kerbs: around every stall tile, along the plaza edges and the gate lines
-    paint(C.kerb, () => {
-      const T = MARKET_STALL_TILE, k = 0.1
-      for (const o of stalls) {
-        const x0 = -o.halfXUnits - T.side, x1 = o.halfXUnits + T.side, z0 = -o.halfZUnits - T.back, z1 = o.halfZUnits + T.front
-        stallRect(o, (x0 + x1) / 2, z0, x1 - x0 + k, k); stallRect(o, (x0 + x1) / 2, z1, x1 - x0 + k, k)
-        stallRect(o, x0, (z0 + z1) / 2, k, z1 - z0 + k); stallRect(o, x1, (z0 + z1) / 2, k, z1 - z0 + k)
-      }
-      for (const z of [L.plaza[0], L.plaza[1]]) rect(P, I, ...box(-edgeOut, edgeOut, z - 0.06, z + 0.06))
-      for (const z of [L.north[1], L.south[0]]) rect(P, I, ...box(-edgeOut, edgeOut, z - 0.08, z + 0.08))
-    })
-    // path edges: a soft worn line where the bricks meet the paving blocks
-    paint(C.joint, () => { ribbon(P, I, path, -MARKET_PATH_HALF_WIDTH - 0.05, -MARKET_PATH_HALF_WIDTH + 0.03); ribbon(P, I, path, MARKET_PATH_HALF_WIDTH - 0.03, MARKET_PATH_HALF_WIDTH + 0.05) })
-    // awning shade on the apron in front of every stall
-    paint(C.shade, () => { for (const o of stalls) stallRect(o, 0, o.halfZUnits + 0.2, o.halfXUnits * 2 - 0.2, 0.4) })
-    // centre band of darker bricks along the path, with an iron drain cover every 3 u of walk
-    paint(C.pathBand, () => ribbon(P, I, path, -0.16, 0.16))
+    // path edge: kerb with a darker side face towards the camera, then a darker brick course inside it
+    const hw = MARKET_PATH_HALF_WIDTH, kerbW = MARKET_PATH_KERB_WIDTH
+    const edges = [-1, 1].map((side) => offsetPath(path, side * (hw + kerbW / 2)))
+    const outer = [-1, 1].map((side) => offsetPath(path, side * (hw + kerbW)))
+    paint(C.pathKerbFace, () => { for (const line of outer) for (let i = 1; i < line.length; i++) { const a = line[i - 1], b = line[i]; quad(P, I, [a, b, [b[0], b[1] + 0.11], [a[0], a[1] + 0.11]]) } })
+    paint(C.pathKerb, () => { for (const line of edges) polyline(P, I, line, kerbW) })
+    if (path.length) paint(C.pathKerb, () => { const p = path[0]; rect(P, I, p.x, p.z, (hw + kerbW) * 2, kerbW, Math.atan2(p.tx, p.tz)) }) // end kerb at the gate
+    paint(C.pathKerbJoint, () => { for (const line of edges) for (let i = 2; i < line.length - 1; i += 3) { const a = line[i - 1], b = line[i + 1]; rect(P, I, line[i][0], line[i][1], kerbW, 0.035, Math.atan2(b[0] - a[0], b[1] - a[1])) } })
+    paint(C.pathEdge, () => { for (const side of [-1, 1]) polyline(P, I, offsetPath(path, side * (hw - 0.09)), 0.17) })
+    // centre band of darker bricks with cream diamonds, and an iron drain cover every 3 u of walk
+    paint(C.pathBand, () => ribbon(P, I, path, -0.2, 0.2))
+    paint(C.diamond, () => { for (let i = 1; i < path.length; i += 2) { const p = path[i]; rect(P, I, p.x, p.z, 0.17, 0.17, Math.atan2(p.tx, p.tz) + Math.PI / 4) } })
     const drains = []
     if (path.length) for (let s = 1.5, i = 0; s < path[path.length - 1].s - 0.5; s += 3) { while (i < path.length - 1 && path[i].s < s) i++; drains.push(path[i]) }
-    paint(C.ironRim, () => { for (const p of drains) rect(P, I, p.x, p.z, 0.4, 0.6, Math.atan2(p.tx, p.tz)) })
-    paint(C.iron, () => { for (const p of drains) for (const d of [-0.1, 0, 0.1]) rect(P, I, p.x + p.tx * d, p.z + p.tz * d, 0.48, 0.06, Math.atan2(p.tx, p.tz)) })
+    paint(C.ironRim, () => { for (const p of drains) rect(P, I, p.x, p.z, 0.42, 0.6, Math.atan2(p.tx, p.tz)) })
+    paint(C.iron, () => { for (const p of drains) for (const d of [-0.18, -0.06, 0.06, 0.18]) rect(P, I, p.x + p.tx * d, p.z + p.tz * d, 0.32, 0.06, Math.atan2(p.tx, p.tz)) })
     // round manhole covers on the paving beside the path
     const holes = [onPath(0.18, 1.7), onPath(0.42, -1.8), onPath(0.66, 1.75), onPath(0.88, -1.7)]
     paint(C.ironRim, () => { for (const [x, z] of holes) ring(x, z, 0.26, 0.34, 18) })
     paint(C.iron, () => { for (const [x, z] of holes) ring(x, z, 0.0, 0.26, 18) })
     paint(C.ironRim, () => { for (const [x, z] of holes) { rect(P, I, x, z, 0.4, 0.04, 0.5); rect(P, I, x, z, 0.4, 0.04, 0.5 + Math.PI / 2) } })
-    // oil stains on the stall tiles (stall-local, deterministic) and water marks on the path
-    paint(C.stainTile, () => stalls.forEach((o, k) => { const { at } = local(o); const [x, z] = at((hash(k * 3.3) - 0.5) * o.halfXUnits, o.halfZUnits + 0.25); blob(x, z, 0.4, 0.22, k) }))
-    paint(C.stainPath, () => { for (const [f, off, sd] of [[0.1, -0.4, 1], [0.3, 0.5, 2], [0.52, -0.3, 3], [0.74, 0.4, 4], [0.92, -0.2, 5]]) { const [x, z] = onPath(f, off); blob(x, z, 0.6, 0.36, sd) } })
-    // worn yellow vendor line (broken dashes) a little inside each path edge
+    // yellow vendor line: even dashes a little inside each path edge
     paint(C.yellow, () => {
-      const off = MARKET_PATH_HALF_WIDTH - 0.16
-      for (const side of [-1, 1]) for (let i = 0, k = 0; i < path.length - 2; i += 3, k++) {
-        if (hash(k * 3 + side * 11) < 0.2) continue // worn-away gaps
-        const a = path[i], b = path[i + 2]
-        const ax = a.x - a.tz * off * side, az = a.z + a.tx * off * side, bx = b.x - b.tz * off * side, bz = b.z + b.tx * off * side
-        rect(P, I, (ax + bx) / 2, (az + bz) / 2, 0.09, Math.hypot(bx - ax, bz - az), Math.atan2(bx - ax, bz - az))
+      for (const side of [-1, 1]) {
+        const line = offsetPath(path, side * (hw - 0.32))
+        for (let i = 1; i < line.length - 2; i += 4) polyline(P, I, line.slice(i, i + 3), 0.07)
       }
     })
+    // puddles where the path drains: a dark rim, blue-grey water, two white glints
+    const wet = [[0.1, -0.5, 0.5, 1], [0.36, 0.55, 0.5, 2], [0.47, -0.45, 0.52, 3], [0.7, 0.5, 0.46, 4], [0.9, -0.5, 0.5, 5]].map(([f, off, size, seed]) => [...onPath(f, off), size, seed])
+    paint(C.puddleRim, () => { for (const [x, z, , size, seed] of wet) { blob(x, z, size, size * 0.6, seed); blob(x + size * 0.95, z + size * 0.35, size * 0.26, size * 0.17, seed) } })
+    paint(C.puddle, () => { for (const [x, z, , size, seed] of wet) { blob(x, z + 0.02, size * 0.86, size * 0.47, seed); blob(x + size * 0.95, z + size * 0.36, size * 0.18, size * 0.1, seed) } })
+    paint(C.glint, () => { for (const [x, z, , size] of wet) { rect(P, I, x - size * 0.28, z - size * 0.16, size * 0.42, 0.045, 0.18); rect(P, I, x - size * 0.02, z - size * 0.05, size * 0.2, 0.035, 0.18) } })
+    // 붕어빵 batter dripped in front of the food stalls (cream, never red: red pools read as blood here)
+    const spills = stalls.filter((o, k) => o.zUnits < 0 || k % 2).map((o, k) => [...local(o).at((hash(k * 3.3) - 0.5) * 1.2 * o.halfXUnits, o.halfZUnits + 0.32), k])
+    for (const [hex, m] of [[C.batterRim, 1], [C.batter, 0.78]]) paint(hex, () => { for (const [x, z, k] of spills) { blob(x, z, 0.23 * m, 0.14 * m, k); blob(x + 0.3, z + 0.07, 0.07 * m, 0.05 * m, k); blob(x - 0.24, z + 0.12, 0.05 * m, 0.04 * m, k) } })
     // market litter, flat on the ground (no collider needed): flattened cardboard at the back corners of the stalls, receipts
     // and flyers along the path, cabbage leaves and a dropped chili near the food stalls
     paint(C.cardboard, () => stalls.forEach((o, k) => { if (k % 2) return; stallRect(o, (k % 4 ? -1 : 1) * (o.halfXUnits - 0.35), -o.halfZUnits - 0.55, 0.6, 0.42, (hash(k) - 0.5) * 1.2) }))
@@ -258,8 +260,7 @@ export function createMarketGround({ halfX, halfZ, obstacles = [], start, exit }
     // plaza: light ring around the clock tower, darker outer ring
     paint(C.ring, () => ring(0, 0, L.clockRing[0], L.clockRing[1]))
     paint(C.ringDark, () => ring(0, 0, L.plazaRing[0], L.plazaRing[1], 56))
-    // white stop lines on the gate asphalt + yellow lines at the parking entrance past the south edge
-    paint(C.line, () => { for (const z of L.stopLines) rect(P, I, ...box(-X + 0.4, X - 0.4, z - 0.12, z + 0.12)) })
+    // yellow lines at the parking entrance past the south edge
     paint(C.yellow, () => { for (const s2 of [-1, 1]) rect(P, I, ...box(s2 * 2.6 - 0.06, s2 * 2.6 + 0.06, halfZ, halfZ + 2.5)) })
     // The details are many overlapping paints in ONE mesh at ONE height (yellow dashes and kerbs over the shade pools,
     // drain slots over their frames, cardboard over shade…). With depth writes on they z-fought each other: any
@@ -277,6 +278,41 @@ export function createMarketGround({ halfX, halfZ, obstacles = [], start, exit }
   group.userData.pieces = pieces
   group.userData.streetPath = path
   return group
+}
+
+// The path shifted sideways by `off`, without the loops an offset makes on the inside of a tight bend (they used to stick
+// out of the edge as a grey spike): a point closer to the path than the offset belongs to such a loop.
+export function offsetPath(path, off) {
+  const min = (Math.abs(off) - 0.02) ** 2
+  const all = path.map((p) => [p.x - p.tz * off, p.z + p.tx * off])
+  const keep = all.map(([x, z]) => path.every((q) => (q.x - x) ** 2 + (q.z - z) ** 2 >= min))
+  const out = []
+  let last = -1
+  all.forEach((point, i) => {
+    if (!keep[i]) return
+    // both sides of a removed loop meet in one clean corner: where their directions cross
+    if (last > 0 && i - last > 1 && keep[last - 1] && keep[i + 1]) {
+      const a = all[last], b = all[i], ux = a[0] - all[last - 1][0], uz = a[1] - all[last - 1][1], vx = b[0] - all[i + 1][0], vz = b[1] - all[i + 1][1]
+      const cross = ux * vz - uz * vx, t = ((b[0] - a[0]) * vz - (b[1] - a[1]) * vx) / cross
+      if (Math.abs(cross) > 1e-6 && t > 0 && t * Math.hypot(ux, uz) < 1) out.push([a[0] + ux * t, a[1] + uz * t])
+    }
+    out.push(point); last = i
+  })
+  return out
+}
+// A line of width w through the points, with shared corners (no gaps or overlaps at the joints).
+function polyline(P, I, line, w) {
+  if (line.length < 2) return
+  const base = P.length / 2, tris = []
+  line.forEach(([x, z], i) => {
+    const dir = (p, q) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[0] - p[0]) / l, (q[1] - p[1]) / l] }
+    const d0 = dir(line[Math.max(0, i - 1)], line[Math.max(1, i)]), d1 = dir(line[Math.min(line.length - 2, i)], line[Math.min(line.length - 1, i + 1)])
+    const tx = d0[0] + d1[0], tz = d0[1] + d1[1], l = Math.hypot(tx, tz) || 1
+    const m = Math.min(2.5, 2 / l) * w / 2, nx = -tz / l * m, nz = tx / l * m // mitred corner
+    P.push(x - nx, z - nz, x + nx, z + nz)
+  })
+  for (let i = 0; i < line.length - 1; i++) { const k = base + i * 2; tris.push(k, k + 1, k + 2, k + 2, k + 1, k + 3) }
+  I.push(...upTris(P, tris))
 }
 
 // A strip between sideways offsets a < b along the path samples (offset + = right of the walking direction).

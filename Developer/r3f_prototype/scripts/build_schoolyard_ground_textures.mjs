@@ -16,6 +16,8 @@
 //    material tint and the telegraph contrast checks in schoolyardGround.js still hold.
 //
 // Toolchain is NOT in package.json: --tool = an `npx @gltf-transform/cli@4` cache node_modules (brings sharp).
+// 2026-12-18: grass.webp is now drawn by scripts/paint_schoolyard_grass.py. Run that script again after this one.
+//
 // usage (from Developer/r3f_prototype):
 //   node scripts/build_schoolyard_ground_textures.mjs --tool <node_modules> --src F:/ezs-work/assets_cc0/textures
 //     --out src/assets/textures/schoolyard
