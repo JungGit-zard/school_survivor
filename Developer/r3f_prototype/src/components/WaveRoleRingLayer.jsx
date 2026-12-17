@@ -18,7 +18,10 @@ import { ENEMY_RENDER_CULLED, ENEMY_VISUAL_WORLD_SCALE, POOLED_ENEMY_CAPACITY, S
 
 // Outer radius in body-local units (× visualScale × 0.333): just outside the arms (±0.5) and the blob shadow.
 export const WAVE_ROLE_RING_RADIUS = 0.62
-export const WAVE_ROLE_RING_INNER = 0.74 // coloured band = 74 %…100 % of the radius
+// 2026-12-18: a hint, not an alarm — half the band (was 74 %…100 %) and half the opacity, so danger marks and Rosari's
+// own ring (components/HeroSight.jsx) stand above it.
+export const WAVE_ROLE_RING_INNER = 0.87 // coloured band = 87 %…100 % of the radius
+export const WAVE_ROLE_RING_OPACITY = 0.5
 export const WAVE_ROLE_RING_Y = 0.026 // above floor decals (≤ 0.015) and the blob shadow (0.018)
 const LIMIT = POOLED_ENEMY_CAPACITY
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0)
@@ -65,7 +68,7 @@ function upload(attribute, count, itemSize) {
 }
 
 export function createWaveRoleRingMeshes() {
-  const ring = ringMesh(WAVE_ROLE_RING_INNER, 1, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92, depthWrite: false, toneMapped: false }))
+  const ring = ringMesh(WAVE_ROLE_RING_INNER, 1, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: WAVE_ROLE_RING_OPACITY, depthWrite: false, toneMapped: false }))
   ring.setColorAt(0, color.setHex(0xffffff)); ring.instanceColor.setUsage(THREE.DynamicDrawUsage)
   ring.name = 'wave-role-ring'
   return { ring }

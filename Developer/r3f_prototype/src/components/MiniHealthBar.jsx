@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import StudioTunedGroup from './StudioTunedGroup.jsx'
-import { MINI_HEALTH_BAR_STYLE as S } from '../lib/miniHealthBarStyle.js'
+import { HERO_HEALTH_BAR_STYLE, MINI_HEALTH_BAR_STYLE } from '../lib/miniHealthBarStyle.js'
 
 function clamp01(value) {
   return Math.max(0, Math.min(1, value))
@@ -14,7 +14,9 @@ export default function MiniHealthBar({
   width = 0.371,
   height = 0.124,
   y = 0.9,
+  hero = false, // Rosari's own bar on the play screen: green, framed in white, drawn over every enemy bar
 }) {
+  const S = hero ? HERO_HEALTH_BAR_STYLE : MINI_HEALTH_BAR_STYLE
   const { camera } = useThree()
   const groupRef = useRef(null)
   const fillRef = useRef(null)
@@ -44,6 +46,13 @@ export default function MiniHealthBar({
     depthWrite: false,
     depthTest: false,
   }), [])
+  const frameMat = useMemo(() => hero ? new THREE.MeshBasicMaterial({
+    color: HERO_HEALTH_BAR_STYLE.frame.color,
+    transparent: true,
+    opacity: HERO_HEALTH_BAR_STYLE.frame.opacity,
+    depthWrite: false,
+    depthTest: false,
+  }) : null, [])
   const fillMat = useMemo(() => new THREE.MeshBasicMaterial({
     color: S.fill.color,
     transparent: true,
@@ -85,20 +94,26 @@ export default function MiniHealthBar({
 
   return (
     <StudioTunedGroup itemId="ui-mini-health-bar">
-      <group ref={groupRef} position={[0, y, 0]} renderOrder={20}>
-        <mesh position={[0, 0, -0.003]} renderOrder={20}>
-          <planeGeometry args={[width + 0.008, height + 0.008]} />
+      <group ref={groupRef} position={[0, y, 0]} renderOrder={S.renderOrder}>
+        <mesh position={[0, 0, -0.003]} renderOrder={S.renderOrder}>
+          <planeGeometry args={[width + S.borderPad, height + S.borderPad]} />
           <primitive object={borderMat} attach="material" />
         </mesh>
-        <mesh position={[0, 0, -0.002]} renderOrder={21}>
+        {frameMat && (
+          <mesh position={[0, 0, -0.0025]} renderOrder={S.renderOrder + 0.5}>
+            <planeGeometry args={[width + S.framePad, height + S.framePad]} />
+            <primitive object={frameMat} attach="material" />
+          </mesh>
+        )}
+        <mesh position={[0, 0, -0.002]} renderOrder={S.renderOrder + 1}>
           <planeGeometry args={[width, height]} />
           <primitive object={bgMat} attach="material" />
         </mesh>
-        <mesh ref={trailRef} position={[0, 0, -0.001]} renderOrder={22}>
+        <mesh ref={trailRef} position={[0, 0, -0.001]} renderOrder={S.renderOrder + 2}>
           <planeGeometry args={[width, height]} />
           <primitive object={trailMat} attach="material" />
         </mesh>
-        <mesh ref={fillRef} position={[0, 0, 0]} renderOrder={23}>
+        <mesh ref={fillRef} position={[0, 0, 0]} renderOrder={S.renderOrder + 3}>
           <planeGeometry args={[width, height]} />
           <primitive object={fillMat} attach="material" />
         </mesh>

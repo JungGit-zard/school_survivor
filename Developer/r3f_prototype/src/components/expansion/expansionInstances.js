@@ -5,13 +5,15 @@ import { createExpansionRig, collectExpansionLeaves, animateExpansionRig, dispos
 import { getToonGradient } from '../../lib/toon.js'
 import { ZOMBIE_LOOKS } from '../../lib/zombieLooks.js'
 import { createCharacterShadowMesh, writeCharacterShadow, ZOMBIE_SHADOW_HEIGHT, ZOMBIE_SHADOW_WIDTH } from '../../lib/planarShadow.js'
+import { crowdLeafHex } from '../../lib/crowdPalette.js'
 import { beginLookAccessories, createLookAccessoryMeshes, disposeLookAccessoryMeshes, endLookAccessories, getLookAccessoryPlan, writeLookAccessories } from '../zombieLookAccessories.js'
 
 // Look variants (lib/zombieLooks.js, E19/E21 in Stage 6): per-instance colour multipliers on the existing
 // batches (white = untouched, so every other type renders exactly as before), the look's build as a
 // non-uniform root scale, and worn accessories in one shared instanced pair.
 const LOOKS_BY_CODE=new Map(Object.values(EXPANSION_VISUALS).filter(d=>!d.boss&&ZOMBIE_LOOKS[d.id]).map(d=>[d.typeCode,ZOMBIE_LOOKS[d.id]]))
-const LOOK_FIELD_BY_LEAF={coat:'shirt',sleeveL:'shirt',sleeveR:'shirt',trouserL:'pants',trouserR:'pants','head-shell':'skin',handL:'skin',handR:'skin','gear-cap':'cap','gear-cap-brim':'cap'}
+const TYPE_BY_CODE=new Map(Object.values(EXPANSION_VISUALS).map(d=>[d.typeCode,d.id]))
+const LOOK_FIELD_BY_LEAF={coat:'shirt',sleeveL:'shirt',sleeveR:'shirt',trouserL:'pants',trouserR:'pants','head-shell':'skin',handL:'skin',handR:'skin','gear-cap':'cap','gear-cap-brim':'cap',shoeL:'shoe',shoeR:'shoe'}
 const WHITE=new THREE.Color(1,1,1)
 // Health bars: the same yellow fill as every other zombie bar (ZombieInstanceLayer / MiniHealthBar), hidden at full HP.
 export const HEALTH_BAR_FULL=.9999
@@ -81,11 +83,14 @@ function rebuildMaterialBatches(state) {
  }
  for(const entries of state.entries.values())for(const entry of entries){entry.bucket=entry.spec.bucket;entry.flashBucket=entry.spec.flashBucket;delete entry.spec}
  // Look colour = target colour / the leaf's (Studio-tuned) colour, per channel; null = keep the leaf colour.
+ // 2026-12-18: the target is the play-screen colour (lib/crowdPalette.js) — one uniform for the fodder kind, no near-black.
  for(const [code,looks]of LOOKS_BY_CODE)for(const entry of state.entries.get(code)) {
    const field=LOOK_FIELD_BY_LEAF[entry.leaf.name],base=entry.leaf.material.color
+   const type=TYPE_BY_CODE.get(code),coat=state.entries.get(code).find(e=>e.leaf.name==='coat')?.leaf.material.color.getHex()??0x808080
    entry.lookMul=looks.map(look=>{
-     const hex=field?look[field]:null
-     if(hex==null)return null
+     if(!field||entry.leaf.userData.expansionOutline)return null
+     const own=base.getHex(),hex=crowdLeafHex(type,field,look[field]??own,look.shirt??coat)
+     if(hex===own)return null
      const c=new THREE.Color(hex);c.r/=Math.max(base.r,1e-3);c.g/=Math.max(base.g,1e-3);c.b/=Math.max(base.b,1e-3);return c
    })
  }

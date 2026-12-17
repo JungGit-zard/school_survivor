@@ -26,6 +26,7 @@ import { applyStage6StoryRosariPose } from '../lib/stage6StoryScene.js'
 import PlayerRosariModel from './PlayerRosariModel.jsx'
 import PlayerMesh from './PlayerMesh.jsx'
 import MiniHealthBar from './MiniHealthBar.jsx'
+import { HeroSeeThrough } from './HeroSight.jsx'
 import { getBuffedMoveSpeed } from '../lib/playerBuffs.js'
 // 테스트 페이지(P2): 샌드박스 판에서만 값이 있는 순간이동 요청·외형 덮어쓰기(lib/qaTestBridge.js).
 import { getQaAppearance } from '../lib/qaTestBridge.js'
@@ -168,10 +169,11 @@ export function PlayerVisual({ meshGroup, movingRef, hp, maxHp, hitFlashToken = 
             : appearance === 'rosari'
               ? <PlayerRosariModel movingRef={movingRef} hitFlashToken={hitFlashToken} previewArmAction={previewArmAction} gameplay={gameplay} outfit={outfit} shadow={floorShadow} />
               : <PlayerV9Model movingRef={movingRef} hitFlashToken={hitFlashToken} previewArmAction={previewArmAction} gameplay={gameplay} outfit={outfit} shadow={floorShadow} />}
+          {gameplay && showHealthBar && <HeroSeeThrough rootRef={meshGroup} buildKey={`${appearance}:${outfit}`} />}
         </group>
       </group>
       <PlayerHealEffect token={healFlashToken} />
-      {showHealthBar && <MiniHealthBar current={hp} max={maxHp} width={0.38} height={0.052} y={0.75} />}
+      {showHealthBar && <MiniHealthBar current={hp} max={maxHp} hero={gameplay} width={gameplay ? 0.62 : 0.38} height={gameplay ? 0.082 : 0.052} y={gameplay ? 0.8 : 0.75} />}
     </>
   )
 }

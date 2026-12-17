@@ -37,6 +37,7 @@ import CoastRunZombieLayer from './CoastRunZombieLayer.jsx'
 import { COAST_RUN_PALETTES, COAST_RUN_ZOMBIE_TYPE_CODE } from '../lib/coastRunZombie.js'
 import { ENEMY_SIZE_MULTIPLIER, ENEMY_STATS } from './Enemy.jsx'
 import { ZOMBIE_PALETTE } from './ZombieMesh.jsx'
+import { crowdPalette } from '../lib/crowdPalette.js'
 import { createKnockFlightPool, resetKnockFlightPool, spawnKnockFlightDeath } from '../lib/knockFlightDeath.js'
 import { BUS_RAMPAGE, BUS_RAMPAGE_BOARD_ID, RAMPAGE_BUS_HALF_LENGTH, RAMPAGE_BUS_HALF_WIDTH, RAMPAGE_FODDER, createRampageSim, getRampageBoard, stepRampageSim } from '../lib/busRampage.js'
 import { enemyPool, joystickDir, playerPos, screenBounds } from '../lib/refs.js'
@@ -252,7 +253,7 @@ function emitKillFlights(sim) {
     const p = flightStartOutsideBus(sim.busX, sim.busZ, sim.busHeading, sim.eventX[e], sim.eventZ[e], sim.eventVX[e], sim.eventVZ[e], _flightStart, sim.busHalfW, sim.busHalfL)
     const slot = coast
       ? spawnKnockFlightDeath(pool, p.x, NaN, p.z, sim.eventVX[e], sim.eventVZ[e], COAST_RUN_FLIGHT_SCALE, COAST_RUN_PALETTES[sim.eventColor[e]] ?? COAST_RUN_PALETTES[0])
-      : spawnKnockFlightDeath(pool, p.x, NaN, p.z, sim.eventVX[e], sim.eventVZ[e], flightScaleOf(type), ZOMBIE_PALETTE[type] ?? ZOMBIE_PALETTE.E01)
+      : spawnKnockFlightDeath(pool, p.x, NaN, p.z, sim.eventVX[e], sim.eventVZ[e], flightScaleOf(type), crowdPalette(type, ZOMBIE_PALETTE[type] ?? ZOMBIE_PALETTE.E01))
     if (slot >= 0) { pool.vx[slot] += bvx; pool.vz[slot] += bvz }
   }
   return sim.eventCount

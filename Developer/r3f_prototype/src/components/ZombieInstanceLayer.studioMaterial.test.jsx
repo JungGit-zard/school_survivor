@@ -23,6 +23,7 @@ const {
   default: ZombieInstanceLayer, MATERIAL_STRIDE, POSED_SLOT_BASE, buildPooledStudioMaterialTable,
   installInstanceEmissive, installInstanceOutline, resolvePooledZombieVisual,
 } = await import('./ZombieInstanceLayer.jsx')
+const { crowdRoleHex } = await import('../lib/crowdPalette.js')
 const { PROCEDURAL_FACE_ZOMBIE_CAPACITY } = await import('./PooledEnemyVisuals.js')
 const { applyStudioTuning, tuneStudioColorInto } = await import('./StudioTunedGroup.jsx')
 const { DEFAULT_STUDIO_TUNING, normalizeStudioTuning } = await import('../lib/graphicsStudioConfig.js')
@@ -61,7 +62,9 @@ function translation(mesh, slot) { mesh.getMatrixAt(slot, mm); return pos.setFro
 
 const E01_TUNING = { color: '#3070ff', colorStrength: 0.6, brightness: 1.5, saturation: 0.7, emissiveIntensity: 0.7, outlineColor: '#ff00ff', outlineOpacity: 0.5, outlineThickness: 2.2 }
 const e01 = resolvePooledZombieVisual(1)
-const e01Hex = (role) => (role === 'skin' ? e01.palette.skin : role === 'eye' ? e01.palette.eye : role === 'foot' ? 0x1a1a1a : e01.palette.body)
+// The play screen paints lib/crowdPalette.js colours (2026-12-18); e01.palette stays the canonical title/Studio data.
+const paint = e01.crowdPalette
+const e01Hex = (role, slot) => (role === 'skin' ? paint.skin : role === 'eye' ? paint.eye : role === 'foot' ? crowdRoleHex('foot', 0x1a1a1a) : slot === 8 || slot === 10 ? paint.bottom : paint.body)
 playerPos.set(0, 0, 0)
 
 describe('pooled zombie Studio material table', () => {
@@ -76,7 +79,7 @@ describe('pooled zombie Studio material table', () => {
     e01.partRoles.forEach((role, j) => {
       const outlineMaterial = new THREE.MeshBasicMaterial({ color: 0x050209, side: THREE.BackSide, transparent: true, opacity: 0.96 })
       outlineMaterial.stencilFunc = THREE.NotEqualStencilFunc
-      const body = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshToonMaterial({ color: e01Hex(role), emissive: e01Hex(role), emissiveIntensity: 0.12 }))
+      const body = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshToonMaterial({ color: e01Hex(role, j), emissive: e01Hex(role, j), emissiveIntensity: 0.12 }))
       const hull = new THREE.Mesh(new THREE.BoxGeometry(), outlineMaterial)
       applyStudioTuning(new THREE.Group().add(body, hull), E01_TUNING)
       const o = j * MATERIAL_STRIDE
@@ -103,7 +106,7 @@ describe('pooled zombie Studio material table', () => {
     expect([table[0], table[1], table[2]].map((v) => Number(v.toFixed(6)))).toEqual([1, 0, 0])
     expect(table[3]).toBeCloseTo(0.5, 6)
     // slot 6 = right arm: transform-only entry keeps the root tint
-    const ref = tuneStudioColorInto(new THREE.Color(), new THREE.Color(e01.palette.body), normalizeStudioTuning({ brightness: 1.4 }))
+    const ref = tuneStudioColorInto(new THREE.Color(), new THREE.Color(paint.body), normalizeStudioTuning({ brightness: 1.4 }))
     const o = 6 * MATERIAL_STRIDE
     expect(table[o]).toBeCloseTo(ref.r, 6)
     expect(table[o + 1]).toBeCloseTo(ref.g, 6)
@@ -148,7 +151,7 @@ describe('ZombieInstanceLayer Studio material frame path', () => {
     expect(Array.from(outline.array.slice(0, 4))).toEqual(Array.from(new Float32Array([base.r, base.g, base.b, DEFAULT_STUDIO_TUNING.outlineOpacity])))
     frame()
     bodies[0].getColorAt(0, c)
-    expect(c.getHex()).toBe(new THREE.Color(e01.palette.skin).getHex())
+    expect(c.getHex()).toBe(new THREE.Color(paint.skin).getHex())
   })
 
   it('E07 bodies beyond the face-layer slots take the E07 Studio root transform', () => {

@@ -14,3 +14,16 @@ export const MINI_HEALTH_BAR_STYLE = Object.freeze({
   // 맨 앞에 그린다(깊이 무시) — renderOrder 테두리 20 · 바탕 21 · 잔상 22 · 채움 23.
   renderOrder: 20,
 })
+
+// Rosari's own bar on the play screen (2026-12-18): every enemy bar is thin and yellow, hers is thick, green and framed
+// in white on a dark edge, and it is drawn over all of them.
+export const HERO_HEALTH_BAR_STYLE = Object.freeze({
+  ...MINI_HEALTH_BAR_STYLE,
+  border: Object.freeze({ color: 0x0b1a24, opacity: 1 }),
+  frame: Object.freeze({ color: 0xffffff, opacity: 1 }),
+  bg: Object.freeze({ color: 0x3a2530, opacity: 1 }),
+  fill: Object.freeze({ color: 0x10d040, opacity: 1 }),
+  borderPad: 0.066,
+  framePad: 0.036,
+  renderOrder: 26, // enemy bars 20-23, charge cues 30
+})

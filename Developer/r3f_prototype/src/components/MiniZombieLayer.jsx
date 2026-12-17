@@ -21,7 +21,7 @@ import * as THREE from 'three'
 import ErrorBoundary from './ErrorBoundary.jsx'
 import miniZombiesUrl from '../assets/models/kenney_mini/mini_zombies_kenney.glb?url'
 import { enemyPool, enemySimulationRuntime, playerPos, screenBounds } from '../lib/refs.js'
-import { getToonGradient } from '../lib/toon.js'
+import { getCrowdToonGradient } from '../lib/crowdToon.js'
 import { createOutlineGeometry } from '../lib/projectileZombieShotGeometry.js'
 import { markInstanceUpload } from '../lib/templateInstanceLayer.js'
 import { getBurstEventsForStage } from '../lib/burstEvents.js'
@@ -117,7 +117,7 @@ export function miniZombieTypeVariants(typeIds) {
 }
 
 function makeBodyMaterial(atlas) {
-  const material = new THREE.MeshToonMaterial({ color: 0xffffff, map: atlas, emissive: 0xffffff, emissiveMap: atlas, emissiveIntensity: 0.16, gradientMap: getToonGradient() })
+  const material = new THREE.MeshToonMaterial({ color: 0xffffff, map: atlas, emissive: 0xffffff, emissiveMap: atlas, emissiveIntensity: 0.16, gradientMap: getCrowdToonGradient() })
   material.name = 'mini-zombie-toon'
   material.stencilWrite = true; material.stencilRef = OUTLINE; material.stencilFunc = THREE.AlwaysStencilFunc; material.stencilZPass = THREE.ReplaceStencilOp
   return material

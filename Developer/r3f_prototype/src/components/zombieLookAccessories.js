@@ -3,7 +3,8 @@
 // whatever the number of types or looks. Matrices come from the zombie's own head/body part frames,
 // so accessories follow the walk animation, the look's build and the Studio root scale.
 import * as THREE from 'three'
-import { getCachedBoxGeo, getToonGradient } from '../lib/toon.js'
+import { getCachedBoxGeo } from '../lib/toon.js'
+import { getCrowdToonGradient } from '../lib/crowdToon.js'
 import { accessoryBoxes } from '../lib/zombieLooks.js'
 
 export const LOOK_ACC_PER_ZOMBIE = 8
@@ -24,7 +25,7 @@ export function createLookAccessoryMeshes(zombieCapacity) {
   const capacity = zombieCapacity * LOOK_ACC_PER_ZOMBIE
   // Plain 12-triangle box: a crowd of 83 E19 wears ~300 accessory boxes (+ outlines); chamfers would add ~30k triangles.
   const geometry = getCachedBoxGeo(1, 1, 1)
-  const toon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: getToonGradient() })
+  const toon = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: getCrowdToonGradient() })
   toon.stencilWrite = true; toon.stencilRef = OUTLINE_STENCIL; toon.stencilFunc = THREE.AlwaysStencilFunc; toon.stencilZPass = THREE.ReplaceStencilOp
   const line = new THREE.MeshBasicMaterial({ color: 0x050209, side: THREE.BackSide, transparent: true, opacity: 0.96, depthWrite: false })
   line.stencilWrite = true; line.stencilRef = OUTLINE_STENCIL; line.stencilFunc = THREE.NotEqualStencilFunc

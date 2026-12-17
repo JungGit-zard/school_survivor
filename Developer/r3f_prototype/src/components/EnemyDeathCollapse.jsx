@@ -13,6 +13,7 @@ import {
   resolveCollapsePartOpacity,
 } from '../lib/enemyDeathCollapse.js'
 import { ZOMBIE_PALETTE } from './ZombieMesh.jsx'
+import { crowdPalette } from '../lib/crowdPalette.js'
 import StudioTunedGroup from './StudioTunedGroup.jsx'
 
 function resolvePartColor(part, palette) {
@@ -199,7 +200,7 @@ function CollapsePart({ part, index, origin, visualScale, palette, startedAt, st
 }
 
 export default function EnemyDeathCollapse({ id, type, position, visualScale, intensity = 'medium', styleOverride, onDone }) {
-  const palette = ZOMBIE_PALETTE[type] ?? ZOMBIE_PALETTE.E01
+  const palette = crowdPalette(type, ZOMBIE_PALETTE[type] ?? ZOMBIE_PALETTE.E01) // the debris matches the body that just broke
   const startedAtRef = useRef(performance.now())
   const styleSeed = useMemo(() => collapseVariantSeed(id, position), [id, position])
   // Every kill draws from the same death pool; intensity no longer pins a style.
