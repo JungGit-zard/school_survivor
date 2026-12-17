@@ -1,5 +1,6 @@
 // Sltera kills use the racer's knock-flight death (2026-11-22) through the per-kill-source option
 // impact.deathStyleOverride; every other kill keeps the normal collapse + kill puff.
+import { crowdRoleHex } from '../lib/crowdPalette.js'
 import { describe, expect, it } from 'vitest'
 import { createSlteraHitImpact } from './SlteraEvent.jsx'
 import { DEATH_STYLE_CODE, decodeDeathStyleOverride, emitEnemyDeathVisual, encodeDeathStyleOverride } from './Enemies.jsx'
@@ -52,7 +53,7 @@ describe('death visual routing (per kill source)', () => {
     expect(purifiedStudentPool.spawned).toBe(studentsBefore) // the student comes after the pop (KnockFlightDeathLayer)
     expect(flights.activeCount).toBe(1)
     expect(flights.vx[0]).toBeGreaterThan(0) // flung along the hit direction
-    expect(flights.body[0]).toBe(0x2c3a66) // RDZ uniform
+    expect(flights.body[0]).toBe(crowdRoleHex('body', 0x2c3a66)) // RDZ uniform, in its play-screen shade
   })
 
   it('every other kill is unchanged: collapse entry + kill puff + purified student', () => {

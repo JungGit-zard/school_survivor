@@ -18,7 +18,7 @@ import { useFrame, useLoader } from '@react-three/fiber'
 import * as THREE from 'three'
 import atlasUrl from '../assets/models/kenney_blocky/kenney_blocky_zombie_atlas.png'
 import { enemyPool, playerPos, screenBounds } from '../lib/refs.js'
-import { getToonGradient } from '../lib/toon.js'
+import { getCrowdToonGradient } from '../lib/crowdToon.js'
 import { markInstanceUpload } from '../lib/templateInstanceLayer.js'
 import { KENNEY_BLOCKY_ATLAS, KENNEY_BLOCKY_PARTS } from '../lib/kenneyBlockyGeometry.js'
 import { BLOCKY_ZOMBIE_TYPES, BLOCKY_ZOMBIE_VISUALS, blockyZombieAtlasCell, blockyZombieIndex } from '../lib/blockyZombieRoster.js'
@@ -104,7 +104,7 @@ function buildPartGeometry(part, outlineThickness = 0) {
 }
 
 function makeBodyMaterial(atlas) {
-  const material = new THREE.MeshToonMaterial({ color: 0xffffff, map: atlas, emissive: 0xffffff, emissiveMap: atlas, emissiveIntensity: 0.16, gradientMap: getToonGradient() })
+  const material = new THREE.MeshToonMaterial({ color: 0xffffff, map: atlas, emissive: 0xffffff, emissiveMap: atlas, emissiveIntensity: 0.16, gradientMap: getCrowdToonGradient() })
   material.stencilWrite = true; material.stencilRef = OUTLINE; material.stencilFunc = THREE.AlwaysStencilFunc; material.stencilZPass = THREE.ReplaceStencilOp
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = `attribute vec2 aAtlas;\n${shader.vertexShader}`.replace('#include <uv_vertex>', '#include <uv_vertex>\n#ifdef USE_MAP\nvMapUv += aAtlas;\n#endif\n#ifdef USE_EMISSIVEMAP\nvEmissiveMapUv += aAtlas;\n#endif')

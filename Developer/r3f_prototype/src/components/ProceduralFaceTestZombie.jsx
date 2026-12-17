@@ -163,7 +163,9 @@ function ProceduralFace() {
   )
 }
 
-export default function ProceduralFaceTestZombie() {
+// uniform = play-screen colours { body, skin, bottom } (lib/crowdPalette.js); title and Studio leave it out.
+export default function ProceduralFaceTestZombie({ uniform = null }) {
+  const skin = uniform?.skin ?? 0x568a55; const shirt = uniform?.body ?? 0x486d9b; const pants = uniform?.bottom ?? 0x313d5c
   const partsRef = useRef({})
   const reg = (key) => (node) => {
     if (node) partsRef.current[key] = node
@@ -189,14 +191,14 @@ export default function ProceduralFaceTestZombie() {
 
   return (
     <group name="procedural-face-test-zombie">
-      <ZombiePart partRef={reg('head')} name="procedural-face-head" size={[0.56, 0.5, 0.48]} position={[0, 0.86, 0]} color={0x568a55} emissive={0.11}>
+      <ZombiePart partRef={reg('head')} name="procedural-face-head" size={[0.56, 0.5, 0.48]} position={[0, 0.86, 0]} color={skin} emissive={0.11}>
         <ProceduralFace />
       </ZombiePart>
-      <ZombiePart partRef={reg('body')} name="procedural-face-body" size={[0.6, 0.62, 0.42]} position={[0, 0.3, 0]} color={0x486d9b} emissive={0.12} outlineScale={1.09} />
-      <ZombiePart partRef={reg('armL')} name="procedural-face-arm-left" size={[0.2, 0.52, 0.2]} position={[-0.42, 0.52, 0]} rotation={[-1.15, 0, 0.14]} color={0x486d9b} />
-      <ZombiePart partRef={reg('armR')} name="procedural-face-arm-right" size={[0.2, 0.52, 0.2]} position={[0.42, 0.52, 0]} rotation={[-1.15, 0, -0.14]} color={0x486d9b} />
-      <ZombiePart partRef={reg('legL')} name="procedural-face-leg-left" size={[0.23, 0.54, 0.27]} position={[-0.16, -0.28, 0]} color={0x313d5c} />
-      <ZombiePart partRef={reg('legR')} name="procedural-face-leg-right" size={[0.23, 0.54, 0.27]} position={[0.16, -0.28, 0]} color={0x313d5c} />
+      <ZombiePart partRef={reg('body')} name="procedural-face-body" size={[0.6, 0.62, 0.42]} position={[0, 0.3, 0]} color={shirt} emissive={0.12} outlineScale={1.09} />
+      <ZombiePart partRef={reg('armL')} name="procedural-face-arm-left" size={[0.2, 0.52, 0.2]} position={[-0.42, 0.52, 0]} rotation={[-1.15, 0, 0.14]} color={shirt} />
+      <ZombiePart partRef={reg('armR')} name="procedural-face-arm-right" size={[0.2, 0.52, 0.2]} position={[0.42, 0.52, 0]} rotation={[-1.15, 0, -0.14]} color={shirt} />
+      <ZombiePart partRef={reg('legL')} name="procedural-face-leg-left" size={[0.23, 0.54, 0.27]} position={[-0.16, -0.28, 0]} color={pants} />
+      <ZombiePart partRef={reg('legR')} name="procedural-face-leg-right" size={[0.23, 0.54, 0.27]} position={[0.16, -0.28, 0]} color={pants} />
     </group>
   )
 }

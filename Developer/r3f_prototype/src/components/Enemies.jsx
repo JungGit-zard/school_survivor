@@ -8,6 +8,7 @@ import { EXPANSION_STAGES, EXPANSION_ENEMIES, EXPANSION_BOSSES, isExpansionStage
 import { SALE_CROWD_DOOR_MARKER_RADIUS, SALE_CROWD_DOOR_WARNING_MS, SALE_CROWD_FORMATION, bossSummonSaleTag, buildSaleCrowdSpawns, scheduleSaleCrowdDoorWarning, expansionEdgeSpawnPosition, isInsideExpandedScreenRect, leftBehindMovePosition, expansionSpawnPosition, expansionRowPositions, expansionShopDoorPositions, expansionTrackLanePositions, refreshQueuedExpansionSpawn, shouldStaggerExpansionBurst, scheduleStaggeredBurst, takeDueStaggered } from '../lib/expansionSpawns.js'
 import EnemyDeathCollapse from './EnemyDeathCollapse.jsx'
 import { ZOMBIE_PALETTE } from './ZombieMesh.jsx'
+import { crowdPalette } from '../lib/crowdPalette.js'
 import { purifiedStudentPool, spawnPurifiedStudent } from '../lib/purifiedStudentPool.js'
 import GoldCoin from './GoldCoin.jsx'
 import { XpTextbookLayer } from './XpTextbook.jsx'
@@ -180,7 +181,7 @@ export function shouldDropTextbook(dropData, roll = Math.random(), elapsedSec = 
 // 보스(B01~B09)와 마틸다는 자체 사망 연출을 유지한다. 풀이 포화이거나 프레임이 느리면 건너뛴다.
 export function emitPurifiedStudentForDeath(dropData, pool = purifiedStudentPool) {
   if (!dropData?.pos || dropData.isMatilda || !dropData.type || isBossType(dropData.type)) return -1
-  return spawnPurifiedStudent(pool, dropData.pos[0], dropData.pos[1], dropData.pos[2], dropData.visualScale, ZOMBIE_PALETTE[dropData.type] ?? ZOMBIE_PALETTE.E01)
+  return spawnPurifiedStudent(pool, dropData.pos[0], dropData.pos[1], dropData.pos[2], dropData.visualScale, crowdPalette(dropData.type, ZOMBIE_PALETTE[dropData.type] ?? ZOMBIE_PALETTE.E01))
 }
 
 export function createDeathCollapseEntry(id, dropData) {
@@ -1324,7 +1325,7 @@ export function decodeDeathStyleOverride(code) {
 export function emitEnemyDeathVisual(dropData, collapses, flightPool = knockFlightDeathPool) {
   if (dropData?.styleOverride === KNOCK_FLIGHT_DEATH_STYLE && dropData.pos && !dropData.isMatilda && dropData.type && !isBossType(dropData.type)) {
     const pos = dropData.pos
-    const slot = spawnKnockFlightDeath(flightPool, pos[0], pos[1], pos[2], dropData.dirX ?? 0, dropData.dirZ ?? 0, dropData.visualScale, ZOMBIE_PALETTE[dropData.type] ?? ZOMBIE_PALETTE.E01)
+    const slot = spawnKnockFlightDeath(flightPool, pos[0], pos[1], pos[2], dropData.dirX ?? 0, dropData.dirZ ?? 0, dropData.visualScale, crowdPalette(dropData.type, ZOMBIE_PALETTE[dropData.type] ?? ZOMBIE_PALETTE.E01))
     if (slot >= 0) return KNOCK_FLIGHT_DEATH_STYLE
   }
   pushBounded(collapses, createDeathCollapseEntry(++_collapseId, dropData), 12)

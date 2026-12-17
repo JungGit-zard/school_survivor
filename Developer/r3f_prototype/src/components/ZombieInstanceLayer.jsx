@@ -10,7 +10,9 @@ import { isExpansionNormalCode } from '../lib/expansionVisuals.js'
 import { getFirebaseStudioRuntimeState } from '../lib/studioRuntimeState.js'
 import { DEFAULT_STUDIO_TUNING, GRAPHICS_STUDIO_TUNING_EVENT, getStudioZombieItemId, loadStudioTunings, normalizeStudioTuning } from '../lib/graphicsStudioConfig.js'
 import { composeStudioPartMultiplier, composeStudioPartOffset, composeStudioPartTransformCache, getStudioOutlineScaleFactor, getStudioTransformProps, hasStudioMaterialTuning, tuneStudioColorInto } from './StudioTunedGroup.jsx'
-import { getCachedChamferedBoxGeo, getToonGradient } from '../lib/toon.js'
+import { getCachedChamferedBoxGeo } from '../lib/toon.js'
+import { getCrowdToonGradient } from '../lib/crowdToon.js'
+import { crowdLook, crowdPalette, crowdRoleHex, separateSkin } from '../lib/crowdPalette.js'
 import { POSED_ZOMBIE_ANIM_BASE_ROTATION, POSED_ZOMBIE_BASE, POSED_ZOMBIE_FIRST_TYPE_CODE, POSED_ZOMBIE_MARK_SLOT, POSED_ZOMBIE_PART_KEYS, POSED_ZOMBIE_PART_OUTLINES, POSED_ZOMBIE_PART_ROLES, POSED_ZOMBIE_TYPES, ZOMBIE_PALETTE, buildPosedZombieParts, buildPosedZombiePartsFromRig, buildPosedZombieStatePose, buildPosedZombieStatePoseFromRig } from './ZombieMesh.jsx'
 import { PROJECTILE_ZOMBIE_TYPE_CODES, PROJECTILE_ZOMBIE_TYPE_NAME_SLOTS, projectileZombieFaceId, PROJECTILE_ZOMBIE_MAX_PROPS, PROJECTILE_ZOMBIE_PROP_PARENTS, PROJECTILE_ZOMBIE_PROP_SHAPES, PROJECTILE_ZOMBIE_STATE_POSE_DELTAS, PROJECTILE_ZOMBIE_TYPES, PROJECTILE_ZOMBIE_VISUALS, getProjectileZombieSlotColors, getProjectileZombieTelegraphProgress, projectileZombieStatePhase } from '../lib/projectileZombieVisuals.js'
 import { NOVEL2_FIRST_TYPE_CODE, NOVEL2_TYPE_CODES, NOVEL2_TYPE_IDS } from '../lib/novelZombie2Content.js'
@@ -100,12 +102,13 @@ for (const id of MARKET_TYPE_IDS) MINI_TYPE[MARKET_TYPE_CODES[id]] = 1
 const MIMIC_TYPE_CODE = NOVEL2_TYPE_CODES.E91
 export function isDisguisedMimic(pool, i) { return pool.type[i] === MIMIC_TYPE_CODE && phase(pool, i) === 'normal' }
 const TYPE_ITEM_IDS = TYPE_NAMES.map((type) => type ? getStudioZombieItemId(type) : '')
-const TYPE_PALETTES = TYPE_NAMES.map((type) => ZOMBIE_PALETTE[type] || ZOMBIE_PALETTE.E01)
+// Play-screen colours (lib/crowdPalette.js): the canonical palette with one uniform per fodder kind, skin apart from shirt, no near-black.
+const TYPE_PALETTES = TYPE_NAMES.map((type) => crowdPalette(type, ZOMBIE_PALETTE[type] || ZOMBIE_PALETTE.E01))
 // Look variants (lib/zombieLooks.js, 2026-11-19): pool.look picks a colour set, build and accessories per zombie.
 // Look 0 is the original look and takes none of these paths.
-const LOOKS_BY_TYPE = TYPE_NAMES.map((type) => (type && !ZOMBIE_LOOK_EXCLUDED.includes(type) && ZOMBIE_LOOKS[type]) || null)
+const LOOKS_BY_TYPE = TYPE_NAMES.map((type) => (type && !ZOMBIE_LOOK_EXCLUDED.includes(type) && ZOMBIE_LOOKS[type]?.map((look) => crowdLook(type, look))) || null)
 // Look 0 of a type whose original look is itself a coloured look with accessories (RDZ). null = plain palette.
-const BASE_LOOK_BY_TYPE = TYPE_NAMES.map((type) => (type && ZOMBIE_BASE_LOOKS[type]) || null)
+const BASE_LOOK_BY_TYPE = TYPE_NAMES.map((type) => (type && ZOMBIE_BASE_LOOKS[type] && crowdLook(type, ZOMBIE_BASE_LOOKS[type])) || null)
 function lookPartHex(look, key, role) {
   const hex = role === 'skin' ? look.skin : role === 'shorts' ? look.pants : role === 'trim' ? look.band
     : role === 'body' || role === 'jersey' ? (key === 'legL' || key === 'legR' ? look.pants : look.shirt) : null
@@ -215,7 +218,11 @@ const PROJ_STATE_POSE_BY_TYPE = PROJECTILE_ZOMBIE_TYPES.map((type) => {
   const rig = PROJECTILE_ZOMBIE_VISUALS[type].rig; const deltas = PROJECTILE_ZOMBIE_STATE_POSE_DELTAS[type]
   return { warn: buildPosedZombieStatePoseFromRig(rig, deltas, 'warn'), charge: buildPosedZombieStatePoseFromRig(rig, deltas, 'charge'), stun: buildPosedZombieStatePoseFromRig(rig, deltas, 'stun') }
 })
-const PROJ_SLOT_COLORS = PROJECTILE_ZOMBIE_TYPES.map((type) => getProjectileZombieSlotColors(type))
+// Slots: skin 0·5·7, shirt 3·4·6, trousers 8·10, shoes 9·11.
+const PROJ_SLOT_COLORS = PROJECTILE_ZOMBIE_TYPES.map((type) => {
+  const raw = getProjectileZombieSlotColors(type); const shirt = crowdRoleHex('body', raw[3])
+  return raw.map((hex, j) => (j === 0 || j === 5 || j === 7 ? separateSkin(hex, shirt) : j === 3 || j === 4 || j === 6 ? shirt : crowdRoleHex(j === 8 || j === 10 ? 'pants' : j === 9 || j === 11 ? 'shoe' : '', hex)))
+})
 const PROJ_HEAD_BOX = PROJECTILE_ZOMBIE_TYPES.map((type) => PROJECTILE_ZOMBIE_VISUALS[type].rig.head.scale)
 const PROJ_FACE_ASPECT = PROJ_HEAD_BOX.map((box) => getFaceAspect(box))
 // 소품이 붙는 부모 파트의 첫 슬롯(그 슬롯 행렬이 부모 피벗·회전 프레임이다).
@@ -272,7 +279,15 @@ function createDefaultStudioEmissive() {
   return emissive
 }
 // 역할별 팔레트 색. 프레임 루프와 Studio 재질 표가 같은 표를 쓴다.
-function pooledPartHex(type, role, pal) {
+// key = part[0]: trousers of a uniformed kind (pal.bottom) are the 'body' role on a leg. Memoised per type + part, so
+// the frame loop does no colour maths.
+const partHexCache = []
+function pooledPartHex(type, role, pal, key = '') {
+  const leg = role === 'body' && (key === 'legL' || key === 'legR')
+  const cache = partHexCache[type] ??= {}; const id = leg ? 'leg' : role
+  return cache[id] ??= leg && Number.isFinite(pal.bottom) ? pal.bottom : crowdRoleHex(role, canonicalPartHex(type, role, pal))
+}
+function canonicalPartHex(type, role, pal) {
   const run = type === 7; const fugitive = type === 13; const guard = type === 14
   return role==='mark'?pal.mark:role==='skin'?pal.skin:role==='eye'?pal.eye:role==='foot'?0x1a1a1a:role==='hair'?0x35251c:role==='coat'?0xb48755:role==='scarf'?0xd8b057:role==='coatShadow'?0x76502d:role==='cap'?0x102c4a:role==='uniform'?0x173a5e:role==='vest'?0xe3bf3f:role==='badge'?0xf3d46b:role==='pants'?(fugitive?0x382d29:0x13263b):role==='trim'?(run?0x7d3fc6:0x1880bd):role==='stripe'?0xffffff:role==='jersey'?(run?0x5a2484:0xf0eee4):role==='shorts'?(run?0x22152f:0x1974aa):role==='shoe'?(fugitive?0x171717:guard?0x111317:run?0x6e35b8:0x1771a6):role==='sole'?0xf5f1e8:role==='bib'?0xb48755:role==='digit'?0x151515:role==='mouth'?(fugitive?0x381510:guard?0x35100f:0x151515):role==='medal'?0xf0b62d:pal.body
 }
@@ -316,12 +331,12 @@ export function buildPooledStudioMaterialTable(type, itemId, tunings = {}) {
   if (!hasStudioMaterialTuning(root) && !painted.length) return null
   const parts = typeRenderParts(type); const pal = TYPE_PALETTES[type]; const slotBase = typeSlotBase(type)
   const table = new Float32Array(parts.length * MATERIAL_STRIDE)
-  for (let j = 0; j < parts.length; j += 1) writeStudioMaterialSlot(table, j, pooledPartHex(type, parts[j][1], pal), root)
+  for (let j = 0; j < parts.length; j += 1) writeStudioMaterialSlot(table, j, pooledPartHex(type, parts[j][1], pal, parts[j][0]), root)
   painted.forEach(([path, tuning]) => {
     const count = pooledZombiePartSlotsForNumericPath(type, path, materialSlotScratch)
     for (let n = 0; n < count; n += 1) {
       const j = materialSlotScratch[n] - slotBase
-      if (j >= 0 && j < parts.length) writeStudioMaterialSlot(table, j, pooledPartHex(type, parts[j][1], pal), tuning)
+      if (j >= 0 && j < parts.length) writeStudioMaterialSlot(table, j, pooledPartHex(type, parts[j][1], pal, parts[j][0]), tuning)
     }
   })
   return table
@@ -367,7 +382,7 @@ function setPartRotation(dst, key, time, type, state, posed = 0) {
   if (key === 'head') return dst.set(0, 0, planted ? 0 : Math.sin(time * 1.6) * .07)
   return dst.set(state === 'charge' ? .45 : 0, 0, 0)
 }
-function makeMat(eye = false) { const x = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: getToonGradient(), emissive: 0, emissiveIntensity: eye ? .9 : .12 }); x.stencilWrite = true; x.stencilRef = OUTLINE; x.stencilFunc = THREE.AlwaysStencilFunc; x.stencilZPass = THREE.ReplaceStencilOp; return x }
+function makeMat(eye = false) { const x = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: getCrowdToonGradient(), emissive: 0, emissiveIntensity: eye ? .9 : .12 }); x.stencilWrite = true; x.stencilRef = OUTLINE; x.stencilFunc = THREE.AlwaysStencilFunc; x.stencilZPass = THREE.ReplaceStencilOp; return x }
 function makeOutline() { const x = new THREE.MeshBasicMaterial({ color: 0x050209, side: THREE.BackSide, transparent: true, opacity: .96, depthWrite: false }); x.stencilWrite = true; x.stencilRef = OUTLINE; x.stencilFunc = THREE.NotEqualStencilFunc; return x }
 function makeCueMat() { const x = new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, depthWrite: false, toneMapped: false }); return x }
 function im(part, material) { const chamferSteps = part[6] === 'chamfer2' ? 2 : 1; const geometry = getCachedChamferedBoxGeo(...part[2], chamferSteps); const x = new THREE.InstancedMesh(geometry, material, POOLED_ENEMY_CAPACITY); x.frustumCulled = false; x.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i=0;i<POOLED_ENEMY_CAPACITY;i++) x.setMatrixAt(i,ZERO); x.count=0; x.visible=false; return x }
@@ -410,7 +425,8 @@ export function resolvePooledZombieVisual(typeCode) {
     name,
     posedIndex: posed,
     itemId: TYPE_ITEM_IDS[typeCode] || '',
-    palette: TYPE_PALETTES[typeCode],
+    palette: ZOMBIE_PALETTE[name] || ZOMBIE_PALETTE.E01, // canonical data (title, Studio)
+    crowdPalette: TYPE_PALETTES[typeCode], // what the play screen paints
     paletteIsE01Fallback: !ZOMBIE_PALETTE[name],
     projectileIndex: proj,
     faceId: proj ? PROJ_FACE_ID[proj - 1] : 0,
@@ -534,7 +550,7 @@ export default function ZombieInstanceLayer({ resetKey }) {
         const lookIndex=LOOKS_BY_TYPE[type]&&pool.look?pool.look[i]:0;const look=lookIndex?LOOKS_BY_TYPE[type][lookIndex]:BASE_LOOK_BY_TYPE[type];const lookW=look?.scale?look.scale[0]:1;const lookH=look?.scale?look.scale[1]:1;const e07Box=type===E07_TYPE&&partCount>0;let framed=0
         const screenRunnerLift=type===13||type===14?scale*.45:0;p.set(pool.posX[i],pool.posY[i]+screenRunnerLift+eaten.lift,pool.posZ[i]);e.set(0,pool.yaw[i]+eaten.spin,0);q.setFromEuler(e);s.set(scale*lookW,scale*lookH,scale*lookW);m.compose(p,q,s);m.multiply(rootMatrix)
         if(!disguised&&!santa){p.set(pool.posX[i],.018,pool.posZ[i]);s.set(Math.max(.05,scale*(studio.current.rootScaleX[type]||1)*.62),Math.max(.05,scale*(studio.current.rootScaleZ[type]||1)*.34),1);q.setFromEuler(shadowRotation);a.compose(p,q,s);all.shadow.setMatrixAt(bodyCount++,a)}
-        for(let j=0;j<partCount;j++){const part=renderParts[j];const slot=offset+j;if((proj&&PROJ_SKIPPED_SLOT[j])||(e07Box&&(j===1||j===2))||!shouldRenderPooledEnemyPart(type,(posed||proj)?j:slot,tier)||(part[6]==='leader'&&type!==7))continue;const partRenderSlot=counts[slot]++;const partBase=type*PART_COUNT*PART_STRIDE+slot*PART_STRIDE;const pose=part[7];a.copy(m);translate.makeTranslation(composeStudioPartOffset(part[3][0],studio.current.partTransforms[partBase]),composeStudioPartOffset(part[3][1],studio.current.partTransforms[partBase+1]),composeStudioPartOffset(part[3][2],studio.current.partTransforms[partBase+2]));a.multiply(translate);setPartRotation(e,part[0],time,type,state,posed||proj);e.set(composeStudioPartOffset(e.x,studio.current.partTransforms[partBase+3],(pose?pose[0]:0)+(statePose?statePose[j][0]:0)),composeStudioPartOffset(e.y,studio.current.partTransforms[partBase+4],(pose?pose[1]:0)+(statePose?statePose[j][1]:0)),composeStudioPartOffset(e.z,studio.current.partTransforms[partBase+5],(pose?pose[2]:0)+(statePose?statePose[j][2]:0)));rotate.makeRotationFromEuler(e);a.multiply(rotate);inflate.makeScale(composeStudioPartMultiplier(1,studio.current.partTransforms[partBase+6]),composeStudioPartMultiplier(1,studio.current.partTransforms[partBase+7]),composeStudioPartMultiplier(1,studio.current.partTransforms[partBase+8]));a.multiply(inflate);if(proj&&PROJ_SLOT_TO_PARENT[j]>=0)parentMats[PROJ_SLOT_TO_PARENT[j]].copy(a);translate.makeTranslation(part[4][0],part[4][1],part[4][2]);a.multiply(translate);if(j===0){headFrame.copy(a);framed|=1}else if(j===(RUN_TYPES.has(type)?6:3)){bodyFrame.copy(a);framed|=2}const box=part[8];if(box){inflate.makeScale(box[0],box[1],box[2]);a.multiply(inflate)}all.body[slot].setMatrixAt(partRenderSlot,a);const mo=j*MATERIAL_STRIDE;if(flashing)color.setHex(0xffffff);else if(paper)color.setHex(copyPaperHex(part[1]));else if(look&&lookPartHex(look,part[0],part[1])>=0)color.setHex(lookPartHex(look,part[0],part[1]));else if(mat)color.fromArray(mat,mo);else color.setHex(proj?PROJ_SLOT_COLORS[proj-1][j]:pooledPartHex(type,part[1],pal));all.body[slot].setColorAt(partRenderSlot,color);all.body[slot].userData.instanceEmissive.array[partRenderSlot]=mat?mat[mo+3]:baseEmissive;if(outlineTuned){const ol=all.out[slot].userData.instanceOutline.array;const oo=partRenderSlot*4;const src=mat||DEFAULT_OUTLINE_RGBA;const so=mat?mo+4:0;ol[oo]=src[so];ol[oo+1]=src[so+1];ol[oo+2]=src[so+2];ol[oo+3]=src[so+3]}const outlineScale=(1+(part[5]-1)*2)*(mat?mat[mo+8]:1);inflate.makeScale(outlineScale,outlineScale,outlineScale);a.multiply(inflate);all.out[slot].setMatrixAt(partRenderSlot,a)}
+        for(let j=0;j<partCount;j++){const part=renderParts[j];const slot=offset+j;if((proj&&PROJ_SKIPPED_SLOT[j])||(e07Box&&(j===1||j===2))||!shouldRenderPooledEnemyPart(type,(posed||proj)?j:slot,tier)||(part[6]==='leader'&&type!==7))continue;const partRenderSlot=counts[slot]++;const partBase=type*PART_COUNT*PART_STRIDE+slot*PART_STRIDE;const pose=part[7];a.copy(m);translate.makeTranslation(composeStudioPartOffset(part[3][0],studio.current.partTransforms[partBase]),composeStudioPartOffset(part[3][1],studio.current.partTransforms[partBase+1]),composeStudioPartOffset(part[3][2],studio.current.partTransforms[partBase+2]));a.multiply(translate);setPartRotation(e,part[0],time,type,state,posed||proj);e.set(composeStudioPartOffset(e.x,studio.current.partTransforms[partBase+3],(pose?pose[0]:0)+(statePose?statePose[j][0]:0)),composeStudioPartOffset(e.y,studio.current.partTransforms[partBase+4],(pose?pose[1]:0)+(statePose?statePose[j][1]:0)),composeStudioPartOffset(e.z,studio.current.partTransforms[partBase+5],(pose?pose[2]:0)+(statePose?statePose[j][2]:0)));rotate.makeRotationFromEuler(e);a.multiply(rotate);inflate.makeScale(composeStudioPartMultiplier(1,studio.current.partTransforms[partBase+6]),composeStudioPartMultiplier(1,studio.current.partTransforms[partBase+7]),composeStudioPartMultiplier(1,studio.current.partTransforms[partBase+8]));a.multiply(inflate);if(proj&&PROJ_SLOT_TO_PARENT[j]>=0)parentMats[PROJ_SLOT_TO_PARENT[j]].copy(a);translate.makeTranslation(part[4][0],part[4][1],part[4][2]);a.multiply(translate);if(j===0){headFrame.copy(a);framed|=1}else if(j===(RUN_TYPES.has(type)?6:3)){bodyFrame.copy(a);framed|=2}const box=part[8];if(box){inflate.makeScale(box[0],box[1],box[2]);a.multiply(inflate)}all.body[slot].setMatrixAt(partRenderSlot,a);const mo=j*MATERIAL_STRIDE;if(flashing)color.setHex(0xffffff);else if(paper)color.setHex(copyPaperHex(part[1]));else if(look&&lookPartHex(look,part[0],part[1])>=0)color.setHex(lookPartHex(look,part[0],part[1]));else if(mat)color.fromArray(mat,mo);else color.setHex(proj?PROJ_SLOT_COLORS[proj-1][j]:pooledPartHex(type,part[1],pal,part[0]));all.body[slot].setColorAt(partRenderSlot,color);all.body[slot].userData.instanceEmissive.array[partRenderSlot]=mat?mat[mo+3]:baseEmissive;if(outlineTuned){const ol=all.out[slot].userData.instanceOutline.array;const oo=partRenderSlot*4;const src=mat||DEFAULT_OUTLINE_RGBA;const so=mat?mo+4:0;ol[oo]=src[so];ol[oo+1]=src[so+1];ol[oo+2]=src[so+2];ol[oo+3]=src[so+3]}const outlineScale=(1+(part[5]-1)*2)*(mat?mat[mo+8]:1);inflate.makeScale(outlineScale,outlineScale,outlineScale);a.multiply(inflate);all.out[slot].setMatrixAt(partRenderSlot,a)}
         if(look&&look.acc.length&&framed===3)writeLookAccessories(all.lookAcc,lookPlan(type,lookIndex,look,renderParts),headFrame,bodyFrame,flashing)
         if(e07Box&&framed&1){a.multiplyMatrices(headFrame,E07_FACE_LOCAL);all.e07Face.setMatrixAt(e07FaceCount++,a)}
         if(proj&&tier!==ENEMY_RENDER_FAR){const props=PROJ_PROPS[proj-1];for(let k=0;k<props.length;k++){const item=props[k];const shape=item.shape;const propSlot=propCounts[shape];if(propSlot>=PROP_CAPACITY)continue;propCounts[shape]=propSlot+1;a.multiplyMatrices(parentMats[item.parent],item.local);all.propBody[shape].setMatrixAt(propSlot,a);color.setHex(flashing?0xffffff:item.color);all.propBody[shape].setColorAt(propSlot,color);a.multiplyMatrices(parentMats[item.parent],item.outline);all.propOut[shape].setMatrixAt(propSlot,a)}

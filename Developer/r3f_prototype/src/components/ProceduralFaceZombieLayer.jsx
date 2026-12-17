@@ -23,6 +23,7 @@ import { COPY_PAPER_COLORS, eatenVisualInto, isNovel2Copy } from '../lib/novelZo
 import { PROCEDURAL_FACE_ZOMBIE_CAPACITY, isProceduralFaceZombieCandidate } from './PooledEnemyVisuals.js'
 import StudioTunedGroup from './StudioTunedGroup.jsx'
 import ProceduralFaceTestZombie from './ProceduralFaceTestZombie.jsx'
+import { CROWD_UNIFORMS } from '../lib/crowdPalette.js'
 
 // 슬롯 16개(슬롯당 드로콜 13개). 스테이지 3은 E07이 30기 넘게 동시에 살아 있으므로, 상한 밖의
 // 개체는 ZombieInstanceLayer가 같은 분배 규칙(isProceduralFaceZombieCandidate)으로 표준 툰 박스 몸통을
@@ -67,6 +68,8 @@ export function getCopyPaperMat() {
   if (!_paperMat) _paperMat = toonMat(COPY_PAPER_COLORS.body, 0.08)
   return _paperMat
 }
+// Same sky-blue uniform as the E07 bodies ZombieInstanceLayer draws (lib/crowdPalette.js).
+const UNIFORM = Object.freeze({ body: CROWD_UNIFORMS.E07.shirt, skin: CROWD_UNIFORMS.E07.skin, bottom: CROWD_UNIFORMS.E07.pants })
 const eaten = { scale: 1, lift: 0, spin: 0 }
 const FLASH = 1
 const PAPER = 2
@@ -129,7 +132,7 @@ export default function ProceduralFaceZombieLayer() {
       {slots.map((ref, slot) => (
         <group key={slot} ref={ref} visible={false}>
           <StudioTunedGroup itemId={STUDIO_ITEM_ID}>
-            <ProceduralFaceTestZombie />
+            <ProceduralFaceTestZombie uniform={UNIFORM} />
           </StudioTunedGroup>
         </group>
       ))}
