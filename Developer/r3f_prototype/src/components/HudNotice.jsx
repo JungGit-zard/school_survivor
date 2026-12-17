@@ -34,9 +34,9 @@ const tile = {
 
 const styles = {
   countBox: { gap: 9, padding: '3px 13px 3px 4px', fontSize: 18 },
-  icon: { ...tile, width: 20, height: 20, fontSize: 15 },
+  icon: { ...tile, width: 26, height: 26, fontSize: 19 },
   count: { ...tile, minWidth: 32, height: 32, fontSize: 25 },
   col: { display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 8, minWidth: 0 },
   title: { maxWidth: '100%' },
-  sub: { maxWidth: '100%', fontSize: 13, fontWeight: 800, color: '#e6ecd9' },
+  sub: { maxWidth: '100%', fontSize: 14, fontWeight: 800, color: '#e6ecd9' },
 }

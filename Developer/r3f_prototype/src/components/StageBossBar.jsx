@@ -6,7 +6,7 @@ import { enemyBodies } from '../lib/refs.js'
 import { uiBorders, uiPalette, uiShadows, uiType } from '../lib/uiStyle.js'
 import { getZombieTypeLabel } from '../lib/zombieEncyclopedia.js'
 
-// 스테이지 보스 체력 줄(2026-12-18 uimini). 보스가 살아 있는 동안만 상단 띠 아랫변에 붙은 얇은 꼬리표(20px)로 뜬다.
+// 스테이지 보스 체력 줄(2026-12-18 uimini). 보스가 살아 있는 동안만 상단 띠 아래에 띠와 떨어져서, XP 줄보다 두 배 두껍게(32px) 뜬다.
 // 중간보스(치프)는 여전히 게이지가 없다(2026-11-29 Terry: "중간보스 체력게이지 ... 별도로 그리지 말아라") — isBossType이 치프에 false다.
 // 보스 상태를 읽기만 한다: enemyBodies의 몸에서 체력 비율을 150ms마다 읽고, 보이는 값(%)이 바뀔 때만 다시 그린다.
 export const STAGE_BOSS_BAR_POLL_MS = 150
@@ -50,7 +50,7 @@ export default function StageBossBar({ phase, bossSpawned, gameKey, hidden = fal
       <span style={styles.track}>
         <span aria-hidden="true" style={{ ...styles.fill, ...styles.lost, transform: `scaleX(${boss.pct / 100})` }} />
         <span data-testid="stage-boss-bar-fill" style={{ ...styles.fill, transform: `scaleX(${boss.pct / 100})` }} />
-        <span style={{ ...styles.name, fontSize: name.length > 18 ? 11 : 13 }}>{name}</span>
+        <span style={{ ...styles.name, fontSize: name.length > 18 ? 12 : name.length > 11 ? 14 : 17 }}>{name}</span>
         <span style={styles.pct}>{boss.pct}%</span>
       </span>
     </div>
@@ -63,13 +63,13 @@ const styles = {
   root: {
     boxSizing: 'border-box',
     flex: '0 0 auto',
-    width: 250,
+    width: 'max-content', // 긴 영어 이름이면 이름만큼 넓어진다
+    minWidth: 'min(250px, 100%)',
     maxWidth: '100%',
-    height: 22,
-    marginTop: -2, // 띠의 아래 테두리와 겹쳐 한 덩어리로 보인다
+    height: 32,
     display: 'flex',
     border: uiBorders.strong,
-    borderRadius: '0 0 8px 8px',
+    borderRadius: 9,
     overflow: 'hidden',
     background: HUD_PLATE,
     boxShadow: uiShadows.pressSmall,
@@ -81,16 +81,16 @@ const styles = {
     userSelect: 'none',
   },
   tag: {
-    flex: '0 0 auto', display: 'grid', placeItems: 'center', minWidth: 36, boxSizing: 'border-box', padding: '0 5px',
-    background: '#ffb340', color: uiPalette.ink, borderRight: uiBorders.strong, fontSize: 12,
+    flex: '0 0 auto', display: 'grid', placeItems: 'center', minWidth: 44, boxSizing: 'border-box', padding: '0 6px',
+    background: '#ffb340', color: uiPalette.ink, borderRight: uiBorders.strong, fontSize: 15,
   },
-  track: { position: 'relative', flex: '1 1 auto', minWidth: 0, display: 'flex', alignItems: 'center', gap: 2, padding: '0 5px 0 2px', background: '#33130f' },
+  track: { position: 'relative', flex: '1 1 auto', minWidth: 0, display: 'flex', alignItems: 'center', gap: 2, padding: '0 7px 0 4px', background: '#33130f' },
   fill: {
     position: 'absolute', inset: 0, transformOrigin: 'left center', transition: 'transform 0.15s linear',
-    background: 'linear-gradient(180deg, #ff7a3c 0%, #e0461c 55%, #b93412 100%)',
+    background: 'linear-gradient(180deg, #ff9a5c 0 18%, #ec4a1e 18% 78%, #b93412 78% 100%)',
   },
   // 깎인 만큼 밝게 남았다가 뒤따라 줄어든다 — 맞은 것이 보인다.
   lost: { background: '#ffe9b0', transition: 'transform 0.45s ease-out 0.2s' },
   name: { position: 'relative', flex: '1 1 auto', minWidth: 0, textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis', padding: '2px 0', color: '#ffffff', textShadow: textEdge },
-  pct: { position: 'relative', flex: '0 0 auto', minWidth: 30, textAlign: 'right', color: '#ffffff', fontFamily: uiType.numeric, fontSize: 12, fontVariantNumeric: 'tabular-nums', textShadow: textEdge },
+  pct: { position: 'relative', flex: '0 0 auto', minWidth: 38, textAlign: 'right', color: '#ffffff', fontFamily: uiType.numeric, fontSize: 14, fontVariantNumeric: 'tabular-nums', textShadow: textEdge },
 }

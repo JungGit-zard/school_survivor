@@ -6,7 +6,7 @@ import { uiBorders, uiPalette, uiShadows, uiType } from './uiStyle.js'
 export const HUD_SAFE_TOP = 'max(4px, env(safe-area-inset-top, 0px))'
 export const HUD_SAFE_LEFT = 'max(14px, env(safe-area-inset-left, 0px))'
 export const HUD_SAFE_RIGHT = 'max(14px, env(safe-area-inset-right, 0px))'
-// 44px 줄(가방 버튼 높이) + 18px XP 줄 + 2px 아래 테두리. 띠 + 보스 줄(20) + 한 줄 안내(28)까지 세로 폰 화면의 약 15%.
+// 38px 줄(점수 · 시간 · 금화) + 24px 레벨·XP 줄 + 2px 아래 테두리. 가방 버튼(44px)은 왼쪽에서 두 줄을 함께 차지한다.
 export const HUD_HEADER_HEIGHT_PX = 64
 
 // 버튼(chalkboard)보다 한 톤 어둡다. 불투명이라 뒤의 좀비가 비치지 않고 겹쳐 그리는 비용도 없다.
@@ -29,16 +29,16 @@ export const noticeBox = Object.freeze({
   flex: '0 0 auto',
   display: 'flex',
   alignItems: 'center',
-  gap: 8,
-  minHeight: 28,
-  padding: '2px 11px 2px 5px',
+  gap: 9,
+  minHeight: 36,
+  padding: '3px 13px 3px 5px',
   border: uiBorders.strong,
   borderRadius: 8,
   background: HUD_PLATE,
   color: uiPalette.paperLight,
   boxShadow: uiShadows.pressSmall,
   fontFamily: uiType.family,
-  fontSize: 15,
+  fontSize: 17,
   fontWeight: uiType.weightHeavy,
   lineHeight: 1.15,
   wordBreak: 'keep-all',
@@ -51,6 +51,7 @@ export const noticeBox = Object.freeze({
 export const noticeStrip = Object.freeze({
   ...noticeBox,
   height: 28,
+  gap: 8,
   minHeight: 0,
   padding: '0 11px 0 6px',
   fontSize: 'min(15px, 4.4cqw)', // 영어 신호등 줄이 320px 폭에서도 다 들어간다

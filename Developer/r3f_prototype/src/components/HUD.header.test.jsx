@@ -43,6 +43,17 @@ describe('play HUD header', () => {
     expect(q('hud-header').style.pointerEvents).toBe('none')
   })
 
+  it('draws the level badge taller than the XP bar and joins the weapon tray to the left end of the HP panel', () => {
+    useGameStore.getState().resetGame('stage1')
+    useGameStore.setState({ phase: 'playing' })
+    act(() => root.render(<HUD onOpenCoinShop={() => {}} onGoToTitle={() => {}} />))
+    // 레벨 칸은 XP 줄보다 크다
+    expect(parseInt(q('player-level-label').style.height, 10)).toBeGreaterThan(parseInt(q('player-xp-bar').style.height, 10))
+    expect(q('hud-hp-row').style.maxWidth).toBe('300px')
+    expect(q('weapon-icon-bar').children.length).toBeGreaterThan(0)
+    expect(q('hud-hp-row').style.borderRadius).toBe('0 9px 9px 9px') // 서랍이 붙는 왼쪽 위 모서리만 각지다
+  })
+
   it('puts every notice in the one stack under the header, warnings before toasts', () => {
     useGameStore.getState().resetGame('stage1')
     useGameStore.setState({ phase: 'playing', elapsedMs: 148_000, recentMilestone: { label: '초반 생존 보너스', gold: 1 } })

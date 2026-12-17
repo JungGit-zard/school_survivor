@@ -881,10 +881,11 @@ export function UpgradeIcon({ type, ownedBadge = null }) {
   )
 }
 
-// 상단 띠 왼쪽 칸의 점수: 6자리까지는 같은 크기, 그 뒤로는 자릿수만큼 줄여 시간 칸으로 넘어가지 않게 한다. cqw = 게임 프레임 폭.
+// 상단 띠 왼쪽 칸의 점수: 24px에서 시작해, 칸 폭(프레임 폭의 절반 − 시간 − 가방)을 글자 수로 나눈 만큼까지만 커진다. 시간 칸으로 넘어가지 않는다.
+// cqw = 게임 프레임 폭. 숫자 한 자 폭 ≈ 0.56em.
 function fitScoreFontSize(text) {
-  const scale = Math.min(1, 6 / Math.max(1, String(text).length))
-  return `min(${(18 * scale).toFixed(1)}px, ${(4.2 * scale).toFixed(2)}cqw)`
+  const em = (Math.max(3, String(text).length) * 0.56).toFixed(2)
+  return `clamp(10px, calc((38.5cqw - 74px) / ${em}), 24px)`
 }
 
 export default function HUD({
@@ -1566,7 +1567,6 @@ export default function HUD({
       .hud-note-icon::before { content:attr(data-icon); }
       /* 안내 칸: 한꺼번에 둘까지만. 경고가 DOM 앞쪽이라 항상 먼저 보인다. */
       .hud-notices > .hud-note ~ .hud-note ~ .hud-note { display:none !important; }
-      .hud-notices:has(> .hud-boss-bar) { padding-top:0 !important; }
       @keyframes gameoverGrayscaleFade {
         0%{opacity:0;backdrop-filter:grayscale(0);-webkit-backdrop-filter:grayscale(0)}
         100%{opacity:1;backdrop-filter:grayscale(1);-webkit-backdrop-filter:grayscale(1)}
@@ -1591,10 +1591,10 @@ export default function HUD({
       }
       @container (max-width:300px) {
         /* 가로로 든 폰(게임 틀 폭 약 202px): 점수는 시간 아래로, 스테이지 이름은 숨긴다. */
-        .hud-header-row { padding:0 8px !important; grid-template-rows:26px 14px; align-content:center; column-gap:4px !important; }
-        .hud-clock { grid-area:1 / 2; height:26px !important; }
+        .hud-header-row { padding:0 8px !important; grid-template-rows:24px 13px; align-content:center; column-gap:4px !important; }
+        .hud-clock { grid-area:1 / 2; height:24px !important; }
         .hud-stage-chip, .hud-live-score-label { display:none !important; }
-        .hud-timer { font-size:22px !important; line-height:26px !important; }
+        .hud-timer { font-size:22px !important; line-height:24px !important; }
         .hud-live-score { grid-area:2 / 2; padding-left:0 !important; align-items:center !important; }
         .hud-live-score-value { font-size:12px !important; }
         .hud-gold-chip { grid-area:1 / 3 / 3 / 4; }
@@ -1803,7 +1803,7 @@ export default function HUD({
 
       {/* HP bar — Stage 6 스토리 컷 동안은 아래 대사 상자와 겹치므로 숨긴다(무기 아이콘 줄도). 컷이 끝나면 그대로 돌아온다. */}
       {!stage6StoryOpen && (<>
-      <div data-testid="hud-hp-row" style={styles.hpRow}>
+      <div data-testid="hud-hp-row" style={activeWeapons.length ? { ...styles.hpRow, borderRadius: '0 9px 9px 9px' } : styles.hpRow}>
         <span style={styles.hpLabel}>HP</span>
         <div style={styles.barBg}>
           <div style={{
@@ -2695,16 +2695,16 @@ const styles = {
   // 좌우 칸 폭이 같아 시간은 항상 화면 한가운데다. 금화가 몇 자리로 늘어도 자기 칸 안에서만 자란다.
   headerRow: {
     display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)', alignItems: 'center', columnGap: 6,
-    height: 44, padding: `0 ${HUD_SAFE_RIGHT} 0 ${HUD_SAFE_LEFT}`, boxSizing: 'border-box',
+    height: 38, padding: `0 ${HUD_SAFE_RIGHT} 0 ${HUD_SAFE_LEFT}`, boxSizing: 'border-box',
   },
-  clock: { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, height: 44 },
+  clock: { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: 38 },
   notices: {
     position: 'absolute',
     top: `calc(${HUD_SAFE_TOP} + ${HUD_HEADER_HEIGHT_PX}px)`,
     left: HUD_SAFE_LEFT,
     right: HUD_SAFE_RIGHT,
-    paddingTop: 7, // 보스 줄이 있으면 0 — 띠에 붙는다(.hud-notices:has)
-    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5,
+    paddingTop: 9,
+    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8,
     pointerEvents: 'none',
   },
   milestoneToast: { animation: 'milestonePop 2s ease-in-out forwards' },
@@ -2839,23 +2839,23 @@ const styles = {
   },
   // 왼쪽 칸. 앞 52px는 가방 버튼(topLeftControls) 자리다.
   liveScore: {
-    display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2,
-    minWidth: 0, paddingLeft: 52, pointerEvents: 'none', userSelect: 'none',
+    display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', height: 38,
+    minWidth: 0, paddingLeft: 54, pointerEvents: 'none', userSelect: 'none',
   },
   liveScoreLabel: {
-    color: uiPalette.mutedChalk, fontSize: 11, fontWeight: uiType.weightStrong, lineHeight: 1, whiteSpace: 'nowrap',
+    color: uiPalette.mutedChalk, fontSize: 11, fontWeight: uiType.weightStrong, lineHeight: '11px', whiteSpace: 'nowrap',
   },
   // 글자 크기는 자릿수에 맞춰 줄어든다(fitScoreFontSize) — 옆 칸의 시간으로 넘어가지 않는다.
   liveScoreValue: {
     color: uiPalette.paperLight, fontFamily: uiType.numeric, fontWeight: uiType.weightHeavy, fontVariantNumeric: 'tabular-nums',
-    lineHeight: 1, whiteSpace: 'nowrap', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis',
+    lineHeight: '27px', whiteSpace: 'nowrap', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis',
   },
   timer: {
     color: '#ffffff',
     fontFamily: uiType.numeric,
     fontWeight: uiType.weightHeavy,
     fontVariantNumeric: 'tabular-nums',
-    lineHeight: '29px',
+    lineHeight: '27px',
     letterSpacing: 0.5,
     whiteSpace: 'nowrap',
     textShadow: `0 2px 0 ${uiPalette.ink}`,
@@ -2866,9 +2866,9 @@ const styles = {
     minWidth: 0, pointerEvents: 'none',
   },
   countPill: {
-    boxSizing: 'border-box', maxWidth: '100%', height: 21,
+    boxSizing: 'border-box', maxWidth: '100%', height: 18,
     display: 'inline-flex', alignItems: 'center', gap: 5, padding: '0 9px 0 5px',
-    borderRadius: 999, background: uiPalette.ink, fontSize: 16,
+    borderRadius: 999, background: uiPalette.ink, fontSize: 15,
     fontFamily: uiType.numeric, fontVariantNumeric: 'tabular-nums', lineHeight: 1, whiteSpace: 'nowrap',
   },
   countPillAlone: { height: 26, fontSize: 18 },
@@ -2897,10 +2897,10 @@ const styles = {
   hpRow: {
     position: 'absolute', bottom: 'var(--hud-hp-bottom)', '--hud-hp-bottom': 'calc(16px + env(safe-area-inset-bottom, 0px))', left: '50%', transform: 'translateX(-50%)',
     display: 'flex', alignItems: 'center', gap: 8,
-    width: 'calc(100% - 28px)', maxWidth: 360, height: 32,
+    width: 'calc(100% - 28px)', maxWidth: 300, height: 32, // 양옆 바닥을 가리지 않게 화면 폭의 3/4
     boxSizing: 'border-box',
     // 2026-12-05 폰 QA: 눈송이·좀비가 지나가면 흰 HP 숫자가 묻혔다. 상단 띠와 같은 불투명한 판을 깔아 뒤에 무엇이 와도 읽힌다.
-    padding: '0 6px 0 10px',
+    padding: '0 4px 0 10px',
     border: uiBorders.strong,
     borderRadius: 9,
     background: HUD_PLATE,
@@ -2914,8 +2914,12 @@ const styles = {
     color: '#ffffff', fontFamily: uiType.numeric, fontSize: 15, fontWeight: uiType.weightHeavy, fontVariantNumeric: 'tabular-nums', lineHeight: 1,
     textShadow: `0 1px 0 ${uiPalette.ink}, 0 -1px 0 ${uiPalette.ink}, 1px 0 0 ${uiPalette.ink}, -1px 0 0 ${uiPalette.ink}`,
   },
-  xpRow: { display: 'flex', alignItems: 'stretch', height: 18, background: uiPalette.ink, pointerEvents: 'none' },
-  xpTrack: { position: 'relative', flex: 1, minWidth: 0, background: '#5b8270', overflow: 'hidden', pointerEvents: 'none' },
+  // 가방 버튼 오른쪽에서 시작한다: [레벨 칸 20px][XP 줄 14px]. 레벨 칸이 줄보다 커서 따로 읽힌다.
+  xpRow: { display: 'flex', alignItems: 'center', height: 24, padding: `0 ${HUD_SAFE_RIGHT} 0 calc(${HUD_SAFE_LEFT} + 54px)`, pointerEvents: 'none' },
+  xpTrack: {
+    position: 'relative', flex: 1, minWidth: 0, height: 14, boxSizing: 'border-box', marginLeft: -2, overflow: 'hidden', pointerEvents: 'none',
+    border: uiBorders.strong, borderRadius: '0 7px 7px 0', background: '#5b8270',
+  },
   // 열 칸 눈금 — 다음 레벨까지 얼마나 남았는지 칸 수로 읽힌다.
   xpTicks: {
     position: 'absolute', inset: 0,
@@ -2928,23 +2932,23 @@ const styles = {
     transition: 'width 0.15s',
   },
   playerLevelLabel: {
-    flex: '0 0 auto', padding: `0 8px 0 ${HUD_SAFE_LEFT}`, marginRight: 2, background: '#c9f53a', color: uiPalette.ink,
-    fontFamily: uiType.numeric, fontSize: 16, fontWeight: uiType.weightHeavy, lineHeight: '17px', whiteSpace: 'nowrap', pointerEvents: 'none',
+    zIndex: 1, flex: '0 0 auto', boxSizing: 'border-box', height: 21, padding: '0 8px', border: uiBorders.strong, borderRadius: 6,
+    background: '#c9f53a', color: uiPalette.ink,
+    fontFamily: uiType.numeric, fontSize: 15, fontWeight: uiType.weightHeavy, lineHeight: '17px', whiteSpace: 'nowrap', pointerEvents: 'none',
   },
   barBg: {
     position: 'relative',
     flex: 1,
     height: 22,
-    background: '#3a1218',
-    border: uiBorders.strong,
+    background: '#4a1620',
     borderRadius: 5,
     overflow: 'hidden',
     boxSizing: 'border-box',
   },
   barFill: { height: '100%', transition: 'width 0.15s', boxShadow: 'inset 0 5px 0 rgba(255, 255, 255, 0.22)' },
   weaponIconBar: {
-    // HP 판 윗변에 붙은 서랍(판 높이 32 + 아래 16 − 겹친 테두리 2). 떠 있는 아이콘은 바닥에 떨어진 물건처럼 보였다.
-    position: 'absolute', bottom: 'var(--hud-weapon-bottom)', '--hud-weapon-bottom': 'calc(46px + env(safe-area-inset-bottom, 0px))', left: 'max(24px, calc(50% - 170px))',
+    // HP 판 왼쪽 윗변에 붙은 서랍(판 높이 32 + 아래 16 − 겹친 테두리 2). 판 왼쪽 끝과 나란하고, 무기 10개도 판 폭(300) 안에 든다. 떠 있는 아이콘은 바닥에 떨어진 물건처럼 보였다.
+    position: 'absolute', bottom: 'var(--hud-weapon-bottom)', '--hud-weapon-bottom': 'calc(46px + env(safe-area-inset-bottom, 0px))', left: 'max(14px, calc(50% - 150px))',
     display: 'flex', flexDirection: 'row', gap: 3, alignItems: 'center',
     padding: '3px 4px 2px', border: uiBorders.strong, borderBottom: 'none', borderRadius: '8px 8px 0 0', background: HUD_PLATE,
     pointerEvents: 'none',
@@ -3146,7 +3150,7 @@ const styles = {
   },
   topLeftControls: {
     position: 'absolute',
-    top: HUD_SAFE_TOP,
+    top: `calc(${HUD_SAFE_TOP} + 8px)`, // 상단 띠 두 줄의 한가운데
     left: HUD_SAFE_LEFT,
     display: 'flex',
     alignItems: 'center',

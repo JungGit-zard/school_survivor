@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { getRuntimeElapsedMs } from '../lib/gameRuntimeTime.js'
 import { useT } from '../lib/i18n.js'
 import { uiPalette, uiType } from '../lib/uiStyle.js'
-import { advanceWaveDebut, createWaveDebutQueue, isWaveDebutIdle, noteWaveDebut, setWaveDebutListener, waveDebutRoleInfo } from '../lib/waveDebutNotice.js'
+import { WAVE_DEBUT_SHOW_MS, advanceWaveDebut, createWaveDebutQueue, isWaveDebutIdle, noteWaveDebut, setWaveDebutListener, waveDebutRoleInfo } from '../lib/waveDebutNotice.js'
 import { getZombieTypeLabel } from '../lib/zombieEncyclopedia.js'
 import { useGameStore } from '../store/useGameStore.js'
 import HudNotice from './HudNotice.jsx'
@@ -80,12 +80,12 @@ export default function WaveDebutToast({ gameKey, hidden = false }) {
 }
 
 const TOAST_CSS = `
-@keyframes waveDebutIn { from { transform: translateY(-8px); opacity: 0 } to { transform: none; opacity: 1 } }
-.wave-debut-in { animation: waveDebutIn 180ms ease-out both }
+@keyframes waveDebutLife { 0% { transform: translateY(-8px); opacity: 0 } 7%, 88% { transform: none; opacity: 1 } 100% { transform: none; opacity: 0 } }
+.wave-debut-in { animation: waveDebutLife ${WAVE_DEBUT_SHOW_MS}ms ease-out both }
 @media (prefers-reduced-motion: reduce) { .wave-debut-in { animation: none } }
 `
 
 // 자리·바탕은 HUD 안내 칸(HUD.jsx hud-notices)과 HudNotice가 정한다. 왼쪽 색 칸만 역할 색을 쓴다.
 const styles = {
-  dot: { flex: '0 0 auto', width: 20, height: 20, boxSizing: 'border-box', borderRadius: 5, display: 'grid', placeItems: 'center', color: uiPalette.ink, fontSize: 15, fontWeight: uiType.weightHeavy, lineHeight: 1 },
+  dot: { flex: '0 0 auto', width: 26, height: 26, boxSizing: 'border-box', borderRadius: 5, display: 'grid', placeItems: 'center', color: uiPalette.ink, fontSize: 19, fontWeight: uiType.weightHeavy, lineHeight: 1 },
 }
