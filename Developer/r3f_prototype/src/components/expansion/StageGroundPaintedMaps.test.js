@@ -69,7 +69,7 @@ describe('Stage 6/7 painted ground maps', () => {
       expect(existsSync(resolve(DIR, `${name}.jpg`)), `${name}.jpg`).toBe(false)
     }
     const prov = JSON.parse(readFileSync(resolve(DIR, 'PROVENANCE.json'), 'utf8'))
-    expect(prov.updated).toBe('2026-12-05')
+    expect(prov.updated).toBe('2026-12-18')
     for (const name of PAINTED) {
       const m = prov.maps[name]
       expect(m.bytes, name).toBe(readFileSync(resolve(DIR, `${name}.webp`)).byteLength)
@@ -77,6 +77,8 @@ describe('Stage 6/7 painted ground maps', () => {
       expect(m.levels, name).toBeLessThanOrEqual(4)
     }
     expect(prov.maps.grass.kind).toBe('colour')
+    // 2026-12-18: the lawn is drawn by its own script (clean green + hard blade marks, no photo clouds).
+    expect(prov.maps.grass.script).toMatch(/paint_schoolyard_grass\.py/)
     expect(prov.script).toMatch(/build_schoolyard_ground_textures\.mjs/)
   })
 

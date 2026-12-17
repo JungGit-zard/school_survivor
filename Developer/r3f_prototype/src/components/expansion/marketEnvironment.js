@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { EXPANSION_STAGES } from '../../lib/expansionContent.js'
 import { captureStudioPartBaseTransforms } from '../StudioTunedGroup.jsx'
 import { createMarketGround, disposeMarketGround } from './marketGround.js'
+import { createMarketGroundDetail } from './marketGroundDetail.js'
 import { getPlayerStartPosition } from '../../lib/playerStartPosition.js'
 import { createMarketProps, animateMarketProps, disposeMarketProps, MARKET_PROP_KINDS } from './marketProps.js'
 import { attachMarketDressing, cullMarketDressing, disposeMarketDressing, loadMarketDressingScene, marketDressingFootprints } from './marketDressing.js'
@@ -14,7 +15,7 @@ import { attachMarketDressing, cullMarketDressing, disposeMarketDressing, loadMa
 //   marketSigns.js      — one canvas atlas for every sign
 //   marketDressing.js   — CC0 pack pieces (own GLB, src/assets/models/market/) in the edge strips, past the gates, on counters
 // The parked exit bike reuses Stage 7's VillageExitBike (root.userData.exitBike) at the data's portal anchor.
-// Root child order (Studio part order, append only): 0 props · 1 spectacle (empty) · 2 pack dressing · 3 ground.
+// Root child order (Studio part order, append only): 0 props · 1 spectacle (empty) · 2 pack dressing · 3 ground · 4 ground detail.
 export const MARKET_EXIT_BIKE = Object.freeze({ scale: 0.936, yaw: -Math.PI / 2 + 0.42, lean: 0.12 })
 
 export function createMarketEnvironment(stageId, art, { halfX, halfZ }, { layout: layoutOverride = null } = {}) {
@@ -59,6 +60,8 @@ export function createMarketEnvironment(stageId, art, { halfX, halfZ }, { layout
   const [bx, , bz] = layout.portalAnchorUnits ?? [0, 0, halfZ - 3.5]
   const [sx, , sz] = getPlayerStartPosition(stageId) ?? [0, 0, -11]
   const ground = createMarketGround({ halfX, halfZ, obstacles: layout.obstacles ?? [], start: [sx, sz], exit: [bx, bz] }); root.add(ground)
+  // 4 · paving checker, plot borders and gate lines (drawn under the path), dropped fruit and leaves
+  const groundDetail = createMarketGroundDetail({ ground, obstacles: layout.obstacles ?? [] }); root.add(groundDetail)
 
   Object.assign(root.userData, {
     staticPartCount: (ground.userData.pieces ?? 0),
@@ -70,7 +73,7 @@ export function createMarketEnvironment(stageId, art, { halfX, halfZ }, { layout
     attachDressing: (scene) => attachMarketDressing(dressing, scene),
     cullDressing: (camera) => cullMarketDressing(dressing, camera),
     animateBoard: (t, reduced) => animateMarketProps(props, t, reduced),
-    disposeVillage: () => { disposeMarketProps(props); disposeMarketDressing(dressing); disposeMarketGround(ground) },
+    disposeVillage: () => { disposeMarketProps(props); disposeMarketDressing(dressing); disposeMarketGround(ground); disposeMarketGround(groundDetail) },
   })
   captureStudioPartBaseTransforms(root)
   return root

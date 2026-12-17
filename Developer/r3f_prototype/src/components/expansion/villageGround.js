@@ -24,7 +24,7 @@ export const VILLAGE_GROUND_COLORS = Object.freeze({
   // Road A: muted dark brick red (Korean school-zone anti-slip paving, L ≈ 32), deliberately dark/desaturated so
   // red telegraphs (ΔE ≈ 22) and above all a WHITE or bright-red (≥ #FF2A2A) bus warning hatch (ΔE ≈ 43–48) read on it.
   roadA: '#6E3D39', roadB: '#5D6064', roadBPatch: '#4B4E52', crack: '#303236',
-  kerb: '#B9B5AC', urethane: '#6FA86E', sand: '#86745A', grass: '#A9C2A2',
+  kerb: '#B9B5AC', urethane: '#6FA86E', sand: '#86745A', grass: '#A9BFA0',
   line: '#F4F2EA', yellow: '#E2B23A',
 })
 const MAP = Object.freeze({ paver: 'paving', road: 'track', kerb: 'kerb', sand: 'sand', grass: 'grass' })
@@ -35,7 +35,9 @@ const TILE = Object.freeze({ paver: 2.2, road: 1.6, kerb: 1.6, sand: 2.4, grass:
 // (they used to share 0.0015 / sit 0.0005 apart and flickered).
 // Every surface a prop stands on sits ≥ 0.003 below −0.006: background outline hulls reach ≈0.0061 under the floor line
 // (backgroundOutline cap = Rosari's line), and kerbs / sand / cracks at −0.005…−0.006 tied with those hull bottoms.
-const Y = Object.freeze({ outer: -0.03, grass: -0.026, paver: -0.022, patch: -0.019, road: -0.016, roadPatch: -0.013, kerb: -0.01, urethane: -0.016, sand: -0.01, crack: -0.0095, paint: 0.0015, paintYellow: 0.005, letters: 0.009 })
+const Y = Object.freeze({ outer: -0.036, grass: -0.032, paver: -0.029, patch: -0.026, road: -0.022, roadPatch: -0.019, kerb: -0.016, urethane: -0.022, sand: -0.016, crack: -0.0155, paint: 0.0015, paintYellow: 0.005, letters: 0.009 })
+// 2026-12-18: the whole stack sits 6 mm lower to make room for the plaza inlay (−0.0225) and the decals (−0.0105) of
+// villageGroundDetail.js with the same gaps.
 const FAR = 48 // ground half-extent past the arena (the camera never frames past ±15 x / ±22 z)
 
 // Ground surfaces in build order (child order = Studio part order; append only).

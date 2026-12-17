@@ -4,6 +4,7 @@ import { getCachedToonMat, getCachedOutlineMat, inflateScale } from '../../lib/t
 import { captureStudioPartBaseTransforms } from '../StudioTunedGroup.jsx'
 import { getExpansionGeometry } from './expansionRig.js'
 import { createVillageGround, disposeVillageGround } from './villageGround.js'
+import { createVillageGroundDetail } from './villageGroundDetail.js'
 import { createVillageProps, disposeVillageProps, VILLAGE_PROP_KINDS } from './villageProps.js'
 import { attachVillageDressing, cullVillageDressing, disposeVillageDressing, villageDressingFootprints } from './villageDressing.js'
 
@@ -14,7 +15,7 @@ import { attachVillageDressing, cullVillageDressing, disposeVillageDressing, vil
 //   villageSigns.js    — one canvas atlas for every sign and the road lettering
 //   villageDressing.js — CC0 pack pieces (shared Stage 6 GLB) beyond the arena edges
 //   villageExitBike.jsx — Nikuo's parked bike at the escape anchor (React sibling, outside the Studio floor group)
-// Root child order (Studio part order, append only): 0 props · 1 spectacle (rooftop pigeons) · 2 pack dressing · 3 ground.
+// Root child order (Studio part order, append only): 0 props · 1 spectacle (rooftop pigeons) · 2 pack dressing · 3 ground · 4 ground detail.
 // Exit bike scale 0.72 → 0.936 (11-29 Terry: 1.3배). At 0.936 it is ≈1.97u long × 0.65u wide around (0, 12.5); the nearest props
 // (jungle gym x −4.4, parasol table x 6, store display x halfX−0.38) stay several units clear.
 export const VILLAGE_EXIT_BIKE = Object.freeze({ scale: 0.72 * 1.3, yaw: -Math.PI / 2 + 0.42, lean: 0.12 }) // =0.936
@@ -77,6 +78,8 @@ export function createVillageEnvironment(stageId, art, { halfX, halfZ }) {
 
   // 3 · textured ground
   const ground = createVillageGround({ halfX, halfZ, zones: layout.zonesUnits }); root.add(ground)
+  // 4 · plaza inlay, decals and leaves
+  const groundDetail = createVillageGroundDetail({ layout: ground.userData.layout, obstacles: layout.obstacles }); root.add(groundDetail)
 
   const [bx, , bz] = layout.portalAnchorUnits ?? [0, 0, halfZ - 3.5]
   Object.assign(root.userData, {
@@ -88,7 +91,7 @@ export function createVillageEnvironment(stageId, art, { halfX, halfZ }) {
     exitBike: { position: [bx, 0, bz], ...VILLAGE_EXIT_BIKE },
     attachDressing: (scene) => attachVillageDressing(dressing, scene),
     cullDressing: (camera) => cullVillageDressing(dressing, camera),
-    disposeVillage: () => { disposeVillageProps(props); disposeVillageDressing(dressing); disposeVillageGround(ground) },
+    disposeVillage: () => { disposeVillageProps(props); disposeVillageDressing(dressing); disposeVillageGround(ground); disposeVillageGround(groundDetail) },
   })
   captureStudioPartBaseTransforms(root)
   return root

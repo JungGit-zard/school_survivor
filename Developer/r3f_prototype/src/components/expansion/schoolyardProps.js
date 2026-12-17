@@ -31,7 +31,7 @@ export function reseatClonedMaterialColors(source, copy) {
  return copy
 }
 // Studio isolates materials with clone(), which drops onBeforeCompile; keep the shader patch on clones.
-function keepShaderOnClone(material) {
+export function keepShaderOnClone(material) {
  material.clone = function cloneWithShaderPatch() {
   const copy = Object.getPrototypeOf(this).clone.call(this)
   copy.onBeforeCompile = this.onBeforeCompile
@@ -44,7 +44,7 @@ function keepShaderOnClone(material) {
 }
 // Studio's material pass sets emissive = material.color; with a white base that would wash every prop
 // out, so the emissive term is multiplied by the vertex colour (same per-colour lift as toonMat).
-const VERTEX_COLOUR_EMISSIVE = `#include <emissivemap_fragment>
+export const VERTEX_COLOUR_EMISSIVE = `#include <emissivemap_fragment>
 #ifdef USE_COLOR
  totalEmissiveRadiance *= vColor.rgb;
 #endif`

@@ -82,6 +82,7 @@ describe('Stage 7 학교 앞 마을 props, landmarks and dressing', () => {
 
   it('nothing raised inside the arena except obstacle props, small passable decor, the edge strip and overhead roofs', () => {
     const offenders = []
+    // ankle-high sprouts and leaves (2026-12-18, height pinned in OutdoorGroundDetail.test.js) are ground cover, not props
     const check = (node, label) => {
       for (const v of solidVertices(node)) {
         if (v.y <= 0.05 || !insideArena(v)) continue
@@ -90,7 +91,7 @@ describe('Stage 7 학교 앞 마을 props, landmarks and dressing', () => {
         if (!ok) offenders.push(`${label} ${v.x.toFixed(2)},${v.y.toFixed(2)},${v.z.toFixed(2)}`)
       }
     }
-    for (const child of root.children) check(child, child.name)
+    for (const child of root.children) if (child.name !== 'village-ground-detail') check(child, child.name)
     expect(offenders.slice(0, 5)).toEqual([])
     // The edge strip is beyond the player's reach; passable decor never overlaps a collider.
     const move = getPlayerMovementBounds('stage7')
