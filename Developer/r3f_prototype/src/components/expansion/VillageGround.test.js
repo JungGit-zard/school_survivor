@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import * as THREE from 'three'
 import { createVillageGround, disposeVillageGround, VILLAGE_GROUND_COLORS, VILLAGE_GROUND_PIECES } from './villageGround.js'
 import { VILLAGE_SIGN_CELLS } from './villageSigns.js'
+import { VILLAGE_PLAZA_INLAY_ORDER } from './villageGroundDetail.js'
 import { EXPANSION_STAGES } from '../../lib/expansionContent.js'
 import { getStageBounds } from '../../lib/stageConfig.js'
 import { TELEGRAPH_PALETTE } from '../../lib/telegraphPalette.js'
@@ -96,6 +97,16 @@ describe('Stage 7 학교 앞 마을 textured ground', () => {
     // Road A (the red one): a white or bright-red bus hatch reads far stronger than the muted red telegraph.
     expect(deltaE(C.roadA, over(C.roadA, '#FFFFFF', 0.45))).toBeGreaterThan(40)
     expect(deltaE(C.roadA, over(C.roadA, '#FF2A2A', 0.45))).toBeGreaterThan(40)
+  })
+
+  it('draws the highest opaque surface first and the outer pavers last, all before the plaza inlay (fill order)', () => {
+    const opaque = meshes.filter((m) => m.name !== 'village-ground-road-lettering')
+    const top = (m) => { m.geometry.computeBoundingBox(); return m.geometry.boundingBox.max.y }
+    // a surface that sits higher never draws after one under it, so the depth test drops the hidden lower pixels
+    for (const a of opaque) for (const b of opaque) if (top(a) > top(b)) expect(a.renderOrder, `${a.name} before ${b.name}`).toBeLessThan(b.renderOrder)
+    expect(Math.max(...opaque.map((m) => m.renderOrder))).toBe(byName('outer-pavers').renderOrder)
+    expect(Math.max(...opaque.map((m) => m.renderOrder))).toBeLessThan(VILLAGE_PLAZA_INLAY_ORDER)
+    for (const m of opaque) expect(m.material.depthWrite, m.name).toBe(true)
   })
 
   it('disposes its own geometry only', () => {

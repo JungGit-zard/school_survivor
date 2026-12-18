@@ -38,6 +38,17 @@ const TILE = Object.freeze({ paver: 2.2, road: 1.6, kerb: 1.6, sand: 2.4, grass:
 const Y = Object.freeze({ outer: -0.036, grass: -0.032, paver: -0.029, patch: -0.026, road: -0.022, roadPatch: -0.019, kerb: -0.016, urethane: -0.022, sand: -0.016, crack: -0.0155, paint: 0.0015, paintYellow: 0.005, letters: 0.009 })
 // 2026-12-18: the whole stack sits 6 mm lower to make room for the plaza inlay (−0.0225) and the decals (−0.0105) of
 // villageGroundDetail.js with the same gaps.
+// Opaque draw order (2026-12-18 Stage 7 phone fill fix, same idea as SCHOOLYARD_GROUND_RENDER_ORDER): the highest surface
+// draws first and the full-screen outer pavers last, so the depth test throws away every paver / front / road pixel that
+// a surface above already covers before it is shaded. The picture is the same (each surface keeps its own height, and
+// overlapping ones are ≥ 0.0005 apart, far above the depth precision). Before, all 17 were order 0 and drew by material
+// id, so the outer pavers were shaded under the whole of both roads. The road lettering (alpha-tested) stays last (2).
+// All stay below the plaza inlay (0.4), which never writes depth and must draw over the pavers and fronts.
+export const VILLAGE_GROUND_RENDER_ORDER = Object.freeze({
+  'paint-yellow': -10, 'paint-white': -9.5, 'road-b-cracks': -9, kerbs: -8.5, 'playground-sand': -8.5, 'road-b-patches': -8,
+  'road-a': -7, 'road-b': -7, 'playground-urethane': -7, 'stationery-front': -6, 'snack-front': -6, 'store-front': -6,
+  'wall-sidewalk': -5, 'school-field': -4, 'village-verge': -4, 'outer-pavers': -3,
+})
 const FAR = 48 // ground half-extent past the arena (the camera never frames past ±15 x / ±22 z)
 
 // Ground surfaces in build order (child order = Studio part order; append only).
@@ -74,6 +85,7 @@ export function createVillageGround({ halfX, halfZ, zones }) {
   const add = (name, P, I, { y, tile, material }) => {
     const mesh = new THREE.Mesh(flatGeometry(P, I, { y, tile }), material)
     mesh.name = `village-ground-${name}`; mesh.userData.schoolyardOwnedGeometry = true; mesh.matrixAutoUpdate = false
+    mesh.renderOrder = VILLAGE_GROUND_RENDER_ORDER[name] ?? 0
     group.add(mesh); pieces += I.length / 6
     return mesh
   }

@@ -19,6 +19,8 @@ const LEAVES = ['#C8742C', '#D6A03E', '#A44C2A', '#B8892F']
 // Heights: between the shop-front pavers (−0.026) and the roads (−0.022), and above the kerbs (−0.016), see villageGround.js.
 export const VILLAGE_DETAIL_Y = Object.freeze({ inlay: -0.0225, decals: -0.0105 })
 export const VILLAGE_CREST = Object.freeze({ x: 0, z: -3, r: 2.75 })
+// Drawn after the whole village ground (villageGround.js VILLAGE_GROUND_RENDER_ORDER ≤ −3) and the props, never writes depth.
+export const VILLAGE_PLAZA_INLAY_ORDER = 0.4
 
 export function createVillageGroundDetail({ layout, obstacles = [] }) {
   const group = new THREE.Group(); group.name = 'village-ground-detail'
@@ -64,11 +66,13 @@ export function createVillageGroundDetail({ layout, obstacles = [] }) {
     // frames round the planters
     for (const o of obstacles.filter((i) => /planter/.test(i.id))) { inlay.box(o.xUnits - 1, o.xUnits + 1, o.zUnits - 1, o.zUnits + 1, C.trim); inlay.box(o.xUnits - 0.93, o.xUnits + 0.93, o.zUnits - 0.93, o.zUnits + 0.93, C.border, { tile: 4.4 }) }
     // the school crest
+    // Rings, not stacked discs (2026-12-18 Stage 7 phone fill fix): each band covers only its own width, so the 24 m² crest
+    // is shaded about twice per pixel instead of six times. Same outlines (same segment counts and angles) as the discs.
     const { x, z, r } = K
-    inlay.disc(x, z, r, C.crestRim, { n: 40, tile: 4.4 })
-    inlay.disc(x, z, r - 0.24, C.crestTrim, { n: 40 })
+    inlay.ring(x, z, r - 0.24, r, C.crestRim, { n: 40, tile: 4.4 })
+    inlay.ring(x, z, r - 0.34, r - 0.24, C.crestTrim, { n: 40 })
     for (let i = 0; i < 20; i++) inlay.ring(x, z, 1.5, r - 0.34, i % 2 ? C.wedge : C.tan, { n: 2, a0: (i / 20) * Math.PI * 2, a1: ((i + 1) / 20) * Math.PI * 2, tile: 1.3 })
-    inlay.disc(x, z, 1.56, C.crestTrim, { n: 30 })
+    inlay.ring(x, z, 1.44, 1.56, C.crestTrim, { n: 30 })
     inlay.disc(x, z, 1.44, C.crest, { n: 30, tile: 2.2 })
     for (let i = 0; i < 5; i++) { // five-petal blossom, the usual shape of a Korean school badge
       const a = (i / 5) * Math.PI * 2, ux = Math.sin(a), uz = -Math.cos(a)
@@ -78,7 +82,7 @@ export function createVillageGroundDetail({ layout, obstacles = [] }) {
     }
     inlay.disc(x, z, 0.3, C.heart, { n: 10 })
   }
-  group.add(inlay.build('village-plaza-inlay', { y: VILLAGE_DETAIL_Y.inlay, map: 'paving', surface: 'village-inlay', renderOrder: 0.4 }))
+  group.add(inlay.build('village-plaza-inlay', { y: VILLAGE_DETAIL_Y.inlay, map: 'paving', surface: 'village-inlay', renderOrder: VILLAGE_PLAZA_INLAY_ORDER }))
 
   // ── Decals ──
   const decals = createGroundPaint()
