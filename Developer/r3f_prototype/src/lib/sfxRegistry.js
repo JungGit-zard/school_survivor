@@ -764,6 +764,29 @@ export function preloadSfx(ids) {
   return made
 }
 
+/**
+ * preloadSfx와 같지만, 받기·디코드가 끝날 때까지 기다리는 약속을 준다(성공·실패 모두 resolve, 절대 reject하지 않는다).
+ * 스테이지 진입 예열(StageEntryRuntimeDiagnostics)이 로딩 화면 뒤에서 이걸 기다린다 — 판 도중 첫 재생에 받기+디코드가 일어나지 않게.
+ * 이미 받은 소리는 기다리지 않는다(두 번째 스테이지부터는 바로 끝난다).
+ */
+export function preloadSfxReady(ids) {
+  if (!Array.isArray(ids)) return Promise.resolve()
+  preloadSfx(ids)
+  const waits = []
+  for (const id of ids) {
+    const howl = _cache[id]
+    if (!howl || typeof howl.state !== 'function' || typeof howl.once !== 'function') continue
+    if (howl.state() !== 'loading') continue
+    waits.push(new Promise((resolve) => {
+      try {
+        howl.once('load', resolve)
+        howl.once('loaderror', resolve)
+      } catch { resolve() }
+    }))
+  }
+  return Promise.all(waits).then(() => undefined, () => undefined)
+}
+
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value))
 }

@@ -49,6 +49,20 @@ export function getEffectiveBgmStageId(stageId, busRampage) {
   return busRampage != null ? BUS_RAMPAGE_BGM_STAGE_ID : stageId
 }
 
+// Stage whose clear offers the bus round (same value as lib/busRampage.js BUS_RAMPAGE_STAGE_ID; store.startBusRampage
+// refuses every other stage).
+export const BUS_RAMPAGE_SOURCE_STAGE_ID = 'stage8'
+
+// 2026-12-20 soundmini: every track a run on `stageId` can switch to, for the stage-entry preload (lib/bgmPrefetch.js).
+// Boss, exit-open, shop, sale, shutter, dialogue and level-up never change the track (one song per stage visit, above);
+// the only in-run switch is the Stage 8 bus round. The Sltera racer (after Stage 3) is a separate iframe with its own
+// audio while every game track is held (setStreamingBgmSuspended), so it adds no game track here.
+export function getStageRunBgmUrls(stageId) {
+  const urls = [getStageBgmUrl(getEffectiveBgmStageId(stageId, null))]
+  if (stageId === BUS_RAMPAGE_SOURCE_STAGE_ID) urls.push(getStageBgmUrl(getEffectiveBgmStageId(stageId, true)))
+  return [...new Set(urls.filter(Boolean))]
+}
+
 // Owner rule (2026-10-27): stage music never stops for the story intro, NPC
 // dialogue, quest inventory, the pause menu, level-up or the results screen.
 // The track is held for the whole stage visit, so `phase` is intentionally not

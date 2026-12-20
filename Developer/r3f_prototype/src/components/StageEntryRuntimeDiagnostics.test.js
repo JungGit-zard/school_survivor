@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
+import * as THREE from 'three'
 import {
-  STAGE_ENTRY_WARMUP_MAX_HOLD_MS, STAGE_ENTRY_WARMUP_MAX_PASSES, isStageEntryWarmupPending, runStageEntryWarmup,
+  STAGE_ENTRY_PREWARM_ROOT, STAGE_ENTRY_WARMUP_MAX_HOLD_MS, STAGE_ENTRY_WARMUP_MAX_PASSES, drawHiddenPrewarmOnce, isStageEntryWarmupPending, runStageEntryWarmup,
 } from './StageEntryRuntimeDiagnostics.jsx'
 
 // 가짜 렌더러: compile 한 번마다 programs에 add개를 더한다. materials = 그 패스가 기다릴 재질(→ currentProgram).
@@ -53,5 +54,17 @@ describe('stage-entry shader warm-up', () => {
     ])
     await expect(runStageEntryWarmup({ gl: fakeGl([0], materials), scene: {}, camera: {}, isCancelled: () => false })).resolves.toBe('compiled')
     expect(polls).toBe(3) // 살아 있는 재질은 끝까지 기다렸다
+  })
+
+  it('draws the hidden prewarm stubs once (driver state variants) and puts them back hidden and culled', () => {
+    const scene = new THREE.Scene()
+    const root = new THREE.Group(); root.name = STAGE_ENTRY_PREWARM_ROOT; root.visible = false
+    const stub = new THREE.Mesh(); root.add(stub); scene.add(root)
+    const seen = []
+    const gl = { render: vi.fn(() => seen.push([root.visible, stub.frustumCulled])) }
+    expect(drawHiddenPrewarmOnce(gl, scene, new THREE.PerspectiveCamera())).toBe(true)
+    expect(seen).toEqual([[true, false]])
+    expect(root.visible).toBe(false)
+    expect(stub.frustumCulled).toBe(true)
   })
 })

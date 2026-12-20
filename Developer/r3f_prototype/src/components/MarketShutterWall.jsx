@@ -44,6 +44,29 @@ function getShutterTexture() {
   return shutterTexture
 }
 
+// 진입 예열 스텁(2026-12-20 A24 실측): 셔터는 상인회장이 처음 셔터를 내릴 때 붙어 그때 셰이더 2개를 컴파일하고 줄무늬 텍스처를 올렸다.
+// ShutterPiece와 같은 재질·같은 텍스처 설정을 숨겨 붙여 두면 진입 예열이 미리 만들고, 판 내내 프로그램이 지워지지 않는다.
+// 꺾쇠 턱 텍스처는 bossSpecialTelegraphs의 예열 스텁이 같은 설정으로 올린다. BossPropShaderPrewarm(visible=false) 안에서만 쓴다.
+export function MarketShutterPrewarmStub() {
+  const stub = useMemo(() => {
+    const base = getShutterTexture()
+    const map = base ? base.clone() : null
+    if (map) map.needsUpdate = true
+    return {
+      geometry: new THREE.BoxGeometry(0.01, 0.01, 0.01),
+      material: new THREE.MeshLambertMaterial({ map }),
+      sillMaterial: new THREE.MeshBasicMaterial({ map, toneMapped: false }),
+    }
+  }, [])
+  useEffect(() => () => { stub.material.map?.dispose(); stub.geometry.dispose(); stub.material.dispose(); stub.sillMaterial.dispose() }, [stub])
+  return (
+    <group name="market-shutter-prewarm">
+      <mesh geometry={stub.geometry} material={stub.material} />
+      <mesh geometry={stub.geometry} material={stub.sillMaterial} />
+    </group>
+  )
+}
+
 const easeOut = (u) => 1 - (1 - u) * (1 - u)
 
 function ShutterPiece({ x0, x1, z, thickness, gameKey, version, index, gapSide, lifting }) {

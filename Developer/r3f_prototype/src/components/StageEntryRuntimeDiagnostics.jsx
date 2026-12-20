@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { useThree } from '@react-three/fiber'
 import { useGameStore } from '../store/useGameStore.js'
 import { createStageEntryMetric, markStageEntryStart, publishStageEntryMetric } from '../lib/stageEntryMetrics.js'
+import { preloadStageEntryRunAssets } from '../lib/stageEntryRunAssets.js'
 
 // 스테이지 진입 셰이더 예열이 끝난 gameKey. GameCanvas는 이 값이 지금 gameKey가 아닐 동안 프레임 루프를
 // 멈추고('never') 로딩 화면을 덮는다. 예열 전에 첫 렌더가 돌면 three가 링크가 안 끝난 프로그램마다
@@ -28,6 +29,8 @@ function markStageEntryWarmed(gameKey) {
 export const STAGE_ENTRY_WARMUP_MAX_PASSES = 6
 export const STAGE_ENTRY_WARMUP_MAX_HOLD_MS = 10000
 export const STAGE_ENTRY_WARMUP_PASS_GAP_MS = 50
+// 효과음·그림 미리 받기를 기다리는 상한(느린 망). 넘으면 그대로 셰이더 예열로 넘어간다.
+export const STAGE_ENTRY_ASSET_MAX_WAIT_MS = 6000
 
 const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms) })
 
@@ -44,8 +47,55 @@ async function compileOnce(gl, scene, camera, until, now) {
       if (now() >= until) return 'timeout'
       await wait(10)
     }
+    // gl.compile은 링크를 걸어만 두고 끝까지 기다리지 않는다. KHR_parallel_shader_compile이 없는 폰(A24)은 isReady()가 곧바로 true라,
+    // 링크 대기(+ 유니폼 목록 읽기)가 그 프로그램을 처음 그리는 프레임 — 숨긴 예열 스텁만 쓰는 프로그램이면 판 도중 — 으로 밀렸다
+    // (2026-12-20 실측: 진입 때 만든 프로그램의 첫 그리기 65 ms). 여기서 첫 사용 처리를 끝내 로딩 화면 뒤에서 기다린다.
+    try {
+      const program = gl.properties.get(material).currentProgram
+      program?.getUniforms?.()
+      program?.getAttributes?.()
+    } catch { /* 첫 그리기 때 다시 한다 */ }
   }
   return 'compiled'
+}
+
+// 숨긴 예열 스텁을 로딩 화면 뒤에서 한 번 실제로 그린다. Mali(A24) 드라이버는 프로그램을 만들어 둬도 블렌드·면 상태별 변형을
+// 첫 실제 그리기 때 만든다 — 숨긴 스텁은 그려지지 않으니 그 일이 판 도중 첫 치명타 별 등에서 일어났다(2026-12-20 S8 실측 52 ms, 새 프로그램 0).
+// 이 한 프레임은 로딩 화면에 덮여 보이지 않고, 첫 게임 프레임이 그대로 덮어쓴다.
+export const STAGE_ENTRY_PREWARM_ROOT = 'boss-prop-shader-prewarm'
+export function drawHiddenPrewarmOnce(gl, scene, camera) {
+  const root = scene.getObjectByName?.(STAGE_ENTRY_PREWARM_ROOT)
+  if (!root || typeof gl.render !== 'function') return false
+  const culled = []
+  root.traverse((object) => { if (object.frustumCulled) { culled.push(object); object.frustumCulled = false } })
+  const wasVisible = root.visible
+  root.visible = true
+  try { gl.render(scene, camera) } finally {
+    root.visible = wasVisible
+    for (const object of culled) object.frustumCulled = true
+  }
+  return true
+}
+
+// 장면의 모든 재질이 물고 있는 텍스처를 GPU에 올린다. gl.compile은 셰이더만 만들고 텍스처는 첫 그리기 때 올라간다 —
+// 숨긴 예열 스텁·나중에 나타나는 물체의 텍스처는 판 도중 처음 그릴 때 올라갔다. 이미 올라간 텍스처는 three가 건너뛴다.
+const TEXTURE_SLOTS = ['map', 'emissiveMap', 'alphaMap', 'gradientMap', 'lightMap', 'aoMap', 'normalMap', 'bumpMap', 'specularMap', 'matcap', 'envMap']
+export function uploadSceneTextures(gl, scene) {
+  if (typeof gl.initTexture !== 'function') return 0
+  const textures = new Set()
+  scene.traverse((object) => {
+    const materials = Array.isArray(object.material) ? object.material : object.material ? [object.material] : []
+    for (const material of materials) {
+      for (const slot of TEXTURE_SLOTS) if (material[slot]?.isTexture && !material[slot].isCubeTexture) textures.add(material[slot])
+      if (material.uniforms) for (const key in material.uniforms) { const value = material.uniforms[key]?.value; if (value?.isTexture && !value.isCubeTexture) textures.add(value) }
+    }
+  })
+  let uploaded = 0
+  for (const texture of textures) {
+    if (!texture.image && !texture.isDataTexture) continue
+    try { gl.initTexture(texture); uploaded += 1 } catch { /* 첫 그리기 때 다시 올린다 */ }
+  }
+  return uploaded
 }
 
 // 새 프로그램이 0개인 패스가 나오면 끝. 반환값 = 마지막 상태(지표용).
@@ -110,9 +160,18 @@ export default function StageEntryRuntimeDiagnostics({ gameKey }) {
     // Start immediately in the real gameplay Canvas: no lobby WebGL context,
     // no delay that could collide with the first wave.  gl.compile(scene, camera)
     // runs inside runStageEntryWarmup.
-    runStageEntryWarmup({ gl, scene, camera, isCancelled: () => cancelled })
+    // 판 도중 처음 받는 파일이 없게: 효과음·대사 목소리·HUD 그림을 로딩 화면 뒤에서 먼저 받는다(lib/stageEntryRunAssets.js).
+    // 예열 시간 상한을 넘기면 기다리지 않는다(fail-open). 받는 동안 붙은 Suspense 자식(마틸다 얼굴 텍스처 등)은 뒤 예열이 잡는다.
+    // 스테이지 곡(그 판에서 바뀔 수 있는 곡 전부)도 같이 받는다 — 그래서 지금 스테이지를 넘긴다.
+    let assetJob
+    try { assetJob = preloadStageEntryRunAssets(useGameStore.getState().currentStageId) } catch { assetJob = Promise.resolve() }
+    const assetsReady = Promise.race([assetJob, wait(STAGE_ENTRY_ASSET_MAX_WAIT_MS)])
+    assetsReady
+      .then(() => (cancelled ? 'cancelled' : runStageEntryWarmup({ gl, scene, camera, isCancelled: () => cancelled })))
       .then((status) => {
         if (cancelled) return
+        try { drawHiddenPrewarmOnce(gl, scene, camera) } catch { /* 첫 그리기 때 한다 */ }
+        try { uploadSceneTextures(gl, scene) } catch { /* 첫 그리기 때 올라간다 */ }
         finished = true
         markStageEntryWarmed(gameKey)
         publish(status)

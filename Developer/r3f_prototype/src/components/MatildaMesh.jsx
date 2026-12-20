@@ -168,7 +168,7 @@ function Part({ groupRef = null, size, position, rotation = [0, 0, 0], color, em
   )
 }
 
-function TexturedFace({ textureUrl, local = false }) {
+export function TexturedFace({ textureUrl, local = false }) {
   const texture = useLoader(THREE.TextureLoader, textureUrl)
   texture.colorSpace = THREE.SRGBColorSpace
   texture.minFilter = THREE.NearestFilter

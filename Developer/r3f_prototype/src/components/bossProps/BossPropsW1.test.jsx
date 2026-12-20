@@ -11,6 +11,7 @@ vi.mock('../../lib/toon.js', async (importOriginal) => {
   const T = await import('three')
   return {
     ...actual,
+    toonMat: () => new T.MeshBasicMaterial(),
     getCachedToonMat: () => new T.MeshBasicMaterial(),
     getCachedOutlineMat: () => new T.MeshBasicMaterial({ side: T.BackSide }),
   }

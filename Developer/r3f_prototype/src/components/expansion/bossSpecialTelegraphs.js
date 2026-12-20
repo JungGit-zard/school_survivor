@@ -508,3 +508,49 @@ export function disposeBossSpecialVisual(root) {
   // B12 셔터 예고 빗금은 조각마다 반복 수를 다르게 하려고 공유 텍스처를 복제한다 — 복제본만 버린다(원본 캔버스는 모듈 공유).
   for (const p of root.userData.parts?.pieces ?? []) p.map?.dispose?.()
 }
+
+// ── 진입 예열 스텁(2026-12-20 A24 실측) ─────────────────────────────────────────────────────────────
+// 위 기술 그림은 시전마다 재질을 새로 만들고 끝나면 dispose한다 → 그 키를 쓰는 재질이 0개가 되면 three가 프로그램을 지우고,
+// 다음 시전 때 판 한가운데서 다시 컴파일했다(B05 고리 셰이더가 시전마다 새로 컴파일 — A24에서 회당 13~24 ms+).
+// 같은 생성자·같은 셰이더 원문·같은 플래그의 재질을 숨긴 메시에 하나씩 붙여 둔다: 진입 예열(gl.compile)이 프로그램을 만들고,
+// 스텁이 붙어 있는 동안 프로그램이 지워지지 않는다. 글자·꺾쇠 텍스처도 같은 객체를 물려 진입 예열이 GPU에 올려 둔다.
+// RuntimeProgramKeepAlive가 보스 기술이 있는 스테이지에서만 붙이고, 판 도중 떼지 않는다.
+export function createBossSpecialPrewarmStubs() {
+  const group = new THREE.Group()
+  group.name = 'boss-special-prewarm'
+  const plane = new THREE.PlaneGeometry(0.01, 0.01)
+  const beadGeo = buildBeadGeometry(0.01)
+  const chevron = getShutterChevronTexture()
+  const shutterMap = chevron ? chevron.clone() : null
+  if (shutterMap) { shutterMap.wrapS = shutterMap.wrapT = THREE.RepeatWrapping; shutterMap.needsUpdate = true }
+  const ring = new THREE.ShaderMaterial({
+    uniforms: {
+      uOuter: { value: new THREE.Vector3(-1, -1, -1) }, uGap: { value: new THREE.Vector3() }, uWidth: { value: 0 }, uHalfGap: { value: 0 },
+      uOpacity: { value: 0 }, uColor: { value: new THREE.Color(TELEGRAPH_PALETTE.boss) },
+    },
+    vertexShader: RING_VERTEX, fragmentShader: RING_FRAGMENT, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
+  })
+  const materials = [
+    ring,
+    // 결재·X·O 글자 자국(decalMaterial). 같은 프로그램, 텍스처 셋을 모두 GPU에 올린다.
+    ...[getApprovalInkTexture(), getXTexture(), getOTexture()].filter(Boolean).map((map) => decalMaterial(map, 0)),
+    // 시험지·줄·고리 틈 화살표(지도 없는 투명 양면).
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }),
+    // 셔터 예고 꺾쇠(복제 + 반복 감기) — 지도 있는 투명 양면.
+    new THREE.MeshBasicMaterial({ map: shutterMap, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }),
+  ]
+  for (const material of materials) group.add(new THREE.Mesh(plane, material))
+  // 주판알(정점색, 불투명).
+  const beadMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })
+  group.add(new THREE.Mesh(beadGeo, beadMat))
+  // 주판알 그림자(인스턴스 메시 — instancing 플래그가 키에 들어간다).
+  const shadowMat = new THREE.MeshBasicMaterial({ color: '#1a0c05', transparent: true, opacity: 0, depthWrite: false, toneMapped: false })
+  const shadows = new THREE.InstancedMesh(plane, shadowMat, 1)
+  group.add(shadows)
+  const dispose = () => {
+    for (const material of [...materials, beadMat, shadowMat]) material.dispose()
+    shadows.dispose()
+    plane.dispose(); beadGeo.dispose(); shutterMap?.dispose()
+  }
+  return { group, dispose }
+}
