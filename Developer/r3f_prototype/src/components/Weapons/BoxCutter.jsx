@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
-import { usePlayingFrame } from '../../lib/usePlayingFrame.js'
+import { usePlayingFrame, usePlayingVisualFrame } from '../../lib/usePlayingFrame.js'
 import { emitSfx } from '../../lib/sfxEvents.js'
 import { playerArmActionState, playerFacing, playerPos } from '../../lib/refs.js'
 import { pickBoxCutterTargets, normalizePlanarFacing, resolveBoxCutterSlashCount } from '../../lib/boxCutter.js'
@@ -9,36 +9,31 @@ import { applyWeaponLifesteal, createLifestealState } from '../../lib/weaponLife
 import { startPlayerArmAction, computeBoxCutterActionPhases, BOX_CUTTER_ACTION_MS } from '../../lib/playerArmAction.js'
 import { useGameStore } from '../../store/useGameStore.js'
 import { outlineMat, toonMat, inflateScale } from '../../lib/toon.js'
+import { getWeaponGeo, lazyWeaponAssets } from '../../lib/weaponModelCache.js'
 import StudioTunedGroup from '../StudioTunedGroup.jsx'
 
+// 커터칼 모델은 베기마다 마운트된다. 재질·지오메트리는 모듈 싱글턴으로 모든 베기가 공유한다
+// (Pencil.jsx getPencilModelAssets와 같은 이유, lib/weaponModelCache.js).
+const getBoxCutterAssets = lazyWeaponAssets(() => ({
+  handleMat: toonMat(0xffc928, 0.16),
+  gripMat: toonMat(0x2e3747, 0.08),
+  bladeMat: toonMat(0xdce6ee, 0.06),
+  edgeMat: toonMat(0xffffff, 0.12),
+  outMat: outlineMat(0.95),
+}))
+
 export function BoxCutterModel() {
-  const handleMat = useMemo(() => toonMat(0xffc928, 0.16), [])
-  const gripMat = useMemo(() => toonMat(0x2e3747, 0.08), [])
-  const bladeMat = useMemo(() => toonMat(0xdce6ee, 0.06), [])
-  const edgeMat = useMemo(() => toonMat(0xffffff, 0.12), [])
-  const outMat = useMemo(() => outlineMat(0.95), [])
+  const { handleMat, gripMat, bladeMat, edgeMat, outMat } = getBoxCutterAssets()
 
   return (
     <StudioTunedGroup itemId="weapon-box-cutter">
       <group scale={[0.42, 0.42, 0.42]} rotation={[0.12, 0, -0.08]}>
-      <mesh material={outMat} position={[0, 0, -0.12]} scale={inflateScale([1.1, 1.12, 1.08])}>
-        <boxGeometry args={[0.22, 0.18, 0.74]} />
-      </mesh>
-      <mesh material={handleMat} position={[0, 0, -0.12]}>
-        <boxGeometry args={[0.22, 0.18, 0.74]} />
-      </mesh>
-      <mesh material={gripMat} position={[0, 0.095, -0.18]}>
-        <boxGeometry args={[0.16, 0.025, 0.46]} />
-      </mesh>
-      <mesh material={outMat} position={[0, 0.01, 0.42]} scale={inflateScale([1.14, 1.12, 1.08])}>
-        <boxGeometry args={[0.13, 0.095, 0.52]} />
-      </mesh>
-      <mesh material={bladeMat} position={[0, 0.01, 0.42]}>
-        <boxGeometry args={[0.13, 0.095, 0.52]} />
-      </mesh>
-      <mesh material={edgeMat} position={[0.045, 0.062, 0.42]}>
-        <boxGeometry args={[0.022, 0.014, 0.48]} />
-      </mesh>
+      <mesh material={outMat} position={[0, 0, -0.12]} scale={inflateScale([1.1, 1.12, 1.08])} geometry={getWeaponGeo('box', 0.22, 0.18, 0.74)} />
+      <mesh material={handleMat} position={[0, 0, -0.12]} geometry={getWeaponGeo('box', 0.22, 0.18, 0.74)} />
+      <mesh material={gripMat} position={[0, 0.095, -0.18]} geometry={getWeaponGeo('box', 0.16, 0.025, 0.46)} />
+      <mesh material={outMat} position={[0, 0.01, 0.42]} scale={inflateScale([1.14, 1.12, 1.08])} geometry={getWeaponGeo('box', 0.13, 0.095, 0.52)} />
+      <mesh material={bladeMat} position={[0, 0.01, 0.42]} geometry={getWeaponGeo('box', 0.13, 0.095, 0.52)} />
+      <mesh material={edgeMat} position={[0.045, 0.062, 0.42]} geometry={getWeaponGeo('box', 0.022, 0.014, 0.48)} />
       </group>
     </StudioTunedGroup>
   )
@@ -149,7 +144,8 @@ function BoxCutterStrikeEffect({ strike, duration }) {
     mats.tip.dispose()
   }, [mats])
 
-  usePlayingFrame(({ clock }) => {
+  // 화면 연출만 한다(clock·플레이어 위치로 잔상 위치·투명도를 쓴다) — 렌더 프레임당 한 번.
+  usePlayingVisualFrame(({ clock }) => {
     if (!strike || !rootRef.current) return
 
     const elapsed = clock.elapsedTime * 1000 - strike.startMs
@@ -182,9 +178,7 @@ function BoxCutterStrikeEffect({ strike, duration }) {
   return (
     <group ref={rootRef} renderOrder={20}>
       <mesh ref={ribbonRef} geometry={geometry} material={mats.ribbon} />
-      <mesh ref={tipRef} material={mats.tip}>
-        <octahedronGeometry args={[0.05, 0]} />
-      </mesh>
+      <mesh ref={tipRef} material={mats.tip} geometry={getWeaponGeo('octahedron', 0.05, 0)} />
     </group>
   )
 }

@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { usePlayingFrame } from '../../lib/usePlayingFrame.js'
+import { usePlayingFrame, usePlayingVisualFrame } from '../../lib/usePlayingFrame.js'
+import { createTemplateInstancePool } from '../../lib/templateInstancePool.js'
 import { emitSfx } from '../../lib/sfxEvents.js'
 import { playerPos } from '../../lib/refs.js'
 import { useGameStore } from '../../store/useGameStore.js'
@@ -75,8 +76,27 @@ export function PencilModel() {
   )
 }
 
-function Projectile({ id, position, yaw, damage, speed, pierce, targetIndex, targetGeneration, targetSpecial, critChance, critMultiplier, onExpire }) {
-  const visualRef = useRef()
+// 날아가는 연필은 연필마다 모델을 마운트하지 않는다. PencilThrow가 숨긴 PencilModel 하나를
+// Studio 튜닝 그대로 들고, 파츠마다 InstancedMesh 하나(lib/templateInstancePool.js)로 모든 연필을
+// 그린다: 연필 N개 = 드로우콜 8개. 연필은 풀 슬롯 하나를 빌려 자기 월드 행렬만 쓴다.
+const PENCIL_POOL_CAPACITY = 64
+let _activePencilPool = null
+// 테스트용: 지금 화면에 있는 연필 수 = 풀의 사용 중 슬롯 수.
+export function getActivePencilPool() {
+  return _activePencilPool
+}
+
+const _pencilObjectMatrix = new THREE.Matrix4()
+function writePencilSlot(pool, slot, p, yaw) {
+  // 예전 <group position={p} rotation={[0, yaw, 0]}>와 같은 행렬.
+  _pencilObjectMatrix.makeRotationY(yaw).setPosition(p.x, p.y, p.z)
+  pool.writeSlot(slot, _pencilObjectMatrix)
+}
+
+function Projectile({ id, position, yaw, damage, speed, pierce, targetIndex, targetGeneration, targetSpecial, critChance, critMultiplier, onExpire, pool }) {
+  const slotRef = useRef(-1)
+  const yawRef = useRef(yaw)
+  const visualDirtyRef = useRef(false)
   const hitsLeftRef = useRef(pierce ?? 1)    // pierce=N: N명까지 관통
   const hitIndicesRef = useRef(new Int16Array(16))
   const hitGenerationsRef = useRef(new Uint16Array(16))
@@ -149,10 +169,8 @@ function Projectile({ id, position, yaw, damage, speed, pierce, targetIndex, tar
     const sweepCount = scanSweptCapsuleEnemiesInto(sweepScratch, p.x, p.z, nextX, nextZ, 0.34, sweepCandidateLimit)
     p.x = nextX
     p.z = nextZ
-    if (visualRef.current) {
-      visualRef.current.position.set(p.x, p.y, p.z)
-      visualRef.current.rotation.y = Math.atan2(vx, vz)
-    }
+    yawRef.current = Math.atan2(vx, vz)
+    visualDirtyRef.current = true
     for (let hitIndex = 0; hitIndex < sweepCount && hitsLeftRef.current > 0; hitIndex += 1) {
       const special = sweepScratch.special[hitIndex]
       const index = sweepScratch.indices[hitIndex]
@@ -162,15 +180,48 @@ function Projectile({ id, position, yaw, damage, speed, pierce, targetIndex, tar
     }
   })
 
-  return (
-    <group ref={visualRef} position={position} rotation={[0, yaw, 0]}>
-      <PencilModel />
-    </group>
-  )
+  // 슬롯은 마운트 직후(첫 프레임 전)에 빌려 시작 위치를 바로 쓴다 — 예전 그룹의 첫 프레임과 같다.
+  useLayoutEffect(() => {
+    if (!pool) return undefined
+    const slot = pool.allocate()
+    slotRef.current = slot
+    writePencilSlot(pool, slot, positionRef.current, yawRef.current)
+    return () => {
+      pool.release(slot)
+      slotRef.current = -1
+    }
+  }, [pool])
+
+  // 화면 쓰기는 렌더 프레임당 한 번. 고정 스텝이 여러 번 돌아도 마지막 위치만 쓴다.
+  usePlayingVisualFrame(() => {
+    if (!visualDirtyRef.current || !pool || slotRef.current < 0) return
+    visualDirtyRef.current = false
+    writePencilSlot(pool, slotRef.current, positionRef.current, yawRef.current)
+  })
+
+  return null
 }
 
 export function PencilThrow() {
   const [projectiles, activeProjectilesRef, requestProjectiles, expire] = useDeferredProjectileState()
+  const templateRef = useRef(null)
+  const pool = useMemo(() => createTemplateInstancePool({ name: 'pencil-pool', capacity: PENCIL_POOL_CAPACITY }), [])
+  // 템플릿의 StudioTunedGroup 레이아웃 이펙트(튜닝 적용)가 먼저 돈 뒤 파츠 행렬·재질을 읽는다.
+  useLayoutEffect(() => {
+    pool.syncTemplate(templateRef.current)
+  })
+  useLayoutEffect(() => {
+    _activePencilPool = pool
+    return () => {
+      if (_activePencilPool === pool) _activePencilPool = null
+      pool.dispose()
+    }
+  }, [pool])
+  // Studio Apply가 실행 중에 오면 다음 프레임에 같은 값이 모든 연필에 반영된다.
+  // 연필 슬롯 쓰기보다 먼저 구독되므로(연필보다 먼저 마운트) 같은 프레임 안에서 순서가 맞다.
+  usePlayingVisualFrame(() => {
+    pool.syncTemplate(templateRef.current)
+  })
   const lastFireRef = useRef(0)
   const targetScratchRef = useRef(createWeaponTargetScratch(8))
   const weapons = useGameStore((s) => s.weapons)
@@ -248,8 +299,13 @@ export function PencilThrow() {
 
   return (
     <>
+      {/* 보이지 않는 Studio 튜닝 원본. 실제 그리기는 pool.root의 InstancedMesh가 한다. */}
+      <group ref={templateRef} visible={false}>
+        <PencilModel />
+      </group>
+      <primitive object={pool.root} />
       {projectiles.map((p) => (
-        <Projectile key={p.id} {...p} onExpire={expire} />
+        <Projectile key={p.id} {...p} pool={pool} onExpire={expire} />
       ))}
     </>
   )

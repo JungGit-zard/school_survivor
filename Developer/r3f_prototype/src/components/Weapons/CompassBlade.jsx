@@ -1,6 +1,6 @@
 import { useRef, useMemo, useCallback, useEffect } from 'react'
 import * as THREE from 'three'
-import { usePlayingFrame } from '../../lib/usePlayingFrame.js'
+import { usePlayingFrame, usePlayingVisualFrame } from '../../lib/usePlayingFrame.js'
 import { emitSfx } from '../../lib/sfxEvents.js'
 import { playerPos } from '../../lib/refs.js'
 import { useGameStore } from '../../store/useGameStore.js'
@@ -16,6 +16,7 @@ import { applyRadialDamage, createWeaponTargetScratch, resolveWeaponTarget, scan
 import { applyEnemyHit, isEnemyHitLive } from '../../lib/weaponCollision.js'
 import { useDeferredProjectileState } from '../../lib/useDeferredProjectileState.js'
 import { outlineMat, toonMat, inflateScale } from '../../lib/toon.js'
+import { getWeaponGeo } from '../../lib/weaponModelCache.js'
 import StudioTunedGroup from '../StudioTunedGroup.jsx'
 
 let _compassExplosionId = 0
@@ -178,8 +179,14 @@ function CompassBladeExplosion({ id, x, z, radius, onDone }) {
       blending: THREE.AdditiveBlending,
     }),
   }), [])
+  // 폭발마다 투명도가 따로 움직여 재질은 폭발별이다. <primitive>·prop 재질은 R3F가 해제하지 않으므로
+  // 언마운트 때 직접 해제한다(예전에는 폭발마다 5개가 쌓였다).
+  useEffect(() => () => {
+    Object.values(mats).forEach((material) => material.dispose())
+  }, [mats])
 
-  usePlayingFrame((_, delta) => {
+  // 화면 연출만 한다(나이에 비례한 크기·투명도) — 렌더 프레임당 한 번, 같은 누적 시간.
+  usePlayingVisualFrame((_, delta) => {
     ageRef.current += delta
     const t = Math.min(1, ageRef.current / COMPASS_BLADE_EXPLOSION_DURATION_SEC)
     // 크기는 e(앞으로 몰린 확산), 불투명도는 t(선형 수명). 예전엔 둘 다 t라 링이 실제
@@ -216,20 +223,16 @@ function CompassBladeExplosion({ id, x, z, radius, onDone }) {
 
   return (
     <group ref={groupRef} position={[x, 0.14, z]} renderOrder={15}>
-      <mesh ref={flashRef} rotation={[-Math.PI / 2, 0, 0]} userData={{ baseOpacity: 0.92 }}>
-        <circleGeometry args={[0.5, 48]} />
+      <mesh ref={flashRef} rotation={[-Math.PI / 2, 0, 0]} userData={{ baseOpacity: 0.92 }} geometry={getWeaponGeo('circle', 0.5, 48)}>
         <primitive object={mats.flash} attach="material" />
       </mesh>
-      <mesh ref={innerRingRef} rotation={[-Math.PI / 2, 0, 0]} userData={{ baseOpacity: 0.84 }}>
-        <ringGeometry args={[0.28, 0.5, 56]} />
+      <mesh ref={innerRingRef} rotation={[-Math.PI / 2, 0, 0]} userData={{ baseOpacity: 0.84 }} geometry={getWeaponGeo('ring', 0.28, 0.5, 56)}>
         <primitive object={mats.innerRing} attach="material" />
       </mesh>
-      <mesh ref={outerRingRef} rotation={[-Math.PI / 2, 0, 0]} userData={{ baseOpacity: 0.72 }}>
-        <ringGeometry args={[0.48, 0.72, 64]} />
+      <mesh ref={outerRingRef} rotation={[-Math.PI / 2, 0, 0]} userData={{ baseOpacity: 0.72 }} geometry={getWeaponGeo('ring', 0.48, 0.72, 64)}>
         <primitive object={mats.outerRing} attach="material" />
       </mesh>
-      <mesh ref={burstRef} position={[0, 0.16, 0]} userData={{ baseOpacity: 0.62 }}>
-        <sphereGeometry args={[0.22, 12, 8]} />
+      <mesh ref={burstRef} position={[0, 0.16, 0]} userData={{ baseOpacity: 0.62 }} geometry={getWeaponGeo('sphere', 0.22, 12, 8)}>
         <primitive object={mats.burst} attach="material" />
       </mesh>
       {Array.from({ length: 16 }, (_, index) => {
@@ -242,10 +245,7 @@ function CompassBladeExplosion({ id, x, z, radius, onDone }) {
             position={[Math.sin(angle) * (longSpark ? 0.68 : 0.5), 0.06, Math.cos(angle) * (longSpark ? 0.68 : 0.5)]}
             rotation={[0, angle, longSpark ? 0.48 : -0.36]}
             scale={[longSpark ? 0.08 : 0.055, 0.035, longSpark ? 0.46 : 0.3]}
-            userData={{ baseOpacity: longSpark ? 0.95 : 0.78 }}
-          >
-            <boxGeometry args={[1, 1, 1]} />
-          </mesh>
+            userData={{ baseOpacity: longSpark ? 0.95 : 0.78 }} geometry={getWeaponGeo('box', 1, 1, 1)} />
         )
       })}
     </group>

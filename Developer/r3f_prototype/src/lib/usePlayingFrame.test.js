@@ -9,7 +9,7 @@ describe('shouldRunGameFrame', () => {
 
   it('delegates playing callbacks to the shared fixed-step clock', () => {
     const source = readFileSync(new URL('./usePlayingFrame.js', import.meta.url), 'utf8')
-    expect(source).toContain("import { createGameplayFixedStepClock, runGameplayFixedSteps } from './gameplayFrameTime.js'")
+    expect(source).toContain("import { GAMEPLAY_FIXED_STEP, consumeGameplayFixedSteps, createGameplayFixedStepClock, runGameplayFixedSteps } from './gameplayFrameTime.js'")
     expect(source).toContain('runGameplayFixedSteps(clockRef.current, delta, (fixedDelta) => callback(state, fixedDelta))')
   })
 

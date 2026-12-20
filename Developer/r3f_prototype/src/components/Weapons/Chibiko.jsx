@@ -14,6 +14,7 @@ import { createWeaponTargetScratch, resolveWeaponTarget, scanClosestEnemiesInto,
 import { applyEnemyHit, isEnemyHitLive } from '../../lib/weaponCollision.js'
 import { useDeferredProjectileState } from '../../lib/useDeferredProjectileState.js'
 import { outlineMat, toonMat, inflateScale } from '../../lib/toon.js'
+import { getWeaponGeo, lazyWeaponAssets } from '../../lib/weaponModelCache.js'
 import StudioTunedGroup, { composeStudioPartPosition, composeStudioPartRotation } from '../StudioTunedGroup.jsx'
 
 let _chibikoPencilId = 0
@@ -116,34 +117,29 @@ export function ChibikoModel({ attackPhaseRef }) {
   )
 }
 
+// 치비코 연필은 던질 때마다 마운트된다. 재질·지오메트리는 모듈 싱글턴으로 공유한다.
+// 연필 무기(Pencil.jsx getPencilModelAssets)의 재질과는 일부러 나눈다 — 그쪽은 Studio 튜닝이
+// 제자리에서 정규화하고(emissive 등), 이 모델은 StudioTunedGroup 밖이라 원래 값 그대로 그려야 한다.
+const getChibikoPencilAssets = lazyWeaponAssets(() => ({
+  outline: outlineMat(0.98),
+  woodMat: toonMat(0xd89646, 0.04),
+  graphiteMat: toonMat(0x1c1c22, 0),
+  bodyMat: toonMat(0xffcf24, 0.035),
+  bandMat: toonMat(0xd9d9e8, 0.025),
+  eraserMat: toonMat(0xf05a78, 0.035),
+}))
+
 export function ChibikoPencilModel() {
-  const outline = useMemo(() => outlineMat(0.98), [])
-  const woodMat = useMemo(() => toonMat(0xd89646, 0.04), [])
-  const graphiteMat = useMemo(() => toonMat(0x1c1c22, 0), [])
-  const bodyMat = useMemo(() => toonMat(0xffcf24, 0.035), [])
-  const bandMat = useMemo(() => toonMat(0xd9d9e8, 0.025), [])
-  const eraserMat = useMemo(() => toonMat(0xf05a78, 0.035), [])
+  const { outline, woodMat, graphiteMat, bodyMat, bandMat, eraserMat } = getChibikoPencilAssets()
 
   return (
     <group rotation={[Math.PI / 2, 0, 0]} scale={[0.26, 0.26, 0.26]}>
-      <mesh material={outline} scale={[1.14, 1.08, 1.14]}>
-        <cylinderGeometry args={[0.075, 0.075, 0.58, 6]} />
-      </mesh>
-      <mesh material={bodyMat}>
-        <cylinderGeometry args={[0.075, 0.075, 0.58, 6]} />
-      </mesh>
-      <mesh material={woodMat} position={[0, 0.4, 0]}>
-        <coneGeometry args={[0.085, 0.22, 6]} />
-      </mesh>
-      <mesh material={graphiteMat} position={[0, 0.56, 0]}>
-        <coneGeometry args={[0.042, 0.1, 6]} />
-      </mesh>
-      <mesh material={bandMat} position={[0, -0.33, 0]}>
-        <cylinderGeometry args={[0.078, 0.078, 0.08, 6]} />
-      </mesh>
-      <mesh material={eraserMat} position={[0, -0.43, 0]}>
-        <cylinderGeometry args={[0.073, 0.073, 0.14, 6]} />
-      </mesh>
+      <mesh material={outline} scale={[1.14, 1.08, 1.14]} geometry={getWeaponGeo('cylinder', 0.075, 0.075, 0.58, 6)} />
+      <mesh material={bodyMat} geometry={getWeaponGeo('cylinder', 0.075, 0.075, 0.58, 6)} />
+      <mesh material={woodMat} position={[0, 0.4, 0]} geometry={getWeaponGeo('cone', 0.085, 0.22, 6)} />
+      <mesh material={graphiteMat} position={[0, 0.56, 0]} geometry={getWeaponGeo('cone', 0.042, 0.1, 6)} />
+      <mesh material={bandMat} position={[0, -0.33, 0]} geometry={getWeaponGeo('cylinder', 0.078, 0.078, 0.08, 6)} />
+      <mesh material={eraserMat} position={[0, -0.43, 0]} geometry={getWeaponGeo('cylinder', 0.073, 0.073, 0.14, 6)} />
     </group>
   )
 }

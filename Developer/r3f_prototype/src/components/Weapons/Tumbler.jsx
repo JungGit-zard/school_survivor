@@ -1,6 +1,6 @@
-import { useRef, useMemo, useEffect } from 'react'
+import { useRef, useMemo, useEffect, useLayoutEffect } from 'react'
 import * as THREE from 'three'
-import { usePlayingFrame } from '../../lib/usePlayingFrame.js'
+import { usePlayingFrame, usePlayingVisualFrame } from '../../lib/usePlayingFrame.js'
 import { emitSfx } from '../../lib/sfxEvents.js'
 import { playerPos } from '../../lib/refs.js'
 import { useGameStore } from '../../store/useGameStore.js'
@@ -10,10 +10,24 @@ import { createWeaponTargetScratch, resolveWeaponTarget, scanOrbitEnemiesInto } 
 import { tumblerHitMultiplier } from '../../lib/tumblerFalloff.js'
 import { consumeTumblerDurability, tumblerWearTint } from '../../lib/tumblerDurability.js'
 import StudioTunedGroup from '../StudioTunedGroup.jsx'
+import { createTemplateInstancePool } from '../../lib/templateInstancePool.js'
 
 const TUMBLER_BODY_HEX = 0x68d8ee
 // 내구력 신호: 남은 내구력 30% 아래에서 몸통이 이 색으로 물든다 (lib/tumblerDurability.js tumblerWearTint).
 const TUMBLER_WORN_COLOR = new THREE.Color(0xe8453c)
+const TUMBLER_MAX_COUNT = 3
+const _hiddenSlot = new THREE.Matrix4().makeScale(0, 0, 0)
+
+// 궤도 텀블러 1~3개의 몸통 외 파츠(외곽선 3·뚜껑·손잡이·빨대)를 파츠당 InstancedMesh 하나로 그린다
+// (lib/templateInstancePool.js, 연필과 같은 방식). 몸통만 텀블러별 일반 메시로 남는다 — 내구력 색이
+// 텀블러마다 달라 재질을 나눠 쓸 수 없다. 각 텀블러는 TumblerModel을 그대로 마운트해 Studio 튜닝과
+// 몸통 칠을 예전대로 받고, 몸통이 아닌 메시만 숨긴다(풀이 대신 그린다).
+function hideNonBodyMeshes(root, bodyMesh) {
+  if (!root?.isObject3D || !bodyMesh) return
+  root.traverse((object) => {
+    if (object.isMesh && object !== bodyMesh && object.visible) object.visible = false
+  })
+}
 
 // bodyMeshRef: 궤도 텀블러가 내구력 색을 칠할 몸통 메시를 받는다. 그래픽 스튜디오 미리보기는 넘기지 않는다.
 // 재질이 아니라 메시를 넘기는 이유: Studio 재질 튜닝은 메시 재질을 복제본으로 교체하므로,
@@ -80,6 +94,14 @@ export function TumblerOrbit() {
     material: null, tint: -1, base: new THREE.Color(), painted: new THREE.Color(),
   })))
   const weapons = useGameStore((s) => s.weapons)
+  const templateRef = useRef(null)
+  const templateBodyRef = useRef(null)
+  const slotsRef = useRef([])
+  const pool = useMemo(() => createTemplateInstancePool({
+    name: 'tumbler-pool',
+    capacity: TUMBLER_MAX_COUNT,
+    include: (mesh) => mesh !== templateBodyRef.current,
+  }), [])
 
   usePlayingFrame(({ clock }) => {
     const w = weapons.tumbler
@@ -217,6 +239,38 @@ export function TumblerOrbit() {
     }
   })
 
+  // 풀 동기화 — 렌더 프레임당 한 번, 궤도 스텝이 그룹 자세를 쓴 뒤에 돈다(같은 컴포넌트 안 구독 순서).
+  // 깨진 텀블러(그룹 visible=false)는 슬롯을 0 크기로 둔다.
+  const syncTumblerPool = () => {
+    pool.syncTemplate(templateRef.current)
+    const slots = slotsRef.current
+    for (let i = 0; i < slots.length; i += 1) {
+      const group = visualRefs.current[i]
+      if (!group?.isObject3D) continue
+      hideNonBodyMeshes(group, bodyMeshRefs.current[i].current)
+      if (group.visible) {
+        group.updateMatrix()
+        pool.writeSlot(slots[i], group.matrix)
+      } else {
+        pool.writeSlot(slots[i], _hiddenSlot)
+      }
+    }
+  }
+  usePlayingVisualFrame(syncTumblerPool)
+
+  const tumblerActive = !!weapons.tumbler?.active
+  const tumblerSlotCount = tumblerActive ? Math.max(1, Math.min(TUMBLER_MAX_COUNT, weapons.tumbler.count ?? 1)) : 0
+  useLayoutEffect(() => {
+    const slots = Array.from({ length: tumblerSlotCount }, () => pool.allocate())
+    slotsRef.current = slots
+    syncTumblerPool()
+    return () => {
+      slots.forEach((slot) => pool.release(slot))
+      slotsRef.current = []
+    }
+  }, [pool, tumblerSlotCount])
+  useEffect(() => () => pool.dispose(), [pool])
+
   // ponytail: 텀블러는 항상 활성, fire 이벤트 없으므로 활성화 시점에 1회 emit
   // ref는 런이 바뀌어도 살아남으므로 활성화될 때 내구력 상태를 비운다(오리요강과 같은 이유).
   useEffect(() => {
@@ -234,6 +288,11 @@ export function TumblerOrbit() {
 
   return (
     <>
+      {/* 풀의 기준 모델: 숨긴 채 Studio 튜닝만 받는다. */}
+      <group ref={templateRef} visible={false}>
+        <TumblerModel bodyMeshRef={templateBodyRef} />
+      </group>
+      <primitive object={pool.root} />
       {Array.from({ length: tumblerCount }, (_, idx) => (
         <group key={`tumbler-visual-${idx}`} ref={(node) => { visualRefs.current[idx] = node }}>
           <TumblerModel bodyMeshRef={bodyMeshRefs.current[idx]} />

@@ -1,6 +1,7 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { outlineMat, toonMat, inflateScale } from '../../lib/toon.js'
+import { getWeaponGeo, lazyWeaponAssets } from '../../lib/weaponModelCache.js'
 import StudioTunedGroup from '../StudioTunedGroup.jsx'
 import { usePlayingFrame } from '../../lib/usePlayingFrame.js'
 import { emitSfx } from '../../lib/sfxEvents.js'
@@ -64,6 +65,22 @@ export function bikittyBladeShape(segment) {
 const BLADE_COOL_COLOR = new THREE.Color(0xdce6ee)
 const BLADE_HOT_COLOR = new THREE.Color(0xff3a1e)
 
+// 재질은 모듈 싱글턴(Pencil.jsx getPencilModelAssets와 같은 이유, lib/weaponModelCache.js).
+// 날 끝 가열 재질만 예외다(아래 BikittyCutterModel).
+const getBikittyAssets = lazyWeaponAssets(() => ({
+  bodyMat: toonMat(0xef3084, 0.1),
+  gripMat: toonMat(0xbc3b6b, 0.06),
+  railMat: toonMat(0xfe7db7, 0.08),
+  bladeMat: toonMat(0xdce6ee, 0.06),
+  edgeMat: toonMat(0xffffff, 0.12),
+  furMat: toonMat(0xfdfdfd, 0.09),
+  earInnerMat: toonMat(0xffb7c8, 0.1),
+  eyeMat: toonMat(0x1a1420, 0.02),
+  noseMat: toonMat(0xff9db4, 0.12),
+  whiskerMat: toonMat(0xd8dde6, 0.06),
+  outMat: outlineMat(0.96),
+}))
+
 /**
  * 바이키티 커터칼 모델.
  *
@@ -75,149 +92,83 @@ const BLADE_HOT_COLOR = new THREE.Color(0xff3a1e)
 export function BikittyCutterModel({ segment = 0 }) {
   const blade = useMemo(() => bikittyBladeShape(segment), [segment])
 
-  const bodyMat = useMemo(() => toonMat(0xef3084, 0.1), [])
-  const gripMat = useMemo(() => toonMat(0xbc3b6b, 0.06), [])
-  const railMat = useMemo(() => toonMat(0xfe7db7, 0.08), [])
-  const bladeMat = useMemo(() => toonMat(0xdce6ee, 0.06), [])
-  const edgeMat = useMemo(() => toonMat(0xffffff, 0.12), [])
+  const {
+    bodyMat, gripMat, railMat, bladeMat, edgeMat,
+    furMat, earInnerMat, eyeMat, noseMat, whiskerMat, outMat,
+  } = getBikittyAssets()
   // 날 끝 가열: 색은 은색→적열, emissive는 0.05→1.0.
+  // 단계가 바뀔 때마다 새 재질이다. StudioTunedGroup은 마운트·튜닝 변경 때만 재질을 정규화하므로,
+  // 단계별로 캐시해 재사용하면 한 번 정규화된 재질이 다음 순환에 섞여 날 끝 색이 달라진다.
+  // 그래서 예전처럼 새로 만들되, 바뀐 옛 재질은 해제한다(예전에는 벨 때마다 하나씩 쌓였다).
   const tipMat = useMemo(() => {
     const color = BLADE_COOL_COLOR.clone().lerp(BLADE_HOT_COLOR, blade.heat)
     return toonMat(color.getHex(), 0.05 + blade.heat * 0.95)
   }, [blade.heat])
-  const furMat = useMemo(() => toonMat(0xfdfdfd, 0.09), [])
-  const earInnerMat = useMemo(() => toonMat(0xffb7c8, 0.1), [])
-  const eyeMat = useMemo(() => toonMat(0x1a1420, 0.02), [])
-  const noseMat = useMemo(() => toonMat(0xff9db4, 0.12), [])
-  const whiskerMat = useMemo(() => toonMat(0xd8dde6, 0.06), [])
-  const outMat = useMemo(() => outlineMat(0.96), [])
+  useEffect(() => () => tipMat.dispose(), [tipMat])
 
   return (
     <StudioTunedGroup itemId="weapon-bikitty-cutter">
       <group scale={[0.5, 0.5, 0.5]} rotation={[0.12, 0, -0.08]}>
         {/* 하우징 — 커터칼보다 크고 두꺼운 공업용 몸통 */}
-        <mesh material={outMat} position={[0, 0, -0.16]} scale={inflateScale([1.09, 1.1, 1.05])}>
-          <boxGeometry args={[0.3, 0.26, 0.96]} />
-        </mesh>
-        <mesh material={bodyMat} position={[0, 0, -0.16]}>
-          <boxGeometry args={[0.3, 0.26, 0.96]} />
-        </mesh>
+        <mesh material={outMat} position={[0, 0, -0.16]} scale={inflateScale([1.09, 1.1, 1.05])} geometry={getWeaponGeo('box', 0.3, 0.26, 0.96)} />
+        <mesh material={bodyMat} position={[0, 0, -0.16]} geometry={getWeaponGeo('box', 0.3, 0.26, 0.96)} />
 
         {/* 뒤꿈치 블록 — 옆에서 봤을 때 L자 실루엣을 만드는 파트 */}
-        <mesh material={outMat} position={[0, -0.24, -0.5]} scale={inflateScale([1.1, 1.08, 1.08])}>
-          <boxGeometry args={[0.28, 0.32, 0.34]} />
-        </mesh>
-        <mesh material={gripMat} position={[0, -0.24, -0.5]}>
-          <boxGeometry args={[0.28, 0.32, 0.34]} />
-        </mesh>
+        <mesh material={outMat} position={[0, -0.24, -0.5]} scale={inflateScale([1.1, 1.08, 1.08])} geometry={getWeaponGeo('box', 0.28, 0.32, 0.34)} />
+        <mesh material={gripMat} position={[0, -0.24, -0.5]} geometry={getWeaponGeo('box', 0.28, 0.32, 0.34)} />
 
         {/* 그립 패널 — 바이키티 아이콘의 진한 분홍색 */}
-        <mesh material={gripMat} position={[0, 0.135, -0.28]}>
-          <boxGeometry args={[0.22, 0.04, 0.5]} />
-        </mesh>
-        <mesh material={gripMat} position={[0.156, 0, -0.28]}>
-          <boxGeometry args={[0.02, 0.2, 0.5]} />
-        </mesh>
-        <mesh material={gripMat} position={[-0.156, 0, -0.28]}>
-          <boxGeometry args={[0.02, 0.2, 0.5]} />
-        </mesh>
+        <mesh material={gripMat} position={[0, 0.135, -0.28]} geometry={getWeaponGeo('box', 0.22, 0.04, 0.5)} />
+        <mesh material={gripMat} position={[0.156, 0, -0.28]} geometry={getWeaponGeo('box', 0.02, 0.2, 0.5)} />
+        <mesh material={gripMat} position={[-0.156, 0, -0.28]} geometry={getWeaponGeo('box', 0.02, 0.2, 0.5)} />
 
         {/* 날 밀개 슬라이더 + 가이드 레일 */}
-        <mesh material={outMat} position={[0, 0.16, 0.02]} scale={inflateScale([1.14, 1.14, 1.1])}>
-          <boxGeometry args={[0.12, 0.07, 0.16]} />
-        </mesh>
-        <mesh material={railMat} position={[0, 0.16, 0.02]}>
-          <boxGeometry args={[0.12, 0.07, 0.16]} />
-        </mesh>
-        <mesh material={railMat} position={[0, 0.132, 0.14]}>
-          <boxGeometry args={[0.05, 0.02, 0.42]} />
-        </mesh>
+        <mesh material={outMat} position={[0, 0.16, 0.02]} scale={inflateScale([1.14, 1.14, 1.1])} geometry={getWeaponGeo('box', 0.12, 0.07, 0.16)} />
+        <mesh material={railMat} position={[0, 0.16, 0.02]} geometry={getWeaponGeo('box', 0.12, 0.07, 0.16)} />
+        <mesh material={railMat} position={[0, 0.132, 0.14]} geometry={getWeaponGeo('box', 0.05, 0.02, 0.42)} />
 
         {/* 앞 칼라 — 날이 빠져나오는 구멍 */}
-        <mesh material={outMat} position={[0, 0.02, 0.38]} scale={inflateScale([1.1, 1.1, 1.08])}>
-          <boxGeometry args={[0.24, 0.2, 0.2]} />
-        </mesh>
-        <mesh material={railMat} position={[0, 0.02, 0.38]}>
-          <boxGeometry args={[0.24, 0.2, 0.2]} />
-        </mesh>
+        <mesh material={outMat} position={[0, 0.02, 0.38]} scale={inflateScale([1.1, 1.1, 1.08])} geometry={getWeaponGeo('box', 0.24, 0.2, 0.2)} />
+        <mesh material={railMat} position={[0, 0.02, 0.38]} geometry={getWeaponGeo('box', 0.24, 0.2, 0.2)} />
 
         {/* 날 — segment에 따라 z 길이와 위치가 함께 늘어난다(아웃라인도 동일) */}
         <mesh
           material={outMat}
           position={[0, 0.02, blade.centerZ]}
-          scale={inflateScale([1.12, 1.13, 1.02])}
-        >
-          <boxGeometry args={[BLADE_WIDTH, BLADE_THICKNESS, blade.length]} />
-        </mesh>
-        <mesh material={bladeMat} position={[0, 0.02, blade.centerZ]}>
-          <boxGeometry args={[BLADE_WIDTH, BLADE_THICKNESS, blade.length]} />
-        </mesh>
+          scale={inflateScale([1.12, 1.13, 1.02])} geometry={getWeaponGeo('box', BLADE_WIDTH, BLADE_THICKNESS, blade.length)} />
+        <mesh material={bladeMat} position={[0, 0.02, blade.centerZ]} geometry={getWeaponGeo('box', BLADE_WIDTH, BLADE_THICKNESS, blade.length)} />
         {/* 날 등쪽 절단선(칸 구분) 하이라이트 */}
-        <mesh material={edgeMat} position={[0.058, 0.076, blade.centerZ]}>
-          <boxGeometry args={[0.03, 0.018, blade.length * 0.96]} />
-        </mesh>
+        <mesh material={edgeMat} position={[0.058, 0.076, blade.centerZ]} geometry={getWeaponGeo('box', 0.03, 0.018, blade.length * 0.96)} />
         {/* 날 끝 가열부 */}
-        <mesh material={tipMat} position={[0, 0.02, blade.tipZ - 0.08]}>
-          <boxGeometry args={[BLADE_WIDTH * 1.02, BLADE_THICKNESS * 1.02, 0.16]} />
-        </mesh>
+        <mesh material={tipMat} position={[0, 0.02, blade.tipZ - 0.08]} geometry={getWeaponGeo('box', BLADE_WIDTH * 1.02, BLADE_THICKNESS * 1.02, 0.16)} />
 
         {/* ── 그립 엔드 장식: 오리지널 카툰 흰 고양이 머리 ── */}
         <group position={[0, 0.1, -0.8]}>
           {/* 머리 */}
-          <mesh material={outMat} scale={inflateScale([1.07, 1.07, 1.07])}>
-            <sphereGeometry args={[0.22, 14, 12]} />
-          </mesh>
-          <mesh material={furMat}>
-            <sphereGeometry args={[0.22, 14, 12]} />
-          </mesh>
+          <mesh material={outMat} scale={inflateScale([1.07, 1.07, 1.07])} geometry={getWeaponGeo('sphere', 0.22, 14, 12)} />
+          <mesh material={furMat} geometry={getWeaponGeo('sphere', 0.22, 14, 12)} />
 
           {/* 뾰족한 두 귀 */}
-          <mesh material={outMat} position={[-0.13, 0.21, -0.02]} rotation={[0, 0, 0.22]} scale={inflateScale([1.1, 1.1, 1.1])}>
-            <coneGeometry args={[0.085, 0.19, 4]} />
-          </mesh>
-          <mesh material={furMat} position={[-0.13, 0.21, -0.02]} rotation={[0, 0, 0.22]}>
-            <coneGeometry args={[0.085, 0.19, 4]} />
-          </mesh>
-          <mesh material={earInnerMat} position={[-0.13, 0.2, -0.07]} rotation={[0, 0, 0.22]}>
-            <coneGeometry args={[0.045, 0.11, 4]} />
-          </mesh>
+          <mesh material={outMat} position={[-0.13, 0.21, -0.02]} rotation={[0, 0, 0.22]} scale={inflateScale([1.1, 1.1, 1.1])} geometry={getWeaponGeo('cone', 0.085, 0.19, 4)} />
+          <mesh material={furMat} position={[-0.13, 0.21, -0.02]} rotation={[0, 0, 0.22]} geometry={getWeaponGeo('cone', 0.085, 0.19, 4)} />
+          <mesh material={earInnerMat} position={[-0.13, 0.2, -0.07]} rotation={[0, 0, 0.22]} geometry={getWeaponGeo('cone', 0.045, 0.11, 4)} />
 
-          <mesh material={outMat} position={[0.13, 0.21, -0.02]} rotation={[0, 0, -0.22]} scale={inflateScale([1.1, 1.1, 1.1])}>
-            <coneGeometry args={[0.085, 0.19, 4]} />
-          </mesh>
-          <mesh material={furMat} position={[0.13, 0.21, -0.02]} rotation={[0, 0, -0.22]}>
-            <coneGeometry args={[0.085, 0.19, 4]} />
-          </mesh>
-          <mesh material={earInnerMat} position={[0.13, 0.2, -0.07]} rotation={[0, 0, -0.22]}>
-            <coneGeometry args={[0.045, 0.11, 4]} />
-          </mesh>
+          <mesh material={outMat} position={[0.13, 0.21, -0.02]} rotation={[0, 0, -0.22]} scale={inflateScale([1.1, 1.1, 1.1])} geometry={getWeaponGeo('cone', 0.085, 0.19, 4)} />
+          <mesh material={furMat} position={[0.13, 0.21, -0.02]} rotation={[0, 0, -0.22]} geometry={getWeaponGeo('cone', 0.085, 0.19, 4)} />
+          <mesh material={earInnerMat} position={[0.13, 0.2, -0.07]} rotation={[0, 0, -0.22]} geometry={getWeaponGeo('cone', 0.045, 0.11, 4)} />
 
           {/* 검은 점눈 2개 — 머리 앞면(-z) 밖으로 살짝 튀어나오게 둔다 */}
-          <mesh material={eyeMat} position={[-0.082, 0.045, -0.198]}>
-            <boxGeometry args={[0.045, 0.055, 0.05]} />
-          </mesh>
-          <mesh material={eyeMat} position={[0.082, 0.045, -0.198]}>
-            <boxGeometry args={[0.045, 0.055, 0.05]} />
-          </mesh>
+          <mesh material={eyeMat} position={[-0.082, 0.045, -0.198]} geometry={getWeaponGeo('box', 0.045, 0.055, 0.05)} />
+          <mesh material={eyeMat} position={[0.082, 0.045, -0.198]} geometry={getWeaponGeo('box', 0.045, 0.055, 0.05)} />
 
           {/* 작은 분홍 코 */}
-          <mesh material={noseMat} position={[0, -0.035, -0.212]}>
-            <boxGeometry args={[0.05, 0.036, 0.045]} />
-          </mesh>
+          <mesh material={noseMat} position={[0, -0.035, -0.212]} geometry={getWeaponGeo('box', 0.05, 0.036, 0.045)} />
 
           {/* 수염 */}
-          <mesh material={whiskerMat} position={[-0.15, -0.05, -0.16]} rotation={[0, 0, 0.16]}>
-            <boxGeometry args={[0.2, 0.014, 0.014]} />
-          </mesh>
-          <mesh material={whiskerMat} position={[-0.15, -0.095, -0.15]} rotation={[0, 0, -0.12]}>
-            <boxGeometry args={[0.18, 0.014, 0.014]} />
-          </mesh>
-          <mesh material={whiskerMat} position={[0.15, -0.05, -0.16]} rotation={[0, 0, -0.16]}>
-            <boxGeometry args={[0.2, 0.014, 0.014]} />
-          </mesh>
-          <mesh material={whiskerMat} position={[0.15, -0.095, -0.15]} rotation={[0, 0, 0.12]}>
-            <boxGeometry args={[0.18, 0.014, 0.014]} />
-          </mesh>
+          <mesh material={whiskerMat} position={[-0.15, -0.05, -0.16]} rotation={[0, 0, 0.16]} geometry={getWeaponGeo('box', 0.2, 0.014, 0.014)} />
+          <mesh material={whiskerMat} position={[-0.15, -0.095, -0.15]} rotation={[0, 0, -0.12]} geometry={getWeaponGeo('box', 0.18, 0.014, 0.014)} />
+          <mesh material={whiskerMat} position={[0.15, -0.05, -0.16]} rotation={[0, 0, -0.16]} geometry={getWeaponGeo('box', 0.2, 0.014, 0.014)} />
+          <mesh material={whiskerMat} position={[0.15, -0.095, -0.15]} rotation={[0, 0, 0.12]} geometry={getWeaponGeo('box', 0.18, 0.014, 0.014)} />
         </group>
       </group>
     </StudioTunedGroup>

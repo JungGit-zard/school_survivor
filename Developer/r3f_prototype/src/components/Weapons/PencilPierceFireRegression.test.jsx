@@ -10,6 +10,8 @@ vi.mock('../../lib/usePlayingFrame.js', () => ({
   usePlayingFrame: (callback) => {
     frameCallbacks.push(callback)
   },
+  // Visual-only slot writes stay out of frameCallbacks so the positional indexes below keep meaning.
+  usePlayingVisualFrame: () => {},
 }))
 
 vi.mock('../../lib/sfxEvents.js', () => ({
@@ -27,9 +29,12 @@ vi.mock('../StudioTunedGroup.jsx', () => ({
   default: ({ children }) => <div data-testid="pencil-projectile-model">{children}</div>,
 }))
 
-import { PencilThrow } from './Pencil.jsx'
+import { PencilThrow, getActivePencilPool } from './Pencil.jsx'
 import { enemyBodies, enemyPool, enemySimulationRuntime, playerPos } from '../../lib/refs.js'
 import { useGameStore } from '../../store/useGameStore.js'
+
+// Pencils are drawn from one instanced pool (Pencil.jsx); a pencil on screen = a live pool slot.
+const livePencils = () => getActivePencilPool()?.liveCount ?? 0
 
 async function flushNextAnimationFrame() {
   const callback = animationFrames.shift()
@@ -105,7 +110,7 @@ describe('Pencil pierce fire regression', () => {
       frameCallbacks.at(-1)({ clock: { elapsedTime: 1 } }, 1 / 60)
     })
     if (animationFrames.length > 0) await flushNextAnimationFrame()
-    expect(container.querySelectorAll('[data-testid="pencil-projectile-model"]')).toHaveLength(1)
+    expect(livePencils()).toBe(1)
 
     // The base projectile consumes its only hit and leaves the active-projectile gate clear.
     await act(async () => {
@@ -113,7 +118,7 @@ describe('Pencil pierce fire regression', () => {
     })
     await flushNextAnimationFrame()
     expect(targetHit).toHaveBeenCalledTimes(1)
-    expect(container.querySelectorAll('[data-testid="pencil-projectile-model"]')).toHaveLength(0)
+    expect(livePencils()).toBe(0)
 
     // Real store transition used by the level-up card, not a hand-built weapon object.
     await act(async () => {
@@ -127,7 +132,7 @@ describe('Pencil pierce fire regression', () => {
       frameCallbacks.at(-1)({ clock: { elapsedTime: 2 } }, 1 / 60)
     })
     await flushNextAnimationFrame()
-    expect(container.querySelectorAll('[data-testid="pencil-projectile-model"]')).toHaveLength(1)
+    expect(livePencils()).toBe(1)
 
     // First pierced hit does not kill this target, so the next normal cooldown must still produce a projectile.
     await act(async () => {
@@ -137,7 +142,7 @@ describe('Pencil pierce fire regression', () => {
     if (animationFrames.length > 0) await flushNextAnimationFrame()
 
     expect(targetHit).toHaveBeenCalledTimes(2)
-    expect(container.querySelectorAll('[data-testid="pencil-projectile-model"]')).toHaveLength(2)
+    expect(livePencils()).toBe(2)
   })
 
   it('removes an in-flight pencil when the real level-up phase pauses projectile frames', async () => {
@@ -148,7 +153,7 @@ describe('Pencil pierce fire regression', () => {
       frameCallbacks.at(-1)({ clock: { elapsedTime: 1 } }, 1 / 60)
     })
     await flushNextAnimationFrame()
-    expect(container.querySelectorAll('[data-testid="pencil-projectile-model"]')).toHaveLength(1)
+    expect(livePencils()).toBe(1)
 
     // gainXp is the production transition that changes phase to levelup and
     // stops usePlayingFrame callbacks. The visible projectile must not remain
@@ -160,6 +165,6 @@ describe('Pencil pierce fire regression', () => {
     await flushNextAnimationFrame()
 
     expect(useGameStore.getState().phase).toBe('levelup')
-    expect(container.querySelectorAll('[data-testid="pencil-projectile-model"]')).toHaveLength(0)
+    expect(livePencils()).toBe(0)
   })
 })

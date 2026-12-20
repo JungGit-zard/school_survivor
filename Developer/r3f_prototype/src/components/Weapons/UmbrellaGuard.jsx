@@ -1,11 +1,12 @@
 import { useRef, useState, useMemo, useCallback, useEffect } from 'react'
-import { usePlayingFrame } from '../../lib/usePlayingFrame.js'
+import { usePlayingFrame, usePlayingVisualFrame } from '../../lib/usePlayingFrame.js'
 import { emitSfx } from '../../lib/sfxEvents.js'
 import * as THREE from 'three'
 import { playerPos } from '../../lib/refs.js'
 import { useGameStore } from '../../store/useGameStore.js'
 import { applyRadialDamage } from '../../lib/weaponTargeting.js'
 import { outlineMat, toonMat, inflateScale } from '../../lib/toon.js'
+import { getWeaponGeo, lazyWeaponAssets } from '../../lib/weaponModelCache.js'
 import StudioTunedGroup from '../StudioTunedGroup.jsx'
 
 const OPEN_DURATION_MS = 420
@@ -28,52 +29,60 @@ const UMBRELLA_COLORS = {
 
 let _umbrellaId = 0
 
+// 우산은 펼칠 때마다 마운트되고 펼치는 동안 매 프레임 다시 그려진다. 재질·지오메트리는
+// 모듈 싱글턴으로 공유한다(Pencil.jsx getPencilModelAssets와 같은 이유, lib/weaponModelCache.js).
+// 패널 재질은 예전처럼 패널마다 따로 둔다(파츠 구성 유지).
+const UMBRELLA_PANEL_COUNT = 8
+const UMBRELLA_PANEL_ARC = (Math.PI * 2) / UMBRELLA_PANEL_COUNT
+const getUmbrellaAssets = lazyWeaponAssets(() => ({
+  panelMats: [
+    toonMat(UMBRELLA_COLORS.rosyPink, 0.16),
+    toonMat(UMBRELLA_COLORS.lilac, 0.14),
+    toonMat(UMBRELLA_COLORS.violet, 0.16),
+    toonMat(UMBRELLA_COLORS.rosyPink, 0.16),
+    toonMat(UMBRELLA_COLORS.lilac, 0.14),
+    toonMat(UMBRELLA_COLORS.violet, 0.16),
+    toonMat(UMBRELLA_COLORS.rosyPink, 0.16),
+    toonMat(UMBRELLA_COLORS.lilac, 0.14),
+  ],
+  shaftMat: toonMat(0xc8d0d0, 0.08),
+  gripMat: toonMat(UMBRELLA_COLORS.deepMagenta, 0.20),
+  blossomMat: toonMat(UMBRELLA_COLORS.petalWhite, 0.08),
+  dropMat: toonMat(UMBRELLA_COLORS.blueDrop, 0.18),
+  outMat: outlineMat(0.94),
+  canopyOutlineGeo: getWeaponGeo('sphere', 0.78, 24, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+  panelGeos: Array.from({ length: UMBRELLA_PANEL_COUNT }, (_, index) => (
+    getWeaponGeo('sphere', 0.782, 8, 5, index * UMBRELLA_PANEL_ARC, UMBRELLA_PANEL_ARC + 0.018, 0, Math.PI / 2)
+  )),
+  shaftGeo: getWeaponGeo('cylinder', 0.035, 0.035, 0.86, 8),
+  gripGeo: getWeaponGeo('torus', 0.12, 0.028, 8, 16, Math.PI * 1.25),
+  blossomGeo: getWeaponGeo('sphere', 1, 8, 4),
+  dropGeo: getWeaponGeo('sphere', 1, 10, 5),
+}))
+
 export function UmbrellaModel({ openProgress, spin = 0 }) {
-  const panelMats = useMemo(() => [
-    toonMat(UMBRELLA_COLORS.rosyPink, 0.16),
-    toonMat(UMBRELLA_COLORS.lilac, 0.14),
-    toonMat(UMBRELLA_COLORS.violet, 0.16),
-    toonMat(UMBRELLA_COLORS.rosyPink, 0.16),
-    toonMat(UMBRELLA_COLORS.lilac, 0.14),
-    toonMat(UMBRELLA_COLORS.violet, 0.16),
-    toonMat(UMBRELLA_COLORS.rosyPink, 0.16),
-    toonMat(UMBRELLA_COLORS.lilac, 0.14),
-  ], [])
-  const shaftMat = useMemo(() => toonMat(0xc8d0d0, 0.08), [])
-  const gripMat = useMemo(() => toonMat(UMBRELLA_COLORS.deepMagenta, 0.20), [])
-  const blossomMat = useMemo(() => toonMat(UMBRELLA_COLORS.petalWhite, 0.08), [])
-  const dropMat = useMemo(() => toonMat(UMBRELLA_COLORS.blueDrop, 0.18), [])
-  const outMat = useMemo(() => outlineMat(0.94), [])
+  const {
+    panelMats, shaftMat, gripMat, blossomMat, dropMat, outMat,
+    canopyOutlineGeo, panelGeos, shaftGeo, gripGeo, blossomGeo, dropGeo,
+  } = getUmbrellaAssets()
 
   const open = 0.18 + openProgress * 0.82
   const canopyScale = [1.08 * open, 0.34 + openProgress * 0.06, 1.08 * open]
-  const panelArc = (Math.PI * 2) / panelMats.length
+  const panelArc = UMBRELLA_PANEL_ARC
 
   return (
     <StudioTunedGroup itemId="weapon-umbrella">
       <group scale={[0.52, 0.52, 0.52]} rotation={[0.12, spin, -0.08]}>
-      <mesh material={outMat} position={[0, 0.24, 0]} scale={inflateScale(canopyScale)}>
-        <sphereGeometry args={[0.78, 24, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
-      </mesh>
+      <mesh material={outMat} position={[0, 0.24, 0]} scale={inflateScale(canopyScale)} geometry={canopyOutlineGeo} />
       {panelMats.map((mat, index) => (
-        <mesh key={index} material={mat} position={[0, 0.245, 0]} scale={canopyScale}>
-          <sphereGeometry args={[0.782, 8, 5, index * panelArc, panelArc + 0.018, 0, Math.PI / 2]} />
-        </mesh>
+        <mesh key={index} material={mat} position={[0, 0.245, 0]} scale={canopyScale} geometry={panelGeos[index]} />
       ))}
 
-      <mesh material={outMat} position={[0, -0.24, 0]} scale={inflateScale([1.18, 1.05, 1.18])}>
-        <cylinderGeometry args={[0.035, 0.035, 0.86, 8]} />
-      </mesh>
-      <mesh material={shaftMat} position={[0, -0.24, 0]}>
-        <cylinderGeometry args={[0.035, 0.035, 0.86, 8]} />
-      </mesh>
+      <mesh material={outMat} position={[0, -0.24, 0]} scale={inflateScale([1.18, 1.05, 1.18])} geometry={shaftGeo} />
+      <mesh material={shaftMat} position={[0, -0.24, 0]} geometry={shaftGeo} />
 
-      <mesh material={outMat} position={[0.12, -0.67, 0]} rotation={[0, 0, Math.PI]} scale={inflateScale([1.1, 1.1, 1.1])}>
-        <torusGeometry args={[0.12, 0.028, 8, 16, Math.PI * 1.25]} />
-      </mesh>
-      <mesh material={gripMat} position={[0.12, -0.67, 0]} rotation={[0, 0, Math.PI]}>
-        <torusGeometry args={[0.12, 0.028, 8, 16, Math.PI * 1.25]} />
-      </mesh>
+      <mesh material={outMat} position={[0.12, -0.67, 0]} rotation={[0, 0, Math.PI]} scale={inflateScale([1.1, 1.1, 1.1])} geometry={gripGeo} />
+      <mesh material={gripMat} position={[0.12, -0.67, 0]} rotation={[0, 0, Math.PI]} geometry={gripGeo} />
 
       {[1, 3, 5].map((index) => {
         const angle = index * panelArc + panelArc * 0.48
@@ -82,9 +91,7 @@ export function UmbrellaModel({ openProgress, spin = 0 }) {
         return (
           <group key={`umbrella-blossom-${index}`} position={[Math.sin(angle) * radial, surfaceY, Math.cos(angle) * radial]} rotation={[0.3, angle, 0]}>
             {Array.from({ length: 5 }, (_, petal) => (
-              <mesh key={petal} material={blossomMat} position={[Math.sin((petal * Math.PI * 2) / 5) * 0.035, 0, Math.cos((petal * Math.PI * 2) / 5) * 0.035]} scale={[0.026, 0.009, 0.042]}>
-                <sphereGeometry args={[1, 8, 4]} />
-              </mesh>
+              <mesh key={petal} material={blossomMat} position={[Math.sin((petal * Math.PI * 2) / 5) * 0.035, 0, Math.cos((petal * Math.PI * 2) / 5) * 0.035]} scale={[0.026, 0.009, 0.042]} geometry={blossomGeo} />
             ))}
           </group>
         )
@@ -95,9 +102,7 @@ export function UmbrellaModel({ openProgress, spin = 0 }) {
         const radial = 0.34 * open
         const surfaceY = 0.245 + canopyScale[1] * Math.sqrt(Math.max(0, 0.782 ** 2 - (radial / (1.08 * open)) ** 2)) + 0.012
         return (
-          <mesh key={`umbrella-drop-${index}`} material={dropMat} position={[Math.sin(angle) * radial, surfaceY, Math.cos(angle) * radial]} rotation={[0.36, angle, 0]} scale={[0.035, 0.012, 0.06]}>
-            <sphereGeometry args={[1, 10, 5]} />
-          </mesh>
+          <mesh key={`umbrella-drop-${index}`} material={dropMat} position={[Math.sin(angle) * radial, surfaceY, Math.cos(angle) * radial]} rotation={[0.36, angle, 0]} scale={[0.035, 0.012, 0.06]} geometry={dropGeo} />
         )
       })}
       </group>
@@ -121,8 +126,15 @@ function UmbrellaExplosion({ id, x, z, radius, onDone }) {
     depthWrite: false,
     side: THREE.DoubleSide,
   }), [])
+  // 폭발마다 투명도가 따로 움직여 재질은 폭발별이다. <primitive>·prop 재질은 R3F가 해제하지 않으므로
+  // 언마운트 때 직접 해제한다.
+  useEffect(() => () => {
+    burstMats.forEach((material) => material.dispose())
+    ringMat.dispose()
+  }, [burstMats, ringMat])
 
-  usePlayingFrame((_, delta) => {
+  // 화면 연출만 한다(나이에 비례한 크기·투명도) — 렌더 프레임당 한 번, 같은 누적 시간.
+  usePlayingVisualFrame((_, delta) => {
     ageRef.current += delta
     const t = Math.min(1, ageRef.current / (EXPLOSION_DURATION_MS / 1000))
     if (groupRef.current) {
@@ -137,8 +149,7 @@ function UmbrellaExplosion({ id, x, z, radius, onDone }) {
 
   return (
     <group ref={groupRef} position={[x, 0.1, z]} renderOrder={5}>
-      <mesh rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.35, 0.48, 48]} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} geometry={getWeaponGeo('ring', 0.35, 0.48, 48)}>
         <primitive object={ringMat} attach="material" />
       </mesh>
       {Array.from({ length: 12 }, (_, index) => {
@@ -149,10 +160,7 @@ function UmbrellaExplosion({ id, x, z, radius, onDone }) {
             material={burstMats[index % burstMats.length]}
             position={[Math.sin(angle) * 0.48, 0.04, Math.cos(angle) * 0.48]}
             rotation={[0, angle, 0.35]}
-            scale={[0.12, 0.045, 0.22]}
-          >
-            <boxGeometry args={[1, 1, 1]} />
-          </mesh>
+            scale={[0.12, 0.045, 0.22]} geometry={getWeaponGeo('box', 1, 1, 1)} />
         )
       })}
     </group>
@@ -169,14 +177,20 @@ function UmbrellaPulse({ id, x, z, damage, radius, spinDurationMs, knockback, kn
   usePlayingFrame((_, delta) => {
     if (!groupRef.current || explodedRef.current) return
     ageRef.current += delta * 1000
-    const openProgress = Math.min(1, ageRef.current / OPEN_DURATION_MS)
-    const spinT = Math.max(0, ageRef.current - OPEN_DURATION_MS) / spinDurationMs
-    setVisual({ openProgress, spin: spinT * Math.PI * 2 * 0.72 })
 
     if (ageRef.current >= totalMs) {
       explodedRef.current = true
       onExplode(id, { x, z, damage, radius, knockback, knockbackMs })
     }
+  })
+
+  // 펼침·회전 자세는 렌더 프레임당 한 번만 상태로 올린다. 예전에는 고정 스텝마다 setVisual을
+  // 불러 저프레임에서 프레임당 2~3번 상태를 썼다(커밋되는 건 마지막 값 하나라 화면은 같다).
+  usePlayingVisualFrame(() => {
+    if (!groupRef.current) return
+    const openProgress = Math.min(1, ageRef.current / OPEN_DURATION_MS)
+    const spinT = Math.max(0, ageRef.current - OPEN_DURATION_MS) / spinDurationMs
+    setVisual({ openProgress, spin: spinT * Math.PI * 2 * 0.72 })
   })
 
   return (

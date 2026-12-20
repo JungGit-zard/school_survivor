@@ -1,5 +1,5 @@
 import { useRef, useState, useCallback, useMemo, useEffect } from 'react'
-import { usePlayingFrame } from '../../lib/usePlayingFrame.js'
+import { usePlayingFrame, usePlayingVisualFrame } from '../../lib/usePlayingFrame.js'
 import { emitSfx } from '../../lib/sfxEvents.js'
 import { VFX_BURST, spawnVfxBurst } from '../../lib/vfxBursts.js'
 import * as THREE from 'three'
@@ -7,6 +7,7 @@ import { playerArmActionState, playerPos } from '../../lib/refs.js'
 import { startPlayerArmAction } from '../../lib/playerArmAction.js'
 import { useGameStore } from '../../store/useGameStore.js'
 import { outlineMat, toonMat } from '../../lib/toon.js'
+import { getWeaponGeo, lazyWeaponAssets } from '../../lib/weaponModelCache.js'
 import { findBestSplashTarget, applyRadialDamage } from '../../lib/weaponTargeting.js'
 import { getGuidedMissileControlTime } from '../../lib/guidedMissileRuntime.js'
 import StudioTunedGroup, { composeStudioPartScale } from '../StudioTunedGroup.jsx'
@@ -27,39 +28,29 @@ function setLiveOpacity(mesh, opacity) {
 // 그룹 회전(PI/2 X)·스케일·자식 0~3 순서(외곽선, 몸통, 띠→뚜껑, 코→매듭)는 예전 그대로 둬서
 // Studio 'weapon-guided-missile' 파트 인덱스가 같은 역할 메시에 붙게 했다. 리본·고리는 4번부터 덧붙인다.
 // 로컬 좌표: X = 폭, Y = 진행 방향(앞), -Z = 위(화면 쪽).
+// 미사일은 발사마다 마운트된다. 몸통 재질·지오메트리는 모듈 싱글턴으로 모든 발사가 공유한다
+// (Pencil.jsx getPencilModelAssets와 같은 이유, lib/weaponModelCache.js).
+const getMissileBodyAssets = lazyWeaponAssets(() => ({
+  bodyMat: toonMat(0x6b3a1e, 0.12),    // 밀크초콜릿 몸통
+  lidMat: toonMat(0xe0304e, 0.22),     // 빨간 뚜껑
+  knotMat: toonMat(0xffd34d, 0.24),    // 금색 매듭
+  ribbonMat: toonMat(0xffc93c, 0.20),  // 금색 리본
+  outMat: outlineMat(0.97),
+}))
+
 export function MissileBody() {
-  const bodyMat   = useMemo(() => toonMat(0x6b3a1e, 0.12), [])  // 밀크초콜릿 몸통
-  const lidMat    = useMemo(() => toonMat(0xe0304e, 0.22), [])  // 빨간 뚜껑
-  const knotMat   = useMemo(() => toonMat(0xffd34d, 0.24), [])  // 금색 매듭
-  const ribbonMat = useMemo(() => toonMat(0xffc93c, 0.20), [])  // 금색 리본
-  const outMat    = useMemo(() => outlineMat(0.97), [])
+  const { bodyMat, lidMat, knotMat, ribbonMat, outMat } = getMissileBodyAssets()
 
   return (
     <group rotation={[Math.PI / 2, 0, 0]} scale={[0.54, 0.54, 0.54]}>
-      <mesh renderOrder={1} material={outMat} scale={[1.09, 1.07, 1.16]}>
-        <boxGeometry args={[0.44, 0.58, 0.22]} />
-      </mesh>
-      <mesh renderOrder={2} material={bodyMat} position={[0, 0, 0.03]}>
-        <boxGeometry args={[0.42, 0.56, 0.16]} />
-      </mesh>
-      <mesh renderOrder={2} material={lidMat} position={[0, 0, -0.075]}>
-        <boxGeometry args={[0.44, 0.58, 0.07]} />
-      </mesh>
-      <mesh renderOrder={2} material={knotMat} position={[0, 0, -0.13]}>
-        <boxGeometry args={[0.09, 0.09, 0.05]} />
-      </mesh>
-      <mesh renderOrder={2} material={ribbonMat} position={[0, 0, -0.075]}>
-        <boxGeometry args={[0.07, 0.586, 0.08]} />
-      </mesh>
-      <mesh renderOrder={2} material={ribbonMat} position={[0, 0, -0.075]}>
-        <boxGeometry args={[0.446, 0.07, 0.08]} />
-      </mesh>
-      <mesh renderOrder={2} material={knotMat} position={[-0.085, 0, -0.13]} rotation={[0, 0.35, 0]} scale={[1, 0.8, 1]}>
-        <torusGeometry args={[0.06, 0.022, 4, 8]} />
-      </mesh>
-      <mesh renderOrder={2} material={knotMat} position={[0.085, 0, -0.13]} rotation={[0, -0.35, 0]} scale={[1, 0.8, 1]}>
-        <torusGeometry args={[0.06, 0.022, 4, 8]} />
-      </mesh>
+      <mesh renderOrder={1} material={outMat} scale={[1.09, 1.07, 1.16]} geometry={getWeaponGeo('box', 0.44, 0.58, 0.22)} />
+      <mesh renderOrder={2} material={bodyMat} position={[0, 0, 0.03]} geometry={getWeaponGeo('box', 0.42, 0.56, 0.16)} />
+      <mesh renderOrder={2} material={lidMat} position={[0, 0, -0.075]} geometry={getWeaponGeo('box', 0.44, 0.58, 0.07)} />
+      <mesh renderOrder={2} material={knotMat} position={[0, 0, -0.13]} geometry={getWeaponGeo('box', 0.09, 0.09, 0.05)} />
+      <mesh renderOrder={2} material={ribbonMat} position={[0, 0, -0.075]} geometry={getWeaponGeo('box', 0.07, 0.586, 0.08)} />
+      <mesh renderOrder={2} material={ribbonMat} position={[0, 0, -0.075]} geometry={getWeaponGeo('box', 0.446, 0.07, 0.08)} />
+      <mesh renderOrder={2} material={knotMat} position={[-0.085, 0, -0.13]} rotation={[0, 0.35, 0]} scale={[1, 0.8, 1]} geometry={getWeaponGeo('torus', 0.06, 0.022, 4, 8)} />
+      <mesh renderOrder={2} material={knotMat} position={[0.085, 0, -0.13]} rotation={[0, -0.35, 0]} scale={[1, 0.8, 1]} geometry={getWeaponGeo('torus', 0.06, 0.022, 4, 8)} />
     </group>
   )
 }
@@ -110,6 +101,12 @@ function MissileProjectile({ id, start, target, damage, radius, homingStrength =
   const smokeMat = useMemo(() => new THREE.MeshBasicMaterial({
     color: 0xdddddd, transparent: true, opacity: 0, depthWrite: false,
   }), [])
+  // 화염·연기는 미사일마다 투명도가 따로 움직여서 공유하지 않는다. 대신 언마운트 때 해제한다.
+  useEffect(() => () => {
+    flameMat.dispose()
+    flameCoreMat.dispose()
+    smokeMat.dispose()
+  }, [flameMat, flameCoreMat, smokeMat])
 
   usePlayingFrame((_, delta) => {
     if (explodedRef.current || !groupRef.current) return
@@ -228,17 +225,11 @@ function MissileProjectile({ id, start, target, damage, radius, homingStrength =
       <StudioTunedGroup itemId="weapon-guided-missile">
         <MissileBody />
         {/* 발사 직후 연기 구름 — 꼬리 뒤쪽 */}
-        <mesh ref={smokeRef} renderOrder={3} material={smokeMat} position={[0, 0, -0.58]} rotation={[Math.PI / 2, 0, 0]}>
-          <cylinderGeometry args={[0.05, 0.09, 0.42, 8]} />
-        </mesh>
+        <mesh ref={smokeRef} renderOrder={3} material={smokeMat} position={[0, 0, -0.58]} rotation={[Math.PI / 2, 0, 0]} geometry={getWeaponGeo('cylinder', 0.05, 0.09, 0.42, 8)} />
         {/* 배기 화염 */}
         <group ref={flameRef} position={[0, 0, -0.36]}>
-          <mesh ref={flameOuterRef} renderOrder={4} material={flameMat} rotation={[Math.PI / 2, 0, 0]}>
-            <coneGeometry args={[0.038, 0.20, 8]} />
-          </mesh>
-          <mesh ref={flameCoreRef} renderOrder={5} material={flameCoreMat} rotation={[Math.PI / 2, 0, 0]} scale={[0.52, 0.58, 0.52]}>
-            <coneGeometry args={[0.038, 0.20, 8]} />
-          </mesh>
+          <mesh ref={flameOuterRef} renderOrder={4} material={flameMat} rotation={[Math.PI / 2, 0, 0]} geometry={getWeaponGeo('cone', 0.038, 0.20, 8)} />
+          <mesh ref={flameCoreRef} renderOrder={5} material={flameCoreMat} rotation={[Math.PI / 2, 0, 0]} scale={[0.52, 0.58, 0.52]} geometry={getWeaponGeo('cone', 0.038, 0.20, 8)} />
         </group>
       </StudioTunedGroup>
     </group>
@@ -251,7 +242,8 @@ function MissileExplosion({ id, x, z, radius, onDone }) {
   const ringRef = useRef(null)
   const ageRef  = useRef(0)
 
-  usePlayingFrame((_, delta) => {
+  // 화면 연출만 한다(나이에 비례한 크기·투명도) — 렌더 프레임당 한 번, 같은 누적 시간.
+  usePlayingVisualFrame((_, delta) => {
     ageRef.current += delta
     const t = Math.min(1, ageRef.current / 0.40)
     if (meshRef.current) {
@@ -267,12 +259,10 @@ function MissileExplosion({ id, x, z, radius, onDone }) {
 
   return (
     <>
-      <mesh ref={meshRef} rotation={[-Math.PI / 2, 0, 0]} position={[x, 0.07, z]} renderOrder={4}>
-        <circleGeometry args={[0.5, 48]} />
+      <mesh ref={meshRef} rotation={[-Math.PI / 2, 0, 0]} position={[x, 0.07, z]} renderOrder={4} geometry={getWeaponGeo('circle', 0.5, 48)}>
         <meshBasicMaterial color={0x4fc3ff} transparent opacity={0.44} depthWrite={false} side={THREE.DoubleSide} />
       </mesh>
-      <mesh ref={ringRef} rotation={[-Math.PI / 2, 0, 0]} position={[x, 0.09, z]} renderOrder={5}>
-        <ringGeometry args={[0.3, 0.55, 48]} />
+      <mesh ref={ringRef} rotation={[-Math.PI / 2, 0, 0]} position={[x, 0.09, z]} renderOrder={5} geometry={getWeaponGeo('ring', 0.3, 0.55, 48)}>
         <meshBasicMaterial color={0xd6f6ff} transparent opacity={0.28} depthWrite={false} side={THREE.DoubleSide} />
       </mesh>
     </>

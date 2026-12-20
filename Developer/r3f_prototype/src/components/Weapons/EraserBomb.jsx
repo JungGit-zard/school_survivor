@@ -1,11 +1,12 @@
-import { useRef, useState, useCallback, useMemo, useEffect } from 'react'
-import { usePlayingFrame } from '../../lib/usePlayingFrame.js'
+import { useRef, useState, useCallback, useEffect } from 'react'
+import { usePlayingFrame, usePlayingVisualFrame } from '../../lib/usePlayingFrame.js'
 import { emitSfx } from '../../lib/sfxEvents.js'
 import { VFX_BURST, spawnVfxBurst } from '../../lib/vfxBursts.js'
 import * as THREE from 'three'
 import { playerPos } from '../../lib/refs.js'
 import { useGameStore } from '../../store/useGameStore.js'
 import { outlineMat, toonMat, inflateScale } from '../../lib/toon.js'
+import { getWeaponGeo, lazyWeaponAssets } from '../../lib/weaponModelCache.js'
 import { findBestSplashTarget } from '../../lib/weaponTargeting.js'
 import { applyEraserBombImpact } from '../../lib/eraserBombImpact.js'
 import { scaleEffectVisual } from '../../lib/effectVisualScale.js'
@@ -24,13 +25,19 @@ export function getEraserExplosionVisualScale(radius, progress) {
   return scaleEffectVisual(0.3 + radius * 2 * progress)
 }
 
-export function EraserModel() {
-  // 하얀 지우개: 따뜻한 오프화이트 본체 + 파란 브랜드 띠 + 닳은 끝부분 디테일
-  const bodyMat   = useMemo(() => toonMat(0xf5f0e8, 0.08), [])  // 오프화이트 (지우개 본체)
-  const stripeMat = useMemo(() => toonMat(0x1a3a7a, 0.10), [])  // 파란 브랜드 띠
-  const wornMat   = useMemo(() => toonMat(0xe8e0d0, 0.06), [])  // 살짝 어두운 오프화이트 (닳은 끝)
+// 지우개는 던질 때마다 마운트된다. 재질·지오메트리는 모듈 싱글턴으로 모든 투척이 공유한다
+// (Pencil.jsx getPencilModelAssets와 같은 이유, lib/weaponModelCache.js).
+// 하얀 지우개: 따뜻한 오프화이트 본체 + 파란 브랜드 띠 + 닳은 끝부분 디테일
+const getEraserAssets = lazyWeaponAssets(() => ({
+  bodyMat: toonMat(0xf5f0e8, 0.08),    // 오프화이트 (지우개 본체)
+  stripeMat: toonMat(0x1a3a7a, 0.10),  // 파란 브랜드 띠
+  wornMat: toonMat(0xe8e0d0, 0.06),    // 살짝 어두운 오프화이트 (닳은 끝)
   // 흰 오브젝트는 기본 검은 outline이 흐려지므로 opacity를 높이고 약간 짙은 회색 사용
-  const outMat    = useMemo(() => outlineMat(0.98, 0x1a1a1a), [])
+  outMat: outlineMat(0.98, 0x1a1a1a),
+}))
+
+export function EraserModel() {
+  const { bodyMat, stripeMat, wornMat, outMat } = getEraserAssets()
 
   return (
     <StudioTunedGroup itemId="weapon-eraser">
@@ -40,21 +47,13 @@ export function EraserModel() {
         ERASER_MODEL_VISUAL_SCALE,
       ]}>
       {/* 외곽선 hull */}
-      <mesh material={outMat} scale={inflateScale([1.08, 1.16, 1.16])}>
-        <boxGeometry args={[0.5, 0.22, 0.22]} />
-      </mesh>
+      <mesh material={outMat} scale={inflateScale([1.08, 1.16, 1.16])} geometry={getWeaponGeo('box', 0.5, 0.22, 0.22)} />
       {/* 지우개 본체 */}
-      <mesh material={bodyMat}>
-        <boxGeometry args={[0.5, 0.22, 0.22]} />
-      </mesh>
+      <mesh material={bodyMat} geometry={getWeaponGeo('box', 0.5, 0.22, 0.22)} />
       {/* 파란 브랜드 띠 — 본체 중앙 */}
-      <mesh material={stripeMat} position={[0, 0, 0]}>
-        <boxGeometry args={[0.52, 0.065, 0.225]} />
-      </mesh>
+      <mesh material={stripeMat} position={[0, 0, 0]} geometry={getWeaponGeo('box', 0.52, 0.065, 0.225)} />
       {/* 닳은 끝부분 디테일 — 한쪽 끝 약간 좁은 블록으로 표현 */}
-      <mesh material={wornMat} position={[0.22, 0, 0]}>
-        <boxGeometry args={[0.06, 0.20, 0.21]} />
-      </mesh>
+      <mesh material={wornMat} position={[0.22, 0, 0]} geometry={getWeaponGeo('box', 0.06, 0.20, 0.21)} />
       </group>
     </StudioTunedGroup>
   )
@@ -99,7 +98,8 @@ function DustExplosion({ id, x, z, radius, onDone }) {
   const meshRef = useRef(null)
   const ageRef = useRef(0)
 
-  usePlayingFrame((_, delta) => {
+  // 화면 연출만 한다(나이에 비례한 크기·투명도) — 렌더 프레임당 한 번, 같은 누적 시간.
+  usePlayingVisualFrame((_, delta) => {
     ageRef.current += delta
     const t = Math.min(1, ageRef.current / 0.5)
     if (meshRef.current) {
@@ -110,8 +110,7 @@ function DustExplosion({ id, x, z, radius, onDone }) {
   })
 
   return (
-    <mesh ref={meshRef} rotation={[-Math.PI / 2, 0, 0]} position={[x, 0.08, z]} renderOrder={4}>
-      <circleGeometry args={[0.5, 48]} />
+    <mesh ref={meshRef} rotation={[-Math.PI / 2, 0, 0]} position={[x, 0.08, z]} renderOrder={4} geometry={getWeaponGeo('circle', 0.5, 48)}>
       <meshBasicMaterial color={0xc9cb9f} transparent opacity={0.5} depthWrite={false} side={THREE.DoubleSide} />
     </mesh>
   )

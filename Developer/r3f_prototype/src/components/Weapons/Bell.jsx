@@ -1,6 +1,6 @@
-import { useRef, useState, useCallback, useMemo } from 'react'
+import { useRef, useState, useCallback, useEffect, useMemo } from 'react'
 import * as THREE from 'three'
-import { usePlayingFrame } from '../../lib/usePlayingFrame.js'
+import { usePlayingFrame, usePlayingVisualFrame } from '../../lib/usePlayingFrame.js'
 import { emitSfx } from '../../lib/sfxEvents.js'
 import { playerPos } from '../../lib/refs.js'
 import { useGameStore } from '../../store/useGameStore.js'
@@ -8,38 +8,32 @@ import { getBellSonicRingConfigs, BELL_VISUAL_SCALE, BELL_NOTE_LIFETIME_MS, crea
 import { applyRadialDamage } from '../../lib/weaponTargeting.js'
 import { scaleEffectVisual } from '../../lib/effectVisualScale.js'
 import { outlineMat, toonMat, inflateScale } from '../../lib/toon.js'
+import { getWeaponGeo, lazyWeaponAssets } from '../../lib/weaponModelCache.js'
 import StudioTunedGroup from '../StudioTunedGroup.jsx'
 
 let _bellPulseId = 0
 export const BELL_KNOCKBACK = 4.8 * 1.5
 
+// 재질은 모듈 싱글턴(Pencil.jsx getPencilModelAssets와 같은 이유, lib/weaponModelCache.js).
+const getBellAssets = lazyWeaponAssets(() => ({
+  bellMat: toonMat(0xffd040, 0.2),
+  rimMat: toonMat(0xf0a820, 0.16),
+  handleMat: toonMat(0x8a4a18, 0.08),
+  outMat: outlineMat(0.94),
+}))
+
 export function BellModel() {
-  const bellMat = useMemo(() => toonMat(0xffd040, 0.2), [])
-  const rimMat = useMemo(() => toonMat(0xf0a820, 0.16), [])
-  const handleMat = useMemo(() => toonMat(0x8a4a18, 0.08), [])
-  const outMat = useMemo(() => outlineMat(0.94), [])
+  const { bellMat, rimMat, handleMat, outMat } = getBellAssets()
 
   return (
     <StudioTunedGroup itemId="weapon-bell">
       <group scale={[0.36, 0.36, 0.36]}>
-      <mesh material={outMat} scale={inflateScale([1.12, 1.1, 1.12])} position={[0, -0.05, 0]}>
-        <coneGeometry args={[0.34, 0.48, 12]} />
-      </mesh>
-      <mesh material={bellMat} position={[0, -0.05, 0]}>
-        <coneGeometry args={[0.34, 0.48, 12]} />
-      </mesh>
-      <mesh material={rimMat} position={[0, -0.31, 0]}>
-        <cylinderGeometry args={[0.36, 0.36, 0.08, 12]} />
-      </mesh>
-      <mesh material={outMat} scale={inflateScale([1.12, 1.12, 1.12])} position={[0, 0.24, 0]}>
-        <torusGeometry args={[0.13, 0.035, 6, 14]} />
-      </mesh>
-      <mesh material={handleMat} position={[0, 0.24, 0]}>
-        <torusGeometry args={[0.13, 0.035, 6, 14]} />
-      </mesh>
-      <mesh material={outMat} position={[0, -0.42, 0]}>
-        <sphereGeometry args={[0.08, 8, 8]} />
-      </mesh>
+      <mesh material={outMat} scale={inflateScale([1.12, 1.1, 1.12])} position={[0, -0.05, 0]} geometry={getWeaponGeo('cone', 0.34, 0.48, 12)} />
+      <mesh material={bellMat} position={[0, -0.05, 0]} geometry={getWeaponGeo('cone', 0.34, 0.48, 12)} />
+      <mesh material={rimMat} position={[0, -0.31, 0]} geometry={getWeaponGeo('cylinder', 0.36, 0.36, 0.08, 12)} />
+      <mesh material={outMat} scale={inflateScale([1.12, 1.12, 1.12])} position={[0, 0.24, 0]} geometry={getWeaponGeo('torus', 0.13, 0.035, 6, 14)} />
+      <mesh material={handleMat} position={[0, 0.24, 0]} geometry={getWeaponGeo('torus', 0.13, 0.035, 6, 14)} />
+      <mesh material={outMat} position={[0, -0.42, 0]} geometry={getWeaponGeo('sphere', 0.08, 8, 8)} />
       </group>
     </StudioTunedGroup>
   )
@@ -51,30 +45,18 @@ function MusicNoteShape({ variant, material, outlineMaterial }) {
   const parts = (mat, inflate = 0) => (
     <group scale={[1 + inflate, 1 + inflate, 1]}>
       {/* 머리(타원) */}
-      <mesh material={mat} position={[0, 0, 0]} scale={[1.25, 0.9, 1]}>
-        <circleGeometry args={[0.075, 20]} />
-      </mesh>
+      <mesh material={mat} position={[0, 0, 0]} scale={[1.25, 0.9, 1]} geometry={getWeaponGeo('circle', 0.075, 20)} />
       {/* 기둥 */}
-      <mesh material={mat} position={[0.082, 0.16, 0]}>
-        <planeGeometry args={[0.028, 0.36]} />
-      </mesh>
+      <mesh material={mat} position={[0.082, 0.16, 0]} geometry={getWeaponGeo('plane', 0.028, 0.36)} />
       {single ? (
         /* 8분음표 깃발 */
-        <mesh material={mat} position={[0.15, 0.29, 0]} rotation={[0, 0, -0.65]}>
-          <planeGeometry args={[0.13, 0.05]} />
-        </mesh>
+        <mesh material={mat} position={[0.15, 0.29, 0]} rotation={[0, 0, -0.65]} geometry={getWeaponGeo('plane', 0.13, 0.05)} />
       ) : (
         <>
           {/* 두 번째 머리+기둥, 상단 빔 (♫) */}
-          <mesh material={mat} position={[0.26, 0.02, 0]} scale={[1.25, 0.9, 1]}>
-            <circleGeometry args={[0.075, 20]} />
-          </mesh>
-          <mesh material={mat} position={[0.342, 0.18, 0]}>
-            <planeGeometry args={[0.028, 0.36]} />
-          </mesh>
-          <mesh material={mat} position={[0.212, 0.345, 0]} rotation={[0, 0, 0.08]}>
-            <planeGeometry args={[0.3, 0.06]} />
-          </mesh>
+          <mesh material={mat} position={[0.26, 0.02, 0]} scale={[1.25, 0.9, 1]} geometry={getWeaponGeo('circle', 0.075, 20)} />
+          <mesh material={mat} position={[0.342, 0.18, 0]} geometry={getWeaponGeo('plane', 0.028, 0.36)} />
+          <mesh material={mat} position={[0.212, 0.345, 0]} rotation={[0, 0, 0.08]} geometry={getWeaponGeo('plane', 0.3, 0.06)} />
         </>
       )}
     </group>
@@ -99,8 +81,16 @@ function BellPulse({ id, startMs, radius, onDone }) {
     // Terry 2026-11-15: no dark outline on any effect — the note rim was dark brown, now warm orange.
     out: new THREE.MeshBasicMaterial({ color: 0xff9f2e, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }),
   })), [noteSpecs])
+  // prop으로 넘긴 재질은 R3F가 해제하지 않는다 — 펄스가 끝날 때 직접 해제한다(예전에는 펄스마다 6개가 쌓였다).
+  useEffect(() => () => {
+    noteMats.forEach(({ fill, out }) => {
+      fill.dispose()
+      out.dispose()
+    })
+  }, [noteMats])
 
-  usePlayingFrame(({ clock }) => {
+  // 화면 연출만 한다(clock·플레이어 위치로 링·음표를 쓴다) — 렌더 프레임당 한 번.
+  usePlayingVisualFrame(({ clock }) => {
     const age = clock.elapsedTime * 1000 - startMs
     const t = Math.min(1, age / 520)
     const ease = 1 - Math.pow(1 - t, 3)
@@ -152,8 +142,8 @@ function BellPulse({ id, startMs, radius, onDone }) {
           rotation={[-Math.PI / 2, 0, 0]}
           position={[playerPos.x, 0.075 + idx * 0.003, playerPos.z]}
           renderOrder={5}
+          geometry={getWeaponGeo('torus', 0.48, 0.035, 8, 96)}
         >
-          <torusGeometry args={[0.48, 0.035, 8, 96]} />
           <meshBasicMaterial color={0xffdf5a} transparent opacity={0} side={THREE.DoubleSide} depthWrite={false} />
         </mesh>
       ))}
@@ -181,10 +171,11 @@ export function BellShockwave() {
     setPulses((prev) => prev.filter((pulse) => pulse.id !== id))
   }, [])
 
-  usePlayingFrame(({ clock }) => {
+  // 벨이 떠다니는 화면 연출 — 렌더 프레임당 한 번. 발사 로직보다 먼저 구독해서, 예전처럼
+  // 이번 프레임 발사 전의 lastFire로 흔들림을 고른다.
+  usePlayingVisualFrame(({ clock }) => {
     const w = weapons.bell
     if (!w?.active) return
-
     const nowSec = clock.elapsedTime
     const nowMs = nowSec * 1000
     const floatAngle = nowSec * 2.3
@@ -199,7 +190,13 @@ export function BellShockwave() {
         : Math.sin(nowSec * 2.2) * 0.08
       bellRef.current.rotation.set(0.15, 0.28, ringShake)
     }
+  })
 
+  usePlayingFrame(({ clock }) => {
+    const w = weapons.bell
+    if (!w?.active) return
+
+    const nowMs = clock.elapsedTime * 1000
     if (nowMs - lastFireRef.current < w.cooldown) return
     lastFireRef.current = nowMs
     // volume 0.55: 벨은 발사음과 타격음이 같은 프레임에 나가는 유일한 무기다.

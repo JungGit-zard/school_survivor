@@ -25,6 +25,8 @@ vi.mock('../../lib/usePlayingFrame.js', () => ({
       return () => { frameCallbacks.delete(entry) }
     }, [])
   },
+  // Visual-only slot writes; this test counts live pool slots, not drawn matrices.
+  usePlayingVisualFrame: () => {},
 }))
 
 vi.mock('../../lib/sfxEvents.js', () => ({
@@ -42,7 +44,7 @@ vi.mock('../StudioTunedGroup.jsx', () => ({
   default: ({ children }) => <div data-testid="pencil-projectile-model">{children}</div>,
 }))
 
-import { PencilThrow } from './Pencil.jsx'
+import { PencilThrow, getActivePencilPool } from './Pencil.jsx'
 import { enemyBodies, enemyPool, enemySimulationRuntime, playerPos } from '../../lib/refs.js'
 import { useGameStore } from '../../store/useGameStore.js'
 
@@ -66,7 +68,8 @@ describe('Pencil afterimage regression', () => {
     })
   }
 
-  const mountedPencils = () => container.querySelectorAll('[data-testid="pencil-projectile-model"]').length
+  // Pencils are drawn from one instanced pool (Pencil.jsx); a pencil on screen = a live pool slot.
+  const mountedPencils = () => getActivePencilPool()?.liveCount ?? 0
 
   beforeEach(async () => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true

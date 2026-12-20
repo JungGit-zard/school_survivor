@@ -128,7 +128,8 @@ describe('CompassBladeWeapon orbit pose', () => {
     const source = readFileSync(new URL('./CompassBlade.jsx', import.meta.url), 'utf8')
 
     // COMPASS_BLADE_EXPLOSION_EDGE_LOCAL_RADIUS = 0.72 × (0.95 + 1.4)의 두 입력.
-    expect(source).toContain('<ringGeometry args={[0.48, 0.72, 64]} />')
+    // (모양은 모듈 캐시 lib/weaponModelCache.js에서 같은 인자로 받는다.)
+    expect(source).toContain("getWeaponGeo('ring', 0.48, 0.72, 64)")
     expect(source).toContain('outerRingRef.current.scale.setScalar(0.95 + e * 1.4)')
     expect(source).toContain('getCompassBladeExplosionVisualScale(radius, e)')
     expect(source).not.toContain('0.24 + radius * 2.9 * t')

@@ -1,8 +1,9 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { outlineMat, toonMat, inflateScale } from '../../lib/toon.js'
+import { getWeaponGeo, lazyWeaponAssets } from '../../lib/weaponModelCache.js'
 import StudioTunedGroup from '../StudioTunedGroup.jsx'
-import { usePlayingFrame } from '../../lib/usePlayingFrame.js'
+import { usePlayingFrame, usePlayingVisualFrame } from '../../lib/usePlayingFrame.js'
 import { normalizePlanarFacing } from '../../lib/boxCutter.js'
 // ↓ 무기 로직(파일 하단 LineDrawWeapon)에서만 쓴다. 모델·이펙트는 위 import만 사용한다.
 import { emitSfx } from '../../lib/sfxEvents.js'
@@ -46,153 +47,101 @@ const RULER_TICKS = [-0.52, -0.26, 0, 0.26, 0.52]
  * 인스턴스가 달라서 depth를 끄면 JSX 선언 순서가 가림을 결정해 모델이 깨진다.
  * 소품 위로 띄워야 하면 renderOrder만 쓴다.
  */
-export function LineDrawModel({ scale = 0.5 }) {
+// 긋는 동작마다 모델이 마운트된다. 재질·지오메트리는 모듈 싱글턴으로 모든 동작이 공유한다
+// (Pencil.jsx getPencilModelAssets와 같은 이유, lib/weaponModelCache.js).
+const getLineDrawModelAssets = lazyWeaponAssets(() => ({
   // 자 — 반투명이 아니라 불투명 카툰 톤의 하늘색/민트. 커터칼 노랑(0xffc928)과
   // 바이키티 은회색(0xb6c0cc)/남색(0x1d2a44)과 확실히 구분된다.
-  const rulerMat = useMemo(() => toonMat(0x63d9d2, 0.12), [])
-  const rulerEdgeMat = useMemo(() => toonMat(0xbdf3ef, 0.16), [])
-  const tickMat = useMemo(() => toonMat(0x123f4a, 0.04), [])
-  const bladeMat = useMemo(() => toonMat(0xdce6ee, 0.06), [])
-  const edgeMat = useMemo(() => toonMat(0xffffff, 0.12), [])
-  const tapeMat = useMemo(() => toonMat(0xf2e0ab, 0.08), [])
-  const skinMat = useMemo(() => toonMat(0xffd9bf, 0.1), [])
-  const hairMat = useMemo(() => toonMat(0x3b2a48, 0.05), [])
-  const browMat = useMemo(() => toonMat(0x241a2e, 0.02), [])
-  const eyeMat = useMemo(() => toonMat(0x1a1420, 0.02), [])
-  const mouthMat = useMemo(() => toonMat(0x7d2440, 0.04), [])
-  const angerMat = useMemo(() => toonMat(0xff3355, 0.5), [])
-  const blushMat = useMemo(() => toonMat(0xff9db4, 0.12), [])
-  const outMat = useMemo(() => outlineMat(0.96), [])
+  rulerMat: toonMat(0x63d9d2, 0.12),
+  rulerEdgeMat: toonMat(0xbdf3ef, 0.16),
+  tickMat: toonMat(0x123f4a, 0.04),
+  bladeMat: toonMat(0xdce6ee, 0.06),
+  edgeMat: toonMat(0xffffff, 0.12),
+  tapeMat: toonMat(0xf2e0ab, 0.08),
+  skinMat: toonMat(0xffd9bf, 0.1),
+  hairMat: toonMat(0x3b2a48, 0.05),
+  browMat: toonMat(0x241a2e, 0.02),
+  eyeMat: toonMat(0x1a1420, 0.02),
+  mouthMat: toonMat(0x7d2440, 0.04),
+  angerMat: toonMat(0xff3355, 0.5),
+  blushMat: toonMat(0xff9db4, 0.12),
+  outMat: outlineMat(0.96),
+}))
+
+export function LineDrawModel({ scale = 0.5 }) {
+  const {
+    rulerMat, rulerEdgeMat, tickMat, bladeMat, edgeMat, tapeMat, skinMat,
+    hairMat, browMat, eyeMat, mouthMat, angerMat, blushMat, outMat,
+  } = getLineDrawModelAssets()
 
   return (
     <StudioTunedGroup itemId="weapon-line-draw">
       <group scale={[scale, scale, scale]} rotation={[0.1, 0, -0.06]}>
         {/* ── 30cm 자 본체 ── */}
-        <mesh material={outMat} scale={inflateScale([1.08, 1.14, 1.02])}>
-          <boxGeometry args={[RULER_WIDTH, RULER_THICK, RULER_LENGTH]} />
-        </mesh>
-        <mesh material={rulerMat}>
-          <boxGeometry args={[RULER_WIDTH, RULER_THICK, RULER_LENGTH]} />
-        </mesh>
+        <mesh material={outMat} scale={inflateScale([1.08, 1.14, 1.02])} geometry={getWeaponGeo('box', RULER_WIDTH, RULER_THICK, RULER_LENGTH)} />
+        <mesh material={rulerMat} geometry={getWeaponGeo('box', RULER_WIDTH, RULER_THICK, RULER_LENGTH)} />
 
         {/* 자 윗면 밝은 띠 — 투명 자 특유의 빛나는 모서리 느낌 */}
-        <mesh material={rulerEdgeMat} position={[-0.062, 0.024, 0]}>
-          <boxGeometry args={[0.035, 0.008, RULER_LENGTH * 0.96]} />
-        </mesh>
+        <mesh material={rulerEdgeMat} position={[-0.062, 0.024, 0]} geometry={getWeaponGeo('box', 0.035, 0.008, RULER_LENGTH * 0.96)} />
 
         {/* 눈금 — 5cm 간격 큰 눈금 5개 */}
         {RULER_TICKS.map((z) => (
-          <mesh key={z} material={tickMat} position={[0.03, 0.026, z]}>
-            <boxGeometry args={[0.1, 0.006, 0.016]} />
-          </mesh>
+          <mesh key={z} material={tickMat} position={[0.03, 0.026, z]} geometry={getWeaponGeo('box', 0.1, 0.006, 0.016)} />
         ))}
 
         {/* ── 옆에 테이프로 붙인 커터칼 날 ── */}
         <mesh
           material={outMat}
           position={[0.145, 0.006, 0.16]}
-          scale={inflateScale([1.16, 1.2, 1.02])}
-        >
-          <boxGeometry args={[0.095, 0.03, 0.92]} />
-        </mesh>
-        <mesh material={bladeMat} position={[0.145, 0.006, 0.16]}>
-          <boxGeometry args={[0.095, 0.03, 0.92]} />
-        </mesh>
+          scale={inflateScale([1.16, 1.2, 1.02])} geometry={getWeaponGeo('box', 0.095, 0.03, 0.92)} />
+        <mesh material={bladeMat} position={[0.145, 0.006, 0.16]} geometry={getWeaponGeo('box', 0.095, 0.03, 0.92)} />
         {/* 날 등쪽 절단선 하이라이트 */}
-        <mesh material={edgeMat} position={[0.185, 0.02, 0.16]}>
-          <boxGeometry args={[0.022, 0.012, 0.88]} />
-        </mesh>
+        <mesh material={edgeMat} position={[0.185, 0.02, 0.16]} geometry={getWeaponGeo('box', 0.022, 0.012, 0.88)} />
         {/* 날 끝 — 앞으로 살짝 튀어나온 뾰족한 선단 */}
-        <mesh material={edgeMat} position={[0.145, 0.006, 0.65]}>
-          <boxGeometry args={[0.09, 0.026, 0.12]} />
-        </mesh>
+        <mesh material={edgeMat} position={[0.145, 0.006, 0.65]} geometry={getWeaponGeo('box', 0.09, 0.026, 0.12)} />
 
         {/* 테이프 두 바퀴 — 자와 날을 함께 감아 붙였다 */}
-        <mesh material={outMat} position={[0.06, 0.005, -0.1]} scale={inflateScale([1.06, 1.16, 1.14])}>
-          <boxGeometry args={[0.31, 0.075, 0.13]} />
-        </mesh>
-        <mesh material={tapeMat} position={[0.06, 0.005, -0.1]}>
-          <boxGeometry args={[0.31, 0.075, 0.13]} />
-        </mesh>
-        <mesh material={outMat} position={[0.06, 0.005, 0.44]} scale={inflateScale([1.06, 1.16, 1.14])}>
-          <boxGeometry args={[0.31, 0.075, 0.13]} />
-        </mesh>
-        <mesh material={tapeMat} position={[0.06, 0.005, 0.44]}>
-          <boxGeometry args={[0.31, 0.075, 0.13]} />
-        </mesh>
+        <mesh material={outMat} position={[0.06, 0.005, -0.1]} scale={inflateScale([1.06, 1.16, 1.14])} geometry={getWeaponGeo('box', 0.31, 0.075, 0.13)} />
+        <mesh material={tapeMat} position={[0.06, 0.005, -0.1]} geometry={getWeaponGeo('box', 0.31, 0.075, 0.13)} />
+        <mesh material={outMat} position={[0.06, 0.005, 0.44]} scale={inflateScale([1.06, 1.16, 1.14])} geometry={getWeaponGeo('box', 0.31, 0.075, 0.13)} />
+        <mesh material={tapeMat} position={[0.06, 0.005, 0.44]} geometry={getWeaponGeo('box', 0.31, 0.075, 0.13)} />
 
         {/* ── 손잡이 끝 장식: 오리지널 카툰 화난 소녀 얼굴 ──
             얼굴 앞면은 -z 방향(플레이어 쪽에서 보이는 면)을 본다. */}
         <group position={[0, 0.05, GRIP_END_Z - 0.2]}>
           {/* 머리 */}
-          <mesh material={outMat} scale={inflateScale([1.07, 1.07, 1.07])}>
-            <sphereGeometry args={[0.21, 14, 12]} />
-          </mesh>
-          <mesh material={skinMat}>
-            <sphereGeometry args={[0.21, 14, 12]} />
-          </mesh>
+          <mesh material={outMat} scale={inflateScale([1.07, 1.07, 1.07])} geometry={getWeaponGeo('sphere', 0.21, 14, 12)} />
+          <mesh material={skinMat} geometry={getWeaponGeo('sphere', 0.21, 14, 12)} />
 
           {/* 앞머리 — 이마를 덮는 두툼한 뱅 */}
-          <mesh material={outMat} position={[0, 0.115, -0.045]} scale={inflateScale([1.06, 1.08, 1.06])}>
-            <boxGeometry args={[0.4, 0.16, 0.36]} />
-          </mesh>
-          <mesh material={hairMat} position={[0, 0.115, -0.045]}>
-            <boxGeometry args={[0.4, 0.16, 0.36]} />
-          </mesh>
+          <mesh material={outMat} position={[0, 0.115, -0.045]} scale={inflateScale([1.06, 1.08, 1.06])} geometry={getWeaponGeo('box', 0.4, 0.16, 0.36)} />
+          <mesh material={hairMat} position={[0, 0.115, -0.045]} geometry={getWeaponGeo('box', 0.4, 0.16, 0.36)} />
           {/* 뒤통수 머리 */}
-          <mesh material={hairMat} position={[0, 0.02, 0.09]}>
-            <boxGeometry args={[0.38, 0.32, 0.26]} />
-          </mesh>
+          <mesh material={hairMat} position={[0, 0.02, 0.09]} geometry={getWeaponGeo('box', 0.38, 0.32, 0.26)} />
           {/* 양갈래로 뻗친 머리 — 화가 나서 위로 솟았다 */}
-          <mesh material={outMat} position={[-0.21, 0.05, 0.06]} rotation={[0, 0, 0.5]} scale={inflateScale([1.08, 1.08, 1.08])}>
-            <coneGeometry args={[0.075, 0.26, 4]} />
-          </mesh>
-          <mesh material={hairMat} position={[-0.21, 0.05, 0.06]} rotation={[0, 0, 0.5]}>
-            <coneGeometry args={[0.075, 0.26, 4]} />
-          </mesh>
-          <mesh material={outMat} position={[0.21, 0.05, 0.06]} rotation={[0, 0, -0.5]} scale={inflateScale([1.08, 1.08, 1.08])}>
-            <coneGeometry args={[0.075, 0.26, 4]} />
-          </mesh>
-          <mesh material={hairMat} position={[0.21, 0.05, 0.06]} rotation={[0, 0, -0.5]}>
-            <coneGeometry args={[0.075, 0.26, 4]} />
-          </mesh>
+          <mesh material={outMat} position={[-0.21, 0.05, 0.06]} rotation={[0, 0, 0.5]} scale={inflateScale([1.08, 1.08, 1.08])} geometry={getWeaponGeo('cone', 0.075, 0.26, 4)} />
+          <mesh material={hairMat} position={[-0.21, 0.05, 0.06]} rotation={[0, 0, 0.5]} geometry={getWeaponGeo('cone', 0.075, 0.26, 4)} />
+          <mesh material={outMat} position={[0.21, 0.05, 0.06]} rotation={[0, 0, -0.5]} scale={inflateScale([1.08, 1.08, 1.08])} geometry={getWeaponGeo('cone', 0.075, 0.26, 4)} />
+          <mesh material={hairMat} position={[0.21, 0.05, 0.06]} rotation={[0, 0, -0.5]} geometry={getWeaponGeo('cone', 0.075, 0.26, 4)} />
 
           {/* 치켜올라간 눈썹 — 안쪽이 내려온 八자 반대 모양 */}
-          <mesh material={browMat} position={[-0.085, 0.075, -0.196]} rotation={[0, 0, -0.55]}>
-            <boxGeometry args={[0.115, 0.028, 0.03]} />
-          </mesh>
-          <mesh material={browMat} position={[0.085, 0.075, -0.196]} rotation={[0, 0, 0.55]}>
-            <boxGeometry args={[0.115, 0.028, 0.03]} />
-          </mesh>
+          <mesh material={browMat} position={[-0.085, 0.075, -0.196]} rotation={[0, 0, -0.55]} geometry={getWeaponGeo('box', 0.115, 0.028, 0.03)} />
+          <mesh material={browMat} position={[0.085, 0.075, -0.196]} rotation={[0, 0, 0.55]} geometry={getWeaponGeo('box', 0.115, 0.028, 0.03)} />
 
           {/* 찌푸린 눈 — 위가 눌린 납작한 눈 */}
-          <mesh material={eyeMat} position={[-0.075, 0.015, -0.198]} rotation={[0, 0, -0.22]}>
-            <boxGeometry args={[0.06, 0.045, 0.035]} />
-          </mesh>
-          <mesh material={eyeMat} position={[0.075, 0.015, -0.198]} rotation={[0, 0, 0.22]}>
-            <boxGeometry args={[0.06, 0.045, 0.035]} />
-          </mesh>
+          <mesh material={eyeMat} position={[-0.075, 0.015, -0.198]} rotation={[0, 0, -0.22]} geometry={getWeaponGeo('box', 0.06, 0.045, 0.035)} />
+          <mesh material={eyeMat} position={[0.075, 0.015, -0.198]} rotation={[0, 0, 0.22]} geometry={getWeaponGeo('box', 0.06, 0.045, 0.035)} />
 
           {/* 앙다문 입 — 한일자로 꾹 다문 뒤 한쪽만 살짝 내려간다 */}
-          <mesh material={mouthMat} position={[0, -0.085, -0.196]} rotation={[0, 0, 0.1]}>
-            <boxGeometry args={[0.115, 0.026, 0.03]} />
-          </mesh>
+          <mesh material={mouthMat} position={[0, -0.085, -0.196]} rotation={[0, 0, 0.1]} geometry={getWeaponGeo('box', 0.115, 0.026, 0.03)} />
 
           {/* 볼 홍조 */}
-          <mesh material={blushMat} position={[-0.135, -0.045, -0.166]}>
-            <boxGeometry args={[0.055, 0.032, 0.03]} />
-          </mesh>
-          <mesh material={blushMat} position={[0.135, -0.045, -0.166]}>
-            <boxGeometry args={[0.055, 0.032, 0.03]} />
-          </mesh>
+          <mesh material={blushMat} position={[-0.135, -0.045, -0.166]} geometry={getWeaponGeo('box', 0.055, 0.032, 0.03)} />
+          <mesh material={blushMat} position={[0.135, -0.045, -0.166]} geometry={getWeaponGeo('box', 0.055, 0.032, 0.03)} />
 
           {/* 화난 표시(십자 핏대) — 오른쪽 관자놀이 */}
-          <mesh material={angerMat} position={[0.135, 0.135, -0.14]} rotation={[0, 0, 0.25]}>
-            <boxGeometry args={[0.085, 0.02, 0.022]} />
-          </mesh>
-          <mesh material={angerMat} position={[0.135, 0.135, -0.14]} rotation={[0, 0, 0.25]}>
-            <boxGeometry args={[0.02, 0.085, 0.022]} />
-          </mesh>
+          <mesh material={angerMat} position={[0.135, 0.135, -0.14]} rotation={[0, 0, 0.25]} geometry={getWeaponGeo('box', 0.085, 0.02, 0.022)} />
+          <mesh material={angerMat} position={[0.135, 0.135, -0.14]} rotation={[0, 0, 0.25]} geometry={getWeaponGeo('box', 0.02, 0.085, 0.022)} />
         </group>
       </group>
     </StudioTunedGroup>
@@ -318,7 +267,9 @@ export const LineDrawTrailEffect = forwardRef(function LineDrawTrailEffect({
     },
   }), [flashes])
 
-  usePlayingFrame(({ clock }) => {
+  // 화면 연출만 한다(clock 기준 위치·투명도). 같은 렌더 프레임 안의 고정 스텝은 clock이 같아
+  // 결과가 같으므로, 렌더 프레임당 한 번만 돈다(nowRef도 같은 값).
+  usePlayingVisualFrame(({ clock }) => {
     const now = clock.elapsedTime * 1000
     nowRef.current = now
 

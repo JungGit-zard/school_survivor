@@ -1,10 +1,11 @@
-import { useRef, useState, useCallback, useMemo, useEffect } from 'react'
-import { usePlayingFrame } from '../../lib/usePlayingFrame.js'
+import { useRef, useState, useCallback, useEffect } from 'react'
+import { usePlayingFrame, usePlayingVisualFrame } from '../../lib/usePlayingFrame.js'
 import { emitSfx } from '../../lib/sfxEvents.js'
 import * as THREE from 'three'
 import { playerPos } from '../../lib/refs.js'
 import { useGameStore } from '../../store/useGameStore.js'
 import { outlineMat, toonMat, inflateScale } from '../../lib/toon.js'
+import { getWeaponGeo, lazyWeaponAssets } from '../../lib/weaponModelCache.js'
 import { findBestSplashTarget, applyRadialDamage } from '../../lib/weaponTargeting.js'
 import StudioTunedGroup from '../StudioTunedGroup.jsx'
 import { WALL_PUDDLE_OVERLAY_RENDER_ORDER, WALL_PUDDLE_STAGES, wallPuddleOverlayProps } from '../../lib/wallPuddleStencil.js'
@@ -12,60 +13,46 @@ import { WALL_PUDDLE_OVERLAY_RENDER_ORDER, WALL_PUDDLE_STAGES, wallPuddleOverlay
 let _flaskId = 0
 const FLASK_FLIGHT_DURATION = 1.55
 
-export function FlaskModel() {
+// 플라스크는 발사마다 마운트된다. 재질·지오메트리는 모듈 싱글턴으로 모든 발사가 공유한다
+// (Pencil.jsx getPencilModelAssets와 같은 이유, lib/weaponModelCache.js).
+const getFlaskAssets = lazyWeaponAssets(() => {
   // 유리는 반투명 처리 — 불투명하면 안의 녹색 액체가 가려져 보이지 않는다.
   // depthWrite=false로 두어 불투명 액체(먼저 렌더)가 비쳐 보이도록 한다.
-  const glassMat = useMemo(() => {
-    const m = toonMat(0xc2f2ff, 0.06)
-    m.transparent = true
-    m.opacity = 0.28
-    m.depthWrite = false
-    return m
-  }, [])
-  // 밝게 빛나는 라임그린 액체 — emissive를 높여 발광감을 준다.
-  const liquidMat = useMemo(() => toonMat(0x53e028, 0.5), [])
-  const bubbleMat = useMemo(() => toonMat(0xc7ffa6, 0.55), [])
-  const corkMat = useMemo(() => toonMat(0xd6ad77, 0.08), [])
-  const outMat = useMemo(() => outlineMat(0.94), [])
+  const glassMat = toonMat(0xc2f2ff, 0.06)
+  glassMat.transparent = true
+  glassMat.opacity = 0.28
+  glassMat.depthWrite = false
+  return {
+    glassMat,
+    // 밝게 빛나는 라임그린 액체 — emissive를 높여 발광감을 준다.
+    liquidMat: toonMat(0x53e028, 0.5),
+    bubbleMat: toonMat(0xc7ffa6, 0.55),
+    corkMat: toonMat(0xd6ad77, 0.08),
+    outMat: outlineMat(0.94),
+  }
+})
+
+export function FlaskModel() {
+  const { glassMat, liquidMat, bubbleMat, corkMat, outMat } = getFlaskAssets()
 
   return (
     <StudioTunedGroup itemId="weapon-science-flask">
       <group scale={[0.42, 0.42, 0.42]} rotation={[0.1, 0, -0.35]}>
       {/* 본체(원뿔) — 둥글게 보이도록 분할수를 높임 */}
-      <mesh material={outMat} scale={inflateScale([1.1, 1.1, 1.1])} position={[0, -0.08, 0]}>
-        <coneGeometry args={[0.34, 0.46, 24]} />
-      </mesh>
-      <mesh material={glassMat} position={[0, -0.08, 0]}>
-        <coneGeometry args={[0.34, 0.46, 24]} />
-      </mesh>
+      <mesh material={outMat} scale={inflateScale([1.1, 1.1, 1.1])} position={[0, -0.08, 0]} geometry={getWeaponGeo('cone', 0.34, 0.46, 24)} />
+      <mesh material={glassMat} position={[0, -0.08, 0]} geometry={getWeaponGeo('cone', 0.34, 0.46, 24)} />
       {/* 녹색 액체 — 원뿔 안쪽을 약 2/3까지 채우는 절두체, 윗면은 평평한 수면 */}
-      <mesh material={liquidMat} position={[0, -0.15, 0]}>
-        <cylinderGeometry args={[0.10, 0.31, 0.30, 24]} />
-      </mesh>
+      <mesh material={liquidMat} position={[0, -0.15, 0]} geometry={getWeaponGeo('cylinder', 0.10, 0.31, 0.30, 24)} />
       {/* 기포 */}
-      <mesh material={bubbleMat} position={[0.07, -0.18, 0.05]}>
-        <sphereGeometry args={[0.035, 8, 8]} />
-      </mesh>
-      <mesh material={bubbleMat} position={[-0.06, -0.1, 0.04]}>
-        <sphereGeometry args={[0.028, 8, 8]} />
-      </mesh>
-      <mesh material={bubbleMat} position={[0.02, -0.23, -0.05]}>
-        <sphereGeometry args={[0.024, 8, 8]} />
-      </mesh>
+      <mesh material={bubbleMat} position={[0.07, -0.18, 0.05]} geometry={getWeaponGeo('sphere', 0.035, 8, 8)} />
+      <mesh material={bubbleMat} position={[-0.06, -0.1, 0.04]} geometry={getWeaponGeo('sphere', 0.028, 8, 8)} />
+      <mesh material={bubbleMat} position={[0.02, -0.23, -0.05]} geometry={getWeaponGeo('sphere', 0.024, 8, 8)} />
       {/* 목(투명 유리) */}
-      <mesh material={outMat} scale={inflateScale([1.14, 1.1, 1.14])} position={[0, 0.25, 0]}>
-        <cylinderGeometry args={[0.09, 0.09, 0.32, 16]} />
-      </mesh>
-      <mesh material={glassMat} position={[0, 0.25, 0]}>
-        <cylinderGeometry args={[0.09, 0.09, 0.32, 16]} />
-      </mesh>
+      <mesh material={outMat} scale={inflateScale([1.14, 1.1, 1.14])} position={[0, 0.25, 0]} geometry={getWeaponGeo('cylinder', 0.09, 0.09, 0.32, 16)} />
+      <mesh material={glassMat} position={[0, 0.25, 0]} geometry={getWeaponGeo('cylinder', 0.09, 0.09, 0.32, 16)} />
       {/* 코르크 마개 */}
-      <mesh material={outMat} scale={inflateScale([1.12, 1.12, 1.12])} position={[0, 0.46, 0]}>
-        <cylinderGeometry args={[0.1, 0.1, 0.12, 16]} />
-      </mesh>
-      <mesh material={corkMat} position={[0, 0.46, 0]}>
-        <cylinderGeometry args={[0.1, 0.1, 0.12, 16]} />
-      </mesh>
+      <mesh material={outMat} scale={inflateScale([1.12, 1.12, 1.12])} position={[0, 0.46, 0]} geometry={getWeaponGeo('cylinder', 0.1, 0.1, 0.12, 16)} />
+      <mesh material={corkMat} position={[0, 0.46, 0]} geometry={getWeaponGeo('cylinder', 0.1, 0.1, 0.12, 16)} />
       </group>
     </StudioTunedGroup>
   )
@@ -174,23 +161,19 @@ function ChemicalZone({ id, x, z, radius, durationMs, tickDamage, critChance, cr
   return (
     <group position={[x, 0, z]}>
       {/* 웅덩이 본체 — 산성 그린 반투명 원판 */}
-      <mesh ref={poolRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, FLASK_ZONE_POOL_Y, 0]} renderOrder={1}>
-        <circleGeometry args={[1, 40]} />
+      <mesh ref={poolRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, FLASK_ZONE_POOL_Y, 0]} renderOrder={1} geometry={getWeaponGeo('circle', 1, 40)}>
         <meshBasicMaterial color={0x46c81e} transparent opacity={0.46} depthWrite={false} side={THREE.DoubleSide} {...FLASK_ZONE_POLYGON_OFFSET} />
         {wallOverlay && (
-          <mesh ref={poolOverlayRef} name="flask-zone-pool-wall-overlay" renderOrder={WALL_PUDDLE_OVERLAY_RENDER_ORDER.pool}>
-            <circleGeometry args={[1, 40]} />
+          <mesh ref={poolOverlayRef} name="flask-zone-pool-wall-overlay" renderOrder={WALL_PUDDLE_OVERLAY_RENDER_ORDER.pool} geometry={getWeaponGeo('circle', 1, 40)}>
             <meshBasicMaterial color={0x46c81e} opacity={0.46} side={THREE.DoubleSide} {...FLASK_WALL_OVERLAY_PROPS} />
           </mesh>
         )}
       </mesh>
       {/* 중심 발광 코어 — 더 밝은 라임 */}
-      <mesh ref={coreRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, FLASK_ZONE_CORE_Y, 0]} renderOrder={2}>
-        <circleGeometry args={[1, 32]} />
+      <mesh ref={coreRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, FLASK_ZONE_CORE_Y, 0]} renderOrder={2} geometry={getWeaponGeo('circle', 1, 32)}>
         <meshBasicMaterial color={0x86ff4f} transparent opacity={0.5} depthWrite={false} side={THREE.DoubleSide} {...FLASK_ZONE_POLYGON_OFFSET} />
         {wallOverlay && (
-          <mesh ref={coreOverlayRef} name="flask-zone-core-wall-overlay" renderOrder={WALL_PUDDLE_OVERLAY_RENDER_ORDER.core}>
-            <circleGeometry args={[1, 32]} />
+          <mesh ref={coreOverlayRef} name="flask-zone-core-wall-overlay" renderOrder={WALL_PUDDLE_OVERLAY_RENDER_ORDER.core} geometry={getWeaponGeo('circle', 1, 32)}>
             <meshBasicMaterial color={0x86ff4f} opacity={0.5} side={THREE.DoubleSide} {...FLASK_WALL_OVERLAY_PROPS} />
           </mesh>
         )}
@@ -203,7 +186,8 @@ function FlaskExplosion({ id, x, z, radius, onDone }) {
   const meshRef = useRef(null)
   const ageRef = useRef(0)
 
-  usePlayingFrame((_, delta) => {
+  // 화면 연출만 한다(나이에 비례한 크기·투명도) — 렌더 프레임당 한 번, 같은 누적 시간.
+  usePlayingVisualFrame((_, delta) => {
     ageRef.current += delta
     const t = Math.min(1, ageRef.current / 0.36)
     if (meshRef.current) {
@@ -214,8 +198,7 @@ function FlaskExplosion({ id, x, z, radius, onDone }) {
   })
 
   return (
-    <mesh ref={meshRef} rotation={[-Math.PI / 2, 0, 0]} position={[x, 0.07, z]} renderOrder={4}>
-      <circleGeometry args={[0.5, 48]} />
+    <mesh ref={meshRef} rotation={[-Math.PI / 2, 0, 0]} position={[x, 0.07, z]} renderOrder={4} geometry={getWeaponGeo('circle', 0.5, 48)}>
       <meshBasicMaterial color={0x6dff7a} transparent opacity={0.38} depthWrite={false} side={THREE.DoubleSide} />
     </mesh>
   )

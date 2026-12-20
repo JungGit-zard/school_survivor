@@ -32,7 +32,8 @@ describe('BikittyCutterModel blade segments', () => {
     expect(source).toContain('export function BikittyCutterModel')
     expect(source).toContain('<StudioTunedGroup itemId="weapon-bikitty-cutter">')
     // 본체 메시와 아웃라인 메시가 같은 단계 길이를 쓴다.
-    expect(source.match(/boxGeometry args=\{\[BLADE_WIDTH, BLADE_THICKNESS, blade\.length\]\}/g))
+    // (모양은 모듈 캐시 lib/weaponModelCache.js에서 같은 인자로 받는다.)
+    expect(source.match(/getWeaponGeo\('box', BLADE_WIDTH, BLADE_THICKNESS, blade\.length\)/g))
       .toHaveLength(2)
     // depth를 끄면 JSX 선언 순서가 가림을 결정해 모델이 깨진다(2026-08-09 회귀).
     expect(source).not.toContain('depthTest')
