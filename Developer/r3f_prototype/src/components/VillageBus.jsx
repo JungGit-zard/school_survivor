@@ -33,6 +33,7 @@ import {
 } from '../lib/villageBus.js'
 import VillageBusModel from './VillageBusModel.jsx'
 import { registerPlanarShadowCaster } from '../lib/planarShadow.js'
+import { createMaterialStubs, registerPrewarm } from '../lib/runtimePrewarm.js'
 
 const MATILDA_TYPE = 'B01'
 const WARN_Y = 0.04
@@ -69,6 +70,18 @@ function getVanHatchTexture() {
   vanHatchTexture.colorSpace = THREE.SRGBColorSpace
   return vanHatchTexture
 }
+// 예고 빗금 재질(도로 버스 = 빨강/흰, 보스 승합차 = 노랑/검정). 판과 진입 예열 스텁이 같은 함수로 만든다.
+const createWarnMaterial = (map, opacity) => new THREE.MeshBasicMaterial({ map, transparent: true, opacity, depthWrite: false, toneMapped: false })
+
+// 진입 예열: 보스 승합차 빗금 재질은 판 동안 메시에 붙어 있지 않다(호출 때 바꿔 끼운다) — 그 캔버스 텍스처가 판 도중 처음 올라갔다
+// (2026-12-20 late-load 쓸기, 스7 보스전 +14 s). 두 빗금을 숨긴 스텁으로 붙여 진입 때 올린다.
+registerPrewarm({
+  key: 'village-bus-warning',
+  when: { features: ['H07'], bossSpecials: ['van_lane'] },
+  create: () => createMaterialStubs('village-bus-warning-prewarm', [() => createWarnMaterial(getHatchTexture(), 0.55), () => createWarnMaterial(getVanHatchTexture(), 0.6)]),
+  source: 'components/VillageBus.jsx',
+})
+
 // 보스 승합차 = 버스 모델 0.8배(길이 4u → 3.2u, 폭 2u → 1.6u, bossCall.vanLengthUnits/vanWidthUnits와 같다).
 const VAN_MODEL_SCALE = 0.8
 // 이 판 B11의 b11_van 스냅샷(windup 중) 찾기. 없으면 null.
@@ -103,8 +116,8 @@ export default function VillageBus({ stageId, gameKey }) {
     if (cfg && isQaSandboxRunActive()) s.current.bus.nextRoadK = firstRoadPassAtOrAfter(cfg, getRuntimeElapsedMs())
   }
   const vanRef = useRef(null)
-  const warnMaterial = useMemo(() => new THREE.MeshBasicMaterial({ map: getHatchTexture(), transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false }), [])
-  const vanWarnMaterial = useMemo(() => new THREE.MeshBasicMaterial({ map: getVanHatchTexture(), transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false }), [])
+  const warnMaterial = useMemo(() => createWarnMaterial(getHatchTexture(), 0.55), [])
+  const vanWarnMaterial = useMemo(() => createWarnMaterial(getVanHatchTexture(), 0.6), [])
   useEffect(() => () => { warnMaterial.dispose(); vanWarnMaterial.dispose(); resetVillageBusLive() }, [warnMaterial, vanWarnMaterial])
 
   usePlayingFrame(() => {

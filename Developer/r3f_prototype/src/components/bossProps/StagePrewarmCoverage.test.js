@@ -143,8 +143,8 @@ function scanEffectSources(readSource = read) {
   return failures
 }
 
-// 게임 청크에서 정적 import로 닿는 파일(상대 경로만).
-function reachableFrom(rootRel) {
+// 게임 청크에서 정적 import로 닿는 파일(상대 경로만). dynamic: true면 import('./x')로 닿는 늦은 청크도 따라간다.
+function reachableFrom(rootRel, { dynamic = false } = {}) {
   const seen = new Set()
   const queue = [rootRel]
   const resolveImport = (fromRel, spec) => {
@@ -161,8 +161,65 @@ function reachableFrom(rootRel) {
       const target = resolveImport(file, m[1] ?? m[2])
       if (target && !seen.has(target)) queue.push(target)
     }
+    if (dynamic) {
+      for (const m of src.matchAll(/\bimport\(\s*['"](\.[^'"]+)['"]\s*\)/g)) {
+        const target = resolveImport(file, m[1])
+        if (target && !seen.has(target)) queue.push(target)
+      }
+    }
   }
   return seen
+}
+
+// ── 게임 청크 전체: 프레임·이벤트 콜백 안에서 재질을 만드는 곳 ─────────────────────────────────────
+// 위 파일 모양 훑기는 정해진 이펙트 파일만 본다. 여기서는 GameCanvas.jsx에서 닿는 모든 파일을 보되, 오탐이 거의 없는 좁은 모양만 잡는다:
+// useFrame·usePlayingFrame·addEventListener·setTimeout·setInterval·requestAnimationFrame·subscribe 콜백, JSX on*={…} 처리기 본문 안의
+// 재질/InstancedMesh 생성자. 그런 재질은 판 도중 처음 그려질 때 컴파일된다 — 콜백 밖(모듈 싱글턴·useMemo)에서 한 번 만들고 registerPrewarm 한다.
+// 도우미 함수를 거쳐 만드는 경우·조건부 마운트(JSX 재질)는 여기서 못 본다 — 그건 실행 중 감지기(lib/lateLoadDetector.js)와
+// 쓸기(scripts/qa/late-load-sweep.mjs)가 잡는다.
+const CALLBACK_OPENERS = /\b(useFrame|usePlayingFrame|addEventListener|setTimeout|setInterval|requestAnimationFrame|subscribe)\s*\(|\bon[A-Z]\w*=\{/g
+const CALLBACK_MATERIAL = /new THREE\.(MeshBasic|MeshLambert|MeshStandard|MeshPhong|MeshPhysical|Shader|RawShader|Points|LineBasic|LineDashed|Sprite|MeshToon)Material\(|new THREE\.InstancedMesh\(|\b(toonMat|outlineMat)\(/g
+// 이유 있는 예외(지금은 없다 — 새 예외는 이유와 함께 'file:line' 키로).
+const CALLBACK_EXEMPT = Object.freeze({})
+
+// 여는 괄호(또는 중괄호) 위치에서 짝이 맞는 닫는 위치. 문자열·주석은 건너뛴다.
+function matchingClose(src, open) {
+  const pairs = { '(': ')', '{': '}' }
+  const close = pairs[src[open]]
+  let depth = 0
+  let quote = null
+  for (let i = open; i < src.length; i += 1) {
+    const c = src[i]
+    if (quote) {
+      if (c === '\\') { i += 1; continue }
+      if (c === quote) quote = null
+      continue
+    }
+    if (c === '"' || c === "'" || c === '`') { quote = c; continue }
+    if (c === '/' && src[i + 1] === '/') { const nl = src.indexOf('\n', i); if (nl < 0) return src.length; i = nl; continue }
+    if (c === '/' && src[i + 1] === '*') { const end = src.indexOf('*/', i + 2); if (end < 0) return src.length; i = end + 1; continue }
+    if (c === src[open]) depth += 1
+    else if (c === close) { depth -= 1; if (depth === 0) return i }
+  }
+  return src.length
+}
+
+function scanCallbackMaterials(files, readSource = read) {
+  const failures = []
+  for (const file of files) {
+    const src = readSource(file)
+    if (!/Material\(|InstancedMesh\(|toonMat\(|outlineMat\(/.test(src)) continue
+    for (const call of src.matchAll(CALLBACK_OPENERS)) {
+      const open = call.index + call[0].length - 1
+      const body = src.slice(open, matchingClose(src, open))
+      for (const hit of body.matchAll(CALLBACK_MATERIAL)) {
+        const line = src.slice(0, open + hit.index).split('\n').length
+        if (CALLBACK_EXEMPT[`${file}:${line}`]) continue
+        failures.push(`${file}:${line}: ${call[1] ?? call[0].slice(0, -2)} callback creates ${hit[0].replace(/\($/, '')} — create it once outside the callback and registerPrewarm it`)
+      }
+    }
+  }
+  return failures
 }
 
 describe('stage entry warm-up is derived from stage data for every stage', () => {
@@ -206,6 +263,13 @@ describe('stage entry warm-up is derived from stage data for every stage', () =>
     for (const file of Object.keys(EXEMPT)) expect(SOURCE_FILES).toContain(file)
   })
 
+  it('no file reachable from the game chunk creates a material inside a frame, timer, event or click callback', () => {
+    const reach = [...reachableFrom('components/GameCanvas.jsx', { dynamic: true })]
+    expect(reach.length).toBeGreaterThan(300)
+    expect(scanCallbackMaterials(reach)).toEqual([])
+    for (const key of Object.keys(CALLBACK_EXEMPT)) expect(reach).toContain(key.split(':')[0])
+  })
+
   it('every registering module is statically reachable from the game chunk (GameCanvas.jsx), so its registration runs before stage entry', () => {
     const reach = reachableFrom('components/GameCanvas.jsx')
     expect(REGISTERING_FILES.filter((f) => !reach.has(f))).toEqual([])
@@ -245,6 +309,25 @@ describe('the guards fail when coverage is removed', () => {
       const stripped = (f) => (f === file ? read(f).replace(/registerPrewarm\(\{[\s\S]*?\n\}\)|registerPrewarm\(\{[^\n]*\}\)/g, '') : read(f))
       expect(scanEffectSources(stripped)).toEqual([`${file}: creates runtime materials but has no registerPrewarm entry`])
     }
+  })
+
+  it('a material created inside useFrame or a click handler fails the game-chunk callback scan', () => {
+    const fake = {
+      'components/FooBurst.jsx': [
+        "import * as THREE from 'three'",
+        'export default function FooBurst() {',
+        '  useFrame(() => {',
+        "    const m = new THREE.MeshBasicMaterial({ color: 'red' }) // ( unbalanced paren in a comment",
+        '  })',
+        '  return <mesh onClick={() => { mesh.material = toonMat(0xff0000) }} />',
+        '}',
+      ].join('\n'),
+      'components/FineBurst.jsx': "const shared = new THREE.MeshBasicMaterial()\nexport default function FineBurst() { useFrame(() => { shared.opacity = 0.5 }); return null }",
+    }
+    expect(scanCallbackMaterials(Object.keys(fake), (f) => fake[f])).toEqual([
+      'components/FooBurst.jsx:4: useFrame callback creates new THREE.MeshBasicMaterial — create it once outside the callback and registerPrewarm it',
+      'components/FooBurst.jsx:6: onClick callback creates toonMat — create it once outside the callback and registerPrewarm it',
+    ])
   })
 
   it('a bonus-round track missing from the prefetch fails (stage8 bus round plays the stage7 board track)', () => {

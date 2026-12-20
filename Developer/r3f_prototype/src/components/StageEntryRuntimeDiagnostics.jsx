@@ -1,8 +1,10 @@
 import { useLayoutEffect, useRef } from 'react'
-import { useThree } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import { useGameStore } from '../store/useGameStore.js'
 import { createStageEntryMetric, markStageEntryStart, publishStageEntryMetric } from '../lib/stageEntryMetrics.js'
 import { preloadStageEntryRunAssets } from '../lib/stageEntryRunAssets.js'
+import { getRuntimeElapsedMs } from '../lib/gameRuntimeTime.js'
+import { getLateLoadDetector } from '../lib/lateLoadDetector.js'
 
 // 스테이지 진입 셰이더 예열이 끝난 gameKey. GameCanvas는 이 값이 지금 gameKey가 아닐 동안 프레임 루프를
 // 멈추고('never') 로딩 화면을 덮는다. 예열 전에 첫 렌더가 돌면 three가 링크가 안 끝난 프로그램마다
@@ -84,6 +86,11 @@ export function uploadSceneTextures(gl, scene) {
   if (typeof gl.initTexture !== 'function') return 0
   const textures = new Set()
   scene.traverse((object) => {
+    // SkinnedMesh의 뼈 텍스처는 첫 그리기 때 만들어 올린다 — 숨겨 둔 사람 모델(스8 탈출 버스 기사 등)은 판 도중에 그랬다. 여기서 만든다.
+    if (object.isSkinnedMesh && object.skeleton) {
+      try { if (!object.skeleton.boneTexture) object.skeleton.computeBoneTexture?.() } catch { /* 첫 그리기 때 만든다 */ }
+      if (object.skeleton.boneTexture?.isTexture) textures.add(object.skeleton.boneTexture)
+    }
     const materials = Array.isArray(object.material) ? object.material : object.material ? [object.material] : []
     for (const material of materials) {
       for (const slot of TEXTURE_SLOTS) if (material[slot]?.isTexture && !material[slot].isCubeTexture) textures.add(material[slot])
@@ -174,16 +181,37 @@ export default function StageEntryRuntimeDiagnostics({ gameKey }) {
         try { uploadSceneTextures(gl, scene) } catch { /* 첫 그리기 때 올라간다 */ }
         finished = true
         markStageEntryWarmed(gameKey)
+        // 개발·QA 빌드만: 준비 완료 이후 새 프로그램·첫 텍스처 업로드·파일 받기를 기록한다(lib/lateLoadDetector.js).
+        if (import.meta.env.DEV || import.meta.env.VITE_QA_APP) lateLoadDetectorFor(gl, scene)?.arm({ gameKey, stageId: useGameStore.getState().currentStageId })
         publish(status)
       })
 
     return () => {
       cancelled = true
+      if (import.meta.env.DEV || import.meta.env.VITE_QA_APP) lateLoadDetectorFor(gl, scene)?.disarm()
       // 예열 도중 정리되면(재마운트) 다음 마운트가 다시 예열하도록 표시를 되돌린다.
       if (!finished) lastWarmupGameKeyRef.current = null
       cancelAnimationFrame(publishFrame)
     }
   }, [camera, gameKey, gl, scene])
 
+  // 조건은 매번 import.meta.env를 그대로 쓴다: 배포 빌드에서 그 자리가 false 상수가 되어 감지기 모듈이 번들에서 통째로 빠진다
+  // (내보낸 상수 하나로 묶으면 함수가 번들에 남았다 — 2026-12-20 빌드 확인).
+  return (import.meta.env.DEV || import.meta.env.VITE_QA_APP) ? <LateLoadProbe gl={gl} scene={scene} /> : null
+}
+
+function lateLoadDetectorFor(gl, scene) {
+  return getLateLoadDetector(gl, {
+    scene,
+    getContextInfo: () => {
+      const state = useGameStore.getState()
+      return { stageId: state.currentStageId, phase: state.phase, elapsedSec: getRuntimeElapsedMs(state.elapsedMs) / 1000 }
+    },
+  })
+}
+
+// 매 프레임 감지기를 한 번 본다(새 것이 없으면 길이 비교뿐). 우선순위 0 — 렌더를 가져가지 않는다.
+function LateLoadProbe({ gl, scene }) {
+  useFrame(() => { lateLoadDetectorFor(gl, scene)?.poll() })
   return null
 }

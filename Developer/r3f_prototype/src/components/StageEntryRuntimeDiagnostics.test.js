@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import * as THREE from 'three'
 import {
-  STAGE_ENTRY_PREWARM_ROOT, STAGE_ENTRY_WARMUP_MAX_HOLD_MS, STAGE_ENTRY_WARMUP_MAX_PASSES, drawHiddenPrewarmOnce, isStageEntryWarmupPending, runStageEntryWarmup,
+  STAGE_ENTRY_PREWARM_ROOT, STAGE_ENTRY_WARMUP_MAX_HOLD_MS, STAGE_ENTRY_WARMUP_MAX_PASSES, drawHiddenPrewarmOnce, isStageEntryWarmupPending, runStageEntryWarmup, uploadSceneTextures,
 } from './StageEntryRuntimeDiagnostics.jsx'
 
 // 가짜 렌더러: compile 한 번마다 programs에 add개를 더한다. materials = 그 패스가 기다릴 재질(→ currentProgram).
@@ -66,5 +66,21 @@ describe('stage-entry shader warm-up', () => {
     expect(seen).toEqual([[true, false]])
     expect(root.visible).toBe(false)
     expect(stub.frustumCulled).toBe(true)
+  })
+
+  it('uploads the bone texture of hidden skinned meshes at entry (stage 8 exit-bus driver, 12-20 late-load sweep)', () => {
+    const bone = new THREE.Bone()
+    const mesh = new THREE.SkinnedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial())
+    mesh.add(bone)
+    mesh.bind(new THREE.Skeleton([bone]))
+    const hidden = new THREE.Group()
+    hidden.visible = false
+    hidden.add(mesh)
+    const scene = new THREE.Scene()
+    scene.add(hidden)
+    const uploaded = []
+    uploadSceneTextures({ initTexture: (t) => uploaded.push(t) }, scene)
+    expect(mesh.skeleton.boneTexture?.isDataTexture).toBe(true)
+    expect(uploaded).toContain(mesh.skeleton.boneTexture)
   })
 })
