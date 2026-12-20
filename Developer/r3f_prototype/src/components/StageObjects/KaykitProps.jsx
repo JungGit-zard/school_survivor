@@ -1,8 +1,7 @@
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import ErrorBoundary from '../ErrorBoundary.jsx'
-import StudioTunedGroup from '../StudioTunedGroup.jsx'
+import StudioTunedGroup, { StudioAppliedListenerContext } from '../StudioTunedGroup.jsx'
 import { useKaykitFurniture } from '../../lib/kaykitFurniture.js'
 import { createTemplateInstanceLayer } from '../../lib/templateInstanceLayer.js'
 import {
@@ -90,27 +89,28 @@ function KaykitInstancedPart({ itemId, partIndex, partCount, entry, material, ou
 
   useEffect(() => () => layer.dispose(), [layer])
 
-  // STUDIO_OUTER_MOTION_ONLY — this useFrame never writes a transform under StudioTunedGroup. It only reads the
-  // hidden Studio-tuned template (syncTemplate) and copies its relative matrices into the instance layer, so
-  // Studio tuning is never overwritten.
-  // Static props: re-reading the 2-mesh template each frame is allocation-free and only re-uploads when a
-  // Studio Apply changed it.
-  useFrame(() => { layer.syncTemplate(templateRef.current) })
+  // STUDIO_OUTER_MOTION_ONLY — nothing here writes a transform under StudioTunedGroup. The hidden Studio-tuned
+  // template is re-read (syncTemplate) only when it can have changed: when the placements change (above) and
+  // right after its StudioTunedGroup applied a Studio change (this listener). Static furniture: no per-frame walk.
+  // On first mount the template ref is not attached yet when the child applies; the layout effect above syncs then.
+  const syncAfterStudioApply = useCallback(() => { if (templateRef.current) layer.syncTemplate(templateRef.current) }, [layer])
 
   return (
     <>
       <group ref={templateRef} visible={false}>
-        <StudioTunedGroup itemId={itemId}>
-          {Array.from({ length: partCount }, (_, index) => (
-            <group key={index} name={`kaykit-part-${index}`}>
-              {index === partIndex && (
-                <group name="kaykit-slot-0">
-                  <KaykitPartMeshes entry={entry} material={material} outlineMaterial={outlineMaterial} background />
-                </group>
-              )}
-            </group>
-          ))}
-        </StudioTunedGroup>
+        <StudioAppliedListenerContext.Provider value={syncAfterStudioApply}>
+          <StudioTunedGroup itemId={itemId}>
+            {Array.from({ length: partCount }, (_, index) => (
+              <group key={index} name={`kaykit-part-${index}`}>
+                {index === partIndex && (
+                  <group name="kaykit-slot-0">
+                    <KaykitPartMeshes entry={entry} material={material} outlineMaterial={outlineMaterial} background />
+                  </group>
+                )}
+              </group>
+            ))}
+          </StudioTunedGroup>
+        </StudioAppliedListenerContext.Provider>
       </group>
       <primitive object={layer.group} />
     </>

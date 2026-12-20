@@ -223,7 +223,8 @@ export function stageFloorLightMapProps(bake) {
   const props = { lightMap: bake.texture, lightMapIntensity: bake.intensity }
   if (bake.sun) {
     const chunk = (bake.occlusion ? STAGE_FLOOR_OCCLUSION_CHUNK : '#include <aomap_fragment>') + sunWindowShaderChunk(bake.sun, bake.span)
-    const key = `stage-floor-sun-${bake.occlusion}-${JSON.stringify(bake.sun)}`
+    // span is baked into the shader source (sunWindowShaderChunk), so it belongs in the program key too.
+    const key = `stage-floor-sun-${bake.occlusion}-${f(bake.span)}-${JSON.stringify(bake.sun)}`
     return { ...props, onBeforeCompile: (shader) => { shader.fragmentShader = shader.fragmentShader.replace('#include <aomap_fragment>', chunk) }, customProgramCacheKey: () => key }
   }
   if (!bake.occlusion) return props

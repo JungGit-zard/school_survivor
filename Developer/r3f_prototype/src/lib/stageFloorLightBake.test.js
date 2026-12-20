@@ -293,6 +293,15 @@ describe('P1 — 굽기 결과', () => {
     stageFloorLightMapProps(withProps).onBeforeCompile(shader); expect(props.customProgramCacheKey()).not.toBe(stageFloorLightMapProps(withProps).customProgramCacheKey())
   })
 
+  // AUDIT gap 28 (12-20): span is written into the sun shader source, so two floors that differ only in span
+  // must not share a program.
+  it('the sun-window program key changes with span', () => {
+    const sun = { ...STAGE_SUN_WINDOWS.stage3, halfX: 7.5, halfZ: 19.2 }
+    const key = (span) => stageFloorLightMapProps({ texture: null, intensity: 1, span, occlusion: false, sun }).customProgramCacheKey()
+    expect(key(30)).not.toBe(key(40))
+    expect(key(30)).toBe(key(30))
+  })
+
   it('stage4 접지 음영은 알파에만 들어가고 rgb·intensity는 그대로다', () => {
     const occlusion = { boxes: [{ x: 0, z: -10, halfX: 1, halfZ: 1, cosY: 1, sinY: 0 }], circles: [], halfX: 9.36, halfZ: 16 }
     const plain = bakeWithFakeCanvas('stage4', { width: 18.72, depth: 32 })

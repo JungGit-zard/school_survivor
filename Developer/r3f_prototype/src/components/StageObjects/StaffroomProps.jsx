@@ -460,6 +460,10 @@ export function StaffroomEntranceDoor(props) {
   const opennessRef = useRef(0)
   const open = useGameStore((state) => state.escapePortalActive)
   useFrozenMatrices(frameRef)
+  // The leaves swing open during play: they stay out of the static prop bake (the frame is baked).
+  useLayoutEffect(() => {
+    for (const leaf of [leftRef.current, rightRef.current]) if (leaf) leaf.userData.noStaticPropBake = true
+  }, [])
   const pal = STAFFROOM_PALETTE
   const frame = toon(pal.doorFrame, 0.05)
   const handle = toon(pal.doorHandle, 0.1)

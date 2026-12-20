@@ -17,6 +17,9 @@ import { getStageObjectPlacements } from './StageObjects/stageObjectPlacements.j
 import { useStagePropPlacementsVersion } from '../lib/stagePropPlacements.js'
 
 const FLOOR_SIZE = 200
+// The camera looks down at 45°: a floor texel is squeezed about 1.4× (at most ~2× near the top of the screen),
+// so 4 taps cover it exactly as 8 did. 8 only cost bandwidth on full-screen floors (AUDIT gap 24, 12-20).
+export const FLOOR_TEXTURE_ANISOTROPY = 4
 const STAGE1_TILE_WORLD_SIZE = 6.9
 const STAGE2_TILE_WORLD_SIZE = 30
 const STAGE2_TILE_DENSITY_MULTIPLIER = 10
@@ -168,7 +171,7 @@ function buildStage3WoodTexture() {
   const tex = new THREE.CanvasTexture(canvas)
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping
   tex.repeat.set(STAGE3_ARENA.woodRepeat, STAGE3_ARENA.woodRepeat)
-  tex.anisotropy = 8
+  tex.anisotropy = FLOOR_TEXTURE_ANISOTROPY
   tex.colorSpace = THREE.SRGBColorSpace
   return tex
 }
@@ -253,7 +256,7 @@ export function buildStage5LinoleumTexture() {
   const repeat = getStage5LinoleumRepeat()
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping
   tex.repeat.set(repeat.x, repeat.z)
-  tex.anisotropy = 8
+  tex.anisotropy = FLOOR_TEXTURE_ANISOTROPY
   tex.colorSpace = THREE.SRGBColorSpace
   return tex
 }
@@ -262,7 +265,7 @@ function buildRepeatingTexture(tile) {
   const tex = tile
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping
   tex.repeat.set(tile.userData.floorRepeatX, tile.userData.floorRepeatZ)
-  tex.anisotropy = 8
+  tex.anisotropy = FLOOR_TEXTURE_ANISOTROPY
   tex.colorSpace = THREE.SRGBColorSpace
   tex.generateMipmaps = true
   tex.minFilter = THREE.LinearMipmapLinearFilter
@@ -272,7 +275,7 @@ function buildRepeatingTexture(tile) {
 
 function buildEndWallTexture(config) {
   const tex = config
-  tex.anisotropy = 8
+  tex.anisotropy = FLOOR_TEXTURE_ANISOTROPY
   tex.colorSpace = THREE.SRGBColorSpace
   return tex
 }

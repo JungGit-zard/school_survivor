@@ -25,10 +25,20 @@ import StudioTunedGroup, {
   studioPartRotationOffset,
   studioPartScaleMultiplier,
 } from '../StudioTunedGroup.jsx'
+import StaticPropBake from './StaticPropBake.jsx'
 import Stage4CauldronGroundWarning from './Stage4CauldronGroundWarning.jsx'
 
 const OUTLINE_SCALE = 1.035
 export const PRESSURE_CAULDRON_BASE_SCALE = 0.4
+// Parts that move or pulse during a boil stay out of the static bake: the flag is set on the node itself
+// (not through a userData prop, which a re-render would replace along with the Studio's own userData).
+function liveRef(ref, live) {
+  return (node) => {
+    if (node && live) node.userData.noStaticPropBake = true
+    if (typeof ref === 'function') ref(node)
+    else if (ref) ref.current = node
+  }
+}
 
 // Background hull (Terry 12-10 "배경 외곽선 30% 얇게, 로자리보다 굵지 않게"): the old hull was the part scaled by 1.035, so
 // the 3.3-radius vessel got a ~0.05 u line. Now every axis is pushed out by an absolute width — 0.7x the old push, capped at
@@ -78,10 +88,10 @@ function scaleToBaseScale(scale) {
   return source.map((value) => value * PRESSURE_CAULDRON_BASE_SCALE)
 }
 
-function Box({ position = [0, 0, 0], rotation = [0, 0, 0], scale, material, outlined = false, groupRef }) {
+function Box({ position = [0, 0, 0], rotation = [0, 0, 0], scale, material, outlined = false, groupRef, live = false }) {
   const outline = outlined ? getStagePropOutlineMaterial(0.96, 0x050209) : null
   return (
-    <group ref={groupRef} position={position} rotation={rotation}>
+    <group ref={liveRef(groupRef, live)} position={position} rotation={rotation}>
       <mesh {...STAGE_PROP_SURFACE_RENDERING} geometry={STAGE_PROP_UNIT_BOX_GEOMETRY} material={material} scale={scale} />
       {outline && (
         <mesh {...STAGE_PROP_OUTLINE_RENDERING} userData={getStagePropOutlineUserData()} geometry={STAGE_PROP_UNIT_BOX_GEOMETRY} material={outline} scale={scale.map((value) => value * backgroundHullAxis(Math.abs(value) / 2))} />
@@ -90,13 +100,13 @@ function Box({ position = [0, 0, 0], rotation = [0, 0, 0], scale, material, outl
   )
 }
 
-function Cylinder({ position = [0, 0, 0], rotation = [0, 0, 0], args, material, outlined = false, meshRef }) {
+function Cylinder({ position = [0, 0, 0], rotation = [0, 0, 0], args, material, outlined = false, meshRef, live = false }) {
   const geometry = getCachedCylinderGeo(...args)
   const radial = backgroundHullAxis(Math.max(args[0], args[1]))
   const vertical = backgroundHullAxis(args[2] / 2)
   const outline = outlined ? getStagePropOutlineMaterial(0.96, 0x050209) : null
   return (
-    <mesh ref={meshRef} {...STAGE_PROP_SURFACE_RENDERING} position={position} rotation={rotation} geometry={geometry} material={material}>
+    <mesh ref={liveRef(meshRef, live)} {...STAGE_PROP_SURFACE_RENDERING} position={position} rotation={rotation} geometry={geometry} material={material}>
       {outline && (
         <mesh {...STAGE_PROP_OUTLINE_RENDERING} userData={getStagePropOutlineUserData()} geometry={geometry} material={outline} scale={[radial, vertical, radial]} />
       )}
@@ -219,7 +229,7 @@ function PressureCauldronHazardVisual({ basePosition = [0, 0, 0], cauldronRootRe
 
   return (
     <>
-      <group name="pressure-cauldron-hazard-visual" userData={{ studioRenderOutline: false }}>
+      <group name="pressure-cauldron-hazard-visual" userData={{ studioRenderOutline: false, noStaticPropBake: true }}>
       <group ref={bubblesRef} visible={false} name="pressure-cauldron-boiling-steam">
         {BOILING_SMOKE_PUFFS.map((position, index) => (
           <mesh ref={(node) => { smokeRefs.current[index] = node }} key={index} {...STAGE_PROP_SURFACE_RENDERING} position={position} geometry={bubbleGeometry} material={steam} />
@@ -249,7 +259,7 @@ function PressureCauldronHazardVisual({ basePosition = [0, 0, 0], cauldronRootRe
 // The runtime and Studio preview both render this exact component. Keep this
 // shared base-scale seam inside the model, while placement and Studio/Firebase
 // tuning stay on their existing canonical paths.
-export function PressureCauldronModel({ scale, position = [0, 0, 0], cauldronRootRef, needleRef, glowMaterial, glowMeshesRef, ...props }) {
+export function PressureCauldronModel({ scale, position = [0, 0, 0], cauldronRootRef, needleRef, glowMaterial, glowMeshesRef, bake = false, ...props }) {
   const white = getStagePropDepthWritingToonMaterial(0xf3f4ef, 0.04)
   const whiteShade = getStagePropDepthWritingToonMaterial(0xd7dcd8, 0.04)
   const dark = getStagePropDepthWritingToonMaterial(0x262b30, 0.02)
@@ -262,8 +272,11 @@ export function PressureCauldronModel({ scale, position = [0, 0, 0], cauldronRoo
   const gray = getStagePropDepthWritingToonMaterial(0x697078, 0.04)
 
   return (
-    <group {...props} ref={cauldronRootRef} name="pressure-cauldron" position={position} scale={scaleToBaseScale(scale)}>
+    <group {...props} ref={liveRef(cauldronRootRef, true)} name="pressure-cauldron" position={position} scale={scaleToBaseScale(scale)}>
       {/* Only this fixed 0.4 model uses parent-base inverse position compensation. */}
+      {/* In play the fixed parts draw from one merged solid + hull inside the shivering root (StaticPropBake);
+          needle, glow lamps and the steam/burst visual stay live. The Studio preview renders it unbaked. */}
+      <StaticPropBake name="pressure-cauldron-bake" disabled={!bake}>
       <StudioTunedGroup itemId="stage-object-pressure-cauldron" transformPositionMultiplier={1 / PRESSURE_CAULDRON_BASE_SCALE}>
         <group name="pressure-cauldron-dark-industrial-base">
           <Cylinder position={[0, 0.24, 0]} args={[3.34, 3.48, 0.48, 10]} material={dark} outlined />
@@ -281,7 +294,7 @@ export function PressureCauldronModel({ scale, position = [0, 0, 0], cauldronRoo
           <group name="pressure-cauldron-white-safety-valve" position={[-0.88, 3.52, 0.08]}>
             <Cylinder args={[0.13, 0.13, 0.20, 8]} material={dark} />
             <Cylinder position={[0, 0.18, 0]} args={[0.27, 0.27, 0.18, 10]} material={white} outlined />
-            <Cylinder position={[0, 0.31, 0]} args={[0.07, 0.07, 0.09, 8]} material={glow} meshRef={(node) => { if (glowMeshesRef) glowMeshesRef.current[0] = node }} />
+            <Cylinder position={[0, 0.31, 0]} args={[0.07, 0.07, 0.09, 8]} material={glow} live meshRef={(node) => { if (glowMeshesRef) glowMeshesRef.current[0] = node }} />
           </group>
           <group name="pressure-cauldron-lid-latches-and-hinges">
             <Latch position={[-1.55, 2.77, 2.48]} dark={dark} yellow={yellow} rotation={[0, -0.28, 0]} />
@@ -303,8 +316,8 @@ export function PressureCauldronModel({ scale, position = [0, 0, 0], cauldronRoo
         <group name="pressure-cauldron-gauge-and-red-indicator" position={[1.16, 3.46, 0.28]}>
           <Cylinder rotation={[Math.PI / 2, 0, 0]} args={[0.43, 0.43, 0.18, 10]} material={dark} outlined />
           <Cylinder position={[0, 0, 0.105]} rotation={[Math.PI / 2, 0, 0]} args={[0.33, 0.33, 0.035, 10]} material={gauge} outlined />
-          <Box groupRef={needleRef} position={[0.02, 0.08, 0.155]} rotation={[0, 0, NEEDLE_REST_Z]} scale={[0.045, 0.23, 0.035]} material={red} />
-          <Cylinder position={[0.76, -0.02, 0.07]} rotation={[Math.PI / 2, 0, 0]} args={[0.17, 0.17, 0.14, 8]} material={glow} meshRef={(node) => { if (glowMeshesRef) glowMeshesRef.current[1] = node }} />
+          <Box groupRef={needleRef} live position={[0.02, 0.08, 0.155]} rotation={[0, 0, NEEDLE_REST_Z]} scale={[0.045, 0.23, 0.035]} material={red} />
+          <Cylinder position={[0.76, -0.02, 0.07]} rotation={[Math.PI / 2, 0, 0]} args={[0.17, 0.17, 0.14, 8]} material={glow} live meshRef={(node) => { if (glowMeshesRef) glowMeshesRef.current[1] = node }} />
           <group name="pressure-cauldron-gauge-ticks-and-needle">
             <GaugeTicks dark={dark} />
             <Cylinder position={[0, 0, 0.16]} rotation={[Math.PI / 2, 0, 0]} args={[0.06, 0.06, 0.035, 8]} material={dark} />
@@ -349,6 +362,7 @@ export function PressureCauldronModel({ scale, position = [0, 0, 0], cauldronRoo
         </group>
         <PressureCauldronHazardVisual basePosition={position} cauldronRootRef={cauldronRootRef} needleRef={needleRef} glowMeshesRef={glowMaterial ? glowMeshesRef : null} steam={whiteShade} warning={yellow} dark={dark} />
       </StudioTunedGroup>
+      </StaticPropBake>
     </group>
   )
 }
@@ -363,5 +377,5 @@ export default function PressureCauldron(props) {
     return material
   }, [])
   useEffect(() => () => glowMaterial.dispose(), [glowMaterial])
-  return <><PressureCauldronModel {...props} cauldronRootRef={cauldronRootRef} needleRef={needleRef} glowMaterial={glowMaterial} glowMeshesRef={glowMeshesRef} /><Stage4CauldronGroundWarning /></>
+  return <><PressureCauldronModel {...props} bake cauldronRootRef={cauldronRootRef} needleRef={needleRef} glowMaterial={glowMaterial} glowMeshesRef={glowMeshesRef} /><Stage4CauldronGroundWarning /></>
 }

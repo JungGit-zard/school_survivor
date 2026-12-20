@@ -42,6 +42,7 @@ import { getStageObjectPlacements } from './stageObjectPlacements.js'
 import { KaykitStagePropBatch } from './KaykitProps.jsx'
 import { KAYKIT_STAGE_OBJECT_TYPES } from './kaykitPropRecipes.js'
 import { useStagePropPlacementsVersion } from '../../lib/stagePropPlacements.js'
+import StaticPropBake from './StaticPropBake.jsx'
 
 const STAGE_OBJECT_COMPONENTS = {
   classroomChair: ClassroomChair,
@@ -165,7 +166,29 @@ export const STAGE_OBJECT_BATCH_COMPONENTS = Object.freeze(
 // stagePropPlacements.js의 STAGE_PROP_TYPES가 이 집합을 전부 포함해야 한다(동기화 테스트가 단언).
 export const STAGE_OBJECT_TYPES = Object.freeze(Object.keys(STAGE_OBJECT_COMPONENTS))
 
-export default function StageObjectLayer({ stageId = 'stage1' }) {
+function renderSinglePlacement({ id, type, position, rotation = [0, 0, 0], scale = 1, props = {} }) {
+  const Component = STAGE_OBJECT_COMPONENTS[type]
+  if (!Component) return null
+
+  const normalizedRotation = Array.isArray(rotation) ? rotation : [0, rotation, 0]
+  const normalizedScale = Array.isArray(scale) ? scale : [scale, scale, scale]
+
+  return (
+    <Component
+      key={id}
+      {...backgroundOutlineProps(type)}
+      position={position}
+      rotation={normalizedRotation}
+      scale={normalizedScale}
+      {...props}
+    />
+  )
+}
+
+// Every stage's props go through the same static bake (StaticPropBake, 2026-12-20): one merged toon solid +
+// one merged hull per render-state run, after Studio tuning. Nothing here is per stage or per type — a part
+// that moves during play marks itself (userData.noStaticPropBake) and stays live inside the bake root.
+export default function StageObjectLayer({ stageId = 'stage1', bake = true }) {
   // 스튜디오 Apply 시 오버라이드가 바뀌면 version이 증가해 재계산·리렌더된다.
   const version = useStagePropPlacementsVersion()
   const placements = useMemo(() => getStageObjectPlacements(stageId), [stageId, version])
@@ -175,26 +198,10 @@ export default function StageObjectLayer({ stageId = 'stage1' }) {
 
   return (
     <group name={`stage-object-layer-${stageId}`}>
-      {batches.map(([type, Component, items]) => <Component key={`batch:${type}`} placements={items} />)}
-      {placements.map(({ id, type, position, rotation = [0, 0, 0], scale = 1, props = {} }) => {
-        if (STAGE_OBJECT_BATCH_COMPONENTS[type]) return null
-        const Component = STAGE_OBJECT_COMPONENTS[type]
-        if (!Component) return null
-
-        const normalizedRotation = Array.isArray(rotation) ? rotation : [0, rotation, 0]
-        const normalizedScale = Array.isArray(scale) ? scale : [scale, scale, scale]
-
-        return (
-          <Component
-            key={id}
-            {...backgroundOutlineProps(type)}
-            position={position}
-            rotation={normalizedRotation}
-            scale={normalizedScale}
-            {...props}
-          />
-        )
-      })}
+      <StaticPropBake name={`stage-object-bake-${stageId}`} bakeKey={placements} disabled={!bake}>
+        {batches.map(([type, Component, items]) => <Component key={`batch:${type}`} placements={items} />)}
+        {placements.filter(({ type }) => !STAGE_OBJECT_BATCH_COMPONENTS[type]).map(renderSinglePlacement)}
+      </StaticPropBake>
     </group>
   )
 }

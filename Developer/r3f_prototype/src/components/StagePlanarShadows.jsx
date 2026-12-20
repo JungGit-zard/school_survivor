@@ -6,6 +6,7 @@ import {
 } from '../lib/planarShadow.js'
 import { bakeStaticShadows, isStaticShadowCaster, trackStaticShadowSources } from '../lib/planarShadowBake.js'
 import { isStageEntryWarmupPending } from './StageEntryRuntimeDiagnostics.jsx'
+import { STATIC_PROP_BAKE_HIDDEN_FLAG } from '../lib/staticPropBake.js'
 import * as THREE from 'three'
 
 // 그림자를 구울 배경 뿌리(이름). 좀비·효과·무기 풀은 여기 없으므로 절대 굽지 않는다.
@@ -21,7 +22,9 @@ export function collectStaticShadowMeshes(scene) {
   const walk = (object, inside) => {
     // 숨긴 틀(GLB 견본·폭발 고리)은 뺀다. 꾸밈 묶음은 화면 밖에서만 잠깐 꺼지므로 굽는다(schoolyardDressing cullDressingSlot).
     // 늘 흔들리는 구경거리와 위험 표시도 뺀다 — 움직이는 것에 굳은 그림자를 남기지 않는다.
-    if ((!object.visible && !/dressing/.test(object.name)) || /spectacle|hazard|warning|telegraph/.test(object.name)) return
+    // 정적 소품 굽기(StaticPropBake)가 숨긴 원본 묶음은 화면에 합친 메시로 그려지므로 그림자는 원본에서 그대로 굽는다.
+    const bakedSource = object.userData[STATIC_PROP_BAKE_HIDDEN_FLAG] === true
+    if ((!object.visible && !bakedSource && !/dressing/.test(object.name)) || /spectacle|hazard|warning|telegraph/.test(object.name)) return
     const within = (inside || STATIC_SHADOW_ROOTS.test(object.name)) && !/vendor/.test(object.name)
     if (object.name === 'vendor-bone-root') { vendors.push(object); return }
     if (within && isStaticShadowCaster(object)) meshes.push(object)

@@ -232,7 +232,8 @@ describe('our props mixed with KayKit (Terry 11-15)', () => {
 
   it.each(MIXED_STAGES)('%s renders BOTH our prop and the KayKit model for every mixed type, each placement once', async (stageId) => {
     const state = await mount(<StageObjectLayer stageId={stageId} />)
-    const layer = state.scene.getObjectByName(`stage-object-layer-${stageId}`)
+    // 12-20: every placement renders inside the static prop bake's source group (StaticPropBake).
+    const layer = state.scene.getObjectByName(`stage-object-bake-${stageId}-source`)
     const placements = getStageObjectPlacements(stageId)
     for (const type of KAYKIT_STAGE_OBJECT_TYPES) {
       const items = placements.filter((placement) => placement.type === type)

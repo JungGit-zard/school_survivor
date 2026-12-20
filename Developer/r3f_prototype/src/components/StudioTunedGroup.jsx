@@ -15,6 +15,9 @@ import { disposeTextureDecals, syncTextureDecals } from './TextureDecal.jsx'
 
 const StudioPreviewContext = createContext(false)
 const StudioSnapshotContext = createContext(null)
+// Optional listener told after a runtime group has applied its Studio state (tuning, part transforms, decals).
+// Readers of the tuned tree (StaticPropBake, KayKit instance templates) re-read it then instead of every frame.
+export const StudioAppliedListenerContext = createContext(null)
 const STABLE_PART_KEY_PREFIX = 'id:'
 
 export function StudioTuningPreviewProvider({ children }) {
@@ -603,6 +606,9 @@ function StudioTunedRuntimeGroup({ itemId, children, materialTuning = true, snap
   // A non-1 value is reserved for a fixed parent base scale: compensate only
   // the parent-scaled Studio position so runtime and preview stay world-equal.
   const groupRef = useRef(null)
+  const onApplied = useContext(StudioAppliedListenerContext)
+  const onAppliedRef = useRef(onApplied)
+  onAppliedRef.current = onApplied
   // What the current studioState was read from: a commit between first render and
   // listener attach (or an itemId change) must still reach this group.
   const loadedFromRef = useRef({ itemId, datasets: getFirebaseStudioRuntimeState().datasets })
@@ -651,6 +657,7 @@ function StudioTunedRuntimeGroup({ itemId, children, materialTuning = true, snap
     if (materialTuning) applyStudioTuning(groupRef.current, tuning, { shareKey: snapshot ? null : itemId })
     applySavedStudioPartTunings(groupRef.current, itemId, tunings, { materialTuning })
     syncTextureDecals(groupRef.current, decals)
+    onAppliedRef.current?.(groupRef.current)
     invalidate()
   }, [itemId, materialTuning, tuning, tunings, decals, transformPositionMultiplier])
 

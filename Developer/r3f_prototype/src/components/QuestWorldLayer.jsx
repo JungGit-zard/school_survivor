@@ -8,6 +8,7 @@ import { getStageQuestDefinitions } from '../lib/quests.js'
 import { usePlayingFrame } from '../lib/usePlayingFrame.js'
 import { playerPos } from '../lib/refs.js'
 import { VFX_BURST, spawnVfxBurst } from '../lib/vfxBursts.js'
+import { getCachedToonMat } from '../lib/toon.js'
 import { getStageObjectFootprint } from './StageObjects/stageObjectColliders.js'
 import { getStageObjectPlacements } from './StageObjects/stageObjectPlacements.js'
 import StudioTunedGroup, {
@@ -220,17 +221,25 @@ export function markQuestActionHandled(handledIds, key, actionResult) {
 }
 
 
+// 2026-12-20 (AUDIT gap 17): no PBR (standard) material in gameplay. The symbol was a lit physically-based
+// material with emissive 1.55 and no tone mapping, so it rendered almost flat and saturated. It is now an
+// unlit basic colour at emissive 1.55 plus the average lit share, cached per colour. transparent (opacity 1)
+// like the blue bubble, so it shares that already-warm program: nothing compiles when a marker appears mid-run.
+export const QUEST_NOTICE_SYMBOL_BRIGHTNESS = 2.2
+const _questSymbolMaterials = new Map()
+export function getQuestNoticeSymbolMaterial(color) {
+  let material = _questSymbolMaterials.get(color)
+  if (!material) {
+    material = new THREE.MeshBasicMaterial({ toneMapped: false, transparent: true })
+    material.color.set(color).multiplyScalar(QUEST_NOTICE_SYMBOL_BRIGHTNESS)
+    material.name = 'quest-notice-symbol'
+    _questSymbolMaterials.set(color, material)
+  }
+  return material
+}
+
 function QuestNoticeSymbolMaterial({ color }) {
-  return (
-    <meshStandardMaterial
-      color={color}
-      emissive={color}
-      emissiveIntensity={1.55}
-      roughness={0.28}
-      metalness={0.08}
-      toneMapped={false}
-    />
-  )
+  return <primitive object={getQuestNoticeSymbolMaterial(color)} attach="material" />
 }
 
 // 2026-12-18: 노란 빛무리가 밝은 바닥에서 크림색 얼룩으로 떠 "!"가 안 읽혔다 → 꼬리 달린 파란 말풍선.
@@ -362,9 +371,19 @@ export function QuestNoticeMarker({ position, symbol = '!', color = 0xffd84a }) 
   )
 }
 
+// Quest items use the game's toon look with the shared cached toon material (same program as every prop),
+// so an item that appears mid-run compiles nothing (gap 17, 12-20).
+function QuestItemMaterial({ color }) {
+  return <primitive object={getCachedToonMat(color, 0.12)} attach="material" />
+}
+
+// Ring and spark under/over an item: one shared material each instead of one per mount.
+const QUEST_ITEM_RING_MATERIAL = new THREE.MeshBasicMaterial({ color: 0x21162e, side: THREE.DoubleSide })
+const QUEST_ITEM_SPARK_MATERIAL = new THREE.MeshBasicMaterial({ color: 0xfff1a8 })
+
 function QuestItemModel({ visualKind }) {
   const style = QUEST_ITEM_STYLE[visualKind] ?? QUEST_ITEM_STYLE.book
-  const material = <meshStandardMaterial color={style.color} roughness={0.42} metalness={0.12} />
+  const material = <QuestItemMaterial color={style.color} />
 
   if (style.shape === 'sheet') {
     return <mesh rotation={[-Math.PI / 2, 0, 0]}>{material}<boxGeometry args={[0.62, 0.04, 0.82]} /></mesh>
@@ -402,19 +421,19 @@ function QuestItemModel({ visualKind }) {
     return <group>
       <mesh position={[0, -0.045, 0]}>
         <boxGeometry args={[0.54, 0.035, 0.4]} />
-        <meshStandardMaterial color={0x8e1722} roughness={0.46} />
+        <QuestItemMaterial color={0x8e1722} />
       </mesh>
       <mesh>
         <boxGeometry args={[0.5, 0.085, 0.36]} />
-        <meshStandardMaterial color={0xf3dfb2} roughness={0.58} />
+        <QuestItemMaterial color={0xf3dfb2} />
       </mesh>
       <mesh position={[0, 0.06, 0]}>
         <boxGeometry args={[0.54, 0.035, 0.4]} />
-        <meshStandardMaterial color={style.color} roughness={0.38} metalness={0.06} />
+        <QuestItemMaterial color={style.color} />
       </mesh>
       <mesh position={[-0.255, 0.008, 0]}>
         <boxGeometry args={[0.035, 0.125, 0.4]} />
-        <meshStandardMaterial color={0x70101a} roughness={0.42} />
+        <QuestItemMaterial color={0x70101a} />
       </mesh>
     </group>
   }
@@ -453,11 +472,11 @@ export function QuestItemMarker({ position, visualKind, rotationY = 0, resting =
           <QuestItemModel visualKind={visualKind} />
           <mesh position={[0, -0.16, 0]} rotation={[-Math.PI / 2, 0, 0]}>
             <ringGeometry args={[0.38, 0.45, 16]} />
-            <meshBasicMaterial color={0x21162e} side={THREE.DoubleSide} />
+            <primitive object={QUEST_ITEM_RING_MATERIAL} attach="material" />
           </mesh>
           <mesh position={[0, 0.62, 0]}>
             <octahedronGeometry args={[0.09, 0]} />
-            <meshBasicMaterial color={0xfff1a8} />
+            <primitive object={QUEST_ITEM_SPARK_MATERIAL} attach="material" />
           </mesh>
         </StudioTunedGroup>
       </group>
@@ -471,11 +490,11 @@ export function QuestItemMarker({ position, visualKind, rotationY = 0, resting =
         <group ref={markerRef}>
           <mesh position={[0, 0.12, 0]} rotation={[-Math.PI / 2, 0, 0]}>
             <ringGeometry args={[0.31, 0.37, 16]} />
-            <meshBasicMaterial color={0x21162e} side={THREE.DoubleSide} />
+            <primitive object={QUEST_ITEM_RING_MATERIAL} attach="material" />
           </mesh>
           <mesh position={[0, 0.42, 0]}>
             <octahedronGeometry args={[0.09, 0]} />
-            <meshBasicMaterial color={0xfff1a8} />
+            <primitive object={QUEST_ITEM_SPARK_MATERIAL} attach="material" />
           </mesh>
         </group>
       </StudioTunedGroup>

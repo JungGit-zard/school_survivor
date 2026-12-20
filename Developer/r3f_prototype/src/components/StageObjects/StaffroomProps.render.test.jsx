@@ -202,8 +202,7 @@ describe('Stage 5 staff room prop rendering', () => {
     await act(async () => {
       saveStudioTunings({ 'stage-object-kaykit-staffroom-desk-island': { positionY: 0.3 } })
     })
-    // Template instancing re-reads the Studio-tuned template every frame (frameloop 'never' -> advance once).
-    await act(async () => { state.advance(performance.now()) })
+    // Gap 23 (12-20): the template is re-read when its StudioTunedGroup applies the change — no frame needed.
     const after = tables().map(y)
     expect(after.length).toBe(before.length)
     after.forEach((value, index) => expect(value - before[index]).toBeCloseTo(0.3, 6))

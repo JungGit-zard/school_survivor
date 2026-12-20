@@ -114,7 +114,8 @@ describe('quest world placement resolution', () => {
     expect(noticeSection).toContain('quest-exclamation-symbol-3d')
     expect(noticeSection).toContain('quest-question-symbol-3d')
     expect(noticeSection).not.toContain('<pointLight')
-    expect(noticeSection).toContain('emissiveIntensity={1.55}')
+    // 12-20 (gap 17): emissive 1.55 unlit look via the cached basic material.
+    expect(noticeSection).toContain('getQuestNoticeSymbolMaterial(color)')
     const layerSection = source.slice(source.indexOf('export default function QuestWorldLayer'))
     expect(layerSection).toContain('<pointLight')
     expect(layerSection).toContain('distance={1.2}')
@@ -273,5 +274,16 @@ describe('quest world interactions', () => {
     expect(getQuestGiverInteraction(returnQuest, { status: 'completed' })).toBeNull()
     expect(shouldSkipGenericInvestigationReward(returnQuest)).toBe(true)
     expect(shouldSkipGenericInvestigationReward(null)).toBe(false)
+  })
+})
+
+// AUDIT gap 17 (12-20): quest markers and items use cached toon/basic materials, never MeshStandardMaterial.
+describe('quest world materials', () => {
+  it('has no physically based material and caches the notice symbol material per colour', async () => {
+    const source = readFileSync(new URL('./QuestWorldLayer.jsx', import.meta.url), 'utf8')
+    expect(source).not.toMatch(/meshStandardMaterial|MeshStandardMaterial/)
+    const { getQuestNoticeSymbolMaterial } = await import('./QuestWorldLayer.jsx')
+    expect(getQuestNoticeSymbolMaterial(0xffd84a)).toBe(getQuestNoticeSymbolMaterial(0xffd84a))
+    expect(getQuestNoticeSymbolMaterial(0xffd84a).isMeshBasicMaterial).toBe(true)
   })
 })
