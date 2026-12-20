@@ -14,6 +14,7 @@ import {
 } from '../lib/portalSuctionClock.js'
 import { PORTAL_VISUAL_STATE, applyPortalSuctionVisuals } from '../lib/portalVisualState.js'
 import { createReeboMaterial } from '../lib/vfxShaders.js'
+import { PORTAL_LIGHT_DECAY, PORTAL_LIGHT_DISTANCE, setPortalGroundGlow } from '../lib/portalGroundGlow.js'
 import StudioTunedGroup, {
   composeStudioPartRotation,
   composeStudioPartScale,
@@ -22,7 +23,6 @@ import StudioTunedGroup, {
 const PORTAL_RADIUS = 1.5
 // 작동(흡입) 히트박스 — 시각 링(PORTAL_RADIUS)과 분리해 중앙 좁은 원으로 제한.
 const PORTAL_TRIGGER_RADIUS = 0.6
-const PORTAL_LIGHT_DISTANCE = 6
 // Terry 2026-11-15 pick: REEBOO swirl (godot-stylized-2d-vfx-lite port, MIT, Copyright (c) 2026
 // REEBOO Labs), outline pass dropped. Trial sizes were for a 1.1 ring; scaled to PORTAL_RADIUS here.
 // Terry 2026-11-22 "탈출구 효과는 위로 뻗은 기둥은 삭제": the upward light pillar is gone. The floor swirl, the ring,
@@ -37,7 +37,6 @@ export function createEscapePortalVfx() {
   swirl.uniforms.uData.value.set(0, 1, 0, 3.1)
   return { swirl, geometry: new THREE.PlaneGeometry(1, 1) }
 }
-const PORTAL_LIGHT_DECAY = 2
 
 // 탈출구는 열리는 순간에야 마운트된다(Game.jsx). 그때 소용돌이 셰이더를 처음 컴파일하면 그 프레임이 멈췄다.
 // 같은 생성 함수(= 같은 프로그램 키)의 재질을 스테이지 내내 숨긴 채(visible=false, 드로콜 0) 붙여 두어 스테이지 진입
@@ -64,14 +63,19 @@ export function getEscapePortalSceneLightIntensity(state = portalSceneLight) {
   return state.anchor && state.visual ? state.visual.lightIntensity : 0
 }
 
+// Unlit ground (lib/portalGroundGlow.js) cannot see this light, so the host mirrors it into the ground's shared glow
+// uniforms: same colour, intensity, world position, distance and decay, zero while the exit is closed.
 export function EscapePortalSceneLight() {
   const lightRef = useRef()
   const appliedColorRef = useRef(PORTAL_VISUAL_STATE.idle.color)
+  const glowOnRef = useRef(false)
 
   useEffect(() => {
     portalSceneLight.hosts += 1
+    setPortalGroundGlow(null, 0)
     return () => {
       portalSceneLight.hosts -= 1
+      setPortalGroundGlow(null, 0)
     }
   }, [])
 
@@ -80,13 +84,18 @@ export function EscapePortalSceneLight() {
     if (!light) return
     const intensity = getEscapePortalSceneLightIntensity()
     light.intensity = intensity
-    if (intensity === 0) return
+    if (intensity === 0) {
+      if (glowOnRef.current) { setPortalGroundGlow(null, 0); glowOnRef.current = false }
+      return
+    }
     const { anchor, visual } = portalSceneLight
     if (appliedColorRef.current !== visual.color) {
       light.color.set(visual.color)
       appliedColorRef.current = visual.color
     }
     anchor.getWorldPosition(light.position)
+    setPortalGroundGlow(light.color, intensity, light.position)
+    glowOnRef.current = true
     light.parent?.worldToLocal(light.position)
   })
 

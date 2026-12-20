@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { getToonGradient } from '../../lib/toon.js'
 import { keepShaderOnClone, reseatClonedMaterialColors, VERTEX_COLOUR_EMISSIVE } from './schoolyardProps.js'
 import { EXPANSION_STAGE_VISUALS } from '../../lib/expansionVisuals.js'
+import { patchPortalGroundGlow } from '../../lib/portalGroundGlow.js'
 import trackUrl from '../../assets/textures/schoolyard/track.webp?url'
 import grassUrl from '../../assets/textures/schoolyard/grass.webp?url'
 import sandUrl from '../../assets/textures/schoolyard/sand.webp?url'
@@ -196,9 +197,11 @@ function patchUnlitGround(shader) {
   shader.uniforms.uGroundShade = { value: material.groundShade }
   shader.uniforms.uGroundGlow = { get value() { return _groundGlow.copy(material.color).multiplyScalar(material.emissiveIntensity) } }
   shader.fragmentShader = `uniform vec3 uGroundShade;\nuniform vec3 uGroundGlow;\n${shader.fragmentShader}`
-    .replace('vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4( diffuse * uGroundShade + uGroundGlow, opacity );')
+    .replace('vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4( diffuse * ( uGroundShade + portalGroundGlow() ) + uGroundGlow, opacity );')
+  // The escape portal's point light no longer reaches unlit ground: add its toon term to the shade (lib/portalGroundGlow.js).
+  patchPortalGroundGlow(shader)
 }
-const unlitGroundCacheKey = () => 'expansion-ground-unlit-v1'
+const unlitGroundCacheKey = () => 'expansion-ground-unlit-v2'
 // Studio isolates materials with clone(), which keeps only the MeshBasicMaterial fields: carry the shade, the emissive
 // intensity and the shader patch over.
 function keepUnlitGroundOnClone(material) {

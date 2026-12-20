@@ -139,7 +139,7 @@ describe('stage 6-8 unlit ground', () => {
     const m = getSchoolyardGroundMaterial('track')
     const shader = { uniforms: {}, fragmentShader: THREE.ShaderLib.basic.fragmentShader }
     m.onBeforeCompile.call(m, shader)
-    expect(shader.fragmentShader).toContain('vec4 diffuseColor = vec4( diffuse * uGroundShade + uGroundGlow, opacity );')
+    expect(shader.fragmentShader).toContain('vec4 diffuseColor = vec4( diffuse * ( uGroundShade + portalGroundGlow() ) + uGroundGlow, opacity );')
     expect(shader.fragmentShader).not.toContain('vec4 diffuseColor = vec4( diffuse, opacity );')
     m.emissiveIntensity = 0.14
     expect(shader.uniforms.uGroundGlow.value.r).toBeCloseTo(m.color.r * 0.14, 6)
@@ -151,8 +151,32 @@ describe('stage 6-8 unlit ground', () => {
     expect(copy.emissive).toBeUndefined()
     expect(copy.emissiveIntensity).toBe(0.14)
     expect(copy.onBeforeCompile).toBe(m.onBeforeCompile)
-    expect(copy.customProgramCacheKey()).toBe('expansion-ground-unlit-v1')
+    expect(copy.customProgramCacheKey()).toBe('expansion-ground-unlit-v2')
     m.emissiveIntensity = 0.04
+  })
+
+  // 2026-12-20: the escape portal's point light cannot reach unlit ground, so the ground adds that light's toon term
+  // from shared uniforms that exist from stage mount (compiled by the stage-entry warm-up, zero until the exit opens).
+  it('unlit ground carries the escape-portal light term from shared uniforms (off = zero)', async () => {
+    const { getSchoolyardGroundMaterial } = await import('./schoolyardGround.js')
+    const { portalGroundGlowUniforms: U, setPortalGroundGlow, portalGroundGlowAt } = await import('../../lib/portalGroundGlow.js')
+    const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.basic.vertexShader, fragmentShader: THREE.ShaderLib.basic.fragmentShader }
+    const m = getSchoolyardGroundMaterial('village-paver', { map: 'paving', color: '#a0a0a0' })
+    m.onBeforeCompile.call(m, shader)
+    expect(shader.uniforms.uPortalGlowColor).toBe(U.uPortalGlowColor)
+    expect(shader.uniforms.uPortalGlowPos).toBe(U.uPortalGlowPos)
+    expect(shader.vertexShader).toContain('vPortalGlowWorld = ( modelMatrix * portalGlowWorld ).xyz;')
+    expect(shader.fragmentShader).toContain('vec3 portalGroundGlow()')
+    const light = new THREE.Color('#00ffcc')
+    setPortalGroundGlow(light, 2.5, new THREE.Vector3(1, 0.5, 2))
+    expect(U.uPortalGlowColor.value.g).toBeCloseTo(light.g * 2.5, 6)
+    expect(U.uPortalGlowPos.value.toArray()).toEqual([1, 0.5, 2])
+    // Straight under the light (N·L = 1, top gradient step): colour × intensity × falloff / π.
+    const under = portalGroundGlowAt(U.uPortalGlowColor.value, U.uPortalGlowPos.value, new THREE.Vector3(1, 0, 2))
+    expect(under.g).toBeCloseTo((light.g * 2.5 * (1 / 0.25) * (1 - (0.5 / 6) ** 4) ** 2) / Math.PI, 6)
+    expect(portalGroundGlowAt(U.uPortalGlowColor.value, U.uPortalGlowPos.value, new THREE.Vector3(8, 0, 2)).g).toBe(0) // past the light's distance
+    setPortalGroundGlow(null, 0)
+    expect(U.uPortalGlowColor.value.toArray()).toEqual([0, 0, 0])
   })
 
   it('the light rig matches the lights Game.jsx and BusRampageScene.jsx actually mount', async () => {
