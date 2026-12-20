@@ -1,5 +1,10 @@
 // Stage timing and progression rules live in one place so future modes can reuse them.
 import { EXPANSION_STAGES, getExpansionStageConfig } from './expansionContent.js'
+import stage1TileUrl from '../assets/background_floor/tile_stage01_honey.webp'
+import stage2TileUrl from '../assets/background_floor/tile_stage02_corridor_cream.webp'
+import stage2EndWallUrl from '../assets/background_floor/stage02_corridor_end_wall.webp'
+import stage4TileUrl from '../assets/background_floor/tile_stage04_white_ceramic_mint.webp'
+import indoorFloorAtlasUrl from '../assets/background_floor/indoor_floor_atlas.webp'
 
 export const DEFAULT_STAGE_ID = 'stage1'
 
@@ -33,6 +38,11 @@ export function rollBossSpawnSec() {
   return BOSS_SPAWN_CENTER_SEC
 }
 
+// 스테이지 데이터의 보드 장치 필드(2026-12-21 Terry 일반성 규칙 — 손으로 쓴 스테이지 목록 대신 데이터, 없으면 기본값):
+//  entryAssets: { textures, models } — 그 보드(components/ClassroomFloor.jsx·IndoorFloorArt.jsx)가 읽는 파일. 진입 로딩이 받아 둔다
+//    (lib/stageEntryPreload.js). 스6~10은 lib/expansionVisuals.js EXPANSION_STAGE_VISUALS[id].entryAssets.
+//  slteraPass: true — 슬테라(니쿠오 바이크)가 지나가는 스테이지(lib/slteraEvent.js). 없으면 false.
+//  sunWindow — 창으로 든 햇빛 바닥 무늬(lib/stageFloorLightBake.js STAGE_SUN_WINDOWS). 없으면 없음.
 export const STAGE_CONFIGS = {
   stage1: {
     id: 'stage1',
@@ -50,6 +60,8 @@ export const STAGE_CONFIGS = {
     // 맵 경계(월드 유닛, 중심 0). 교실 구도에 맞춰 세로로 긴 직사각형 — 화면 세로=Z, 가로=X.
     mapHalfX: 10,
     mapHalfZ: 14.4,
+    entryAssets: Object.freeze({ textures: Object.freeze([stage1TileUrl, indoorFloorAtlasUrl]), models: Object.freeze([]) }),
+    slteraPass: true,
     survivalMilestones: [
       { atMs: 48_000, gold: 1, label: '초반 생존 보너스' },
       { atMs: 144_000, gold: 3, label: '중반 돌파 보너스' },
@@ -74,6 +86,8 @@ export const STAGE_CONFIGS = {
     // 복도형: 벽/바닥/포탈/이동경계 모두 이 값에서 파생.
     mapHalfX: 7.5,
     mapHalfZ: 19.2,
+    entryAssets: Object.freeze({ textures: Object.freeze([stage2TileUrl, stage2EndWallUrl, indoorFloorAtlasUrl]), models: Object.freeze([]) }),
+    slteraPass: true,
     survivalMilestones: [
       { atMs: 48_000, gold: 2, label: '복도 적응 보너스' },
       { atMs: 144_000, gold: 4, label: '탄환 회피 보너스' },
@@ -101,6 +115,10 @@ export const STAGE_CONFIGS = {
     // 잡몹 총 HP +10% 개편의 밀도 배율(×1.23)이 좁은 폭에 몰리던 R1 리스크를 폭 확장으로 근본 해소.
     mapHalfX: 7.5,
     mapHalfZ: 19.2,
+    // 체육관 바닥은 절차적 나무마루(텍스처 파일 없음) + 실내 바닥 무늬 아틀라스.
+    entryAssets: Object.freeze({ textures: Object.freeze([indoorFloorAtlasUrl]), models: Object.freeze([]) }),
+    slteraPass: true,
+    sunWindow: Object.freeze({ rowPeriod: 7.6, rowOpen: 4.2, rowOffset: 1.6, colPeriod: 9, colOpen: 7, colOffset: 3.4, soft: 0.5 }),
     survivalMilestones: [
       { atMs: 48_000, gold: 3, label: '아레나 적응 보너스' },
       { atMs: 144_000, gold: 5, label: '3축 돌파 보너스' },
@@ -132,6 +150,8 @@ export const STAGE_CONFIGS = {
     // 2026-08-23 사용자 지시: 가로(X)만 직전 14.4에서 정확히 30% 확장(18.72).
     mapHalfX: 9.36,
     mapHalfZ: 16,
+    entryAssets: Object.freeze({ textures: Object.freeze([stage4TileUrl, indoorFloorAtlasUrl]), models: Object.freeze([]) }),
+    slteraPass: true,
     survivalMilestones: [
       { atMs: 48_000, gold: 4, label: '배식 개시 보너스' },
       { atMs: 144_000, gold: 6, label: '급식실 돌파 보너스' },
@@ -155,6 +175,10 @@ STAGE_CONFIGS.stage5 = {
   matildaWarningSec: MATILDA_WARNING_SEC, matildaSec: MATILDA_SPAWN_SEC,
   // Stage 4와 같은 폭: 반폭 2.34블록 / 반길이 4.0블록.
   mapHalfX: 9.36, mapHalfZ: 16,
+  // 교무실 바닥은 절차적 리놀륨(텍스처 파일 없음) + 실내 바닥 무늬 아틀라스.
+  entryAssets: Object.freeze({ textures: Object.freeze([indoorFloorAtlasUrl]), models: Object.freeze([]) }),
+  slteraPass: true,
+  sunWindow: Object.freeze({ rowPeriod: 7.6, rowOpen: 4.2, rowOffset: 2.2, colPeriod: 9, colOpen: 7, colOffset: 3.4, soft: 0.5 }),
   // 탈출구 고정 앵커: 중앙 현관 문 앞(−Z가 화면 위). portalPlacement가 앵커 후보부터 검사한다.
   portalAnchor: Object.freeze({ x: 0, z: -11.4 }),
   survivalMilestones: [

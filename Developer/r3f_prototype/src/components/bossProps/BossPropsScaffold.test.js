@@ -14,6 +14,7 @@ import {
   resetBossProps,
   syncBossProps,
 } from '../expansion/ExpansionBossPropLayer.jsx'
+import { getAllRegisteredStageIds, getStageRunProfile } from '../../lib/stageRunProfile.js'
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
 const enemy = read('../Enemy.jsx')
@@ -106,15 +107,31 @@ describe('S5~S8 ExpansionBossPropLayer', () => {
     expect(layer).not.toMatch(/import[^\n]*(expansionTelegraphs|bossSpecialTelegraphs)/)
   })
 
-  it('maps each module to its boss stage and to real pattern ids', () => {
-    const byBoss = Object.fromEntries(EXPANSION_BOSS_PROP_MODULES.map((m) => [m.bossType, m]))
-    expect(Object.keys(byBoss).sort()).toEqual(['B05', 'B10', 'B11', 'B12'])
-    expect([byBoss.B10.stageId, byBoss.B05.stageId, byBoss.B11.stageId, byBoss.B12.stageId]).toEqual(['stage5', 'stage6', 'stage7', 'stage8'])
+  it('every boss prop module in the folder registers itself, by boss type only, with real pattern ids', () => {
+    // 폴더의 모든 소품 모듈 파일(B??.js)이 등록돼 있다 — 손으로 쓴 목록 없이 import.meta.glob + registerBossPropModule.
+    const files = Object.keys(import.meta.glob('../expansion/bossProps/B[0-9][0-9].js')).map((f) => f.match(/(B\d\d)\.js$/)[1]).sort()
+    expect(files.length).toBeGreaterThanOrEqual(4)
+    expect(EXPANSION_BOSS_PROP_MODULES.map((m) => m.bossType)).toEqual(files)
+    expect(layer).not.toMatch(/import \{ B\d\d_BOSS_PROPS \}/)
     for (const m of EXPANSION_BOSS_PROP_MODULES) {
+      expect(m).not.toHaveProperty('stageId')
       const patterns = (EXPANSION_BOSSES[m.bossType] ?? AUTHORED_ATTACK_BOSSES[m.bossType]).patterns.map((p) => p.id)
       for (const id of m.patternIds) expect(patterns).toContain(id)
     }
-    expect(bossPropModulesForStage('stage1')).toEqual([])
+  })
+
+  it('every stage in the data gets exactly the modules of the bosses its profile lists (all stages, drafts included)', () => {
+    const stageIds = getAllRegisteredStageIds()
+    expect(stageIds.length).toBeGreaterThanOrEqual(10)
+    const placed = new Set()
+    for (const stageId of stageIds) {
+      const { bossTypes } = getStageRunProfile(stageId)
+      const expected = EXPANSION_BOSS_PROP_MODULES.filter((m) => bossTypes.includes(m.bossType))
+      expect(bossPropModulesForStage(stageId)).toEqual(expected)
+      for (const m of expected) placed.add(m.bossType)
+    }
+    // 등록된 모듈은 어느 스테이지 데이터엔가 그 보스가 나온다(쓸 수 없는 모듈 없음).
+    expect([...placed].sort()).toEqual(EXPANSION_BOSS_PROP_MODULES.map((m) => m.bossType))
   })
 
   it('keeps one slot per attack id across windup -> active -> recovery and frees it when the snapshot leaves', () => {

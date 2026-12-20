@@ -1,5 +1,19 @@
 // Visual-only original art, t_4d0724ac. No HP, damage, speed, scheduling or save data.
 // IDs/codes/gear follow Planner/expansion_20261016/content_data.json.
+import outdoorTrackUrl from '../assets/textures/schoolyard/track.webp?url'
+import outdoorGrassUrl from '../assets/textures/schoolyard/grass.webp?url'
+import outdoorSandUrl from '../assets/textures/schoolyard/sand.webp?url'
+import outdoorPavingUrl from '../assets/textures/schoolyard/paving.webp?url'
+import outdoorKerbUrl from '../assets/textures/schoolyard/kerb.webp?url'
+import schoolyardDressingGlbUrl from '../assets/models/schoolyard/schoolyard_dressing.glb?url'
+import marketDressingGlbUrl from '../assets/models/market/market_dressing.glb?url'
+
+// 야외 바닥 지도(CC0 ambientCG, components/expansion/schoolyardGround.js가 읽는다)와 꾸밈 GLB(schoolyardDressing.js·marketDressing.js).
+// 파일 주소의 정본은 여기 하나다 — 그 모듈들과 스테이지 진입 미리 받기(lib/stageEntryPreload.js)가 같은 값을 쓴다.
+export const OUTDOOR_GROUND_TEXTURE_URLS = Object.freeze({ grass: outdoorGrassUrl, track: outdoorTrackUrl, kerb: outdoorKerbUrl, sand: outdoorSandUrl, paving: outdoorPavingUrl })
+export const SCHOOLYARD_DRESSING_GLB_URL = schoolyardDressingGlbUrl
+export const MARKET_DRESSING_GLB_URL = marketDressingGlbUrl
+const groundMaps = (...names) => Object.freeze(names.map((name) => OUTDOOR_GROUND_TEXTURE_URLS[name]))
 const V = [0, 0, 0]
 const part = (name, shape, size, position, color, rotation = V, emissive = .08) => ({ name, shape, size, position, rotation, color, emissive })
 const box = (n,s,p,c,r=V) => part(n,'box',s,p,c,r)
@@ -92,22 +106,29 @@ export const EXPANSION_VISUALS = deepFreeze(Object.fromEntries(rows.map(([id,typ
 export const EXPANSION_NORMAL_CODES = Object.freeze(rows.filter(r=>r[0][0]==='E').map(r=>r[1]))
 export function isExpansionNormalCode(code) { return Number.isInteger(code)&&code>=17&&code<=31 }
 export function getExpansionVisual(id) {return EXPANSION_VISUALS[id]??null}
+// 스테이지 비주얼 데이터의 판 도중 장치·파일 필드(2026-12-21 Terry 일반성 규칙 — 손으로 쓴 스테이지 목록 대신 스테이지 데이터):
+//  entryAssets: { textures, models } — 그 보드가 읽는 파일 전부. 스테이지 진입 로딩이 받아 두고(lib/stageEntryPreload.js →
+//    lib/stageEntryRunAssets.js), 감시 테스트(lib/stageEntryAssets.coverage.test.jsx)가 환경이 실제로 읽는 주소와 맞춰 본다. 빈 목록도 적는다.
+//  finishTape / storyScene / exitBus — 보드에 붙는 탈출 연출(ExpansionStageEnvironment.jsx). 없으면 false.
 export const EXPANSION_STAGE_VISUALS = deepFreeze({
  // Stage 6 운동장 최후의 조회(spec C-12). ambient/canvasBackground는 Game.jsx·GameCanvas.jsx가 읽는 야외 배선이다.
  // 2026-12-04 Terry "그래픽 스타일이 갑자기 너무달라": S6/S7 ambient was .6 warm white / .66 orange, ~10x the
  // Stage 1-5 ambient (.38 '#6d6780'), which lifted the dark toon step and washed the zombies out. Now a dim neutral
  // grey ambient (≈2x Stage 1, not 10x) so zombies get the Stage 1-5 shading contrast; keyIntensity 3.4 (Stage 1-5:
  // 3.2, Game.jsx default) keeps the grass and road in daylight; rimColor = the Stage 1-5 rim.
- stage6:{theme:'schoolyard',label:'운동장 최후의 조회',...palettes.stage6,floor:'#D8B57A',accent:'#C9673F',spectacleCount:10,canvasBackground:'#7DBF68',ambient:{intensity:.42,color:'#8A8798',rimColor:'#FFE2B0',keyIntensity:3.4}},
+ stage6:{theme:'schoolyard',label:'운동장 최후의 조회',...palettes.stage6,floor:'#D8B57A',accent:'#C9673F',spectacleCount:10,canvasBackground:'#7DBF68',ambient:{intensity:.42,color:'#8A8798',rimColor:'#FFE2B0',keyIntensity:3.4},
+  entryAssets:{textures:groundMaps('grass','track','kerb','sand','paving'),models:[SCHOOLYARD_DRESSING_GLB_URL]},finishTape:true,storyScene:true},
  // Stage 7 학교 앞 마을(2026-11-29, 기획 Planner/stage7_village_plan_20261129.md §2·§7): 오후 4시 하굣길 노을빛.
  // 옛 「프리즘 과학실」 값(theme 'laboratory', floor '#49696d', accent '#65e6d4', spectacleCount 16)은 lib/expansionStage7LabArchive.js에 보관.
  // ambient.keyColor = 키라이트 색(Game.jsx 주 directionalLight가 읽는다 — 없으면 흰색). 2026-12-04: 노을 주황(ambient '#FFB98C' .66,
  // key '#FFE0BE', rim '#FF8C6E')이 좀비 색을 주황으로 물들여 Stage 6과 같은 중립 값으로 바꿨다. 키라이트만 아주 약하게 따뜻하다.
  // palettes.stage7은 옛 과학실 좀비 리그(E22~E24·B06)가 그대로 쓴다. canvasBackground = 맵 밖 보도블록 평균 톤(바닥이 ±48u까지 깔려 거의 안 보임).
- stage7:{theme:'village',label:'학교 앞 마을',...palettes.stage7,floor:'#948A80',accent:'#E0703A',spectacleCount:8,canvasBackground:'#8E857C',ambient:{intensity:.42,color:'#8A8798',rimColor:'#FFE2B0',keyColor:'#FFF6EA',keyIntensity:3.4}},
+ stage7:{theme:'village',label:'학교 앞 마을',...palettes.stage7,floor:'#948A80',accent:'#E0703A',spectacleCount:8,canvasBackground:'#8E857C',ambient:{intensity:.42,color:'#8A8798',rimColor:'#FFE2B0',keyColor:'#FFF6EA',keyIntensity:3.4},
+  entryAssets:{textures:groundMaps('grass','track','kerb','sand','paving'),models:[SCHOOLYARD_DRESSING_GLB_URL]}},
  // Stage 8 JY상점가(2026-12-05, 기획 Planner/stage8_market_street_plan_20261205.md §10): 스1~5 집 조명(앰비언트 .42 중립, 키 3.4).
  // 옛 「월광 유리온실」 값(theme 'greenhouse', floor '#3a675c', accent '#e9a1c7', spectacleCount 20). palettes.stage8은 옛 좀비 리그가 그대로 쓴다.
- stage8:{theme:'market',label:'JY상점가',...palettes.stage8,floor:'#8F8C86',accent:'#C8312A',spectacleCount:0,canvasBackground:'#8E857C',ambient:{intensity:.42,color:'#8A8798',rimColor:'#FFE2B0',keyColor:'#FFF6EA',keyIntensity:3.4}},
- stage9:{theme:'theater',label:'가면 축제극장',...palettes.stage9,floor:'#5c4262',accent:'#f4cc7b',spectacleCount:12},
- stage10:{theme:'rooftop',label:'폭풍 옥상발전소',...palettes.stage10,floor:'#4f6578',accent:'#93ddff',spectacleCount:16},
+ stage8:{theme:'market',label:'JY상점가',...palettes.stage8,floor:'#8F8C86',accent:'#C8312A',spectacleCount:0,canvasBackground:'#8E857C',ambient:{intensity:.42,color:'#8A8798',rimColor:'#FFE2B0',keyColor:'#FFF6EA',keyIntensity:3.4},
+  entryAssets:{textures:groundMaps('kerb','paving','track'),models:[MARKET_DRESSING_GLB_URL]},exitBus:true},
+ stage9:{theme:'theater',label:'가면 축제극장',...palettes.stage9,floor:'#5c4262',accent:'#f4cc7b',spectacleCount:12,entryAssets:{textures:[],models:[]}},
+ stage10:{theme:'rooftop',label:'폭풍 옥상발전소',...palettes.stage10,floor:'#4f6578',accent:'#93ddff',spectacleCount:16,entryAssets:{textures:[],models:[]}},
 })

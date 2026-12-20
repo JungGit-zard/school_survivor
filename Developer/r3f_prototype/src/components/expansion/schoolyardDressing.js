@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import dressingUrl from '../../assets/models/schoolyard/schoolyard_dressing.glb?url'
+import { SCHOOLYARD_DRESSING_GLB_URL } from '../../lib/expansionVisuals.js'
+import { registerStageAssetLoader } from '../../lib/stageAssetLoaders.js'
 import { createOutlineGeometry } from '../../lib/projectileZombieShotGeometry.js'
 import { backgroundOutline } from '../../lib/backgroundOutline.js'
 import { getSchoolyardPropMaterial, getSchoolyardOutlineMaterial, getSchoolyardStandHalf, getSchoolyardJungleGymAnchor, getSchoolyardGateHalf, getSchoolyardFenceSpan, SCHOOLYARD_FENCE } from './schoolyardProps.js'
@@ -17,7 +18,8 @@ import { getSchoolyardPropMaterial, getSchoolyardOutlineMaterial, getSchoolyardS
 // hand-built props' vertex-colour toon material + no-stencil inverted-hull outline. Placements are merged
 // per region chunk (SCHOOLYARD_DRESSING_CHUNKS): one solid + one outline mesh each, frustum-culled, so the
 // game camera only draws the one to three chunks next to the player.
-export const SCHOOLYARD_DRESSING_URL = dressingUrl
+// File address = stage visual data (lib/expansionVisuals.js; stages list it in entryAssets.models).
+export const SCHOOLYARD_DRESSING_URL = SCHOOLYARD_DRESSING_GLB_URL
 // Hull width in world units (applied after placement). Background: 0.7x the old 0.03, capped at Rosari's line (Terry 12-10).
 export const SCHOOLYARD_DRESSING_OUTLINE = backgroundOutline(0.03)
 
@@ -258,10 +260,23 @@ export function disposeSchoolyardDressing(slot) {
 
 // One shared load per page (the parsed scene is only read to build each stage's chunks).
 let _loading = null
+let _loaded = null
 export function loadSchoolyardDressingScene(url = SCHOOLYARD_DRESSING_URL) {
   if (!_loading) {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-    _loading = loader.loadAsync(url).then((gltf) => gltf.scene).catch((error) => { _loading = null; throw error })
+    _loading = loader.loadAsync(url).then((gltf) => { _loaded = gltf.scene; return gltf.scene }).catch((error) => { _loading = null; throw error })
   }
   return _loading
 }
+/** The parsed scene if it has already arrived (the environment then dresses its root before the first render), else null. */
+export function peekSchoolyardDressingScene() {
+  return _loaded
+}
+// Stage entry (2026-12-21, no loading during play): the entry loading waits for this shared load before the warm-up, so the
+// dressing is attached (and compiled) behind the loading screen instead of arriving mid-run.
+registerStageAssetLoader({
+  key: 'schoolyard-dressing-glb',
+  urls: [SCHOOLYARD_DRESSING_URL],
+  load: () => loadSchoolyardDressingScene().catch(() => undefined),
+  source: 'components/expansion/schoolyardDressing.js',
+})

@@ -6,7 +6,7 @@ import { getExpansionGeometry } from './expansionRig.js'
 import { backgroundOutline } from '../../lib/backgroundOutline.js'
 import { captureStudioPartBaseTransforms, composeStudioPartPosition, composeStudioPartRotation, disposeStudioOwnedMaterials } from '../StudioTunedGroup.jsx'
 import { createSchoolyardProps, animateSchoolyardProps, disposeSchoolyardProps, getSchoolyardStandHalf, getSchoolyardJungleGymAnchor, getSchoolyardGateHalf, getSchoolyardFenceSpan, SCHOOLYARD_FENCE } from './schoolyardProps.js'
-import { getSchoolyardDressingLayout, schoolyardDressingFootprint, disposeSchoolyardDressing } from './schoolyardDressing.js'
+import { getSchoolyardDressingLayout, schoolyardDressingFootprint, disposeSchoolyardDressing, loadSchoolyardDressingScene, peekSchoolyardDressingScene, attachSchoolyardDressing } from './schoolyardDressing.js'
 import { createSchoolyardGround, disposeSchoolyardGround } from './schoolyardGround.js'
 import { createSchoolyardGroundDetail } from './schoolyardGroundDetail.js'
 import { createVillageEnvironment } from './villageEnvironment.js'
@@ -436,6 +436,20 @@ export function animateExpansionEnvironment(root,time=0,reducedMotion=false,{gat
    node.position.z=composeStudioPartPosition(node,'z',0,0)
    node.rotation.y=composeStudioPartRotation(node,'y',0,node.userData.expansionMolecule?t*.24+a:Math.sin(t*.31+a)*.35)
    node.rotation.z=composeStudioPartRotation(node,'z',0,Math.sin(t*.47+a)*.13)
+ }
+}
+/**
+ * The board's free-pack dressing (GLB), or null: { load, peek, attach }. Stage 6 schoolyard and Stage 7 village use the shared
+ * schoolyard GLB (Stage 7 attaches it with its own layout via root.userData.attachDressing); Stage 8 market brings its own loader
+ * (root.userData.loadDressingScene / peekDressingScene). ExpansionStageEnvironment and the stage-entry asset guard test both use this.
+ */
+export function getEnvironmentDressing(root) {
+ if(!root?.userData.schoolyardDressingSlot&&!root?.userData.attachDressing)return null
+ const {loadDressingScene,peekDressingScene,attachDressing}=root.userData
+ return {
+  load:loadDressingScene??loadSchoolyardDressingScene,
+  peek:loadDressingScene?(peekDressingScene??(()=>null)):peekSchoolyardDressingScene,
+  attach:attachDressing??(scene=>attachSchoolyardDressing(root,scene)),
  }
 }
 export function disposeExpansionEnvironment(root) {

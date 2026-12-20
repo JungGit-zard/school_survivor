@@ -515,9 +515,9 @@ describe('공통: 풀 상한 · 외곽선 · 셰이더 · Math.random', () => {
     for (const src of [b11, b12]) expect(src).not.toMatch(/import[^\n]*(expansionTelegraphs|bossSpecialTelegraphs|enemyProjectilePool|stageObjectColliders)/)
   })
 
-  it('모듈은 각자 스테이지에만 붙는다', () => {
-    expect(B11_BOSS_PROPS.stageId).toBe('stage7')
-    expect(B12_BOSS_PROPS.stageId).toBe('stage8')
+  it('모듈은 각자 보스가 나오는 스테이지에만 붙는다(보스 타입으로만 고른다 — 모듈에 스테이지 id가 없다)', () => {
+    expect(B11_BOSS_PROPS).not.toHaveProperty('stageId')
+    expect(B12_BOSS_PROPS).not.toHaveProperty('stageId')
     expect(bossPropModulesForStage('stage7')).toEqual([B11_BOSS_PROPS])
     expect(bossPropModulesForStage('stage8')).toEqual([B12_BOSS_PROPS])
   })

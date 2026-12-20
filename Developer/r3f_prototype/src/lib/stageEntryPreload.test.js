@@ -1,31 +1,52 @@
 import { describe, expect, it } from 'vitest'
-import { getStageEntryTextureUrls, STAGE_ENTRY_TEXTURE_URLS } from './stageEntryPreload.js'
+import { STAGE_CONFIGS } from './stageConfig.js'
+import { getStageEntryAssets, getStageEntryModelUrls, getStageEntryTextureUrls } from './stageEntryPreload.js'
+
+// 목록은 스테이지 데이터(entryAssets)에서 온다. 보드가 실제로 읽는 주소와 맞는지는 stageEntryAssets.coverage.test.jsx가 본다.
+const STAGE_IDS = Object.keys(STAGE_CONFIGS)
+const joined = (stageId) => getStageEntryTextureUrls(stageId).join(' ')
 
 describe('stage entry preload mapping', () => {
   it('preloads only the selected stage floor assets', () => {
-    expect(getStageEntryTextureUrls('stage1').join(' ')).toMatch(/tile_stage01/)
-    expect(getStageEntryTextureUrls('stage2').join(' ')).toMatch(/tile_stage02_corridor/)
-    expect(getStageEntryTextureUrls('stage3').join(' ')).not.toMatch(/tile_stage0[12]/)
-    expect(getStageEntryTextureUrls('stage4').join(' ')).toMatch(/tile_stage04_white_ceramic/)
+    expect(joined('stage1')).toMatch(/tile_stage01/)
+    expect(joined('stage2')).toMatch(/tile_stage02_corridor/)
+    expect(joined('stage3')).not.toMatch(/tile_stage0[12]/)
+    expect(joined('stage4')).toMatch(/tile_stage04_white_ceramic/)
   })
 
-  it('warms the shared indoor floor art atlas for Stages 1 to 5', () => {
-    for (const stageId of ['stage1', 'stage2', 'stage3', 'stage4', 'stage5']) {
-      expect(STAGE_ENTRY_TEXTURE_URLS[stageId].join(' ')).toMatch(/indoor_floor_atlas/)
+  it('warms the shared indoor floor art atlas exactly on the indoor (non-expansion) boards', () => {
+    for (const stageId of STAGE_IDS) {
+      const indoor = Boolean(STAGE_CONFIGS[stageId].entryAssets)
+      expect(joined(stageId).includes('indoor_floor_atlas'), stageId).toBe(indoor)
     }
   })
 
   it('keeps the Stage 2 end-wall exclusive to Stage 2', () => {
-    for (const stageId of Object.keys(STAGE_ENTRY_TEXTURE_URLS)) {
-      const includesEndWall = getStageEntryTextureUrls(stageId).join(' ').includes('stage02_corridor_end_wall')
-      expect(includesEndWall).toBe(stageId === 'stage2')
+    for (const stageId of STAGE_IDS) {
+      expect(joined(stageId).includes('stage02_corridor_end_wall'), stageId).toBe(stageId === 'stage2')
     }
   })
 
-  it('includes spawn smoke for every playable stage and no boss face image (faces are procedural)', () => {
-    for (const stageId of ['stage1', 'stage2', 'stage3', 'stage4']) {
-      expect(getStageEntryTextureUrls(stageId).join(' ')).toMatch(/spawn_smoke_puff/)
-      expect(getStageEntryTextureUrls(stageId).join(' ')).not.toMatch(/_face/)
+  it('never hands a stage another stage list (stages 6+ used to fall back to the Stage 1 tile)', () => {
+    for (const stageId of STAGE_IDS) {
+      expect(getStageEntryAssets(stageId), stageId).not.toBeNull()
+      if (stageId !== 'stage1') expect(joined(stageId), stageId).not.toMatch(/tile_stage01/)
     }
+  })
+
+  it('includes spawn smoke for every stage and no boss face image (faces are procedural)', () => {
+    for (const stageId of STAGE_IDS) {
+      expect(joined(stageId)).toMatch(/spawn_smoke_puff/)
+      expect(joined(stageId)).not.toMatch(/_face/)
+    }
+  })
+
+  it('lists the outdoor ground maps and the board dressing GLB for the outdoor boards, plus the bonus-round board', () => {
+    expect(joined('stage6')).toMatch(/schoolyard\/grass/)
+    expect(getStageEntryModelUrls('stage6').join(' ')).toMatch(/schoolyard_dressing\.glb/)
+    expect(getStageEntryModelUrls('stage8').join(' ')).toMatch(/market_dressing\.glb/)
+    // 스8 버스 판은 스7 마을 보드에서 돈다(데이터 clearBonusRound.boardStageId).
+    const board = STAGE_CONFIGS.stage8.clearBonusRound.boardStageId
+    for (const url of getStageEntryAssets(board).models) expect(getStageEntryModelUrls('stage8')).toContain(url)
   })
 })

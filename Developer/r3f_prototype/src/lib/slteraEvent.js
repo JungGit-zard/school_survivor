@@ -77,13 +77,14 @@
 //   차 중심이 지금 화면 밖인데 퇴장해야 하는 경우(끼임 탈출 등)는 미뤘다가 화면 안에 들어오면 시작한다 — 안 보이는 차에서
 //   급가속·slteraBoost가 나지 않는다. 남는 예외: 등장 점프 공중(0.8초)에 로자리가 방향을 바꿔 착지 때 차 중심이 이미 화면
 //   밖이면 퇴장 없이 조용히 화면 밖에서 끝난다(무작위 이동 ≈0.2%).
-import { getStageConfig } from './stageConfig.js'
+import { getStageConfig, STAGE_CONFIGS } from './stageConfig.js'
 import { isBossType } from './burstEvents.js'
 import { GAME_CAMERA_BACK, GAME_CAMERA_HEIGHT, getGameplayGroundReach } from './gameCameraFraming.js'
 import { isPointInOrientedBox2D } from './weaponCollision.js'
 
-// Terry 12-01 "6스테이지에 슬테라 안나와 나오게 만들어": 운동장(stage6)도 슬테라가 지나간다.
-export const SLTERA_STAGE_IDS = Object.freeze(['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6'])
+// 슬테라가 지나가는 스테이지 = 스테이지 데이터에 slteraPass: true인 스테이지(stageConfig.js 스1~5, expansionContent.js 스6 —
+// Terry 12-01 "6스테이지에 슬테라 안나와 나오게 만들어"). 새 스테이지는 데이터에 그 필드만 넣으면 된다(손으로 쓴 목록 없음).
+export const SLTERA_STAGE_IDS = Object.freeze(Object.keys(STAGE_CONFIGS).filter((stageId) => STAGE_CONFIGS[stageId]?.slteraPass === true))
 export const SLTERA_FIRST_PASS_MIN_MS = 15_000
 export const SLTERA_FIRST_PASS_WINDOW_MS = 10_000
 export const SLTERA_REPEAT_MS = 85_000

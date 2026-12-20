@@ -36,6 +36,8 @@ const DATA = {
       "bestRecordKey": "stage6BestSurvivalSec",
       "nextStageId": "stage7",
       "spawnClock": "gameplayElapsedSec",
+      // Terry 12-01 "6스테이지에 슬테라 안나와 나오게 만들어": 운동장도 슬테라(니쿠오 바이크)가 지나간다(lib/slteraEvent.js가 이 필드를 읽는다).
+      "slteraPass": true,
       // 2026-11-19 balanceqa 안 A8(17 × 28u 축소 보정, Terry 크기 유지): 같은 좀비가 좁은 판에 몰려 약한 봇 사망이 옛 판보다 +57/+68%p.
       //   스폰 화면 밖 수정만 넣으면 최대 +8%p 더 나빠졌고, 수정 + A8은 300시드에서 약한 봇 +35.7/+45.3%p · 강한 봇 +1/+1%p —
       //   줄 수·속도·동시 상한·크기 안 중 가장 좋았다. 마릿수·HP·시간표는 그대로다.

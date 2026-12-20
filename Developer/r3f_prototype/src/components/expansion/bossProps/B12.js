@@ -11,6 +11,7 @@
 // 규칙(plan_v2): 마운트(create) 때 InstancedMesh 풀(상한 고정) · update/endFrame 할당 0 · Math.random 없음 · frustumCulled=false ·
 //   반투명 없음 · userData studioNonTunable/studioNonFocusable · 충돌체·투사체 풀 없음.
 import * as THREE from 'three'
+import { registerBossPropModule } from './bossPropRegistry.js'
 import { acquireAttackSlot, createAttackSlots, releaseStaleAttackSlots, resetAttackSlots } from './attackSlots.js'
 
 export const B12_PROP_PATTERN_IDS = Object.freeze(['b12_p1', 'b12_p2'])
@@ -164,7 +165,6 @@ export function disposeB12Props(state) {
 
 export const B12_BOSS_PROPS = Object.freeze({
   bossType: 'B12',
-  stageId: 'stage8',
   patternIds: B12_PROP_PATTERN_IDS,
   create: createB12Props,
   update: updateB12Props,
@@ -172,3 +172,5 @@ export const B12_BOSS_PROPS = Object.freeze({
   reset: resetB12Props,
   dispose: disposeB12Props,
 })
+// 보스 타입으로만 붙는다(스테이지 id 없음): ExpansionBossPropLayer가 스테이지 데이터의 보스로 고른다.
+registerBossPropModule(B12_BOSS_PROPS)

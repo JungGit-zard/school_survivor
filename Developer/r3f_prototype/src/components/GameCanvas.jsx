@@ -33,7 +33,7 @@ import { EXPANSION_STAGE_VISUALS } from '../lib/expansionVisuals.js'
 import { t } from '../lib/i18n.js'
 import MatildaKissDeathFx from './MatildaKissDeathFx.jsx'
 import BusRampageScene from './BusRampageScene.jsx'
-import { BUS_RAMPAGE_STAGE_ID, RAMPAGE_SPECIALS } from '../lib/busRampage.js'
+import { BUS_RAMPAGE_BOARD_ID, BUS_RAMPAGE_STAGE_ID, RAMPAGE_SPECIALS } from '../lib/busRampage.js'
 
 const NO_EXTRA_PREBUILD = Object.freeze([])
 import { getMatildaKissStage, isMatildaKissGrayscale, MATILDA_KISS_GRAYSCALE_FADE_MS, subscribeMatildaKissStage } from '../lib/matildaKissDeath.js'
@@ -89,7 +89,7 @@ export default function GameCanvas({ gameKey, phase }) {
   // 판이 시작돼 레이어 묶음이 다시 마운트될 때도 첫 시뮬레이션 스텝 전에(레이아웃 이펙트) 다시 갖춘다. 다른 때는 빈 목록 = 예전 그대로.
   const busRampagePrebuild = useGameStore((state) => state.busRampage != null
     || (state.phase === 'cleared' && state.deferredStageResult?.stageId === BUS_RAMPAGE_STAGE_ID))
-  const canvasBackground = useGameStore((state) => EXPANSION_STAGE_VISUALS[state.busRampage != null ? 'stage7' : state.currentStageId]?.canvasBackground ?? '#c8c4bc')
+  const canvasBackground = useGameStore((state) => EXPANSION_STAGE_VISUALS[state.busRampage != null ? BUS_RAMPAGE_BOARD_ID : state.currentStageId]?.canvasBackground ?? '#c8c4bc')
   const currentStageId = useGameStore((state) => state.currentStageId)
   // 스테이지 진입 셰이더 예열(StageEntryRuntimeDiagnostics)이 끝날 때까지 프레임 루프를 멈춘다 — 게임 시간·물리·렌더가
   // 모두 멈춘 채 로딩 화면이 덮고, 예열이 끝나면 첫 렌더가 링크 대기 없이 바로 그려진다.

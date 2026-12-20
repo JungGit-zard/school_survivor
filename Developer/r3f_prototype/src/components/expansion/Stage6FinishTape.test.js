@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { getStageBounds, getStageConfig } from '../../lib/stageConfig.js'
 import { pickPortalPosition } from '../../lib/portalPlacement.js'
+import { EXPANSION_STAGE_VISUALS } from '../../lib/expansionVisuals.js'
 import { STAGE6_CELEBRATION_SFX } from '../../lib/stage6ProgrammeSfx.js'
 import {
   STAGE6_FINISH_TAPE_HULL_COUNT,
@@ -238,6 +239,8 @@ describe('stage6 finish tape at the exit portal', () => {
     // The ring radius the posts clear is EscapePortal's own.
     expect(readFileSync(resolve(src, 'components/EscapePortal.jsx'), 'utf8')).toContain(`const PORTAL_RADIUS = ${STAGE6_FINISH_TAPE_PORTAL_RING_RADIUS}`)
     const env = readFileSync(resolve(src, 'components/expansion/ExpansionStageEnvironment.jsx'), 'utf8')
-    expect(env).toContain("stageId==='stage6'&&!staticPose&&<Stage6FinishTape stageId={stageId}/>")
+    // 붙는 스테이지는 비주얼 데이터 finishTape 필드로 고른다(스테이지 id 문자열 없음) — 지금은 stage6 하나뿐.
+    expect(env).toContain('{art?.finishTape&&!staticPose&&<Stage6FinishTape stageId={stageId}/>}')
+    expect(Object.keys(EXPANSION_STAGE_VISUALS).filter((id) => EXPANSION_STAGE_VISUALS[id]?.finishTape)).toEqual(['stage6'])
   })
 })

@@ -8,15 +8,17 @@
 // 바닥 채움 경고는 ExpansionHazardLayer가 그대로 그린다. 이 레이어는 3D 소품만 얹는다.
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { B10_BOSS_PROPS } from './bossProps/B10.js'
-import { B05_BOSS_PROPS } from './bossProps/B05.js'
-import { B11_BOSS_PROPS } from './bossProps/B11.js'
-import { B12_BOSS_PROPS } from './bossProps/B12.js'
 import { getStageRunProfile } from '../../lib/stageRunProfile.js'
+import { getRegisteredBossPropModules } from './bossProps/bossPropRegistry.js'
 
-export const EXPANSION_BOSS_PROP_MODULES = Object.freeze([B10_BOSS_PROPS, B05_BOSS_PROPS, B11_BOSS_PROPS, B12_BOSS_PROPS])
+// 손으로 쓴 모듈 목록이 없다(2026-12-21 Terry 일반성 규칙): bossProps/ 폴더의 모듈을 전부 불러(빌드 때 정적 import로 바뀐다)
+// 각 모듈이 자기 파일에서 registerBossPropModule로 등록한다. 새 보스 소품은 그 폴더에 파일을 넣고 등록만 하면 붙는다.
+import.meta.glob(['./bossProps/*.js', '!./bossProps/*.test.js'], { eager: true })
 
-/** 이 스테이지에서 살아 있을 소품 모듈 — 스테이지 데이터의 보스(stageRunProfile.bossTypes)로 고른다(그 보스가 없으면 빈 배열). */
+/** 등록된 보스 소품 모듈 전부(보스 타입 순). */
+export const EXPANSION_BOSS_PROP_MODULES = Object.freeze(getRegisteredBossPropModules())
+
+/** 이 스테이지에서 살아 있을 소품 모듈 — 스테이지 데이터의 보스(stageRunProfile.bossTypes)로만 고른다(그 보스가 없으면 빈 배열). */
 export function bossPropModulesForStage(stageId) {
   const { bossTypes } = getStageRunProfile(stageId)
   return EXPANSION_BOSS_PROP_MODULES.filter((module) => bossTypes.includes(module.bossType))

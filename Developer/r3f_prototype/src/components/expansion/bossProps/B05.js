@@ -10,6 +10,7 @@
 // 시각은 전부 스냅샷 값(elapsedMs·hits·windupMs·ring*)과 규칙 lib(bossSpecials 고리 수식)에서만 읽는다 — 별도 타이머 없음.
 // 바닥 고리·화살표·♪ 스프라이트·십자 채움은 bossSpecialTelegraphs가 그대로 그린다(그 파일은 고치지 않는다).
 import * as THREE from 'three'
+import { registerBossPropModule } from './bossPropRegistry.js'
 import { registerPrewarm } from '../../../lib/runtimePrewarm.js'
 import { createSchoolBossPropPrewarmStubs } from './schoolBossPropKit.js'
 import { EXPANSION_BOSSES } from '../../../lib/expansionContent.js'
@@ -257,7 +258,6 @@ export function disposeB05Props(state) {
 
 export const B05_BOSS_PROPS = Object.freeze({
   bossType: 'B05',
-  stageId: 'stage6',
   patternIds: B05_PROP_PATTERN_IDS,
   create: createB05Props,
   update: updateB05Props,
@@ -265,6 +265,8 @@ export const B05_BOSS_PROPS = Object.freeze({
   reset: resetB05Props,
   dispose: disposeB05Props,
 })
+// 보스 타입으로만 붙는다(스테이지 id 없음): ExpansionBossPropLayer가 스테이지 데이터의 보스로 고른다.
+registerBossPropModule(B05_BOSS_PROPS)
 
 // 진입 예열(lib/runtimePrewarm.js): 소품 재질 4종(툰·외곽선·평면·그림자 × InstancedMesh)은 보스 공격 때 처음 그려진다.
 // B05가 나오는 스테이지(데이터 보스 목록)면 같은 재질 설정의 숨긴 스텁을 진입 때 붙인다.

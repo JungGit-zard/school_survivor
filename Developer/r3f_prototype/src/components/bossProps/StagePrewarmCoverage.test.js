@@ -5,8 +5,9 @@
 //  1. 그 스테이지 데이터에 나오는 모든 보스(스테이지 보스·스폰 표의 보스·소환 보스)가 예열 프로필에 있고, 얼굴 정의가 있고, 보스 비주얼 예열이 골라진다.
 //  2. 그 스테이지 곡과 판 도중 바뀌는 곡(데이터 clearBonusRound의 보드 곡)이 진입 미리 받기 목록에 있다.
 //  3. 등록된 모든 예열 중 when이 그 스테이지 데이터에 해당하는 것은 전부 골라진다(데이터를 따로 읽어 맞춰 본다).
-// 그리고 정해진 이펙트 파일들을 훑어, 판 도중 재질(툰 외 재질·셰이더·인스턴스 풀)을 만드는 파일은 registerPrewarm을 부르거나
-// 아래 면제 표에 이유가 있어야 한다. 등록 파일은 게임 청크(GameCanvas.jsx)에서 정적 import로 닿아야 한다(안 닿으면 등록이 실행되지 않는다).
+// 그리고 게임 청크(GameCanvas.jsx에서 import·import.meta.glob·동적 import로 닿는 모든 파일)를 훑어, 재질(툰 외 재질·셰이더·인스턴스 풀)을
+// 만드는 파일은 registerPrewarm을 부르거나 아래 면제 표에 이유가 있어야 한다(손으로 쓴 파일 모양 목록 없음 — 새 파일은 자동으로 훑인다).
+// 등록 파일은 게임 청크에서 정적으로 닿아야 한다(안 닿으면 등록이 실행되지 않는다).
 // 마지막 블록은 감시가 진짜 실패하는지 데이터·등록·소스를 일부러 빼서 확인한다.
 import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
@@ -16,6 +17,9 @@ import { STAGE_CONFIGS, VISIBLE_STAGE_IDS } from '../../lib/stageConfig.js'
 import { EXPANSION_BOSSES, getExpansionStageHazards } from '../../lib/expansionContent.js'
 import { AUTHORED_ATTACK_BOSSES } from '../../lib/stage5ViceBoss.js'
 import { getRuntimeSpawnEventsForStage, isBossType } from '../../lib/burstEvents.js'
+import { getDefaultWavePhases } from '../../lib/waveTimelines.js'
+import { getStageRotationRoster } from '../../lib/stageRosterRotation.js'
+import { getSantaRuntimeEvents } from '../../lib/santaEvent.js'
 import { getAllWeaponIds } from '../../lib/weaponCatalog.js'
 import { getMiniBossVisual } from '../../lib/miniBossRoster.js'
 import { getStageRunProfile } from '../../lib/stageRunProfile.js'
@@ -71,10 +75,16 @@ function rawStage(stageId) {
   if (Number.isFinite(config.escapePortalSec)) features.add('escapePortal')
   for (const h of [config.busHazard, config.flashSale, config.popCannon, ...getExpansionStageHazards(stageId)]) if (h?.id) features.add(h.id)
   if (config.clearBonusRound?.id) features.add(config.clearBonusRound.id)
+  // 로스터 = 프로필과 같은 입력(스폰 표·웨이브 가중치·로스터 순환·계절 좀비·데이터 enemyIds·chiefId·보스 소환)을 따로 읽는다.
   const enemyTypes = new Set()
-  for (const evt of events) for (const t of [evt.type, ...(evt.mixedTypes ?? [])]) if (t && !isBossType(t)) enemyTypes.add(t)
-  for (const t of config.enemyIds ?? []) enemyTypes.add(t)
-  if (config.chiefId) enemyTypes.add(config.chiefId)
+  const addEnemy = (t) => { if (typeof t === 'string' && t && !isBossType(t)) enemyTypes.add(t) }
+  for (const evt of events) for (const t of [evt.type, ...(evt.mixedTypes ?? [])]) addEnemy(t)
+  for (const phase of getDefaultWavePhases(stageId) ?? []) for (const t of Object.keys(phase?.weights ?? {})) addEnemy(t)
+  for (const t of getStageRotationRoster(stageId) ?? []) addEnemy(t)
+  for (const evt of getSantaRuntimeEvents(stageId, DATE) ?? []) for (const t of [evt?.type, ...(evt?.mixedTypes ?? [])]) addEnemy(t)
+  for (const t of config.enemyIds ?? []) addEnemy(t)
+  addEnemy(config.chiefId)
+  for (const b of bosses) { const s = bossDef(b)?.summon; for (const t of [s?.type, ...(s?.types ?? [])]) addEnemy(t) }
   return { config, bosses: [...bosses].filter(Boolean), specials: [...specials], features: [...features], enemyTypes: [...enemyTypes], weapons: getAllWeaponIds() }
 }
 
@@ -102,6 +112,7 @@ function auditStage(stageId, { profile = getStageRunProfile(stageId, { date: DAT
     if (VISIBLE_STAGE_IDS.includes(stageId) && !(BOSS_PROCEDURAL_FACE_SPECS[boss] || getMiniBossVisual(boss))) failures.push(`${stageId}: boss ${boss} has no face definition`)
   }
   if (raw.bosses.length > 0 && !selected.includes('stage-boss-visuals')) failures.push(`${stageId}: boss visual warm-up (stage-boss-visuals) not selected`)
+  for (const type of raw.enemyTypes) if (!profile.enemyTypes.includes(type)) failures.push(`${stageId}: enemy ${type} is in the stage data but not in the warm-up profile`)
   const bgm = bgmUrls
   const tracks = [getStageBgmUrl(stageId)]
   if (raw.config.clearBonusRound?.boardStageId) tracks.push(getStageBgmUrl(raw.config.clearBonusRound.boardStageId))
@@ -112,17 +123,13 @@ function auditStage(stageId, { profile = getStageRunProfile(stageId, { date: DAT
   return failures
 }
 
-// ── 정해진 이펙트 파일 훑기 ─────────────────────────────────────────────────────────────────────
-const EFFECT_FILE_PATTERNS = [
-  /^components\/Weapons\/[^/]+\.jsx?$/,
-  /^components\/bossProps\/[^/]+\.jsx?$/,
-  /^components\/expansion\/bossProps\/[^/]+\.jsx?$/,
-  /^components\/expansion\/(bossSpecialTelegraphs|expansionTelegraphs)\.js$/,
-  /^components\/(VFXLayer|EnemyDeathCollapse|GoldCoin|MarketShutterWall|MatildaMesh|EscapePortal|BossSpecialVisuals)\.jsx$/,
-  /^lib\/telegraphStyle\.js$/,
-]
+// ── 게임 청크 전체 훑기: 재질을 만드는 파일은 등록하거나 이유를 적는다 ─────────────────────────────────────
 // 툰(toonMat)·외곽선 외의 재질, 셰이더, 인스턴스 풀을 만드는 코드.
 const RUNTIME_MATERIAL = /new THREE\.(MeshBasic|MeshLambert|MeshStandard|MeshPhong|MeshPhysical|Shader|RawShader|Points|LineBasic|LineDashed|Sprite|MeshToon)Material\(|<(meshBasic|meshLambert|meshStandard|meshPhong|shader|meshToon|points|lineBasic|sprite)Material\b|createTemplateInstancePool\(|new THREE\.InstancedMesh\(/
+// 면제 이유(분류). 진입 예열은 마운트된 장면 전체에 gl.compile을 건다(three r164 compile은 숨긴 메시도 훑는다) — 스테이지와 함께
+// 마운트되는 것은 숨겨져 있어도 로딩 화면 뒤에서 컴파일된다.
+const ENTRY = 'mounted with the stage from entry (unconditionally or by stage data) — in the scene, hidden or not, when the entry warm-up compiles'
+const FACTORY = 'factory/helper only — its materials are made by the callers named here when they mount'
 // 등록하지 않아도 되는 파일과 그 이유(새 면제는 이유와 함께 여기 적는다).
 const EXEMPT = Object.freeze({
   'components/EscapePortal.jsx': 'own EscapePortalShaderPrewarm, always mounted by Game.jsx next to BossPropShaderPrewarm',
@@ -130,20 +137,102 @@ const EXEMPT = Object.freeze({
   'components/expansion/bossProps/B12.js': 'built at stage entry by ExpansionBossPropLayer (useLayoutEffect, boss chosen from stage data) — compiled by the entry warm-up',
   'components/expansion/bossProps/schoolBossPropKit.js': 'factory only — B10.js and B05.js register its prewarm stubs',
   'components/expansion/expansionTelegraphs.js': 'fills use createGrowingTelegraphMaterial (telegraph-grow, every stage); the B10 stamp decal key is the boss-special-telegraphs decal stub (stamp_line special)',
+  // 보스 몸·얼굴: 'stage-boss-visuals'(Enemy.jsx)가 데이터의 모든 보스 EnemyVisual을 숨겨 붙인다.
+  'components/B10ViceBossMesh.jsx': "boss body/face drawn through EnemyVisual — warmed by 'stage-boss-visuals' for every boss in the stage data",
+  'components/BossProceduralFace.jsx': "boss SDF face inside ZombieMesh — warmed by 'stage-boss-visuals' (EnemyVisual staticPose)",
+  'components/MiniBossMesh.jsx': "boss body/face drawn through EnemyVisual — warmed by 'stage-boss-visuals'",
+  // 스테이지와 함께 마운트(바닥·보드·소품·항상 붙는 레이어·인스턴스 풀).
+  'components/B10StampDeathMark.jsx': `${ENTRY}: Stage5Environment (Floor)`,
+  'components/BlockyZombieLayer.jsx': `${ENTRY}: GameCanvas, instanced pools at count 0`,
+  'components/BurstVfxLayer.jsx': `${ENTRY}: Game.jsx, pieces built once in useMemo, count 0`,
+  'components/ChristmasDecor.jsx': `${ENTRY}: ChristmasGameplayLayer (GameCanvas, seasonal data), shared Santa materials`,
+  'components/ClassroomFloor.jsx': `${ENTRY}: the floor (Floor → ClassroomFloor / Stage5Environment)`,
+  'components/DamageNumbersLayer.jsx': `${ENTRY}: GameCanvas, one InstancedMesh built in useMemo`,
+  'components/EnemyDeathCollapseLayer.jsx': `${ENTRY}: Enemies.jsx; fallback pieces covered by 'enemy-death-collapse-piece'`,
+  'components/Floor.jsx': `${ENTRY}: Game.jsx (invisible collider planes)`,
+  'components/IndoorFloorArt.jsx': `${ENTRY}: ClassroomFloor, zone/decal materials in useMemo`,
+  'components/KnockFlightDeathLayer.jsx': `${ENTRY}: GameCanvas, instanced pools at count 0`,
+  'components/LongRopeLayer.jsx': `${ENTRY}: GameCanvas, rope InstancedMesh at count 0`,
+  'components/MatildaKissDeathFx.jsx': `${ENTRY}: GameCanvas, heart/burst/flash meshes built in useMemo and hidden`,
+  'components/MiniHumanLayer.jsx': `${ENTRY}: GameCanvas, built per look from the stage placements at mount`,
+  'components/MiniZombieLayer.jsx': `${ENTRY}: GameCanvas, variants prebuilt plus its own empty prewarm mesh pair`,
+  'components/PajamaGuardEffect.jsx': `${ENTRY}: Game.jsx, hidden meshes from createPajamaGuardFx in useMemo`,
+  'components/PlayerMesh.jsx': `${ENTRY}: Player`,
+  'components/PooledEnemyProjectileLayer.jsx': `${ENTRY}: GameCanvas, module-level body/outline InstancedMeshes`,
+  'components/ProceduralFaceTestZombie.jsx': `${ENTRY}: face material for ProceduralFaceZombieLayer (GameCanvas, hidden slots present)`,
+  'components/PurifiedStudentLayer.jsx': `${ENTRY}: GameCanvas, InstancedMeshes at count 0`,
+  'components/RollingBallLayer.jsx': `${ENTRY}: GameCanvas, ball/cart InstancedMeshes at count 0`,
+  'components/SantaZombieMeshes.jsx': `${ENTRY}: SantaZombieLayer (GameCanvas); flash uses the shared toon flash material`,
+  'components/SlteraCar.jsx': `${ENTRY}: SlteraEvent on stages with slteraPass (stage data), hidden group present`,
+  'components/SlteraTailTrail.jsx': `${ENTRY}: SlteraEvent on stages with slteraPass (stage data)`,
+  'components/Stage5StaffroomDecor.jsx': `${ENTRY}: Stage5Environment (Floor)`,
+  'components/StageObjects/StaffroomProps.jsx': `${ENTRY}: stage props (Stage5Environment)`,
+  'components/StageObjects/Stage4CauldronGroundWarning.jsx': `${ENTRY}: PressureCauldron stage prop, hidden until boiling; fill also covered by telegraph-grow`,
+  'components/StageObjects/Stage5CallLaneGroundWarning.jsx': `${ENTRY}: Stage5Environment, hidden until the call lane`,
+  'components/TextureDecal.jsx': `${ENTRY}: Studio decals inside StudioTunedGroup items that mount with the stage`,
+  'components/VillageBungeoppangStall.jsx': `${ENTRY}: Game.jsx, gated by the stage's stall data`,
+  'components/VillageBusModel.jsx': `${ENTRY}: hidden in VillageBus (busHazard stages); hatch swaps covered by 'village-bus-warning'`,
+  'components/Wave3bMotionLayer.jsx': `${ENTRY}: GameCanvas, streak/arm InstancedMeshes in useMemo`,
+  'components/WaveRoleRingLayer.jsx': `${ENTRY}: GameCanvas, ring mesh in useMemo, hidden until used`,
+  'components/ZombieInstanceLayer.jsx': `${ENTRY}: GameCanvas, every body/outline/cue/bar/accessory pool built at mount`,
+  'components/MiniHealthBar.jsx': 'plain MeshBasicMaterial (no map) mounted with bosses/specials — same program key as the plain basic materials already compiled at entry',
+  // 버스 판(보너스 판) 전용: BusRampageScene이 기사 컷 동안 숨겨 미리 만들고 자기 gl.compile로 컴파일한다.
+  'components/CoastRunZombieLayer.jsx': 'bus round only — BusRampageScene prebuilds it hidden during the driver cut and compiles it there',
+  'components/RampageBus.jsx': 'bus round only — BusRampageScene prebuilds it hidden during the driver cut and compiles it there',
+  // 공장·도우미: 부르는 쪽이 마운트할 때 만든다.
+  'components/NikuoBike.jsx': `${FACTORY}: SlteraEvent (hidden bike), VillageExitBike (board) — both mounted at entry`,
+  'components/breakableStallHitFx.js': `${FACTORY}: ClassicCartStall, MarketBreakableStalls — stall mount at entry, bars/sparks hidden but present`,
+  'components/expansion/bungeoppangClassicCartModel.js': `${FACTORY}: ClassicCartStall (entry), BusRampageStalls (bus round prebuild)`,
+  'components/expansion/bungeoppangStallModel.js': `${FACTORY}: VillageBungeoppangStall, market vendors (entry), BusDriverModel/BusRampageStalls (bus round prebuild)`,
+  'components/expansion/expansionEnvironment.js': `${FACTORY}: ExpansionStageEnvironment (Floor, entry)`,
+  'components/expansion/expansionInstances.js': `${FACTORY}: ExpansionZombieInstanceLayer (GameCanvas, useMemo at entry)`,
+  'components/expansion/marketPopCannonFx.js': `${FACTORY}: MarketPopCannonVisual (popCannon stage data), pools hidden at count 0 from entry`,
+  'components/expansion/marketProps.js': `${FACTORY}: marketEnvironment (board, entry)`,
+  'components/expansion/marketSigns.js': `${FACTORY}: marketProps/marketStallModel (board, entry)`,
+  'components/expansion/marketStallEffects.js': `${FACTORY}: MarketBreakableStalls at mount, effect meshes hidden but present`,
+  'components/expansion/schoolyardGround.js': `${FACTORY}: expansion boards' ground and props (entry); its textures are awaited by the entry loading (registerStageAssetLoader)`,
+  'components/expansion/stage6FinishTape.js': `${FACTORY}: Stage6FinishTape (board with finishTape data, entry)`,
+  'components/expansion/villageProps.js': `${FACTORY}: villageEnvironment (board, entry)`,
+  'components/expansion/villageSigns.js': `${FACTORY}: village ground/props (board, entry)`,
+  'components/zombieLookAccessories.js': `${FACTORY}: ZombieInstanceLayer, BlockyZombieLayer, expansionInstances at layer creation`,
+  'lib/bungeoppangCartGeometry.js': `${FACTORY}: RollingBallLayer (GameCanvas, entry)`,
+  'lib/crowdOutline.js': `${FACTORY}: crowd layers (ZombieInstanceLayer, BlockyZombieLayer, MiniZombieLayer, MiniHumanLayer) at entry`,
+  'lib/heroSight.js': `${FACTORY}: HeroSight, which builds an empty stand-in mesh for the entry warm-up`,
+  'lib/marketZombieFace.js': `${FACTORY}: MiniZombieLayer prebuild (entry)`,
+  'lib/planarShadow.js': `${FACTORY}: StagePlanarShadows (always mounted), expansionInstances`,
+  'lib/projectileZombieFace.js': `${FACTORY}: ZombieInstanceLayer (entry)`,
+  'lib/projectileZombieShotGeometry.js': `${FACTORY}: PooledEnemyProjectileLayer (entry)`,
+  'lib/templateInstanceLayer.js': `${FACTORY}: stage props (KaykitProps), XpTextbook, crowd layers (entry)`,
+  'lib/templateInstancePool.js': `${FACTORY}: Weapons/Pencil.jsx, Weapons/Tumbler.jsx — 'weapon-pool:*' registrations`,
+  'lib/toon.js': `${FACTORY}: shared toon/outline caches everywhere; flash variants share program keys with the toon materials compiled at entry`,
+  'lib/vfxRibbonTrail.js': `${FACTORY}: Weapons/PaperPlane.jsx (hidden ribbon mounted at entry)`,
+  'lib/vfxShaders.js': `${FACTORY}: BurstVfxLayer, DamageNumbersLayer, PajamaGuardEffect (entry) and weapon layers (own registrations)`,
+})
+// 알려진 빈틈: 판 도중 처음 그려질 수 있는데 아직 예열 등록이 없다(2026-12-21 감사). 고치면 여기서 지운다 — 등록이 생기면 아래 검사가
+// "더 이상 빈틈이 아니다"로 실패해 목록이 낡지 않게 한다. 실행 중 감지기(lateLoadDetector)·쓸기(late-load-sweep)가 실제로 잡는다.
+const KNOWN_GAPS = Object.freeze({
+  'components/TreasureChest.jsx': 'chest glow MeshBasicMaterial mounts when a treasure event drops a chest (Enemies.jsx) — no registration yet',
+  'components/expansion/Stage6StoryScene.jsx': 'story-cut actors mount after the stage clear (story token) — no registration yet (file owned by another agent 12-21)',
+  'components/expansion/Stage6StrangerStudent.jsx': 'stranger student face/slash materials mount inside the story cut — no registration yet',
+  'components/PlayerRosariModel.jsx': 'model materials mount with Player (entry); the hit-flash MeshBasicMaterial is first drawn on the first hit',
+  'components/PlayerV9Model.jsx': 'model materials mount with Player (entry); the hit-flash MeshBasicMaterial is first drawn on the first hit',
+  'components/QuestWorldLayer.jsx': 'layer mounts at entry; the quest item marker ring/spark mount only when a quest item target appears',
+  'lib/onigiriInstanceLayer.js': 'only caller Weapons/Onigiri.jsx renders nothing until the weapon is picked and has no registration',
 })
 
-function scanEffectSources(readSource = read) {
-  const failures = []
-  for (const file of SOURCE_FILES.filter((f) => EFFECT_FILE_PATTERNS.some((re) => re.test(f)))) {
-    const src = readSource(file)
-    if (!RUNTIME_MATERIAL.test(src)) continue
-    if (/\bregisterPrewarm\(\{/.test(src) || EXEMPT[file]) continue
-    failures.push(`${file}: creates runtime materials but has no registerPrewarm entry`)
-  }
-  return failures
+// 게임 청크에서 닿는 파일(상대 경로만): 정적 import·export from, import.meta.glob 패턴, dynamic: true면 import('./x')도.
+// import.meta.glob 인자(문자열 또는 배열, '!'는 제외 패턴) → 맞는 원본 파일.
+function globMatches(fromRel, arg) {
+  const patterns = [...arg.matchAll(/['"]([^'"]+)['"]/g)].map((m) => m[1])
+  const esc = (t) => t.replace(/[.+^$()|[\]\\]/g, '\\$&')
+  const toRe = (pattern) => new RegExp(`^${rel(join(SRC, dirname(fromRel), pattern)).split(/(\*\*\/|\*|\{[^}]*\})/).map((part) => (
+    part === '**/' ? '(?:.*/)?' : part === '*' ? '[^/]*' : part.startsWith('{') ? `(?:${part.slice(1, -1).split(',').map(esc).join('|')})` : esc(part)
+  )).join('')}$`)
+  const include = patterns.filter((p) => !p.startsWith('!')).map(toRe)
+  const exclude = patterns.filter((p) => p.startsWith('!')).map((p) => toRe(p.slice(1)))
+  return SOURCE_FILES.filter((f) => include.some((re) => re.test(f)) && !exclude.some((re) => re.test(f)))
 }
 
-// 게임 청크에서 정적 import로 닿는 파일(상대 경로만). dynamic: true면 import('./x')로 닿는 늦은 청크도 따라간다.
 function reachableFrom(rootRel, { dynamic = false } = {}) {
   const seen = new Set()
   const queue = [rootRel]
@@ -161,6 +250,11 @@ function reachableFrom(rootRel, { dynamic = false } = {}) {
       const target = resolveImport(file, m[1] ?? m[2])
       if (target && !seen.has(target)) queue.push(target)
     }
+    // import.meta.glob은 빌드 때 정적 import(eager) 또는 늦은 청크(기본)가 된다. eager만 정적으로 친다.
+    for (const m of src.matchAll(/import\.meta\.glob\(\s*(\[[^\]]*\]|['"][^'"]+['"])\s*(,\s*\{[^}]*\})?/g)) {
+      if (!dynamic && !/eager\s*:\s*true/.test(m[2] ?? '')) continue
+      for (const target of globMatches(file, m[1])) if (!seen.has(target)) queue.push(target)
+    }
     if (dynamic) {
       for (const m of src.matchAll(/\bimport\(\s*['"](\.[^'"]+)['"]\s*\)/g)) {
         const target = resolveImport(file, m[1])
@@ -169,6 +263,19 @@ function reachableFrom(rootRel, { dynamic = false } = {}) {
     }
   }
   return seen
+}
+
+const GAME_CHUNK = [...reachableFrom('components/GameCanvas.jsx', { dynamic: true })]
+
+function scanEffectSources(readSource = read, files = GAME_CHUNK) {
+  const failures = []
+  for (const file of files) {
+    const src = readSource(file)
+    if (!RUNTIME_MATERIAL.test(src)) continue
+    if (/\bregisterPrewarm\(\{/.test(src) || EXEMPT[file] || KNOWN_GAPS[file]) continue
+    failures.push(`${file}: creates runtime materials but has no registerPrewarm entry`)
+  }
+  return failures
 }
 
 // ── 게임 청크 전체: 프레임·이벤트 콜백 안에서 재질을 만드는 곳 ─────────────────────────────────────
@@ -258,13 +365,20 @@ describe('stage entry warm-up is derived from stage data for every stage', () =>
     }
   })
 
-  it('every effect file that creates runtime materials has a registry entry (or a written exemption)', () => {
+  it('every game-chunk file that creates runtime materials has a registry entry (or a written exemption / known gap)', () => {
+    expect(GAME_CHUNK.length).toBeGreaterThan(300)
     expect(scanEffectSources()).toEqual([])
-    for (const file of Object.keys(EXEMPT)) expect(SOURCE_FILES).toContain(file)
+    // 면제·빈틈 표가 낡지 않게: 게임 청크에 있고, 여전히 재질을 만들고, 등록이 없는 파일만 적혀 있다.
+    for (const file of [...Object.keys(EXEMPT), ...Object.keys(KNOWN_GAPS)]) {
+      expect(GAME_CHUNK, file).toContain(file)
+      expect(RUNTIME_MATERIAL.test(read(file)), `${file} no longer creates runtime materials — drop its entry`).toBe(true)
+      expect(/\bregisterPrewarm\(\{/.test(read(file)), `${file} registers now — drop its exemption`).toBe(false)
+    }
+    for (const [file, reason] of Object.entries({ ...EXEMPT, ...KNOWN_GAPS })) expect(reason.length, file).toBeGreaterThan(20)
   })
 
   it('no file reachable from the game chunk creates a material inside a frame, timer, event or click callback', () => {
-    const reach = [...reachableFrom('components/GameCanvas.jsx', { dynamic: true })]
+    const reach = GAME_CHUNK
     expect(reach.length).toBeGreaterThan(300)
     expect(scanCallbackMaterials(reach)).toEqual([])
     for (const key of Object.keys(CALLBACK_EXEMPT)) expect(reach).toContain(key.split(':')[0])
@@ -274,6 +388,10 @@ describe('stage entry warm-up is derived from stage data for every stage', () =>
     const reach = reachableFrom('components/GameCanvas.jsx')
     expect(REGISTERING_FILES.filter((f) => !reach.has(f))).toEqual([])
     expect(REGISTERING_FILES.length).toBeGreaterThan(20)
+    // 보드 파일 준비 등록(lib/stageAssetLoaders.js)·보스 소품 모듈 등록(bossPropRegistry.js)도 같은 조건이다.
+    const otherRegistries = SOURCE_FILES.filter((f) => !/(stageAssetLoaders|bossPropRegistry)\.js$/.test(f) && /^(registerStageAssetLoader|registerBossPropModule)\(/m.test(read(f)))
+    expect(otherRegistries.length).toBeGreaterThanOrEqual(7)
+    expect(otherRegistries.filter((f) => !reach.has(f))).toEqual([])
   })
 
   it('BossPropShaderPrewarm holds no stage, boss or effect list of its own', () => {
@@ -302,6 +420,19 @@ describe('the guards fail when coverage is removed', () => {
   it('a deleted boss-visual registration fails on every stage', () => {
     const entries = getRegisteredPrewarms().filter((e) => e.key !== 'stage-boss-visuals')
     for (const stageId of STAGE_IDS) expect(auditStage(stageId, { entries })).toContain(`${stageId}: boss visual warm-up (stage-boss-visuals) not selected`)
+  })
+
+  it('a new game-chunk file that makes a material without registering fails the scan (no file-pattern list to miss it)', () => {
+    const fake = { 'components/NewStageThing.jsx': "import * as THREE from 'three'\nconst m = new THREE.MeshBasicMaterial()\nexport default function NewStageThing() { return null }" }
+    expect(scanEffectSources((f) => fake[f] ?? read(f), [...GAME_CHUNK, 'components/NewStageThing.jsx'])).toEqual(['components/NewStageThing.jsx: creates runtime materials but has no registerPrewarm entry'])
+  })
+
+  it('a roster enemy dropped from the profile fails (wave / rotation / seasonal inputs are read independently)', () => {
+    const stageId = STAGE_IDS.find((id) => (getDefaultWavePhases(id) ?? []).some((phase) => Object.keys(phase?.weights ?? {}).length > 0))
+    const profile = getStageRunProfile(stageId, { date: DATE })
+    const waveType = Object.keys(getDefaultWavePhases(stageId).find((phase) => Object.keys(phase?.weights ?? {}).length > 0).weights).find((t) => !isBossType(t))
+    const failures = auditStage(stageId, { profile: { ...profile, enemyTypes: profile.enemyTypes.filter((t) => t !== waveType) } })
+    expect(failures).toContain(`${stageId}: enemy ${waveType} is in the stage data but not in the warm-up profile`)
   })
 
   it('a deleted registration in an effect file fails the source scan (B04 ladle shadow, tumbler pool)', () => {

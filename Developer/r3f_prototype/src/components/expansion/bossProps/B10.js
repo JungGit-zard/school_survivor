@@ -12,6 +12,7 @@
 // 시각은 전부 스냅샷 값(elapsedMs·hits·windupMs·activeMs·recoveryMs)에서만 읽는다(별도 타이머 없음 — 일시정지·레벨업 때 같이 멈춘다).
 // 규칙 파일(lib/stage5ViceBoss.js·lib/bossSpecials.js)은 읽기만 한다. 충돌·판정·투사체 풀과 무관하다.
 import * as THREE from 'three'
+import { registerBossPropModule } from './bossPropRegistry.js'
 import { registerPrewarm } from '../../../lib/runtimePrewarm.js'
 import { createSchoolBossPropPrewarmStubs } from './schoolBossPropKit.js'
 import { AUTHORED_ATTACK_BOSSES } from '../../../lib/stage5ViceBoss.js'
@@ -312,7 +313,6 @@ export function disposeB10Props(state) {
 
 export const B10_BOSS_PROPS = Object.freeze({
   bossType: 'B10',
-  stageId: 'stage5',
   patternIds: B10_PROP_PATTERN_IDS,
   create: createB10Props,
   update: updateB10Props,
@@ -320,6 +320,8 @@ export const B10_BOSS_PROPS = Object.freeze({
   reset: resetB10Props,
   dispose: disposeB10Props,
 })
+// 보스 타입으로만 붙는다(스테이지 id 없음): ExpansionBossPropLayer가 스테이지 데이터의 보스로 고른다.
+registerBossPropModule(B10_BOSS_PROPS)
 
 // 진입 예열(lib/runtimePrewarm.js): 소품 재질 4종(툰·외곽선·평면·그림자 × InstancedMesh)은 보스 공격 때 처음 그려진다.
 // B10가 나오는 스테이지(데이터 보스 목록)면 같은 재질 설정의 숨긴 스텁을 진입 때 붙인다.

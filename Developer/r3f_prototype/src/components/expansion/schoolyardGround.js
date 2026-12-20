@@ -1,13 +1,9 @@
 import * as THREE from 'three'
 import { getToonGradient } from '../../lib/toon.js'
 import { keepShaderOnClone, reseatClonedMaterialColors, VERTEX_COLOUR_EMISSIVE } from './schoolyardProps.js'
-import { EXPANSION_STAGE_VISUALS } from '../../lib/expansionVisuals.js'
+import { EXPANSION_STAGE_VISUALS, OUTDOOR_GROUND_TEXTURE_URLS } from '../../lib/expansionVisuals.js'
 import { patchPortalGroundGlow } from '../../lib/portalGroundGlow.js'
-import trackUrl from '../../assets/textures/schoolyard/track.webp?url'
-import grassUrl from '../../assets/textures/schoolyard/grass.webp?url'
-import sandUrl from '../../assets/textures/schoolyard/sand.webp?url'
-import pavingUrl from '../../assets/textures/schoolyard/paving.webp?url'
-import kerbUrl from '../../assets/textures/schoolyard/kerb.webp?url'
+import { registerStageAssetLoader } from '../../lib/stageAssetLoaders.js'
 
 // Stage 6 「운동장」 textured ground (2026-11-17 v3; field floor 2026-11-21; painted maps 2026-12-05): CC0 ambientCG
 // maps (src/assets/textures/schoolyard/PROVENANCE.json). The whole field floor — striped pitch, the surround
@@ -39,7 +35,8 @@ const TILE = Object.freeze({ grass: 6, track: 2.2, kerb: 1.6, sand: 2.4, paving:
 const DETAIL_MEAN = 0.8
 // Mean colour of grass.webp in linear light (PROVENANCE.json maps.grass.meanLinear; checked by OutdoorGroundDetail.test.js).
 export const GRASS_MEAN_LINEAR = Object.freeze([0.1231, 0.3452, 0.062])
-const URLS = { grass: grassUrl, track: trackUrl, kerb: kerbUrl, sand: sandUrl, paving: pavingUrl }
+// File addresses live in the stage visual data (lib/expansionVisuals.js), which also lists them in each stage's entryAssets.
+const URLS = OUTDOOR_GROUND_TEXTURE_URLS
 // Colour (sRGB) maps; the others are grayscale detail multipliers.
 const COLOUR_MAPS = new Set(['grass'])
 // Heights (top faces) — all below the telegraph decals (y 0.035+).
@@ -144,10 +141,13 @@ function stadiumFill(P, I, zc, r, colorsOut = null, colorAt = null) {
 }
 // ── materials (module cache; textures are shared and never disposed, like the cached toon materials) ──
 const _loader = new THREE.TextureLoader()
-const _textures = new Map(), _materials = new Map()
+const _textures = new Map(), _materials = new Map(), _ready = new Map()
 function detailTexture(name) {
   if (!_textures.has(name)) {
-    const t = _loader.load(URLS[name])
+    // _ready: settles when the image has arrived (or failed) — the stage entry loading waits for it (registration below).
+    let settle
+    _ready.set(name, new Promise((resolve) => { settle = resolve }))
+    const t = _loader.load(URLS[name], () => settle(), undefined, () => settle())
     t.wrapS = t.wrapT = THREE.RepeatWrapping
     t.colorSpace = COLOUR_MAPS.has(name) ? THREE.SRGBColorSpace : THREE.NoColorSpace
     t.anisotropy = 4
@@ -156,6 +156,16 @@ function detailTexture(name) {
   }
   return _textures.get(name)
 }
+// Stage entry (2026-12-21, no loading during play): the entry loading (lib/stageEntryRunAssets.js) waits for these exact cached
+// textures before the shader warm-up and texture upload, so a slow phone never uploads a ground map mid-run. Which maps a stage
+// needs is stage data (entryAssets.textures); the guard test checks every map an environment uses is listed there.
+const NAME_BY_URL = new Map(Object.entries(URLS).map(([name, url]) => [url, name]))
+registerStageAssetLoader({
+  key: 'outdoor-ground-textures',
+  urls: Object.values(URLS),
+  load: (url) => { const name = NAME_BY_URL.get(url); if (!name) return undefined; detailTexture(name); return _ready.get(name) },
+  source: 'components/expansion/schoolyardGround.js',
+})
 // ── Unlit flat ground (2026-12-20, AUDIT gap 9) ──
 // The ground is flat (normal +Y everywhere) under fixed lights, so the lit toon result is one constant shade per stage:
 //   toon = (colour × shade + emissive × emissiveIntensity) × map × vertexColour

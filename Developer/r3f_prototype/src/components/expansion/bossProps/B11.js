@@ -17,6 +17,7 @@
 //   update/endFrame 할당 0 · Math.random 없음(흩뿌림 = attackId 해시) · 움직이는 인스턴스 frustumCulled=false · 반투명 없음 ·
 //   userData studioNonTunable/studioNonFocusable · 충돌체·투사체 풀 없음.
 import * as THREE from 'three'
+import { registerBossPropModule } from './bossPropRegistry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { getToonGradient } from '../../../lib/toon.js'
 import { acquireAttackSlot, createAttackSlots, releaseStaleAttackSlots, resetAttackSlots } from './attackSlots.js'
@@ -519,7 +520,6 @@ export function disposeB11Props(state) {
 
 export const B11_BOSS_PROPS = Object.freeze({
   bossType: 'B11',
-  stageId: 'stage7',
   patternIds: B11_PROP_PATTERN_IDS,
   create: createB11Props,
   update: updateB11Props,
@@ -527,3 +527,5 @@ export const B11_BOSS_PROPS = Object.freeze({
   reset: resetB11Props,
   dispose: disposeB11Props,
 })
+// 보스 타입으로만 붙는다(스테이지 id 없음): ExpansionBossPropLayer가 스테이지 데이터의 보스로 고른다.
+registerBossPropModule(B11_BOSS_PROPS)

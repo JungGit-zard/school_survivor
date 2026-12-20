@@ -15,6 +15,10 @@ import { DIALOGUE_VOICE_PROFILES, loadGrainBuffers } from './dialogueVoice.js'
 import { getSharedAudioContext } from './sharedAudioContext.js'
 import { prefetchBgmList } from './bgmPrefetch.js'
 import { getStageRunBgmUrls } from '../components/Stage1Bgm.jsx'
+import { useLoader } from '@react-three/fiber'
+import * as THREE from 'three'
+import { getStageEntryModelUrls, getStageEntryTextureUrls } from './stageEntryPreload.js'
+import { getStageAssetLoader } from './stageAssetLoaders.js'
 
 // HUD·레벨업 카드·대화 초상·탈출 그림(HUD.jsx와 같은 파일 → 같은 해시 URL).
 const UI_IMAGE_MODULES = import.meta.glob([
@@ -27,11 +31,33 @@ const UI_IMAGE_MODULES = import.meta.glob([
 export const STAGE_ENTRY_UI_IMAGE_URLS = Object.freeze([...new Set(Object.values(UI_IMAGE_MODULES))].filter((url) => typeof url === 'string'))
 export const STAGE_ENTRY_SFX_IDS = Object.freeze(Object.keys(SOUND_MAP))
 
-/** 그 스테이지 진입 로딩이 받는 목록. bgmUrls = 그 판에서 바뀔 수 있는 곡 전부(Stage1Bgm.getStageRunBgmUrls). */
+/**
+ * 그 스테이지 진입 로딩이 받는 목록. bgmUrls = 그 판에서 바뀔 수 있는 곡 전부(Stage1Bgm.getStageRunBgmUrls).
+ * textureUrls·modelUrls = 그 보드가 읽는 파일(스테이지 데이터 entryAssets + 판 공통, lib/stageEntryPreload.js).
+ */
 export function getStageEntryRunAssetPlan(stageId) {
   let bgmUrls = []
   try { bgmUrls = getStageRunBgmUrls(stageId) } catch { /* 곡은 예전처럼 스트리밍 */ }
-  return { sfxIds: STAGE_ENTRY_SFX_IDS, bgmUrls, imageUrls: STAGE_ENTRY_UI_IMAGE_URLS }
+  return {
+    sfxIds: STAGE_ENTRY_SFX_IDS,
+    bgmUrls,
+    imageUrls: STAGE_ENTRY_UI_IMAGE_URLS,
+    textureUrls: getStageEntryTextureUrls(stageId),
+    modelUrls: getStageEntryModelUrls(stageId),
+  }
+}
+
+// 보드 파일 하나를 "게임이 쓰는 그 객체"로 준비한다. 그 파일을 읽는 모듈이 등록한 방법(lib/stageAssetLoaders.js)이 있으면 그것 —
+// 모듈 캐시 텍스처가 그림을 받은 순간, 공유 GLB 로더가 파싱을 끝낸 순간에 끝난다. 없으면 텍스처는 R3F useLoader 캐시(ClassroomFloor·
+// IndoorFloorArt·스폰 연기가 같은 키로 읽는다)에 넣고 같은 파일 받기 + 디코드를 기다린다. 모델은 등록이 반드시 있다(감시 테스트).
+function loadBoardAsset(url, kind) {
+  const registered = getStageAssetLoader(url)
+  if (registered) return registered.load(url)
+  if (kind === 'texture') {
+    try { useLoader.preload(THREE.TextureLoader, url) } catch { /* 마운트가 다시 받는다 */ }
+    return decodeImage(url)
+  }
+  return typeof fetch === 'function' ? fetch(url).then((response) => response.arrayBuffer()) : undefined
 }
 
 // 디코드한 그림을 붙잡아 둔다(놓으면 브라우저가 디코드 결과를 버릴 수 있다).
@@ -61,6 +87,13 @@ export function preloadStageEntryRunAssets(stageId) {
   try { jobs.push(prefetchBgmList(plan.bgmUrls)) } catch { /* 곡은 예전처럼 스트리밍 */ }
   for (const url of plan.imageUrls) {
     try { jobs.push(decodeImage(url)) } catch { /* 첫 표시 때 받는다 */ }
+  }
+  // 보드 텍스처·GLB: 셰이더 예열·텍스처 업로드(StageEntryRuntimeDiagnostics)가 이 약속 뒤에 돈다 — 느린 폰에서 판 도중 첫 업로드·파싱 없음.
+  for (const url of plan.textureUrls) {
+    try { jobs.push(loadBoardAsset(url, 'texture')) } catch { /* 첫 그리기 때 받는다 */ }
+  }
+  for (const url of plan.modelUrls) {
+    try { jobs.push(loadBoardAsset(url, 'model')) } catch { /* 환경이 다시 받는다 */ }
   }
   return Promise.all(jobs.map((job) => Promise.resolve(job).catch(() => undefined))).then(() => undefined)
 }

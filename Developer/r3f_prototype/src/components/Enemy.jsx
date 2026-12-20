@@ -2698,14 +2698,15 @@ function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverride, isMatilda = 
       {stats.panFlip && <BossFanTelegraph fanRef={panFanRef} radius={B04_PAN_RADIUS} halfAngleRad={B04_PAN_FAN_HALF_RAD} name="B04 프라이팬 부채꼴 경고" />}
       {stats.panFlip && <B04PanEggsVisual panRef={panEggsRef} />}
       {stats.soupChain && <B04SoupChainVisual chainRef={soupChainRef} />}
-      {type === 'B02' && currentStageId === 'stage2' && (
+      {/* 보스 기술 그림은 보스 타입으로만 붙는다(스테이지 id 없음). 기술이 안 돌면(phase idle) 아무것도 그리지 않는다. */}
+      {type === 'B02' && (
         <B02CorridorBlockadeVisual
           phase={b02BlockadeVisual.phase}
           lineZs={b02BlockadeVisual.lineZs}
           halfX={stageCombatConfig.bounds.halfX}
         />
       )}
-      {type === 'B03' && currentStageId === 'stage3' && (
+      {type === 'B03' && (
         <B03ShuttleRunVisual
           phase={b03ShuttleVisual.phase}
           passIndex={b03ShuttleVisual.passIndex}
@@ -2715,7 +2716,7 @@ function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverride, isMatilda = 
           stateRef={b03ShuttleRef}
         />
       )}
-      {type === 'B04' && currentStageId === 'stage4' && (
+      {type === 'B04' && (
         <B04SoupBlastVisual
           phase={b04SoupBlastVisual.phase}
           circles={b04SoupBlastVisual.circles}

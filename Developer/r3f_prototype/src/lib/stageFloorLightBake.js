@@ -14,6 +14,7 @@
 import * as THREE from 'three'
 import { SHADOW_KX, SHADOW_KZ } from './planarShadow.js'
 import { getStageLightingProfile } from './stageLightingProfile.js'
+import { STAGE_CONFIGS } from './stageConfig.js'
 
 // 색 얼룩은 완만한 그라데이션이라 이 해상도로 충분하다. 스테이지 진입 시 1회만 굽는다.
 export const STAGE_FLOOR_LIGHT_BAKE_RESOLUTION = 256
@@ -182,10 +183,10 @@ export function stageFloorOcclusionAt(occlusion, x, z) {
 export const SUN_WINDOW_LIGHT = [1.24, 1.18, 1.04] // 빛 자리(선형으로 곱하는 값)
 export const SUN_WINDOW_DARK = [0.77, 0.77, 0.84] // 나머지 바닥, 살짝 푸르게
 const SUN_EDGE_FADE = 1.4
-export const STAGE_SUN_WINDOWS = Object.freeze({
-  stage3: Object.freeze({ rowPeriod: 7.6, rowOpen: 4.2, rowOffset: 1.6, colPeriod: 9, colOpen: 7, colOffset: 3.4, soft: 0.5 }),
-  stage5: Object.freeze({ rowPeriod: 7.6, rowOpen: 4.2, rowOffset: 2.2, colPeriod: 9, colOpen: 7, colOffset: 3.4, soft: 0.5 }),
-})
+// 창 햇빛이 드는 스테이지와 그 격자 = 스테이지 데이터의 sunWindow 필드(stageConfig.js — 지금 스3 체육관·스5 교무실). 없으면 없음.
+export const STAGE_SUN_WINDOWS = Object.freeze(Object.fromEntries(
+  Object.keys(STAGE_CONFIGS).filter((stageId) => STAGE_CONFIGS[stageId]?.sunWindow).map((stageId) => [stageId, Object.freeze({ ...STAGE_CONFIGS[stageId].sunWindow })]),
+))
 const SUN_SLOPE = SHADOW_KZ / SHADOW_KX
 
 const f = (n) => n.toFixed(5)

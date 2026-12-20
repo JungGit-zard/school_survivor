@@ -5,7 +5,7 @@ import { createMarketGround, disposeMarketGround } from './marketGround.js'
 import { createMarketGroundDetail } from './marketGroundDetail.js'
 import { getPlayerStartPosition } from '../../lib/playerStartPosition.js'
 import { createMarketProps, animateMarketProps, disposeMarketProps, MARKET_PROP_KINDS } from './marketProps.js'
-import { attachMarketDressing, cullMarketDressing, disposeMarketDressing, loadMarketDressingScene, marketDressingFootprints } from './marketDressing.js'
+import { attachMarketDressing, cullMarketDressing, disposeMarketDressing, loadMarketDressingScene, peekMarketDressingScene, marketDressingFootprints } from './marketDressing.js'
 
 // Stage 8 「새싹 상점가」 environment root (2026-12-05, phase A; plan Planner/stage8_market_street_plan_20261205.md §3·§4·§11).
 // One module per area, like Stage 7:
@@ -70,6 +70,7 @@ export function createMarketEnvironment(stageId, art, { halfX, halfZ }, { layout
     obstacleVisualIds: (layout.obstacles ?? []).map((o) => o.id),
     exitBike: { position: [bx, 0, bz], ...MARKET_EXIT_BIKE },
     loadDressingScene: loadMarketDressingScene,
+    peekDressingScene: peekMarketDressingScene,
     attachDressing: (scene) => attachMarketDressing(dressing, scene),
     cullDressing: (camera) => cullMarketDressing(dressing, camera),
     animateBoard: (t, reduced) => animateMarketProps(props, t, reduced),

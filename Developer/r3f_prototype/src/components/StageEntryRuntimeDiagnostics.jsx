@@ -170,6 +170,8 @@ export default function StageEntryRuntimeDiagnostics({ gameKey }) {
     // 판 도중 처음 받는 파일이 없게: 효과음·대사 목소리·HUD 그림을 로딩 화면 뒤에서 먼저 받는다(lib/stageEntryRunAssets.js).
     // 예열 시간 상한을 넘기면 기다리지 않는다(fail-open). 받는 동안 붙은 Suspense 자식(마틸다 얼굴 텍스처 등)은 뒤 예열이 잡는다.
     // 스테이지 곡(그 판에서 바뀔 수 있는 곡 전부)도 같이 받는다 — 그래서 지금 스테이지를 넘긴다.
+    // 보드 텍스처·꾸밈 GLB(스테이지 데이터 entryAssets)도 게임이 쓰는 그 객체로 준비한다(등록된 로더, lib/stageAssetLoaders.js) —
+    // 아래 예열·텍스처 업로드가 그 뒤에 돌아 느린 폰에서도 판 도중 첫 업로드·파싱이 없다.
     let assetJob
     try { assetJob = preloadStageEntryRunAssets(useGameStore.getState().currentStageId) } catch { assetJob = Promise.resolve() }
     const assetsReady = Promise.race([assetJob, wait(STAGE_ENTRY_ASSET_MAX_WAIT_MS)])

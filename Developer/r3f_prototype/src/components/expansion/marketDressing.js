@@ -1,6 +1,7 @@
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
-import marketDressingUrl from '../../assets/models/market/market_dressing.glb?url'
+import { MARKET_DRESSING_GLB_URL } from '../../lib/expansionVisuals.js'
+import { registerStageAssetLoader } from '../../lib/stageAssetLoaders.js'
 import { buildDressingChunks, cullDressingSlot, disposeSchoolyardDressing } from './schoolyardDressing.js'
 import { MARKET_KIT_SHELF, marketStallLocalToWorld, marketStallYaw } from './marketStallModel.js'
 
@@ -12,7 +13,8 @@ import { MARKET_KIT_SHELF, marketStallLocalToWorld, marketStallYaw } from './mar
 // They stand beside the hand-built board (ground, stalls, vendors, shop fronts, arches, clock tower), never
 // replace it. Same runtime as Stage 6/7 (schoolyardDressing.js): one GLB, colours baked into vertex colours,
 // merged per chunk into one solid + one outline mesh sharing the hand-built props' toon material, frustum-culled.
-export const MARKET_DRESSING_URL = marketDressingUrl
+// File address = stage visual data (lib/expansionVisuals.js; stages list it in entryAssets.models).
+export const MARKET_DRESSING_URL = MARKET_DRESSING_GLB_URL
 
 // Node -> model size [w, h, d] in GLB units (centred on x/z, standing on y = 0). Must match the GLB.
 export const MARKET_DRESSING_NODES = Object.freeze({
@@ -201,13 +203,25 @@ export function marketDressingFootprints(bounds) {
 // Same loader as loadSchoolyardDressingScene, but with its own cache: that one keeps a single promise for
 // whatever URL came first (the Stage 6/7 GLB), so calling it with this URL could hand back the wrong scene.
 let _loading = null
+let _loaded = null
 export function loadMarketDressingScene() {
   if (!_loading) {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-    _loading = loader.loadAsync(MARKET_DRESSING_URL).then((gltf) => gltf.scene).catch((error) => { _loading = null; throw error })
+    _loading = loader.loadAsync(MARKET_DRESSING_URL).then((gltf) => { _loaded = gltf.scene; return gltf.scene }).catch((error) => { _loading = null; throw error })
   }
   return _loading
 }
+/** The parsed scene if it has already arrived, else null (see peekSchoolyardDressingScene). */
+export function peekMarketDressingScene() {
+  return _loaded
+}
+// Stage entry: the entry loading waits for this shared load before the warm-up (see schoolyardDressing.js).
+registerStageAssetLoader({
+  key: 'market-dressing-glb',
+  urls: [MARKET_DRESSING_URL],
+  load: () => loadMarketDressingScene().catch(() => undefined),
+  source: 'components/expansion/marketDressing.js',
+})
 
 export function attachMarketDressing(slot, scene) {
   if (!slot || !scene) return null
