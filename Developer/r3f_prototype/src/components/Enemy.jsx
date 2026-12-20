@@ -253,11 +253,20 @@ export function hasMatildaReachedStageEdge(position, bounds, inset = MATILDA_EDG
     || Math.abs(position.z) >= bounds.halfZ - inset
 }
 
+// 가장자리 도달 허용 오차(2026-12-21 "마틸다 화면내 정지버그"). clampMatildaDashSpeedToBounds는 한 프레임에
+// 정확히 경계선까지만 가는 속도를 주지만, 물리 몸체의 linearDamping(8)이 그 이동의 ~88%만 내주고 위치는 f32라
+// 남은 거리가 매 프레임 줄어들 뿐 경계선(`>= limit`)에 끝내 닿지 않는다 → 'charge' 상태로 속도 0인 채 영원히 멈췄다
+// (expectedMove가 0.0001 아래라 정체 반전 판정도 꺼진다). 경계선 바로 앞(이 거리 안)이면 도달로 본다.
+// 1.2u 인셋에 비해 무시할 만한 거리라 웃음 위치·돌진 거리는 사실상 그대로다.
+export const MATILDA_EDGE_REACH_EPSILON = 0.02
+
 export function isMatildaChargingOutward(position, direction, bounds, inset = MATILDA_EDGE_INSET) {
-  return (position.x >= bounds.halfX - inset && direction.x > 0)
-    || (position.x <= -bounds.halfX + inset && direction.x < 0)
-    || (position.z >= bounds.halfZ - inset && direction.z > 0)
-    || (position.z <= -bounds.halfZ + inset && direction.z < 0)
+  const edgeX = bounds.halfX - inset - MATILDA_EDGE_REACH_EPSILON
+  const edgeZ = bounds.halfZ - inset - MATILDA_EDGE_REACH_EPSILON
+  return (position.x >= edgeX && direction.x > 0)
+    || (position.x <= -edgeX && direction.x < 0)
+    || (position.z >= edgeZ && direction.z > 0)
+    || (position.z <= -edgeZ && direction.z < 0)
 }
 
 export function isMatildaChargeBlockedFrame({
@@ -2112,7 +2121,8 @@ function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverride, isMatilda = 
       _vel.y = 0
       if (isMatilda) {
         // 곰돌이 잠옷이 즉사를 막았으면(히트스톱이 풀린 첫 프레임) 로사리→마틸다 선의 옆으로 미끄러지듯 밀려난다.
-        // 피해 없음. 미끄러지는 동안은 돌진 AI·접촉 판정을 쉬고, 끝나면 'chase'로 돌아가 평소처럼 쫓는다.
+        // 피해 없음. 미끄러지는 동안은 돌진 AI·접촉 판정을 쉬고, 끝나면 'matildaAim'으로 돌아가 평소처럼 쫓는다.
+        // (2026-12-21: 예전엔 'chase'로 돌려놨는데 마틸다 분기는 'chase'를 처리하지 않아 감쇠로 멈춘 뒤 영원히 서 있었다.)
         const shove = useGameStore.getState().pajamaShove
         if (shove && shove.token !== matildaShoveTokenRef.current && (shove.matildaId == null || shove.matildaId === id)) {
           matildaShoveTokenRef.current = shove.token
@@ -2134,7 +2144,7 @@ function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverride, isMatilda = 
           slide.remainingMs -= frameDeltaMs
           if (slide.remainingMs <= 0) {
             matildaShoveRef.current = null
-            chargeState.current = 'chase'
+            chargeState.current = 'matildaAim'
             chargeStateElapsedRef.current = 0
             queueVisualState('animPhase', 'normal')
           }
