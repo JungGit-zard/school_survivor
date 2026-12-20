@@ -27,6 +27,7 @@ import VFXLayer from './VFXLayer.jsx'
 import BurstVfxLayer from './BurstVfxLayer.jsx'
 import EscapePortal, { EscapePortalSceneLight, EscapePortalShaderPrewarm } from './EscapePortal.jsx'
 import BossPropShaderPrewarm from './bossProps/BossPropShaderPrewarm.jsx'
+import StoryCutScenes from './storyCutScenes.jsx'
 import StudentDialogueTrigger from './StudentDialogueTrigger.jsx'
 import QuestWorldLayer from './QuestWorldLayer.jsx'
 import { emitSfx } from '../lib/sfxEvents.js'
@@ -402,6 +403,8 @@ export default function Game() {
       <EscapePortalShaderPrewarm />
       {/* ── 보스 공격 소품 셰이더 예열(스테이지 내내 숨긴 스텁, 보스는 진입 예열 뒤 ~192초에 나온다) ── */}
       <BossPropShaderPrewarm stageId={currentStageId} />
+      {/* ── 판 위 클리어 컷 장면(스테이지 데이터 storyCuts — 스6 구출 컷). 컷이 시작될 때만 배우를 그린다. 예열은 각 장면의 registerPrewarm ── */}
+      <StoryCutScenes stageId={currentStageId} />
       {escapePortalActive && <EscapePortal stageId={currentStageId} />}
 
       {/* ── 쓰러진 학생 근접 대화 트리거(비주얼 없음) ── */}

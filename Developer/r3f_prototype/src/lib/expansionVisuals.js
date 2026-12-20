@@ -109,7 +109,7 @@ export function getExpansionVisual(id) {return EXPANSION_VISUALS[id]??null}
 // 스테이지 비주얼 데이터의 판 도중 장치·파일 필드(2026-12-21 Terry 일반성 규칙 — 손으로 쓴 스테이지 목록 대신 스테이지 데이터):
 //  entryAssets: { textures, models } — 그 보드가 읽는 파일 전부. 스테이지 진입 로딩이 받아 두고(lib/stageEntryPreload.js →
 //    lib/stageEntryRunAssets.js), 감시 테스트(lib/stageEntryAssets.coverage.test.jsx)가 환경이 실제로 읽는 주소와 맞춰 본다. 빈 목록도 적는다.
-//  finishTape / storyScene / exitBus — 보드에 붙는 탈출 연출(ExpansionStageEnvironment.jsx). 없으면 false.
+//  finishTape / exitBus — 보드에 붙는 탈출 연출(ExpansionStageEnvironment.jsx). 없으면 false.
 export const EXPANSION_STAGE_VISUALS = deepFreeze({
  // Stage 6 운동장 최후의 조회(spec C-12). ambient/canvasBackground는 Game.jsx·GameCanvas.jsx가 읽는 야외 배선이다.
  // 2026-12-04 Terry "그래픽 스타일이 갑자기 너무달라": S6/S7 ambient was .6 warm white / .66 orange, ~10x the
@@ -117,7 +117,7 @@ export const EXPANSION_STAGE_VISUALS = deepFreeze({
  // grey ambient (≈2x Stage 1, not 10x) so zombies get the Stage 1-5 shading contrast; keyIntensity 3.4 (Stage 1-5:
  // 3.2, Game.jsx default) keeps the grass and road in daylight; rimColor = the Stage 1-5 rim.
  stage6:{theme:'schoolyard',label:'운동장 최후의 조회',...palettes.stage6,floor:'#D8B57A',accent:'#C9673F',spectacleCount:10,canvasBackground:'#7DBF68',ambient:{intensity:.42,color:'#8A8798',rimColor:'#FFE2B0',keyIntensity:3.4},
-  entryAssets:{textures:groundMaps('grass','track','kerb','sand','paving'),models:[SCHOOLYARD_DRESSING_GLB_URL]},finishTape:true,storyScene:true},
+  entryAssets:{textures:groundMaps('grass','track','kerb','sand','paving'),models:[SCHOOLYARD_DRESSING_GLB_URL]},finishTape:true},
  // Stage 7 학교 앞 마을(2026-11-29, 기획 Planner/stage7_village_plan_20261129.md §2·§7): 오후 4시 하굣길 노을빛.
  // 옛 「프리즘 과학실」 값(theme 'laboratory', floor '#49696d', accent '#65e6d4', spectacleCount 16)은 lib/expansionStage7LabArchive.js에 보관.
  // ambient.keyColor = 키라이트 색(Game.jsx 주 directionalLight가 읽는다 — 없으면 흰색). 2026-12-04: 노을 주황(ambient '#FFB98C' .66,

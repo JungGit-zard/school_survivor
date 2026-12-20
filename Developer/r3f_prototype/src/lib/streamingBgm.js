@@ -184,20 +184,22 @@ function createPlayer(url, volume) {
     applyVolume() { if (!disposed) applyMusicVolume(audio, baseVolume) },
     hold(handle) {
       if (releaseTimer) { clearTimeout(releaseTimer); releaseTimer = null }
-      clearBridge()
+      // 소리 없이 붙잡기만 하는 holder(active false — 판 도중 바뀔 곡을 진입 때 열어 두기, Stage1Bgm)는 다리를 끊지 않는다.
+      if (handle.active) clearBridge()
       holders.add(handle)
     },
     endBridge() {
       if (!bridgeTimer) return
       clearBridge()
       if (!holders.size) dispose()
+      else sync()
     },
     drop(handle) {
       holders.delete(handle)
       if (holders.size) { sync(); return }
       // Audible and nobody left: bridge until the next track sounds (or the cap).
       if (!audio.paused && !isHidden() && !bridgeTimer) {
-        bridgeTimer = setTimeout(() => { bridgeTimer = null; if (!holders.size) dispose() }, BRIDGE_MAX_MS)
+        bridgeTimer = setTimeout(() => { bridgeTimer = null; if (!holders.size) dispose(); else sync() }, BRIDGE_MAX_MS)
         return
       }
       // Defer so a same-track holder mounting in this commit keeps the music going.

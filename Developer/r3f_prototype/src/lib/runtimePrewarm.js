@@ -15,6 +15,7 @@
 //   { weapons: ['tumbler', ...] }       그 스테이지 무기 풀에 있는 무기 중 하나
 //   { features: ['matilda', ...] }      스테이지 기능(마틸다·탈출구·위험 요소 id·보너스 판 id) 중 하나
 //   { enemyTypes: ['E113', ...] }       그 스테이지 로스터(이벤트·웨이브·순환·계절·소환) 중 하나
+//   { storyCuts: ['stage6Rescue', ...] } 그 스테이지 데이터 storyCuts(판 위 클리어 컷 장면) 중 하나
 // 여러 조건을 적으면 하나라도 맞으면 고른다.
 //
 // 예열(bossProps/BossPropShaderPrewarm.jsx)은 selectStagePrewarms(profile)이 고른 것을 숨긴 채(visible=false, 드로콜 0) 붙이고
@@ -26,7 +27,7 @@
 // 감시: src/components/bossProps/StagePrewarmCoverage.test.js 가 모든 스테이지(초안 9·10 포함)와 모든 등록을 맞춰 본다.
 import * as THREE from 'three'
 
-const WHEN_KEYS = Object.freeze(['always', 'bosses', 'bossSpecials', 'weapons', 'features', 'enemyTypes'])
+const WHEN_KEYS = Object.freeze(['always', 'bosses', 'bossSpecials', 'weapons', 'features', 'enemyTypes', 'storyCuts'])
 const registry = new Map()
 
 function validateWhen(key, when) {
@@ -76,6 +77,7 @@ export function prewarmWhenMatches(when, profile) {
   if (when.weapons && anyOf(when.weapons, profile.weaponIds)) return true
   if (when.features && anyOf(when.features, profile.features)) return true
   if (when.enemyTypes && anyOf(when.enemyTypes, profile.enemyTypes)) return true
+  if (when.storyCuts && anyOf(when.storyCuts, profile.storyCuts)) return true
   return false
 }
 

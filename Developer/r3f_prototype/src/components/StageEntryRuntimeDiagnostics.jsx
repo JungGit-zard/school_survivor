@@ -5,6 +5,7 @@ import { createStageEntryMetric, markStageEntryStart, publishStageEntryMetric } 
 import { preloadStageEntryRunAssets } from '../lib/stageEntryRunAssets.js'
 import { getRuntimeElapsedMs } from '../lib/gameRuntimeTime.js'
 import { getLateLoadDetector } from '../lib/lateLoadDetector.js'
+import { BUS_RAMPAGE } from '../lib/busRampage.js'
 
 // 스테이지 진입 셰이더 예열이 끝난 gameKey. GameCanvas는 이 값이 지금 gameKey가 아닐 동안 프레임 루프를
 // 멈추고('never') 로딩 화면을 덮는다. 예열 전에 첫 렌더가 돌면 three가 링크가 안 끝난 프로그램마다
@@ -77,6 +78,40 @@ export function drawHiddenPrewarmOnce(gl, scene, camera) {
     for (const object of culled) object.frustumCulled = true
   }
   return true
+}
+
+// 판 도중 바뀌는 화면 구성도 로딩 화면 뒤에서 한 번 만든다(2026-12-21 쓸기: 스8 탑니다 순간 프로그램 6개·텍스처 9장).
+// userData.entryView = '<이름>'인 묶음(보너스 판 장면 등, GameCanvas BONUS_ROUND_SCENES)은 평소 숨어 있고, 그 화면이 켜지면
+// userData.entryView = 'main'인 본편 묶음이 숨는다 — 조명 구성이 달라 본편에 남는 좀비 풀 레이어까지 셰이더 변형이 새로 생긴다.
+// 그 구성으로 잠깐 바꿔 컴파일 + 한 번 그리기(컬링 끔: 텍스처·드라이버 변형)를 하고 되돌린다. 프레임 루프는 예열 동안 멈춰 있다.
+export async function warmAlternateViews({ gl, scene, camera, isCancelled = () => false, now = () => performance.now() }) {
+  const mains = []
+  const views = []
+  scene.traverse((object) => {
+    const view = object.userData?.entryView
+    if (view === 'main') mains.push(object)
+    else if (typeof view === 'string') views.push(object)
+  })
+  let warmed = 0
+  for (const view of views) {
+    if (isCancelled()) break
+    const mainVisible = mains.map((object) => object.visible)
+    const viewVisible = view.visible
+    const culled = []
+    for (const object of mains) object.visible = false
+    view.visible = true
+    view.traverse((object) => { if (object.frustumCulled) { culled.push(object); object.frustumCulled = false } })
+    try {
+      await runStageEntryWarmup({ gl, scene, camera, isCancelled, now })
+      if (typeof gl.render === 'function') gl.render(scene, camera)
+      warmed += 1
+    } catch { /* 그 화면 첫 그리기 때 한다 */ } finally {
+      mains.forEach((object, index) => { object.visible = mainVisible[index] })
+      view.visible = viewVisible
+      for (const object of culled) object.frustumCulled = true
+    }
+  }
+  return warmed
 }
 
 // 장면의 모든 재질이 물고 있는 텍스처를 GPU에 올린다. gl.compile은 셰이더만 만들고 텍스처는 첫 그리기 때 올라간다 —
@@ -177,6 +212,7 @@ export default function StageEntryRuntimeDiagnostics({ gameKey }) {
     const assetsReady = Promise.race([assetJob, wait(STAGE_ENTRY_ASSET_MAX_WAIT_MS)])
     assetsReady
       .then(() => (cancelled ? 'cancelled' : runStageEntryWarmup({ gl, scene, camera, isCancelled: () => cancelled })))
+      .then((status) => (cancelled ? status : warmAlternateViews({ gl, scene, camera, isCancelled: () => cancelled }).then(() => status, () => status)))
       .then((status) => {
         if (cancelled) return
         try { drawHiddenPrewarmOnce(gl, scene, camera) } catch { /* 첫 그리기 때 한다 */ }
@@ -207,7 +243,10 @@ function lateLoadDetectorFor(gl, scene) {
     scene,
     getContextInfo: () => {
       const state = useGameStore.getState()
-      return { stageId: state.currentStageId, phase: state.phase, elapsedSec: getRuntimeElapsedMs(state.elapsedMs) / 1000 }
+      // 클리어 뒤 보너스 판(스8 버스 판)은 phase 'cleared'라 게임 시계가 멈춘 채 돈다 — 판이 흐른 초를 따로 알린다(쓸기가 게임 시간으로 기다린다).
+      const round = state.busRampage
+      const bonusRoundSec = round ? Math.max(0, BUS_RAMPAGE.durationSec - (Number(round.remainingSec) || 0)) : 0
+      return { stageId: state.currentStageId, phase: state.phase, elapsedSec: getRuntimeElapsedMs(state.elapsedMs) / 1000, bonusRoundSec, bonusRoundActive: round?.active === true }
     },
   })
 }

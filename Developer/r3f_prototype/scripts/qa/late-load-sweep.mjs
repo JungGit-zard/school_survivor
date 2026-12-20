@@ -11,13 +11,16 @@
 // window.__lateLoad(lib/lateLoadDetector.js)를 읽는다. 하나라도 기록되면(또는 장면에 못 들어가면) 종료 코드 1.
 //
 // 쓰기:
-//   node scripts/qa/late-load-sweep.mjs --cdp <port | http://host:port | ws://...> --url http://127.0.0.1:5297/
+//   node scripts/qa/late-load-sweep.mjs --cdp <port | http://host:port | ws://...> --url http://localhost:5297/
 //     [--secs 15] [--stages stage4,stage8] [--scenes entry,boss,exit] [--buttons id[+inRunId],...] [--out <dir>] [--screens] [--no-self-test]
 // 먼저 자가 시험을 한다: 첫 스테이지에 들어가 준비 완료 뒤 일부러 파일 하나를 받고 GL 텍스처 하나를 만든다 — 감지기가 둘 다 못 잡으면
 // 그물이 고장 난 것이므로 종료 코드 1(조용히 '깨끗함'을 내지 않는다).
 // --stages none이면 스테이지 쓸기 없이 --buttons만 돈다.
 // --buttons는 추가 장면이다: 테스트 메뉴의 판 시작 버튼 id(어느 섹션이든 찾는다). 'run-id+inrun-id'로 쓰면 준비 완료 뒤
 //   판 안 「테스트」 패널 버튼도 누른다. 예) --buttons st-s8-pop,sh-smash:stage8:all,b-now:stage6+b-kill
+// 판 시간: 게임 시계(elapsedSec)는 클리어(phase 'cleared') 순간 멈춘다. 클리어 뒤 장면은 따로 센다 — 보너스 판(스8 버스 판)은
+//   판이 흐른 초(__lateLoadInfo().bonusRoundSec)로, 판 위 컷(스6 구출 컷 등, 벽시계로 돈다)은 클리어 뒤 벽시계 초로. 보너스 판이 시작되면
+//   그 판이 --secs초 흐를 때까지 기다린다(제안 컷의 「탑니다」는 자동 클릭이 누른다).
 // --cdp는 이미 떠 있는 Chrome(--remote-debugging-port)이나 agent-browser(`agent-browser get cdp-url`)의 주소다.
 // 스크립트는 자기 탭 하나를 만들고 끝나면 닫는다(브라우저 자체는 띄운 쪽이 닫는다). firebase/googleapis/analytics는 막는다.
 import fs from 'node:fs'
@@ -126,11 +129,18 @@ async function buttonIds(cdp, section, prefix, waitMs = 10000) {
 }
 
 // 판이 레벨업·안내 창에서 멈추지 않게 고른다(무기가 새로 붙는 것도 판 도중 로드 감시 대상이다).
+// 보너스 판 제안 컷(스8 기사 컷)은 「탑니다」를 누른다 — 판까지 들어가야 그 판의 로드를 본다.
 const AUTO_CLICK = `(() => { clearInterval(window.__sweepClicker); window.__sweepClicker = setInterval(() => {
   const choice = document.querySelector('[data-testid="levelup-upgrade-choice"]'); if (choice) { choice.click(); return }
-  const b = [...document.querySelectorAll('button')].find((x) => /^(계속하기|닫기|안 사요?|됐어요)$/.test(x.textContent.trim()) && x.offsetParent); if (b) { b.click(); return }
+  const b = [...document.querySelectorAll('button')].find((x) => /^(계속하기|닫기|안 사요?|됐어요|탑니다)$/.test(x.textContent.trim()) && x.offsetParent); if (b) { b.click(); return }
   // 조사·대사 창(「화면을 탭하면 계속」): 화면 덮개가 pointerdown으로 닫는다.
   const catcher = document.querySelector('[data-testid="student-dialogue-catcher"]'); if (catcher) { catcher.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); return }
+  // 컷 대사 덮개(기사 컷·구출 컷·1부 엔딩 등): 컷의 자동 박자(구출 컷 0~7초)를 건너뛰지 않게, 같은 덮개가 9초 넘게 떠 있을 때만 누른다.
+  const seen = window.__sweepCatcherSeen ??= new WeakMap()
+  for (const c of document.querySelectorAll('[data-testid$="-cut-catcher"], [data-testid$="-story-catcher"], [data-testid="part1-ending-catcher"]')) {
+    if (!seen.has(c)) seen.set(c, performance.now())
+    if (performance.now() - seen.get(c) > 9000) { seen.set(c, performance.now()); c.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); return }
+  }
   const tap = [...document.querySelectorAll('div, button')].find((x) => x.childElementCount === 0 && /탭하면 계속|Tap to continue/i.test(x.textContent) && x.offsetParent); tap?.click()
 }, 400); return true })()`
 
@@ -142,6 +152,25 @@ const SELF_TEST = `(async () => {
   gl?.deleteTexture(gl.createTexture())
   return true
 })()`
+
+// 판 시간 시계(페이지 안에서 250 ms마다): 게임 시계 + 보너스 판 초 + 클리어 뒤(보너스 판 밖) 벽시계 초.
+// __sweepPlayed(start, secs): 보너스 판이 시작됐으면 그 판이 secs초 흘렀는가, 아니면 (게임 시계 흐름 + 클리어 뒤 벽시계) ≥ secs인가.
+const PLAY_CLOCK = `(() => { clearInterval(window.__sweepClockTimer)
+  const st = window.__sweepPlayedInfo = { clearedWallSec: 0, bonusRoundSec: 0, bonusRoundSeen: false }
+  let last = performance.now()
+  window.__sweepClockTimer = setInterval(() => {
+    const now = performance.now(); const dt = (now - last) / 1000; last = now
+    const info = window.__lateLoadInfo?.() ?? {}
+    st.bonusRoundSec = info.bonusRoundSec ?? 0
+    if (info.bonusRoundActive || st.bonusRoundSec > 0) st.bonusRoundSeen = true
+    if (info.phase === 'cleared' && !st.bonusRoundSeen && !document.hidden) st.clearedWallSec += dt
+  }, 250)
+  window.__sweepPlayed = (start, secs) => {
+    const info = window.__lateLoadInfo?.() ?? {}
+    if (st.bonusRoundSeen) return (info.bonusRoundSec ?? 0) >= secs || (info.phase !== 'cleared')
+    return ((info.elapsedSec ?? 0) - start) + st.clearedWallSec >= secs
+  }
+  return true })()`
 
 // 메뉴 섹션을 하나씩 열어 그 버튼이 있는 곳을 찾는다.
 async function openButtonAnywhere(cdp, buttonId) {
@@ -196,6 +225,7 @@ async function runScene(cdp, opts, stageId, sceneName, { selfTest = false, butto
     return { stageId, scene: `${sceneName} (self-test)`, ok: caught, records, error: caught ? null : 'detector missed the injected late fetch / texture' }
   }
   const startSec = await evaluate(cdp, 'window.__lateLoadInfo?.().elapsedSec ?? 0')
+  await evaluate(cdp, PLAY_CLOCK)
   if (thenId) {
     await sleep(1500)
     const pressed = await pressInRun(cdp, thenId)
@@ -204,9 +234,9 @@ async function runScene(cdp, opts, stageId, sceneName, { selfTest = false, butto
   }
   // 게임 시간으로 기다린다(느린 렌더러에서도 같은 장면을 본다). 벽시계 상한 = secs×6 + 30초.
   const capMs = opts.secs * 6000 + 30000
-  const reached = await waitFor(cdp, `(window.__lateLoadInfo?.().elapsedSec ?? 0) >= ${startSec + opts.secs}`, { timeoutMs: capMs, stepMs: 500 })
-  const result = await evaluate(cdp, `JSON.stringify({ info: window.__lateLoadInfo?.() ?? null, records: window.__lateLoad ?? [], errors: window.__sweepErrors ?? [] })`)
-  await evaluate(cdp, 'clearInterval(window.__sweepClicker)')
+  const reached = await waitFor(cdp, `window.__sweepPlayed?.(${startSec}, ${opts.secs}) === true`, { timeoutMs: capMs, stepMs: 500 })
+  const result = await evaluate(cdp, `JSON.stringify({ info: window.__lateLoadInfo?.() ?? null, played: window.__sweepPlayedInfo ?? null, records: window.__lateLoad ?? [], errors: window.__sweepErrors ?? [] })`)
+  await evaluate(cdp, 'clearInterval(window.__sweepClicker); clearInterval(window.__sweepClockTimer)')
   const parsed = JSON.parse(result)
   if (opts.screens) {
     const shot = await cdp.page('Page.captureScreenshot', { format: 'jpeg', quality: 45 })
@@ -218,8 +248,11 @@ async function runScene(cdp, opts, stageId, sceneName, { selfTest = false, butto
     ok: true,
     entryMs,
     gameSec: [Math.round(startSec * 10) / 10, Math.round((parsed.info?.elapsedSec ?? 0) * 10) / 10],
+    bonusRoundSec: parsed.played?.bonusRoundSec ?? 0,
+    clearedWallSec: Math.round((parsed.played?.clearedWallSec ?? 0) * 10) / 10,
     reachedTarget: reached,
     phase: parsed.info?.phase ?? null,
+    armedStageId: parsed.records[0]?.stageId ?? parsed.info?.stageId ?? null,
     records: parsed.records,
     pageErrors: parsed.errors,
   }
@@ -234,7 +267,8 @@ function describe(record) {
 let reportOut = null
 function report(result) {
   const tag = !result.ok ? 'FAIL' : result.records.length ? `LATE ${result.records.length}` : 'clean'
-  const extra = result.ok ? ` entry ${(result.entryMs / 1000).toFixed(1)}s, game ${result.gameSec[0]}→${result.gameSec[1]}s${result.reachedTarget ? '' : ' (wall cap)'}, phase ${result.phase}` : ` ${result.error}`
+  const after = result.ok ? `${result.bonusRoundSec ? `, bonus round ${result.bonusRoundSec}s` : ''}${result.clearedWallSec ? `, after clear ${result.clearedWallSec}s wall` : ''}` : ''
+  const extra = result.ok ? ` entry ${(result.entryMs / 1000).toFixed(1)}s, game ${result.gameSec[0]}→${result.gameSec[1]}s${after}${result.reachedTarget ? '' : ' (wall cap)'}, phase ${result.phase}` : ` ${result.error}`
   console.log(`${String(result.stageId).padEnd(8)} ${String(result.scene).padEnd(6)} ${tag}${extra}`)
   if (result.ok) for (const record of result.records) console.log(`    +${(record.t / 1000).toFixed(1)}s ${describe(record)}`)
   if (reportOut) fs.writeFileSync(reportOut.file, JSON.stringify(reportOut.results, null, 2))

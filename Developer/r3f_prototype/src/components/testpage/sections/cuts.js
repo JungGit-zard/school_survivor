@@ -8,6 +8,7 @@ import { useGameStore } from '../../../store/useGameStore.js'
 import { inSandbox, runUiActions, whenRunning } from './runUi.js'
 import { BIKE_BEACH_LEG_STAGE_ID } from '../../../lib/slteraRacerBonus.js'
 import { getStageConfig } from '../../../lib/stageConfig.js'
+import { BUS_RAMPAGE_STAGE_ID } from '../../../lib/busRampage.js'
 import { armRunOverlay } from '../runOverlay.js'
 
 const S = 'cuts-rides'
@@ -65,6 +66,12 @@ export default [
     id: 'c-bus-rampage', section: S, group: MODES, ko: '스8 버스 판 바로 시작', kind: 'run',
     start: (actions) => actions.startBusRampageRun(),
   },
+  // 실제 흐름(2026-12-21): 스8 판 → 탈출 → 기사 제안 컷(이때 버스 판 장면이 붙는다) → 탑니다/타지 않습니다 → 버스 판 → 종점 → 결과창.
+  // 「바로 시작」은 판 시작 때 버스 판을 켜 진입 예열이 장면을 함께 준비한다 — 클리어 뒤에 붙는 길은 이 버튼으로 본다(늦은 로드 쓸기).
+  runThen(
+    'c-s8-bus-offer', BUS_RAMPAGE_STAGE_ID, MODES, '스8 탈출 → 기사 컷 → 탑니다 → 버스 판 (실제 흐름)',
+    () => (inSandbox() ? qa.clearIntoBonusRoundOffer() : false),
+  ),
   {
     // 트렁크 d5670efc(스위치 BIKE_BEACH_LEG_RELEASED 꺼짐): 스5 탈출 → 니쿠오 해변 장면 → 바이크 해변 레이서 → 스5 결과창.
     // 샌드박스 판에는 랭킹 보류가 없어 HUD가 이 컷을 띄우지 않는다 — 테스트 페이지의 판 위 장면 층(runOverlay)이 같은 컷을 띄운다.

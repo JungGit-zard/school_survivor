@@ -5,6 +5,7 @@
 //  1. 그 스테이지 데이터에 나오는 모든 보스(스테이지 보스·스폰 표의 보스·소환 보스)가 예열 프로필에 있고, 얼굴 정의가 있고, 보스 비주얼 예열이 골라진다.
 //  2. 그 스테이지 곡과 판 도중 바뀌는 곡(데이터 clearBonusRound의 보드 곡)이 진입 미리 받기 목록에 있다.
 //  3. 등록된 모든 예열 중 when이 그 스테이지 데이터에 해당하는 것은 전부 골라진다(데이터를 따로 읽어 맞춰 본다).
+//  4. 그 스테이지 데이터가 적은 판 위 컷(storyCuts)마다 장면 표(storyCutScenes.jsx)에 장면이 있고, 그 컷을 고르는 예열 등록이 골라진다.
 // 그리고 게임 청크(GameCanvas.jsx에서 import·import.meta.glob·동적 import로 닿는 모든 파일)를 훑어, 재질(툰 외 재질·셰이더·인스턴스 풀)을
 // 만드는 파일은 registerPrewarm을 부르거나 아래 면제 표에 이유가 있어야 한다(손으로 쓴 파일 모양 목록 없음 — 새 파일은 자동으로 훑인다).
 // 등록 파일은 게임 청크에서 정적으로 닿아야 한다(안 닿으면 등록이 실행되지 않는다).
@@ -27,6 +28,8 @@ import { getRegisteredPrewarms, selectStagePrewarms } from '../../lib/runtimePre
 import { getStageEntryRunAssetPlan } from '../../lib/stageEntryRunAssets.js'
 import { getStageBgmUrl } from '../Stage1Bgm.jsx'
 import { BOSS_PROCEDURAL_FACE_SPECS } from '../BossProceduralFace.jsx'
+import { BONUS_ROUND_SCENES, STORY_CUT_SCENES } from '../storyCutScenes.jsx'
+import { getStageClearBonusRound } from '../../lib/stageConfig.js'
 
 const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const rel = (abs) => relative(SRC, abs).replaceAll('\\', '/')
@@ -85,7 +88,8 @@ function rawStage(stageId) {
   for (const t of config.enemyIds ?? []) addEnemy(t)
   addEnemy(config.chiefId)
   for (const b of bosses) { const s = bossDef(b)?.summon; for (const t of [s?.type, ...(s?.types ?? [])]) addEnemy(t) }
-  return { config, bosses: [...bosses].filter(Boolean), specials: [...specials], features: [...features], enemyTypes: [...enemyTypes], weapons: getAllWeaponIds() }
+  const storyCuts = Array.isArray(config.storyCuts) ? [...config.storyCuts] : []
+  return { config, bosses: [...bosses].filter(Boolean), specials: [...specials], features: [...features], enemyTypes: [...enemyTypes], weapons: getAllWeaponIds(), storyCuts }
 }
 
 function rawNeeds(when, raw) {
@@ -96,12 +100,13 @@ function rawNeeds(when, raw) {
     || (when.bossSpecials && hit(when.bossSpecials, raw.specials))
     || (when.weapons && hit(when.weapons, raw.weapons))
     || (when.features && hit(when.features, raw.features))
-    || (when.enemyTypes && hit(when.enemyTypes, raw.enemyTypes)),
+    || (when.enemyTypes && hit(when.enemyTypes, raw.enemyTypes))
+    || (when.storyCuts && hit(when.storyCuts, raw.storyCuts)),
   )
 }
 
 /** 한 스테이지의 감시 결과(실패 문장 목록, 빈 배열 = 통과). profile·entries를 바꿔 넣으면 감시가 실패하는지 확인할 수 있다. */
-function auditStage(stageId, { profile = getStageRunProfile(stageId, { date: DATE }), entries = getRegisteredPrewarms(), bgmUrls = getStageEntryRunAssetPlan(stageId).bgmUrls } = {}) {
+function auditStage(stageId, { profile = getStageRunProfile(stageId, { date: DATE }), entries = getRegisteredPrewarms(), bgmUrls = getStageEntryRunAssetPlan(stageId).bgmUrls, cutScenes = STORY_CUT_SCENES } = {}) {
   const failures = []
   const raw = rawStage(stageId)
   const selected = selectStagePrewarms(profile, entries).map((e) => e.key)
@@ -119,6 +124,13 @@ function auditStage(stageId, { profile = getStageRunProfile(stageId, { date: DAT
   for (const url of tracks) if (!url || !bgm.includes(url)) failures.push(`${stageId}: track ${url} missing from the entry prefetch`)
   for (const entry of entries) {
     if (rawNeeds(entry.when, raw) && !selected.includes(entry.key)) failures.push(`${stageId}: ${entry.key} applies to the stage data but is not selected`)
+  }
+  // 판 위 컷: 장면 표에 장면이 있어야 마운트되고, 그 컷을 고르는 예열 등록이 골라져야 컷 재질·글자 텍스처가 진입 때 준비된다.
+  for (const cut of raw.storyCuts) {
+    if (typeof cutScenes[cut] !== 'function' && typeof cutScenes[cut] !== 'object') failures.push(`${stageId}: story cut ${cut} has no scene in storyCutScenes.jsx`)
+    if (!profile.storyCuts?.includes(cut)) failures.push(`${stageId}: story cut ${cut} is in the stage data but not in the warm-up profile`)
+    const owners = entries.filter((e) => Array.isArray(e.when.storyCuts) && e.when.storyCuts.includes(cut))
+    if (!owners.some((e) => selected.includes(e.key))) failures.push(`${stageId}: story cut ${cut} has no selected warm-up registration (registerPrewarm when.storyCuts)`)
   }
   return failures
 }
@@ -339,10 +351,19 @@ describe('stage entry warm-up is derived from stage data for every stage', () =>
     expect(auditStage(stageId)).toEqual([])
   })
 
+  it('every clear bonus round in the stage data has a scene that GameCanvas mounts from stage entry and tags for the alternate-view warm-up', () => {
+    const missing = STAGE_IDS.map((id) => getStageClearBonusRound(id)?.id).filter((id) => id && !BONUS_ROUND_SCENES[id])
+    expect(missing).toEqual([])
+    const canvas = readFileSync(resolve(HERE, '../GameCanvas.jsx'), 'utf8')
+    expect(canvas).toMatch(/getStageClearBonusRound\(state\.currentStageId\)/)
+    expect(canvas).toMatch(/BONUS_ROUND_SCENES\[bonusRoundId\]/)
+    expect(readFileSync(resolve(HERE, '../BusRampageScene.jsx'), 'utf8')).toMatch(/entryView: 'busRampage'/)
+  })
+
   it('every registration names things that exist in the data (no entry that can never be selected)', () => {
     const all = STAGE_IDS.map(rawStage)
     const union = (k) => new Set(all.flatMap((r) => r[k]))
-    const bosses = union('bosses'); const specials = union('specials'); const features = union('features'); const enemies = union('enemyTypes')
+    const bosses = union('bosses'); const specials = union('specials'); const features = union('features'); const enemies = union('enemyTypes'); const cuts = union('storyCuts')
     const weapons = new Set(getAllWeaponIds())
     const bad = []
     for (const { key, when } of getRegisteredPrewarms()) {
@@ -351,6 +372,7 @@ describe('stage entry warm-up is derived from stage data for every stage', () =>
       for (const w of when.weapons ?? []) if (!weapons.has(w)) bad.push(`${key}: weapon ${w}`)
       for (const f of when.features ?? []) if (!features.has(f)) bad.push(`${key}: feature ${f}`)
       for (const e of when.enemyTypes ?? []) if (!enemies.has(e)) bad.push(`${key}: enemy ${e}`)
+      for (const c of when.storyCuts ?? []) if (!cuts.has(c)) bad.push(`${key}: story cut ${c}`)
     }
     expect(bad).toEqual([])
     expect(getRegisteredPrewarms().length).toBeGreaterThanOrEqual(REGISTERING_FILES.length)
@@ -459,6 +481,19 @@ describe('the guards fail when coverage is removed', () => {
       'components/FooBurst.jsx:4: useFrame callback creates new THREE.MeshBasicMaterial — create it once outside the callback and registerPrewarm it',
       'components/FooBurst.jsx:6: onClick callback creates toonMat — create it once outside the callback and registerPrewarm it',
     ])
+  })
+
+  it('a story cut without its warm-up registration, profile entry or scene fails (stage6 rescue cut)', () => {
+    const cut = STAGE_CONFIGS.stage6.storyCuts?.[0]
+    expect(cut).toBe('stage6Rescue')
+    const entries = getRegisteredPrewarms().filter((e) => !e.when.storyCuts?.includes(cut))
+    expect(auditStage('stage6', { entries })).toContain(`stage6: story cut ${cut} has no selected warm-up registration (registerPrewarm when.storyCuts)`)
+    const profile = getStageRunProfile('stage6', { date: DATE })
+    expect(auditStage('stage6', { profile: { ...profile, storyCuts: [] } })).toContain(`stage6: story cut ${cut} is in the stage data but not in the warm-up profile`)
+    expect(auditStage('stage6', { cutScenes: {} })).toContain(`stage6: story cut ${cut} has no scene in storyCutScenes.jsx`)
+    // 다른 스테이지가 같은 컷을 적으면 그 스테이지도 저절로 예열을 고른다(스테이지 id 목록 없음).
+    const borrowed = { ...getStageRunProfile('stage2', { date: DATE }), storyCuts: [cut] }
+    expect(selectStagePrewarms(borrowed).map((e) => e.key)).toContain(`story-cut:${cut}`)
   })
 
   it('a bonus-round track missing from the prefetch fails (stage8 bus round plays the stage7 board track)', () => {

@@ -3,7 +3,7 @@
 // (startTestRun은 resetGame(stageId, { qaSandbox: true })가 true일 때만 나머지를 한다). 패널이 버튼을 숨기는 것은
 // 안전장치가 아니다 — 이 확인이 안전장치다. 샌드박스 판은 저장·기록·랭킹·GA4 어디에도 쓰지 않는다.
 import { SURVIVAL_MILESTONES, useGameStore } from '../store/useGameStore.js'
-import { getStageConfig } from './stageConfig.js'
+import { getStageClearBonusRound, getStageConfig } from './stageConfig.js'
 import { getRuntimeElapsedMs, setRuntimeElapsedMs } from './gameRuntimeTime.js'
 import { isQaSandboxAllowed } from './qaSandbox.js'
 import { applyQaRunBuild } from './qaRunBuild.js'
@@ -153,7 +153,25 @@ export function pause() {
   return true
 }
 
+// 클리어 → 보너스 판 제안 컷(스8 기사 컷 → 탑니다 → 버스 판, 플레이어와 같은 길, 2026-12-21). 샌드박스 판은 랭킹이 없어 결과를
+// 보류하지 않으므로 제안 컷이 뜨지 않았다. 지금 스테이지 데이터에 보너스 판(clearBonusRound)이 있을 때만, 클리어 뒤 보류 표시를 샌드박스
+// 안에서 세운다(빈 rankingRun — 샌드박스는 finishRankingRun·finishBusRampage에서 아무것도 쓰지 않는다). 그 뒤는 실제 흐름 그대로:
+// 제안 컷(이때 버스 판 장면이 붙는다) → 탑니다/타지 않습니다 → 버스 판 → 종점 카드 → 결과창.
+export function clearIntoBonusRoundOffer() {
+  if (!inSandbox()) return false
+  const stageId = store().currentStageId
+  if (!getStageClearBonusRound(stageId)) return false
+  if (store().phase === 'playing' && store().clearStage() !== true) return false
+  const s = store()
+  if (s.phase !== 'cleared' || s.qaSandboxRun !== true || s.busRampage != null) return false
+  useGameStore.setState({
+    deferredStageResult: { stageId, runId: s.progressRunId },
+    rankingRun: s.rankingRun ?? { id: s.progressRunId, stages: [], written: null, writtenScore: 0 },
+  })
+  return true
+}
+
 export const qaTestActions = Object.freeze({
   startTestRun, startBusRampageRun, reapplyGodAfterReset, setGod, isGodOn, setHpRatio, addGold, showRunButtons,
-  skipForward, restartRun, quitToList, openPortal, clearNow, dieNow, spawnMatildaNow, matildaKiss, pause,
+  skipForward, restartRun, quitToList, openPortal, clearNow, dieNow, spawnMatildaNow, matildaKiss, pause, clearIntoBonusRoundOffer,
 })

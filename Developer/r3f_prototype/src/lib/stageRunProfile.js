@@ -13,7 +13,8 @@
 //  - lib/expansionContent.js EXPANSION_BOSSES / lib/stage5ViceBoss.js AUTHORED_ATTACK_BOSSES — 보스 패턴(special)·소환
 //  - lib/expansionContent.js getExpansionStageHazards — 비보스 위험 요소(스6 훈화 H06)
 //  - lib/weaponCatalog.js — 무기 풀(스테이지별 제한 데이터가 없어 모든 스테이지가 같은 풀이다)
-import { STAGE_CONFIGS } from './stageConfig.js'
+//  - lib/stageConfig.js getStageStoryCuts — 판 위 클리어 컷 장면(스테이지 데이터 storyCuts, 스6 구출 컷)
+import { STAGE_CONFIGS, getStageStoryCuts } from './stageConfig.js'
 import { EXPANSION_BOSSES, getExpansionStageHazards } from './expansionContent.js'
 import { AUTHORED_ATTACK_BOSSES } from './stage5ViceBoss.js'
 import { getRuntimeSpawnEventsForStage, isBossType } from './burstEvents.js'
@@ -62,7 +63,7 @@ export function getStageRunProfile(stageId, { date = new Date() } = {}) {
     return Object.freeze({
       stageId: stageId ?? null, known: false, bossTypes: Object.freeze([]), bossSpecials: Object.freeze([]), summonTypes: Object.freeze([]),
       enemyTypes: Object.freeze([]), chiefTypes: Object.freeze([]), seasonalEnemyTypes: Object.freeze([]),
-      weaponIds: Object.freeze(getAllWeaponIds()), features: Object.freeze([]), clearBonusRounds: Object.freeze([]),
+      weaponIds: Object.freeze(getAllWeaponIds()), features: Object.freeze([]), clearBonusRounds: Object.freeze([]), storyCuts: Object.freeze([]),
     })
   }
   const spawnEvents = getRuntimeSpawnEventsForStage(stageId) ?? []
@@ -103,6 +104,7 @@ export function getStageRunProfile(stageId, { date = new Date() } = {}) {
     weaponIds: Object.freeze(getAllWeaponIds()),
     features: Object.freeze(features),
     clearBonusRounds: Object.freeze(clearBonusRounds),
+    storyCuts: Object.freeze(uniq([...getStageStoryCuts(stageId)])),
   })
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import * as THREE from 'three'
 import {
-  STAGE_ENTRY_PREWARM_ROOT, STAGE_ENTRY_WARMUP_MAX_HOLD_MS, STAGE_ENTRY_WARMUP_MAX_PASSES, drawHiddenPrewarmOnce, isStageEntryWarmupPending, runStageEntryWarmup, uploadSceneTextures,
+  STAGE_ENTRY_PREWARM_ROOT, STAGE_ENTRY_WARMUP_MAX_HOLD_MS, STAGE_ENTRY_WARMUP_MAX_PASSES, drawHiddenPrewarmOnce, isStageEntryWarmupPending, runStageEntryWarmup, uploadSceneTextures, warmAlternateViews,
 } from './StageEntryRuntimeDiagnostics.jsx'
 
 // 가짜 렌더러: compile 한 번마다 programs에 add개를 더한다. materials = 그 패스가 기다릴 재질(→ currentProgram).
@@ -66,6 +66,26 @@ describe('stage-entry shader warm-up', () => {
     expect(seen).toEqual([[true, false]])
     expect(root.visible).toBe(false)
     expect(stub.frustumCulled).toBe(true)
+  })
+
+  it('compiles and draws each alternate view (bonus round: main hidden, round scene shown) once, then restores visibility and culling (S8 bus round, 12-21 sweep)', async () => {
+    const scene = new THREE.Scene()
+    const main = new THREE.Group(); main.userData.entryView = 'main'
+    const round = new THREE.Group(); round.userData.entryView = 'busRampage'; round.visible = false
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial())
+    round.add(mesh)
+    scene.add(main, round)
+    const seen = []
+    const gl = fakeGl([0])
+    gl.compile.mockImplementation(() => { seen.push(['compile', main.visible, round.visible]); return new Set() })
+    gl.render = vi.fn(() => { seen.push(['render', main.visible, round.visible, mesh.frustumCulled]) })
+    await expect(warmAlternateViews({ gl, scene, camera: new THREE.PerspectiveCamera() })).resolves.toBe(1)
+    expect(seen).toEqual([['compile', false, true], ['render', false, true, false]])
+    expect([main.visible, round.visible, mesh.frustumCulled]).toEqual([true, false, true])
+    // 다른 화면 구성이 없는 스테이지는 아무것도 하지 않는다.
+    const plain = fakeGl([0]); plain.render = vi.fn()
+    await expect(warmAlternateViews({ gl: plain, scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera() })).resolves.toBe(0)
+    expect(plain.compile).not.toHaveBeenCalled()
   })
 
   it('uploads the bone texture of hidden skinned meshes at entry (stage 8 exit-bus driver, 12-20 late-load sweep)', () => {

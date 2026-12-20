@@ -35,6 +35,10 @@ const DATA = {
       "clearRecordKey": "stage6Clears",
       "bestRecordKey": "stage6BestSurvivalSec",
       "nextStageId": "stage7",
+      // 판 위(게임 캔버스 안)에서 도는 클리어 컷 장면(2026-12-21). 컷 장면 표(components/storyCutScenes.js)가 이 목록대로 마운트하고,
+      // 진입 예열(lib/runtimePrewarm.js when.storyCuts)이 그 컷의 재질·글자 텍스처를 스테이지 진입 때 준비한다.
+      // 'stage6Rescue' = 탈출 뒤 노란 머리 학생 구출 컷(lib/stage6StoryScene.js STAGE6_STORY_FLAG_ID).
+      "storyCuts": ["stage6Rescue"],
       "spawnClock": "gameplayElapsedSec",
       // Terry 12-01 "6스테이지에 슬테라 안나와 나오게 만들어": 운동장도 슬테라(니쿠오 바이크)가 지나간다(lib/slteraEvent.js가 이 필드를 읽는다).
       "slteraPass": true,

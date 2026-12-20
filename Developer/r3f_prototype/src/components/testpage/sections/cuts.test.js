@@ -70,6 +70,30 @@ describe('P4 run flows in the test session', () => {
     expect(mocks.update).not.toHaveBeenCalled()
   })
 
+  it('c-s8-bus-offer: stage 8 sandbox clear opens the driver offer like a player; boarding and declining write nothing', async () => {
+    const { selectBusRampageOfferPending } = await import('../../../store/useGameStore.js')
+    const { submitRun } = await import('../../../lib/firebaseRanking.js')
+    pressRun('c-s8-bus-offer')
+    letRunPlay()
+    expect(s()).toMatchObject({ currentStageId: 'stage8', phase: 'cleared', qaSandboxRun: true, deferredStageResult: { stageId: 'stage8' } })
+    expect(selectBusRampageOfferPending(s())).toBe(true)
+    // 탑니다 → 버스 판(HUD boardBus와 같은 호출) → 판 끝: 샌드박스라 쓰지 않는다.
+    expect(s().startBusRampage()).toBe(true)
+    expect(selectBusRampageOfferPending(s())).toBe(false)
+    expect(s().finishBusRampage()).toMatchObject({ ok: true, written: false })
+    // 타지 않습니다(다시 연 판): 0점 마감도 쓰지 않고 제안 컷이 내려간다.
+    pressRun('c-s8-bus-offer')
+    letRunPlay()
+    expect(selectBusRampageOfferPending(s())).toBe(true)
+    expect(s().declineBusRampage()).toMatchObject({ ok: true, written: false })
+    expect(selectBusRampageOfferPending(s())).toBe(false)
+    expect(submitRun).not.toHaveBeenCalled()
+    expect(mocks.update).not.toHaveBeenCalled()
+    // 보너스 판이 없는 스테이지에서는 아무것도 하지 않는다.
+    expect(qaTestActions.startTestRun('stage6')).toBe(true)
+    expect(qaTestActions.clearIntoBonusRoundOffer()).toBe(false)
+  })
+
   it('c-nikuo:full clears stage 3 so the HUD shows the Nikuo cut', () => {
     pressRun('c-nikuo:full')
     letRunPlay()

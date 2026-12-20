@@ -108,7 +108,9 @@ const FACE_FRAGMENT_SHADER = `
   }
 `
 
-function createFaceMaterial() {
+// 얼굴 셰이더 재질. 학생 복제(아래)와 스토리 컷 진입 예열 스텁(Stage6StoryScene.jsx registerPrewarm)이 같은 함수로 만든다 —
+// 셰이더 원문·설정이 같아야 예열한 프로그램을 컷이 그대로 쓴다(2026-12-20 쓸기: 컷 시작 +1.8 s 컴파일).
+export function createStrangerFaceMaterial() {
   return new THREE.ShaderMaterial({
     uniforms: { uTime: { value: 0 } },
     vertexShader: FACE_VERTEX_SHADER,
@@ -133,7 +135,7 @@ function buildStrangerClone(source) {
     object.frustumCulled = false
     object.raycast = noRaycast
     if (object.name.startsWith('Decal_face')) {
-      faceMaterial = createFaceMaterial()
+      faceMaterial = createStrangerFaceMaterial()
       object.material = faceMaterial
       object.renderOrder = 95
       return

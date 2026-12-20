@@ -6,7 +6,10 @@
 // - 컷이 시작될 때만 배우를 마운트한다(평소 플레이에는 그릴 것이 없다). 좀비는 게임의 ZombieMesh(E01),
 //   쓰러짐은 게임의 EnemyDeathCollapse를 그대로 쓴다. 시계는 performance.now() — 게임 시계는 클리어 순간 멈춘다.
 // - 펑!: 섬광 + 땅 링 + 연기 덩어리 + 파편 + 「펑!」 글자(툰, 짧게). 소리는 기존 효과음 재사용(stage8PopBlast 「뻥!」).
-// - 이 장면이 만든 재질·텍스처는 언마운트 때 해제한다. 학생 GLB·효과음은 Stage 6 판이 시작될 때 미리 받아 둔다.
+// - 이 장면이 만든 재질은 언마운트 때 해제한다. 학생 GLB·효과음은 Stage 6 판이 시작될 때 미리 받아 둔다.
+// - 판 도중 로딩 금지(2026-12-20 Terry, 12-21 쓸기): 이 컷을 쓰는 스테이지(데이터 storyCuts에 'stage6Rescue')는 진입 예열이
+//   아래 registerPrewarm 스텁으로 컷 재질(학생 얼굴 셰이더 포함)을 컴파일하고 글자 텍스처(「펑!」·「?」)를 올린다.
+//   글자 텍스처는 모듈에 한 번만 만들어 두고(getStoryCutTextTexture) 컷과 스텁이 같은 객체를 쓴다 — 컷마다 새로 만들지 않는다.
 import { Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import * as THREE from 'three'
 import { useFrame, useThree } from '@react-three/fiber'
@@ -14,7 +17,8 @@ import ZombieMesh from '../ZombieMesh.jsx'
 import EnemyDeathCollapse from '../EnemyDeathCollapse.jsx'
 import { ENEMY_SIZE_MULTIPLIER } from '../Enemy.jsx'
 import { getSlashRibbonGeometry } from '../Weapons/BoxCutter.jsx'
-import { RcSportsCar, StrangerStudentModel, createStrangerSlashMaterial, preloadStrangerStudentModel } from './Stage6StrangerStudent.jsx'
+import { RcSportsCar, StrangerStudentModel, createStrangerFaceMaterial, createStrangerSlashMaterial, preloadStrangerStudentModel } from './Stage6StrangerStudent.jsx'
+import { createMaterialStubs, registerPrewarm } from '../../lib/runtimePrewarm.js'
 import { emitSfx } from '../../lib/sfxEvents.js'
 import { preloadSfx } from '../../lib/sfxRegistry.js'
 import { getLocale } from '../../lib/i18n.js'
@@ -22,6 +26,7 @@ import { toonMat } from '../../lib/toon.js'
 import { GAME_CAMERA_BACK, GAME_CAMERA_HEIGHT } from '../../lib/gameCameraFraming.js'
 import {
   STAGE6_STORY_BEAT_START_MS,
+  STAGE6_STORY_FLAG_ID,
   STAGE6_STORY_LEAVE_MS,
   STAGE6_STORY_LUNGE,
   STAGE6_STORY_RC_CAR,
@@ -49,6 +54,7 @@ const ZOMBIE_BASE_Y = 0.55 * ZOMBIE_VISUAL_SCALE
 const SLASH_REACH = 0.62
 const BOOM_MS = 950
 const BOOM_TEXT = Object.freeze({ ko: '펑!', en: 'POW!', ja: 'ボン!' })
+const QUESTION_STYLE = Object.freeze({ color: '#fff6d8', stroke: '#2b2140', font: 'bold 190px system-ui, sans-serif' })
 
 const clamp01 = (v) => Math.max(0, Math.min(1, v))
 const easeOut = (t) => 1 - (1 - t) * (1 - t)
@@ -73,30 +79,64 @@ export default function Stage6StoryScene() {
   return <Stage6StoryActors key={token} />
 }
 
-function useTextTexture(text, { color = '#ffe14a', stroke = '#2a1206', size = 256, font = 'bold 150px system-ui, sans-serif' } = {}) {
-  const texture = useMemo(() => {
-    if (typeof document === 'undefined') return null
-    const canvas = document.createElement('canvas')
-    canvas.width = size
-    canvas.height = size
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return null
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.font = font
-    ctx.lineJoin = 'round'
-    ctx.lineWidth = size * 0.09
-    ctx.strokeStyle = stroke
-    ctx.strokeText(text, size / 2, size / 2 + size * 0.03)
-    ctx.fillStyle = color
-    ctx.fillText(text, size / 2, size / 2 + size * 0.03)
-    const tex = new THREE.CanvasTexture(canvas)
-    tex.colorSpace = THREE.SRGBColorSpace
-    return tex
-  }, [text, color, stroke, size, font])
-  useEffect(() => () => texture?.dispose(), [texture])
-  return texture
+// 컷 글자 텍스처(256² 캔버스). 같은 글자·모양은 한 번만 만들어 모듈에 둔다 — 예전에는 컷이 돌 때마다 새로 만들어 그 순간 GPU에 올렸다
+// (2026-12-20 쓸기, 컷 시작 +3.6 s). 진입 예열 스텁(아래 registerPrewarm)이 같은 객체를 물고 있어 진입 때 올라가고,
+// 컷은 이미 올라간 텍스처를 쓴다. 작은 캔버스 몇 장이라 버리지 않는다(버리면 다음 컷이 판 도중 다시 올린다).
+const textTextureCache = new Map()
+export function getStoryCutTextTexture(text, { color = '#ffe14a', stroke = '#2a1206', size = 256, font = 'bold 150px system-ui, sans-serif' } = {}) {
+  if (typeof document === 'undefined') return null
+  const key = `${text}|${color}|${stroke}|${size}|${font}`
+  const cached = textTextureCache.get(key)
+  if (cached) return cached
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return null
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.font = font
+  ctx.lineJoin = 'round'
+  ctx.lineWidth = size * 0.09
+  ctx.strokeStyle = stroke
+  ctx.strokeText(text, size / 2, size / 2 + size * 0.03)
+  ctx.fillStyle = color
+  ctx.fillText(text, size / 2, size / 2 + size * 0.03)
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.name = `story-cut-text:${text}`
+  textTextureCache.set(key, tex)
+  return tex
 }
+
+/** 이 컷 장면이 소유하는 재질 묶음(장면과 진입 예열 스텁이 같은 함수로 만든다 — 키가 같아야 예열한 프로그램을 그대로 쓴다). */
+export function createStage6StoryMaterials() {
+  const boomText = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: false, toneMapped: false })
+  boomText.map = getStoryCutTextTexture(BOOM_TEXT[getLocale()] ?? BOOM_TEXT.ko)
+  const question = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: false, toneMapped: false })
+  question.map = getStoryCutTextTexture('?', QUESTION_STYLE)
+  return {
+    slash: createStrangerSlashMaterial(),
+    flash: new THREE.MeshBasicMaterial({ color: 0xfff2a8, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }),
+    ring: new THREE.MeshBasicMaterial({ color: 0xffa630, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false }),
+    puff: (() => { const m = toonMat(0xf1ece2, 0.35); m.transparent = true; m.depthWrite = false; return m })(),
+    debris: toonMat(0x3b3340, 0.05),
+    boomText,
+    question,
+  }
+}
+
+// 진입 예열(lib/runtimePrewarm.js): 이 컷을 쓰는 스테이지(데이터 storyCuts)에서만 고른다. 학생 얼굴 셰이더 + 컷 소유 재질 전부 +
+// 글자 텍스처(재질 map — 진입 예열이 올린다). 학생 몸·외곽선·RC카·좀비는 게임 툰/외곽선과 같은 프로그램이라 따로 두지 않는다.
+registerPrewarm({
+  key: `story-cut:${STAGE6_STORY_FLAG_ID}`,
+  when: { storyCuts: [STAGE6_STORY_FLAG_ID] },
+  create: () => {
+    const mats = createStage6StoryMaterials()
+    return createMaterialStubs(`story-cut-${STAGE6_STORY_FLAG_ID}-prewarm`, [createStrangerFaceMaterial, ...Object.values(mats).map((m) => () => m)])
+  },
+  source: 'components/expansion/Stage6StoryScene.jsx',
+})
 
 function Stage6StoryActors() {
   const { camera } = useThree()
@@ -121,30 +161,16 @@ function Stage6StoryActors() {
   const [downMask, setDownMask] = useState(0)
   const downRef = useRef(0)
 
-  // 이 장면 소유 재질(해제 대상).
-  const mats = useMemo(() => ({
-    slash: createStrangerSlashMaterial(),
-    flash: new THREE.MeshBasicMaterial({ color: 0xfff2a8, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }),
-    ring: new THREE.MeshBasicMaterial({ color: 0xffa630, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false }),
-    puff: (() => { const m = toonMat(0xf1ece2, 0.35); m.transparent = true; m.depthWrite = false; return m })(),
-    debris: toonMat(0x3b3340, 0.05),
-    boomText: new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: false, toneMapped: false }),
-    question: new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, depthTest: false, toneMapped: false }),
-  }), [])
+  // 이 장면 소유 재질(해제 대상). 글자 텍스처는 모듈 캐시 것이라 해제하지 않는다.
+  const mats = useMemo(() => createStage6StoryMaterials(), [])
   const geos = useMemo(() => ({
     sphere: new THREE.IcosahedronGeometry(1, 1),
     ring: new THREE.RingGeometry(0.75, 1, 24),
     debris: new THREE.BoxGeometry(0.07, 0.07, 0.07),
     plane: new THREE.PlaneGeometry(1, 1),
   }), [])
-  const boomTexture = useTextTexture(BOOM_TEXT[getLocale()] ?? BOOM_TEXT.ko)
-  const questionTexture = useTextTexture('?', { color: '#fff6d8', stroke: '#2b2140', font: 'bold 190px system-ui, sans-serif' })
-  useEffect(() => {
-    mats.boomText.map = boomTexture
-    mats.question.map = questionTexture
-    mats.boomText.needsUpdate = true
-    mats.question.needsUpdate = true
-  }, [mats, boomTexture, questionTexture])
+  const boomTexture = mats.boomText.map
+  const questionTexture = mats.question.map
   useEffect(() => () => {
     Object.values(mats).forEach((m) => m.dispose())
     Object.values(geos).forEach((g) => g.dispose())

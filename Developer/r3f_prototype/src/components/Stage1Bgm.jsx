@@ -74,6 +74,20 @@ export default function Stage1Bgm({ stageId, gameKey }) {
   const busRampageActive = useGameStore((state) => state.busRampage != null)
   const bgmUrl = getStageBgmUrl(getEffectiveBgmStageId(stageId, busRampageActive ? true : null))
 
+  // 판 도중 바뀔 곡(데이터 clearBonusRound의 보드 곡)은 스테이지 진입 때 소리 없이(active false) 붙잡아 둔다: 오디오 요소가 진입
+  // 로딩 화면 뒤에서 파일을 열어 두고, 바뀌는 순간에는 재생만 한다(2026-12-21 쓸기: 스8 탑니다 순간 stage7_village.mp3 요청).
+  // 시작 곡은 붙잡지 않는다. 이전 곡이 다리로 도는 중에 붙잡아도 다리는 이어진다(streamingBgm hold — 비활성 holder는 다리를 끊지 않는다).
+  // 이 효과가 시작 곡 효과보다 먼저 돈다: 그래서 시작 곡이 마지막으로 만든 오디오 요소다.
+  useEffect(() => {
+    const entryUrl = getStageBgmUrl(getEffectiveBgmStageId(stageId, null))
+    const handles = []
+    for (const url of getStageRunBgmUrls(stageId)) {
+      if (url === entryUrl) continue
+      try { handles.push(acquireStreamingBgm(url, { volume: 0.5, active: false })) } catch { /* 바뀔 때 예전처럼 연다 */ }
+    }
+    return () => { for (const handle of handles) handle.release() }
+  }, [stageId, gameKey])
+
   useEffect(() => {
     if (!bgmUrl) return undefined
     let handle

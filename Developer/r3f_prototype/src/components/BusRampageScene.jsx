@@ -321,7 +321,10 @@ export function cleanupBusRampageOnUnmount(r, hooks = DEFAULT_CLEANUP_HOOKS) {
 }
 const DEFAULT_CLEANUP_HOOKS = Object.freeze({ releaseSlots: releasePoolSlots, stopAudio: (opts) => stopBusRampageAudio(opts) })
 
-export default function BusRampageScene({ resetKey = 0 }) {
+// 스테이지 진입 예열이 이 화면 구성(본편 숨김 + 이 장면 보임)으로도 한 번 컴파일·그린다(StageEntryRuntimeDiagnostics warmAlternateViews).
+const ENTRY_VIEW = { entryView: 'busRampage' }
+
+export default function BusRampageScene({ resetKey = 0, shown: shownProp }) {
   const runner = useMemo(() => runnerForMount(resetKey), [resetKey])
   const busRef = useRef(null) // 초록 마을버스(버스 0)
   const yellowRef = useRef(null) // 노란 학원 버스(버스 1)
@@ -329,7 +332,10 @@ export default function BusRampageScene({ resetKey = 0 }) {
   const sceneRef = useRef(null)
   const ambient = EXPANSION_STAGE_VISUALS[STAGE7]?.ambient
   // 판(store.busRampage)이 있을 때만 보인다. 기사 제안 컷 동안은 숨긴 채 미리 지어 둔다.
-  const shown = useGameStore((s) => s.busRampage != null)
+  // GameCanvas가 본편 묶음 숨김과 같은 값(shown)을 넘긴다: 둘이 같은 R3F 커밋에서 바뀐다. 이 장면이 스토어를 따로 구독하면
+  // 탑니다 순간 한 프레임은 본편 조명(방향 2·점 3)과 이 장면 조명(방향 2)이 함께 켜져 그 조합으로 셰이더 29개를 새로 만들었다(12-21 쓸기).
+  const storeShown = useGameStore((s) => s.busRampage != null)
+  const shown = typeof shownProp === 'boolean' ? shownProp : storeShown
   const { gl, camera } = useThree()
 
   // 컷 뒤 미리 컴파일: 숨긴 장면을 잠깐 보이게 해 이 장면의 조명 구성 그대로 셰이더를 만든다(그리기 없음). 탑니다 순간 첫 그림의 컴파일 대기를 없앤다.
@@ -417,7 +423,8 @@ export default function BusRampageScene({ resetKey = 0 }) {
   }, -1)
 
   return (
-    <group ref={sceneRef} name="bus-rampage-scene" visible={shown}>
+    // 숨어 있는 동안(보너스 판이 있는 스테이지 내내) 월드 행렬 갱신을 건너뛴다: 물체 553개, 데스크톱 실측 프레임당 0.07 ms. 보일 때 다시 켠다.
+    <group ref={sceneRef} name="bus-rampage-scene" visible={shown} matrixWorldAutoUpdate={shown} userData={ENTRY_VIEW}>
       <ambientLight intensity={ambient?.intensity ?? 0.38} color={ambient?.color ?? 0x6d6780} />
       <directionalLight position={[-10, 22, 12]} intensity={ambient?.keyIntensity ?? 3.2} color={ambient?.keyColor ?? 0xffffff} />
       <directionalLight position={[10, 12, -10]} intensity={0.85} color={ambient?.rimColor ?? 0xffe2b0} />

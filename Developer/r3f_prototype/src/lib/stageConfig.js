@@ -251,6 +251,13 @@ export function findStageIdWithClearBonusRound(roundId) {
   return Object.keys(STAGE_CONFIGS).find((id) => STAGE_CONFIGS[id].clearBonusRound?.id === roundId) ?? null
 }
 
+// 그 스테이지가 쓰는 판 위 컷 장면 id(스테이지 데이터 storyCuts — 지금은 스6 구출 컷). 없으면 빈 목록. 모르는 스테이지는 stage1로 돌리지 않는다.
+const NO_STORY_CUTS = Object.freeze([])
+export function getStageStoryCuts(stageId) {
+  const cuts = Object.hasOwn(STAGE_CONFIGS, stageId) ? STAGE_CONFIGS[stageId].storyCuts : null
+  return Array.isArray(cuts) ? cuts : NO_STORY_CUTS
+}
+
 // 맵 경계 반-크기(중심 0 기준). 바닥·벽·카메라 클램프·플레이어 바운드·스폰 클램프가 모두 참조하는 단일 진실.
 export const DEFAULT_MAP_HALF_X = 48
 export const DEFAULT_MAP_HALF_Z = 48

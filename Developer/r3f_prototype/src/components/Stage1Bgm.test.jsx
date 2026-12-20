@@ -131,7 +131,7 @@ describe('stage gameplay CDN BGM', () => {
     vi.runOnlyPendingTimers()
     expect(audio.pause).not.toHaveBeenCalled()
     expect(audio.currentTime).toBe(30)
-    expect(fake.instances).toHaveLength(1)
+    expect(fake.instances.filter((a) => a.src === STAGE8_BGM_URL)).toHaveLength(1)
   })
 
   // 2026-12-12 soundmini: 버스 판(스8 클리어 → 기사 컷 → 탑니다 → 45초). 스토어 busRampage가 있는 동안만 마을 곡, currentStageId는 'stage8' 그대로.
@@ -148,12 +148,16 @@ describe('stage gameplay CDN BGM', () => {
     render({ phase: 'cleared' }) // 기사 컷이 뜨는 자리 — 곡은 그대로
     vi.runOnlyPendingTimers()
     expect(stage8.pause).not.toHaveBeenCalled()
-    expect(fake.instances).toHaveLength(1)
+    // 마을 곡은 스테이지 진입 때 이미 소리 없이 열려 있다(판 도중 파일 요청 없음) — 스8 곡과 그 요소 하나, 둘뿐.
+    expect(fake.instances.map((a) => a.src).sort()).toEqual([STAGE7_BGM_URL, STAGE8_BGM_URL].sort())
+    const village = fake.instances.find((a) => a.src === STAGE7_BGM_URL)
+    expect(village.paused).toBe(true)
+    const before = fake.instances.length
     // 탑니다: 마을 곡이 아직 버퍼링 중인 동안 스8 곡이 다리로 계속 돈다.
     fake.setDeferPlaying(true)
     act(() => { useGameStore.setState({ busRampage: { done: false } }) })
     vi.advanceTimersByTime(50)
-    const village = fake.instances.at(-1)
+    expect(fake.instances).toHaveLength(before)
     expect(village).toMatchObject({ src: STAGE7_BGM_URL, loop: true, paused: false })
     expect(stage8.paused).toBe(false)
     expect(stage8.currentTime).toBe(40)
@@ -163,11 +167,12 @@ describe('stage gameplay CDN BGM', () => {
     expect(village.paused).toBe(false)
     // 판 끝(done: true, 결과 화면 뒤): 같은 마을 곡 스트림이 그대로 — 새로 만들지도 멈추지도 않는다.
     const count = fake.instances.length
+    const pauses = village.pause.mock.calls.length // 진입 때 소리 없이 열어 둔 동안의 pause는 뺀다
     act(() => { useGameStore.setState({ busRampage: { done: true } }) })
     render({ phase: 'cleared' })
     vi.runOnlyPendingTimers()
     expect(fake.instances).toHaveLength(count)
-    expect(village.pause).not.toHaveBeenCalled()
+    expect(village.pause).toHaveBeenCalledTimes(pauses)
   })
 
   it('bus rampage: if the village song never starts, the Stage 8 track bridges (capped like every stage handover)', () => {

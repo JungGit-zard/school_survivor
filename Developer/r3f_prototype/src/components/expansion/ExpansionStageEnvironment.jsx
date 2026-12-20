@@ -7,7 +7,6 @@ import { EXPANSION_STAGE_VISUALS } from '../../lib/expansionVisuals.js'
 import { createExpansionEnvironment, animateExpansionEnvironment, disposeExpansionEnvironment, getEnvironmentDressing } from './expansionEnvironment.js'
 import { cullSchoolyardDressing } from './schoolyardDressing.js'
 import Stage6FinishTape from './Stage6FinishTape.jsx'
-import Stage6StoryScene from './Stage6StoryScene.jsx'
 import VillageExitBike from './VillageExitBike.jsx'
 import Stage8ExitBus from '../Stage8ExitBus.jsx'
 
@@ -20,7 +19,7 @@ function attachDressingOnce(root,dressing,scene) {
 
 export default function ExpansionStageEnvironment({stageId,staticPose=false}) {
  const {halfX,halfZ}=getStageBounds(stageId)
- // 보드에 붙는 탈출 연출은 스테이지 비주얼 데이터 필드로 고른다(lib/expansionVisuals.js finishTape·storyScene·exitBus, 없으면 false).
+ // 보드에 붙는 탈출 연출은 스테이지 비주얼 데이터 필드로 고른다(lib/expansionVisuals.js finishTape·exitBus; 스토리 컷은 스테이지 데이터 storyCuts, 없으면 false).
  const art=EXPANSION_STAGE_VISUALS[stageId]??null
  const root=useMemo(()=>createExpansionEnvironment(stageId,{halfX,halfZ}),[stageId,halfX,halfZ])
  const prefersReduced=useMemo(()=>typeof window!=='undefined'&&typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches,[])
@@ -52,6 +51,8 @@ export default function ExpansionStageEnvironment({stageId,staticPose=false}) {
  // Studio part contract: animateExpansionEnvironment (expansionEnvironment.js) composes every part with composeStudioPartPosition / composeStudioPartRotation.
  // Stage 6 정문: 탈출구(escapePortalActive)가 열리면 철문이 1.0초 동안 좌우로 미끄러져 열린다(비주얼만).
  useFrame(({clock,camera})=>{
+   // 숨은 판(스8 동안 붙여 둔 버스 판 마을, 버스 판 동안의 본편 상점가)은 움직이지도 컬링하지도 않는다.
+   for(let o=root;o;o=o.parent)if(!o.visible)return
    const reduced=staticPose||prefersReduced||document.hidden||document.documentElement?.hasAttribute('data-reduced-effects')
    const gateOpen=!staticPose&&useGameStore.getState().escapePortalActive===true
    animateExpansionEnvironment(root,clock.elapsedTime,reduced,{gateOpen})
@@ -63,8 +64,7 @@ export default function ExpansionStageEnvironment({stageId,staticPose=false}) {
  return <>
    <StudioTunedGroup key={preDressed||dressedRoot===root?'dressed':'bare'} itemId={`stage-floor-${stageId}`}><primitive object={root} dispose={null}/></StudioTunedGroup>
    {art?.finishTape&&!staticPose&&<Stage6FinishTape stageId={stageId}/>}
-   {/* Stage 6 탈출 뒤 스토리 컷 배우(노란 머리 남학생·좀비·리모콘카). 컷이 시작될 때만 그린다. */}
-   {art?.storyScene&&!staticPose&&<Stage6StoryScene/>}
+   {/* Stage 6 탈출 뒤 스토리 컷 배우는 Game.jsx의 StoryCutScenes가 스테이지 데이터 storyCuts로 마운트한다(components/storyCutScenes.jsx). */}
    {/* Stage 7 탈출구 = 니쿠오가 세워 둔 바이크(VillageExitBike.jsx): Studio 바닥 그룹 밖 형제, 그림만. */}
    {root.userData.exitBike&&<VillageExitBike bike={root.userData.exitBike}/>}
    {/* Stage 8 탈출구가 열리면 옆에 마을버스 + 손짓하는 버스기사(Stage8ExitBus.jsx): 그림만, 콜라이더 없음. */}
