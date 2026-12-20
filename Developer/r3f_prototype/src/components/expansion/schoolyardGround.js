@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { getToonGradient } from '../../lib/toon.js'
-import { keepShaderOnClone, VERTEX_COLOUR_EMISSIVE } from './schoolyardProps.js'
+import { keepShaderOnClone, reseatClonedMaterialColors, VERTEX_COLOUR_EMISSIVE } from './schoolyardProps.js'
+import { EXPANSION_STAGE_VISUALS } from '../../lib/expansionVisuals.js'
 import trackUrl from '../../assets/textures/schoolyard/track.webp?url'
 import grassUrl from '../../assets/textures/schoolyard/grass.webp?url'
 import sandUrl from '../../assets/textures/schoolyard/sand.webp?url'
@@ -154,11 +155,89 @@ function detailTexture(name) {
   }
   return _textures.get(name)
 }
-export function getSchoolyardGroundMaterial(surface, { map = surface, vertexColors = false, color = SCHOOLYARD_GROUND_COLORS[surface] } = {}) {
-  const key = `${surface}|${map}|${vertexColors}|${color}`
+// ── Unlit flat ground (2026-12-20, AUDIT gap 9) ──
+// The ground is flat (normal +Y everywhere) under fixed lights, so the lit toon result is one constant shade per stage:
+//   toon = (colour × shade + emissive × emissiveIntensity) × map × vertexColour
+// with shade = (ambient + Σ directional × toonGradient(N·L)) / π. An unlit MeshBasicMaterial that computes exactly that
+// gives the same pixels without the per-pixel light loop, gradient fetch and point-light term. The toon emissive always
+// equals the colour (built that way, and Studio's pass copies colour into it), so the glow is colour × emissiveIntensity:
+// `color` and `emissiveIntensity` stay real properties and Studio's pass (colour, emissive intensity, clone for custom
+// tuning) changes it exactly as it changed the toon one. There is deliberately NO `emissive` property: three r164 writes
+// uniforms.emissive for any material that has one, and MeshBasicMaterial has no such uniform (the frame throws).
+// The light rig below mirrors Game.jsx (and BusRampageScene.jsx); SchoolyardGround.test.js keeps them in step.
+export const EXPANSION_GROUND_LIGHT_RIG = Object.freeze({
+  ambient: Object.freeze({ intensity: 0.38, color: 0x6d6780 }),
+  key: Object.freeze({ position: Object.freeze([-10, 22, 12]), intensity: 3.2, color: 0xffffff }),
+  rim: Object.freeze({ position: Object.freeze([10, 12, -10]), intensity: 0.85, color: 0xffe2b0 }),
+})
+// getToonGradient() texels (sRGB, NearestFilter); a lit pixel reads the red channel of texel floor((N·L·0.5 + 0.5) × 5).
+const TOON_GRADIENT_TEXELS = ['#09070c', '#18131f', '#5c5368', '#beb4cc', '#ffffff']
+function toonGradientAt(nDotL) {
+  const i = Math.min(TOON_GRADIENT_TEXELS.length - 1, Math.max(0, Math.floor((nDotL * 0.5 + 0.5) * TOON_GRADIENT_TEXELS.length)))
+  return new THREE.Color(TOON_GRADIENT_TEXELS[i]).r
+}
+// Linear-light shade of an upward-facing toon surface on an outdoor stage (what multiplies its colour before the emissive).
+export function getExpansionGroundShade(stageId) {
+  const a = EXPANSION_STAGE_VISUALS[stageId]?.ambient, R = EXPANSION_GROUND_LIGHT_RIG
+  const shade = new THREE.Color(a?.color ?? R.ambient.color).multiplyScalar(a?.intensity ?? R.ambient.intensity)
+  const directional = (position, intensity, color) => {
+    const [x, y, z] = position
+    shade.add(new THREE.Color(color).multiplyScalar(intensity * toonGradientAt(y / Math.hypot(x, y, z))))
+  }
+  directional(R.key.position, a?.keyIntensity ?? R.key.intensity, a?.keyColor ?? R.key.color)
+  directional(R.rim.position, R.rim.intensity, a?.rimColor ?? R.rim.color)
+  return shade.multiplyScalar(1 / Math.PI)
+}
+// Which outdoor stage a ground surface belongs to (its lights): `market-*` Stage 8, `village-*` Stage 7, the rest Stage 6.
+export const expansionGroundStageOf = (surface) => (surface.startsWith('market-') ? 'stage8' : surface.startsWith('village-') ? 'stage7' : 'stage6')
+const _groundGlow = new THREE.Color()
+function patchUnlitGround(shader) {
+  const material = this
+  shader.uniforms.uGroundShade = { value: material.groundShade }
+  shader.uniforms.uGroundGlow = { get value() { return _groundGlow.copy(material.color).multiplyScalar(material.emissiveIntensity) } }
+  shader.fragmentShader = `uniform vec3 uGroundShade;\nuniform vec3 uGroundGlow;\n${shader.fragmentShader}`
+    .replace('vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4( diffuse * uGroundShade + uGroundGlow, opacity );')
+}
+const unlitGroundCacheKey = () => 'expansion-ground-unlit-v1'
+// Studio isolates materials with clone(), which keeps only the MeshBasicMaterial fields: carry the shade, the emissive
+// intensity and the shader patch over.
+function keepUnlitGroundOnClone(material) {
+  material.clone = function cloneUnlitGround() {
+    const copy = THREE.MeshBasicMaterial.prototype.clone.call(this)
+    copy.groundShade = this.groundShade
+    copy.emissiveIntensity = this.emissiveIntensity
+    copy.onBeforeCompile = this.onBeforeCompile
+    copy.customProgramCacheKey = this.customProgramCacheKey
+    reseatClonedMaterialColors(this, copy)
+    return keepUnlitGroundOnClone(copy)
+  }
+  return material
+}
+function createUnlitGroundMaterial(color, emissiveIntensity, stageId) {
+  const m = new THREE.MeshBasicMaterial({ color })
+  m.groundShade = getExpansionGroundShade(stageId)
+  m.emissiveIntensity = emissiveIntensity
+  m.userData.expansionGroundUnlit = stageId
+  m.onBeforeCompile = patchUnlitGround
+  m.customProgramCacheKey = unlitGroundCacheKey
+  return keepUnlitGroundOnClone(m)
+}
+
+// `lit: true` keeps the toon material, for ground pieces that are not flat (the scatter's tufts, flowers and balls).
+export function getSchoolyardGroundMaterial(surface, { map = surface, vertexColors = false, color = SCHOOLYARD_GROUND_COLORS[surface], lit = false } = {}) {
+  const key = `${surface}|${map}|${vertexColors}|${color}|${lit ? 'lit' : 'unlit'}`
   if (!_materials.has(key)) {
     // Detail maps: colour / mean so the textured average equals the chosen tone. Colour maps: plain tint.
     const c = new THREE.Color(color).multiplyScalar(map && !COLOUR_MAPS.has(map) ? 1 / DETAIL_MEAN : 1)
+    if (!lit) {
+      const m = createUnlitGroundMaterial(c, 0.04, expansionGroundStageOf(surface))
+      if (map) m.map = detailTexture(map)
+      m.vertexColors = vertexColors
+      m.name = `schoolyard-ground-${surface}`
+      m.stencilWrite = false // never writes the outline stencil (see the lit branch)
+      _materials.set(key, m)
+      return m
+    }
     const m = new THREE.MeshToonMaterial({ color: c, gradientMap: getToonGradient(), emissive: c.clone(), emissiveIntensity: 0.04 })
     if (map) { m.map = detailTexture(map); m.emissiveMap = m.map }
     m.vertexColors = vertexColors

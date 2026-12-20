@@ -1,4 +1,4 @@
-import { readFileSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -322,8 +322,12 @@ describe('Player rosari gameplay and Studio runtime model contract', () => {
 
   it('loads the rosari GLB from src/assets so Vite hashes it past the immutable asset cache', () => {
     const bundled = path.join(packageRoot, 'src/assets/models/PLAYER_wholebody_refined_t_efe49b7c.glb')
-    const roomCopy = path.join(packageRoot, 'public/assets/rosari-room/PLAYER_wholebody_refined_t_efe49b7c.glb')
-    expect(statSync(bundled).size).toBe(statSync(roomCopy).size)
+    expect(statSync(bundled).size).toBe(374652)
+    // One URL only (AUDIT gap 25): the room imports the same hashed asset; the public duplicate is gone, and the
+    // model is not fetched at boot (gameplay draws v9 by default).
+    expect(existsSync(path.join(packageRoot, 'public/assets/rosari-room/PLAYER_wholebody_refined_t_efe49b7c.glb'))).toBe(false)
+    expect(read('./RosariRoom.jsx')).toContain("import rosariGlbUrl from '../assets/models/PLAYER_wholebody_refined_t_efe49b7c.glb?url'")
+    expect(source()).not.toMatch(/^useGLTF\.preload\(/m)
     expect(source()).toContain("import playerRosariUrl from '../assets/models/PLAYER_wholebody_refined_t_efe49b7c.glb?url'")
     expect(source()).not.toContain('/assets/rosari-room/')
     expect(source()).toContain('PLAYER_ROSARI_RAW_HEIGHT = 3.1435834385248578')

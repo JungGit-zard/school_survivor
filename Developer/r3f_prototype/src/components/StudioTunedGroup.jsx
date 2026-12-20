@@ -139,6 +139,76 @@ function isolateStudioObjectMaterials(object, currentMaterials) {
   return materials
 }
 
+// Shared tuned clones (2026-12-20, AUDIT gap 13). A runtime group's root pass with custom material tuning used to
+// clone every material of every mesh of every placement (B04 about 88 clones, each desk 26 × 4). Every placement of
+// one item reads the same tuning, so one tuned clone per (item, source material) gives the same pixels: meshes and
+// placements now share it. Part-level tuning still isolates its meshes with per-mesh owned clones (the part pass
+// passes no shareKey). The title (snapshot provider) keeps per-mesh clones. A shared clone is reference-counted by
+// the meshes that took it and disposed when the last one releases it (unmount, or switching to another clone).
+const _sharedTunedClones = new Map() // shareKey → Map(source material → clone)
+const _sharedCloneInfo = new WeakMap() // clone → { shareKey, source, users: Set<object uuid> }
+const _sharedHeld = new WeakMap() // object → shared clones it holds (not userData: Object3D.copy JSON-copies userData)
+
+function acquireSharedStudioMaterial(object, material, shareKey) {
+  const info = _sharedCloneInfo.get(material)
+  const source = info ? info.source : material
+  let byItem = _sharedTunedClones.get(shareKey)
+  if (!byItem) _sharedTunedClones.set(shareKey, byItem = new Map())
+  let clone = byItem.get(source)
+  if (!clone) {
+    clone = source.clone()
+    const sourceBaseColor = source.userData?.studioBaseColor
+    clone.userData = { ...clone.userData, studioSharedTunedClone: shareKey }
+    if (sourceBaseColor?.isColor) clone.userData.studioBaseColor = sourceBaseColor.clone()
+    else delete clone.userData.studioBaseColor
+    delete clone.userData.studioMaterialOwner
+    delete clone.userData.studioMaterialDisposed
+    byItem.set(source, clone)
+    _sharedCloneInfo.set(clone, { shareKey, source, users: new Set() })
+  }
+  _sharedCloneInfo.get(clone).users.add(object.uuid)
+  return clone
+}
+
+function releaseSharedStudioMaterial(object, clone) {
+  const info = _sharedCloneInfo.get(clone)
+  if (!info || !info.users.delete(object.uuid) || info.users.size) return
+  const byItem = _sharedTunedClones.get(info.shareKey)
+  if (byItem?.get(info.source) === clone) byItem.delete(info.source)
+  if (byItem && !byItem.size) _sharedTunedClones.delete(info.shareKey)
+  clone.dispose()
+}
+
+// Releases the shared clones this object took before and no longer holds.
+function syncSharedStudioMaterials(object, held) {
+  const previous = _sharedHeld.get(object) ?? []
+  previous.forEach((clone) => { if (!held.includes(clone)) releaseSharedStudioMaterial(object, clone) })
+  if (held.length) _sharedHeld.set(object, held)
+  else _sharedHeld.delete(object)
+}
+
+function shareStudioObjectMaterials(object, currentMaterials, shareKey) {
+  let changed = false
+  const held = []
+  const materials = currentMaterials.map((material) => {
+    // A per-mesh clone made for part-level tuning stays this mesh's own.
+    if (material.userData?.studioMaterialOwner === object.uuid
+      && !material.userData.studioMaterialDisposed) return material
+    const clone = acquireSharedStudioMaterial(object, material, shareKey)
+    held.push(clone)
+    if (clone !== material) changed = true
+    return clone
+  })
+  if (changed) object.material = Array.isArray(object.material) ? materials : materials[0]
+  syncSharedStudioMaterials(object, held)
+  return materials
+}
+
+/** Test/diagnostic: how many shared tuned clones exist for an item (0 when none). */
+export function getSharedStudioCloneCount(shareKey) {
+  return _sharedTunedClones.get(shareKey)?.size ?? 0
+}
+
 function getOwnedStudioObjectMaterials(object) {
   return getStudioObjectMaterials(object)
     .filter((material) => material.userData?.studioMaterialOwner === object.uuid)
@@ -154,6 +224,7 @@ export function disposeStudioOwnedMaterials(root) {
     ])
     owned.forEach((material) => disposeOwnedStudioMaterial(material, object.uuid))
     object.userData.studioOwnedMaterials = []
+    if (_sharedHeld.has(object)) syncSharedStudioMaterials(object, [])
   })
 }
 
@@ -201,7 +272,7 @@ export function getStudioOutlineScaleFactor(tuning) {
 
 export { hasStudioMaterialTuning }
 
-export function applyStudioTuning(root, tuning = DEFAULT_STUDIO_TUNING, { scope = 'root' } = {}) {
+export function applyStudioTuning(root, tuning = DEFAULT_STUDIO_TUNING, { scope = 'root', shareKey = null } = {}) {
   const t = normalizeStudioTuning(tuning)
   const customMaterialTuning = hasStudioMaterialTuning(t)
   const outlineColor = new THREE.Color(t.outlineColor)
@@ -221,7 +292,9 @@ export function applyStudioTuning(root, tuning = DEFAULT_STUDIO_TUNING, { scope 
     const currentMaterials = getStudioObjectMaterials(object)
     releaseReplacedStudioMaterials(object, currentMaterials)
     const materials = customMaterialTuning
-      ? isolateStudioObjectMaterials(object, currentMaterials)
+      ? (shareKey && scope === 'root'
+        ? shareStudioObjectMaterials(object, currentMaterials, shareKey)
+        : isolateStudioObjectMaterials(object, currentMaterials))
       : scope === 'part'
         ? getOwnedStudioObjectMaterials(object)
         : currentMaterials
@@ -574,7 +647,8 @@ function StudioTunedRuntimeGroup({ itemId, children, materialTuning = true, snap
   // but not passive effects after hiding an already mounted model subtree.
   useLayoutEffect(() => {
     if (!groupRef.current) return
-    if (materialTuning) applyStudioTuning(groupRef.current, tuning)
+    // Runtime placements of one item share one tuned clone per source material; the title snapshot keeps per-mesh clones.
+    if (materialTuning) applyStudioTuning(groupRef.current, tuning, { shareKey: snapshot ? null : itemId })
     applySavedStudioPartTunings(groupRef.current, itemId, tunings, { materialTuning })
     syncTextureDecals(groupRef.current, decals)
     invalidate()

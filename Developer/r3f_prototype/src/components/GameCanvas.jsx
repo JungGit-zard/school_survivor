@@ -113,7 +113,7 @@ export default function GameCanvas({ gameKey, phase }) {
       shadows
       gl={{ stencil: true }}
       frameloop={isMatildaContactDeath || warmupPending || racerOverlayOpen ? 'never' : 'always'}
-      style={{ width: '100%', height: '100%', background: canvasBackground, display: 'block', filter: matildaGrayscale ? 'grayscale(1)' : 'grayscale(0)', transition: isMatildaContactDeath ? `filter ${MATILDA_KISS_GRAYSCALE_FADE_MS}ms ease` : 'none' }}
+      style={{ width: '100%', height: '100%', background: canvasBackground, display: 'block', filter: matildaGrayscale ? 'grayscale(1)' : isMatildaContactDeath ? 'grayscale(0)' : 'none', transition: isMatildaContactDeath ? `filter ${MATILDA_KISS_GRAYSCALE_FADE_MS}ms ease` : 'none' }}
     >
       {import.meta.env.DEV && <DevQaHandle />}
       <RedrawFrozenOnResize active={isMatildaContactDeath} />

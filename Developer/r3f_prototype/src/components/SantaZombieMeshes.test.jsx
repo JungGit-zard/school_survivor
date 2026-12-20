@@ -88,6 +88,15 @@ describe('Santa zombie registry', () => {
     expect(outline.attributes.position.count).toBe(body.attributes.position.count)
     expect(outline.attributes.normal).toBeUndefined()
   })
+
+  it("Rudolph's eyes are white with only a faint glow (coloured or glowing eyes are Matilda-only)", () => {
+    const eyes = SANTA_SLEIGH_RIG.deerHead.blocks.filter(([name]) => name === 'deerEyeL' || name === 'deerEyeR')
+    expect(eyes).toHaveLength(2)
+    for (const [, , , hex, emissive] of eyes) {
+      expect(hex).toBe(0xffffff)
+      expect(emissive).toBeLessThanOrEqual(0.1)
+    }
+  })
 })
 
 describe('Santa zombie poses', () => {

@@ -368,35 +368,91 @@ function paintSleigh(ctx, x, y) {
   ctx.fill()
 }
 
-export function paintWindowOverlay(ctx, scene, t, width = OVERLAY_W, height = OVERLAY_H) {
-  ctx.clearRect(0, 0, width, height)
-  if (scene.santa) {
-    const sleigh = santaSleighPosition(t, width, height)
-    if (sleigh) paintSleigh(ctx, sleigh.x, sleigh.y)
-  }
-  if (scene.snow) {
-    ctx.fillStyle = 'rgba(255,255,255,0.92)'
-    for (let i = 0; i < 44; i += 1) {
-      const speed = 9 + hash(i + 3) * 12
-      const r = 0.9 + hash(i + 9) * 1.5
-      const fx = (hash(i) * width + Math.sin(t * 0.9 + i) * 5 + width) % width
-      const fy = (hash(i + 20) * height + t * speed) % height
-      ctx.beginPath()
-      ctx.arc(fx, fy, r, 0, Math.PI * 2)
-      ctx.fill()
-    }
+// Snow + sleigh without a canvas re-upload (2026-12-20, AUDIT gap 34): the 240x168 canvas used to be repainted and
+// re-uploaded to the GPU 12 times a second. Now the sleigh drawing is painted ONCE into a small sprite and the window
+// shader places it and draws the 44 flakes. Same flakes (same hash, speed, radius, 0.92 white), same sleigh path, same
+// 12 updates a second; only uniforms change per update. Canvas pixel space throughout (x right, y down).
+const SNOW_FLAKES = Object.freeze(Array.from({ length: 44 }, (_, i) => Object.freeze({
+  x: hash(i) * OVERLAY_W,
+  y: hash(i + 20) * OVERLAY_H,
+  speed: 9 + hash(i + 3) * 12,
+  r: 0.9 + hash(i + 9) * 1.5,
+  phase: i,
+})))
+// The sleigh drawing spans x -24..69, y -38..12 around santaSleighPosition; the sprite holds it with a margin.
+export const SLEIGH_SPRITE = Object.freeze({ width: 96, height: 52, originX: 26, originY: 40 })
+
+// Flake i at time t, canvas px — the exact formula the canvas painter used.
+export function snowFlakePosition(i, t, width = OVERLAY_W, height = OVERLAY_H) {
+  const f = SNOW_FLAKES[i]
+  return {
+    x: (f.x + Math.sin(t * 0.9 + f.phase) * 5 + width) % width,
+    y: (f.y + t * f.speed) % height,
+    r: f.r,
   }
 }
 
+const OVERLAY_VERTEX = /* glsl */`
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`
+const OVERLAY_FRAGMENT = /* glsl */`
+varying vec2 vUv;
+uniform vec2 uSize;
+uniform vec3 uFlakes[${SNOW_FLAKES.length}];
+uniform float uSnow;
+uniform vec3 uSleigh;
+uniform sampler2D uSprite;
+uniform vec4 uSpriteRect;
+void main() {
+  vec2 px = vec2(vUv.x, 1.0 - vUv.y) * uSize;
+  vec4 sleigh = vec4(0.0);
+  if (uSleigh.z > 0.5) {
+    vec2 s = (px - uSleigh.xy + uSpriteRect.zw) / uSpriteRect.xy;
+    if (s.x >= 0.0 && s.y >= 0.0 && s.x <= 1.0 && s.y <= 1.0) sleigh = texture2D(uSprite, vec2(s.x, 1.0 - s.y));
+  }
+  float snow = 0.0;
+  if (uSnow > 0.5) {
+    for (int i = 0; i < ${SNOW_FLAKES.length}; i++) {
+      vec3 f = uFlakes[i];
+      float c = 0.92 * clamp(f.z + 0.5 - distance(px, f.xy), 0.0, 1.0);
+      snow += c * (1.0 - snow);
+    }
+  }
+  float a = snow + sleigh.a * (1.0 - snow);
+  if (a <= 0.0) discard;
+  gl_FragColor = vec4((vec3(snow) + sleigh.rgb * sleigh.a * (1.0 - snow)) / a, a);
+  #include <colorspace_fragment>
+}`
+
 export function createRosariWindowOverlay() {
-  const surface = makeCanvas(OVERLAY_W, OVERLAY_H)
-  const texture = surface ? new THREE.CanvasTexture(surface.canvas) : new THREE.Texture()
+  const sprite = makeCanvas(SLEIGH_SPRITE.width, SLEIGH_SPRITE.height)
+  if (sprite) paintSleigh(sprite.ctx, SLEIGH_SPRITE.originX, SLEIGH_SPRITE.originY)
+  const texture = sprite ? new THREE.CanvasTexture(sprite.canvas) : new THREE.Texture()
   texture.colorSpace = THREE.SRGBColorSpace
   texture.minFilter = THREE.LinearFilter
   texture.generateMipmaps = false
   const glass = ROSARI_WINDOW_GLASS
   const geometry = new THREE.PlaneGeometry(glass.width, glass.height)
-  const material = new THREE.MeshBasicMaterial({ name: 'rosari_window_overlay', map: texture, transparent: true, depthWrite: false, toneMapped: false })
+  const flakes = SNOW_FLAKES.map(() => new THREE.Vector3())
+  const uniforms = {
+    uSize: { value: new THREE.Vector2(OVERLAY_W, OVERLAY_H) },
+    uFlakes: { value: flakes },
+    uSnow: { value: 0 },
+    uSleigh: { value: new THREE.Vector3() },
+    uSprite: { value: texture },
+    uSpriteRect: { value: new THREE.Vector4(SLEIGH_SPRITE.width, SLEIGH_SPRITE.height, SLEIGH_SPRITE.originX, SLEIGH_SPRITE.originY) },
+  }
+  const material = new THREE.ShaderMaterial({
+    name: 'rosari_window_overlay',
+    uniforms,
+    vertexShader: OVERLAY_VERTEX,
+    fragmentShader: OVERLAY_FRAGMENT,
+    transparent: true,
+    depthWrite: false,
+  })
   const mesh = new THREE.Mesh(geometry, material)
   mesh.name = 'rosari_window_overlay'
   mesh.position.set(glass.x, glass.y, glass.z + 0.002)
@@ -410,12 +466,19 @@ export function createRosariWindowOverlay() {
     mesh.visible = Boolean(next && (next.snow || next.santa))
   }
   setScene(null)
-  // Repaint at most OVERLAY_FPS times a second, and only while visible.
+  // Move the flakes and the sleigh at most OVERLAY_FPS times a second, and only while visible (uniforms only).
   const tick = (t) => {
-    if (!mesh.visible || !surface || t - lastPaint < 1 / OVERLAY_FPS) return false
+    if (!mesh.visible || t - lastPaint < 1 / OVERLAY_FPS) return false
     lastPaint = t
-    paintWindowOverlay(surface.ctx, scene, t)
-    texture.needsUpdate = true
+    uniforms.uSnow.value = scene.snow ? 1 : 0
+    if (scene.snow) {
+      for (let i = 0; i < flakes.length; i += 1) {
+        const f = snowFlakePosition(i, t)
+        flakes[i].set(f.x, f.y, f.r)
+      }
+    }
+    const sleigh = scene.santa ? santaSleighPosition(t) : null
+    uniforms.uSleigh.value.set(sleigh?.x ?? 0, sleigh?.y ?? 0, sleigh ? 1 : 0)
     return true
   }
   const dispose = () => {

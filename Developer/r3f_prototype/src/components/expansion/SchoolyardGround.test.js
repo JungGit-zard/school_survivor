@@ -110,3 +110,57 @@ describe('stage6 textured ground', () => {
     disposeSchoolyardGround(ground)
   })
 })
+
+// AUDIT gap 9 (2026-12-20): flat outdoor ground is unlit, with the lit toon shade pre-multiplied.
+describe('stage 6-8 unlit ground', () => {
+  const fs = () => import('node:fs')
+  it('flat ground surfaces are MeshBasicMaterial carrying their stage shade; the non-flat scatter stays toon', async () => {
+    const { getSchoolyardGroundMaterial, getExpansionGroundShade, expansionGroundStageOf } = await import('./schoolyardGround.js')
+    const ground = createSchoolyardGround(CASES[0][1])
+    const meshes = ground.children.filter((m) => m.isMesh && m.name !== 'schoolyard-ground-lane-numbers')
+    expect(meshes.length).toBeGreaterThan(4)
+    for (const m of meshes) {
+      expect(m.material.isMeshBasicMaterial, m.name).toBe(true)
+      expect(m.material.groundShade.equals(getExpansionGroundShade('stage6')), m.name).toBe(true)
+    }
+    expect(expansionGroundStageOf('market-sidewalk')).toBe('stage8')
+    expect(expansionGroundStageOf('village-paver')).toBe('stage7')
+    expect(expansionGroundStageOf('wear')).toBe('stage6')
+    const scatter = getSchoolyardGroundMaterial('scatter', { map: 'kerb', color: '#ffffff', vertexColors: true, lit: true })
+    expect(scatter.isMeshToonMaterial).toBe(true)
+    // Shade of the flat +Y toon ground: (ambient + key + rim) / π, both directionals on the top gradient step.
+    const s6 = getExpansionGroundShade('stage6')
+    expect(s6.r).toBeCloseTo((new THREE.Color('#8A8798').r * 0.42 + 3.4 + new THREE.Color('#FFE2B0').r * 0.85) / Math.PI, 5)
+    expect(getExpansionGroundShade('stage7').b).toBeLessThan(s6.b) // warm key light on 7/8
+  })
+
+  it('the shader patch keeps colour and emissiveIntensity live (Studio tuning), has no emissive property, and survives clone()', async () => {
+    const { getSchoolyardGroundMaterial } = await import('./schoolyardGround.js')
+    const m = getSchoolyardGroundMaterial('track')
+    const shader = { uniforms: {}, fragmentShader: THREE.ShaderLib.basic.fragmentShader }
+    m.onBeforeCompile.call(m, shader)
+    expect(shader.fragmentShader).toContain('vec4 diffuseColor = vec4( diffuse * uGroundShade + uGroundGlow, opacity );')
+    expect(shader.fragmentShader).not.toContain('vec4 diffuseColor = vec4( diffuse, opacity );')
+    m.emissiveIntensity = 0.14
+    expect(shader.uniforms.uGroundGlow.value.r).toBeCloseTo(m.color.r * 0.14, 6)
+    // three r164 writes uniforms.emissive for any material with an `emissive`; MeshBasic has none -> the frame throws.
+    expect(m.emissive).toBeUndefined()
+    const copy = m.clone()
+    expect(copy.isMeshBasicMaterial).toBe(true)
+    expect(copy.groundShade).toBe(m.groundShade)
+    expect(copy.emissive).toBeUndefined()
+    expect(copy.emissiveIntensity).toBe(0.14)
+    expect(copy.onBeforeCompile).toBe(m.onBeforeCompile)
+    expect(copy.customProgramCacheKey()).toBe('expansion-ground-unlit-v1')
+    m.emissiveIntensity = 0.04
+  })
+
+  it('the light rig matches the lights Game.jsx and BusRampageScene.jsx actually mount', async () => {
+    const { readFileSync } = await fs()
+    for (const file of ['src/components/Game.jsx', 'src/components/BusRampageScene.jsx']) {
+      const src = readFileSync(resolve(process.cwd(), file), 'utf8')
+      expect(src, file).toMatch(/position=\{\[-10, 22, 12\]\}/)
+      expect(src, file).toMatch(/position=\{\[10, 12, -10\]\} intensity=\{0\.85\}/)
+    }
+  })
+})

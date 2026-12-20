@@ -63,6 +63,36 @@ describe('RosariRoom screen-space outline CSS pixel math', () => {
       expect(mapDisposed).not.toHaveBeenCalled()
     } finally { cachedGeometry.dispose(); cachedMap.dispose() }
   })
+  // AUDIT gap 34 (2026-12-20): one toon material per (GLB material, garment slot) and one hull material per clone.
+  it('mounts the room Rosari with deduped surface materials and one shared hull material', () => {
+    const source = new THREE.Group()
+    const skin = new THREE.MeshStandardMaterial({ name: 'skin', color: 0xf0c8b0 })
+    const jacket = new THREE.MeshStandardMaterial({ name: 'jacket', color: 0xd42020 })
+    for (const [name, material] of [['arm_l', skin], ['arm_r', skin], ['left_upper_leg', skin], ['right_upper_leg', skin], ['torso', jacket], ['sleeve', jacket]]) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(), material)
+      mesh.name = name
+      source.add(mesh)
+    }
+    const parent = new THREE.Group()
+    const gl = { getSize: (v) => v.set(400, 300) }
+    const cleanup = Room.mountRosariModel(parent, source, {}, gl, 'winter')
+    try {
+      const surfaces = [], hulls = []
+      parent.traverse((node) => { if (node.isMesh) (node.userData.isOutline ? hulls : surfaces).push(node) })
+      const byName = (name) => surfaces.find((m) => m.name === name)
+      expect(surfaces.filter((m) => !m.userData?.ownedGeometry && !m.parent?.userData?.ownedGeometry)).toHaveLength(6)
+      expect(byName('arm_l').material).toBe(byName('arm_r').material)
+      expect(byName('torso').material).toBe(byName('sleeve').material)
+      expect(byName('left_upper_leg').material).toBe(byName('right_upper_leg').material)
+      // Winter tights recolour the legs only; the arms keep the skin colour.
+      expect(byName('left_upper_leg').material).not.toBe(byName('arm_l').material)
+      expect(byName('left_upper_leg').material.color.equals(byName('arm_l').material.color)).toBe(false)
+      expect(byName('arm_l').material.stencilWrite).toBe(true)
+      expect(hulls.length).toBe(surfaces.length)
+      expect(new Set(hulls.map((h) => h.material)).size).toBe(1)
+      expect(hulls[0].material.opacity).toBe(0.96)
+    } finally { cleanup() }
+  })
   it('initializes the actual shader at current CSS size, then updates on resize without DPR multiplication', () => {
     let size = new THREE.Vector2(219, 220)
     const material = makeOutlineMaterial(() => size)

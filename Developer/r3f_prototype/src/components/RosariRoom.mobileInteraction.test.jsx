@@ -15,6 +15,7 @@ vi.mock('@react-three/drei', () => ({ Html: ({ children }) => children, useGLTF:
 import RosariRoom, { RosariModel, RoomErrorBoundary, getRosariCameraLayout, getRosariRoomLayout } from './RosariRoom.jsx'
 import { ROSARI_ROOM_FRAME_CORNERS } from '../lib/rosariRoomCamera.js'
 import { roomRadio } from '../lib/roomRadio.js'
+import rosariGlbUrl from '../assets/models/PLAYER_wholebody_refined_t_efe49b7c.glb?url'
 
 let container, root
 const button = (label) => container.querySelector(`[aria-label="${label}"]`)
@@ -193,7 +194,7 @@ describe('wardrobe close and scrolling', () => {
       act(() => root.render(<RoomErrorBoundary><RosariModel refObject={{current:null}} limbRefs={{current:{}}} /></RoomErrorBoundary>))
       expect(container.querySelector('[role="alert"]')).not.toBeNull()
       fire(container.querySelector('button'),'click')
-      expect(useGLTF.clear).toHaveBeenCalledExactlyOnceWith('/assets/rosari-room/PLAYER_wholebody_refined_t_efe49b7c.glb')
+      expect(useGLTF.clear).toHaveBeenCalledExactlyOnceWith(rosariGlbUrl)
       expect(container.querySelector('[role="alert"]')).toBeNull()
     } finally { errors.mockRestore(); useGLTF.mockReset(); useGLTF.clear.mockReset() }
   })

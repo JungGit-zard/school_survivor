@@ -374,4 +374,6 @@ export default function PlayerRosariModel({ groupRef, movingRef, animateRef = nu
   )
 }
 
-useGLTF.preload(PLAYER_ROSARI_MODEL_URL)
+// No module-level preload (2026-12-20, AUDIT gap 25): gameplay draws v9 by default, so a boot fetch of this GLB was
+// wasted. Players on this appearance load it at stage entry (Player mounts it behind the game's loading screen) and
+// MiniRosari reuses that cached load; the Rosari room imports the same URL.

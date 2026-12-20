@@ -29,7 +29,10 @@ function scaleToRoot(surface, root, target) {
 }
 
 // Share the authored surface's silhouette stencil; never draw black inside it.
+// Every hull of one clone shares ONE outline material (2026-12-20, AUDIT gap 19: was one per hull, about 40 identical
+// copies). Studio part-level outline tuning still isolates the hulls of that part with their own clones.
 export function addPlayerV9Outlines(root, thickness = PLAYER_OUTLINE_THICKNESS_PREVIEW) {
+  let hullMaterial = null
   const surfaces = []
   root.traverse((object) => {
     if (object.isMesh && !object.userData.studioRenderOutline) surfaces.push(object)
@@ -49,9 +52,11 @@ export function addPlayerV9Outlines(root, thickness = PLAYER_OUTLINE_THICKNESS_P
     geometry.computeBoundingBox()
     const center = geometry.boundingBox.getCenter(new THREE.Vector3())
     geometry.translate(-center.x, -center.y, -center.z)
-    const material = outlineMat()
-    material.stencilRef = 3
-    const hull = new THREE.Mesh(geometry, material)
+    if (!hullMaterial) {
+      hullMaterial = outlineMat()
+      hullMaterial.stencilRef = 3
+    }
+    const hull = new THREE.Mesh(geometry, hullMaterial)
     hull.name = `${surface.name}_outline`
     hull.position.copy(center)
     // 축별 역산: scale_i = 1 + t / h_i (h_i = 모델 루트 단위 half-extent). 박스·회전체

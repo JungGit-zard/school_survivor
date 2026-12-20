@@ -442,9 +442,11 @@ export function getSlteraGeometries() {
   const head = glowGeo(SLTERA_GLOW_PARTS.filter((p) => p[5] === 'head'))
   const tail = glowGeo(SLTERA_GLOW_PARTS.filter((p) => p[5] === 'tail'))
   head.computeVertexNormals(); tail.computeVertexNormals()
-  const tailHull = buildHull(tail)
+  // 세 외곽선 헐(차체·검은 묶음·꼬리등)은 같은 재질·같은 renderOrder라 한 지오메트리로 병합한다(2026-12-20, AUDIT 33:
+  // 드로우콜 3→1). 헐은 스텐실을 읽기만 하고 같은 검정 0.96이라 그리는 순서가 바뀌어도 픽셀이 같다.
+  const hull = mergeAndDispose([silverHull, darkHull, buildHull(tail)])
   const wordmark = new THREE.PlaneGeometry(...SLTERA_WORDMARK.size)
-  _geometries = Object.freeze({ silver, silverHull, dark, darkHull, head, tail, tailHull, wordmark })
+  _geometries = Object.freeze({ silver, dark, head, tail, hull, wordmark })
   return _geometries
 }
 
@@ -535,9 +537,7 @@ export default function SlteraCar({ telegraph = -1, telegraphRef = null, ...prop
           scale={[...SLTERA_TAILLIGHT_FX.haloScale, 1]} renderOrder={5} userData={lampData} />
       ))}
       <mesh name="slteraTailSpill" geometry={getTailSpillGeometry()} material={materials.tailSpill} renderOrder={4} userData={lampData} dispose={null} />
-      <mesh geometry={geo.silverHull} material={materials.outline} renderOrder={1} userData={{ studioNonFocusable: true }} dispose={null} />
-      <mesh geometry={geo.darkHull} material={materials.outline} renderOrder={1} userData={{ studioNonFocusable: true }} dispose={null} />
-      <mesh geometry={geo.tailHull} material={materials.outline} renderOrder={1} userData={{ studioNonFocusable: true }} dispose={null} />
+      <mesh geometry={geo.hull} material={materials.outline} renderOrder={1} userData={{ studioNonFocusable: true }} dispose={null} />
       <mesh geometry={geo.wordmark} position={SLTERA_WORDMARK.position} rotation={[0, Math.PI, 0]} renderOrder={3} dispose={null}>
         <meshBasicMaterial map={wordmark} transparent depthWrite={false} toneMapped={false} />
       </mesh>

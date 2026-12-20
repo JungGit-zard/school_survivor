@@ -178,13 +178,14 @@ describe('Sltera parody car visual', () => {
     const geos = getSlteraGeometries()
     expect(getSlteraGeometries()).toBe(geos)
     const model = tris(geos.silver) + tris(geos.dark) + tris(geos.head) + tris(geos.tail) + tris(geos.wordmark)
-    const rendered = model + tris(geos.silverHull) + tris(geos.darkHull) + tris(geos.tailHull)
+    const rendered = model + tris(geos.hull)
     // 2026-11-15: the yankee driver (regent, headband, white coat) raised the total from ~2.8k to ~4.0k triangles
     expect(model).toBeLessThan(2500)
     expect(rendered).toBeLessThan(4200) // including the outline hulls
-    // one <mesh> per shared geometry: 4 materials + 3 outline hulls + wordmark
-    // 8 body/outline/wordmark meshes + headlight ground beam + red tail ground spill (11-22); halos are sprites
-    expect(source.match(/<mesh /g)).toHaveLength(10)
+    // one <mesh> per shared geometry: 4 materials + 1 merged outline hull (3 before 2026-12-20, AUDIT 33) + wordmark
+    // 6 body/outline/wordmark meshes + headlight ground beam + red tail ground spill (11-22); halos are sprites
+    expect(source.match(/<mesh /g)).toHaveLength(8)
+    expect(Object.keys(geos)).not.toContain('silverHull')
     expect(source.match(/<sprite /g)).toHaveLength(2) // headlamp halos (one JSX sprite mapped over two lamps) + tail bar halo
     expect(source).not.toMatch(/<(pointLight|spotLight|rectAreaLight)/) // no real lights — cheap additive cards only
     expect(source).not.toMatch(/<(planeGeometry|boxGeometry|sphereGeometry|cylinderGeometry)/)

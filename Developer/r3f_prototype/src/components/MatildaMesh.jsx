@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { useFrame, useLoader } from '@react-three/fiber'
 import * as THREE from 'three'
 import matildaFaceTextureUrl from '../assets/character/matilda_face_texture.webp'
 import { PLAYER_MESH_RAW_HEIGHT, PLAYER_MESH_SCALE, PLAYER_MESH_WORLD_HEIGHT } from '../lib/characterVisualScale.js'
-import { inflateScale, outlineMat, toonMat } from '../lib/toon.js'
+import { getCachedBoxGeo, inflateScale, outlineMat, toonMat } from '../lib/toon.js'
 import StudioTunedGroup, { composeStudioPartPosition, composeStudioPartRotation } from './StudioTunedGroup.jsx'
 import { registerMatildaKissRig } from '../lib/matildaKissDeath.js'
 
@@ -152,12 +152,26 @@ const MATILDA_KISS_HAND_LOCAL = Object.freeze([0, -0.36, 0])
 const MATILDA_KISS_MOUTH_LOCAL = Object.freeze([0, -0.13, 0.3])
 const AXES = ['x', 'y', 'z']
 
+// Shared, never-disposed caches (2026-12-20, AUDIT gap 20): a spawn after the exit opens used to build 31 box
+// geometries and 62 materials mid-run. Same sizes, colours, emissive values and outline (0.96) as before.
+// Materials stay Matilda-private, not the global toon cache: Studio's default-tuning pass writes into the materials it
+// finds (emissiveIntensity, colour), so sharing them with other objects would let Matilda's pass restyle those.
+const matildaToonMats = new Map()
+let matildaOutlineMat = null
+function getMatildaToonMat(color, emissive) {
+  const key = `${color},${emissive}`
+  let material = matildaToonMats.get(key)
+  if (!material) { material = toonMat(color, emissive); matildaToonMats.set(key, material) }
+  return material
+}
+export function getMatildaMaterialCount() {
+  return matildaToonMats.size + (matildaOutlineMat ? 1 : 0)
+}
+
 function Part({ groupRef = null, size, position, rotation = [0, 0, 0], color, emissive = 0.1, outlineScale = 1.06 }) {
-  const geo = useMemo(() => new THREE.BoxGeometry(...size), [size.join(',')])
-  const mat = useMemo(() => toonMat(color, emissive), [color, emissive])
-  const outMat = useMemo(() => outlineMat(0.96), [])
-  // Per-mount resources: release them so every Matilda spawn does not leak GPU buffers.
-  useEffect(() => () => { geo.dispose(); mat.dispose(); outMat.dispose() }, [geo, mat, outMat])
+  const geo = getCachedBoxGeo(size[0], size[1], size[2])
+  const mat = getMatildaToonMat(color, emissive)
+  const outMat = matildaOutlineMat ??= outlineMat(0.96)
   const outline = inflateScale(outlineScale)
 
   return (

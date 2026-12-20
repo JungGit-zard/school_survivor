@@ -27,7 +27,7 @@ import { ROSARI_FOLLOW_TARGET_Y, clampRosariFollowTarget, getRosariCameraLayout 
 import { BACKGROUND_OUTLINE_SCALE } from '../lib/backgroundOutline.js'
 import RosariRadioPanel, { RosariRadioButton } from './RosariRadioPanel.jsx'
 import { roomRadio } from '../lib/roomRadio.js'
-import { DEFAULT_ROSARI_OUTFIT_ID, applyRosariOutfit, resolveRosariOutfit } from '../lib/rosariOutfits.js'
+import { DEFAULT_ROSARI_OUTFIT_ID, applyRosariOutfit, getRosariGarmentSlot, resolveRosariOutfit } from '../lib/rosariOutfits.js'
 import { loadPlayerOutfit, savePlayerOutfit } from '../lib/titleSettings.js'
 import { getOwnedOutfitIds } from '../lib/outfitUnlocks.js'
 import { t as translate, useT } from '../lib/i18n.js'
@@ -37,6 +37,7 @@ import { emitUiSfx } from '../lib/uiSfx.js'
 import { isMobileJoystickEnvironment } from '../lib/mobileInput.js'
 import VirtualJoystick from './VirtualJoystick.jsx'
 import PopupMascotTitle from './PopupMascotTitle.jsx'
+import rosariGlbUrl from '../assets/models/PLAYER_wholebody_refined_t_efe49b7c.glb?url'
 
 // Touch phone/tablet: same detection as the gameplay joystick (ReadyGameApp), so the web page and the
 // Android app (same bundle, same UA rules) show the same hints. Touch players see no keyboard hints.
@@ -56,7 +57,8 @@ export function useRosariTouchInput() {
   return touch
 }
 
-const ROSARI_GLB_URL = '/assets/rosari-room/PLAYER_wholebody_refined_t_efe49b7c.glb'
+// The same hashed GLB PlayerRosariModel imports (2026-12-20, AUDIT gap 25: the duplicate public/assets/rosari-room copy is gone).
+const ROSARI_GLB_URL = rosariGlbUrl
 const rosariLoadErrors = new WeakSet()
 const OUTLINE_STENCIL_REF = 3
 const OUTLINE_WIDTH_PX = 2
@@ -1135,11 +1137,20 @@ export function RosariModel({ refObject, limbRefs, outfitId = DEFAULT_ROSARI_OUT
 
 export function mountRosariModel(parent, source, limbs, gl, outfitId = DEFAULT_ROSARI_OUTFIT_ID) {
   const cloned = source.clone(true)
+  // One toon material per (GLB material, garment slot), not per node (2026-12-20, AUDIT gap 34). The outfit recolours
+  // by slot, and legwear is picked by node name, so the slot is part of the key; same colours as one-per-node.
+  const toonBySource = new Map()
+  const toonFor = (node, mat) => {
+    const key = `${mat.uuid}|${getRosariGarmentSlot(node.name, mat.name) ?? ''}`
+    let material = toonBySource.get(key)
+    if (!material) { material = makeArchiveToonMaterial(mat); toonBySource.set(key, material) }
+    return material
+  }
   cloned.traverse((node) => {
     if (!node.isMesh) return
     if (node.material) node.material = Array.isArray(node.material)
-      ? node.material.map((mat) => makeArchiveToonMaterial(mat))
-      : makeArchiveToonMaterial(node.material)
+      ? node.material.map((mat) => toonFor(node, mat))
+      : toonFor(node, node.material)
     markSurfaceMaterial(node)
   })
   // Outfit recolors only this clone's fresh materials; accessories are room-owned meshes
@@ -1522,9 +1533,11 @@ function applyPixelOutlines(root, getSize) {
   root.traverse((node) => {
     if (node.isMesh && !node.userData?.isOutline && !node.name.startsWith('Decal_')) surfaces.push(node)
   })
+  // Every hull has the same colour, width and stencil, so they share one material (AUDIT gap 34).
+  const hullMaterial = surfaces.length ? makeOutlineMaterial(getSize) : null
   for (const surface of surfaces) {
     const geometry = computeWeldedOutlineNormals(surface.geometry.clone())
-    const hull = new THREE.Mesh(geometry, makeOutlineMaterial(getSize))
+    const hull = new THREE.Mesh(geometry, hullMaterial)
     hull.name = `__outline_${surface.name}`
     hull.renderOrder = 91
     hull.frustumCulled = false

@@ -12,6 +12,7 @@ import {
   composeStudioPartPosition,
   composeStudioPartRotation,
   disposeStudioOwnedMaterials,
+  getSharedStudioCloneCount,
   getStudioTransformProps,
   StudioTuningSnapshotProvider,
 } from './StudioTunedGroup.jsx'
@@ -944,5 +945,119 @@ describe('StudioTunedGroup', () => {
 
     expect(face.material).toBe(faceMaterial)
     expect(face.material.color.getHexString()).toBe('ffffff')
+  })
+
+  // AUDIT gap 13 (2026-12-20): one tuned clone per (item, source material) across meshes and placements.
+  describe('shared tuned clones', () => {
+    const tuned = { color: '#ff0000', colorStrength: 1, outlineColor: '#00ff00' }
+    const buildPlacement = (body, outline) => {
+      const root = new THREE.Group()
+      for (let i = 0; i < 3; i += 1) {
+        const b = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), body)
+        const o = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), outline)
+        root.add(b, o)
+      }
+      return root
+    }
+    const makeOutline = () => {
+      const m = new THREE.MeshBasicMaterial({ color: 0x050209, side: THREE.BackSide, transparent: true, opacity: 0.96 })
+      m.stencilWrite = true
+      m.stencilFunc = THREE.NotEqualStencilFunc
+      return m
+    }
+
+    it('shares one clone per source material across meshes and placements of one item, and disposes it with the last user', () => {
+      const body = new THREE.MeshToonMaterial({ color: 0x223344 })
+      const outline = makeOutline()
+      const a = buildPlacement(body, outline)
+      const b = buildPlacement(body, outline)
+      applyStudioTuning(a, tuned, { shareKey: 'shared-test-item' })
+      applyStudioTuning(b, tuned, { shareKey: 'shared-test-item' })
+      const materials = new Set([...a.children, ...b.children].map((m) => m.material))
+      expect(materials.size).toBe(2)
+      expect(getSharedStudioCloneCount('shared-test-item')).toBe(2)
+      const sharedBody = a.children[0].material
+      expect(sharedBody).not.toBe(body)
+      expect(sharedBody.color.getHexString()).toBe('ff0000')
+      expect(a.children[1].material.color.getHexString()).toBe('00ff00')
+      expect(body.color.getHexString()).toBe('223344')
+      const dispose = vi.spyOn(sharedBody, 'dispose')
+      disposeStudioOwnedMaterials(a)
+      expect(dispose).not.toHaveBeenCalled()
+      disposeStudioOwnedMaterials(b)
+      expect(dispose).toHaveBeenCalledTimes(1)
+      expect(getSharedStudioCloneCount('shared-test-item')).toBe(0)
+    })
+
+    it('part-level tuning still isolates its own meshes from the shared clone', () => {
+      const body = new THREE.MeshToonMaterial({ color: 0x223344 })
+      const root = new THREE.Group()
+      const head = new THREE.Group()
+      const arm = new THREE.Group()
+      head.userData.studioPartId = 'sample-head'
+      arm.userData.studioPartId = 'sample-arm-l'
+      const headMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), body)
+      const armMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), body)
+      head.add(headMesh)
+      arm.add(armMesh)
+      root.add(head, arm)
+      applyStudioTuning(root, tuned, { shareKey: 'shared-part-item' })
+      expect(headMesh.material).toBe(armMesh.material)
+      applySavedStudioPartTunings(root, 'shared-part-item', {
+        'shared-part-item::part::id:sample-head': { color: '#0000ff', colorStrength: 1 },
+      })
+      expect(headMesh.material).not.toBe(armMesh.material)
+      expect(headMesh.material.color.getHexString()).toBe('0000ff')
+      expect(armMesh.material.color.getHexString()).toBe('ff0000')
+      // A later root pass keeps the part's own clone and releases its shared reference.
+      applyStudioTuning(root, tuned, { shareKey: 'shared-part-item' })
+      expect(headMesh.material.userData.studioMaterialOwner).toBe(headMesh.uuid)
+      disposeStudioOwnedMaterials(root)
+      expect(getSharedStudioCloneCount('shared-part-item')).toBe(0)
+    })
+
+    it('runtime StudioTunedGroups of one item share clones; the title snapshot path keeps per-mesh clones', async () => {
+      const { createRoot: createFiberRoot, extend } = await import('@react-three/fiber')
+      extend(THREE)
+      commitFirebaseStudioRuntime({
+        tunings: { 'shared-runtime-item': tuned },
+        sfxTunings: {}, stageBossPreview: {}, decals: {}, propPlacements: {},
+      }, { revision: 2 })
+      const body = new THREE.MeshToonMaterial({ color: 0x223344 })
+      const mount = async (element) => {
+        const root = createFiberRoot(document.createElement('canvas'))
+        const gl = { render: vi.fn(), setSize: vi.fn(), setPixelRatio: vi.fn(),
+          xr: { addEventListener: vi.fn(), removeEventListener: vi.fn() },
+          renderLists: { dispose: vi.fn() }, forceContextLoss: vi.fn() }
+        await root.configure({ gl, frameloop: 'never', size: { width: 64, height: 64, top: 0, left: 0 }, dpr: 1 })
+        globalThis.IS_REACT_ACT_ENVIRONMENT = true
+        await act(async () => { root.render(element) })
+        return root
+      }
+      const meshes = []
+      const Probe = ({ out }) => <mesh material={body} ref={(node) => { if (node && !out.includes(node)) out.push(node) }} />
+      const game = await mount(<>
+        <StudioTunedGroup itemId="shared-runtime-item"><Probe out={meshes} /><Probe out={meshes} /></StudioTunedGroup>
+        <StudioTunedGroup itemId="shared-runtime-item"><Probe out={meshes} /></StudioTunedGroup>
+      </>)
+      expect(meshes).toHaveLength(3)
+      expect(new Set(meshes.map((m) => m.material)).size).toBe(1)
+      expect(meshes[0].material).not.toBe(body)
+      expect(meshes[0].material.color.getHexString()).toBe('ff0000')
+      await act(async () => game.unmount())
+      expect(getSharedStudioCloneCount('shared-runtime-item')).toBe(0)
+
+      const titleMeshes = []
+      const title = await mount(
+        <StudioTuningSnapshotProvider datasets={{ tunings: { 'shared-runtime-item': tuned } }}>
+          <StudioTunedGroup itemId="shared-runtime-item"><Probe out={titleMeshes} /><Probe out={titleMeshes} /></StudioTunedGroup>
+        </StudioTuningSnapshotProvider>,
+      )
+      expect(titleMeshes).toHaveLength(2)
+      expect(new Set(titleMeshes.map((m) => m.material)).size).toBe(2)
+      expect(getSharedStudioCloneCount('shared-runtime-item')).toBe(0)
+      await act(async () => title.unmount())
+      delete globalThis.IS_REACT_ACT_ENVIRONMENT
+    })
   })
 })

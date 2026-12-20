@@ -2,10 +2,10 @@
 //
 // Scope: this module is pure data plus one apply function over an already-cloned scene of
 // PLAYER_wholebody_refined_t_efe49b7c.glb. Two call sites use it, both per clone, never per frame:
-//   - RosariRoom.jsx mountRosariModel      -> the room clone (/assets/rosari-room/<glb>)
+//   - RosariRoom.jsx mountRosariModel      -> the room clone
 //   - PlayerRosariModel.jsx                -> the gameplay/Studio-preview clone of the same
-//                                             bytes (src/assets/models/<glb>), so the stage
-//                                             shows exactly what the room wardrobe shows.
+//                                             GLB (both import src/assets/models/<glb>?url), so the
+//                                             stage shows exactly what the room wardrobe shows.
 // playerV9Outfits.js imports this palette and remaps it onto the different v9 GLB.
 //
 // Still out of scope, and still forbidden here: Firebase/Graphics Studio tuning values,
@@ -38,10 +38,9 @@ export const DEFAULT_ROSARI_OUTFIT_ID = 'default'
 // comparison is apples to apples and the ramp is NOT the thing to adjust — it is shared
 // with every zombie, boss and prop. The values below are v9's, adopted verbatim.
 //
-// Two layers instead of one GLB edit: the same ~366KB GLB is checked in twice, under
-// src/assets/models/ and public/assets/rosari-room/, so patching baseColorFactor would
-// mean two binary diffs nobody can review. Recoloring at clone time covers both call
-// sites from one reviewable place and leaves the asset bytes untouched.
+// Two layers instead of one GLB edit: patching baseColorFactor would mean a binary diff
+// nobody can review. Recoloring at clone time covers both call sites from one reviewable
+// place and leaves the asset bytes untouched.
 //
 // This is deliberately keyed by material name rather than widened into GARMENT_BY_MATERIAL:
 // hair, bag and shoes must stay out of the garment slots, because a slot is also what

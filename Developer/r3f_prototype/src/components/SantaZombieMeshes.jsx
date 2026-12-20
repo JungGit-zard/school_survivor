@@ -58,6 +58,8 @@ export const SANTA_ZOMBIE_COLORS = Object.freeze({
   antler: 0xd9c49a,
   rudolphNose: 0xff2a1a,
   zombieEye: 0xffd84a,
+  // 루돌프 눈: 흰색 + 약한 발광 0.1 (12-20 규칙: 색 있는/빛나는 눈은 마틸다만. 예전엔 노랑 + 발광 0.95)
+  deerEye: 0xffffff,
   sleighRed: 0xb81d26,
   sleighShadow: 0x7e1219,
   sleighGold: 0xe8b53a,
@@ -244,8 +246,8 @@ export const SANTA_SLEIGH_RIG = Object.freeze({
       B('deerSnout', [0.22, 0.18, 0.22], [0, -0.05, 0.25], C.deerBelly, 0.1, 1.04),
       // RUDOLPH'S NOSE: full self-glow (vertex emissive) + halo sphere at runtime.
       B('rudolphNose', [0.14, 0.13, 0.12], [0, -0.01, 0.39], C.rudolphNose, 1.25, 1.03),
-      B('deerEyeL', [0.05, 0.07, 0.06], [-0.155, 0.05, 0.10], C.zombieEye, 0.95, 1.0),
-      B('deerEyeR', [0.05, 0.07, 0.06], [0.155, 0.05, 0.10], C.zombieEye, 0.95, 1.0),
+      B('deerEyeL', [0.05, 0.07, 0.06], [-0.155, 0.05, 0.10], C.deerEye, 0.1, 1.0),
+      B('deerEyeR', [0.05, 0.07, 0.06], [0.155, 0.05, 0.10], C.deerEye, 0.1, 1.0),
       B('deerEarL', [0.14, 0.06, 0.09], [-0.20, 0.12, -0.06], C.deerFurDark, 0.06, 1.03, [0, 0, 0.5]),
       B('deerEarR', [0.14, 0.06, 0.09], [0.20, 0.12, -0.06], C.deerFurDark, 0.06, 1.03, [0, 0, -0.5]),
       B('antlerL', [0.05, 0.30, 0.05], [-0.10, 0.28, -0.08], C.antler, 0.12, 1.03, [-0.2, 0, 0.35]),

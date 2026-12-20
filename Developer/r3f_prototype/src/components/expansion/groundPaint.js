@@ -74,6 +74,7 @@ export function createGroundPaint() {
 
 // ── Low 3D scatter (grass tufts, flowers, leaves, balls): a few centimetres tall, no colliders, one merged mesh ──
 // The material is a ground material, so it never writes the outline stencil (zombie outlines stay visible over it).
+// It stays lit toon (`lit: true`): blades, flowers and balls are not flat, unlike the unlit ground under them.
 export function createGroundScatter() {
   const pos = [], nor = [], uv = [], col = [], color = new THREE.Color()
   const a = new THREE.Vector3(), b = new THREE.Vector3(), n = new THREE.Vector3()
@@ -114,7 +115,7 @@ export function createGroundScatter() {
       const g = new THREE.BufferGeometry()
       for (const [key, array, size] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['color', col, 3]]) g.setAttribute(key, new THREE.BufferAttribute(Float32Array.from(array), size))
       g.computeBoundingSphere()
-      const mesh = new THREE.Mesh(g, getSchoolyardGroundMaterial('scatter', { map: 'kerb', color: '#ffffff', vertexColors: true }))
+      const mesh = new THREE.Mesh(g, getSchoolyardGroundMaterial('scatter', { map: 'kerb', color: '#ffffff', vertexColors: true, lit: true }))
       mesh.name = name; mesh.userData.schoolyardOwnedGeometry = true; mesh.matrixAutoUpdate = false
       return mesh
     },

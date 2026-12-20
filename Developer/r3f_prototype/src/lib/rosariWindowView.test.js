@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { describeRosariBedroomParts, ROSARI_SHELF_SLOTS } from './rosariBedroomMesh.js'
 import { windowSceneFor } from './rosariRoom.js'
-import { SANTA_PASS_DURATION_SEC, SANTA_PASS_PERIOD_SEC, createRosariRoomDecor, createRosariWindowOverlay, formatRosariScore, santaSleighPosition } from './rosariWindowView.js'
+import { SANTA_PASS_DURATION_SEC, SANTA_PASS_PERIOD_SEC, createRosariRoomDecor, createRosariWindowOverlay, formatRosariScore, santaSleighPosition, snowFlakePosition } from './rosariWindowView.js'
 
 describe('record shelf display', () => {
   it('puts one trophy per cleared stage and one miniature per defeated boss on the shelf', () => {
@@ -49,5 +49,30 @@ describe('window view', () => {
       overlay.setScene(windowSceneFor(new Date(2026, 11, 1, 12)))
       expect(overlay.mesh.visible).toBe(true)
     } finally { decor.dispose(); overlay.dispose() }
+  })
+
+  // AUDIT gap 34 (2026-12-20): snow and sleigh move through shader uniforms 12 times a second; the texture is the
+  // one-time sleigh sprite and is never re-uploaded.
+  it('animates the snow and sleigh through uniforms without re-uploading a texture', () => {
+    const overlay = createRosariWindowOverlay()
+    try {
+      const winter = windowSceneFor(new Date(2026, 11, 1, 12))
+      overlay.setScene(winter)
+      const { uniforms } = overlay.mesh.material
+      const textureVersion = uniforms.uSprite.value.version
+      const t = SANTA_PASS_DURATION_SEC / 2
+      expect(overlay.tick(t)).toBe(true)
+      expect(overlay.tick(t + 0.01)).toBe(false) // still capped at 12 updates a second
+      expect(uniforms.uSnow.value).toBe(winter.snow ? 1 : 0)
+      if (winter.snow) {
+        const flake = snowFlakePosition(7, t)
+        expect(uniforms.uFlakes.value[7].toArray()).toEqual([flake.x, flake.y, flake.r])
+      }
+      const sleigh = santaSleighPosition(t)
+      expect(uniforms.uSleigh.value.toArray()).toEqual(winter.santa ? [sleigh.x, sleigh.y, 1] : [0, 0, 0])
+      expect(overlay.tick(t + 1)).toBe(true)
+      expect(uniforms.uSprite.value.version).toBe(textureVersion)
+      expect(winter.snow || winter.santa).toBe(true)
+    } finally { overlay.dispose() }
   })
 })

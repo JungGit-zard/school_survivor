@@ -14,7 +14,7 @@ vi.mock('react', async (importOriginal) => ({
 vi.mock('@react-three/fiber', () => ({ useFrame: (frame) => { runtime.frame = frame }, useThree: () => ({}) }))
 vi.mock('@react-three/drei', () => ({ useGLTF: Object.assign(() => ({ scene: runtime.scene }), { preload: () => {} }) }))
 
-import PlayerV9Model, { PLAYER_V9_RAW_HEIGHT, PLAYER_V9_RAW_MIN_Y, setPlayerV9Flash } from './PlayerV9Model.jsx'
+import PlayerV9Model, { PLAYER_V9_RAW_HEIGHT, PLAYER_V9_RAW_MIN_Y, clonePlayerV9Scene, setPlayerV9Flash } from './PlayerV9Model.jsx'
 import StudioTunedGroup, { applySavedStudioPartTunings, applyStudioTuning, findStudioPartByKey } from './StudioTunedGroup.jsx'
 import { GRAPHICS_STUDIO_CATALOG } from '../lib/graphicsStudioConfig.js'
 import { PLAYER_OUTLINE_THICKNESS, PLAYER_OUTLINE_THICKNESS_PREVIEW } from '../lib/playerV9Outline.js'
@@ -112,11 +112,38 @@ describe('Player v9 gameplay and Studio runtime model contract', () => {
     expect(hull.material.opacity).toBe(0.7)
   })
 
-  it('keeps the exact copied v9 GLB as the only runtime player asset', () => {
+  it('keeps the copied v9 GLB (face texture as lossless WebP) as the only runtime player asset', () => {
     const assetPath = path.join(packageRoot, 'src/assets/models/PLAYER_v9_final.glb')
     const sourcePath = path.resolve(packageRoot, '../../Graphic_designer/game_resource_library/player_r3f_blender_20261003/10_v9_backpack_viewer/final/PLAYER_v9_final.glb')
 
-    expect(statSync(assetPath).size).toBe(statSync(sourcePath).size)
+    // The runtime GLB is the authored source with ONE change (2026-12-20, AUDIT gap 26): the 1024² face PNG is stored
+    // as lossless WebP (EXT_texture_webp, pixel-identical, 389,120 → 312,828 bytes). Everything else is byte-for-byte.
+    const parse = (file) => {
+      const buffer = readFileSync(file)
+      const jsonLength = buffer.readUInt32LE(12)
+      const json = JSON.parse(buffer.toString('utf8', 20, 20 + jsonLength))
+      const bin = 20 + jsonLength + 8
+      const view = (index) => buffer.subarray(bin + (json.bufferViews[index].byteOffset ?? 0), bin + (json.bufferViews[index].byteOffset ?? 0) + json.bufferViews[index].byteLength)
+      return { json, view }
+    }
+    const runtimeGlb = parse(assetPath)
+    const authored = parse(sourcePath)
+    expect(statSync(assetPath).size).toBe(312828)
+    const faceImage = runtimeGlb.json.images.findIndex((image) => image.name === 'PLAYER_v9_face_surface_uv')
+    expect(runtimeGlb.json.images[faceImage].mimeType).toBe('image/webp')
+    expect(runtimeGlb.json.extensionsRequired).toEqual(['EXT_texture_webp'])
+    expect(runtimeGlb.json.textures.filter((texture) => texture.extensions?.EXT_texture_webp?.source === faceImage)).toHaveLength(1)
+    const webp = runtimeGlb.view(runtimeGlb.json.images[faceImage].bufferView)
+    expect(webp.toString('latin1', 0, 4) + webp.toString('latin1', 8, 16)).toBe('RIFFWEBPVP8L') // lossless
+    expect(1 + (webp.readUInt32LE(21) & 0x3fff)).toBe(1024) // width
+    for (const key of ['nodes', 'meshes', 'materials', 'accessors', 'samplers', 'scenes', 'skins', 'animations']) {
+      expect(runtimeGlb.json[key], key).toEqual(authored.json[key])
+    }
+    expect(runtimeGlb.json.bufferViews).toHaveLength(authored.json.bufferViews.length)
+    for (let i = 0; i < authored.json.bufferViews.length; i += 1) {
+      if (i === runtimeGlb.json.images[faceImage].bufferView) continue
+      expect(Buffer.compare(runtimeGlb.view(i), authored.view(i)), `bufferView ${i}`).toBe(0)
+    }
     expect(read('./PlayerV9Model.jsx')).toContain("import playerV9Url from '../assets/models/PLAYER_v9_final.glb?url'")
     expect(read('./PlayerV9Model.jsx')).not.toContain('player-image2-2026-08-29.glb')
   })
@@ -314,5 +341,38 @@ describe('Player v9 hit flash', () => {
     const source = readFileSync(new URL('./PlayerV9Model.jsx', import.meta.url), 'utf8')
     expect(source).toContain('setPlayerV9Flash(scene, flashMat')
     expect(source).not.toContain('setPlayerV9Flash(modelRef.current')
+  })
+})
+
+// AUDIT gap 19 (2026-12-20): one toon clone per GLB source material and one hull material per clone.
+describe('Player v9 shared clone materials', () => {
+  it('dedupes body clones by source material, shares one hull material, and keeps the thighs apart from the neck', () => {
+    const scene = new THREE.Group()
+    const skin = new THREE.MeshStandardMaterial({ name: 'face_skin', color: 0xf0c8b0 })
+    const jacket = new THREE.MeshStandardMaterial({ name: 'jacket_red', color: 0xd42020 })
+    for (const [name, material] of [['Neck', skin], ['Leg_L_thigh', skin], ['Leg_R_thigh', skin], ['Torso', jacket], ['Sleeve_L', jacket], ['Sleeve_R', jacket]]) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material)
+      mesh.name = name
+      scene.add(mesh)
+    }
+    const count = (root) => {
+      const bodies = new Set(), hulls = new Set()
+      root.traverse((o) => { if (o.isMesh) (o.userData.studioRenderOutline ? hulls : bodies).add(o.material) })
+      return { bodies, hulls }
+    }
+    const plain = clonePlayerV9Scene(scene, true)
+    const { bodies, hulls } = count(plain)
+    // skin (neck) + skin (thighs, own legwear slot) + jacket = 3 body clones for 6 meshes; 6 hulls share 1 material.
+    expect(bodies.size).toBe(3)
+    expect(hulls.size).toBe(1)
+    expect(plain.getObjectByName('Sleeve_L').material).toBe(plain.getObjectByName('Torso').material)
+    expect(plain.getObjectByName('Leg_L_thigh').material).toBe(plain.getObjectByName('Leg_R_thigh').material)
+    expect(plain.getObjectByName('Leg_L_thigh').material).not.toBe(plain.getObjectByName('Neck').material)
+    expect(skin.color.getHex()).toBe(0xf0c8b0)
+
+    // Winter outfit: the thighs become dark tights, the neck stays skin.
+    const winter = clonePlayerV9Scene(scene, true, 'winter')
+    expect(winter.getObjectByName('Leg_L_thigh').material.color.getHexString()).not.toBe(winter.getObjectByName('Neck').material.color.getHexString())
+    expect(winter.getObjectByName('Neck').material.color.equals(plain.getObjectByName('Neck').material.color)).toBe(true)
   })
 })

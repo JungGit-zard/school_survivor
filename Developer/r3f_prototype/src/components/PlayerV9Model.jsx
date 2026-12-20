@@ -4,7 +4,7 @@ import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { toonMat } from '../lib/toon.js'
 import { PLAYER_OUTLINE_THICKNESS, PLAYER_OUTLINE_THICKNESS_PREVIEW, addPlayerV9Outlines } from '../lib/playerV9Outline.js'
-import { applyPlayerV9Outfit } from '../lib/playerV9Outfits.js'
+import { applyPlayerV9Outfit, getPlayerV9GarmentSlot } from '../lib/playerV9Outfits.js'
 import { applyPlayerV9FaceCurve } from '../lib/playerV9FaceCurve.js'
 import { bagSwingState, playerArmActionState } from '../lib/refs.js'
 import { getActivePlayerArmAction, getPlayerArmPose } from '../lib/playerArmAction.js'
@@ -94,6 +94,16 @@ function cloneMaterial(material) {
 
 export function clonePlayerV9Scene(scene, gameplay, outfit = 'default') {
   const cloned = scene.clone(true)
+  // One toon clone per GLB source material (2026-12-20, AUDIT gap 19: 43 meshes → 18 materials instead of 43). The one
+  // per-node recolour (applyPlayerV9Outfit: the thighs share the skin material with the neck but turn into tights under
+  // some outfits) keys its own clone by that node-name slot, so recolouring the thighs never recolours the neck.
+  const toonClones = new Map()
+  const toonFor = (material, object) => {
+    if (!material) return material
+    const key = `${material.uuid}|${getPlayerV9GarmentSlot(object.name, null) ?? ''}`
+    if (!toonClones.has(key)) toonClones.set(key, cloneMaterial(material))
+    return toonClones.get(key)
+  }
   cloned.traverse((object) => {
     if (!object.isMesh) return
     object.castShadow = true
@@ -101,8 +111,8 @@ export function clonePlayerV9Scene(scene, gameplay, outfit = 'default') {
     object.renderOrder = 90
     object.frustumCulled = false
     object.material = Array.isArray(object.material)
-      ? object.material.map(cloneMaterial)
-      : cloneMaterial(object.material)
+      ? object.material.map((material) => toonFor(material, object))
+      : toonFor(object.material, object)
   })
   // Gentler left/right face wrap (Terry 2026-12-05), per clone, before details and outlines.
   applyPlayerV9FaceCurve(cloned)
