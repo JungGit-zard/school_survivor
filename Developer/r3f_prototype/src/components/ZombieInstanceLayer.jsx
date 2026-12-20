@@ -29,6 +29,7 @@ import { beginLookAccessories, createLookAccessoryMeshes, disposeLookAccessoryMe
 import { createInstancedProceduralFaceMaterial } from './ProceduralFaceTestZombie.jsx'
 import { enemyTypeToCode } from '../lib/enemyEntityPool.js'
 import { isChiefTypeCode } from '../lib/stageChiefContent.js'
+import { CROWD_POSE_PHASES, CROWD_POSE_ROW, composeCrowdPartFrame, crowdPosePhaseIndex, fillCrowdPoseRow, writeCrowdPartMatrix } from '../lib/crowdPartPose.js'
 import { createCharacterShadowMesh, writeCharacterShadow, writePuffShadow, ZOMBIE_SHADOW_HEIGHT, ZOMBIE_SHADOW_WIDTH } from '../lib/planarShadow.js'
 // 크리스마스 한정 산타 좀비 XSG·XSL(2026-11-24): 몸통은 SantaZombieLayer(전용 병합 메시)가 그리고, 여기서는
 // 블록 좀비처럼 파트 0개로 체력바·스폰 연기만 붙인다. 그림자도 SantaZombieLayer가 몸 방향에 맞춰 그린다.
@@ -46,7 +47,7 @@ import { ENEMY_RENDER_FAR, POOLED_CHARGE_CUE_PARTS, POOLED_ENEMY_CAPACITY, PROCE
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0)
 const m = new THREE.Matrix4(); const a = new THREE.Matrix4(); const e = new THREE.Euler(0, 0, 0, 'XYZ')
 const p = new THREE.Vector3(); const s = new THREE.Vector3(); const q = new THREE.Quaternion(); const color = new THREE.Color()
-const translate = new THREE.Matrix4(); const rotate = new THREE.Matrix4(); const inflate = new THREE.Matrix4()
+const translate = new THREE.Matrix4(); const rotate = new THREE.Matrix4()
 const IDENTITY = new THREE.Matrix4()
 const parentMats = Array.from({ length: 6 }, () => new THREE.Matrix4())
 const cameraRotation = new THREE.Matrix4(); const barBase = new THREE.Matrix4(); const barPart = new THREE.Matrix4()
@@ -326,6 +327,32 @@ function typeSlotBase(type) {
   const posed = POSED_TYPE_INDEX[type] || 0; const proj = PROJ_TYPE_INDEX[type] || 0
   return type === 13 ? RZT_OFFSET : type === 14 ? RZG_OFFSET : type === COIN_JINGLE_TYPE ? COIN_JINGLE_OFFSET : (posed || proj) ? POSED_SLOT_BASE : RUN_TYPES.has(type) ? STANDARD.length : 0
 }
+// Baked pose rows of one type for every state (lib/crowdPartPose.js): built from the type's own part rows, so a new
+// zombie type gets them without any per-type code. Rebuilt when the Studio part transforms change (new studio object).
+// What a type's pose rows are built from (tests compare them with the old per-frame THREE chain).
+export function getPooledPoseSource(type) {
+  const posed = POSED_TYPE_INDEX[type] || 0; const proj = PROJ_TYPE_INDEX[type] || 0
+  return { parts: typeRenderParts(type), slotBase: typeSlotBase(type), posed: posed || proj, statePose: (phase) => (phase === 'normal' ? null : posed ? POSED_STATE_POSE_BY_TYPE[posed - 1][phase] : proj ? PROJ_STATE_POSE_BY_TYPE[proj - 1][phase] : null) }
+}
+const poseRowPosition = [0, 0, 0]; const poseRowRotation = [0, 0, 0]; const poseRowScale = [1, 1, 1]
+export function buildPooledPoseRows(type, partTransforms) {
+  const parts = typeRenderParts(type); const slotBase = typeSlotBase(type)
+  const posed = POSED_TYPE_INDEX[type] || 0; const proj = PROJ_TYPE_INDEX[type] || 0
+  const rows = new Float64Array(CROWD_POSE_PHASES.length * parts.length * CROWD_POSE_ROW)
+  CROWD_POSE_PHASES.forEach((phase, k) => {
+    const statePose = phase === 'normal' ? null : posed ? POSED_STATE_POSE_BY_TYPE[posed - 1][phase] : proj ? PROJ_STATE_POSE_BY_TYPE[proj - 1][phase] : null
+    for (let j = 0; j < parts.length; j += 1) {
+      const part = parts[j]; const at = type * PART_COUNT * PART_STRIDE + (slotBase + j) * PART_STRIDE
+      for (let axis = 0; axis < 3; axis += 1) {
+        poseRowPosition[axis] = composeStudioPartOffset(part[3][axis], partTransforms[at + axis])
+        poseRowRotation[axis] = partTransforms[at + 3 + axis]
+        poseRowScale[axis] = composeStudioPartMultiplier(1, partTransforms[at + 6 + axis])
+      }
+      fillCrowdPoseRow(rows, (k * parts.length + j) * CROWD_POSE_ROW, { key: part[0], type, phase, posed: posed || proj, position: poseRowPosition, studioRotation: poseRowRotation, scale: poseRowScale, offset: part[4], box: part[8] || null, pose: part[7] || null, statePose: statePose ? statePose[j] : null })
+    }
+  })
+  return rows
+}
 const materialSlotScratch = new Int16Array(16)
 function writeStudioMaterialSlot(table, j, hex, t) {
   const o = j * MATERIAL_STRIDE
@@ -383,30 +410,6 @@ export function phase(pool, i) {
   if (state === 4 || state === 10 || state === 13) return 'stun'
   // 신규 투사체 15종(14~17): lib/projectileZombieVisuals.js의 상태 계약.
   return projectileZombieStatePhase(state) || 'normal'
-}
-function setPartRotation(dst, key, time, type, state, posed = 0) {
-  if (SCREEN_RUNNER_TYPES.has(type)) {
-    const stride = Math.sin(time * 13.5); const pump = Math.sin(time * 13.5 + Math.PI)
-    const chase = type === 13 || type === 14
-    if (key === 'armL') return dst.set((chase ? -1.18 : -1.05) + pump * .5, 0, (chase ? -.20 : -.22) + Math.sin(time * 6.5) * .08)
-    if (key === 'armR') return dst.set((chase ? -1.50 : -1.05) - pump * .5, 0, (chase ? .20 : .22) - Math.sin(time * 6.5) * .08)
-    if (key === 'shortsL' || key === 'shoeL' || key === 'soleL') return dst.set(stride * .82, 0, 0)
-    if (key === 'shortsR' || key === 'shoeR' || key === 'soleR') return dst.set(-stride * .82, 0, 0)
-    if (key === 'legL') return dst.set(stride * .82, 0, 0)
-    if (key === 'legR') return dst.set(-stride * .82, 0, 0)
-    const torso = key === 'jersey' || key === 'body'
-    return dst.set(key === 'head' ? -.08 : torso ? .36 : 0, 0, torso ? Math.sin(time * 7.2) * .055 : 0)
-  }
-  // 포즈형 12종은 예고/회복에서 제자리에 선다(telegraphMove 'hold'/'plant'). 보행 사인을
-  // 같이 멈춰야 '제자리 걷기'로 보이지 않는다. 기존 타입(E05/B01)의 warn 거동은 불변.
-  const planted = state === 'stun' || (posed > 0 && state === 'warn')
-  const walk = planted ? 0 : Math.sin(time * (type === 2 ? 9 : type === 3 ? 5 : 7)) * (state === 'charge' ? .55 : .38)
-  if (key === 'legL' || key === 'footL') return dst.set(walk, 0, 0)
-  if (key === 'legR' || key === 'footR') return dst.set(-walk, 0, 0)
-  if (key === 'armL' || key === 'handL') return dst.set(-1.15 + (planted ? 0 : Math.sin(time * 2.8) * .06), 0, .12)
-  if (key === 'armR' || key === 'handR') return dst.set(-1.15 + (planted ? 0 : Math.sin(time * 2.8 + Math.PI) * .06), 0, -.12)
-  if (key === 'head') return dst.set(0, 0, planted ? 0 : Math.sin(time * 1.6) * .07)
-  return dst.set(state === 'charge' ? .45 : 0, 0, 0)
 }
 function makeMat(eye = false) { const x = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: getCrowdToonGradient(), emissive: 0, emissiveIntensity: eye ? .9 : .12 }); x.stencilWrite = true; x.stencilRef = OUTLINE; x.stencilFunc = THREE.AlwaysStencilFunc; x.stencilZPass = THREE.ReplaceStencilOp; return x }
 function makeCueMat() { const x = new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, depthWrite: false, toneMapped: false }); return x }
@@ -509,7 +512,7 @@ export function resolvePooledZombieVisual(typeCode) {
 
 export default function ZombieInstanceLayer({ resetKey }) {
   const { camera } = useThree(); const smokeTexture = useLoader(THREE.TextureLoader, spawnSmokeUrl)
-  const studio = useRef({ revision: null, rootMatrices: [], rootScaleX: new Float32Array(TYPE_NAMES.length), rootScaleZ: new Float32Array(TYPE_NAMES.length), supported: new Uint8Array(TYPE_NAMES.length), partTransforms: createDefaultStudioPartTransforms(), material: [], emissive: createDefaultStudioEmissive(), outlineTuned: false, barRoot: new THREE.Matrix4(), smoke: createDefaultStudioSmoke() }); const cueOverflowRef = useRef(0); const cueIndicesRef = useRef(new Int16Array(16))
+  const studio = useRef({ revision: null, rootMatrices: [], rootScaleX: new Float32Array(TYPE_NAMES.length), rootScaleZ: new Float32Array(TYPE_NAMES.length), supported: new Uint8Array(TYPE_NAMES.length), partTransforms: createDefaultStudioPartTransforms(), poseRows: [], material: [], emissive: createDefaultStudioEmissive(), outlineTuned: false, barRoot: new THREE.Matrix4(), smoke: createDefaultStudioSmoke() }); const cueOverflowRef = useRef(0); const cueIndicesRef = useRef(new Int16Array(16))
   const renderTiers = useRef(new Uint8Array(POOLED_ENEMY_CAPACITY))
   const partCounts = useRef(new Int16Array(MESH_PARTS.length))
   const health = useRef({ generation:new Uint16Array(200), lastRatio:new Float32Array(200), trailRatio:new Float32Array(200), flash:new Float32Array(200), ratio:new Float32Array(200), visibleTrailRatio:new Float32Array(200) })
@@ -601,7 +604,7 @@ export default function ZombieInstanceLayer({ resetKey }) {
     const smokeTuning=normalizeStudioTuning(tunings[SPAWN_PUFF_STUDIO_ITEM_ID]); const smokeTransform=getStudioTransformProps(smokeTuning); const smoke=createDefaultStudioSmoke(); smoke.position.fromArray(smokeTransform.position); smoke.quaternion.setFromEuler(e.set(smokeTransform.rotation[0],smokeTransform.rotation[1],smokeTransform.rotation[2])); smoke.scale.fromArray(smokeTransform.scale)
     tuneStudioColorInto(all.smoke.material.color,all.smoke.material.userData.pooledBaseColor,smokeTuning)
     forgetPartColors(all.body) // the tables behind the colour keys are new
-    studio.current={revision:state.revision,rootMatrices,rootScaleX,rootScaleZ,supported,partTransforms,material,emissive,outlineTuned,barRoot,smoke} }; refresh(); window.addEventListener(GRAPHICS_STUDIO_TUNING_EVENT,refresh); return()=>window.removeEventListener(GRAPHICS_STUDIO_TUNING_EVENT,refresh) },[all])
+    studio.current={revision:state.revision,rootMatrices,rootScaleX,rootScaleZ,supported,partTransforms,poseRows:[],material,emissive,outlineTuned,barRoot,smoke} }; refresh(); window.addEventListener(GRAPHICS_STUDIO_TUNING_EVENT,refresh); return()=>window.removeEventListener(GRAPHICS_STUDIO_TUNING_EVENT,refresh) },[all])
   useFrame((frame,delta) => {
     const pool=enemyPool; if (!pool) return; all.e07Face.material.uniforms.uTime.value=frame?.clock?frame.clock.getElapsedTime():0; beginLookAccessories(all.lookAcc); let e07FaceCount=0; const max=Math.min(199,Number.isInteger(pool.highestActive)?pool.highestActive:199); const tiers=renderTiers.current;const counts=partCounts.current;counts.fill(0)
     let bodyCount=0; let healthCount=0; let smokeCount=0; let faceCount=0; let e07FaceClaims=0; const propCounts=propCountsRef.current; propCounts.fill(0); const faceArr=all.face.userData.faceAttr.array; const auxArr=all.face.userData.faceAux.array
@@ -611,11 +614,11 @@ export default function ZombieInstanceLayer({ resetKey }) {
       const timer=pool.spawnTimer[i]; const type=pool.type[i]; if(isExpansionNormalCode(type))continue; const e07FaceDrawn=type===15&&isProceduralFaceZombieCandidate(pool,i,screenBounds)&&++e07FaceClaims<=PROCEDURAL_FACE_ZOMBIE_CAPACITY; const tier=getPooledEnemyRenderTier(screenBounds,pool.posX[i],pool.posZ[i],playerPos.x,playerPos.z,tiers[i]); tiers[i]=tier
       if(!tier)continue
       const bodyVisible=timer>=SPAWN_REVEAL_MS&&((type>=1&&type<=8)||type===13||type===14||type===15||type===COIN_JINGLE_TYPE||POSED_TYPE_INDEX[type]>0||PROJ_TYPE_INDEX[type]>0||BLOCKY_TYPE[type]===1||MINI_TYPE[type]===1||type===ROAD_ZOMBIE_TYPE_CODE||isSantaPooledCode(type)); const disguised=isDisguisedMimic(pool,i); const smokeVisible=!disguised&&timer>=0&&timer<SPAWN_SMOKE_MS
-      if(bodyVisible){const rootMatrix=studio.current.rootMatrices[type]||IDENTITY;const mat=studio.current.material[type];const baseEmissive=studio.current.emissive[type];eatenVisualInto(eaten,pool,i,enemySimulationRuntime);const paper=isNovel2Copy(pool,i,enemySimulationRuntime);const scale=(pool.visualScale[i]||1)*.333*eaten.scale;const state=phase(pool,i);const time=getPooledEnemyAnimationTime(timer,tier);const pal=TYPE_PALETTES[type];const posed=POSED_TYPE_INDEX[type]||0;const proj=PROJ_TYPE_INDEX[type]||0;const parts=type===13?RZT:type===14?RZG:RUN_TYPES.has(type)?RUN:STANDARD;const renderParts=type===COIN_JINGLE_TYPE?COIN_JINGLE:posed?POSED_BY_TYPE[posed-1]:proj?PROJ_BY_TYPE[proj-1]:parts;const offset=type===13?RZT_OFFSET:type===14?RZG_OFFSET:type===COIN_JINGLE_TYPE?COIN_JINGLE_OFFSET:(posed||proj)?POSED_SLOT_BASE:RUN_TYPES.has(type)?STANDARD.length:0;const santa=isSantaPooledCode(type);const partCount=e07FaceDrawn||BLOCKY_TYPE[type]||MINI_TYPE[type]||santa?NO_INSTANCED_PART_COUNT:renderParts.length;const statePose=posed&&state!=='normal'?POSED_STATE_POSE_BY_TYPE[posed-1][state]:proj&&state!=='normal'?PROJ_STATE_POSE_BY_TYPE[proj-1][state]:null;const flashing=pool.hitFlashTimer[i]>0
-        const lookIndex=LOOKS_BY_TYPE[type]&&pool.look?pool.look[i]:0;const look=lookIndex?LOOKS_BY_TYPE[type][lookIndex]:BASE_LOOK_BY_TYPE[type];const lookW=look?.scale?look.scale[0]:1;const lookH=look?.scale?look.scale[1]:1;const e07Box=type===E07_TYPE&&partCount>0;let framed=0
+      if(bodyVisible){const rootMatrix=studio.current.rootMatrices[type]||IDENTITY;const mat=studio.current.material[type];const baseEmissive=studio.current.emissive[type];eatenVisualInto(eaten,pool,i,enemySimulationRuntime);const paper=isNovel2Copy(pool,i,enemySimulationRuntime);const scale=(pool.visualScale[i]||1)*.333*eaten.scale;const state=phase(pool,i);const time=getPooledEnemyAnimationTime(timer,tier);const pal=TYPE_PALETTES[type];const posed=POSED_TYPE_INDEX[type]||0;const proj=PROJ_TYPE_INDEX[type]||0;const parts=type===13?RZT:type===14?RZG:RUN_TYPES.has(type)?RUN:STANDARD;const renderParts=type===COIN_JINGLE_TYPE?COIN_JINGLE:posed?POSED_BY_TYPE[posed-1]:proj?PROJ_BY_TYPE[proj-1]:parts;const offset=type===13?RZT_OFFSET:type===14?RZG_OFFSET:type===COIN_JINGLE_TYPE?COIN_JINGLE_OFFSET:(posed||proj)?POSED_SLOT_BASE:RUN_TYPES.has(type)?STANDARD.length:0;const santa=isSantaPooledCode(type);const partCount=e07FaceDrawn||BLOCKY_TYPE[type]||MINI_TYPE[type]||santa?NO_INSTANCED_PART_COUNT:renderParts.length;const flashing=pool.hitFlashTimer[i]>0;const poseRows=partCount>0?(studio.current.poseRows[type]??=buildPooledPoseRows(type,studio.current.partTransforms)):null;const poseBase=crowdPosePhaseIndex(state)*renderParts.length
+        const lookIndex=LOOKS_BY_TYPE[type]&&pool.look?pool.look[i]:0;const look=lookIndex?LOOKS_BY_TYPE[type][lookIndex]:BASE_LOOK_BY_TYPE[type];const lookW=look?.scale?look.scale[0]:1;const lookH=look?.scale?look.scale[1]:1;const e07Box=type===E07_TYPE&&partCount>0;let framed=0;const needFrames=(look&&look.acc.length>0)||e07Box;const needParents=proj>0&&tier!==ENEMY_RENDER_FAR;const bodyFrameSlot=RUN_TYPES.has(type)?6:3
         const screenRunnerLift=type===13||type===14?scale*.45:0;p.set(pool.posX[i],pool.posY[i]+screenRunnerLift+eaten.lift,pool.posZ[i]);e.set(0,pool.yaw[i]+eaten.spin,0);q.setFromEuler(e);s.set(scale*lookW,scale*lookH,scale*lookW);m.compose(p,q,s);m.multiply(rootMatrix)
         if(!disguised&&!santa)writeCharacterShadow(all.shadow,bodyCount++,pool.posX[i],pool.posZ[i],pool.yaw[i]+eaten.spin,Math.max(.05,scale*lookW*(studio.current.rootScaleX[type]||1)*ZOMBIE_SHADOW_WIDTH),Math.max(.05,scale*lookH*ZOMBIE_SHADOW_HEIGHT),eaten.lift)
-        for(let j=0;j<partCount;j++){const part=renderParts[j];const slot=offset+j;if((proj&&PROJ_SKIPPED_SLOT[j])||(e07Box&&(j===1||j===2))||!shouldRenderPooledEnemyPart(type,(posed||proj)?j:slot,tier)||(part[6]==='leader'&&type!==7))continue;const mesh=PART_MESH[slot];const partRenderSlot=counts[mesh]++;const partBase=type*PART_COUNT*PART_STRIDE+slot*PART_STRIDE;const pose=part[7];a.copy(m);translate.makeTranslation(composeStudioPartOffset(part[3][0],studio.current.partTransforms[partBase]),composeStudioPartOffset(part[3][1],studio.current.partTransforms[partBase+1]),composeStudioPartOffset(part[3][2],studio.current.partTransforms[partBase+2]));a.multiply(translate);setPartRotation(e,part[0],time,type,state,posed||proj);e.set(composeStudioPartOffset(e.x,studio.current.partTransforms[partBase+3],(pose?pose[0]:0)+(statePose?statePose[j][0]:0)),composeStudioPartOffset(e.y,studio.current.partTransforms[partBase+4],(pose?pose[1]:0)+(statePose?statePose[j][1]:0)),composeStudioPartOffset(e.z,studio.current.partTransforms[partBase+5],(pose?pose[2]:0)+(statePose?statePose[j][2]:0)));rotate.makeRotationFromEuler(e);a.multiply(rotate);inflate.makeScale(composeStudioPartMultiplier(1,studio.current.partTransforms[partBase+6]),composeStudioPartMultiplier(1,studio.current.partTransforms[partBase+7]),composeStudioPartMultiplier(1,studio.current.partTransforms[partBase+8]));a.multiply(inflate);if(proj&&PROJ_SLOT_TO_PARENT[j]>=0)parentMats[PROJ_SLOT_TO_PARENT[j]].copy(a);translate.makeTranslation(part[4][0],part[4][1],part[4][2]);a.multiply(translate);if(j===0){headFrame.copy(a);framed|=1}else if(j===(RUN_TYPES.has(type)?6:3)){bodyFrame.copy(a);framed|=2}const box=part[8];if(box){inflate.makeScale(box[0],box[1],box[2]);a.multiply(inflate)}all.body[mesh].setMatrixAt(partRenderSlot,a);const mo=j*MATERIAL_STRIDE;let hex=flashing?0xffffff:paper?copyPaperHex(part[1]):look?lookPartHex(look,part[0],part[1]):-1;const fromTable=hex<0&&mat!=null;if(hex<0)hex=fromTable?-2-type*MATERIAL_KEY_PARTS-j:proj?PROJ_SLOT_COLORS[proj-1][j]:pooledPartHex(type,part[1],pal,part[0]);if(outlineTuned){const ol=all.out[mesh].userData.instanceOutline.array;const oo=partRenderSlot*4;const src=mat||DEFAULT_OUTLINE_RGBA;const so=mat?mo+4:0;ol[oo]=src[so];ol[oo+1]=src[so+1];ol[oo+2]=src[so+2];ol[oo+3]=src[so+3]}const outlineScale=(1+(part[5]-1)*TYPE_OUTLINE_SPREAD[type])*(mat?mat[mo+8]:1);writePartLook(all.body[mesh],all.out[mesh],partRenderSlot,hex,fromTable?mat:null,mo,mat?mat[mo+3]:baseEmissive,outlineScale)}
+        for(let j=0;j<partCount;j++){const part=renderParts[j];const slot=offset+j;if((proj&&PROJ_SKIPPED_SLOT[j])||(e07Box&&(j===1||j===2))||!shouldRenderPooledEnemyPart(type,(posed||proj)?j:slot,tier)||(part[6]==='leader'&&type!==7))continue;const mesh=PART_MESH[slot];const partRenderSlot=counts[mesh]++;const r=(poseBase+j)*CROWD_POSE_ROW;const me=m.elements;writeCrowdPartMatrix(all.body[mesh].instanceMatrix.array,partRenderSlot*16,me,poseRows,r,time);if(needParents&&PROJ_SLOT_TO_PARENT[j]>=0)composeCrowdPartFrame(parentMats[PROJ_SLOT_TO_PARENT[j]],me,poseRows,r,time,false);if(j===0){if(needFrames)composeCrowdPartFrame(headFrame,me,poseRows,r,time,true);framed|=1}else if(j===bodyFrameSlot){if(needFrames)composeCrowdPartFrame(bodyFrame,me,poseRows,r,time,true);framed|=2}const mo=j*MATERIAL_STRIDE;let hex=flashing?0xffffff:paper?copyPaperHex(part[1]):look?lookPartHex(look,part[0],part[1]):-1;const fromTable=hex<0&&mat!=null;if(hex<0)hex=fromTable?-2-type*MATERIAL_KEY_PARTS-j:proj?PROJ_SLOT_COLORS[proj-1][j]:pooledPartHex(type,part[1],pal,part[0]);if(outlineTuned){const ol=all.out[mesh].userData.instanceOutline.array;const oo=partRenderSlot*4;const src=mat||DEFAULT_OUTLINE_RGBA;const so=mat?mo+4:0;ol[oo]=src[so];ol[oo+1]=src[so+1];ol[oo+2]=src[so+2];ol[oo+3]=src[so+3]}const outlineScale=(1+(part[5]-1)*TYPE_OUTLINE_SPREAD[type])*(mat?mat[mo+8]:1);writePartLook(all.body[mesh],all.out[mesh],partRenderSlot,hex,fromTable?mat:null,mo,mat?mat[mo+3]:baseEmissive,outlineScale)}
         if(look&&look.acc.length&&framed===3)writeLookAccessories(all.lookAcc,lookPlan(type,lookIndex,look,renderParts),headFrame,bodyFrame,flashing)
         if(e07Box&&framed&1){a.multiplyMatrices(headFrame,E07_FACE_LOCAL);all.e07Face.setMatrixAt(e07FaceCount++,a)}
         if(proj&&tier!==ENEMY_RENDER_FAR){const props=PROJ_PROPS[proj-1];for(let k=0;k<props.length;k++){const item=props[k];const shape=item.shape;const propSlot=propCounts[shape];if(propSlot>=PROP_CAPACITY)continue;propCounts[shape]=propSlot+1;a.multiplyMatrices(parentMats[item.parent],item.local);all.propBody[shape].setMatrixAt(propSlot,a);color.setHex(flashing?0xffffff:item.color);all.propBody[shape].setColorAt(propSlot,color);a.multiplyMatrices(parentMats[item.parent],item.outline);all.propOut[shape].setMatrixAt(propSlot,a)}

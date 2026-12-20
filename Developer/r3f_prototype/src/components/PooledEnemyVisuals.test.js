@@ -309,8 +309,9 @@ describe('pooled enemy visual pure contracts', () => {
 
     expect(pooledSource).toContain('composeStudioTransformCache(cache, offset, transform)')
     expect(pooledSource).not.toMatch(/cache\[offset(?:\s*\+\s*\d+)?\]\s*(?:\+=|\*=)\s*transform\./)
-    expect(layerSource).toContain('composeStudioPartOffset(part[3][0]')
-    expect(layerSource).toContain('composeStudioPartMultiplier(1,studio.current.partTransforms')
+    // 2026-12-20: the crowd bakes each part's Studio-composed numbers once per Studio revision (buildPooledPoseRows).
+    expect(layerSource).toContain('composeStudioPartOffset(part[3][axis], partTransforms[at + axis])')
+    expect(layerSource).toContain('composeStudioPartMultiplier(1, partTransforms[at + 6 + axis])')
     expect(layerSource).not.toContain('part[3][0]+studio.current.partTransforms')
     expect(layerSource).not.toContain('e.x+=studio.current.partTransforms')
   })

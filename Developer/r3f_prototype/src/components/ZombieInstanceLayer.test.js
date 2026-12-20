@@ -48,7 +48,7 @@ describe('ZombieInstanceLayer pooled visibility', () => {
   it('keeps cluster culling disabled but compacts every visible zombie mesh to contiguous GPU slots', () => {
     expect(source).toContain('x.frustumCulled = false')
     expect(source).toContain('const partRenderSlot=counts[mesh]++')
-    expect(source).toContain('all.body[mesh].setMatrixAt(partRenderSlot,a)')
+    expect(source).toContain('writeCrowdPartMatrix(all.body[mesh].instanceMatrix.array,partRenderSlot*16,')
     expect(source).toContain('out[i].instanceMatrix=body[i].instanceMatrix')
     expect(source).toContain('all.body[i].count=counts[i]')
     expect(source).toContain('all.out[i].count=counts[i]')
