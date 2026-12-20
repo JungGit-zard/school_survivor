@@ -18,6 +18,7 @@ import {
   resolveRosariMoveVector,
 } from '../lib/rosariRoom.js'
 import { buildRosariBedroom, createRosariWoodFloorTexture } from '../lib/rosariBedroomMesh.js'
+import { createOutlineHullMaterial } from '../lib/toon.js'
 import { createRosariRoomDecor, createRosariWindowOverlay } from '../lib/rosariWindowView.js'
 import RosariRecordPanel, { RosariRecordButton } from './RosariRecordPanel.jsx'
 import { load as loadPlayerRecords } from '../lib/playerRecords.js'
@@ -38,6 +39,7 @@ import { isMobileJoystickEnvironment } from '../lib/mobileInput.js'
 import VirtualJoystick from './VirtualJoystick.jsx'
 import PopupMascotTitle from './PopupMascotTitle.jsx'
 import rosariGlbUrl from '../assets/models/PLAYER_wholebody_refined_t_efe49b7c.glb?url'
+import { onProductCanvasCreated } from '../lib/productCanvas.js'
 
 // Touch phone/tablet: same detection as the gameplay joystick (ReadyGameApp), so the web page and the
 // Android app (same bundle, same UA rules) show the same hints. Touch players see no keyboard hints.
@@ -430,6 +432,7 @@ export default function RosariRoom({ onBack }) {
         <Canvas
           dpr={[1, 1.5]}
           gl={{ antialias: true, stencil: true, alpha: false }}
+          onCreated={onProductCanvasCreated}
           camera={{ position: [0, 0, 1], fov: 50 }}
           style={styles.canvas}
         >
@@ -1616,20 +1619,10 @@ export function calculateRosariOutlineClipOffset({ direction, outlineWidthPx, vi
 }
 
 export function makeOutlineMaterial(getSize = () => null, widthPx = OUTLINE_WIDTH_PX) {
-  const material = new THREE.MeshBasicMaterial({
-    color: OUTLINE_COLOR,
-    side: THREE.BackSide,
-    transparent: true,
-    opacity: 0.96,
-    depthTest: true,
-    depthWrite: false,
-  })
-  material.stencilWrite = true
+  // 공용 헐 공장(lib/toon.js, 규칙 3.9): 불투명 목록, 다른 불투명 물체 뒤에 그린다. 스텐실 비교 마스크만 예전 값(전부)으로 둔다.
+  const material = createOutlineHullMaterial({ opacity: 0.96, color: OUTLINE_COLOR })
   material.stencilRef = OUTLINE_STENCIL_REF
-  material.stencilFunc = THREE.NotEqualStencilFunc
-  material.stencilFail = THREE.KeepStencilOp
-  material.stencilZFail = THREE.KeepStencilOp
-  material.stencilZPass = THREE.KeepStencilOp
+  material.stencilFuncMask = 0xff
   material.userData.outlineWidthPx = widthPx
   material.onBeforeCompile = (shader) => {
     const rawSize = getSize()

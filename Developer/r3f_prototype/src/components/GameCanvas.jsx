@@ -40,6 +40,7 @@ const NO_EXTRA_PREBUILD = Object.freeze([])
 // 보너스 판 동안 숨는 본편 묶음 표시. 진입 예열이 '본편 숨김 + 판 장면 보임' 구성으로도 컴파일·그린다(StageEntryRuntimeDiagnostics warmAlternateViews).
 const MAIN_VIEW = { entryView: 'main' }
 import { getMatildaKissStage, isMatildaKissGrayscale, MATILDA_KISS_GRAYSCALE_FADE_MS, subscribeMatildaKissStage } from '../lib/matildaKissDeath.js'
+import { onProductCanvasCreated } from '../lib/productCanvas.js'
 
 // ponytail: dev-only QA handle. window.gameThree.getState() lets QA read gameplay materials
 // directly instead of inferring colors from tone-mapped pixels. Live store, not a snapshot.
@@ -117,6 +118,7 @@ export default function GameCanvas({ gameKey, phase }) {
       dpr={[1, 1.5]}
       shadows
       gl={{ stencil: true }}
+      onCreated={onProductCanvasCreated}
       frameloop={isMatildaContactDeath || warmupPending || racerOverlayOpen ? 'never' : 'always'}
       style={{ width: '100%', height: '100%', background: canvasBackground, display: 'block', filter: matildaGrayscale ? 'grayscale(1)' : isMatildaContactDeath ? 'grayscale(0)' : 'none', transition: isMatildaContactDeath ? `filter ${MATILDA_KISS_GRAYSCALE_FADE_MS}ms ease` : 'none' }}
     >

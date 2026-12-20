@@ -67,9 +67,9 @@ export function getStagePropDepthWritingToonMaterial(color, emissiveIntensity = 
 }
 
 export function getStagePropOutlineMaterial(opacity = 0.96, color = 0x050209) {
-  const material = getCachedOutlineMat(opacity, color)
-  material.depthWrite = false
-  return material
+  // 공용 캐시 헐을 그대로 쓴다. 깊이·목록 상태는 lib/toon.js setOutlineHullOpacity가 정한다(규칙 3.9) — 여기서 바꾸면
+  // 같은 캐시를 쓰는 모든 헐(좀비·보스 포함)이 함께 바뀐다.
+  return getCachedOutlineMat(opacity, color)
 }
 
 export function getPropOutlineScale(scale, padding = PROP_OUTLINE_PADDING) {

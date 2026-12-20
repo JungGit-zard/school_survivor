@@ -4,13 +4,13 @@
 // 자기 인스턴스를 앞에서부터 채우고(packed), 프레임 끝(endFrame)에 count를 정한다 — 사라진 공격은 다음 프레임에 그냥 안 채워진다.
 // 재질 설정은 네 가지뿐이다(같은 설정 = 같은 GPU 프로그램):
 //   toon     MeshToonMaterial(vertexColors) — 단단한 소품 몸(도장·음표·말풍선). B04 재료(PooledEnemyProjectileLayer)와 같은 설정.
-//   outline  BackSide 검정 헐(투명 패스, depthWrite 끔) — B04 재료 외곽선과 같은 설정. 인스턴스 행렬 × 1.08.
+//   outline  BackSide 검정 헐(lib/toon.js createOutlineHullMaterial — 불투명 목록, 몸 뒤에 그림) — B04 재료 외곽선과 같은 설정. 인스턴스 행렬 × 1.08.
 //   flat     MeshBasicMaterial 불투명 양면(종이·쓸기 자국·오선·잉크 방울). 색만 다르고 프로그램은 하나.
 //   shadow   MeshBasicMaterial 반투명(도장 그림자 — 작은 원, 서로 겹치지 않는다).
 // 스테이지 진입 예열: B10.js·B05.js가 registerPrewarm으로(lib/runtimePrewarm.js) createSchoolBossPropPrewarmStubs()를 등록한다 — 그 보스가 나오는 스테이지에서 같은 설정의 숨긴 인스턴스 메시가 붙는다.
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { getToonGradient } from '../../../lib/toon.js'
+import { createOutlineHullMaterial, getToonGradient } from '../../../lib/toon.js'
 
 /** 손에 든·던진·떨어진 단단한 물체의 외곽선 배율(plan_v2 공통 규칙 8). */
 export const PROP_OUTLINE_SCALE = 1.08
@@ -21,7 +21,7 @@ export const smooth01 = (v) => { const t = clamp01(v); return t * t * (3 - 2 * t
 // node 테스트(문서 없음)에서는 그라디언트 텍스처를 만들 수 없다 — 브라우저에서만 붙인다.
 function toonGradient() { return typeof document === 'undefined' ? null : getToonGradient() }
 export function createPropToonMaterial() { return new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonGradient() }) }
-export function createPropOutlineMaterial() { return new THREE.MeshBasicMaterial({ color: 0x050209, side: THREE.BackSide, transparent: true, opacity: 1, depthWrite: false }) }
+export function createPropOutlineMaterial() { return createOutlineHullMaterial({ opacity: 1, stencil: false }) }
 export function createPropFlatMaterial(color) { return new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, toneMapped: false }) }
 export function createPropShadowMaterial(color, opacity) { return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, toneMapped: false }) }
 

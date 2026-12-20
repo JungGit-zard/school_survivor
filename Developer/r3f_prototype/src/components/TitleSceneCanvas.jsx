@@ -4,6 +4,7 @@ import ErrorBoundary from './ErrorBoundary.jsx'
 import TitleScene3D from './TitleScene3D.jsx'
 import TitleSnow from './TitleSnow.jsx'
 import { isTitleSnowActive } from '../lib/seasonalSnow.js'
+import { onProductCanvasCreated } from '../lib/productCanvas.js'
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 // 움직임 줄이기에서는 연속 루프 대신 요청할 때만 그린다. 첫 몇 장은 늦게 붙는 외곽선·크기 변화를 위해 다시 그린다.
@@ -44,6 +45,7 @@ export default function TitleSceneCanvas({ className, style }) {
       className={className}
       camera={{ fov: 34, position: [0, 6.8, 11.8], near: 0.1, far: 100 }}
       gl={{ stencil: true, antialias: true }}
+      onCreated={onProductCanvasCreated}
       shadows
       frameloop={reducedMotion ? 'demand' : 'always'}
       style={style}

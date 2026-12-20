@@ -58,6 +58,7 @@ import { GAME_CAMERA_BACK, GAME_CAMERA_HEIGHT, getGameplayGroundReach } from '..
 import { isTestSession } from '../../lib/testSession.js'
 import { useGameStore } from '../../store/useGameStore.js'
 import { playBossShowtime } from './sections/audio.js'
+import { onProductCanvasCreated, withProductCanvas } from '../../lib/productCanvas.js'
 
 export const VIEWER_MAX_DPR = 1.5
 const DPR = [1, VIEWER_MAX_DPR]
@@ -290,7 +291,7 @@ export function ModelScene({ children, spin = true, lift = 0.35, background = '#
 
 function ModelCanvas({ children, spin = true, lift = 0.35, background = '#1d1a26', camera = { fov: 30, position: [0, 2, 6], near: 0.05, far: 200 }, fit = true }) {
   return (
-    <Canvas dpr={DPR} shadows={false} camera={camera} style={{ ...fill, background }} onCreated={({ camera: cam }) => cam.lookAt(0, 0.5, 0)}>
+    <Canvas dpr={DPR} shadows={false} camera={camera} style={{ ...fill, background }} onCreated={withProductCanvas(({ camera: cam }) => cam.lookAt(0, 0.5, 0))}>
       <ModelScene spin={spin} lift={lift} background={background} fit={fit}>{children}</ModelScene>
     </Canvas>
   )
@@ -662,7 +663,7 @@ function StageView({ stageId, title }) {
   return (
     <>
       <div style={{ ...fill, touchAction: 'none' }} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
-        <Canvas dpr={DPR} camera={{ fov: 30, position: [0, GAME_CAMERA_HEIGHT, GAME_CAMERA_BACK], near: 1, far: 500 }} style={{ ...fill, background }}>
+        <Canvas dpr={DPR} camera={{ fov: 30, position: [0, GAME_CAMERA_HEIGHT, GAME_CAMERA_BACK], near: 1, far: 500 }} style={{ ...fill, background }} onCreated={onProductCanvasCreated}>
           <color attach="background" args={[background]} />
           <ambientLight intensity={ambient?.intensity ?? 0.38} color={ambient?.color ?? 0x6d6780} />
           <directionalLight position={[-10, 22, 12]} intensity={ambient?.keyIntensity ?? 3.2} color={ambient?.keyColor ?? 0xffffff} />

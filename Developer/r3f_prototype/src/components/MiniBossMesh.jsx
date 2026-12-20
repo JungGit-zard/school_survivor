@@ -9,7 +9,7 @@ import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import miniZombiesUrl from '../assets/models/kenney_mini/mini_zombies_kenney.glb?url'
-import { getToonGradient } from '../lib/toon.js'
+import { createOutlineHullMaterial, getToonGradient } from '../lib/toon.js'
 import { useHitFlashSwap } from '../lib/hitFlashSignal.js'
 import { createOutlineGeometry } from '../lib/projectileZombieShotGeometry.js'
 import { getMiniBossAssets } from '../lib/miniBossGeometry.js'
@@ -30,7 +30,7 @@ export function getMiniBossMaterials(atlas) {
   const body = new THREE.MeshToonMaterial({ color: 0xffffff, map: atlas ?? null, emissive: 0xffffff, emissiveMap: atlas ?? null, emissiveIntensity: 0.16, gradientMap: getToonGradient() })
   body.name = 'mini-boss-toon'
   body.stencilWrite = true; body.stencilRef = OUTLINE_STENCIL; body.stencilFunc = THREE.AlwaysStencilFunc; body.stencilZPass = THREE.ReplaceStencilOp
-  const outline = new THREE.MeshBasicMaterial({ color: 0x050209, side: THREE.BackSide, transparent: true, opacity: 0.96, depthWrite: false })
+  const outline = createOutlineHullMaterial({ opacity: 0.96, stencil: false })
   outline.name = 'mini-boss-outline'
   outline.stencilWrite = true; outline.stencilRef = OUTLINE_STENCIL; outline.stencilFunc = THREE.NotEqualStencilFunc
   entry = { body, outline }
@@ -59,7 +59,8 @@ void main() {
   float brows = max(stroke(sdSeg(p, vec2(-0.24, 0.13), vec2(-0.1, 0.15)), 0.018), stroke(sdSeg(p, vec2(0.1, 0.15), vec2(0.24, 0.13)), 0.018));
   float talk = 0.5 + 0.5 * sin(uTime * 9.0);
   float mouth = cov(sdEll(p, vec2(0.0, -0.2), vec2(0.05, mix(0.018, 0.04, talk * (0.4 + 0.6 * uWarn)))));
-  vec3 eyeColor = mix(vec3(1.0), vec3(1.0, 0.86, 0.1), uWarn);
+  // 눈은 늘 흰색(색 있는·빛나는 눈은 마틸다만). 경고는 크게 벌어지는 입과 흐려지는 눈동자로 읽힌다.
+  vec3 eyeColor = vec3(1.0);
   vec3 color = vec3(0.0);
   float alpha = 0.0;
   color = mix(color, eyeColor, eyes); alpha = max(alpha, eyes);
@@ -71,7 +72,7 @@ void main() {
 `
 
 // B12 상인회장(2026-12-05 단계 C): 금테 안경 안의 실눈 웃음(위로 굽은 호), 넉살 좋게 벌어진 입꼬리 + 금니 하나, 볼 홍조.
-// 경고(warn) 때 눈을 번쩍 뜬다(동그란 경고색 눈). B05·B10과 같은 좌표 규약(p.x × 1.27, 눈 ±0.165). 텍스처 없음.
+// 경고(warn) 때 눈을 번쩍 뜬다(동그란 흰 눈). B05·B10과 같은 좌표 규약(p.x × 1.27, 눈 ±0.165). 텍스처 없음.
 export const B12_FACE_FRAGMENT_SHADER = /* glsl */`
 uniform float uTime;
 uniform float uWarn;
@@ -90,7 +91,8 @@ void main() {
   float smile = max(stroke(sdArcUp(p, vec2(-0.165, 0.015), 0.06), 0.018), stroke(sdArcUp(p, vec2(0.165, 0.015), 0.06), 0.018));
   float wide = max(cov(sdEll(p, vec2(-0.165, 0.035), vec2(0.055))), cov(sdEll(p, vec2(0.165, 0.035), vec2(0.055))));
   float eyes = mix(smile, wide, uWarn);
-  vec3 eyeColor = mix(vec3(0.07, 0.04, 0.05), vec3(1.0, 0.86, 0.1), uWarn);
+  // 실눈(어두운 선) → 번쩍 뜬 눈은 흰색(색 있는·빛나는 눈은 마틸다만). 경고는 눈이 번쩍 뜨이는 모양으로 읽힌다.
+  vec3 eyeColor = mix(vec3(0.07, 0.04, 0.05), vec3(1.0), uWarn);
   color = mix(color, eyeColor, eyes); alpha = max(alpha, eyes);
   float talk = 0.5 + 0.5 * sin(uTime * 6.0);
   float mouth = cov(sdEll(p, vec2(0.0, -0.19), vec2(0.12, mix(0.035, 0.055, talk * (0.4 + 0.6 * uWarn))))) * (1.0 - cov(sdEll(p, vec2(0.0, -0.15), vec2(0.14, 0.045))));

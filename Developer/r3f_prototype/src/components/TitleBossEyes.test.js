@@ -26,8 +26,10 @@ function vec3(src) {
   const n = src.match(/vec3\(([^)]*)\)/)[1].split(',').map((s) => Number(s.trim()))
   return n.length === 1 ? [n[0], n[0], n[0]] : n
 }
-// `vec3 eyeColor = mix(calm, warn, uWarn);` → [calm, warn]
+// `vec3 eyeColor = mix(calm, warn, uWarn);` → [calm, warn]; `vec3 eyeColor = vec3(c);` → [c, c]
 function eyeMix(shader) {
+  const still = shader.match(/vec3 eyeColor = (vec3\([^)]*\));/)
+  if (still) return [vec3(still[1]), vec3(still[1])]
   const m = shader.match(/vec3 eyeColor = mix\((vec3\([^)]*\)), (vec3\([^)]*\)), uWarn\);/)
   expect(m, 'face shader has one eyeColor = mix(calm, warn, uWarn)').not.toBeNull()
   return [vec3(m[1]), vec3(m[2])]
@@ -68,6 +70,11 @@ describe('title boss eyes are never red', () => {
       const face = BOSS_FACE_FRAGMENT_SHADERS[type]
       if (face) expect(face).not.toContain('uWarn')
     }
+  })
+
+  // 그림 규칙(2026-12-21 감사): 색 있는·빛나는 눈은 마틸다만. 경고 때 뜨는 눈도 흰색이다(예전 노란 경고 눈 금지).
+  it.each([['B05 stern', B05_FACE_FRAGMENT_SHADER], ['B10 tired', B10_FACE_FRAGMENT_SHADER], ['B12 merchant', B12_FACE_FRAGMENT_SHADER]])('%s: warning eyes stay white', (_, shader) => {
+    expect(eyeMix(shader)[1]).toEqual([1, 1, 1])
   })
 
   it('the red-ish check itself catches the old orange-red warning eye and the cream→orange mix', () => {

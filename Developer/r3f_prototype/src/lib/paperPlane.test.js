@@ -499,8 +499,9 @@ describe('paper plane visual = the zombie paper plane + a mint outline', () => {
     expect(PAPER_PLANE_OUTLINE_COLOR).not.toBe(0x34d6b8) // E04 청록 탄과도 다르다
     expect(PAPER_PLANE_OUTLINE_THICKNESS).toBeGreaterThanOrEqual(SHOT_OUTLINE_THICKNESS)
     expect(assets.outlineMat.side).toBe(THREE.BackSide)
-    expect(assets.outlineMat.transparent).toBe(true)
-    expect(assets.outlineMat.depthWrite).toBe(false)
+    // 공용 헐 규칙(lib/toon.js 규칙 3.9): 불투명 목록, 깊이 씀, 몸 뒤에 그림.
+    expect(assets.outlineMat.transparent).toBe(false)
+    expect(assets.outlineMat.depthWrite).toBe(true)
     expect(assets.bodyMat.vertexColors).toBe(true)
     expect(assets.bodyMat.emissive.getHex()).toBe(new THREE.Color(SHOT_BODY_EMISSIVE).getHex())
     // 좀비 탄 외곽선 재질은 그대로(거의 검정)다.

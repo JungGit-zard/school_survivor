@@ -27,8 +27,10 @@ describe('escape portal effect without the upward pillar', () => {
     expect(source).toContain('name="escape-portal-light-anchor"')
     expect(source).toContain('applyPortalSuctionVisuals')
     // the stage-entry shader prewarm still compiles the swirl so opening the exit does not hitch
-    const prewarm = source.slice(source.indexOf('export function EscapePortalShaderPrewarm'), source.indexOf('export function getEscapePortalSceneLightIntensity'))
-    expect(prewarm).toContain('material={vfx.swirl}')
+    const prewarm = source.slice(source.indexOf('registerPrewarm({'), source.indexOf('export function getEscapePortalSceneLightIntensity'))
+    expect(prewarm).toContain("when: { features: ['escapePortal'] }")
+    expect(prewarm).toContain('createEscapePortalVfx()')
+    expect(prewarm).toContain('() => vfx.swirl')
     expect(prewarm).not.toContain('pillar')
   })
 })

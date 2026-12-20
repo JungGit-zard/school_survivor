@@ -188,11 +188,13 @@ describe('Mini boss poseProps + shader prewarm', () => {
     expect(isMiniBossPosePropVisible({ patternIds: ['b12_p1'], phases: [] }, 'b12_p1', 'recovery')).toBe(true)
   })
 
-  it('mounts the empty BossPropShaderPrewarm at stage entry next to the portal prewarm', () => {
-    const portalAt = game.indexOf('<EscapePortalShaderPrewarm />')
+  it('mounts the empty BossPropShaderPrewarm at stage entry next to the portal scene light', () => {
+    // 탈출구 소용돌이 예열은 진입 예열 목록(registerPrewarm 'escape-portal', EscapePortal.jsx)으로 옮겼다.
+    const portalAt = game.indexOf('<EscapePortalSceneLight />')
     const propAt = game.indexOf('<BossPropShaderPrewarm stageId={currentStageId} />')
     expect(portalAt).toBeGreaterThan(0)
     expect(propAt).toBeGreaterThan(portalAt)
+    expect(game).not.toContain('<EscapePortalShaderPrewarm />')
   })
 
   it('uses no Math.random in the new scaffold files', () => {

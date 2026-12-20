@@ -30,6 +30,8 @@ vi.mock('../../lib/toon.js', async (importOriginal) => ({
   ...(await importOriginal()),
   toonMat: () => ({ transparent: false, opacity: 1 }),
   outlineMat: () => ({}),
+  getCachedToonMat: () => ({ transparent: false, opacity: 1 }),
+  getCachedOutlineMat: () => ({}),
   inflateScale: (v) => v,
 }))
 vi.mock('../PlayerMesh.jsx', () => ({ default: () => null }))

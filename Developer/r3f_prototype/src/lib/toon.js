@@ -19,6 +19,22 @@ export function getToonGradient() {
   return _gradient
 }
 
+// Lambert와 같은 명암을 내는 툰 램프(규칙 3.12 — 게임 재질은 툰/basic/프로젝트 셰이더만). three r164 툰 직사광 =
+// gradientMap(dotNL×0.5+0.5).r × 빛, Lambert 직사광 = max(dotNL, 0) × 빛, 나머지(환경광·점광원 감쇠·안개)는 같다.
+// 그래서 값이 max(0, 2u−1)인 선형 램프(선형 필터, 256칸)를 쓰면 MeshLambertMaterial과 같은 그림이 나온다(오차 ≤ 1/256).
+let _lambertRamp = null
+export function getLambertToonGradient() {
+  if (_lambertRamp) return _lambertRamp
+  const N = 256
+  const data = new Uint8Array(N)
+  for (let i = 0; i < N; i++) data[i] = Math.round(Math.max(0, 2 * ((i + 0.5) / N) - 1) * 255)
+  _lambertRamp = new THREE.DataTexture(data, N, 1, THREE.RedFormat)
+  _lambertRamp.minFilter = _lambertRamp.magFilter = THREE.LinearFilter
+  _lambertRamp.generateMipmaps = false
+  _lambertRamp.needsUpdate = true
+  return _lambertRamp
+}
+
 // 외곽선 굵기 글로벌 곱수. 모든 인버티드 헐 메쉬의 인플레이션 오프셋 (s - 1)에 곱한다.
 // 예: 1.08 (8% 인플레이션) × 2 = 1.16 (16% 인플레이션). scale === 1 인 경우는 변화 없음 (1 + 0×N = 1).
 // 모든 외곽선 메쉬의 scale은 inflateScale(...)로 감싸 일관된 굵기를 유지한다.
@@ -58,27 +74,82 @@ export const OUTLINE_PRESETS = {
   ATMOSPHERE: { opacity: 0.5,  color: 0x3a2a2a },  // 분위기 overlay 부드러운 약 외곽선
 }
 
+// ── 외곽선 헐 그리기 상태 (2026-12-21, docs/graphics-methodology.md 규칙 3.9) ─────────────────────────
+// 예전 헐은 transparent(투명 패스)라 three가 매 프레임 깊이순으로 다시 정렬하고, 몸·소품 사이를 오가며 프로그램을 바꿨다.
+// 이제 잉크처럼 진한 헐(불투명도 ≥ 0.9)은 불투명 목록에 넣는다(transparent:false). 그림은 그대로 둔다:
+//  - 색: 블렌딩 식을 NormalBlending과 같은 식(SrcAlpha, 1-SrcAlpha / One, 1-SrcAlpha)의 CustomBlending으로 둔다.
+//    0.96 잉크가 뒤를 4% 비치는 것, 인스턴스별 알파(crowdOutline)가 그대로다. 불투명도 1이면 덮어쓰기와 같다.
+//    프로그램 키(opaque=false)도 예전 투명 헐과 같아서 새 셰이더 변형이 생기지 않는다.
+//  - 순서: 그리는 순서를 명시한다. 모든 제품 캔버스(lib/productCanvas.js)가 outlineHullOpaqueSort를 쓴다 —
+//    헐(userData.outlineHull)은 다른 불투명 물체를 전부 그린 뒤(예전 투명 패스 자리), 투명 물체보다 먼저 그린다.
+//    그래서 헐이 그려질 때 몸·소품의 스텐실이 이미 다 찍혀 있다(부품 사이 선 없음, 예전과 같다).
+//  - 깊이: 진한 헐은 깊이를 쓴다. 이제 투명 물체(바닥 경고 원·그림자)가 헐 뒤에 그려지므로, 깊이를 안 쓰면 바닥 원이
+//    선 위를 덮는다. 깊이를 쓰면 예전처럼 선이 그 위에 남는다(예전: 원 위에 0.96 잉크).
+// 옅은 헐(< 0.9, 예: 사망 붕괴 0.72·0.25, 분위기 0.5)과 몸과 같이 사라지는 헐(fades)은 예전 그대로 투명 패스에 둔다:
+// 투명한 몸이 헐보다 먼저 그려져야 몸 안쪽이 검게 비치지 않는다.
+export const OUTLINE_HULL_SOLID_MIN_OPACITY = 0.9
+
+export function isSolidOutlineHull(material) {
+  return material?.userData?.outlineHull === true
+}
+
+// 헐의 불투명도를 바꾸는 유일한 길(Studio 튜닝·사망 레이어 포함). 불투명도에 맞춰 목록·깊이·블렌딩을 함께 맞춘다.
+export function setOutlineHullOpacity(material, opacity = material.opacity) {
+  material.opacity = opacity
+  const solid = opacity >= OUTLINE_HULL_SOLID_MIN_OPACITY && material.userData.outlineHullFades !== true
+  material.transparent = !solid
+  material.depthWrite = solid
+  if (solid) {
+    material.blending = THREE.CustomBlending
+    material.blendEquation = THREE.AddEquation
+    material.blendSrc = THREE.SrcAlphaFactor
+    material.blendDst = THREE.OneMinusSrcAlphaFactor
+    material.blendEquationAlpha = THREE.AddEquation
+    material.blendSrcAlpha = THREE.OneFactor
+    material.blendDstAlpha = THREE.OneMinusSrcAlphaFactor
+  } else {
+    material.blending = THREE.NormalBlending
+  }
+  material.userData.outlineHull = solid
+  return material
+}
+
+// 외곽선 헐 재질의 공용 공장. stencil:false = 스텐실 없이 깊이만으로 테두리를 남기는 헐(인스턴스 레이어·보스 소품·탄).
+// fades:true = 몸과 함께 사라지는 헐(투명 패스 유지).
+export function createOutlineHullMaterial({ opacity = 0.96, color = 0x050209, stencil = true, fades = false } = {}) {
+  const m = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide })
+  if (stencil) {
+    // 주의: three.js에서 material.stencilWrite는 "stencil test enable" 스위치다.
+    // false로 두면 NotEqual 비교 자체가 동작하지 않으므로 true로 켜되,
+    // stencilZPass를 Keep으로 두어 "테스트만 하고 버퍼는 안 건드린다"를 구현한다.
+    m.stencilWrite = true
+    m.stencilRef   = OUTLINE_STENCIL_REF
+    m.stencilFunc  = THREE.NotEqualStencilFunc
+    // 해 그림자(64)·벽 웅덩이(128) 비트는 보지 않는다: 그늘진 책상 윗면에서도 외곽선 규칙이 같다.
+    m.stencilFuncMask = 63
+    m.stencilZPass = THREE.KeepStencilOp
+    m.stencilFail  = THREE.KeepStencilOp
+    m.stencilZFail = THREE.KeepStencilOp
+  }
+  if (fades || opacity < OUTLINE_HULL_SOLID_MIN_OPACITY) m.userData.outlineHullFades = true
+  return setOutlineHullOpacity(m, opacity)
+}
+
+// 불투명 목록 정렬: 헐이 아닌 것 먼저(three 기본 painterSortStable 그대로), 그다음 헐(같은 규칙).
+export function outlineHullOpaqueSort(a, b) {
+  const ha = a.material?.userData?.outlineHull === true
+  const hb = b.material?.userData?.outlineHull === true
+  if (ha !== hb) return ha ? 1 : -1
+  if (a.groupOrder !== b.groupOrder) return a.groupOrder - b.groupOrder
+  if (a.renderOrder !== b.renderOrder) return a.renderOrder - b.renderOrder
+  if (a.material.id !== b.material.id) return a.material.id - b.material.id
+  if (a.z !== b.z) return a.z - b.z
+  return a.id - b.id
+}
+
 // color 기본값 0x050209는 캐릭터·props의 진한 외곽선 톤. 분위기 overlay는 softOutlineMat() 사용.
 export function outlineMat(opacity = 0.96, color = 0x050209) {
-  const m = new THREE.MeshBasicMaterial({
-    color,
-    side: THREE.BackSide,
-    transparent: true,
-    opacity,
-    depthWrite: false,
-  })
-  // 주의: three.js에서 material.stencilWrite는 "stencil test enable" 스위치다.
-  // false로 두면 NotEqual 비교 자체가 동작하지 않으므로 true로 켜되,
-  // stencilZPass를 Keep으로 두어 "테스트만 하고 버퍼는 안 건드린다"를 구현한다.
-  m.stencilWrite = true
-  m.stencilRef   = OUTLINE_STENCIL_REF
-  m.stencilFunc  = THREE.NotEqualStencilFunc
-  // 해 그림자(64)·벽 웅덩이(128) 비트는 보지 않는다: 그늘진 책상 윗면에서도 외곽선 규칙이 같다.
-  m.stencilFuncMask = 63
-  m.stencilZPass = THREE.KeepStencilOp
-  m.stencilFail  = THREE.KeepStencilOp
-  m.stencilZFail = THREE.KeepStencilOp
-  return m
+  return createOutlineHullMaterial({ opacity, color })
 }
 
 // 분위기 overlay 전용 — 위계 페어링을 코드에서 강제.

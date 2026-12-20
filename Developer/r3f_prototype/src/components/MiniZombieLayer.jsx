@@ -22,6 +22,7 @@ import ErrorBoundary from './ErrorBoundary.jsx'
 import miniZombiesUrl from '../assets/models/kenney_mini/mini_zombies_kenney.glb?url'
 import { enemyPool, enemySimulationRuntime, playerPos, screenBounds } from '../lib/refs.js'
 import { getCrowdToonGradient } from '../lib/crowdToon.js'
+import { createOutlineHullMaterial } from '../lib/toon.js'
 import { pushOutlineBack, setCrowdOutlineState } from '../lib/crowdOutline.js'
 import { crowdLookSet } from '../lib/crowdPalette.js'
 import { createOutlineGeometry } from '../lib/projectileZombieShotGeometry.js'
@@ -126,7 +127,7 @@ function makeBodyMaterial(atlas) {
 }
 
 function makeOutlineMaterial() {
-  const material = new THREE.MeshBasicMaterial({ color: 0x050209, side: THREE.BackSide, transparent: true, opacity: 0.96, depthWrite: false })
+  const material = createOutlineHullMaterial({ opacity: 0.96, stencil: false })
   material.name = 'mini-zombie-outline'
   // Same line rule as the other crowd layers (lib/crowdOutline.js): it shows on every body behind this one.
   material.onBeforeCompile = (shader) => { shader.vertexShader = pushOutlineBack(shader.vertexShader) }

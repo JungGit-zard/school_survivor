@@ -16,6 +16,7 @@ import { triggerInuconGuard } from '../lib/inuconGuard.js'
 import EscapePortal from './EscapePortal.jsx'
 import { StudioTuningPreviewProvider } from './StudioTunedGroup.jsx'
 import { createRibbonTrail } from '../lib/vfxRibbonTrail.js'
+import { withProductCanvas } from '../lib/productCanvas.js'
 
 // 장면 id 순서 = dev 페이지 ?scene= 값. ko = 테스트 페이지 버튼 이름.
 export const VFX_PREVIEW_SCENES = Object.freeze([
@@ -177,7 +178,7 @@ export function VfxScene({ scene = 'hits', t = VFX_PREVIEW_DEFAULT_FREEZE }) {
 export default function VfxPreviewScenes({ scene = 'hits', t = VFX_PREVIEW_DEFAULT_FREEZE, dist = VFX_PREVIEW_DEFAULT_DIST, dpr = undefined, gl = undefined, style = undefined }) {
   const camera = useMemo(() => vfxPreviewCamera(dist), [dist])
   return (
-    <Canvas key={`${scene}:${dist}`} camera={camera} dpr={dpr} gl={gl} style={style} onCreated={({ camera: cam }) => cam.lookAt(0, 0, 0)}>
+    <Canvas key={`${scene}:${dist}`} camera={camera} dpr={dpr} gl={gl} style={style} onCreated={withProductCanvas(({ camera: cam }) => cam.lookAt(0, 0, 0))}>
       <VfxScene scene={scene} t={t} />
     </Canvas>
   )

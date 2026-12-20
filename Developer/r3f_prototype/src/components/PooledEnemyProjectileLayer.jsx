@@ -24,7 +24,7 @@ import { ENEMY_PROJECTILE_KIND_COUNT, MAX_ENEMY_PROJECTILES } from '../lib/enemy
 import { createChefIngredientGeometries } from '../lib/chefIngredientGeometry.js'
 import { getChefIngredientMaterials, provideChefIngredientMaterials } from '../lib/chefIngredientMaterials.js'
 import { applyChefIngredientLaunchSpin } from '../lib/chefIngredientSpin.js'
-import { getToonGradient } from '../lib/toon.js'
+import { createOutlineHullMaterial, getToonGradient } from '../lib/toon.js'
 import { PROJECTILE_DECAL_PULSE_RAD_PER_MS } from '../lib/warningPulse.js'
 import { getFirebaseStudioRuntimeState } from '../lib/studioRuntimeState.js'
 import { GRAPHICS_STUDIO_TUNING_EVENT, loadStudioTunings } from '../lib/graphicsStudioConfig.js'
@@ -62,9 +62,8 @@ const FUSE_FLASH = 0xff5a3c
 // lib/chefIngredientMaterials.js 공유 자리에 만드는 함수를 등록하고 처음 부를 때 한 번 만든다. 공유 싱글턴이라 이 레이어 언마운트 때 dispose하지 않는다.
 provideChefIngredientMaterials(() => ({
   body: new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: getToonGradient() }),
-  // transparent(opacity 1): depthWrite가 꺼진 외곽선 헐을 투명 패스로 보내, 뒤에 그려지는 불투명
-  // 좀비 몸통이 헐을 지우지 못하게 한다(lib/toon.js outlineMat과 같은 패턴).
-  outline: new THREE.MeshBasicMaterial({ color: 0x050209, side: THREE.BackSide, transparent: true, opacity: 1, depthWrite: false }),
+  // 외곽선 헐 공용 공장(lib/toon.js): 불투명 목록, 다른 불투명 물체 뒤에 그린다(규칙 3.9) — 좀비 몸통이 헐을 지우지 못한다.
+  outline: createOutlineHullMaterial({ opacity: 1, stencil: false }),
 }))
 export { getChefIngredientMaterials }
 

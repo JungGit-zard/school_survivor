@@ -101,7 +101,8 @@ void main() {
   float brows = max(stroke(sdSeg(p, vec2(-0.25, 0.135), vec2(-0.08, 0.1)), 0.02), stroke(sdSeg(p, vec2(0.08, 0.1), vec2(0.25, 0.135)), 0.02));
   float mouth = max(stroke(sdSeg(p, vec2(-0.12, -0.2), vec2(0.0, -0.17)), 0.016), stroke(sdSeg(p, vec2(0.0, -0.17), vec2(0.12, -0.2)), 0.016));
   float folds = max(stroke(sdSeg(p, vec2(-0.13, -0.06), vec2(-0.17, -0.16)), 0.01), stroke(sdSeg(p, vec2(0.13, -0.06), vec2(0.17, -0.16)), 0.01));
-  vec3 eyeColor = mix(vec3(1.0), vec3(1.0, 0.86, 0.1), uWarn);
+  // 눈은 늘 흰색(그림 규칙: 색 있는·빛나는 눈은 마틸다만). 경고는 눈꺼풀이 1.5배로 열리고 눈동자가 흐려지는 것으로 읽힌다.
+  vec3 eyeColor = vec3(1.0);
   vec3 color = vec3(0.0);
   float alpha = 0.0;
   color = mix(color, eyeColor, eyes); alpha = max(alpha, eyes);

@@ -107,13 +107,15 @@ describe('pressure cauldron self-lit boil cue (P7)', () => {
 })
 
 describe('pressure cauldron landmark', () => {
-  it('uses only depth-writing opaque toon surfaces and non-depth-writing outlines', () => {
+  it('uses only depth-writing opaque toon surfaces and the shared outline hulls', () => {
     const source = fs.readFileSync(new URL('./PressureCauldron.jsx', import.meta.url), 'utf8')
     const renderingSource = fs.readFileSync(new URL('./propRendering.js', import.meta.url), 'utf8')
     expect(source).not.toContain('getStagePropToonMaterial')
     expect(source).toContain('getStagePropDepthWritingToonMaterial')
     expect(renderingSource).toContain('getCachedToonMat(color, emissiveIntensity, STAGE_PROP_SURFACE_SIDE, true)')
-    expect(renderingSource).toContain('material.depthWrite = false')
+    // 헐 상태(불투명 목록, 몸 뒤에 그림)는 lib/toon.js 공용 공장이 정한다(규칙 3.9) — 여기서 바꾸지 않는다.
+    expect(renderingSource).toContain('return getCachedOutlineMat(opacity, color)')
+    expect(renderingSource).not.toContain('material.depthWrite = false')
   })
 
   it('contains every user-defined landmark part in the canonical shared model source', () => {

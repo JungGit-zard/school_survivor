@@ -9,6 +9,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { SHOT_KIND, SHOT_MOTION } from './projectileZombieShotPool.js'
 import { circleLoop, createSoftFillGeometry, createSoftRectGeometry } from './telegraphStyle.js'
+import { createOutlineHullMaterial } from './toon.js'
 
 const TAU = Math.PI * 2
 const HALF_PI = Math.PI / 2
@@ -392,8 +393,8 @@ export function createShotGeometries() {
 
 // ── 탄 재질 ──────────────────────────────────────────────────────────────────
 // 좀비 탄 레이어(PooledEnemyProjectileLayer)와 로자리 무기 종이비행기(Weapons/PaperPlane.jsx)가 같이 쓴다.
-// 몸체는 vertex color 툰 재질 하나, 외곽선은 BackSide 헐. 외곽선은 transparent(opacity 1)로 투명 패스에 보내
-// 뒤에 그려지는 불투명 좀비 몸통이 depthWrite 꺼진 헐을 지우지 못하게 한다(lib/toon.js outlineMat과 같은 패턴).
+// 몸체는 vertex color 툰 재질 하나, 외곽선은 BackSide 헐(lib/toon.js createOutlineHullMaterial — 불투명 목록에서 다른 불투명
+// 물체를 다 그린 뒤에 그린다, 규칙 3.9). 그래서 불투명 좀비 몸통이 헐을 지우지 못한다.
 export const SHOT_OUTLINE_THICKNESS = 0.013
 export const SHOT_OUTLINE_COLOR = 0x050209
 export const SHOT_BODY_EMISSIVE = 0x161616
@@ -403,7 +404,7 @@ export function createShotBodyMaterial(gradientMap) {
 }
 
 export function createShotOutlineMaterial(color = SHOT_OUTLINE_COLOR) {
-  return new THREE.MeshBasicMaterial({ color, side: THREE.BackSide, transparent: true, opacity: 1, depthWrite: false })
+  return createOutlineHullMaterial({ opacity: 1, color, stencil: false })
 }
 
 // ── 방향·회전 ────────────────────────────────────────────────────────────────

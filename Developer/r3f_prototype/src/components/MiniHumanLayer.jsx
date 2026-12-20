@@ -12,7 +12,7 @@ import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import ErrorBoundary from './ErrorBoundary.jsx'
 import miniCharactersUrl from '../assets/models/kenney_mini/mini_zombies_kenney.glb?url'
-import { getToonGradient } from '../lib/toon.js'
+import { createOutlineHullMaterial, getToonGradient } from '../lib/toon.js'
 import { createOutlineGeometry } from '../lib/projectileZombieShotGeometry.js'
 import { getMiniZombieAssets } from '../lib/miniZombieGeometry.js'
 import { miniHumanLookKey, miniHumanVariant } from '../lib/miniHumanRoster.js'
@@ -29,7 +29,7 @@ function makeBodyMaterial(atlas, stencilRef) {
 }
 
 function makeOutlineMaterial(stencilRef) {
-  const material = new THREE.MeshBasicMaterial({ color: 0x050209, side: THREE.BackSide, transparent: true, opacity: 0.96, depthWrite: false })
+  const material = createOutlineHullMaterial({ opacity: 0.96, stencil: false })
   material.name = 'mini-human-outline'
   material.stencilWrite = true; material.stencilRef = stencilRef; material.stencilFunc = THREE.NotEqualStencilFunc
   return material

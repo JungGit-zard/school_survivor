@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { Canvas, useThree } from '@react-three/fiber'
 import StudioTunedGroup from './StudioTunedGroup.jsx'
 import { STAGE_LOCK_STUDIO_ITEM_ID } from '../lib/graphicsStudioConfig.js'
+import { onProductCanvasCreated } from '../lib/productCanvas.js'
 import {
   getCachedBoxGeo,
   getCachedChamferedBoxGeo,
@@ -232,6 +233,7 @@ export function StageLockPreview({ style = null, testId = 'stage-lock-preview', 
       aria-label={ariaLabel}
       camera={{ position: cam.position, fov: cam.fov, near: 0.01, far: 30 }}
       gl={{ stencil: true, antialias: true, powerPreference: 'low-power' }}
+      onCreated={onProductCanvasCreated}
       dpr={[1, 1.5]}
       style={{ width: '100%', height: '100%', background: 'transparent', ...style }}
     >

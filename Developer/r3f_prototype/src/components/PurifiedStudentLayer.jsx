@@ -6,7 +6,7 @@
 import { useEffect, useLayoutEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { getCachedChamferedBoxGeo, getToonGradient } from '../lib/toon.js'
+import { createOutlineHullMaterial, getCachedChamferedBoxGeo, getToonGradient } from '../lib/toon.js'
 import { PURIFIED_STUDENT_CAPACITY, advancePurifiedStudents, getPurifiedStudentHeadShake, getPurifiedStudentOpacity, purifiedStudentPool, resetPurifiedStudents } from '../lib/purifiedStudentPool.js'
 import { markInstanceAttributePrefix } from './ZombieInstanceLayer.jsx'
 
@@ -50,7 +50,8 @@ function bodyMat(fixedColor) {
   m.depthWrite = true
   return m
 }
-function outlineMat() { return new THREE.MeshBasicMaterial({ color: 0x050209, side: THREE.BackSide, transparent: true, opacity: OUTLINE_OPACITY, depthWrite: false }) }
+// 몸(투명 툰)과 같이 사라지는 헐: 투명 패스에 남긴다(fades) — 불투명 목록이면 사라지는 몸 안쪽이 검게 비친다(lib/toon.js 규칙 3.9 주석).
+function outlineMat() { return createOutlineHullMaterial({ opacity: OUTLINE_OPACITY, stencil: false, fades: true }) }
 function makeIM(geometry, material, capacity, withColor, sharedAlphaFrom = null) {
   const x = new THREE.InstancedMesh(geometry, material, capacity)
   x.frustumCulled = false

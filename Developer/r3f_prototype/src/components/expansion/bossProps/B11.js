@@ -19,7 +19,7 @@
 import * as THREE from 'three'
 import { registerBossPropModule } from './bossPropRegistry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { getToonGradient } from '../../../lib/toon.js'
+import { createOutlineHullMaterial, getToonGradient } from '../../../lib/toon.js'
 import { acquireAttackSlot, createAttackSlots, releaseStaleAttackSlots, resetAttackSlots } from './attackSlots.js'
 import { B11_PEN_SCHEDULE, b11GridOrder, b11GridStrikeMs, b11InsideSafety, b11PenPlan, createB11GridOrder } from './b11PenSchedule.js'
 
@@ -240,9 +240,9 @@ export function createB11Props(parent) {
   const materials = {
     paper: new THREE.MeshToonMaterial({ color: L.paperColor, emissive: L.paperColor, emissiveIntensity: 0.18, gradientMap, side: THREE.DoubleSide }),
     stripe: new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap, side: THREE.DoubleSide }),
-    // 펜 = B04 재료와 같은 구성(정점색 툰 + 인스턴스), 외곽선 = 같은 BackSide 헐(불투명도 1, 깊이 안 씀).
+    // 펜 = B04 재료와 같은 구성(정점색 툰 + 인스턴스), 외곽선 = 같은 공용 헐(lib/toon.js createOutlineHullMaterial, 불투명도 1).
     pen: new THREE.MeshToonMaterial({ vertexColors: true, gradientMap }),
-    penOutline: new THREE.MeshBasicMaterial({ color: 0x050209, side: THREE.BackSide, transparent: true, opacity: 1, depthWrite: false }),
+    penOutline: createOutlineHullMaterial({ opacity: 1, stencil: false }),
     ink: new THREE.MeshBasicMaterial({ color: P.inkColor, toneMapped: false }),
   }
   const flyerCap = ATTACK_CAPACITY * L.count

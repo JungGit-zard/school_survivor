@@ -1,6 +1,7 @@
 ﻿import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { invalidate } from '@react-three/fiber'
 import * as THREE from 'three'
+import { setOutlineHullOpacity } from '../lib/toon.js'
 import {
   DEFAULT_STUDIO_TUNING,
   GRAPHICS_STUDIO_TUNING_EVENT,
@@ -317,8 +318,8 @@ export function applyStudioTuning(root, tuning = DEFAULT_STUDIO_TUNING, { scope 
         material.color.copy(outline ? outlineColor : tuneColor(material.userData.studioBaseColor, t))
       }
       if (outline && typeof material.opacity === 'number') {
-        material.opacity = t.outlineOpacity
-        material.transparent = t.outlineOpacity < 1
+        // 불투명도에 맞춰 헐의 그리기 상태(불투명 목록·깊이·블렌딩)를 함께 맞춘다(lib/toon.js 규칙 3.9).
+        setOutlineHullOpacity(material, t.outlineOpacity)
       }
       if (!outline && typeof material.emissiveIntensity === 'number') {
         material.emissiveIntensity = t.emissiveIntensity

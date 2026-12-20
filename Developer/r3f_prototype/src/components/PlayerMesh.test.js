@@ -69,9 +69,9 @@ describe('PlayerMesh layout', () => {
 
     expect(PLAYER_CROWD_OUTLINE_RENDER_ORDER).toBeGreaterThan(20)
     expect(material.depthTest).toBe(true)
-    // 아웃라인은 투명 인버티드 헐이라 depthWrite는 outlineMat 기본값(false) 유지가 맞다.
-    expect(material.depthWrite).toBe(false)
-    expect(material.transparent).toBe(true)
+    // 진한 인버티드 헐(0.98)은 공용 헐 규칙대로 불투명 목록·깊이 씀(lib/toon.js 규칙 3.9) — 몸을 다 그린 뒤 renderOrder 순으로 그린다.
+    expect(material.depthWrite).toBe(true)
+    expect(material.transparent).toBe(false)
     expect(material.opacity).toBe(0.98)
 
     material.dispose()

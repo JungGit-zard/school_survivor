@@ -11,7 +11,7 @@
 // build and upload every frame, and one shader program for all crowd layers.
 import * as THREE from 'three'
 import { DEFAULT_STUDIO_TUNING } from './graphicsStudioConfig.js'
-import { outlineMat } from './toon.js'
+import { createOutlineHullMaterial, outlineMat } from './toon.js'
 
 const HERO_STENCIL = 3 // lib/playerV9Outline.js, lib/heroSight.js
 const PUSH = 0.15 // world units; a fodder zombie is about 0.56 tall and 0.17 wide
@@ -34,7 +34,7 @@ export function setCrowdOutlineState(material) {
   return material
 }
 export function createCrowdOutlineMaterial() {
-  return setCrowdOutlineState(new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.BackSide, transparent: true, opacity: 1, depthWrite: false }))
+  return setCrowdOutlineState(createOutlineHullMaterial({ opacity: 1, color: 0xffffff, stencil: false }))
 }
 
 // The E07 bodies of ProceduralFaceZombieLayer keep the classic line (stencil "not where a toon body is", 1). Comparing only

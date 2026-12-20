@@ -20,12 +20,12 @@ export function applyPortalSuctionVisuals({ ringMaterial, glowMaterial, light })
 
   if (ringMaterial) {
     ringMaterial.color.set(visual.color)
-    ringMaterial.emissive.set(visual.color)
+    ringMaterial.emissive?.set(visual.color) // 게임 탈출구의 숨은 링은 basic 재질(발광 없음)
     ringMaterial.emissiveIntensity = visual.ringEmissiveIntensity
   }
   if (glowMaterial) {
     glowMaterial.color.set(visual.color)
-    glowMaterial.emissive.set(visual.color)
+    glowMaterial.emissive?.set(visual.color)
     glowMaterial.emissiveIntensity = visual.glowEmissiveIntensity
     glowMaterial.opacity = visual.glowOpacity
   }

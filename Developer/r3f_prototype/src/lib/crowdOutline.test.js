@@ -16,7 +16,8 @@ describe('crowd outline', () => {
   })
   it('never draws over Rosari and leaves the stencil alone', () => {
     const m = createCrowdOutlineMaterial()
-    expect([m.stencilRef, m.stencilFunc, m.stencilZPass, m.depthWrite]).toEqual([3, THREE.NotEqualStencilFunc, THREE.KeepStencilOp, false])
+    // 진한 헐 = 불투명 목록·깊이 씀(lib/toon.js 규칙 3.9). 그리는 순서는 제품 캔버스 정렬이 몸 뒤로 둔다.
+    expect([m.stencilRef, m.stencilFunc, m.stencilZPass, m.depthWrite, m.transparent]).toEqual([3, THREE.NotEqualStencilFunc, THREE.KeepStencilOp, true, false])
     // the classic E07 line: off toon bodies (1) and off Rosari (3), on the floor (0)
     const e07 = getHeroSafeOutlineMat(); const draws = (stencil) => (e07.stencilRef & e07.stencilFuncMask) !== (stencil & e07.stencilFuncMask)
     expect([draws(0), draws(1), draws(3)]).toEqual([true, false, false])

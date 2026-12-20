@@ -13,6 +13,7 @@ import { useFrame } from '@react-three/fiber'
 import { CuboidCollider, RigidBody } from '@react-three/rapier'
 import * as THREE from 'three'
 import { registerPrewarm } from '../lib/runtimePrewarm.js'
+import { getLambertToonGradient } from '../lib/toon.js'
 import { marketShutterLive } from '../lib/marketShutter.js'
 import { EXPANSION_BOSSES, EXPANSION_STAGES } from '../lib/expansionContent.js'
 import { getShutterChevronTexture, shutterChevronRepeatX } from './expansion/bossSpecialTelegraphs.js'
@@ -55,7 +56,7 @@ export function MarketShutterPrewarmStub() {
     if (map) map.needsUpdate = true
     return {
       geometry: new THREE.BoxGeometry(0.01, 0.01, 0.01),
-      material: new THREE.MeshLambertMaterial({ map }),
+      material: new THREE.MeshToonMaterial({ map, gradientMap: getLambertToonGradient() }),
       sillMaterial: new THREE.MeshBasicMaterial({ map, toneMapped: false }),
     }
   }, [])
@@ -84,7 +85,8 @@ function ShutterPiece({ x0, x1, z, thickness, gameKey, version, index, gapSide, 
     let sillMap = null
     if (chevron) { sillMap = chevron.clone(); sillMap.wrapS = sillMap.wrapT = THREE.RepeatWrapping; sillMap.repeat.set(shutterChevronRepeatX(length, gapSide), 1); sillMap.needsUpdate = true }
     return {
-      material: new THREE.MeshLambertMaterial({ map, color: map ? 0xffffff : '#a7aeb6' }),
+      // 툰 + Lambert 램프(lib/toon.js getLambertToonGradient): 예전 Lambert 셔터와 같은 명암, 게임 재질 규칙(3.12)대로 툰.
+      material: new THREE.MeshToonMaterial({ map, color: map ? 0xffffff : '#a7aeb6', gradientMap: getLambertToonGradient() }),
       sillMaterial: new THREE.MeshBasicMaterial({ map: sillMap, color: sillMap ? 0xffffff : '#FFC61A', toneMapped: false }),
     }
   }, [length, gapSide])

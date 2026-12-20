@@ -1,11 +1,10 @@
-import { useMemo } from 'react'
-import { outlineMat, toonMat } from '../lib/toon.js'
+import { getCachedOutlineMat, getCachedToonMat } from '../lib/toon.js'
 import StudioTunedGroup from './StudioTunedGroup.jsx'
 
 export default function EnemyProjectileVisual() {
-  const projMat = useMemo(() => toonMat(0x34d6b8, 0.45), [])
+  const projMat = getCachedToonMat(0x34d6b8, 0.45)
   // 게임 정본(PooledEnemyProjectileLayer kind 0)과 동일: 불투명 외곽선, 반경 대비 정확히 1.22배.
-  const projOut = useMemo(() => outlineMat(1), [])
+  const projOut = getCachedOutlineMat(1)
 
   return (
     <StudioTunedGroup itemId="enemy-projectile-e04">

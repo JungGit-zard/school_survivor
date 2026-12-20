@@ -144,7 +144,6 @@ const ENTRY = 'mounted with the stage from entry (unconditionally or by stage da
 const FACTORY = 'factory/helper only — its materials are made by the callers named here when they mount'
 // 등록하지 않아도 되는 파일과 그 이유(새 면제는 이유와 함께 여기 적는다).
 const EXEMPT = Object.freeze({
-  'components/EscapePortal.jsx': 'own EscapePortalShaderPrewarm, always mounted by Game.jsx next to BossPropShaderPrewarm',
   'components/expansion/bossProps/B11.js': 'built at stage entry by ExpansionBossPropLayer (useLayoutEffect, boss chosen from stage data) — compiled by the entry warm-up',
   'components/expansion/bossProps/B12.js': 'built at stage entry by ExpansionBossPropLayer (useLayoutEffect, boss chosen from stage data) — compiled by the entry warm-up',
   'components/expansion/bossProps/schoolBossPropKit.js': 'factory only — B10.js and B05.js register its prewarm stubs',

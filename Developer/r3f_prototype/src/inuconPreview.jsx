@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { InuconModel } from './components/Weapons/Inucon.jsx'
 import { StudioTuningPreviewProvider } from './components/StudioTunedGroup.jsx'
 import { useGameStore } from './store/useGameStore.js'
+import { onProductCanvasCreated } from './lib/productCanvas.js'
 
 // 개발 전용 프리뷰. 예전엔 이 파일에 이누콘 모델 사본이 따로 있어서 게임 모델과 어긋났다
 // (A포즈 이전의 긴 왼팔·들린 오른팔·옆으로 뻗은 꼬리가 남아 팔이 3~4개로 보였다).
@@ -47,7 +48,7 @@ function Scene() {
 }
 
 createRoot(document.getElementById('root')).render(
-  <Canvas camera={{ position: [0, 3.0, 5.0], fov: 34 }} gl={{ preserveDrawingBuffer: true }}>
+  <Canvas camera={{ position: [0, 3.0, 5.0], fov: 34 }} gl={{ preserveDrawingBuffer: true }} onCreated={onProductCanvasCreated}>
     <Scene />
   </Canvas>,
 )

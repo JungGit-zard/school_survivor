@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { playerPos } from '../lib/refs.js'
@@ -6,7 +6,7 @@ import { VFX_BURST, spawnVfxBurst } from '../lib/vfxBursts.js'
 import { useGameStore } from '../store/useGameStore.js'
 import { getLunchHealAmount } from '../lib/outfitCatalog.js'
 import { BUFF_STATS, getPlayerBuffValue } from '../lib/playerBuffs.js'
-import { outlineMat, toonMat, inflateScale } from '../lib/toon.js'
+import { getCachedOutlineMat, getCachedToonMat, inflateScale } from '../lib/toon.js'
 import StudioTunedGroup from './StudioTunedGroup.jsx'
 
 const MAX_ITEMS = 5
@@ -58,12 +58,13 @@ function randomLunchPos() {
 }
 
 export function LunchModel({ kind }) {
-  const trayMat = useMemo(() => toonMat(0xa0a8b8, 0.10), [])
-  const riceMat = useMemo(() => toonMat(0xffe289, 0.12), [])
-  const sideMat = useMemo(() => toonMat(kind === 'milk' ? 0xfafdff : 0xff7415, 0.18), [kind])
-  const glassMat = useMemo(() => toonMat(0x6dcfee, 0.14), [])
-  const capMat = useMemo(() => toonMat(0x1d6dc4, 0.20), [])
-  const outMat = useMemo(() => outlineMat(0.96), [])
+  // 급식마다 새 재질을 만들지 않는다: 같은 색·발광 = 같은 재질 하나(규칙 3.2).
+  const trayMat = getCachedToonMat(0xa0a8b8, 0.10)
+  const riceMat = getCachedToonMat(0xffe289, 0.12)
+  const sideMat = getCachedToonMat(kind === 'milk' ? 0xfafdff : 0xff7415, 0.18)
+  const glassMat = getCachedToonMat(0x6dcfee, 0.14)
+  const capMat = getCachedToonMat(0x1d6dc4, 0.20)
+  const outMat = getCachedOutlineMat(0.96)
 
   const itemId = kind === 'milk' ? 'pickup-lunch-milk' : 'pickup-lunch-meal'
 

@@ -104,7 +104,7 @@ describe('Player v9 gameplay and Studio runtime model contract', () => {
     expect(hull.material.stencilRef).toBe(3)
     expect(hull.material.stencilFunc).toBe(THREE.NotEqualStencilFunc)
     expect(hull.material.depthTest).toBe(true)
-    expect(hull.material.depthWrite).toBe(false)
+    expect(hull.material.depthWrite).toBe(true) // 진한 헐 = 불투명 목록, 깊이 씀(lib/toon.js 규칙 3.9) — 몸(90) 뒤에 그린다
     const before = hull.scale.x
     applyStudioTuning(face, { outlineThickness: 1.5, outlineColor: '#112233', outlineOpacity: 0.7 })
     expect(hull.scale.x).toBeCloseTo(before * 1.06)

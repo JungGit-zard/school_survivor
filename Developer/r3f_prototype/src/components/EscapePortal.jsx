@@ -15,6 +15,7 @@ import {
 import { PORTAL_VISUAL_STATE, applyPortalSuctionVisuals } from '../lib/portalVisualState.js'
 import { createReeboMaterial } from '../lib/vfxShaders.js'
 import { PORTAL_LIGHT_DECAY, PORTAL_LIGHT_DISTANCE, setPortalGroundGlow } from '../lib/portalGroundGlow.js'
+import { createMaterialStubs, registerPrewarm } from '../lib/runtimePrewarm.js'
 import StudioTunedGroup, {
   composeStudioPartRotation,
   composeStudioPartScale,
@@ -39,18 +40,18 @@ export function createEscapePortalVfx() {
 }
 
 // 탈출구는 열리는 순간에야 마운트된다(Game.jsx). 그때 소용돌이 셰이더를 처음 컴파일하면 그 프레임이 멈췄다.
-// 같은 생성 함수(= 같은 프로그램 키)의 재질을 스테이지 내내 숨긴 채(visible=false, 드로콜 0) 붙여 두어 스테이지 진입
-// 예열(gl.compileAsync — three r164 compile은 숨은 메시도 traverse한다)에 함께 컴파일되게 한다. 스테이지 도중에
-// 떼지 않는다: 재질을 dispose하면 쓰는 곳이 없어진 프로그램이 지워져 탈출구가 다시 컴파일한다.
-export function EscapePortalShaderPrewarm() {
-  const vfx = useMemo(() => createEscapePortalVfx(), [])
-  useEffect(() => () => { vfx.swirl.dispose(); vfx.geometry.dispose() }, [vfx])
-  return (
-    <group name="escape-portal-shader-prewarm" visible={false}>
-      <mesh geometry={vfx.geometry} material={vfx.swirl} />
-    </group>
-  )
-}
+// 같은 생성 함수(= 같은 프로그램 키)의 재질 스텁을 스테이지 진입 예열 목록(lib/runtimePrewarm.js)에 등록한다 —
+// 탈출구가 열리는 스테이지(stageRunProfile features 'escapePortal' = escapePortalSec가 있는 스테이지)에서만 붙는다.
+// 스텁은 스테이지 내내 붙어 있다(예열 정책): 쓰는 곳이 없어진 프로그램이 지워져 탈출구가 다시 컴파일하는 일이 없다.
+registerPrewarm({
+  key: 'escape-portal',
+  when: { features: ['escapePortal'] },
+  create: () => {
+    const vfx = createEscapePortalVfx()
+    return createMaterialStubs('escape-portal-shader-prewarm', [() => vfx.swirl], { geometry: vfx.geometry })
+  },
+  source: 'components/EscapePortal.jsx',
+})
 
 // Mounting a pointLight mid-run changes NUM_POINT_LIGHTS and recompiles every
 // lit material that the stage-entry prewarm already compiled.  Gameplay keeps
@@ -224,11 +225,10 @@ export default function EscapePortal({ stageId }) {
         {/* outer rotating ring — kept mounted (Studio part order, suction state) but hidden: replaced by the swirl */}
         <mesh ref={ringRef} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
           <ringGeometry args={[PORTAL_RADIUS - 0.12, PORTAL_RADIUS, 48]} />
-          <meshStandardMaterial
+          {/* 숨은 메시라 그려지지 않는다: 게임 재질 규칙(3.12)대로 basic. 색·투명도는 예전 값 그대로. */}
+          <meshBasicMaterial
             ref={ringMaterialRef}
             color={PORTAL_VISUAL_STATE.idle.color}
-            emissive={PORTAL_VISUAL_STATE.idle.color}
-            emissiveIntensity={PORTAL_VISUAL_STATE.idle.ringEmissiveIntensity}
             transparent
             opacity={0.9}
             side={THREE.DoubleSide}
@@ -237,11 +237,9 @@ export default function EscapePortal({ stageId }) {
         {/* inner glow disc — kept mounted but hidden: replaced by the swirl */}
         <mesh ref={glowRef} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
           <circleGeometry args={[PORTAL_RADIUS - 0.14, 48]} />
-          <meshStandardMaterial
+          <meshBasicMaterial
             ref={glowMaterialRef}
             color={PORTAL_VISUAL_STATE.idle.color}
-            emissive={PORTAL_VISUAL_STATE.idle.color}
-            emissiveIntensity={PORTAL_VISUAL_STATE.idle.glowEmissiveIntensity}
             transparent
             opacity={PORTAL_VISUAL_STATE.idle.glowOpacity}
             side={THREE.DoubleSide}

@@ -459,7 +459,7 @@ describe('stage object asset catalog', () => {
   })
 
   // 10feb51d replaced the four legacy center prep tables with the pressure cauldron: 37→34 placements, 35→31 kitchen.
-  it('keeps all 31 Stage 4 kitchen surfaces in the opaque depth-writing pass while preserving transparent outlines', () => {
+  it('keeps all 31 Stage 4 kitchen surfaces in the opaque depth-writing pass with the shared outline hulls', () => {
     const source = readFileSync(new URL('./KitchenProps.jsx', import.meta.url), 'utf8')
     const renderingSource = readFileSync(new URL('./propRendering.js', import.meta.url), 'utf8')
     const stage4Placements = STAGE_OBJECT_PLACEMENTS.stage4
@@ -470,7 +470,7 @@ describe('stage object asset catalog', () => {
     expect(source).toContain('getStagePropDepthWritingToonMaterial(')
     expect(source).not.toContain('getStagePropToonMaterial(')
     expect(renderingSource).toContain('getCachedToonMat(color, emissiveIntensity, STAGE_PROP_SURFACE_SIDE, true)')
-    expect(renderingSource).toContain('material.depthWrite = false')
+    expect(renderingSource).toContain('return getCachedOutlineMat(opacity, color)')
     expect(source).toContain('STAGE_PROP_SHARED_OUTLINE_RENDERING')
   })
 

@@ -1,7 +1,7 @@
 import { useRef, useMemo, useLayoutEffect, useEffect } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useGameStore } from '../store/useGameStore.js'
-import { toonMat, outlineMat, inflateScale } from '../lib/toon.js'
+import { getCachedOutlineMat, getCachedToonMat, inflateScale } from '../lib/toon.js'
 import { computeTextbookLanding } from '../lib/textbookLanding.js'
 import { logPickup } from '../lib/playtestLogger.js'
 import { emitSfx } from '../lib/sfxEvents.js'
@@ -16,12 +16,13 @@ import StudioTunedGroup from './StudioTunedGroup.jsx'
 // 교과서 모델(Studio 아이템 pickup-xp-textbook). 트리는 예전과 같다: StudioTunedGroup > 메시 6개.
 export function XpTextbookModel() {
   // 교과서: 표지(파랑) / 책등(짙은 파랑) / 책장(크림) / 제목 띠(아이보리)
-  const coverMat = useMemo(() => toonMat(0x2e5fb2, 0.16), [])
-  const spineMat = useMemo(() => toonMat(0x1c3f7e, 0.18), [])
-  const pageMat  = useMemo(() => toonMat(0xf2eddc, 0.10), [])
-  const titleMat = useMemo(() => toonMat(0xfff7e0, 0.18), [])
-  const titleAccentMat = useMemo(() => toonMat(0x1a2e58, 0.10), [])
-  const outMat   = useMemo(() => outlineMat(0.96), [])
+  // 같은 색·발광 = 같은 재질 하나(규칙 3.2).
+  const coverMat = getCachedToonMat(0x2e5fb2, 0.16)
+  const spineMat = getCachedToonMat(0x1c3f7e, 0.18)
+  const pageMat  = getCachedToonMat(0xf2eddc, 0.10)
+  const titleMat = getCachedToonMat(0xfff7e0, 0.18)
+  const titleAccentMat = getCachedToonMat(0x1a2e58, 0.10)
+  const outMat   = getCachedOutlineMat(0.96)
 
   return (
     <StudioTunedGroup itemId="pickup-xp-textbook">

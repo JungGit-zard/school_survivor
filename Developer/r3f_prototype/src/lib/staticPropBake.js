@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { relativeMatrixInto } from './templateInstanceLayer.js'
+import { isSolidOutlineHull } from './toon.js'
 import { GAME_CAMERA_BACK, GAME_CAMERA_HEIGHT } from './gameCameraFraming.js'
 
 // Stage 1–5 static prop bake (2026-12-20, AUDIT gap 1).
@@ -46,7 +47,8 @@ function isPlainMaterial(material) {
   if (TEXTURE_SLOTS.some((slot) => material[slot])) return false
   if (material.vertexColors || material.wireframe || (material.alphaTest ?? 0) !== 0) return false
   if (material.clippingPlanes?.length) return false
-  if (material.blending !== THREE.NormalBlending) return false
+  // 진한 외곽선 헐은 NormalBlending과 같은 식의 CustomBlending을 쓴다(lib/toon.js setOutlineHullOpacity, 규칙 3.9).
+  if (material.blending !== THREE.NormalBlending && !(isSolidOutlineHull(material) && material.blending === THREE.CustomBlending)) return false
   return material.onBeforeCompile === BASE_ON_BEFORE_COMPILE && material.customProgramCacheKey === BASE_PROGRAM_CACHE_KEY
 }
 
@@ -80,7 +82,7 @@ export function classifyStaticPropMesh(object) {
 function renderStateKey(material, renderOrder) {
   const m = material
   return [
-    m.type, renderOrder, m.side, m.transparent, m.depthWrite, m.depthTest, m.depthFunc, m.colorWrite,
+    m.type, renderOrder, m.side, m.transparent, m.blending, m.userData?.outlineHull === true, m.depthWrite, m.depthTest, m.depthFunc, m.colorWrite,
     m.stencilWrite, m.stencilRef, m.stencilFunc, m.stencilFuncMask, m.stencilWriteMask, m.stencilFail, m.stencilZFail, m.stencilZPass,
     m.polygonOffset, m.polygonOffsetFactor, m.polygonOffsetUnits, m.toneMapped, m.fog, m.flatShading, m.dithering,
     m.premultipliedAlpha, m.forceSinglePass, m.gradientMap?.uuid ?? '-',
@@ -256,6 +258,8 @@ const hullCacheKey = () => STATIC_PROP_BAKE_HULL_CACHE_KEY
 export function createStaticPropRunMaterial(run) {
   const material = run.template.clone()
   material.userData = { staticPropBakeMaterial: true }
+  // 진한 헐 표시는 남긴다: 제품 캔버스 정렬(lib/productCanvas.js)이 이 표시로 헐을 다른 불투명 물체 뒤에 그린다.
+  if (isSolidOutlineHull(run.template)) material.userData.outlineHull = true
   material.name = `static-prop-bake-${run.kind}`
   material.vertexColors = true
   material.color.setRGB(1, 1, 1)

@@ -278,6 +278,11 @@ export function applyTitleCharacterOutline(root) {
       material.color?.set(0x000000)
       material.opacity = 1
       material.transparent = false
+      // 타이틀 캐릭터 헐은 예전 그리기 상태 그대로(깊이 안 씀, 일반 블렌딩, 불투명 목록 안 정렬 순서) — 공용 헐의 새 상태
+      // (lib/toon.js 규칙 3.9)를 복제해 와도 타이틀 그림은 바뀌지 않는다.
+      material.depthWrite = false
+      material.blending = THREE.NormalBlending
+      material.userData.outlineHull = false
       node.scale.copy(state.baseScale).multiplyScalar(TITLE_OUTLINE_SCALE_BOOST)
       state.appliedScale ??= new THREE.Vector3()
       state.appliedScale.copy(node.scale)

@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import { useGameStore } from '../store/useGameStore.js'
 import { emitSfx } from '../lib/sfxEvents.js'
 import { emitVfx } from '../lib/vfxEvents.js'
-import { inflateScale, outlineMat, toonMat } from '../lib/toon.js'
+import { getCachedOutlineMat, getCachedToonMat, inflateScale, toonMat } from '../lib/toon.js'
 import StudioTunedGroup, {
   composeStudioPartPosition,
   composeStudioPartRotation,
@@ -35,8 +35,9 @@ const CHEST_FLASH = 0xfff3b0       // 오픈 플래시 크림골드
 const CHEST_OUTLINE_INFLATE = inflateScale(1.06)
 
 function ChestBox({ position, rotation = [0, 0, 0], scale, color, emissive = 0.1 }) {
-  const mat = useMemo(() => toonMat(color, emissive), [color, emissive])
-  const outline = useMemo(() => outlineMat(0.95), [])
+  // 같은 색·발광 = 같은 재질 하나(규칙 3.2). Studio 튜닝은 복제본으로 분리한다(StudioTunedGroup).
+  const mat = getCachedToonMat(color, emissive)
+  const outline = getCachedOutlineMat(0.95)
   const outlineScale = useMemo(
     () => (Array.isArray(scale) ? scale.map((v) => v * CHEST_OUTLINE_INFLATE) : scale * CHEST_OUTLINE_INFLATE),
     [scale],

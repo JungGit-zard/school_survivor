@@ -84,6 +84,7 @@ import { StudioTuningPreviewProvider, applySavedStudioPartTunings, applyStudioTu
 import { disposeTextureDecals, syncTextureDecals } from './TextureDecal.jsx'
 import { snapLocalNormalToFaceAxis } from '../lib/textureDecal.js'
 import { getCrashPose } from '../lib/starlinkCrash.js'
+import { onProductCanvasCreated } from '../lib/productCanvas.js'
 
 const PLAYER_STUDIO_ARM_ACTIONS = {
   lantern: 'lanternAim',
@@ -834,6 +835,7 @@ export default function GraphicsStudioPreview({ selectedItem, tuning, focusedPar
     <Canvas
       camera={frame.camera}
       gl={{ stencil: true, antialias: true }}
+      onCreated={onProductCanvasCreated}
       shadows
       style={{ width: '100%', height: '100%', background: backgroundColor }}
     >

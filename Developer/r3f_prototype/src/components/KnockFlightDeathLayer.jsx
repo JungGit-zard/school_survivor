@@ -10,7 +10,7 @@ import { useEffect, useLayoutEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { getToonGradient } from '../lib/toon.js'
+import { createOutlineHullMaterial, getToonGradient } from '../lib/toon.js'
 import {
   KNOCK_FLIGHT_CAPACITY, KNOCK_FLIGHT_PUFF_CAPACITY, KNOCK_FLIGHT_PUFF_RADIUS, drainKnockFlightPops,
   getKnockFlightPuffScale, knockFlightDeathPool, resetKnockFlightPool, stepKnockFlightPool,
@@ -105,7 +105,7 @@ export default function KnockFlightDeathLayer({ resetKey, pool = knockFlightDeat
       legs: makeIM(groups.legs, toon(0xffffff), bodyCapacity, true),
       dark: makeIM(groups.dark, toon(SHOE_COLOR), bodyCapacity, false),
     }
-    const out = makeIM(outline, new THREE.MeshBasicMaterial({ color: 0x050209, side: THREE.BackSide, transparent: true, opacity: 0.96, depthWrite: false }), bodyCapacity, false)
+    const out = makeIM(outline, createOutlineHullMaterial({ opacity: 0.96, stencil: false }), bodyCapacity, false)
     const puffMaterial = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: getToonGradient(), emissive: 0xffffff, emissiveIntensity: 0.18 })
     const puff = makeIM(new THREE.IcosahedronGeometry(KNOCK_FLIGHT_PUFF_RADIUS, 0), puffMaterial, puffCapacity, true)
     body.skin.name = 'knock-flight-skin'; out.name = 'knock-flight-outline'; puff.name = 'knock-flight-puffs'

@@ -22,7 +22,7 @@
 import { useEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { getToonGradient, inflateScale, outlineMat } from '../lib/toon.js'
+import { createOutlineHullMaterial, getToonGradient, inflateScale, setOutlineHullOpacity } from '../lib/toon.js'
 import {
   ENEMY_DEATH_COLLAPSE_LIFETIME_MS,
   ENEMY_DEATH_COLLAPSE_STYLES,
@@ -105,7 +105,8 @@ export function createDeathCollapseSystem() {
   body.mesh.instanceColor.setUsage(THREE.DynamicDrawUsage)
   body.mesh.renderOrder = 2
   body.mesh.name = 'death-collapse-bodies'
-  const outlineMaterial = outlineMat(1)
+  // 몸(투명, 인스턴스 알파)과 함께 사라지는 헐: 투명 패스에 남긴다(fades, lib/toon.js 규칙 3.9).
+  const outlineMaterial = createOutlineHullMaterial({ opacity: 1, fades: true })
   outlineMaterial.depthTest = true
   const outline = instanced(new THREE.BoxGeometry(1, 1, 1), outlineMaterial, (g, m) => installInstanceAlpha(g, m, INSTANCE_CAP))
   outline.mesh.renderOrder = 1
@@ -263,7 +264,7 @@ export function createDeathCollapseSystem() {
     refreshRoots()
     studio.outlineFactor = getStudioOutlineScaleFactor(studio.tuning)
     outlineMaterial.color.set(studio.tuning.outlineColor)
-    outlineMaterial.transparent = studio.tuning.outlineOpacity < 1
+    setOutlineHullOpacity(outlineMaterial, outlineMaterial.opacity) // 사망 붕괴 헐은 fades(투명 패스 유지, lib/toon.js)
     bodyMat.emissiveIntensity = studio.tuning.emissiveIntensity
     outlineMaterial.needsUpdate = true
     return !hasStudioPartTunings(tunings, [DEATH_COLLAPSE_ITEM_ID, ...STYLE_ITEM_IDS])

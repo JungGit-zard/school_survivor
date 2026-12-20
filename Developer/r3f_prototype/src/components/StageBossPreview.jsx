@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { DEFAULT_STAGE_BOSS_PREVIEW, normalizeStageBossPreview } from '../lib/graphicsStudioConfig.js'
+import { onProductCanvasCreated } from '../lib/productCanvas.js'
 import { EnemyVisual, ENEMY_STATS, ENEMY_SIZE_MULTIPLIER } from './Enemy.jsx'
 
 const previewFrameStyle = {
@@ -354,7 +355,7 @@ export default function StageBossPreview({
           ReactiveBoss가 루트 위치를 고정하므로 이동 없이 관절만 반복한다.
           쇼타임 버스트는 이 보행과 별개인 바깥 래퍼 반응이며,
           framing 변경은 기존처럼 스튜디오 실시간 sync를 그대로 반영한다. */}
-      <Canvas frameloop={frameloop} data-frame-cap={lobbyFrameCap ? LOBBY_BOSS_PREVIEW_FPS : undefined} orthographic camera={cameraOptions} dpr={[1, 1.5]} gl={{ stencil: true, antialias: true }}>
+      <Canvas frameloop={frameloop} data-frame-cap={lobbyFrameCap ? LOBBY_BOSS_PREVIEW_FPS : undefined} orthographic camera={cameraOptions} dpr={[1, 1.5]} gl={{ stencil: true, antialias: true }} onCreated={onProductCanvasCreated}>
         <ZoomSync zoom={renderZoom} />
         {lobbyFrameCap ? <LobbyFrameCap /> : null}
         <ambientLight intensity={0.7} />
