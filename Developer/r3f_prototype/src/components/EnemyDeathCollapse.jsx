@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { memo, useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { outlineMat, toonMat, inflateScale } from '../lib/toon.js'
@@ -17,7 +17,7 @@ import { ZOMBIE_PALETTE } from './ZombieMesh.jsx'
 import { crowdPalette } from '../lib/crowdPalette.js'
 import StudioTunedGroup from './StudioTunedGroup.jsx'
 
-function resolvePartColor(part, palette) {
+export function resolvePartColor(part, palette) {
   if (part.color === 'foot') return 0x1a1a1a
   if (part.color === 'body' && palette.sleeve != null && part.key.startsWith('arm')) return palette.sleeve // short sleeves (lib/crowdPalette.js)
   return palette[part.color] ?? palette.body
@@ -201,7 +201,7 @@ function CollapsePart({ part, index, origin, visualScale, palette, startedAt, st
   )
 }
 
-export default function EnemyDeathCollapse({ id, type, position, visualScale, intensity = 'medium', styleOverride, onDone }) {
+function EnemyDeathCollapse({ id, type, position, visualScale, intensity = 'medium', styleOverride, onDone }) {
   const palette = crowdPalette(type, ZOMBIE_PALETTE[type] ?? ZOMBIE_PALETTE.E01) // the debris matches the body that just broke
   const startedAtRef = useRef(performance.now())
   const styleSeed = useMemo(() => collapseVariantSeed(id, position), [id, position])
@@ -256,3 +256,5 @@ registerPrewarm({
   ]),
   source: 'components/EnemyDeathCollapse.jsx',
 })
+// opt #5 (2026-12-20): a parent re-render (Enemies) no longer re-renders live collapses; props are fixed per kill.
+export default memo(EnemyDeathCollapse)

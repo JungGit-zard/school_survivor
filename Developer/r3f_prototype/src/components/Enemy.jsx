@@ -1,4 +1,5 @@
-import { Suspense, useRef, useState, useEffect, useCallback, useMemo } from 'react'
+import { Suspense, memo, useRef, useState, useEffect, useCallback, useMemo } from 'react'
+import { createHitFlashSignal, setHitFlashSignal } from '../lib/hitFlashSignal.js'
 import { useFrame, useLoader } from '@react-three/fiber'
 import { Billboard } from '@react-three/drei'
 import StudioTunedGroup from './StudioTunedGroup.jsx'
@@ -12,12 +13,11 @@ import { getCachedBoxGeo, getCachedToonMat, getSharedOutlineMat, getFlashMat, in
 import { useGameStore } from '../store/useGameStore.js'
 import { logKill, logPlaytestEvent } from '../lib/playtestLogger.js'
 import { emitSfx } from '../lib/sfxEvents.js'
-import { emitVfx } from '../lib/vfxEvents.js'
 import { resolveWeaponHitBurst, spawnVfxBurst } from '../lib/vfxBursts.js'
 import { emitDamageNumber, DAMAGE_NUMBER_COLORS } from '../lib/damageNumbers.js'
 import { resolveCriticalHit } from '../lib/criticalHits.js'
 import { emitCriticalHitScreenShake, emitEnemyHitScreenShake } from '../lib/criticalScreenShake.js'
-import { createEnemyCriticalHitBurstEvent, createEnemyHitSparkEvent, resolveEnemyHitKnockback } from '../lib/enemyHitVfx.js'
+import { createEnemyCriticalHitBurstEvent, createEnemyHitSparkEvent, resolveEnemyHitKnockback, spawnEnemyHitVfx } from '../lib/enemyHitVfx.js'
 import { resolveCollapseIntensity } from '../lib/enemyDeathCollapse.js'
 import { canE04FireProjectile, getE04IntroSec } from '../lib/stage2ProjectileRules.js'
 import { ZOMBIE_CONTACT_DAMAGE_SOURCE } from '../lib/outfitCatalog.js'
@@ -819,7 +819,7 @@ export function resetActiveE04ProjectileCountForTest() {
 // E01-E06 standard zombies render via ZombieInstanceLayer (instanced). B01 + Matilda use React mesh.
 const INSTANCED_TYPES = new Set(['E01', 'E02', 'E03', 'E04', 'E05', 'E06'])
 
-export function EnemyVisual({ type = 'E01', animPhase = 'normal', hitFlash = false, hp, showHealthBar = true, groupRef = null, isMatilda = false, forceMesh = false, staticPose = false, scale, bossFaceRecipe, isChefPhase2 = false, maxHp, attackStateRef = null }) {
+export function EnemyVisual({ type = 'E01', animPhase = 'normal', hitFlash = false, hp, hpRef = null, showHealthBar = true, groupRef = null, isMatilda = false, forceMesh = false, staticPose = false, scale, bossFaceRecipe, isChefPhase2 = false, maxHp, attackStateRef = null }) {
   const stats = ENEMY_STATS[type] ?? ENEMY_STATS.E01
   // scale prop lets a caller (Enemy) pass the merged statOverride scale (Matilda keeps B01's base scale)
   // so the rendered body matches the physics collider exactly. Falls back to the base
@@ -838,7 +838,7 @@ export function EnemyVisual({ type = 'E01', animPhase = 'normal', hitFlash = fal
         {!staticPose && canShowChargeCue && animPhase === 'warn' && <ChargeToonCue y={CHARGE_CUE_LAYOUT.y} />}
         {!staticPose && animPhase === 'rollCall' && <RollCallToonCue y={CHARGE_CUE_LAYOUT.y} />}
       </group>
-      {showHealthBar && <MiniHealthBar current={currentHp} max={maxHp ?? stats.hp} width={0.32 * cs} height={0.045} y={0.72 * cs} />}
+      {showHealthBar && <MiniHealthBar current={currentHp} currentRef={hpRef} max={maxHp ?? stats.hp} width={0.32 * cs} height={0.045} y={0.72 * cs} />}
     </>
   )
 }
@@ -1259,7 +1259,7 @@ export function SpawnSmokeEffect(props) {
 const BOSS_SHADOW_FIT = Object.freeze({ width: 1.75, height: 1.69, footY: -0.63 })
 const MATILDA_SHADOW_FIT = Object.freeze({ width: 1.35, height: 1.35, footY: -0.31 })
 
-export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverride, isMatilda = false, runCrewDir = null }) {
+function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverride, isMatilda = false, runCrewDir = null }) {
   const rb       = useRef()
   const groupRef = useRef()
   const stats    = useMemo(() => ({ ...(ENEMY_STATS[type] ?? ENEMY_STATS.E01), ...statOverride }), [type, statOverride])
@@ -1272,8 +1272,11 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
   const colArgs  = getEnemyColliderHalfExtents(stats)
   const matildaHalfExtents = useMemo(() => getMatildaBodyHalfExtents(stats), [stats])
 
-  const [hp, setHp]           = useState(stats.hp)
-  const [hitFlash, setHitFlash] = useState(false)
+  // opt #5 (2026-12-20): HP and the hit flash are not React state any more. The bar reads hpRef every frame
+  // (MiniHealthBar currentRef) and the flash flips a signal that swaps the body material (lib/hitFlashSignal.js), so a
+  // hit no longer re-renders the enemy. Only the killing hit still re-renders (render returns null when dead).
+  const flashSignal = useMemo(() => createHitFlashSignal(), [])
+  const [, setDeathRendered] = useState(false)
   const [spawnRevealed, setSpawnRevealed] = useState(false)
   const [animPhase, setAnimPhase] = useState('normal') // normal|warn|charge|special|stun|retreat
   const [isChefPhase2, setIsChefPhase2] = useState(false)
@@ -1290,12 +1293,12 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
     pending.scheduled = true
     requestAnimationFrame(() => {
       pending.scheduled = false
-      setHp(pending.hp)
-      setHitFlash(pending.hitFlash)
+      setHitFlashSignal(flashSignal, pending.hitFlash)
+      if (pending.hp <= 0) setDeathRendered(true)
       setSpawnRevealed(pending.spawnRevealed)
       setAnimPhase(pending.animPhase)
     })
-  }, [])
+  }, [flashSignal])
   const hitFlashRef           = useRef(false)  // ref mirror for instanced renderer
   const hitFlashLeftMsRef     = useRef(-HIT_FLASH_GAP_MS) // >0 번쩍이는 중, 0..-HIT_FLASH_GAP_MS 쉬는 중(프레임 delta — 그림 전용)
   const hpRef                 = useRef(stats.hp)
@@ -1541,8 +1544,8 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
       const strongCritical = criticalHit.isCritical && ((willKill && isBossType(type)) || (Number.isFinite(stats.hp) && stats.hp > 0 && finalDamage >= stats.hp * 0.25))
       // Terry 2026-11-15 picks: per-weapon hit effect on every hit; unlisted weapons keep the HitSpark.
       const hitBurst = resolveWeaponHitBurst(impact)
-      if (criticalHit.isCritical) emitVfx(createEnemyCriticalHitBurstEvent({ x: hitPos.x, y: Math.max(0.46, 0.52 * cs), z: hitPos.z, strong: strongCritical }))
-      else if (!hitBurst) emitVfx(createEnemyHitSparkEvent({ x: hitPos.x, y: Math.max(0.34, 0.42 * cs), z: hitPos.z }))
+      if (criticalHit.isCritical) spawnEnemyHitVfx(createEnemyCriticalHitBurstEvent({ x: hitPos.x, y: Math.max(0.46, 0.52 * cs), z: hitPos.z, strong: strongCritical }))
+      else if (!hitBurst) spawnEnemyHitVfx(createEnemyHitSparkEvent({ x: hitPos.x, y: Math.max(0.34, 0.42 * cs), z: hitPos.z }))
       if (hitBurst) spawnVfxBurst(hitBurst, hitPos.x, Math.max(0.34, 0.42 * cs), hitPos.z, 1)
       if (criticalHit.isCritical) emitSfx({ id: 'criticalHit', volume: strongCritical ? 1.8 : 1.52 })
       const screenShake = criticalHit.isCritical ? emitCriticalHitScreenShake : emitEnemyHitScreenShake
@@ -2673,7 +2676,7 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
           <CuboidCollider args={colArgs} sensor={isMatilda} friction={SPECIAL_ENEMY_COLLIDER_FRICTION} frictionCombineRule={SPECIAL_ENEMY_FRICTION_COMBINE_RULE} />
           {/* 보스 공격 소품(손): Provider 값이 있는 게임 보스만 ZombieMesh가 B0xHeldProps를 마운트한다(마틸다·일반 좀비는 null). */}
           <BossPropRefsContext.Provider value={isMatilda ? null : bossPropRefs}>
-          <EnemyVisual groupRef={groupRef} type={type} animPhase={animPhase} hitFlash={hitFlash} hp={hp} maxHp={stats.hp} isMatilda={isMatilda} scale={stats.scale} isChefPhase2={isChefPhase2} attackStateRef={expansionAttackRef} />
+          <EnemyVisual groupRef={groupRef} type={type} animPhase={animPhase} hitFlash={flashSignal} hpRef={hpRef} maxHp={stats.hp} isMatilda={isMatilda} scale={stats.scale} isChefPhase2={isChefPhase2} attackStateRef={expansionAttackRef} />
           </BossPropRefsContext.Provider>
         </RigidBody>
       )}
@@ -2718,3 +2721,6 @@ export default function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverrid
     </>
   )
 }
+
+// opt #5 (2026-12-20): Enemies re-renders (new specials, coins, collapses) skip live enemies; props are stable per enemy.
+export default memo(Enemy)

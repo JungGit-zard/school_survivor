@@ -54,6 +54,25 @@ describe('PajamaGuardEffect (real-time pajama activation VFX)', () => {
     expect(ring.position.z).toBeCloseTo(-1)
   })
 
+  // opt #29 (2026-12-20): the hearts/stars move in the vertex shader; the CPU only sets two uniforms per frame.
+  it('moves the hearts/stars on the GPU: static trajectory table, per-frame uniforms only', () => {
+    fx = createPajamaGuardFx({ createCanvas: noCanvas, label: () => 'x' })
+    playerPos.set(2, 0, -1)
+    fx.step(1000, camera, { pajamaGuardToken: 0, pajamaGuardAtMs: -1 })
+    fx.step(1016, camera, { pajamaGuardToken: 1, pajamaGuardAtMs: 1010 })
+    const { particles } = fx.meshes
+    const matrixVersion = particles.instanceMatrix.version
+    const traj = particles.geometry.attributes.iTraj
+    const trajVersion = traj.version
+    fx.step(1100, camera, { pajamaGuardToken: 1, pajamaGuardAtMs: 1010 })
+    fx.step(1200, camera, { pajamaGuardToken: 1, pajamaGuardAtMs: 1010 })
+    expect(particles.instanceMatrix.version).toBe(matrixVersion)
+    expect(traj.version).toBe(trajVersion)
+    expect(particles.material.uniforms.uT.value).toBeGreaterThan(0)
+    expect(particles.material.uniforms.uOrigin.value.x).toBeCloseTo(2)
+    expect(particles.material.vertexShader).toContain('uOrigin')
+  })
+
   it('animates on the real clock while the sim is frozen (hit-stop), then shrinks to a fading shimmer and hides', () => {
     fx = createPajamaGuardFx({ createCanvas: noCanvas, label: () => 'x' })
     const frozen = { pajamaGuardToken: 0, pajamaGuardAtMs: -1, phase: 'paused', pauseSource: 'hitstop' }

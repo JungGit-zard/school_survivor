@@ -3,15 +3,17 @@
 // 스8 노점 4개(MarketBreakableStalls.jsx)가 같은 모듈을 쓴다. 그림만 — 규칙·HP·쿨다운·누가 깎나는 lib/bungeoppangStall.js 그대로.
 //
 // 깎인 검사 하나(breakableStallRuntime.js가 entry.hitSeq를 올린다)마다 노점 전체가 한 번 맞는다:
-//   - 번쩍임: 몸·차양·간판 색 ×2.6, 90ms(좀비 피격 hitFlashTimer 90 · MiniZombieLayer FLASH_GAIN 2.6과 같은 계단). 노점마다 몸 재질을 복제해
-//     다른 소품(같은 공용 재질)은 번쩍이지 않는다. 외곽선 껍질·주인·효과는 번쩍이지 않는다.
+//   - 번쩍임: 몸·차양·간판 색 ×2.6, 90ms(좀비 피격 hitFlashTimer 90 · MiniZombieLayer FLASH_GAIN 2.6과 같은 계단). 번쩍이는 동안만
+//     몸 메시에 "번쩍임 짝" 재질을 끼운다 — 공용 재질마다 짝 하나(노점 넷이 같이 쓴다, 2026-12-20 opt #32: 노점마다 복제하던 몸 재질 제거).
+//     짝은 공용 재질의 clone이라 셰이더 패치·캐시 키가 같아 새 프로그램이 없다. 다른 소품(같은 공용 재질)은 번쩍이지 않는다.
+//     외곽선 껍질·주인·효과는 번쩍이지 않는다.
 //   - 밀림: 보이는 그룹만 미는 방향으로 0.10u 갔다가 약 140ms에 정확히 0으로 돌아오고, 미는 쪽 반대로 0.04rad 기운다.
 //     콜라이더·카운터·상점·주인 자리는 그대로다.
 //   - 터짐: 접촉점에 좀비 피격 불꽃(enemyHitVfx COMMON_ENEMY_HIT_SPARK: #fff0a6, 180ms, 0.16 + 0.22t)과 같은 작은 불꽃. 풀(미리 만든 메시)만 쓴다.
 //   - 한 검사에 n몸이면 세기 ×(1 + 0.3(n−1)), 최대 1.6(밀림·터짐 크기만 — 번쩍임 밝기는 그대로).
 //   - 화면 흔들림·피해 숫자·로사리 주변 표시 없음. 덮개·셔터·부서짐부터는 전부 멈춘다.
 // HP 막대: 차양 위, 좀비 HP 막대(MiniHealthBar.jsx)와 같은 4겹 그림(lib/miniHealthBarStyle.js). 다 찬 동안·덮개·셔터·부서짐에는 숨긴다.
-// 매 프레임 할당 없음. 메시·재질·지오메트리는 만들 때 한 번, disposeStallHitFx가 치운다(빌려 쓴 몸 재질은 돌려놓는다).
+// 매 프레임 할당 없음. 메시·재질·지오메트리는 만들 때 한 번, disposeStallHitFx가 치운다(번쩍이던 몸 재질은 돌려놓는다).
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { COMMON_ENEMY_HIT_SPARK } from '../lib/enemyHitVfx.js'
@@ -130,7 +132,7 @@ export function createStallHitFx(count, { sparkPool = STALL_HIT_FX.sparkPool } =
     root.add(gauge.group)
     slots.push({
       attached: false, visual: null, yaw: 0, rect: null, cx: 0, cz: 0, flashMats: [], flashBase: [], flashOn: false,
-      restoreMesh: null, restoreMat: null, ownMat: null,
+      restoreMesh: null, restoreMat: null,
       pulse: createStallHitPulse(), sample: { flash: 1, recoil: 0, tilt: 0, swing: 0, flinch: 0, active: false },
       seenSeq: 0, react: { flinch: 0, mood: 0, rel: 0 },
       gauge, trailMat, trailRatio: 1, lastRatio: 1, barFlash: 0, gaugeT: -1,
@@ -141,7 +143,7 @@ export function createStallHitFx(count, { sparkPool = STALL_HIT_FX.sparkPool } =
 
 /**
  * 노점 i를 건다. visual = 밀리고 기우는 그룹(콜라이더·주인과 따로인 노점 모델), yaw = 그 그룹의 y 회전,
- * solidMesh = 공용 소품 재질을 쓰는 몸 메시(재질을 이 노점 몫으로 복제해 바꿔 끼운다 — 공용 재질은 다른 소품과 같이 쓰므로 번쩍이면 안 된다),
+ * solidMesh = 공용 소품 재질을 쓰는 몸 메시(번쩍이는 동안만 공용 짝 재질로 바꿔 끼운다 — 공용 재질은 다른 소품과 같이 쓰므로 번쩍이면 안 된다),
  * ownMaterials = 이미 이 노점만 쓰는 재질(손글씨 판 등 — 복제 없이 같이 번쩍인다), rect = 콜라이더 사각형, gaugeY = 막대 높이.
  */
 export function attachStallHitSlot(fx, i, { visual, yaw = 0, solidMesh = null, ownMaterials = [], rect, gaugeY, center = null }) {
@@ -153,13 +155,9 @@ export function attachStallHitSlot(fx, i, { visual, yaw = 0, solidMesh = null, o
   slot.cx = center ? center.x : rect.x; slot.cz = center ? center.z : rect.z
   slot.flashMats.length = 0; slot.flashBase.length = 0
   if (solidMesh?.material && !Array.isArray(solidMesh.material)) {
-    slot.restoreMesh = solidMesh; slot.restoreMat = solidMesh.material
-    // 공용 재질의 clone은 셰이더 패치(onBeforeCompile·캐시 키)를 함께 옮긴다(schoolyardProps keepShaderOnClone) — 같은 프로그램을 쓴다.
-    // clone()이 userData를 JSON으로 복사해 Studio의 studioBaseColor(THREE.Color)가 숫자가 되면 튜닝 색이 NaN(검정)이 된다 — 색은 다시 앉힌다.
-    slot.ownMat = reseatClonedMaterialColors(solidMesh.material, solidMesh.material.clone())
-    delete slot.ownMat.userData.studioMaterialOwner; delete slot.ownMat.userData.studioMaterialDisposed
-    solidMesh.material = slot.ownMat
-    slot.flashMats.push(slot.ownMat)
+    // 몸 메시는 공용 재질을 그대로 쓴다. 번쩍임 짝은 지금(판 시작 = 붙일 때) 만들어 두어 게임 중에 재질을 만들지 않는다.
+    slot.restoreMesh = solidMesh
+    getStallFlashTwin(solidMesh.material)
   }
   for (const m of ownMaterials) if (m?.color && !slot.flashMats.includes(m)) slot.flashMats.push(m)
   for (const m of slot.flashMats) slot.flashBase.push(m.color.clone())
@@ -178,23 +176,57 @@ export function stallGaugeYFor(solidMesh, fallback = 2.2) {
   return Number.isFinite(top) ? top + STALL_HIT_FX.gaugeLift : fallback
 }
 
-/** 빌려 쓴 몸 재질을 돌려놓고 복제본을 치운다(스8 보드가 남아 있을 때 — 언마운트·판 리셋). */
+/** 번쩍이던 몸 재질을 돌려놓는다(스8 보드가 남아 있을 때 — 언마운트·판 리셋). 짝 재질은 공용 재질이 dispose될 때 같이 치운다. */
 export function detachStallHitSlot(fx, i) {
   const slot = fx.slots[i]
   if (!slot?.attached) return
   setSlotFlash(slot, false)
-  if (slot.restoreMesh && slot.restoreMesh.material === slot.ownMat) slot.restoreMesh.material = slot.restoreMat
-  slot.ownMat?.dispose()
-  slot.restoreMesh = null; slot.restoreMat = null; slot.ownMat = null
+  slot.restoreMesh = null; slot.restoreMat = null
   slot.flashMats.length = 0; slot.flashBase.length = 0
   slot.visual = null; slot.attached = false
   cancelStallHitPulse(slot.pulse)
   slot.gauge.group.visible = false
 }
 
+// 공용 재질 → 번쩍임 짝(색만 ×2.6로 바꿔 끼우는 그 재질의 clone). 노점 몇 개든 공용 재질 하나당 짝 하나.
+// clone은 셰이더 패치(onBeforeCompile·캐시 키)를 함께 옮긴다(schoolyardProps keepShaderOnClone) — 같은 프로그램을 쓴다.
+// clone()이 userData를 JSON으로 복사해 Studio의 studioBaseColor(THREE.Color)가 숫자가 되면 튜닝 색이 NaN(검정)이 된다 — 색은 다시 앉힌다.
+// three r164는 공용 재질의 uniform을 메시마다 다시 올리지 않으므로(같은 재질이 이어 그려지면 갱신 생략), 메시 하나만 밝히려면 재질을 바꿔 끼워야 한다.
+const _flashTwins = new WeakMap()
+export function getStallFlashTwin(source) {
+  if (!source) return null
+  let twin = _flashTwins.get(source)
+  if (twin && !twin.userData.stallFlashDisposed) return twin
+  twin = reseatClonedMaterialColors(source, source.clone())
+  delete twin.userData.studioMaterialOwner; delete twin.userData.studioMaterialDisposed
+  twin.userData.stallFlashTwinOf = source.uuid
+  twin.addEventListener('dispose', () => { twin.userData.stallFlashDisposed = true })
+  source.addEventListener('dispose', () => { if (_flashTwins.get(source) === twin) { _flashTwins.delete(source); twin.dispose() } })
+  _flashTwins.set(source, twin)
+  return twin
+}
+
 function setSlotFlash(slot, on) {
   if (slot.flashOn === on) return
   slot.flashOn = on
+  const mesh = slot.restoreMesh
+  if (mesh) {
+    if (on) {
+      const source = mesh.material
+      const twin = getStallFlashTwin(source)
+      if (twin && twin !== source) {
+        twin.color.copy(source.color).multiplyScalar(STALL_HIT_FX.flashGain)
+        if (twin.emissive && source.emissive) twin.emissive.copy(source.emissive)
+        slot.restoreMat = source
+        mesh.material = twin
+        mesh.userData.studioNonTunable = true // Studio 튜닝이 공용 짝을 건드리지 않게(ZombieMesh ZBlock 플래시와 같은 규약)
+      }
+    } else if (slot.restoreMat) {
+      if (mesh.material === _flashTwins.get(slot.restoreMat)) mesh.material = slot.restoreMat
+      delete mesh.userData.studioNonTunable
+      slot.restoreMat = null
+    }
+  }
   for (let k = 0; k < slot.flashMats.length; k += 1) {
     const c = slot.flashMats[k].color.copy(slot.flashBase[k])
     if (on) c.multiplyScalar(STALL_HIT_FX.flashGain)

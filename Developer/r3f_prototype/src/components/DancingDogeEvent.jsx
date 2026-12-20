@@ -5,7 +5,7 @@ import { enemyBodies } from '../lib/refs.js'
 import { useGameStore } from '../store/useGameStore.js'
 import { emitSfx } from '../lib/sfxEvents.js'
 import { emitVfx } from '../lib/vfxEvents.js'
-import { createEnemyHitSparkEvent } from '../lib/enemyHitVfx.js'
+import { createEnemyHitSparkEvent, spawnEnemyHitVfx } from '../lib/enemyHitVfx.js'
 import { registerPlanarShadowCaster } from '../lib/planarShadow.js'
 import { DancingDoge } from './DogeMesh.jsx'
 import MiniHealthBar from './MiniHealthBar.jsx'
@@ -172,7 +172,7 @@ export default function DancingDogeEvent({
     body._enemyHit = (dmg, impact = {}) => {
       if (dead.current) return
       const t = body.translation()
-      emitVfx(createEnemyHitSparkEvent({ x: t.x, y: Math.max(0.34, 0.6 * scale), z: t.z }))
+      spawnEnemyHitVfx(createEnemyHitSparkEvent({ x: t.x, y: Math.max(0.34, 0.6 * scale), z: t.z }))
       hitSquashElapsedRef.current = 0
       if (impact?.sfxId) emitSfx({ id: impact.sfxId, volume: 0.6 })
       hpRef.current -= dmg
@@ -190,7 +190,7 @@ export default function DancingDogeEvent({
         emitVfx({ type: 'pickupPop', x: p.x, z: p.z, y: 0.18 * scale, color: 0xffd23c, life: 440 })
         for (let i = 0; i < 6; i++) {
           const a = (i / 6) * Math.PI * 2
-          emitVfx(createEnemyHitSparkEvent({
+          spawnEnemyHitVfx(createEnemyHitSparkEvent({
             x: p.x + Math.cos(a) * 0.4 * scale,
             y: 0.7 * scale,
             z: p.z + Math.sin(a) * 0.4 * scale,

@@ -94,34 +94,39 @@ void main() {
 `
 
 // ── sprite / flipbook (trial SPRITE_FS without the rim) ──
-// MODE 0 soft: tinted, luminance as alpha (stands in for the trial's additive soft star on normal blending).
-// MODE 1 toon: hard alpha cut at threshold vData.z, flat colour, NO dark rim (trial rimW dropped).
-// MODE 3 as-is: drawn flipbook art in its own colours, frame vData.z.
+// mode 0 soft: tinted, luminance as alpha (stands in for the trial's additive soft star on normal blending).
+// mode 1 toon: hard alpha cut at threshold vData.z, flat colour, NO dark rim (trial rimW dropped).
+// mode 3 as-is: drawn flipbook art in its own colours, frame vData.z.
+// 2026-12-20 opt #27: mode is a uniform branch, not a compile-time define — every sprite layer shares one program
+// per billboard/ground (was 4 programs: soft/toon/as-is billboard + toon ground). The branch is uniform control flow.
 export const VFX_SPRITE_FS = /* glsl */`
 uniform sampler2D map;
 uniform vec2 grid;
 uniform vec3 color;
 uniform float lum;
+uniform float mode;
 varying vec2 vUv;
 varying vec4 vData;
 void main() {
-#if MODE == 3
-  float f = floor(vData.z + 0.0001);
-  vec2 cell = vec2(mod(f, grid.x), grid.y - 1.0 - floor(f / grid.x));
-  vec4 t = texture2D(map, (vUv + cell) / grid);
-  vec3 rgb = t.rgb;
-  float a = t.a * vData.y;
-#else
-  vec4 t = texture2D(map, vUv);
-  float lumA = max(t.r, max(t.g, t.b)) * t.a;
-  vec3 rgb = color;
-  #if MODE == 1
-  float src = mix(t.a, lumA, lum);
-  float a = smoothstep(vData.z - 0.03, vData.z + 0.03, src) * vData.y;
-  #else
-  float a = lumA * vData.y;
-  #endif
-#endif
+  vec3 rgb;
+  float a;
+  if (mode > 2.5) {
+    float f = floor(vData.z + 0.0001);
+    vec2 cell = vec2(mod(f, grid.x), grid.y - 1.0 - floor(f / grid.x));
+    vec4 t = texture2D(map, (vUv + cell) / grid);
+    rgb = t.rgb;
+    a = t.a * vData.y;
+  } else {
+    vec4 t = texture2D(map, vUv);
+    float lumA = max(t.r, max(t.g, t.b)) * t.a;
+    rgb = color;
+    if (mode > 0.5) {
+      float src = mix(t.a, lumA, lum);
+      a = smoothstep(vData.z - 0.03, vData.z + 0.03, src) * vData.y;
+    } else {
+      a = lumA * vData.y;
+    }
+  }
   if (a < 0.004) discard;
   gl_FragColor = vec4(rgb, a);
 }
@@ -180,6 +185,35 @@ export const REEBO_KINDS = Object.freeze({
     float dd = crossAmt>0.0 ? min(d, dc) : d;
     float heat=clamp(r/max(R,0.001)*0.8+(1.0-s)*0.5,0.0,1.0);
     outp(ramp(band(heat)), dd, step(0.001,R)); }`,
+  // 2026-12-20 opt #27: the REEBOO hit flash and its rays were two programs and two draws that always ran together
+  // (HIT_REEBO). One quad of the rays' size now draws both: the flash is evaluated at c / flashScale (its own, smaller
+  // quad) and the rays are composited over it exactly as the old second draw blended over the first
+  // (A = ar + af(1 - ar), C = (rays·ar + flash·af(1 - ar)) / A). flashScale 0 = rays only (Starlink fireRays).
+  flashRays: `uniform float peak; uniform float core; uniform float crossAmt; uniform float crossW;
+  uniform float count; uniform float fill; uniform float rw; uniform float flashScale;
+  vec4 layerOut(vec3 col, float d, float mask){ float a=aa(d)*mask*vData.y; return vec4(col, a<0.003?0.0:a); }
+  vec4 flashLayer(vec2 c, float p){ float s=p<peak?easeOut(p/peak,2.0):pow(1.0-(p-peak)/(1.0-peak),1.6);
+    float r=length(c); float ang=atan(c.y,c.x)/6.28318+0.5; float wob=(nz(vec2(ang*3.0+seed,p*0.5))-0.5)*0.15;
+    float R=core*s; float d=r-R*(1.0+wob); float L=0.98*s;
+    float ax=abs(c.y)-crossW*s*max(1.0-abs(c.x)/max(L,0.001),0.0); float ay=abs(c.x)-crossW*s*max(1.0-abs(c.y)/max(L,0.001),0.0);
+    float dc=min(max(ax, abs(c.x)-L), max(ay, abs(c.y)-L));
+    float dd = crossAmt>0.0 ? min(d, dc) : d;
+    float heat=clamp(r/max(R,0.001)*0.8+(1.0-s)*0.5,0.0,1.0);
+    return layerOut(ramp(band(heat)), dd, step(0.001,R)); }
+  vec4 raysLayer(vec2 c, float p){ float r=length(c); float a=atan(c.y,c.x)/6.28318+0.5;
+    float bin=floor(a*count); float h1=hash(bin+1.0); float h2=hash(bin+17.0); float centre=(bin+0.5+(h1-0.5)*0.6)/count;
+    float perp=r*(a-centre)*6.28318; float lenf=mix(0.4,1.0,h2);
+    float rin=mix(0.15,0.85*lenf,easeOut(p,3.0)); float rout=mix(0.3,1.0*lenf,easeOut(min(p*1.6,1.0),3.0));
+    float u=clamp((r-rin)/max(rout-rin,0.001),0.0,1.0); float w=rw*(1.0-p)*mix(0.6,1.3,h1)*4.0*u*(1.0-u);
+    float d=abs(perp)-w; float on=step(h2*0.999,fill)*step(rin,r)*step(r,rout);
+    return layerOut(ramp(band(clamp((1.0-u)*0.6+p*0.6,0.0,1.0))), d, on); }
+  void main(){ float p=clamp(uP,0.0,1.0); vec2 c=vUv*2.0-1.0;
+    vec4 ry=raysLayer(c,p);
+    vec4 fl=vec4(0.0);
+    if (flashScale>0.0) { vec2 cf=c/flashScale; fl=flashLayer(cf,p); fl.a*=step(max(abs(cf.x),abs(cf.y)),1.0); }
+    float A=ry.a+fl.a*(1.0-ry.a);
+    if (A < 0.003) discard;
+    gl_FragColor=vec4((ry.rgb*ry.a+fl.rgb*fl.a*(1.0-ry.a))/A, A); }`,
   swirl: `uniform float arms; uniform float twist; uniform float spin; uniform float armW; uniform float inner; uniform float outer;
   void main(){ vec2 c=vUv*2.0-1.0; float r=length(c); float a=atan(c.y,c.x)/6.28318;
     float s=fract(a*arms+r*twist-uTime*spin+seed); float n=nz(vec2(a*2.0+seed,r-uTime*0.3));
@@ -224,8 +258,8 @@ const MODES = Object.freeze({ soft: 0, toon: 1, asis: 3 })
 
 // Like the trial (noDepth): camera-facing quads skip the depth test so a hit spark inside a zombie body still
 // shows; floor quads keep it so characters stand on top of them.
-function quadDefines(billboard, extra = {}) {
-  return billboard ? { BILLBOARD: '', ...extra } : { ...extra }
+function quadDefines(billboard) {
+  return billboard ? { BILLBOARD: '' } : {}
 }
 
 export function createVfxSpriteMaterial(key, { mode = 'soft', color = 0xffffff, lum = false, billboard = true, pixel = false } = {}) {
@@ -233,12 +267,13 @@ export function createVfxSpriteMaterial(key, { mode = 'soft', color = 0xffffff, 
   return new THREE.ShaderMaterial({
     ...baseMaterialOptions,
     depthTest: !billboard,
-    defines: quadDefines(billboard, { MODE: MODES[mode] ?? 0 }),
+    defines: quadDefines(billboard),
     uniforms: {
       map: { value: getVfxTexture(key, { pixel }) },
       grid: { value: new THREE.Vector2(info.cols, info.rows) },
       color: { value: new THREE.Color(color) },
       lum: { value: lum ? 1 : 0 },
+      mode: { value: MODES[mode] ?? 0 },
       uData: { value: new THREE.Vector4(0, 1, 0.5, 0) },
     },
     vertexShader: VFX_QUAD_VS,

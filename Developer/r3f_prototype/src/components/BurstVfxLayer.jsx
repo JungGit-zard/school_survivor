@@ -23,6 +23,10 @@ import {
   vfxPop as pop,
 } from '../lib/vfxShaders.js'
 import { VFX_BURST, VFX_BURST_KIND_COUNT, clearVfxBursts, drainVfxBursts, spawnVfxBurst } from '../lib/vfxBursts.js'
+import { COMMON_ENEMY_CRITICAL_HIT_BURST, COMMON_ENEMY_HIT_SPARK, setPooledEnemyHitVfx } from '../lib/enemyHitVfx.js'
+import { VFX_COLORS } from '../lib/vfxPalette.js'
+import { composeStudioRootMatrix, hasStudioPartTunings, studioTuningFor, watchStudioTunings } from '../lib/pooledStudioTuning.js'
+import { tuneStudioColorInto } from './StudioTunedGroup.jsx'
 
 // 2026-12-18: 빨강·주황은 위험 예고 전용 → 플레이어 타격은 흰 심 + 노랑(Terry 2026-11-15 선택한 모양·크기·노랑 그대로, 바깥 주황만 금색).
 // 하늘색은 쓰지 않는다 — 파란 교복 좀비와 파란 바닥에 묻힌다.
@@ -30,6 +34,9 @@ const PLAYER_HIT_COLORS = { core: 0xffffff, mid: 0xffec5c, edge: 0xffc21a }
 // 타격 바탕 별(2026-12-18): 호박색 겉별 + 노란 별 + 흰 속별(겉이 짙어야 크림·나무 바닥에서도 보인다)을 한 지오메트리에 담은 단색·딱딱한 모서리 그림. 무리 속에서도 "맞았다"가 읽힌다.
 // Terry가 고른 무기별 그림은 그대로 이 위에 얹힌다. 튀는 조각도 같은 메시를 작게 쓴다 → 타격 전체에 드로콜 +1, 셰이더 프로그램 +0
 // (as-is 스프라이트 프로그램에 3픽셀짜리 색 텍스처만 물린다). 검은 테두리 없음(이펙트 공통 규칙).
+const REEBO_FLASH_U = Object.freeze({ peak: 0.2, core: 0.35, crossAmt: 1, crossW: 0.09 })
+const REEBO_FLASH_QUAD = 0.9
+const REEBO_RAYS_QUAD = 1.1
 const HIT_POP = Object.freeze({ size: 0.72, life: 0.4, chips: 5, chipSize: 0.2, chipFrom: 0.22, chipTo: 0.6 })
 function createHitPopGeometry() {
   const pos = []; const uv = []
@@ -60,6 +67,85 @@ function createHitPopMaterial() {
   return material
 }
 
+// ── 2026-12-20 opt #7: zombie hit spark + critical star, pooled (were one VFXLayer React mount per hit) ──
+// Same pieces as VFXLayer HitSpark / CriticalHitBurst: spark = octahedron (radius 1) + 4 flat shards at 0.9, colour
+// #fff0a6, never over Rosari (stencil 3), core opacity (1 − t²)(0.75 + 0.25 sin πt), shards a steady 0.86, size
+// 0.16 + 0.22t, spinning 0.32 rad per 60 fps frame. Critical star = 10-point gold star (outer 1, inner 0.45), additive,
+// size (0.226 + 0.414 sin πt) × 1.18 if strong, opacity (1 − t²)(0.72 + 0.28 sin πt), tilted −0.35 and turning
+// 0.045 rad per 60 fps frame. Studio root tuning of 'vfx-hit-spark' / 'vfx-critical-hit-burst' is applied exactly as
+// StudioTunedGroup did around the effect spot (anchor · root · local); see lib/pooledStudioTuning.js.
+export const SPARK_ITEM_ID = 'vfx-hit-spark'
+export const CRIT_STAR_ITEM_ID = 'vfx-critical-hit-burst'
+const SPARK_SPIN_PER_SEC = 0.32 * 60
+const CRIT_SPIN_PER_SEC = 0.045 * 60
+const CRIT_TILT_X = -0.35
+const NEVER_OVER_ROSARI = Object.freeze({ stencilWrite: true, stencilRef: 3, stencilFuncMask: 3, stencilFunc: THREE.NotEqualStencilFunc })
+
+function createSparkGeometry() {
+  const parts = [new THREE.OctahedronGeometry(1, 0)]
+  for (let k = 0; k < 4; k += 1) {
+    const a = (k * Math.PI) / 2
+    const g = new THREE.BoxGeometry(0.24, 0.08, 0.52).toNonIndexed()
+    g.rotateY(a); g.translate(Math.sin(a) * 0.9, 0, Math.cos(a) * 0.9)
+    parts.push(g)
+  }
+  const position = []; const normal = []; const shard = []
+  parts.forEach((g, i) => {
+    position.push(...g.attributes.position.array); normal.push(...g.attributes.normal.array)
+    for (let v = 0; v < g.attributes.position.count; v += 1) shard.push(i === 0 ? 0 : 1)
+    g.dispose()
+  })
+  const merged = new THREE.BufferGeometry()
+  merged.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+  merged.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3))
+  merged.setAttribute('aShard', new THREE.Float32BufferAttribute(shard, 1))
+  return merged
+}
+function createCritStarGeometry() {
+  const shape = new THREE.Shape()
+  for (let i = 0; i < 10; i += 1) {
+    const radius = i % 2 === 0 ? 1 : 0.45
+    const angle = -Math.PI / 2 + i * Math.PI / 5
+    if (i === 0) shape.moveTo(Math.cos(angle) * radius, Math.sin(angle) * radius)
+    else shape.lineTo(Math.cos(angle) * radius, Math.sin(angle) * radius)
+  }
+  shape.closePath()
+  return new THREE.ShapeGeometry(shape)
+}
+// Per-instance opacity from iData.y (spark shards keep 0.86 through aShard). The basic material otherwise stays the
+// same program family as the old mount (colour, blending, tone mapping, stencil unchanged).
+function instancedOpacityMaterial(params, key, withShard) {
+  const material = new THREE.MeshBasicMaterial(params)
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = `attribute vec4 iData;${withShard ? '\nattribute float aShard;' : ''}\nvarying float vPooledAlpha;\n${shader.vertexShader}`
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvPooledAlpha = ${withShard ? 'mix(iData.y, 0.86, aShard)' : 'iData.y'};`)
+    shader.fragmentShader = `varying float vPooledAlpha;\n${shader.fragmentShader}`
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a *= vPooledAlpha;')
+  }
+  material.customProgramCacheKey = () => key
+  return material
+}
+function createSparkMaterial() {
+  return instancedOpacityMaterial({ color: COMMON_ENEMY_HIT_SPARK.color, transparent: true, opacity: 1, depthWrite: false, ...NEVER_OVER_ROSARI }, 'pooled-hit-spark-v1', true)
+}
+function createCritStarMaterial() {
+  return instancedOpacityMaterial({ color: VFX_COLORS.criticalGold, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false }, 'pooled-crit-star-v1', false)
+}
+const _sparkM = new THREE.Matrix4()
+const _sparkLocal = new THREE.Matrix4()
+const _sparkTmp = new THREE.Matrix4()
+const _sparkEuler = new THREE.Euler(0, 0, 0, 'XYZ')
+const _sparkQ = new THREE.Quaternion()
+const _sparkPos = new THREE.Vector3()
+const _sparkScale = new THREE.Vector3()
+// out = T(x, 0, z) · studioRoot · T(0, y, 0) · R(euler) · S(scale)   (VfxAnchor · StudioTunedGroup · effect group)
+function composeAnchoredEffect(out, root, x, y, z, rx, ry, rz, scale) {
+  _sparkPos.set(0, y, 0); _sparkQ.setFromEuler(_sparkEuler.set(rx, ry, rz)); _sparkScale.set(scale, scale, scale)
+  _sparkLocal.compose(_sparkPos, _sparkQ, _sparkScale)
+  _sparkTmp.makeTranslation(x, 0, z).multiply(root)
+  return out.multiplyMatrices(_sparkTmp, _sparkLocal)
+}
+
 // 로자리를 비켜 갈 때 쓰는 타격 그림의 보이는 반지름(world units).
 const HIT_CLEAR_RADIUS = 0.38
 const _clear = { x: 0, z: 0 }
@@ -76,7 +162,7 @@ export const BURST_PIECE_LAYERS = Object.freeze([
   { key: 'fireRing', cap: 12, ground: true, make: () => createReeboMaterial('ring', { u: { r0: 0.1, r1: 0.9, w0: 0.3, w1: 0, breakup: 0.45 }, billboard: false }) },
   { key: 'killPuff', cap: 120, make: () => createVfxSpriteMaterial('reebo_puff', { mode: 'asis' }) },
   { key: 'fireBlob', cap: 12, make: () => createReeboMaterial('blob', { u: { s0: 0.25, s1: 0.85, distort: 0.45, ns: 1.4, e0: 0, e1: 0.95, drift: 0.35, cool: 1.2 } }) },
-  { key: 'fireRays', cap: 12, make: () => createReeboMaterial('rays', { u: { count: 15, fill: 0.7, rw: 0.05 } }) },
+  { key: 'fireRays', cap: 12, make: () => createReeboMaterial('flashRays', { u: { count: 15, fill: 0.7, rw: 0.05, flashScale: 0, ...REEBO_FLASH_U } }) },
   { key: 'sharkExplosion', cap: 8, make: () => createVfxSpriteMaterial('codemanu_explosion', { mode: 'asis' }) },
   { key: 'heart', cap: 36, make: () => createVfxSpriteMaterial('adfx_heart', { mode: 'asis' }) },
   { key: 'levelPillar', cap: 4, make: () => createReeboMaterial('pillar', { ...LEVEL_UP_COLORS, u: { width: 0.4, rise: 0.22, scrollS: 1.6, streaks: 0.5 } }) },
@@ -87,12 +173,16 @@ export const BURST_PIECE_LAYERS = Object.freeze([
   { key: 'pencilDot', cap: 48, make: () => createVfxSpriteMaterial('kenney_circle_05', { mode: 'toon', color: 0xffffff }) },
   { key: 'pencilStar', cap: 48, make: () => createVfxSpriteMaterial('kenney_star_07', { mode: 'toon', color: 0xfff27a }) },
   { key: 'lanternStar', cap: 64, make: () => createVfxSpriteMaterial('kenney_star_07', { mode: 'soft', color: 0xffe840 }) },
-  { key: 'reeboFlash', cap: 32, make: () => createReeboMaterial('flash', { ...PLAYER_HIT_COLORS, u: { peak: 0.2, core: 0.35, crossAmt: 1, crossW: 0.09 } }) },
-  { key: 'reeboRays', cap: 32, make: () => createReeboMaterial('rays', { ...PLAYER_HIT_COLORS, u: { count: 11, fill: 0.75, rw: 0.06 } }) },
+  // opt #27: the flash (quad 0.9) and its rays (quad 1.1) are one program and one draw; see vfxShaders REEBO_KINDS.flashRays.
+  { key: 'reeboFlashRays', cap: 32, make: () => createReeboMaterial('flashRays', { ...PLAYER_HIT_COLORS, u: { ...REEBO_FLASH_U, count: 11, fill: 0.75, rw: 0.06, flashScale: REEBO_FLASH_QUAD / REEBO_RAYS_QUAD } }) },
   { key: 'binbunStar', cap: 32, make: () => createBinbunStarMaterial() },
   { key: 'codemanuImpact', cap: 48, make: () => createVfxSpriteMaterial('codemanu_impact_white', { mode: 'asis' }) },
   { key: 'pixelSpark', cap: 48, make: () => createVfxSpriteMaterial('px_hit_spark_48', { mode: 'asis', pixel: true }) },
   { key: 'chibikoStar', cap: 48, make: () => createVfxSpriteMaterial('kenney_star_06', { mode: 'toon', color: 0xfff6b0 }) },
+  // opt #7: 3D mesh layers (instance matrix carries rotation + Studio root), sorted with the scene's renderOrder-0
+  // transparent objects like the old per-hit mounts were.
+  { key: 'spark', cap: 96, mesh3d: true, renderOrder: 0, geometry: createSparkGeometry, make: createSparkMaterial },
+  { key: 'critStar', cap: 48, mesh3d: true, renderOrder: 0, geometry: createCritStarGeometry, make: createCritStarMaterial },
 ])
 
 // 타격 공통: 맞은 자리에 단색 별이 톡 튀고 조각이 사방으로 흩어진다(투명도 없이 크기로만 사라진다). age = 초.
@@ -130,8 +220,8 @@ export const BURST_KINDS = Object.freeze({
     put('pencilStar', e.x, e.y, e.z, s, s, 0, p, p < 0.8 ? 1 : (1 - p) / 0.2, 0.3 + 0.5 * p)
   } },
   [VFX_BURST.HIT_REEBO]: { life: 0.3, cap: 32, hit: true, write(e, p, put) {
-    put('reeboFlash', e.x, e.y, e.z, 0.9, 0.9, 0, p, 1, 0)
-    put('reeboRays', e.x, e.y, e.z, 1.1, 1.1, 0, p, 1, 0)
+    // flash 0.9 + rays 1.1 at the same spot, one quad (the shader shrinks the flash back to 0.9).
+    put('reeboFlashRays', e.x, e.y, e.z, REEBO_RAYS_QUAD, REEBO_RAYS_QUAD, 0, p, 1, 0)
   } },
   [VFX_BURST.HIT_BINBUN]: { life: 0.25, cap: 32, hit: true, write(e, p, put) {
     const s = (0.4 + 0.6 * ease(p * 2))
@@ -219,6 +309,19 @@ export const BURST_KINDS = Object.freeze({
     const s = 0.28 * (1 - p * 0.8)
     put('onigiriTwinkle', e.x, e.y + Math.sin(e.seed * 2.3) * 0.1, e.z, s, s, 0, p, p < 0.7 ? 1 : (1 - p) / 0.3, 0.5)
   } },
+  [VFX_BURST.SPARK]: { life: COMMON_ENEMY_HIT_SPARK.life / 1000, cap: 96, realtime: true, write(e, p, put, putMatrix, studio) {
+    const scale = COMMON_ENEMY_HIT_SPARK.baseScale + p * COMMON_ENEMY_HIT_SPARK.growScale
+    const opacity = Math.max(0, 1 - p * p) * (0.75 + Math.sin(p * Math.PI) * 0.25)
+    const spin = p * (COMMON_ENEMY_HIT_SPARK.life / 1000) * SPARK_SPIN_PER_SEC
+    putMatrix('spark', composeAnchoredEffect(_sparkM, studio.sparkRoot, e.x, e.y, e.z, 0, spin, 0, scale), p, opacity, 0)
+  } },
+  [VFX_BURST.CRIT_STAR]: { life: COMMON_ENEMY_CRITICAL_HIT_BURST.life / 1000, cap: 48, realtime: true, write(e, p, put, putMatrix, studio) {
+    const pulse = Math.sin(p * Math.PI)
+    const scale = (COMMON_ENEMY_CRITICAL_HIT_BURST.baseScale + pulse * COMMON_ENEMY_CRITICAL_HIT_BURST.growScale) * e.s
+    const opacity = Math.max(0, 1 - p * p) * (0.72 + pulse * 0.28)
+    const spin = p * (COMMON_ENEMY_CRITICAL_HIT_BURST.life / 1000) * CRIT_SPIN_PER_SEC
+    putMatrix('critStar', composeAnchoredEffect(_sparkM, studio.critRoot, e.x, e.y, e.z, CRIT_TILT_X, 0, spin, scale), p, opacity, 0)
+  } },
 })
 
 function createPieceLayer(def, index) {
@@ -231,11 +334,11 @@ function createPieceLayer(def, index) {
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
   mesh.count = 0
   mesh.frustumCulled = false
-  mesh.renderOrder = 20 + index
+  mesh.renderOrder = def.renderOrder ?? 20 + index
   mesh.name = `vfx-burst-${def.key}`
   mesh.userData.studioNonFocusable = true
   mesh.userData.studioNonTunable = true
-  return { key: def.key, cap: def.cap, ground: !!def.ground, mesh, material, geometry, matrix: mesh.instanceMatrix.array, data: data.array, dataAttr: data, n: 0, lastN: 0 }
+  return { key: def.key, cap: def.cap, ground: !!def.ground, mesh3d: !!def.mesh3d, mesh, material, geometry, matrix: mesh.instanceMatrix.array, data: data.array, dataAttr: data, n: 0, lastN: 0, baseColor: material.color?.clone?.() ?? null }
 }
 
 function createKindPool(cap) {
@@ -249,12 +352,14 @@ export function createBurstVfxSystem() {
   for (const layer of layers) byKey[layer.key] = layer
   const pools = new Array(VFX_BURST_KIND_COUNT).fill(null)
   for (const [kind, def] of Object.entries(BURST_KINDS)) pools[kind] = createKindPool(def.cap)
-  const reeboMaterials = layers.map((l) => l.material).filter((m) => m.uniforms.uTime)
+  const reeboMaterials = layers.map((l) => l.material).filter((m) => m.uniforms?.uTime)
+  // Studio root tuning for the pooled spark / critical star (identity until a tuning exists).
+  const studio = { sparkRoot: new THREE.Matrix4(), critRoot: new THREE.Matrix4() }
   const group = new THREE.Group()
   group.name = 'burst-vfx-layer'
   for (const layer of layers) group.add(layer.mesh)
 
-  const state = { time: 0, seedCounter: 0, steps: 0 }
+  const state = { time: 0, realTime: 0, seedCounter: 0, steps: 0 }
   const effect = { x: 0, y: 0, z: 0, s: 1, seed: 0 }
 
   // put(): write one instance into the named piece layer (column-major instance matrix + iData).
@@ -282,20 +387,35 @@ export function createBurstVfxSystem() {
     layer.n += 1
   }
 
+  // putMatrix(): write one instance with a full matrix (3D mesh layers: spark, critStar).
+  const putMatrix = (key, matrix, d0, d1, d2) => {
+    const layer = byKey[key]
+    if (!layer || layer.n >= layer.cap) return
+    matrix.toArray(layer.matrix, layer.n * 16)
+    const d = layer.data
+    const k = layer.n * 4
+    d[k] = d0; d[k + 1] = d1; d[k + 2] = d2; d[k + 3] = effect.seed
+    layer.n += 1
+  }
+
   const spawn = (kind, x, y, z, scale) => {
     const pool = pools[kind]
     if (!pool) return
     const slot = pool.head
     pool.head = (slot + 1) % pool.cap
     pool.active[slot] = 1
-    pool.t0[slot] = state.time
+    pool.t0[slot] = BURST_KINDS[kind].realtime ? state.realTime : state.time
     pool.x[slot] = x; pool.y[slot] = y; pool.z[slot] = z; pool.s[slot] = scale
     state.seedCounter = (state.seedCounter + 1) % 997
     pool.seed[slot] = (state.seedCounter * 7.31) % 10
   }
 
-  function step(delta) {
-    state.time += Math.min(0.1, Math.max(0, delta))
+  // playing = false (pause, level-up, hit-stop): the game clock stands still and every effect holds its pose, except
+  // `realtime` kinds (the hit spark / critical star), which kept animating on the wall clock as VFXLayer mounts.
+  function step(delta, playing = true) {
+    const dt = Math.min(0.1, Math.max(0, delta))
+    if (playing) state.time += dt
+    state.realTime += dt
     state.steps += 1
     drainVfxBursts(spawn)
     for (const layer of layers) layer.n = 0
@@ -305,7 +425,8 @@ export function createBurstVfxSystem() {
       const def = BURST_KINDS[kind]
       for (let i = 0; i < pool.cap; i += 1) {
         if (!pool.active[i]) continue
-        const p = (state.time - pool.t0[i]) / def.life
+        const now = def.realtime ? state.realTime : state.time
+        const p = (now - pool.t0[i]) / def.life
         // 타격 바탕 별(HIT_POP.life)이 무기별 그림보다 조금 오래 남는다.
         if (p >= 1 && !(def.hit && state.time - pool.t0[i] < HIT_POP.life)) { pool.active[i] = 0; continue }
         effect.x = def.follow ? playerPos.x : pool.x[i]
@@ -318,7 +439,7 @@ export function createBurstVfxSystem() {
         }
         effect.seed = pool.seed[i]
         if (def.hit) writeHitPop(effect, state.time - pool.t0[i], put)
-        if (p < 1) def.write(effect, p, put)
+        if (p < 1) def.write(effect, p, put, putMatrix, studio)
       }
     }
     for (const material of reeboMaterials) material.uniforms.uTime.value = state.time
@@ -332,6 +453,19 @@ export function createBurstVfxSystem() {
       markInstanceUpload(layer.dataAttr, layer.n, 4)
       layer.lastN = layer.n
     }
+  }
+
+  // Studio runtime tunings → root matrices and tuned colours (applyStudioTuning's colour kernel), same as the old mounts.
+  function applyStudioTunings(tunings) {
+    composeStudioRootMatrix(studio.sparkRoot, studioTuningFor(tunings, SPARK_ITEM_ID))
+    composeStudioRootMatrix(studio.critRoot, studioTuningFor(tunings, CRIT_STAR_ITEM_ID))
+    const spark = byKey.spark; const crit = byKey.critStar
+    tuneStudioColorInto(spark.material.color, spark.baseColor, studioTuningFor(tunings, SPARK_ITEM_ID))
+    tuneStudioColorInto(crit.material.color, crit.baseColor, studioTuningFor(tunings, CRIT_STAR_ITEM_ID))
+    // A part/group tuning moves single meshes of the old tree, which a pool cannot do: keep the old mount meanwhile.
+    const pooled = !hasStudioPartTunings(tunings, [SPARK_ITEM_ID, CRIT_STAR_ITEM_ID])
+    setPooledEnemyHitVfx(pooled)
+    return pooled
   }
 
   function reset() {
@@ -352,7 +486,7 @@ export function createBurstVfxSystem() {
     return n
   }
 
-  return { group, layers, step, reset, dispose, activeCount }
+  return { group, layers, step, reset, dispose, activeCount, applyStudioTunings, studio }
 }
 
 export default function BurstVfxLayer() {
@@ -361,6 +495,11 @@ export default function BurstVfxLayer() {
 
   useEffect(() => () => system.dispose(), [system])
   useEffect(() => { system.reset() }, [system, gameKey])
+  const studioWatch = useMemo(() => ({ current: null }), [])
+  useEffect(() => {
+    studioWatch.current = watchStudioTunings((tunings) => system.applyStudioTunings(tunings))
+    return () => { studioWatch.current?.dispose(); studioWatch.current = null; setPooledEnemyHitVfx(false) }
+  }, [system, studioWatch])
 
   // Level-up moment: the player's level rises within the same run.
   useEffect(() => useGameStore.subscribe((state, prev) => {
@@ -372,8 +511,8 @@ export default function BurstVfxLayer() {
 
   // Effects freeze with the game (pause / level-up modal) and resume with it, like the gameplay they mark.
   useFrame((_, delta) => {
-    if (useGameStore.getState().phase !== 'playing') return
-    system.step(delta)
+    studioWatch.current?.check()
+    system.step(delta, useGameStore.getState().phase === 'playing')
   })
 
   return <primitive object={system.group} />

@@ -1588,7 +1588,7 @@ describe('pooled standard enemy runtime wiring', () => {
 
   it('keeps the special Enemy frame state setters deferred and uses the fixed projectile pool', () => {
     const source = readFileSync(new URL('./Enemy.jsx', import.meta.url), 'utf8')
-    const enemyStart = source.indexOf('export default function Enemy(')
+    const enemyStart = source.indexOf('\nfunction Enemy(')
     const frameStart = source.indexOf('useFrame((_, delta) =>', enemyStart)
     const frameEnd = source.indexOf('\n  if (dead.current) return null', frameStart)
     const frameSource = source.slice(frameStart, frameEnd)

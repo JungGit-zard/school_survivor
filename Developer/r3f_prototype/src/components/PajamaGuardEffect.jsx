@@ -22,7 +22,7 @@ import * as THREE from 'three'
 import { playerPos } from '../lib/refs.js'
 import { useGameStore } from '../store/useGameStore.js'
 import { PAJAMA_GUARD_MS, PAJAMA_GUARD_TEXT_MS, PAJAMA_HITSTOP_MS } from '../lib/pajamaGuard.js'
-import { VFX_QUAD_VS, createBinbunShellMaterial, createReeboMaterial } from '../lib/vfxShaders.js'
+import { createBinbunShellMaterial, createReeboMaterial } from '../lib/vfxShaders.js'
 import { t } from '../lib/i18n.js'
 
 // 잠옷 색(outfitCatalog 곰돌이 잠옷): 분홍 몸판 + 곰귀 후드.
@@ -58,7 +58,6 @@ const BEAR_CANVAS = 256
 const ATLAS_CELL = 128
 
 const clamp01 = (x) => Math.min(1, Math.max(0, x))
-const easeOut = (x) => 1 - (1 - clamp01(x)) ** 3
 
 function makeCanvas(w, h, createCanvas) {
   if (createCanvas) return createCanvas(w, h)
@@ -205,7 +204,7 @@ export function drawPajamaParticleAtlas(canvas) {
   ctx.fill()
 }
 
-// 하트·별 인스턴스: 공용 VFX_QUAD_VS(빌보드 + iData), vData.z = 아틀라스 칸(0 하트, 1 별), vData.y = 불투명도.
+// 하트·별 인스턴스: PARTICLE_VS(빌보드, 궤적은 셰이더), vData.z = 아틀라스 칸(0 하트, 1 별), vData.y = 불투명도.
 const PARTICLE_FS = /* glsl */`
 uniform sampler2D map;
 varying vec2 vUv;
@@ -215,6 +214,32 @@ void main() {
   float a = t.a * vData.y;
   if (a < 0.01) discard;
   gl_FragColor = vec4(t.rgb, a);
+}
+`
+
+// opt #29 (2026-12-20): the hearts/stars move in the vertex shader. The CPU used to rewrite 20 matrices + data every
+// frame (writeParticles); now the fixed trajectory table is uploaded once (iTraj = angle, dist, up, size;
+// iData = index, -, kind, delay) and each frame only sets uT (particle progress) and uOrigin. Same formulas as the old
+// writeParticles, line for line; billboard sizing as VFX_QUAD_VS BILLBOARD with the instance scale s.
+const PARTICLE_VS = /* glsl */`
+attribute vec4 iTraj;
+attribute vec4 iData;
+uniform float uT;
+uniform vec3 uOrigin;
+varying vec2 vUv;
+varying vec4 vData;
+void main() {
+  vUv = uv;
+  float delay = iData.w;
+  float kind = iData.z;
+  float local = clamp((uT - delay) / (1.0 - delay), 0.0, 1.0);
+  float r = 0.18 + iTraj.y * (1.0 - pow(1.0 - local, 3.0));
+  float y = 0.4 + iTraj.z * local - 0.6 * local * local;
+  float s = iTraj.w * min(1.0, local * 7.0) * (1.0 - 0.35 * local) * (kind > 0.5 ? 0.85 + 0.25 * abs(sin(local * 18.0 + iData.x)) : 1.0);
+  vec4 c = modelViewMatrix * vec4(uOrigin.x + cos(iTraj.x) * r, max(0.08, y), uOrigin.z + sin(iTraj.x) * r, 1.0);
+  c.xy += position.xy * s * vec2(length(modelViewMatrix[0].xyz), length(modelViewMatrix[1].xyz));
+  gl_Position = projectionMatrix * c;
+  vData = vec4(local, local < 0.62 ? 1.0 : max(0.0, 1.0 - (local - 0.62) / 0.38), kind, 0.0);
 }
 `
 
@@ -325,9 +350,16 @@ export function createPajamaGuardFx({ createCanvas = null, label = () => t('outf
   ring.rotation.x = -Math.PI / 2
   ring.renderOrder = 28
 
+  const table = buildParticleTable()
   const particleGeometry = new THREE.PlaneGeometry(1, 1)
-  const particleData = new THREE.InstancedBufferAttribute(new Float32Array(PARTICLE_COUNT * 4), 4)
-  particleData.setUsage(THREE.DynamicDrawUsage)
+  const traj = new Float32Array(PARTICLE_COUNT * 4)
+  const tdata = new Float32Array(PARTICLE_COUNT * 4)
+  for (let i = 0; i < PARTICLE_COUNT; i += 1) {
+    traj.set([table.angle[i], table.dist[i], table.up[i], table.size[i]], i * 4)
+    tdata.set([i, 0, table.kind[i], table.delay[i]], i * 4)
+  }
+  particleGeometry.setAttribute('iTraj', new THREE.InstancedBufferAttribute(traj, 4))
+  const particleData = new THREE.InstancedBufferAttribute(tdata, 4)
   particleGeometry.setAttribute('iData', particleData)
   const particleMaterial = new THREE.ShaderMaterial({
     transparent: true,
@@ -335,14 +367,12 @@ export function createPajamaGuardFx({ createCanvas = null, label = () => t('outf
     depthTest: false,
     toneMapped: false,
     blending: THREE.NormalBlending,
-    defines: { BILLBOARD: '' },
-    uniforms: { map: { value: atlasTexture }, uData: { value: new THREE.Vector4(0, 1, 0, 0) } },
-    vertexShader: VFX_QUAD_VS,
+    uniforms: { map: { value: atlasTexture }, uT: { value: 0 }, uOrigin: { value: new THREE.Vector3() } },
+    vertexShader: PARTICLE_VS,
     fragmentShader: PARTICLE_FS,
   })
-  const particles = new THREE.InstancedMesh(particleGeometry, particleMaterial, PARTICLE_COUNT)
+  const particles = new THREE.InstancedMesh(particleGeometry, particleMaterial, PARTICLE_COUNT) // instance matrices stay identity
   particles.name = 'pajama-guard-hearts-stars'
-  particles.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
   particles.count = 0
   particles.frustumCulled = false
   particles.renderOrder = 1000
@@ -360,7 +390,6 @@ export function createPajamaGuardFx({ createCanvas = null, label = () => t('outf
     group.add(mesh)
   }
 
-  const table = buildParticleTable()
   const frame = createPajamaFxFrame()
   const forward = new THREE.Vector3()
   const origin = new THREE.Vector3()
@@ -375,30 +404,9 @@ export function createPajamaGuardFx({ createCanvas = null, label = () => t('outf
   }
 
   function writeParticles(pt) {
-    const m = particles.instanceMatrix.array
-    const d = particleData.array
-    for (let i = 0; i < PARTICLE_COUNT; i += 1) {
-      const local = clamp01((pt - table.delay[i]) / (1 - table.delay[i]))
-      const r = 0.18 + table.dist[i] * easeOut(local)
-      const y = 0.4 + table.up[i] * local - 0.6 * local * local
-      const s = table.size[i] * Math.min(1, local * 7) * (1 - 0.35 * local) * (table.kind[i] === 1 ? 0.85 + 0.25 * Math.abs(Math.sin(local * 18 + i)) : 1)
-      const o = i * 16
-      m[o] = s; m[o + 1] = 0; m[o + 2] = 0; m[o + 3] = 0
-      m[o + 4] = 0; m[o + 5] = s; m[o + 6] = 0; m[o + 7] = 0
-      m[o + 8] = 0; m[o + 9] = 0; m[o + 10] = 1; m[o + 11] = 0
-      m[o + 12] = origin.x + Math.cos(table.angle[i]) * r
-      m[o + 13] = Math.max(0.08, y)
-      m[o + 14] = origin.z + Math.sin(table.angle[i]) * r
-      m[o + 15] = 1
-      const k = i * 4
-      d[k] = local
-      d[k + 1] = local < 0.62 ? 1 : Math.max(0, 1 - (local - 0.62) / 0.38)
-      d[k + 2] = table.kind[i]
-      d[k + 3] = 0
-    }
+    particleMaterial.uniforms.uT.value = pt
+    particleMaterial.uniforms.uOrigin.value.copy(origin)
     particles.count = PARTICLE_COUNT
-    particles.instanceMatrix.needsUpdate = true
-    particleData.needsUpdate = true
   }
 
   function hideAll() {

@@ -3,7 +3,8 @@
 // effect type with one InstancedMesh per piece (one draw call per piece type, however many effects are live).
 //
 // This is separate from lib/vfxEvents.js (emitVfx), which still drives the older per-event VFXLayer effects
-// (HitSpark fallback, critical star, charge warning arrow, pickup pop).
+// (charge warning arrow, pickup pop, treasure-chest spark; the zombie hit spark / critical star only while a Studio
+// part tuning exists for them — see lib/enemyHitVfx.js spawnEnemyHitVfx).
 
 export const VFX_BURST = Object.freeze({
   NONE: 0,
@@ -22,9 +23,12 @@ export const VFX_BURST = Object.freeze({
   SHARK_EXPLOSION: 13, // shark missile: CodeManu explosion flipbook
   STARLINK_IMPACT: 14, // starlink ground impact: REEBOO fireball + shock ring + rays
   ONIGIRI_TWINKLE: 15, // onigiri trail: REEBOO twinkle stars shed behind the rice ball
+  // 2026-12-20 opt #7: the old per-hit VFXLayer HitSpark / CriticalHitBurst React mounts, now pooled (same look).
+  SPARK: 16, // common zombie hit spark (enemyHitVfx COMMON_ENEMY_HIT_SPARK): octahedron + 4 shards, 180 ms
+  CRIT_STAR: 17, // critical-hit gold star (COMMON_ENEMY_CRITICAL_HIT_BURST), 180 ms; scale 1.18 = strong critical
 })
 
-export const VFX_BURST_KIND_COUNT = 16
+export const VFX_BURST_KIND_COUNT = 18
 
 // Terry's per-weapon hit distribution (picks.md "HIT per weapon"). Keys are weaponCatalog ids, plus the
 // hit-only key 'chibiko' for the pencil Chibiko throws. Anything not listed (tumbler, umbrellaGuard,

@@ -24,6 +24,7 @@ import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { getCachedChamferedBoxGeo, getFlashMat, getSharedOutlineMat, getToonGradient, inflateScale } from '../lib/toon.js'
+import { isHitFlashSignal } from '../lib/hitFlashSignal.js'
 
 const disableRaycast = () => null
 
@@ -563,15 +564,15 @@ export function SantaSackZombieMesh({ hitFlash = false, animPhase = 'normal', st
     bodyMeshes.current = rootRef.current ? collectBodyMeshes(rootRef.current, []) : []
   }, [])
   useEffect(() => {
-    if (stateRef) return
+    if (stateRef || isHitFlashSignal(hitFlash)) return // pooled state / Enemy's flash signal: read in the frame below
     applyFlash(bodyMeshes.current, hitFlash)
     motion.current.flash = hitFlash
   }, [hitFlash, stateRef])
 
   useFrame(({ clock }, delta) => {
     const m = motion.current
-    if (stateRef) {
-      const flash = !!stateRef.current?.flash
+    if (stateRef || isHitFlashSignal(hitFlash)) {
+      const flash = stateRef ? !!stateRef.current?.flash : hitFlash.on
       if (flash !== m.flash) { applyFlash(bodyMeshes.current, flash); m.flash = flash }
     }
     if (staticPose) return
@@ -636,15 +637,15 @@ export function SantaSleighZombieMesh({ hitFlash = false, staticPose = false, st
     bodyMeshes.current = rootRef.current ? collectBodyMeshes(rootRef.current, []) : []
   }, [])
   useEffect(() => {
-    if (stateRef) return
+    if (stateRef || isHitFlashSignal(hitFlash)) return // pooled state / Enemy's flash signal: read in the frame below
     applyFlash(bodyMeshes.current, hitFlash)
     motion.current.flash = hitFlash
   }, [hitFlash, stateRef])
 
   useFrame(({ clock }, delta) => {
     const m = motion.current
-    if (stateRef) {
-      const flash = !!stateRef.current?.flash
+    if (stateRef || isHitFlashSignal(hitFlash)) {
+      const flash = stateRef ? !!stateRef.current?.flash : hitFlash.on
       if (flash !== m.flash) { applyFlash(bodyMeshes.current, flash); m.flash = flash }
     }
     if (staticPose) return

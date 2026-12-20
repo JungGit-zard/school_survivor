@@ -7,6 +7,7 @@ import Enemy, { ENEMY_SIZE_MULTIPLIER, ENEMY_STATS } from './Enemy.jsx'
 import { EXPANSION_STAGES, EXPANSION_ENEMIES, EXPANSION_BOSSES, isExpansionStage, isExpansionEnemy, isExpansionBoss, getStageContactDamageMultiplier } from '../lib/expansionContent.js'
 import { SALE_CROWD_DOOR_MARKER_RADIUS, SALE_CROWD_DOOR_WARNING_MS, SALE_CROWD_FORMATION, bossSummonSaleTag, buildSaleCrowdSpawns, scheduleSaleCrowdDoorWarning, expansionEdgeSpawnPosition, isInsideExpandedScreenRect, leftBehindMovePosition, expansionSpawnPosition, expansionRowPositions, expansionShopDoorPositions, expansionTrackLanePositions, refreshQueuedExpansionSpawn, shouldStaggerExpansionBurst, scheduleStaggeredBurst, takeDueStaggered } from '../lib/expansionSpawns.js'
 import EnemyDeathCollapse from './EnemyDeathCollapse.jsx'
+import EnemyDeathCollapseLayer, { spawnPooledDeathCollapse } from './EnemyDeathCollapseLayer.jsx'
 import { ZOMBIE_PALETTE } from './ZombieMesh.jsx'
 import { crowdPalette } from '../lib/crowdPalette.js'
 import { purifiedStudentPool, spawnPurifiedStudent } from '../lib/purifiedStudentPool.js'
@@ -48,12 +49,11 @@ import { CHIEF_ELITE_BONUS, admitChiefSpawn, createChiefDebutLedger } from '../l
 import { scaleKillTextbookXp } from '../lib/stageXpBonus.js'
 import { hasProjectileZombieSplit, isProjectileZombieType, spawnProjectileZombieTelegraphDecal, spawnProjectileZombieVolley } from '../lib/projectileZombieBehavior.js'
 import { SHOT_KIND, applyPlayerSlow } from '../lib/projectileZombieShotPool.js'
-import { emitVfx } from '../lib/vfxEvents.js'
 import { VFX_BURST, resolveWeaponHitBurst, spawnVfxBurst } from '../lib/vfxBursts.js'
 import { emitDamageNumber, DAMAGE_NUMBER_COLORS } from '../lib/damageNumbers.js'
 import { resolveCriticalHitInto } from '../lib/criticalHits.js'
 import { emitCriticalHitScreenShake, emitEnemyHitScreenShake } from '../lib/criticalScreenShake.js'
-import { createEnemyCriticalHitBurstEvent, createEnemyHitSparkEvent, COMMON_ENEMY_HIT_KNOCKBACK } from '../lib/enemyHitVfx.js'
+import { createEnemyCriticalHitBurstEvent, createEnemyHitSparkEvent, spawnEnemyHitVfx, COMMON_ENEMY_HIT_KNOCKBACK } from '../lib/enemyHitVfx.js'
 import { resolveCollapseIntensity } from '../lib/enemyDeathCollapse.js'
 import { isPlayerWeaponSightBlocked } from '../lib/weaponTargeting.js'
 import { logKill } from '../lib/playtestLogger.js'
@@ -1328,7 +1328,10 @@ export function emitEnemyDeathVisual(dropData, collapses, flightPool = knockFlig
     const slot = spawnKnockFlightDeath(flightPool, pos[0], pos[1], pos[2], dropData.dirX ?? 0, dropData.dirZ ?? 0, dropData.visualScale, crowdPalette(dropData.type, ZOMBIE_PALETTE[dropData.type] ?? ZOMBIE_PALETTE.E01))
     if (slot >= 0) return KNOCK_FLIGHT_DEATH_STYLE
   }
-  pushBounded(collapses, createDeathCollapseEntry(++_collapseId, dropData), 12)
+  // opt #4 (2026-12-20): drawn by the pooled EnemyDeathCollapseLayer; the per-kill React mount is only the fallback
+  // (no layer mounted, or a Studio part tuning on the collapse items).
+  const entry = createDeathCollapseEntry(++_collapseId, dropData)
+  if (!spawnPooledDeathCollapse(entry)) pushBounded(collapses, entry, 12)
   spawnKillPuff(dropData)
   emitPurifiedStudentForDeath(dropData)
   return 'collapse'
@@ -1816,9 +1819,10 @@ export default function Enemies() {
       while (queue.hitQueue.drainInto(queue.hitScratch)) {
         const hit = queue.hitScratch
         // Terry 2026-11-15 picks: weapons with a picked hit effect draw it on every hit (pooled burst);
-        // the rest keep the old HitSpark. Critical hits keep the existing critical star.
-        if (hit.critical) emitVfx(createEnemyCriticalHitBurstEvent({ x: hit.x, y: Math.max(0.46, hit.sparkY + 0.1), z: hit.z }))
-        else if (!hit.burst) emitVfx(createEnemyHitSparkEvent({ x: hit.x, y: Math.max(0.34, hit.sparkY), z: hit.z }))
+        // the rest keep the old HitSpark. Critical hits keep the existing critical star. Both are pooled (BurstVfxLayer
+        // spark / critStar, opt #7 2026-12-20) — no React mount per hit.
+        if (hit.critical) spawnEnemyHitVfx(createEnemyCriticalHitBurstEvent({ x: hit.x, y: Math.max(0.46, hit.sparkY + 0.1), z: hit.z }))
+        else if (!hit.burst) spawnEnemyHitVfx(createEnemyHitSparkEvent({ x: hit.x, y: Math.max(0.34, hit.sparkY), z: hit.z }))
         if (hit.burst) spawnVfxBurst(hit.burst, hit.x, Math.max(0.34, hit.sparkY), hit.z, 1)
         emitDamageNumber({ x: hit.x, y: Math.max(0.8, hit.numberY), z: hit.z, amount: hit.amount, colorHex: hit.critical ? DAMAGE_NUMBER_COLORS.critical : DAMAGE_NUMBER_COLORS.enemy, isCritical: hit.critical })
       }
@@ -2834,6 +2838,7 @@ export default function Enemies() {
       {goldCoins.map((c) => (
         <GoldCoin key={c.id} id={c.id} pos={c.pos} value={c.value} onCollect={onCoinCollect} />
       ))}
+      <EnemyDeathCollapseLayer />
       {collapses.map((c) => (
         <EnemyDeathCollapse key={c.id} {...c} onDone={onCollapseDone} />
       ))}

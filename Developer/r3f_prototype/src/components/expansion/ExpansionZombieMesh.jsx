@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import StudioTunedGroup from '../StudioTunedGroup.jsx'
 import { getExpansionVisual } from '../../lib/expansionVisuals.js'
 import { getFlashMat } from '../../lib/toon.js'
+import { flashActive } from '../../lib/hitFlashSignal.js'
 import { animateExpansionRig, createExpansionRig, disposeExpansionRig } from './expansionRig.js'
 
 export default function ExpansionZombieMesh({ type, animPhase='normal', hitFlash=false, staticPose=false }) {
@@ -21,7 +22,7 @@ export default function ExpansionZombieMesh({ type, animPhase='normal', hitFlash
       if(!node.isMesh||node.userData.expansionOutline)return
       // Swap per mesh, never recolor: without Studio material tuning node.material is the shared
       // getCachedToonMat singleton, so mutating its color whitened every zombie using it.
-      if(hitFlash){if(!node.userData.expansionFlashRestore){node.userData.expansionFlashRestore=node.material;node.material=getFlashMat();node.userData.studioNonTunable=true}}
+      if(flashActive(hitFlash)){if(!node.userData.expansionFlashRestore){node.userData.expansionFlashRestore=node.material;node.material=getFlashMat();node.userData.studioNonTunable=true}}
       else if(node.userData.expansionFlashRestore){node.material=node.userData.expansionFlashRestore;delete node.userData.expansionFlashRestore;delete node.userData.studioNonTunable}
     })
   })

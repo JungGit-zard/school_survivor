@@ -11,7 +11,7 @@ import { createBreakableStallRuntime, scanBreakableStallContacts } from './break
 import { restoreBreakableStageObstacle } from './StageObjects/stageObjectColliders.js'
 import {
   STALL_HIT_FX, attachStallHitSlot, cancelStallHitPulse, createStallHitFx, createStallHitPulse, disposeStallHitFx, poseStallRecoil,
-  sampleStallHitPulse, stallGaugeVisible, stallHitStrength, stepStallHitSlot, stepStallHitSparks, triggerStallHitPulse,
+  getStallFlashTwin, sampleStallHitPulse, stallGaugeVisible, stallHitStrength, stepStallHitSlot, stepStallHitSparks, triggerStallHitPulse,
 } from './breakableStallHitFx.js'
 import { VENDOR_FLINCH_SEC, isVendorCalmAtStall, poseVendorRig, vendorStallMood } from './breakableStallVendorPose.js'
 import { getSchoolyardPropMaterial } from './expansion/schoolyardProps.js'
@@ -186,19 +186,45 @@ describe('연출 묶음(번쩍임 재질 · 밀림 자세 · 막대 · 정리)',
     return { shared, sharedColor, solid, visual, other, fx, stall, entry, camera: new THREE.PerspectiveCamera() }
   }
 
-  it('몸 재질은 이 노점 몫 복제 — 번쩍여도 공용 재질(다른 소품)은 그대로, 90ms 뒤 원래 색', () => {
+  it('몸 재질은 공용 그대로, 번쩍이는 90ms만 공용 짝 재질 — 공용 재질(다른 소품)은 그대로, 90ms 뒤 원래 재질', () => {
     const { shared, sharedColor, solid, other, fx, stall, entry, camera } = rig()
-    expect(solid.material).not.toBe(shared)
-    expect(solid.material.onBeforeCompile).toBe(shared.onBeforeCompile) // 셰이더 패치 유지
+    expect(solid.material).toBe(shared) // 노점마다 복제하지 않는다(opt #32)
     stall.hp = 29; entry.hitSeq = 1; entry.hitN = 1
     stepStallHitSlot(fx, 0, entry, 1, camera, BUNGEOPPANG_STALL_RULES)
+    expect(solid.material).not.toBe(shared)
+    expect(solid.material).toBe(getStallFlashTwin(shared))
+    expect(solid.material.onBeforeCompile).toBe(shared.onBeforeCompile) // 셰이더 패치 유지 → 같은 프로그램
     expect(solid.material.color.r).toBeCloseTo(sharedColor.r * 2.6, 5)
     expect(shared.color.equals(sharedColor)).toBe(true)
     expect(other.material).toBe(shared)
     stepStallHitSlot(fx, 0, entry, 1.09, camera, BUNGEOPPANG_STALL_RULES)
+    expect(solid.material).toBe(shared)
     expect(solid.material.color.equals(sharedColor)).toBe(true)
     disposeStallHitFx(fx)
     expect(solid.material).toBe(shared) // 돌려놓는다
+  })
+
+  it('노점 넷이 같은 공용 재질이면 번쩍임 짝도 하나 — 노점 수만큼 재질이 늘지 않는다(opt #32)', () => {
+    const shared = getSchoolyardPropMaterial()
+    const fx = createStallHitFx(4)
+    const camera = new THREE.PerspectiveCamera()
+    const solids = []
+    for (let i = 0; i < 4; i += 1) {
+      const solid = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), shared)
+      const visual = new THREE.Group(); visual.add(solid)
+      attachStallHitSlot(fx, i, { visual, solidMesh: solid, rect: { x: i * 3, z: 0, halfX: 1, halfZ: 0.5 }, gaugeY: 2 })
+      solids.push(solid)
+    }
+    const materials = new Set()
+    for (let i = 0; i < 4; i += 1) {
+      const stall = { hp: 29, maxHp: 30, broken: false, shuttered: false }
+      stepStallHitSlot(fx, i, { hitSeq: 1, hitN: 1, hitDirX: 1, hitDirZ: 0, hitX: i * 3, hitZ: 0, stall, vendor: { phase: VENDOR_PHASE.IDLE, x: i * 3, z: 1.5, yaw: Math.PI } }, 5, camera, BUNGEOPPANG_STALL_RULES)
+    }
+    for (const s of solids) materials.add(s.material)
+    expect(materials.size).toBe(1)
+    expect([...materials][0]).not.toBe(shared)
+    disposeStallHitFx(fx)
+    for (const s of solids) expect(s.material).toBe(shared)
   })
 
   it('보이는 그룹만 밀렸다가 정확히 제자리·yaw로, 불꽃은 접촉점 바깥에서 180ms', () => {
@@ -336,10 +362,11 @@ describe('실제 모델에 걸기(스3·스6 리어카 · 스7 노점 · 스8 �
       const y = stallGaugeYFor(solid)
       expect(y, name).toBeGreaterThan(lo); expect(y, name).toBeLessThan(hi)
       attachStallHitSlot(fx, 0, { visual: scene.stall, yaw: scene.yaw, solidMesh: solid, ownMaterials: [own(ud)], rect: scene.rect, gaugeY: y, center: scene.origin })
-      expect(solid.material, name).not.toBe(shared)
+      expect(solid.material, name).toBe(shared) // 번쩍일 때만 짝 재질
+      expect(fx.slots[0].restoreMesh, name).toBe(solid)
       expect(hull.material, name).toBe(getSchoolyardOutlineMaterial()) // 외곽선은 번쩍이지 않는다
       expect(scene.vendor.userData.solidMesh.material, name).toBe(shared) // 주인은 번쩍이지 않는다
-      expect(fx.slots[0].flashMats.length, name).toBe(2)
+      expect(fx.slots[0].flashMats.length, name).toBe(1) // 이 노점만 쓰는 재질(글씨판·간판)
       disposeStallHitFx(fx)
       expect(solid.material, name).toBe(shared)
       disposeStallObject(scene.root)
@@ -364,7 +391,8 @@ describe('실제 모델에 걸기(스3·스6 리어카 · 스7 노점 · 스8 �
       expect(solid.material, d.id).toBe(shared)
       const outlinesBefore = obj.userData.body.children.filter((o) => /-outline$/.test(o.name)).length
       attachStallHitSlot(fx, i, { visual: obj.userData.stall, yaw: obj.userData.yaw, solidMesh: solid, rect: d.rect, gaugeY: stallGaugeYFor(solid), center: obj.userData.origin })
-      expect(solid.material, d.id).not.toBe(shared)
+      expect(solid.material, d.id).toBe(shared) // 번쩍일 때만 공용 짝 재질
+      expect(fx.slots[i].restoreMesh, d.id).toBe(solid)
       expect(obj.userData.body.children.filter((o) => /-outline$/.test(o.name)).length, d.id).toBe(outlinesBefore)
       expect(fx.slots[i].gauge.group.position.y, d.id).toBeGreaterThan(1.8)
       return { obj, solid }

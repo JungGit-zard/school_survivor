@@ -1,7 +1,8 @@
-import { Suspense, createContext, useContext, useLayoutEffect, useMemo, useRef } from 'react'
+import { Suspense, createContext, memo, useContext, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { runWithTitleIdleRig } from '../lib/titleIdleRig.js'
-import { inflateScale, getCachedBoxGeo, getCachedChamferedBoxGeo, getCachedToonMat, getSharedOutlineMat, getFlashMat } from '../lib/toon.js'
+import { inflateScale, getCachedBoxGeo, getCachedChamferedBoxGeo, getCachedToonMat, getSharedOutlineMat } from '../lib/toon.js'
+import { useHitFlashSwap } from '../lib/hitFlashSignal.js'
 import { getStudioZombieItemId } from '../lib/graphicsStudioConfig.js'
 import ExpansionZombieMesh from './expansion/ExpansionZombieMesh.jsx'
 import { getExpansionVisual } from '../lib/expansionVisuals.js'
@@ -772,18 +773,9 @@ function ZBlock({ name, studioPartId, size, position, rotation, color, emissive 
   // Studio-tuned clone (StudioTunedRuntimeGroup only re-applies on Studio events).
   const mat    = getCachedToonMat(color, emissive)
   const bodyRef = useRef(null)
-  useLayoutEffect(() => {
-    const mesh = bodyRef.current
-    if (!flash || !mesh) return undefined
-    const restore = mesh.material
-    mesh.material = getFlashMat()
-    // Keep Studio tuning off the shared flash singleton while it is swapped in.
-    mesh.userData.studioNonTunable = true
-    return () => {
-      mesh.material = restore
-      delete mesh.userData.studioNonTunable
-    }
-  }, [flash])
+  // Imperative swap (mesh.material = getFlashMat(), then mesh.material = restore) — lib/hitFlashSignal.js. `flash` is a
+  // boolean or Enemy's flash signal (opt #5: no re-render per hit). Studio tuning stays off the flash singleton.
+  useHitFlashSwap(bodyRef, flash)
   const os     = inflateScale(outlineScale)
   const bx     = boxScale ? boxScale[0] : 1
   const by     = boxScale ? boxScale[1] : 1
@@ -1262,7 +1254,7 @@ function setZombieScale(object, multiplier) {
 
 // animPhase: 'normal' | 'warn' | 'charge' | 'stun' | 'retreat'
 // staticPose: 로비 보스 카드처럼 상호작용 없는 프리뷰에서 내부 파트 애니메이션 계산을 완전히 건너뛰는 정적 포즈 게이트.
-export default function ZombieMesh({ type = 'E01', animPhase = 'normal', hitFlash = false, isMatilda = false, staticPose = false, titleRunPose = false, bossFaceRecipe, idleRig = null, attackStateRef = null, calmFace = false }) {
+function ZombieMesh({ type = 'E01', animPhase = 'normal', hitFlash = false, isMatilda = false, staticPose = false, titleRunPose = false, bossFaceRecipe, idleRig = null, attackStateRef = null, calmFace = false }) {
   const p    = useRef({})
   const pal  = ZOMBIE_PALETTE[type] ?? ZOMBIE_PALETTE.E01
   // 보스 공격 소품(손): Enemy.jsx Provider가 있는 게임 보스만. 타이틀(calmFace·titleRunPose)·Studio·로비 카드에는 마운트하지 않는다.
@@ -1862,3 +1854,6 @@ export default function ZombieMesh({ type = 'E01', animPhase = 'normal', hitFlas
     </StudioTunedGroup>
   )
 }
+
+// opt #5 (2026-12-20): Enemy re-renders (anim phase, boss visuals) no longer re-render an unchanged zombie body.
+export default memo(ZombieMesh)

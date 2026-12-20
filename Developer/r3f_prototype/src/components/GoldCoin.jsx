@@ -1,4 +1,4 @@
-import { useRef, useMemo } from 'react'
+import { memo, useRef, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useGameStore } from '../store/useGameStore.js'
@@ -69,7 +69,7 @@ function SparkleParticle({ startPos, angle, speed, birthTime }) {
 }
 
 // ── 코인 본체 ─────────────────────────────────────────────────────────────────
-export default function GoldCoin({ id, pos, value, onCollect }) {
+function GoldCoin({ id, pos, value, onCollect }) {
   const groupRef  = useRef()
   const spinRef   = useRef()
   const collected = useRef(false)
@@ -231,3 +231,5 @@ registerPrewarm({
   ]),
   source: 'components/GoldCoin.jsx',
 })
+// opt #5 (2026-12-20): a new coin or kill re-renders Enemies; the coins already flying skip that render.
+export default memo(GoldCoin)

@@ -467,8 +467,11 @@ describe('hit flash keeps Studio-owned materials', () => {
     // A prop swap made R3F restore the raw cached material and drop the Studio-tuned clone.
     expect(source).not.toContain('flash ? getFlashMat() : getCachedToonMat(color, emissive)')
     expect(source).toContain('const mat    = getCachedToonMat(color, emissive)')
-    expect(source).toContain('mesh.material = getFlashMat()')
-    expect(source).toContain('mesh.material = restore')
+    // opt #5 (2026-12-20): the swap lives in lib/hitFlashSignal.js (boolean prop or Enemy's flash signal).
+    expect(source).toContain('useHitFlashSwap(bodyRef, flash)')
+    const lib = readFileSync(new URL('../lib/hitFlashSignal.js', import.meta.url), 'utf8')
+    expect(lib).toContain('mesh.material = getFlashMat()')
+    expect(lib).toContain('mesh.material = restore')
   })
 
   it('never recolors the shared cached expansion materials for the flash', () => {

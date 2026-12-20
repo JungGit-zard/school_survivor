@@ -9,7 +9,7 @@ import * as THREE from 'three'
 import { applyStudioTuning } from '../StudioTunedGroup.jsx'
 import { DEFAULT_STUDIO_TUNING } from '../../lib/graphicsStudioConfig.js'
 import { getSchoolyardPropMaterial } from './schoolyardProps.js'
-import { createStallHitFx, attachStallHitSlot, disposeStallHitFx } from '../breakableStallHitFx.js'
+import { createStallHitFx, attachStallHitSlot, disposeStallHitFx, getStallFlashTwin } from '../breakableStallHitFx.js'
 
 // Canvas stub (the toon gradient / sign atlases draw on a 2D canvas under jsdom).
 vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
@@ -52,9 +52,9 @@ describe('Stage 8 stall shell / hit-flash clones survive an earlier stage\'s Stu
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(), shell)
     const visual = new THREE.Group(); visual.add(mesh)
     const fx = createStallHitFx(1)
-    const slot = attachStallHitSlot(fx, 0, { visual, solidMesh: mesh, rect: { x: 0, z: 0, halfX: 1.2, halfZ: 0.75 }, gaugeY: 2.4 })
-    expect(mesh.material).not.toBe(shell)
-    expect(usable(slot.ownMat.userData.studioBaseColor)).toBe(true)
+    attachStallHitSlot(fx, 0, { visual, solidMesh: mesh, rect: { x: 0, z: 0, halfX: 1.2, halfZ: 0.75 }, gaugeY: 2.4 })
+    expect(mesh.material).toBe(shell) // opt #32: no per-stall clone; the flash swaps in one shared twin only while flashing
+    expect(usable(getStallFlashTwin(shell).userData.studioBaseColor)).toBe(true)
     applyStudioTuning(visual, DEFAULT_STUDIO_TUNING)
     expect(finiteNonBlack(mesh.material.color)).toBe(true)
     disposeStallHitFx(fx)

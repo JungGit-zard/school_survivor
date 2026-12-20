@@ -21,10 +21,91 @@ describe('BurstVfxLayer pooled system', () => {
       expect(layer.mesh).toBeInstanceOf(THREE.InstancedMesh)
       expect(layer.mesh.count).toBe(0)
       expect(layer.mesh.visible).toBe(true) // stays visible so compileAsync prewarms it
+      expect(layer.material.depthWrite).toBe(false)
+      if (layer.mesh3d) continue // spark / critStar keep the old VFXLayer mount's material settings (checked below)
       expect(layer.material.toneMapped).toBe(false)
       expect(layer.material.blending).toBe(THREE.NormalBlending) // no additive wash-out on the beige floor
-      expect(layer.material.depthWrite).toBe(false)
     }
+  })
+
+  // opt #7 (2026-12-20): the zombie hit spark and critical star are pooled layers with the old mounts' look.
+  it('pools the zombie hit spark and critical star: one draw each however many are live, old materials kept', () => {
+    system = createBurstVfxSystem()
+    const spark = system.layers.find((l) => l.key === 'spark')
+    const crit = system.layers.find((l) => l.key === 'critStar')
+    expect(spark.material.color.getHex()).toBe(0xfff0a6)
+    expect(spark.material.toneMapped).toBe(true) // HitSpark's meshBasicMaterial default
+    expect(spark.material.stencilRef).toBe(3) // never over Rosari
+    expect(spark.material.stencilFunc).toBe(THREE.NotEqualStencilFunc)
+    expect(crit.material.blending).toBe(THREE.AdditiveBlending)
+    expect(crit.material.side).toBe(THREE.DoubleSide)
+    expect(crit.material.toneMapped).toBe(false)
+    for (let i = 0; i < 15; i += 1) spawnVfxBurst(VFX_BURST.SPARK, i * 0.3, 0.42, 0, 1) // area hit on 15 zombies
+    spawnVfxBurst(VFX_BURST.CRIT_STAR, 1, 0.6, 1, 1.18)
+    system.step(0.016)
+    expect(spark.mesh.count).toBe(15)
+    expect(crit.mesh.count).toBe(1)
+    // size curve 0.16 + 0.22t at the spawn spot, y = spark height (column 1 length = scale, no Studio root)
+    const t = 0 // spawned during this step: progress starts at 0
+    const sx = Math.hypot(spark.matrix[0], spark.matrix[1], spark.matrix[2])
+    expect(sx).toBeCloseTo(0.16 + 0.22 * t, 5)
+    expect(spark.matrix[13]).toBeCloseTo(0.42, 6)
+    expect(spark.data[1]).toBeCloseTo((1 - t * t) * (0.75 + 0.25 * Math.sin(t * Math.PI)), 5)
+    const cs = Math.hypot(crit.matrix[0], crit.matrix[1], crit.matrix[2])
+    expect(cs).toBeCloseTo((0.226 + 0.414 * Math.sin(t * Math.PI)) * 1.18, 5)
+    for (let i = 0; i < 3; i += 1) system.step(0.1)
+    expect(spark.mesh.count).toBe(0)
+    expect(crit.mesh.count).toBe(0)
+  })
+
+  it('keeps the spark and critical star animating through a pause/hit-stop while other bursts hold still', () => {
+    system = createBurstVfxSystem()
+    spawnVfxBurst(VFX_BURST.SPARK, 0, 0.42, 0, 1)
+    spawnVfxBurst(VFX_BURST.KILL_PUFF, 1, 0, 1, 1)
+    system.step(0.016, false)
+    for (let i = 0; i < 3; i += 1) system.step(0.1, false) // 300 ms paused: the 180 ms spark is over, the puff waits
+    const c = counts(system)
+    expect(c.spark).toBe(0)
+    expect(c.killPuff).toBe(5)
+  })
+
+  it('applies the Studio root tuning of the spark around the effect spot, and hands part tunings back to the old mount', async () => {
+    const { isPooledEnemyHitVfx } = await import('../lib/enemyHitVfx.js')
+    system = createBurstVfxSystem()
+    expect(system.applyStudioTunings({ 'vfx-hit-spark': { scale: 2, positionY: 0.5 } })).toBe(true)
+    spawnVfxBurst(VFX_BURST.SPARK, 2, 0.4, -1, 1)
+    system.step(0.0001)
+    const spark = system.layers.find((l) => l.key === 'spark')
+    expect(spark.matrix[12]).toBeCloseTo(2, 5)
+    expect(spark.matrix[13]).toBeCloseTo(0.5 + 0.4 * 2, 4) // anchor · root(scale 2, +0.5 y) · T(0, y, 0)
+    expect(Math.hypot(spark.matrix[0], spark.matrix[1], spark.matrix[2])).toBeCloseTo(0.16 * 2, 3)
+    expect(system.applyStudioTunings({ 'vfx-hit-spark::part::0.0.1': { scale: 1.2 } })).toBe(false)
+    expect(isPooledEnemyHitVfx()).toBe(false)
+    expect(system.applyStudioTunings({})).toBe(true)
+    expect(isPooledEnemyHitVfx()).toBe(true)
+  })
+
+  it('draws the REEBOO flash and rays as one layer (opt #27: one program, one draw)', () => {
+    expect(BURST_PIECE_LAYERS.find((l) => l.key === 'reeboFlash')).toBeUndefined()
+    expect(BURST_PIECE_LAYERS.find((l) => l.key === 'reeboRays')).toBeUndefined()
+    system = createBurstVfxSystem()
+    spawnVfxBurst(VFX_BURST.HIT_REEBO, 0, 0.4, 0, 1)
+    system.step(0.016)
+    const merged = system.layers.find((l) => l.key === 'reeboFlashRays')
+    expect(merged.mesh.count).toBe(1)
+    expect(merged.material.uniforms.flashScale.value).toBeCloseTo(0.9 / 1.1, 6)
+    const fire = system.layers.find((l) => l.key === 'fireRays')
+    expect(fire.material.fragmentShader).toBe(merged.material.fragmentShader) // same program as the Starlink rays
+    expect(fire.material.uniforms.flashScale.value).toBe(0)
+  })
+
+  it('shares one sprite program per billboard/ground: mode is a uniform, not a define (opt #27)', () => {
+    system = createBurstVfxSystem()
+    const sprites = system.layers.filter((l) => l.material.uniforms?.mode)
+    expect(sprites.length).toBeGreaterThan(5)
+    for (const l of sprites) expect(l.material.defines.MODE).toBeUndefined()
+    const keys = new Set(sprites.map((l) => `${l.material.fragmentShader}|${Object.keys(l.material.defines).join(',')}`))
+    expect(keys.size).toBe(2)
   })
 
   it('draws each burst for its life then frees it, with no per-burst objects', () => {

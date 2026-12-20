@@ -4,12 +4,13 @@
 // (파트 6개 × 몸·외곽선 = 12 + SDF 얼굴 1, 정지 포즈 소품 +2). 게임 수치(HP·속도·크기·접촉 거리·공격)는 건드리지 않는다.
 // 포즈는 Enemy.jsx가 넘기는 animPhase(normal/warn/charge/special/stun)를 lib/miniBossRoster.js 포즈 표로 옮겨 보간한다.
 // 예전 모델(B10ViceBossMesh, 확장 리그 B05)은 지우지 않는다 — GLB를 읽는 동안·실패 시 ZombieMesh가 그 모델을 대신 그린다.
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import miniZombiesUrl from '../assets/models/kenney_mini/mini_zombies_kenney.glb?url'
-import { getFlashMat, getToonGradient } from '../lib/toon.js'
+import { getToonGradient } from '../lib/toon.js'
+import { useHitFlashSwap } from '../lib/hitFlashSignal.js'
 import { createOutlineGeometry } from '../lib/projectileZombieShotGeometry.js'
 import { getMiniBossAssets } from '../lib/miniBossGeometry.js'
 import { B05_CHANT_STRIKE, b05ChantVersePose, createB05ChantVersePose, getMiniBossVisual, isMiniBossPosePropVisible, MINI_BOSS_POSES } from '../lib/miniBossRoster.js'
@@ -152,14 +153,7 @@ function MiniBossFace({ type, warn }) {
 function PartMesh({ name, geometry, outlineGeometry, materials, hitFlash }) {
   const bodyRef = useRef(null)
   // ZombieMesh·B10ViceBossMesh와 같은 플래시 규약: 히트 순간에만 공유 플래시 재질로 바꿔 끼운다.
-  useLayoutEffect(() => {
-    const mesh = bodyRef.current
-    if (!hitFlash || !mesh) return undefined
-    const restore = mesh.material
-    mesh.material = getFlashMat()
-    mesh.userData.studioNonTunable = true
-    return () => { mesh.material = restore; delete mesh.userData.studioNonTunable }
-  }, [hitFlash])
+  useHitFlashSwap(bodyRef, hitFlash) // boolean or Enemy's flash signal (lib/hitFlashSignal.js)
   return (
     <>
       {outlineGeometry && (

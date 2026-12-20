@@ -14,9 +14,10 @@
 //   stun   — 페이즈 전환·교무회의 소집 정지: 결재판 위 탁상 종을 도장 손으로 친다.
 // Enemy.jsx가 진행 중인 패턴에 따라 warn / charge를 골라 넘긴다.
 // staticPose(로비 카드)에서는 프레임 애니메이션을 돌리지 않고 선언된 rest 포즈를 유지한다.
-import { useLayoutEffect, useMemo, useRef } from 'react'
+import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { getCachedChamferedBoxGeo, getCachedToonMat, getFlashMat, getSharedOutlineMat, inflateScale } from '../lib/toon.js'
+import { getCachedChamferedBoxGeo, getCachedToonMat, getSharedOutlineMat, inflateScale } from '../lib/toon.js'
+import { useHitFlashSwap } from '../lib/hitFlashSignal.js'
 import { composeStudioPartPosition, composeStudioPartRotation } from './StudioTunedGroup.jsx'
 
 const disableRaycast = () => null
@@ -67,18 +68,8 @@ function ViceBlock({ name, size, position, rotation, color, emissive = 0.08, out
   const material = getCachedToonMat(color, emissive)
   const outline = inflateScale(outlineScale)
   const bodyRef = useRef(null)
-  // ZombieMesh ZBlock과 같은 플래시 규약: 재질 prop은 고정하고 히트 순간에만 공유 플래시로 바꿔 끼운다.
-  useLayoutEffect(() => {
-    const mesh = bodyRef.current
-    if (!flash || !mesh) return undefined
-    const restore = mesh.material
-    mesh.material = getFlashMat()
-    mesh.userData.studioNonTunable = true
-    return () => {
-      mesh.material = restore
-      delete mesh.userData.studioNonTunable
-    }
-  }, [flash])
+  // ZombieMesh ZBlock과 같은 플래시 규약: 재질 prop은 고정하고 히트 순간에만 공유 플래시로 바꿔 끼운다(boolean 또는 Enemy 신호).
+  useHitFlashSwap(bodyRef, flash)
   return (
     <group name={name} position={position} rotation={rotation}>
       {outlineScale > 1 && (

@@ -10,6 +10,7 @@ function clamp01(value) {
 
 export default function MiniHealthBar({
   current,
+  currentRef = null, // opt #5 (2026-12-20): Enemy hands its hp ref, read each frame, so a hit needs no re-render
   max,
   width = 0.371,
   height = 0.124,
@@ -21,8 +22,8 @@ export default function MiniHealthBar({
   const groupRef = useRef(null)
   const fillRef = useRef(null)
   const trailRef = useRef(null)
-  const trailRatioRef = useRef(clamp01(current / max))
-  const lastRatioRef = useRef(clamp01(current / max))
+  const trailRatioRef = useRef(clamp01((currentRef ? currentRef.current : current) / max))
+  const lastRatioRef = useRef(clamp01((currentRef ? currentRef.current : current) / max))
   const flashRef = useRef(0)
 
   const borderMat = useMemo(() => new THREE.MeshBasicMaterial({
@@ -64,7 +65,7 @@ export default function MiniHealthBar({
   // STUDIO_OUTER_MOTION_ONLY — 이 useFrame은 StudioTunedGroup의 바깥 그룹만 움직인다.
   // 스튜디오 파츠는 건드리지 않으므로 튜닝을 덮어쓰지 않고 부모 변형으로 곱해질 뿐이다.
   useFrame(({ clock }, delta) => {
-    const ratio = clamp01(current / max)
+    const ratio = clamp01((currentRef ? currentRef.current : current) / max)
 
     if (ratio < lastRatioRef.current) {
       trailRatioRef.current = Math.max(trailRatioRef.current, lastRatioRef.current)
