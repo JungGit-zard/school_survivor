@@ -19,7 +19,7 @@ import { createRibbonTrail } from '../lib/vfxRibbonTrail.js'
 
 // 장면 id 순서 = dev 페이지 ?scene= 값. ko = 테스트 페이지 버튼 이름.
 export const VFX_PREVIEW_SCENES = Object.freeze([
-  Object.freeze({ id: 'hits', ko: '무기 타격 7종' }),
+  Object.freeze({ id: 'hits', ko: '무기 타격 7종·피격 불꽃·치명타 별' }),
   Object.freeze({ id: 'big', ko: '처치·줍기·하트·상어 폭발·스타링크 충돌' }),
   Object.freeze({ id: 'heal', ko: '회복' }),
   Object.freeze({ id: 'levelup', ko: '레벨업' }),
@@ -36,6 +36,7 @@ const LAYOUTS = {
   hits: [
     [S.HIT_PENCIL, -3.6, 0.42, -1.4], [S.HIT_REEBO, -1.2, 0.42, -1.4], [S.HIT_BINBUN, 1.2, 0.42, -1.4], [S.HIT_CODEMANU, 3.6, 0.42, -1.4],
     [S.HIT_LANTERN, -2.4, 0.42, 1.4], [S.HIT_PIXEL, 0, 0.42, 1.4], [S.HIT_CHIBIKO, 2.4, 0.42, 1.4],
+    [S.SPARK, -1.2, 0.42, 3.2], [S.CRIT_STAR, 1.2, 0.42, 3.2],
   ],
   big: [
     [S.KILL_PUFF, -3.6, 0, -1.6, 1], [S.PICKUP, -1.2, 0, -1.6, 1], [S.HEART_BURST, 2.2, 0, -1.6, 1.6],
