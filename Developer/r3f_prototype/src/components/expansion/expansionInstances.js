@@ -18,8 +18,61 @@ const WHITE=new THREE.Color(1,1,1)
 // Health bars: the same yellow fill as every other zombie bar (ZombieInstanceLayer / MiniHealthBar), hidden at full HP.
 export const HEALTH_BAR_FULL=.9999
 
-// Complete canonical material batches; bounded by twice the authored leaf count.
-// Rebuilt on tuning refresh only. Batch cleanup never disposes borrowed resources.
+// Hit flash (2026-12-20, AUDIT #12): the flashing instance stays in its own batch and gets the per-instance colour
+// 1/leafColour, so diffuse = leafColour x instanceColour = pure white, which is exactly what the old white clone
+// drew (same material, emissive, gradient and lights; vColor only scales diffuse in MeshToonMaterial). No clone
+// batch, no extra draw call, no new program. A leaf whose (tuned) colour has a near-zero channel cannot be lifted
+// to white by a multiply, so only that leaf keeps the old white-clone batch.
+const MIN_FLASH_CHANNEL=1/1024
+function flashColorFor(material) {
+ const c=material?.color
+ if(!c||Math.min(c.r,c.g,c.b)<MIN_FLASH_CHANNEL)return null
+ return new THREE.Color(1/c.r,1/c.g,1/c.b)
+}
+
+// Rest-matrix pose plan (2026-12-20, AUDIT #2). Only the animated joints (head, body, arms, legs, gear) change
+// per zombie, so every other local matrix is folded once per tuning refresh into a static chain, and a zombie
+// costs one local compose per joint plus one multiply per leaf instead of updateMatrixWorld over the whole rig.
+// Same matrices as the scene-graph walk (it only re-associates the products: float rounding, ~1e-7).
+function animatedAnchor(node,index) {
+ for(let n=node.parent;n;n=n.parent)if(index.has(n))return n
+ return null
+}
+// Product of the local matrices strictly below `stop` (or from the rig root when stop is null) down to node's
+// parent, and node itself when includeSelf; top-down, the order updateMatrixWorld uses.
+function staticChain(node,stop,includeSelf) {
+ const path=[],out=new THREE.Matrix4()
+ for(let n=includeSelf?node:node.parent;n&&n!==stop;n=n.parent)path.push(n)
+ for(let k=path.length-1;k>=0;k--)out.multiply(path[k].matrix)
+ return out
+}
+function buildPosePlan(root) {
+ root.updateMatrixWorld(true)
+ const animated=root.userData.expansionAnimated,index=new Map(animated.map((n,k)=>[n,k]))
+ // root.traverse is pre-order, so a joint's animated ancestor always comes before it.
+ const joints=animated.map(node=>{const a=animatedAnchor(node,index);return {node,anchor:a?index.get(a):-1,pre:staticChain(node,a,false)}})
+ const link=node=>{
+   if(index.has(node))return {anchor:index.get(node),rel:null}
+   const a=animatedAnchor(node,index)
+   return {anchor:a?index.get(a):-1,rel:staticChain(node,a,true)}
+ }
+ return {joints,world:animated.map(()=>new THREE.Matrix4()),link}
+}
+function poseJoints(plan,parent) {
+ const {joints,world}=plan
+ for(let k=0;k<joints.length;k++) {
+   const {node,anchor,pre}=joints[k]
+   if(node.matrixAutoUpdate)node.updateMatrix()
+   world[k].multiplyMatrices(anchor<0?parent:world[anchor],pre).multiply(node.matrix)
+ }
+}
+function linkedWorld(out,plan,parent,{anchor,rel}) {
+ const base=anchor<0?parent:plan.world[anchor]
+ return rel?out.multiplyMatrices(base,rel):out.copy(base)
+}
+
+// Complete canonical material batches; one per (geometry, material, renderOrder) plus a white clone only for the
+// rare leaf flashColorFor() rejects. Rebuilt on tuning refresh only. Batch cleanup never disposes borrowed resources.
 const phaseOf=state=>state===2?'warn':state===3?'charge':state===4?'stun':'normal'
 function dynamicMesh(geometry,material,capacity) {
  const mesh=new THREE.InstancedMesh(geometry,material,capacity)
@@ -43,7 +96,7 @@ export function createExpansionInstanceState(capacity=200) {
    const list=leaves.get(code),head=list.find(l=>l.name==='head-shell'),coat=list.find(l=>l.name==='coat')
    lookFrames.set(code,{head:head.parent,body:coat.parent,headHalf:head.scale.toArray().map(v=>v/2),bodyHalf:coat.scale.toArray().map(v=>v/2)})
  }
- return {capacity,rigs,leaves,entries,buckets,group,shadow,healthBack,health,smoke,acc,lookFrames,ready:false,
+ return {capacity,rigs,leaves,entries,buckets,group,shadow,healthBack,health,smoke,acc,lookFrames,posePlans:new Map(),ready:false,
    scratch:{headFrame:new THREE.Matrix4(),bodyFrame:new THREE.Matrix4(),parent:new THREE.Matrix4(),matrix:new THREE.Matrix4(),p:new THREE.Vector3(),q:new THREE.Quaternion(),s:new THREE.Vector3(),e:new THREE.Euler(),color:new THREE.Color(),up:new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI/2,0,0))}}
 }
 function clearBatches(state) {
@@ -76,12 +129,18 @@ function rebuildMaterialBatches(state) {
    }
    spec.bucket=batch(leaf.material)
    if(!leaf.userData.expansionOutline){
-     const flash=leaf.material.clone();flash.color.set('#ffffff')
-     flash.onBeforeCompile=leaf.material.onBeforeCompile;flash.customProgramCacheKey=leaf.material.customProgramCacheKey
-     spec.flashBucket=batch(flash,true)
+     spec.flashColor=flashColorFor(leaf.material)
+     if(!spec.flashColor){
+       const flash=leaf.material.clone();flash.color.set('#ffffff')
+       flash.onBeforeCompile=leaf.material.onBeforeCompile;flash.customProgramCacheKey=leaf.material.customProgramCacheKey
+       spec.flashBucket=batch(flash,true)
+     }
    }
  }
- for(const entries of state.entries.values())for(const entry of entries){entry.bucket=entry.spec.bucket;entry.flashBucket=entry.spec.flashBucket;delete entry.spec}
+ for(const [code,entries]of state.entries) {
+   const plan=state.posePlans.get(code)
+   for(const entry of entries){Object.assign(entry,{bucket:entry.spec.bucket,flashBucket:entry.spec.flashBucket,flashColor:entry.spec.flashColor,pose:plan.link(entry.leaf)});delete entry.spec}
+ }
  // Look colour = target colour / the leaf's (Studio-tuned) colour, per channel; null = keep the leaf colour.
  // 2026-12-18: the target is the play-screen colour (lib/crowdPalette.js) — one uniform for the fodder kind, no near-black.
  for(const [code,looks]of LOOKS_BY_CODE)for(const entry of state.entries.get(code)) {
@@ -103,6 +162,10 @@ export function refreshExpansionInstanceTunings(state,tunings={}) {
    // Canonical E01 pipeline, not a second packed transform implementation.
    applyStudioTuning(root,tunings[def.studioItemId])
    applySavedStudioPartTunings(root,def.studioItemId,tunings)
+   const plan=buildPosePlan(root)
+   state.posePlans.set(code,plan)
+   const frames=state.lookFrames.get(code)
+   if(frames){frames.headPose=plan.link(frames.head);frames.bodyPose=plan.link(frames.body)}
  }
  rebuildMaterialBatches(state)
  state.ready=true
@@ -134,21 +197,21 @@ export function updateExpansionInstances(state,pool,{time=0,cameraQuaternion,red
      writePuffShadow(state.shadow,state.shadow.count++,x,z,scale*(1.2+progress*.9))
      continue
    }
-   const root=state.rigs.get(code)
+   const root=state.rigs.get(code),plan=state.posePlans.get(code)
    animateExpansionRig(root,time+i*.31,phaseOf(pool.state[i]),reducedMotion)
-   root.updateMatrixWorld(true)
    const looks=LOOKS_BY_CODE.get(code),lookIndex=looks&&pool.look?pool.look[i]:0,look=lookIndex?looks[lookIndex]:null
    const flashing=pool.hitFlashTimer[i]>0
    p.set(x,y,z);e.set(0,pool.yaw[i]||0,0);q.setFromEuler(e);s.set(scale*(look?.scale?.[0]??1),scale*(look?.scale?.[1]??1),scale*(look?.scale?.[0]??1));parent.compose(p,q,s)
-   for(const {leaf,bucket,flashBucket,lookMul}of state.entries.get(code)) {
+   poseJoints(plan,parent)
+   for(const {bucket,flashBucket,flashColor,lookMul,pose}of state.entries.get(code)) {
      const target=flashing&&flashBucket?flashBucket:bucket
      const slot=target.count++
-     matrix.multiplyMatrices(parent,leaf.matrixWorld);target.mesh.setMatrixAt(slot,matrix)
-     target.mesh.setColorAt(slot,(!flashing&&lookMul?.[lookIndex])||WHITE)
+     target.mesh.setMatrixAt(slot,linkedWorld(matrix,plan,parent,pose))
+     target.mesh.setColorAt(slot,flashing?(flashColor??WHITE):(lookMul?.[lookIndex]||WHITE))
    }
    if(look?.acc.length) {
      const frames=state.lookFrames.get(code)
-     headFrame.multiplyMatrices(parent,frames.head.matrixWorld);bodyFrame.multiplyMatrices(parent,frames.body.matrixWorld)
+     linkedWorld(headFrame,plan,parent,frames.headPose);linkedWorld(bodyFrame,plan,parent,frames.bodyPose)
      writeLookAccessories(state.acc,getLookAccessoryPlan(code*32+lookIndex,look,frames.headHalf,frames.bodyHalf),headFrame,bodyFrame,flashing)
    }
    writeCharacterShadow(state.shadow,state.shadow.count++,x,z,pool.yaw[i],scale*ZOMBIE_SHADOW_WIDTH,scale*ZOMBIE_SHADOW_HEIGHT)
