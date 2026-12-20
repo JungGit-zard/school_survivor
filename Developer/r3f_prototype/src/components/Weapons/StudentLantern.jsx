@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { createMaterialStubs, registerPrewarm } from '../../lib/runtimePrewarm.js'
 import { usePlayingFrame } from '../../lib/usePlayingFrame.js'
 import { emitSfx } from '../../lib/sfxEvents.js'
 import { playerPos, playerFacing, playerArmActionState } from '../../lib/refs.js'
@@ -264,3 +265,14 @@ export function StudentLanternWeapon() {
     </group>
   )
 }
+
+// 진입 예열(lib/runtimePrewarm.js, 2026-12-20 일반성 규칙): 손전등 빛줄기 셰이더(원문이 곧 프로그램 키)는 무기를 얻을 때 처음 컴파일됐다.
+// 무기 풀(stageRunProfile.weaponIds)에 이 무기가 있는 스테이지면 같은 키의 숨긴 스텁을 진입 때 붙여 둔다.
+registerPrewarm({
+  key: 'weapon-fx:StudentLantern.jsx',
+  when: { weapons: ['studentLantern'] },
+  create: () => createMaterialStubs('student-lantern-fx', [
+    () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: lanternBeamVertexShader, fragmentShader: lanternBeamFragmentShader, uniforms: createLanternBeamUniforms(0xffd964, 0.3, 1, 1, 1) }),
+  ]),
+  source: 'components/Weapons/StudentLantern.jsx',
+})

@@ -1,5 +1,6 @@
 import { useRef, useMemo, useCallback, useEffect } from 'react'
 import * as THREE from 'three'
+import { createMaterialStubs, registerPrewarm } from '../../lib/runtimePrewarm.js'
 import { usePlayingFrame, usePlayingVisualFrame } from '../../lib/usePlayingFrame.js'
 import { emitSfx } from '../../lib/sfxEvents.js'
 import { playerPos } from '../../lib/refs.js'
@@ -441,3 +442,15 @@ export function CompassBladeWeapon() {
     </>
   )
 }
+
+// 진입 예열(lib/runtimePrewarm.js, 2026-12-20 일반성 규칙): 컴퍼스 칼날 폭발 번쩍임·고리(가산 양면/앞면)는 폭발마다 만들고 dispose한다.
+// 무기 풀(stageRunProfile.weaponIds)에 이 무기가 있는 스테이지면 같은 키의 숨긴 스텁을 진입 때 붙여 둔다.
+registerPrewarm({
+  key: 'weapon-fx:CompassBlade.jsx',
+  when: { weapons: ['compassBlade'] },
+  create: () => createMaterialStubs('compass-blade-fx', [
+    () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }),
+    () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
+  ]),
+  source: 'components/Weapons/CompassBlade.jsx',
+})

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { createMaterialStubs, registerPrewarm } from '../../lib/runtimePrewarm.js'
 import { useGameStore } from '../../store/useGameStore.js'
 import { playerPos } from '../../lib/refs.js'
 import { createChibikoTrail, getChibikoTrailTarget, recordChibikoTrailPoint } from '../../lib/chibiko.js'
@@ -643,3 +644,26 @@ export function InuconWeapon() {
     </>
   )
 }
+
+// 보호 글자 재질과 같은 키(지도 있음)를 만들 1×1 지도 — 모듈에 하나(스텁 재질은 버려도 이건 남는다).
+let _inuconPrewarmTextMap = null
+function getInuconPrewarmTextMap() {
+  if (!_inuconPrewarmTextMap) {
+    _inuconPrewarmTextMap = new THREE.DataTexture(new Uint8Array(4), 1, 1)
+    _inuconPrewarmTextMap.needsUpdate = true
+  }
+  return _inuconPrewarmTextMap
+}
+// 진입 예열(lib/runtimePrewarm.js, 2026-12-20 일반성 규칙): 이누콘 얼굴 셰이더·고리·보호막 셰이더·보호 글자(지도 있는 투명) 재질은 이누콘이 나오거나 짖을 때 처음 그려진다.
+// 무기 풀(stageRunProfile.weaponIds)에 이 무기가 있는 스테이지면 같은 키의 숨긴 스텁을 진입 때 붙여 둔다.
+registerPrewarm({
+  key: 'weapon-fx:Inucon.jsx',
+  when: { weapons: ['inucon'] },
+  create: () => createMaterialStubs('inucon-fx', [
+    () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, vertexShader: INUCON_FACE_VERTEX_SHADER, fragmentShader: INUCON_FACE_FRAGMENT_SHADER, uniforms: { uTime: { value: 0 } } }),
+    () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false }),
+    () => createBinbunShellMaterial(),
+    () => new THREE.MeshBasicMaterial({ map: getInuconPrewarmTextMap(), transparent: true, depthWrite: false, depthTest: false, toneMapped: false }),
+  ]),
+  source: 'components/Weapons/Inucon.jsx',
+})

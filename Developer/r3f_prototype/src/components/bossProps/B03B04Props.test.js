@@ -18,6 +18,8 @@ import { CHEF_PHASE1, CHEF_PHASE2, CHEF_TELEGRAPH } from '../../lib/chefBossPhas
 import { CHEF_INGREDIENT_KINDS, ENEMY_PROJECTILE_KIND_KNIFE, chefIngredientKindAt } from '../../lib/enemyProjectilePool.js'
 import * as B03 from './B03Props.jsx'
 import * as B04 from './B04Props.jsx'
+import { getRegisteredPrewarm, selectStagePrewarms } from '../../lib/runtimePrewarm.js'
+import { getStageRunProfile } from '../../lib/stageRunProfile.js'
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
 const b03Source = read('./B03Props.jsx')
@@ -25,7 +27,6 @@ const b04Source = read('./B04Props.jsx')
 const visualsSource = read('../BossSpecialVisuals.jsx')
 const meshSource = read('../ZombieMesh.jsx')
 const layerSource = read('../PooledEnemyProjectileLayer.jsx')
-const prewarmSource = read('./BossPropShaderPrewarm.jsx')
 const materialsSource = read('../../lib/chefIngredientMaterials.js')
 // 보스 시각 배율: Enemy EnemyVisual cs·0.333 = scale 2.00 × ENEMY_SIZE_MULTIPLIER 4/3 × 0.333.
 const BOSS_VISUAL_SCALE = 2.0 * (4 / 3) * 0.333
@@ -491,9 +492,15 @@ describe('W2 공통 규칙 (그림만 · 할당 0 · 예열)', () => {
     }
   })
 
-  it('prewarms the one non-ingredient material config (ladle shadow) at stage4 entry', () => {
-    expect(prewarmSource).toContain("{stageId === 'stage4' && <B04PropShaderPrewarmStub />}")
-    expect(fnBody(b04Source, 'B04PropShaderPrewarmStub')).toContain('createB04SoupShadowMaterial()')
+  it('prewarms the one non-ingredient material config (ladle shadow) wherever B04 appears (stage data)', () => {
+    const entry = getRegisteredPrewarm('b04-soup-shadow')
+    expect(entry?.when).toEqual({ bosses: ['B04'] })
+    expect(b04Source).toMatch(/createMaterialStubs\('b04-prop-prewarm-shadow', \[createB04SoupShadowMaterial\]/)
+    expect(selectStagePrewarms(getStageRunProfile('stage4')).map((e) => e.key)).toContain('b04-soup-shadow')
+    expect(selectStagePrewarms(getStageRunProfile('stage3')).map((e) => e.key)).not.toContain('b04-soup-shadow')
+    const stub = entry.create()
+    expect(stub.object.children[0].material.type).toBe('MeshBasicMaterial')
+    stub.dispose()
     expect(fnBody(b04Source, 'B04WorldProps')).toContain('createB04SoupShadowMaterial()')
     const m = B04.createB04SoupShadowMaterial()
     expect(m).toBeInstanceOf(THREE.MeshBasicMaterial)

@@ -12,6 +12,7 @@ import { CHARGE_WARNING_LINE_BLINK_HALF_TURNS } from '../lib/warningPulse.js'
 import { useGameStore } from '../store/useGameStore.js'
 import StudioTunedGroup from './StudioTunedGroup.jsx'
 import { mutedTelegraphHex } from '../lib/telegraphPalette.js'
+import { createMaterialStubs, registerPrewarm } from '../lib/runtimePrewarm.js'
 
 // Plan §4-3 / §5 권장 동시 효과 상한.
 const MAX_ACTIVE = 80
@@ -294,3 +295,14 @@ export default function VFXLayer() {
     </>
   )
 }
+
+// 진입 예열(lib/runtimePrewarm.js): 치명타 별은 치명타마다 마운트·dispose된다 — 투명 양면이라 three가 뒷면·앞면 두 프로그램을 쓴다.
+// 같은 플래그의 숨긴 스텁이 있으면 진입 때 만들어지고 판 내내 지워지지 않는다(모든 스테이지).
+registerPrewarm({
+  key: 'vfx-critical-hit-star',
+  when: { always: true },
+  create: () => createMaterialStubs('critical-hit-star', [
+    () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false }),
+  ]),
+  source: 'components/VFXLayer.jsx',
+})

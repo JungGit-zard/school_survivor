@@ -7,14 +7,13 @@
 //   outline  BackSide 검정 헐(투명 패스, depthWrite 끔) — B04 재료 외곽선과 같은 설정. 인스턴스 행렬 × 1.08.
 //   flat     MeshBasicMaterial 불투명 양면(종이·쓸기 자국·오선·잉크 방울). 색만 다르고 프로그램은 하나.
 //   shadow   MeshBasicMaterial 반투명(도장 그림자 — 작은 원, 서로 겹치지 않는다).
-// 스테이지 진입 예열: BossPropShaderPrewarm이 createSchoolBossPropPrewarmStubs()로 같은 설정의 숨긴 인스턴스 메시를 붙인다.
+// 스테이지 진입 예열: B10.js·B05.js가 registerPrewarm으로(lib/runtimePrewarm.js) createSchoolBossPropPrewarmStubs()를 등록한다 — 그 보스가 나오는 스테이지에서 같은 설정의 숨긴 인스턴스 메시가 붙는다.
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { getToonGradient } from '../../../lib/toon.js'
 
 /** 손에 든·던진·떨어진 단단한 물체의 외곽선 배율(plan_v2 공통 규칙 8). */
 export const PROP_OUTLINE_SCALE = 1.08
-export const SCHOOL_BOSS_PROP_STAGES = Object.freeze(['stage5', 'stage6'])
 
 export const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v)
 export const smooth01 = (v) => { const t = clamp01(v); return t * t * (3 - 2 * t) }

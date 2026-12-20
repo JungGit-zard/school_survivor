@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { registerPrewarm } from '../../lib/runtimePrewarm.js'
 import { usePlayingFrame, usePlayingVisualFrame } from '../../lib/usePlayingFrame.js'
 import { createTemplateInstancePool } from '../../lib/templateInstancePool.js'
 import { emitSfx } from '../../lib/sfxEvents.js'
@@ -310,3 +311,29 @@ export function PencilThrow() {
     </>
   )
 }
+
+// 진입 예열(lib/runtimePrewarm.js, 2026-12-20 일반성 규칙): 연필 풀(파츠당 InstancedMesh — 인스턴싱 툰 + 인스턴싱 BackSide 외곽선)과
+// 숨긴 원본(일반 툰·외곽선)의 프로그램. 연필은 시작 무기라 PencilThrow가 스테이지 시작부터 풀을 붙이지만, 그 사실에 기대지 않고
+// 무기 풀에 연필이 있는 스테이지면 같은 모델·같은 풀 생성 함수의 스텁을 진입 때 붙인다(시작 무기가 바뀌어도 그대로 덮인다).
+// 툰/외곽선만 쓰는 무기 모델(lib/toon.js toonMat·outlineMat)은 이 스텁의 일반 툰·외곽선 프로그램과 같은 키다.
+const _pencilPrewarmZero = new THREE.Matrix4().makeScale(0, 0, 0)
+function PencilPoolPrewarm() {
+  const templateRef = useRef(null)
+  const pool = useMemo(() => createTemplateInstancePool({ name: 'pencil-pool-prewarm', capacity: 1 }), [])
+  useLayoutEffect(() => {
+    pool.syncTemplate(templateRef.current)
+    const slot = pool.allocate()
+    pool.writeSlot(slot, _pencilPrewarmZero)
+    return () => pool.release(slot)
+  }, [pool])
+  useEffect(() => () => pool.dispose(), [pool])
+  return (
+    <>
+      <group ref={templateRef}>
+        <PencilModel />
+      </group>
+      <primitive object={pool.root} />
+    </>
+  )
+}
+registerPrewarm({ key: 'weapon-pool:Pencil.jsx', when: { weapons: ['pencilThrow'] }, Component: PencilPoolPrewarm, source: 'components/Weapons/Pencil.jsx' })

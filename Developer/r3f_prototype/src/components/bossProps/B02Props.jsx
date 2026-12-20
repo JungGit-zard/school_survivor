@@ -16,6 +16,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { getCachedOutlineMat, getCachedToonMat, inflateScale } from '../../lib/toon.js'
+import { createMaterialStubs, registerPrewarm } from '../../lib/runtimePrewarm.js'
 import {
   ATTENDANCE_SLAM_COUNT, ATTENDANCE_SLAM_INTERVAL_MS, ATTENDANCE_SLAM_RADIUS, getAttendanceSlamImpactMs,
 } from '../../lib/attendanceBookSlam.js'
@@ -204,7 +205,7 @@ function buildGeometries(halfX) {
 export function B02WorldProps({ refs, bounds }) {
   const halfX = bounds?.halfX ?? 7.5
   const geo = useMemo(() => buildGeometries(halfX), [halfX])
-  const shadowMat = useMemo(() => new THREE.MeshBasicMaterial({ color: 0x101014, transparent: true, opacity: 0.3, depthWrite: false, toneMapped: false }), [])
+  const shadowMat = useMemo(() => createB02BookShadowMaterial(), [])
   useEffect(() => () => { for (const k of Object.keys(geo)) geo[k]?.dispose?.() }, [geo])
   useEffect(() => () => shadowMat.dispose(), [shadowMat])
 
@@ -347,3 +348,10 @@ export function B02WorldProps({ refs, bounds }) {
 export function B02HeldProps() {
   return null
 }
+
+/** 떨어지는 출석부 그림자 재질(텔레그래프 바닥 표시와 같은 MeshBasic 플래그). */
+export function createB02BookShadowMaterial() {
+  return new THREE.MeshBasicMaterial({ color: 0x101014, transparent: true, opacity: 0.3, depthWrite: false, toneMapped: false })
+}
+// 진입 예열(lib/runtimePrewarm.js): B02가 나오는 스테이지면 같은 재질 스텁을 진입 때 붙인다.
+registerPrewarm({ key: 'b02-book-shadow', when: { bosses: ['B02'] }, create: () => createMaterialStubs('b02-book-shadow-prewarm', [createB02BookShadowMaterial]), source: 'components/bossProps/B02Props.jsx' })

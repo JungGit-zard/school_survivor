@@ -4,6 +4,7 @@
 // 색 규칙(공통): 진홍 = 보스 피해(TELEGRAPH_PALETTE.boss/bossStrike), 노랑 = 방향 안내(caution — 고리 틈 화살표). 테두리 굵은 선 없음(2026-11-14 Terry).
 // 잉크 자국·글자(결재·X·O·♪)는 캔버스 텍스처를 모듈 수명 동안 한 장씩만 만든다(캔버스가 없으면 글자 없이 그린다).
 import * as THREE from 'three'
+import { registerPrewarm } from '../../lib/runtimePrewarm.js'
 import { TELEGRAPH_FEATHER, TELEGRAPH_PALETTE, addOpaqueVertexAlpha, addTelegraphGrow, buildTelegraphFeatherGeometry, createGrowingTelegraphMaterial, setTelegraphGrow, setTelegraphLane, telegraphBoundaryEdges, telegraphOpacity } from '../../lib/telegraphStyle.js'
 import { abacusBeadAlong, waveRingEmitMs, waveRingGapCenter, waveRingTravelMs } from '../../lib/bossSpecials.js'
 import { b11GridOrder, b11GridStrikeMs, b11OPopScale, b11PenPlan, b11SafeCellPopMs, b11XCellDoneMs, createB11GridOrder } from './bossProps/b11PenSchedule.js'
@@ -514,7 +515,7 @@ export function disposeBossSpecialVisual(root) {
 // 다음 시전 때 판 한가운데서 다시 컴파일했다(B05 고리 셰이더가 시전마다 새로 컴파일 — A24에서 회당 13~24 ms+).
 // 같은 생성자·같은 셰이더 원문·같은 플래그의 재질을 숨긴 메시에 하나씩 붙여 둔다: 진입 예열(gl.compile)이 프로그램을 만들고,
 // 스텁이 붙어 있는 동안 프로그램이 지워지지 않는다. 글자·꺾쇠 텍스처도 같은 객체를 물려 진입 예열이 GPU에 올려 둔다.
-// RuntimeProgramKeepAlive가 보스 기술이 있는 스테이지에서만 붙이고, 판 도중 떼지 않는다.
+// 아래 registerPrewarm으로 보스 기술(패턴 special)이 있는 스테이지(데이터)에서만 붙고, 판 도중 떼지 않는다.
 export function createBossSpecialPrewarmStubs() {
   const group = new THREE.Group()
   group.name = 'boss-special-prewarm'
@@ -554,3 +555,10 @@ export function createBossSpecialPrewarmStubs() {
   }
   return { group, dispose }
 }
+
+registerPrewarm({
+  key: 'boss-special-telegraphs',
+  when: { bossSpecials: 'any' },
+  create: () => { const stubs = createBossSpecialPrewarmStubs(); return { object: stubs.group, dispose: stubs.dispose } },
+  source: 'components/expansion/bossSpecialTelegraphs.js',
+})

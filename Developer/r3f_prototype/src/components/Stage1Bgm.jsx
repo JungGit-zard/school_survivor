@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { acquireStreamingBgm } from '../lib/streamingBgm.js'
 import { useGameStore } from '../store/useGameStore.js'
+import { findStageIdWithClearBonusRound, getStageClearBonusRound } from '../lib/stageConfig.js'
 
 // Owner attachments are already hosted byte-for-byte on Cloudflare R2/CDN.
 // The legacy component name is retained to keep the existing gameplay mount unchanged.
@@ -40,26 +41,25 @@ export function getStageBgmUrl(stageId) {
 
 // 2026-12-12 soundmini: bus rampage (Stage 8 clear → village-bus driver → 45 s round on the Stage 7 village board).
 // From boarding until the player leaves gameplay the store's `busRampage` is non-null (it stays, with done: true,
-// behind the result screen) and the music is the village song; `currentStageId` stays 'stage8' the whole time.
-// Same value as lib/busRampage.js BUS_RAMPAGE_BOARD_ID (not imported: that module pulls in gameplay code).
-export const BUS_RAMPAGE_BGM_STAGE_ID = 'stage7'
+// behind the result screen) and the music is the board stage's song; `currentStageId` stays 'stage8' the whole time.
+// 2026-12-20 (일반성): the bonus round and its board come from the stage data (`clearBonusRound` in lib/expansionContent.js,
+// read through lib/stageConfig.js) — the same field lib/busRampage.js reads. No stage id is written here.
+export const BUS_RAMPAGE_BGM_STAGE_ID = getStageClearBonusRound(findStageIdWithClearBonusRound('busRampage'))?.boardStageId ?? null
 
 // The one place that decides which stage's track the gameplay screen plays.
 export function getEffectiveBgmStageId(stageId, busRampage) {
-  return busRampage != null ? BUS_RAMPAGE_BGM_STAGE_ID : stageId
+  if (busRampage == null) return stageId
+  return getStageClearBonusRound(stageId)?.boardStageId ?? BUS_RAMPAGE_BGM_STAGE_ID ?? stageId
 }
-
-// Stage whose clear offers the bus round (same value as lib/busRampage.js BUS_RAMPAGE_STAGE_ID; store.startBusRampage
-// refuses every other stage).
-export const BUS_RAMPAGE_SOURCE_STAGE_ID = 'stage8'
 
 // 2026-12-20 soundmini: every track a run on `stageId` can switch to, for the stage-entry preload (lib/bgmPrefetch.js).
 // Boss, exit-open, shop, sale, shutter, dialogue and level-up never change the track (one song per stage visit, above);
-// the only in-run switch is the Stage 8 bus round. The Sltera racer (after Stage 3) is a separate iframe with its own
-// audio while every game track is held (setStreamingBgmSuspended), so it adds no game track here.
+// the only in-run switch is a clear bonus round declared in the stage data (`clearBonusRound`, today the Stage 8 bus
+// round). The Sltera racer (after Stage 3) is a separate iframe with its own audio while every game track is held
+// (setStreamingBgmSuspended), so it adds no game track here.
 export function getStageRunBgmUrls(stageId) {
   const urls = [getStageBgmUrl(getEffectiveBgmStageId(stageId, null))]
-  if (stageId === BUS_RAMPAGE_SOURCE_STAGE_ID) urls.push(getStageBgmUrl(getEffectiveBgmStageId(stageId, true)))
+  if (getStageClearBonusRound(stageId)) urls.push(getStageBgmUrl(getEffectiveBgmStageId(stageId, true)))
   return [...new Set(urls.filter(Boolean))]
 }
 

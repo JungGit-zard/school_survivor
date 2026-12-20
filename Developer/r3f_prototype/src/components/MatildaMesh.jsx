@@ -6,6 +6,7 @@ import { PLAYER_MESH_RAW_HEIGHT, PLAYER_MESH_SCALE, PLAYER_MESH_WORLD_HEIGHT } f
 import { getCachedBoxGeo, inflateScale, outlineMat, toonMat } from '../lib/toon.js'
 import StudioTunedGroup, { composeStudioPartPosition, composeStudioPartRotation } from './StudioTunedGroup.jsx'
 import { registerMatildaKissRig } from '../lib/matildaKissDeath.js'
+import { registerPrewarm } from '../lib/runtimePrewarm.js'
 
 export const MATILDA_VISUAL_SCALE = PLAYER_MESH_SCALE * 2
 export const MATILDA_WORLD_HEIGHT = PLAYER_MESH_RAW_HEIGHT * MATILDA_VISUAL_SCALE
@@ -196,6 +197,13 @@ export function TexturedFace({ textureUrl, local = false }) {
     </mesh>
   )
 }
+
+// 진입 예열(lib/runtimePrewarm.js): 탈출구가 열리고 마틸다가 처음 나올 때 webp를 받고 올렸다(S7 실측 6.1 s).
+// 마틸다가 나오는 스테이지(데이터 matildaSec)면 같은 URL의 얼굴을 숨긴 채 붙여 둔다 — 진짜 마틸다가 이 텍스처를 그대로 쓴다.
+function MatildaFacePrewarm() {
+  return <TexturedFace textureUrl={matildaFaceTextureUrl} />
+}
+registerPrewarm({ key: 'matilda-face', when: { features: ['matilda'] }, Component: MatildaFacePrewarm, source: 'components/MatildaMesh.jsx' })
 
 function FaceSlot({ faceTextureUrl, local = false }) {
   if (faceTextureUrl) return <TexturedFace textureUrl={faceTextureUrl} local={local} />

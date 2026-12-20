@@ -13,6 +13,8 @@ import {
 } from './B10.js'
 import { B05_PROP_SPEC, b05BubbleScale, b05CurrentVerse, b05RingNotePlacement, b05StaffScale } from './B05.js'
 import { PROP_OUTLINE_SCALE, createSchoolBossPropPrewarmStubs, hash01 } from './schoolBossPropKit.js'
+import { getRegisteredPrewarm, selectStagePrewarms } from '../../../lib/runtimePrewarm.js'
+import { getStageRunProfile } from '../../../lib/stageRunProfile.js'
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
 const STAMP = AUTHORED_ATTACK_BOSSES.B10.patterns.find((p) => p.id === 'b10_p1')
@@ -334,12 +336,14 @@ describe('W3 shared rules', () => {
       disposeBossProps(runtime)
     }
     stubs.dispose()
-    const prewarm = read('../../bossProps/BossPropShaderPrewarm.jsx')
-    expect(prewarm).toMatch(/SCHOOL_BOSS_PROP_STAGES\.includes\(stageId\) && <SchoolBossPropPrewarm \/>/)
+    for (const [boss, stageId] of [['B10', 'stage5'], ['B05', 'stage6']]) {
+      expect(getRegisteredPrewarm(`school-boss-props:${boss}`)?.when).toEqual({ bosses: [boss] })
+      expect(selectStagePrewarms(getStageRunProfile(stageId)).map((e) => e.key)).toContain(`school-boss-props:${boss}`)
+    }
   })
 
   it('no Math.random, no colliders, no projectile pool, no telegraph-file imports, no 3D text', () => {
-    for (const path of ['./B10.js', './B05.js', './schoolBossPropKit.js', './SchoolBossPropPrewarm.jsx', '../../../lib/miniBossProps.data.js']) {
+    for (const path of ['./B10.js', './B05.js', './schoolBossPropKit.js', '../../../lib/miniBossProps.data.js']) {
       const src = read(path)
       expect(src).not.toMatch(/Math\.random\s*\(/)
       expect(src).not.toMatch(/RigidBody|Collider|collider|enemyProjectilePool/)

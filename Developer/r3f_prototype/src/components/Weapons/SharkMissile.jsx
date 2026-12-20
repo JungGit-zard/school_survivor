@@ -3,6 +3,7 @@ import { usePlayingFrame } from '../../lib/usePlayingFrame.js'
 import { emitSfx } from '../../lib/sfxEvents.js'
 import { VFX_BURST, spawnVfxBurst } from '../../lib/vfxBursts.js'
 import * as THREE from 'three'
+import { createMaterialStubs, registerPrewarm } from '../../lib/runtimePrewarm.js'
 import { playerArmActionState, playerPos, screenBounds } from '../../lib/refs.js'
 import { startPlayerArmAction } from '../../lib/playerArmAction.js'
 import { useGameStore } from '../../store/useGameStore.js'
@@ -336,3 +337,14 @@ export function SharkMissileWeapon() {
     </>
   )
 }
+
+// 진입 예열(lib/runtimePrewarm.js, 2026-12-20 일반성 규칙): 상어 미사일 불꽃(투명 앞면, 모델 싱글턴 — 버리지 않는다)과 폭발(투명 양면)은 발사 때 처음 그려진다.
+// 무기 풀(stageRunProfile.weaponIds)에 이 무기가 있는 스테이지면 같은 키의 숨긴 스텁을 진입 때 붙여 둔다.
+registerPrewarm({
+  key: 'weapon-fx:SharkMissile.jsx',
+  when: { weapons: ['sharkMissile'] },
+  create: () => createMaterialStubs('shark-missile-fx', [
+    () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+  ], { shared: [getSharkFlameAssets().flameMat, getSharkFlameAssets().coreMat] }),
+  source: 'components/Weapons/SharkMissile.jsx',
+})

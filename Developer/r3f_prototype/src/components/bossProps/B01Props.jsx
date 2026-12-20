@@ -16,6 +16,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { getCachedToonMat } from '../../lib/toon.js'
+import { createMaterialStubs, registerPrewarm } from '../../lib/runtimePrewarm.js'
 import {
   MATH_TEACHER_SWING_ARC_HALF_RAD, MATH_TEACHER_SWING_IMPACT_FLASH_MS, MATH_TEACHER_SWING_RADIUS,
   MATH_TEACHER_SWING_RECOVERY_MS, MATH_TEACHER_SWING_WINDUP_MS,
@@ -116,7 +117,7 @@ export function B01WorldProps({ refs }) {
     return g
   }, [])
   const dustGeo = useMemo(() => new THREE.IcosahedronGeometry(0.11, 0), [])
-  const swipeMat = useMemo(() => new THREE.MeshBasicMaterial({ color: CHALK, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false }), [])
+  const swipeMat = useMemo(() => createB01SwipeMaterial(), [])
   useEffect(() => () => { bandGeo.dispose(); bladeGeo.dispose(); dustGeo.dispose(); swipeMat.dispose() }, [bandGeo, bladeGeo, dustGeo, swipeMat])
 
   useFrame(() => {
@@ -183,3 +184,10 @@ export function B01WorldProps({ refs }) {
 export function B01HeldProps() {
   return null
 }
+
+/** 분필 쓸기 자국 재질(텔레그래프 바닥 표시와 같은 MeshBasic 플래그 — transparent · depthWrite 끔 · toneMapped 끔). */
+export function createB01SwipeMaterial() {
+  return new THREE.MeshBasicMaterial({ color: CHALK, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false })
+}
+// 진입 예열(lib/runtimePrewarm.js): 쓸기 자국은 B01이 나올 때 처음 그려졌다 — B01이 나오는 스테이지면 같은 재질 스텁을 진입 때 붙인다.
+registerPrewarm({ key: 'b01-swipe', when: { bosses: ['B01'] }, create: () => createMaterialStubs('b01-swipe-prewarm', [createB01SwipeMaterial]), source: 'components/bossProps/B01Props.jsx' })

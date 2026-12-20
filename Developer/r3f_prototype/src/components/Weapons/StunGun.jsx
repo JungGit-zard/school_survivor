@@ -2,6 +2,7 @@ import { useRef, useState, useCallback, useMemo, useEffect } from 'react'
 import { usePlayingFrame } from '../../lib/usePlayingFrame.js'
 import { emitSfx } from '../../lib/sfxEvents.js'
 import * as THREE from 'three'
+import { createMaterialStubs, registerPrewarm } from '../../lib/runtimePrewarm.js'
 import { playerPos } from '../../lib/refs.js'
 import { useGameStore } from '../../store/useGameStore.js'
 import { scaleEffectVisual } from '../../lib/effectVisualScale.js'
@@ -343,3 +344,15 @@ export function StunGunWeapon() {
     </>
   )
 }
+
+// 진입 예열(lib/runtimePrewarm.js, 2026-12-20 일반성 규칙): 스턴건 아크(투명·toneMapped false)와 번개(불투명·toneMapped false) 재질은 발사마다 만들고 dispose한다.
+// 무기 풀(stageRunProfile.weaponIds)에 이 무기가 있는 스테이지면 같은 키의 숨긴 스텁을 진입 때 붙여 둔다.
+registerPrewarm({
+  key: 'weapon-fx:StunGun.jsx',
+  when: { weapons: ['stunGun'] },
+  create: () => createMaterialStubs('stun-gun-fx', [
+    () => createStunEffectMaterial(0xffffff),
+    () => new THREE.MeshBasicMaterial({ toneMapped: false }),
+  ]),
+  source: 'components/Weapons/StunGun.jsx',
+})

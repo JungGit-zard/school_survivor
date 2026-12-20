@@ -26,6 +26,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { createMaterialStubs, registerPrewarm } from '../../lib/runtimePrewarm.js'
 import { CHEF_PHASE1, CHEF_PHASE2, CHEF_TELEGRAPH } from '../../lib/chefBossPhase.js'
 import { B04_SOUP_BLAST_EXPLOSION_MS, B04_SOUP_BLAST_RADIUS, B04_SOUP_BLAST_TELEGRAPH_MS } from '../../lib/b04SoupBlast.js'
 import {
@@ -530,9 +531,10 @@ export function B04HeldProps({ refs, animPhase }) {
   )
 }
 
-/** BossPropShaderPrewarm(stage4) 스텁: 국자 그림자와 같은 설정의 MeshBasic(숨김 — 진입 예열 compileAsync는 숨은 메시 재질도 돈다). */
-export function B04PropShaderPrewarmStub() {
-  const stub = useMemo(() => ({ geometry: new THREE.CircleGeometry(0.01, 3), material: createB04SoupShadowMaterial() }), [])
-  useEffect(() => () => { stub.geometry.dispose(); stub.material.dispose() }, [stub])
-  return <mesh name="b04-prop-prewarm-shadow" geometry={stub.geometry} material={stub.material} userData={NON_TUNABLE} />
-}
+// 진입 예열(lib/runtimePrewarm.js): 국자 그림자와 같은 설정의 MeshBasic. B04가 나오는 스테이지면 진입 때 붙인다.
+registerPrewarm({
+  key: 'b04-soup-shadow',
+  when: { bosses: ['B04'] },
+  create: () => createMaterialStubs('b04-prop-prewarm-shadow', [createB04SoupShadowMaterial], { geometry: new THREE.CircleGeometry(0.01, 3) }),
+  source: 'components/bossProps/B04Props.jsx',
+})

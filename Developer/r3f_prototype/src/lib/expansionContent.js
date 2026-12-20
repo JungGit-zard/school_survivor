@@ -1115,6 +1115,9 @@ const DATA = {
         "playerPushUnits": 1.0,
         "affectsMatilda": false
       },
+      // 클리어 뒤 보너스 판(2026-12-12 버스 판, lib/busRampage.js). boardStageId = 판이 도는 보드이자 판 동안 나오는 곡의 스테이지.
+      // 이 필드가 정본이다: 버스 판 스테이지·보드(busRampage.js), 판 도중 곡 전환(Stage1Bgm), 진입 곡 미리 받기가 모두 여기서 읽는다.
+      "clearBonusRound": { "id": "busRampage", "boardStageId": "stage7" },
       "layout": {
         "layoutId": "expansion_market",
         // 가게 정면 선(경계 밖 건물 앞면 |x|)과 가장자리 띠 안쪽 여유 — threemini 보드(marketProps 등)가 읽는다.

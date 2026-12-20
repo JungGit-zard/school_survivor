@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { createMaterialStubs, registerPrewarm } from '../lib/runtimePrewarm.js'
 import { getCachedOutlineMat, getCachedToonMat, inflateScale } from '../lib/toon.js'
 import {
   TELEGRAPH_PALETTE, buildTelegraphFeatherGeometry, circleLoop, createBossMark, createTelegraphFeatherMaterial, muteTelegraphColor,
@@ -447,3 +448,14 @@ export function B04SoupChainVisual({ chainRef }) {
     </group>
   )
 }
+
+// 진입 예열(lib/runtimePrewarm.js): 보스 특수기 바닥 표시(분필·장애물 그림자·기름 웅덩이 — MeshBasic transparent · toneMapped 끔)는
+// 보스와 함께 마운트돼 첫 특수기 때 그려진다. 번짐(createTelegraphFeatherMaterial)·예고(createBossMark)는 telegraphStyle 등록이 덮는다.
+registerPrewarm({
+  key: 'boss-special-floor',
+  when: { bosses: 'any' },
+  create: () => createMaterialStubs('boss-special-floor-prewarm', [
+    () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false }),
+  ]),
+  source: 'components/BossSpecialVisuals.jsx',
+})

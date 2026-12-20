@@ -2,6 +2,7 @@ import { useRef, useState, useMemo, useCallback, useEffect } from 'react'
 import { usePlayingFrame, usePlayingVisualFrame } from '../../lib/usePlayingFrame.js'
 import { emitSfx } from '../../lib/sfxEvents.js'
 import * as THREE from 'three'
+import { createMaterialStubs, registerPrewarm } from '../../lib/runtimePrewarm.js'
 import { playerPos } from '../../lib/refs.js'
 import { useGameStore } from '../../store/useGameStore.js'
 import { applyRadialDamage } from '../../lib/weaponTargeting.js'
@@ -274,3 +275,15 @@ export function UmbrellaGuardWeapon() {
     </>
   )
 }
+
+// 진입 예열(lib/runtimePrewarm.js, 2026-12-20 일반성 규칙): 우산 터짐 패널(투명 앞면)·고리(투명 양면)는 터질 때마다 만들고 dispose한다.
+// 무기 풀(stageRunProfile.weaponIds)에 이 무기가 있는 스테이지면 같은 키의 숨긴 스텁을 진입 때 붙여 둔다.
+registerPrewarm({
+  key: 'weapon-fx:UmbrellaGuard.jsx',
+  when: { weapons: ['umbrellaGuard'] },
+  create: () => createMaterialStubs('umbrella-fx', [
+    () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }),
+    () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+  ]),
+  source: 'components/Weapons/UmbrellaGuard.jsx',
+})

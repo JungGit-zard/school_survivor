@@ -3,6 +3,7 @@ import { usePlayingFrame, usePlayingVisualFrame } from '../../lib/usePlayingFram
 import { emitSfx } from '../../lib/sfxEvents.js'
 import { VFX_BURST, spawnVfxBurst } from '../../lib/vfxBursts.js'
 import * as THREE from 'three'
+import { createMaterialStubs, registerPrewarm } from '../../lib/runtimePrewarm.js'
 import { playerArmActionState, playerPos } from '../../lib/refs.js'
 import { startPlayerArmAction } from '../../lib/playerArmAction.js'
 import { useGameStore } from '../../store/useGameStore.js'
@@ -361,3 +362,15 @@ export function GuidedMissile() {
     </>
   )
 }
+
+// 진입 예열(lib/runtimePrewarm.js, 2026-12-20 일반성 규칙): 미사일 불꽃·연기(투명 앞면)와 폭발 원·고리(투명 양면)는 미사일마다 만들고 dispose한다.
+// 무기 풀(stageRunProfile.weaponIds)에 이 무기가 있는 스테이지면 같은 키의 숨긴 스텁을 진입 때 붙여 둔다.
+registerPrewarm({
+  key: 'weapon-fx:Missile.jsx',
+  when: { weapons: ['guidedMissile'] },
+  create: () => createMaterialStubs('missile-fx', [
+    () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }),
+    () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+  ]),
+  source: 'components/Weapons/Missile.jsx',
+})

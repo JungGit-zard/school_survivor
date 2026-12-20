@@ -15,8 +15,10 @@ import { ROAD_ZOMBIE_STATS, ROAD_ZOMBIE_TYPE, ROAD_ZOMBIE_TYPE_CODE } from './ro
 import { VILLAGE_TYPE_CODES, VILLAGE_ZOMBIE_STATS } from './villageZombieContent.js'
 import { COAST_RUN_COLOR_COMBOS, COAST_RUN_ZOMBIE_SPEED, COAST_RUN_ZOMBIE_TYPE, COAST_RUN_ZOMBIE_TYPE_CODE } from './coastRunZombie.js'
 
-export const BUS_RAMPAGE_STAGE_ID = 'stage8' // 점수를 받는 스테이지(기사 컷)
-export const BUS_RAMPAGE_BOARD_ID = 'stage7' // 판이 도는 보드(학교 앞 마을)
+// 두 값 모두 스테이지 데이터의 clearBonusRound에서 읽는다(expansionContent stage8 — 정본은 데이터 한 곳).
+const BUS_RAMPAGE_SOURCE = Object.values(EXPANSION_STAGES).find((stage) => stage.clearBonusRound?.id === 'busRampage')
+export const BUS_RAMPAGE_STAGE_ID = BUS_RAMPAGE_SOURCE?.id ?? null // 점수를 받는 스테이지(기사 컷) = 'stage8'
+export const BUS_RAMPAGE_BOARD_ID = BUS_RAMPAGE_SOURCE?.clearBonusRound.boardStageId ?? null // 판이 도는 보드(학교 앞 마을) = 'stage7'
 
 // 작은 버스(학원 승합차 크기 3.2u × 1.6u = 0.8 × 0.4블록). threemini가 모델 크기를 이 값에서 잰다.
 export const RAMPAGE_BUS_HALF_WIDTH = 0.8

@@ -1,5 +1,6 @@
 import { useRef, useMemo, useEffect, useLayoutEffect } from 'react'
 import * as THREE from 'three'
+import { registerPrewarm } from '../../lib/runtimePrewarm.js'
 import { usePlayingFrame, usePlayingVisualFrame } from '../../lib/usePlayingFrame.js'
 import { emitSfx } from '../../lib/sfxEvents.js'
 import { playerPos } from '../../lib/refs.js'
@@ -301,3 +302,33 @@ export function TumblerOrbit() {
     </>
   )
 }
+
+// 진입 예열(lib/runtimePrewarm.js, 2026-12-20 일반성 규칙): 텀블러는 레벨업으로 얻는 순간 풀(파츠당 InstancedMesh)이 처음 붙는다 —
+// 인스턴싱 툰(MeshToonMaterial + instancing)·인스턴싱 BackSide 외곽선(MeshBasicMaterial) 프로그램이 판 도중 컴파일됐다.
+// 게임과 같은 모델(TumblerModel, 같은 Studio 튜닝)과 같은 풀 생성 함수를 숨긴 채 붙여 진입 때 같은 키로 만든다(몸통 일반 메시 포함).
+// 슬롯 1개 = 0 크기 행렬(진입 한 번 그리기 때도 아무것도 보이지 않는다).
+function TumblerPoolPrewarm() {
+  const templateRef = useRef(null)
+  const templateBodyRef = useRef(null)
+  const pool = useMemo(() => createTemplateInstancePool({
+    name: 'tumbler-pool-prewarm',
+    capacity: 1,
+    include: (mesh) => mesh !== templateBodyRef.current,
+  }), [])
+  useLayoutEffect(() => {
+    pool.syncTemplate(templateRef.current)
+    const slot = pool.allocate()
+    pool.writeSlot(slot, _hiddenSlot)
+    return () => pool.release(slot)
+  }, [pool])
+  useEffect(() => () => pool.dispose(), [pool])
+  return (
+    <>
+      <group ref={templateRef}>
+        <TumblerModel bodyMeshRef={templateBodyRef} />
+      </group>
+      <primitive object={pool.root} />
+    </>
+  )
+}
+registerPrewarm({ key: 'weapon-pool:Tumbler.jsx', when: { weapons: ['tumbler'] }, Component: TumblerPoolPrewarm, source: 'components/Weapons/Tumbler.jsx' })

@@ -217,6 +217,16 @@ export function getStageBossType(stageId = DEFAULT_STAGE_ID) {
   return getStageConfig(stageId).bossType ?? 'B01'
 }
 
+// 클리어 뒤 보너스 판(스테이지 데이터의 clearBonusRound — 지금은 스8 버스 판). 없으면 null. 모르는 스테이지는 stage1로 돌리지 않는다.
+export function getStageClearBonusRound(stageId) {
+  return (Object.hasOwn(STAGE_CONFIGS, stageId) ? STAGE_CONFIGS[stageId].clearBonusRound : null) ?? null
+}
+
+// 그 보너스 판을 여는 스테이지(데이터에서 찾는다). 없으면 null.
+export function findStageIdWithClearBonusRound(roundId) {
+  return Object.keys(STAGE_CONFIGS).find((id) => STAGE_CONFIGS[id].clearBonusRound?.id === roundId) ?? null
+}
+
 // 맵 경계 반-크기(중심 0 기준). 바닥·벽·카메라 클램프·플레이어 바운드·스폰 클램프가 모두 참조하는 단일 진실.
 export const DEFAULT_MAP_HALF_X = 48
 export const DEFAULT_MAP_HALF_Z = 48

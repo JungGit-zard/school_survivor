@@ -5,6 +5,7 @@ import { useGameStore } from '../store/useGameStore.js'
 import { emitSfx } from '../lib/sfxEvents.js'
 import { VFX_BURST, spawnVfxBurst } from '../lib/vfxBursts.js'
 import { toonMat, outlineMat, inflateScale } from '../lib/toon.js'
+import { createMaterialStubs, registerPrewarm } from '../lib/runtimePrewarm.js'
 import { stepMagnetPull } from '../lib/pickup.js'
 import StudioTunedGroup from './StudioTunedGroup.jsx'
 
@@ -220,3 +221,13 @@ export default function GoldCoin({ id, pos, value, onCollect }) {
     </group>
   )
 }
+
+// 진입 예열(lib/runtimePrewarm.js): 코인 반짝임·광택(toonMat + 투명)은 코인마다 만들고 dispose한다(모든 스테이지).
+registerPrewarm({
+  key: 'gold-coin-shine',
+  when: { always: true },
+  create: () => createMaterialStubs('coin-shine', [
+    () => { const m = toonMat(0xffffff, 0.55); m.transparent = true; m.depthWrite = false; return m },
+  ]),
+  source: 'components/GoldCoin.jsx',
+})

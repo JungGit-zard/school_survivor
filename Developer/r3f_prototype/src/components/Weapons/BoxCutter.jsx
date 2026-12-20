@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { createMaterialStubs, registerPrewarm } from '../../lib/runtimePrewarm.js'
 import { usePlayingFrame, usePlayingVisualFrame } from '../../lib/usePlayingFrame.js'
 import { emitSfx } from '../../lib/sfxEvents.js'
 import { playerArmActionState, playerFacing, playerPos } from '../../lib/refs.js'
@@ -274,3 +275,15 @@ export function BoxCutterWeapon() {
     </>
   )
 }
+
+// 진입 예열(lib/runtimePrewarm.js, 2026-12-20 일반성 규칙): 커터칼 베기 리본·끝 재질은 베기마다 만들고 dispose한다(S8 실측: 베기마다 2개 새로 컴파일, 최대 58 ms).
+// 무기 풀(stageRunProfile.weaponIds)에 이 무기가 있는 스테이지면 같은 키의 숨긴 스텁을 진입 때 붙여 둔다.
+registerPrewarm({
+  key: 'weapon-fx:BoxCutter.jsx',
+  when: { weapons: ['boxCutter'] },
+  create: () => createMaterialStubs('box-cutter-fx', [
+    () => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }),
+    () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
+  ]),
+  source: 'components/Weapons/BoxCutter.jsx',
+})

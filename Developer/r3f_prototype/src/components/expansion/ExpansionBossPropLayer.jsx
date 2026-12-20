@@ -12,12 +12,14 @@ import { B10_BOSS_PROPS } from './bossProps/B10.js'
 import { B05_BOSS_PROPS } from './bossProps/B05.js'
 import { B11_BOSS_PROPS } from './bossProps/B11.js'
 import { B12_BOSS_PROPS } from './bossProps/B12.js'
+import { getStageRunProfile } from '../../lib/stageRunProfile.js'
 
 export const EXPANSION_BOSS_PROP_MODULES = Object.freeze([B10_BOSS_PROPS, B05_BOSS_PROPS, B11_BOSS_PROPS, B12_BOSS_PROPS])
 
-/** 이 스테이지에서 살아 있을 소품 모듈(보스 스테이지가 아니면 빈 배열). */
+/** 이 스테이지에서 살아 있을 소품 모듈 — 스테이지 데이터의 보스(stageRunProfile.bossTypes)로 고른다(그 보스가 없으면 빈 배열). */
 export function bossPropModulesForStage(stageId) {
-  return EXPANSION_BOSS_PROP_MODULES.filter((module) => module.stageId === stageId)
+  const { bossTypes } = getStageRunProfile(stageId)
+  return EXPANSION_BOSS_PROP_MODULES.filter((module) => bossTypes.includes(module.bossType))
 }
 
 /** 마운트된 모듈 목록 → 프레임마다 쓰는 고정 표 { entries: [{ module, state }], frame }. */

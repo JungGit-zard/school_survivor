@@ -12,6 +12,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { CuboidCollider, RigidBody } from '@react-three/rapier'
 import * as THREE from 'three'
+import { registerPrewarm } from '../lib/runtimePrewarm.js'
 import { marketShutterLive } from '../lib/marketShutter.js'
 import { EXPANSION_BOSSES, EXPANSION_STAGES } from '../lib/expansionContent.js'
 import { getShutterChevronTexture, shutterChevronRepeatX } from './expansion/bossSpecialTelegraphs.js'
@@ -163,3 +164,6 @@ export default function MarketShutterWall({ gameKey }) {
     </group>
   )
 }
+
+// 진입 예열(lib/runtimePrewarm.js): 셔터 벽(보스 패턴 special 'shutter_wall')이 있는 스테이지면 같은 재질 스텁을 진입 때 붙인다.
+registerPrewarm({ key: 'market-shutter', when: { bossSpecials: ['shutter_wall'] }, Component: MarketShutterPrewarmStub, source: 'components/MarketShutterWall.jsx' })

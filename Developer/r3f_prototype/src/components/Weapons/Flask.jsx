@@ -2,6 +2,7 @@ import { useRef, useState, useCallback, useEffect } from 'react'
 import { usePlayingFrame, usePlayingVisualFrame } from '../../lib/usePlayingFrame.js'
 import { emitSfx } from '../../lib/sfxEvents.js'
 import * as THREE from 'three'
+import { createMaterialStubs, registerPrewarm } from '../../lib/runtimePrewarm.js'
 import { playerPos } from '../../lib/refs.js'
 import { useGameStore } from '../../store/useGameStore.js'
 import { outlineMat, toonMat, inflateScale } from '../../lib/toon.js'
@@ -303,3 +304,14 @@ export function ScienceFlaskSplash() {
     </>
   )
 }
+
+// 진입 예열(lib/runtimePrewarm.js, 2026-12-20 일반성 규칙): 플라스크 웅덩이·벽 덧칠·튐(투명 양면)은 던질 때마다 마운트된다. 유리(투명 툰)는 모델 싱글턴 재질을 그대로 붙인다(버리지 않는다).
+// 무기 풀(stageRunProfile.weaponIds)에 이 무기가 있는 스테이지면 같은 키의 숨긴 스텁을 진입 때 붙여 둔다.
+registerPrewarm({
+  key: 'weapon-fx:Flask.jsx',
+  when: { weapons: ['scienceFlask'] },
+  create: () => createMaterialStubs('science-flask-fx', [
+    () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+  ], { shared: [getFlaskAssets().glassMat] }),
+  source: 'components/Weapons/Flask.jsx',
+})

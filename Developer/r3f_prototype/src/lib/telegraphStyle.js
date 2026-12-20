@@ -8,6 +8,7 @@
 //    (프레임마다 할당 없음).
 import * as THREE from 'three'
 import { TELEGRAPH_PALETTE, telegraphOpacity } from './telegraphPalette.js'
+import { registerPrewarm } from './runtimePrewarm.js'
 
 export * from './telegraphPalette.js'
 
@@ -266,3 +267,25 @@ export function setBossMark(material, progress, struck = false, fade = 1) {
   material.color.copy(struck ? BOSS_STRIKE_COLOR : BOSS_COLOR)
   material.opacity = (struck ? BOSS_MARK.strike : BOSS_MARK.windup + BOSS_MARK.gain * p) * fade
 }
+
+// ── 진입 예열(lib/runtimePrewarm.js, 2026-12-20 일반성 규칙) ─────────────────────────────
+// 자라는 바닥 경고(확장 보스·확장 적·2차 좀비 공용, 프로그램 1개)는 모든 스테이지에서, 번짐(vertexColors·양면)은 보스가 있는
+// 스테이지에서 진입 때 만든다 — 둘 다 공격이 마운트될 때 처음 그려졌다(S1·S2 첫 휘두르기 실측).
+function createTelegraphStub(name, geometry, material) {
+  const mesh = new THREE.Mesh(geometry, material)
+  mesh.name = name
+  mesh.frustumCulled = false
+  return { object: mesh, dispose() { geometry.dispose(); material.dispose() } }
+}
+registerPrewarm({
+  key: 'telegraph-grow',
+  when: { always: true },
+  create: () => createTelegraphStub('telegraph-grow-prewarm', addTelegraphGrow(buildTelegraphFeatherGeometry([circleLoop(0.1, { segments: 8 })]), [[0, 0, 0.1]]), createGrowingTelegraphMaterial(0xffffff, 0.5)),
+  source: 'lib/telegraphStyle.js',
+})
+registerPrewarm({
+  key: 'telegraph-feather',
+  when: { bosses: 'any' },
+  create: () => createTelegraphStub('telegraph-feather-prewarm', buildTelegraphFeatherGeometry([circleLoop(0.1, { segments: 8 })], { plane: 'xy' }), createTelegraphFeatherMaterial()),
+  source: 'lib/telegraphStyle.js',
+})

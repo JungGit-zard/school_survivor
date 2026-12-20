@@ -384,29 +384,41 @@ describe('B02WorldProps runtime', () => {
 })
 
 // 공통 규칙 10: 보스 등장 전(스테이지 진입 예열)과 모든 공격 1회 후 프로그램 수가 같다(DEV 미리보기 실측: 공격 6종 모두 +0).
-// 여기서는 그 실측을 받치는 구조만 고정한다 — 스텁이 소품 재질과 같은 프로그램 키 플래그를 쓰고, W1 스테이지에서만 숨긴 채 붙는다.
+// 여기서는 그 실측을 받치는 구조만 고정한다 — 스텁이 소품과 같은 재질 생성 함수를 쓰고, 그 보스가 나오는 스테이지(데이터)에서만 숨긴 채 붙는다.
 describe('BossPropShaderPrewarm W1 stubs (rule 10)', () => {
   const keyFlags = (m) => ({ type: m.type, transparent: m.transparent, depthWrite: m.depthWrite, toneMapped: m.toneMapped, side: m.side, vertexColors: m.vertexColors })
-  it('stage1/stage2 mount hidden basic + feather stubs whose key flags match swipeMat/shadowMat and the telegraph feather; other stages none', async () => {
+  const basicFlags = { type: 'MeshBasicMaterial', transparent: true, depthWrite: false, toneMapped: false, side: THREE.FrontSide, vertexColors: false }
+  it('stage1/stage2 mount hidden B01/B02 basic stubs + feather stub whose key flags match swipeMat/shadowMat and the telegraph feather; stages without that boss do not', async () => {
     const { default: BossPropShaderPrewarm } = await import('./BossPropShaderPrewarm.jsx')
-    for (const stageId of ['stage1', 'stage2']) {
+    await import('../../lib/telegraphStyle.js') // 번짐 등록을 가진 모듈(게임에서는 GameCanvas 청크가 불러 둔다 — StagePrewarmCoverage 도달성 검사)
+    for (const [stageId, stubName] of [['stage1', 'b01-swipe-prewarm'], ['stage2', 'b02-book-shadow-prewarm']]) {
       const state = await mount(<BossPropShaderPrewarm stageId={stageId} />)
       const root = state.scene.getObjectByName('boss-prop-shader-prewarm')
       expect(root.visible).toBe(false)
-      const basic = state.scene.getObjectByName('w1-prewarm-basic')
-      const feather = state.scene.getObjectByName('w1-prewarm-feather')
+      const basic = state.scene.getObjectByName(stubName).children[0]
+      const feather = state.scene.getObjectByName('telegraph-feather-prewarm')
       expect(shown(basic)).toBe(false)
-      expect(keyFlags(basic.material)).toEqual({ type: 'MeshBasicMaterial', transparent: true, depthWrite: false, toneMapped: false, side: THREE.FrontSide, vertexColors: false })
+      expect(keyFlags(basic.material)).toEqual(basicFlags)
       expect(keyFlags(feather.material)).toEqual({ type: 'MeshBasicMaterial', transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, vertexColors: true })
       expect(feather.geometry.getAttribute('color').itemSize).toBe(4)
     }
     for (const stageId of ['stage3', 'stage4', undefined]) {
       const state = await mount(<BossPropShaderPrewarm stageId={stageId} />)
-      expect(state.scene.getObjectByName('w1-prewarm-basic')).toBeUndefined()
+      expect(state.scene.getObjectByName('b01-swipe-prewarm')).toBeUndefined()
+      expect(state.scene.getObjectByName('b02-book-shadow-prewarm')).toBeUndefined()
     }
   })
-  it('the props they stand in for use exactly those flags', () => {
-    expect(b01Source).toMatch(/swipeMat = useMemo\(\(\) => new THREE\.MeshBasicMaterial\(\{ color: CHALK, transparent: true, opacity: 0\.95, depthWrite: false, toneMapped: false \}\)/)
-    expect(b02Source).toMatch(/shadowMat = useMemo\(\(\) => new THREE\.MeshBasicMaterial\(\{ color: 0x101014, transparent: true, opacity: 0\.3, depthWrite: false, toneMapped: false \}\)/)
+  it('the props they stand in for use the same material factory as the stub', async () => {
+    const { createB01SwipeMaterial } = await import('./B01Props.jsx')
+    const { createB02BookShadowMaterial } = await import('./B02Props.jsx')
+    expect(b01Source).toMatch(/swipeMat = useMemo\(\(\) => createB01SwipeMaterial\(\), \[\]\)/)
+    expect(b02Source).toMatch(/shadowMat = useMemo\(\(\) => createB02BookShadowMaterial\(\), \[\]\)/)
+    expect(b01Source).toMatch(/registerPrewarm\(\{ key: 'b01-swipe', when: \{ bosses: \['B01'\] \}, create: \(\) => createMaterialStubs\('b01-swipe-prewarm', \[createB01SwipeMaterial\]\)/)
+    expect(b02Source).toMatch(/registerPrewarm\(\{ key: 'b02-book-shadow', when: \{ bosses: \['B02'\] \}, create: \(\) => createMaterialStubs\('b02-book-shadow-prewarm', \[createB02BookShadowMaterial\]\)/)
+    const swipe = createB01SwipeMaterial()
+    const shadow = createB02BookShadowMaterial()
+    expect(keyFlags(swipe)).toEqual(basicFlags)
+    expect(keyFlags(shadow)).toEqual(basicFlags)
+    expect([swipe.opacity, shadow.color.getHex(), shadow.opacity]).toEqual([0.95, 0x101014, 0.3])
   })
 })

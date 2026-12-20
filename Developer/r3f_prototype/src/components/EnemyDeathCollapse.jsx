@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { outlineMat, toonMat, inflateScale } from '../lib/toon.js'
+import { createMaterialStubs, registerPrewarm } from '../lib/runtimePrewarm.js'
 import {
   ENEMY_DEATH_COLLAPSE_LIFETIME_MS,
   ENEMY_DEATH_COLLAPSE_STYLES,
@@ -244,3 +245,14 @@ export default function EnemyDeathCollapse({ id, type, position, visualScale, in
     </StudioTunedGroup>
   )
 }
+
+// 진입 예열(lib/runtimePrewarm.js): 쓰러짐 조각 재질(toonMat + 투명 + toneMapped false)은 처치마다 만들고 dispose한다.
+// 같은 키의 숨긴 스텁이 판 내내 붙어 있으면 다음 처치 때 다시 컴파일되지 않는다(모든 스테이지).
+registerPrewarm({
+  key: 'enemy-death-collapse-piece',
+  when: { always: true },
+  create: () => createMaterialStubs('death-collapse-piece', [
+    () => { const m = toonMat(0xffffff, 0.28); m.transparent = true; m.depthWrite = false; m.toneMapped = false; return m },
+  ]),
+  source: 'components/EnemyDeathCollapse.jsx',
+})

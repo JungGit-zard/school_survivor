@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect, useCallback, useMemo } from 'react'
+import { Suspense, useRef, useState, useEffect, useCallback, useMemo } from 'react'
 import { useFrame, useLoader } from '@react-three/fiber'
 import { Billboard } from '@react-three/drei'
 import StudioTunedGroup from './StudioTunedGroup.jsx'
@@ -101,6 +101,7 @@ import { B10_SFX, STAGE5_BOSS_STATS, createB10SummonState, isAuthoredAttackBoss,
 import { pushBossSummon } from '../lib/bossSummonQueue.js'
 import MiniHealthBar from './MiniHealthBar.jsx'
 import { CHARGE_CUE_PULSE_RAD_PER_SEC } from '../lib/warningPulse.js'
+import { registerPrewarm } from '../lib/runtimePrewarm.js'
 import { TELEGRAPH_PALETTE, circleLoop, createBossMark, setBossMark, telegraphOpacity } from '../lib/telegraphStyle.js'
 import TelegraphFeather from './TelegraphFeather.jsx'
 import {
@@ -841,6 +842,25 @@ export function EnemyVisual({ type = 'E01', animPhase = 'normal', hitFlash = fal
     </>
   )
 }
+
+// ── 스테이지 보스 본체 예열(2026-12-20 A24 실측 → 일반성 규칙으로 등록) ─────────────────────────────
+// 보스 얼굴은 절차적 셰이더(BossProceduralFace·MiniBossMesh 얼굴)라 보스가 처음 그려지는 순간 프로그램이 새로 컴파일됐다 —
+// KHR_parallel_shader_compile이 없는 A24에서 보스 등장 프레임이 96~232 ms 멈췄다. 게임과 똑같은 보스 비주얼(EnemyVisual)을
+// 그 스테이지 데이터의 보스 전부(stageRunProfile.bossTypes = 스테이지 보스 + 스폰 표의 보스 + 소환 보스)만큼 숨긴 채 붙여,
+// 진입 예열(gl.compile)이 얼굴·몸·외곽선·체력바 프로그램을 같은 키로 미리 만든다. staticPose라 애니메이션 계산도 하지 않는다.
+export function getStageBossPrewarmTypes(profile) {
+  return Array.isArray(profile?.bossTypes) ? [...profile.bossTypes] : []
+}
+function StageBossVisualPrewarm({ profile }) {
+  return getStageBossPrewarmTypes(profile).map((type) => (
+    <group key={type} name={`boss-visual-prewarm-${type}`}>
+      <Suspense fallback={null}>
+        <EnemyVisual type={type} staticPose />
+      </Suspense>
+    </group>
+  ))
+}
+registerPrewarm({ key: 'stage-boss-visuals', when: { bosses: 'any' }, Component: StageBossVisualPrewarm, source: 'components/Enemy.jsx' })
 
 // 이 값 이상이면 빌보드 대신 3D 메시 연기를 쓴다(2026-08-17 사용자 지시).
 // visualScale은 호출부에서 stats.scale × ENEMY_SIZE_MULTIPLIER(4/3) × 0.333 = scale × 0.4444로 들어온다.
