@@ -3,9 +3,12 @@
 // 실제 <Enemy isMatilda>를 마운트하고, RigidBody 대역 대신 **진짜 Rapier 월드**(rapier3d-compat, GameCanvas와 같은
 // gravity 0 · timeStep 1/60 · 몸체 linearDamping 8 · 센서 콜라이더)를 매 프레임 한 스텝씩 돌린다.
 // 스테이지 1~8 각각에서 마틸다가 등장해 있는 동안 "제자리에 멈춘 채 1.5초 넘게 있는 구간"이 없어야 한다
-// (웃음 정지 900ms는 정상 연출이라 허용). 두 경로를 본다:
+// (웃음 정지 900ms는 정상 연출이라 허용). 네 경로를 본다:
 //   1) 돌진 → 가장자리 도달 → 웃음 → 다시 돌진 순환이 끝까지 이어지는가(장시간·탈출 압박으로 돌진 수가 쌓인 뒤 포함)
 //   2) 곰돌이 잠옷이 즉사를 막고 밀어낸(pajamaShove) 뒤에도 다시 쫓아오는가
+//   3) (2026-12-22) 두 소품 사이에서 시작한 돌진도 소품 사이를 오가지 않고 맵 가장자리에서 끝나는가
+//      — 실제 소품 콜라이더를 월드에 넣고 마틸다 콜라이더의 sensor 값은 Enemy가 넘긴 그대로 쓴다.
+//   4) (2026-12-22) 로사리가 마틸다의 가장자리선 바깥(벽에 붙은 자리)에 있어도 제자리에서 웃음만 반복하지 않는가
 import React, { act, forwardRef, useImperativeHandle } from 'react'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as THREE from 'three'
@@ -23,14 +26,16 @@ vi.mock('../store/useGameStore.js', () => ({ useGameStore: create(() => ({
 
 // 진짜 Rapier 월드. RigidBody 대역은 Enemy가 넘긴 type/linearDamping/lockRotations 그대로 몸체를 만든다.
 const physics = vi.hoisted(() => ({ world: null, RAPIER: null }))
-vi.mock('@react-three/rapier', () => ({
-  RigidBody: forwardRef(function Body({ children, position, linearDamping = 0, lockRotations }, ref) {
+vi.mock('@react-three/rapier', () => {
+  const CuboidCollider = () => null
+  return { CuboidCollider, RigidBody: forwardRef(function Body({ children, position, linearDamping = 0, lockRotations }, ref) {
     const body = React.useMemo(() => {
       const { world, RAPIER: R } = physics
       let desc = R.RigidBodyDesc.dynamic().setTranslation(position[0], position[1], position[2]).setLinearDamping(linearDamping)
       if (lockRotations) desc = desc.lockRotations()
       const handle = world.createRigidBody(desc)
-      world.createCollider(R.ColliderDesc.cuboid(0.37, 0.6, 0.37).setSensor(true), handle)
+      const { args, sensor } = React.Children.toArray(children).find((child) => child.type === CuboidCollider).props
+      world.createCollider(R.ColliderDesc.cuboid(...args).setSensor(!!sensor), handle)
       return {
         handle,
         translation: () => { const t = handle.translation(); return { x: t.x, y: t.y, z: t.z } },
@@ -41,14 +46,17 @@ vi.mock('@react-three/rapier', () => ({
     }, [])
     useImperativeHandle(ref, () => body)
     return <group>{children}</group>
-  }), CuboidCollider: () => null,
-}))
+  }) }
+})
 vi.mock('./ZombieMesh.jsx', () => ({ default: () => <group name="offline-enemy-model-boundary" /> }))
-import Enemy, { ENEMY_STATS } from './Enemy.jsx'
+import Enemy, { ENEMY_STATS, MATILDA_EDGE_INSET } from './Enemy.jsx'
 import { useGameStore } from '../store/useGameStore.js'
 import { setRuntimeElapsedMs, resetRuntimeTime } from '../lib/gameRuntimeTime.js'
 import { enemyBodies, playerPos } from '../lib/refs.js'
 import { getStageBounds } from '../lib/stageConfig.js'
+import { getPlayerMovementBounds } from '../lib/playerMovementBounds.js'
+import { collidesEnemyObstacle } from '../lib/enemySimulation.js'
+import { getStageObjectColliders, getStageObjectSightObstacles } from './StageObjects/stageObjectColliders.js'
 
 extend(THREE)
 
@@ -88,9 +96,37 @@ async function frame(state, delta) {
   while (accumulator >= DT) { physics.world.step(); accumulator -= DT }
 }
 
+// StageObjectColliderLayer와 같은 고정 소품 몸체(루트 회전 + 파트 회전)를 월드에 넣는다.
+function addStageProps(stageId) {
+  const { world, RAPIER: R } = physics
+  const quat = (e) => new THREE.Quaternion().setFromEuler(new THREE.Euler(...(e ?? [0, 0, 0])))
+  for (const { position, rotation, parts } of getStageObjectColliders(stageId)) {
+    const handle = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(...position).setRotation(quat(rotation)))
+    for (const part of parts) world.createCollider(R.ColliderDesc.cuboid(...part.args).setTranslation(...part.position).setRotation(quat(part.rotation)), handle)
+  }
+}
+
+// 가장 가까운 소품 쌍들의 한가운데(마틸다가 들어갈 틈이 있는 곳)와 두 소품을 잇는 방향. 스테이지별 손 목록 없이 배치에서 뽑는다.
+function spotsBetweenProps(stageId, count) {
+  const { halfX, halfZ } = getStageBounds(stageId)
+  const boxes = getStageObjectSightObstacles(stageId)
+  const spots = []
+  for (let a = 0; a < boxes.length; a += 1) {
+    for (let b = a + 1; b < boxes.length; b += 1) {
+      const x = (boxes[a].x + boxes[b].x) / 2
+      const z = (boxes[a].z + boxes[b].z) / 2
+      const gap = Math.hypot(boxes[b].x - boxes[a].x, boxes[b].z - boxes[a].z)
+      if (gap < 0.5 || Math.abs(x) > halfX - 2 || Math.abs(z) > halfZ - 2 || collidesEnemyObstacle(x, z, 0.4, boxes, boxes.length)) continue
+      spots.push({ x, z, gap, dirX: (boxes[b].x - boxes[a].x) / gap, dirZ: (boxes[b].z - boxes[a].z) / gap })
+    }
+  }
+  return spots.sort((p, q) => p.gap - q.gap).slice(0, count)
+}
+
 // 마틸다를 띄우고 frames 동안 돌린다. onFrame(i, pos)로 중간에 사건(잠옷 밀어내기·로사리 이동)을 넣는다.
-async function runMatilda({ stageId, seconds, hz = 60, spawn = [0, 0, -4], speedMult = 1, onFrame = () => {} }) {
+async function runMatilda({ stageId, seconds, hz = 60, spawn = [0, 0, -4], speedMult = 1, props = false, onFrame = () => {} }) {
   physics.world = new RAPIER.World({ x: 0, y: 0, z: 0 })
+  if (props) addStageProps(stageId)
   accumulator = 0
   const frameDelta = 1 / hz
   const frames = Math.round(seconds * hz)
@@ -179,4 +215,38 @@ describe('Matilda never freezes on screen (Terry 2026-12-21)', () => {
     expect(longestStillMs, `${stageId} still at ${JSON.stringify(longestStillAt)}`).toBeLessThan(MAX_STILL_MS)
     expect(path).toBeGreaterThan(15)
   }, 120000)
+
+  it.each(STAGES)('%s: a dash that starts between two props still ends at the map edge', async (stageId) => {
+    const bounds = getStageBounds(stageId)
+    const spots = spotsBetweenProps(stageId, 3)
+    expect(spots.length).toBeGreaterThan(0)
+    for (const spot of spots) {
+      playerPos.set(spot.x + spot.dirX * 6, 0, spot.z + spot.dirZ * 6)
+      let edgeAt = null
+      // 웃음 0.9초 + 맵 대각선을 돌진 속도(감쇠 뒤 약 3.7u/s)로 지나는 시간이면 끝나야 한다.
+      const seconds = 1.5 + (2 * Math.hypot(bounds.halfX, bounds.halfZ)) / 3.5
+      await runMatilda({
+        stageId, seconds, spawn: [spot.x, 0, spot.z], props: true,
+        onFrame: (sec, pos) => {
+          const reached = Math.min(bounds.halfX - Math.abs(pos.x), bounds.halfZ - Math.abs(pos.z)) <= MATILDA_EDGE_INSET + 0.05
+          if (reached && edgeAt === null) edgeAt = sec
+        },
+      })
+      expect(edgeAt, `${stageId} trapped at ${JSON.stringify(spot)}`).not.toBeNull()
+      for (const root of roots.splice(0)) await act(async () => root.unmount())
+      enemyBodies.clear()
+    }
+  }, 240000)
+
+  it.each(STAGES)('%s: Rosari running along a wall never leaves Matilda laughing on the spot', async (stageId) => {
+    const move = getPlayerMovementBounds(stageId)
+    // 아래쪽 벽(모든 스테이지에서 마틸다 가장자리선보다 바깥)을 좌우로 뛴다.
+    const span = (move.maxX - move.minX) / 2
+    const { longestStillMs, longestStillAt, pauses } = await runMatilda({
+      stageId, seconds: 30, props: true,
+      onFrame: (sec) => { playerPos.set((move.minX + move.maxX) / 2 + Math.sin((sec * 3) / span) * span, 0, move.maxZ) },
+    })
+    expect(longestStillMs, `${stageId} still at ${JSON.stringify(longestStillAt)}`).toBeLessThan(MAX_STILL_MS)
+    expect(pauses).toBeGreaterThanOrEqual(3)
+  }, 240000)
 })

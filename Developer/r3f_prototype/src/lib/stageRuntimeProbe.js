@@ -208,6 +208,7 @@ import {
   resolveRangedEnemyVelocity,
   shouldReverseMatildaChargeOnObstacleValues,
   isMatildaChargeBlockedValues,
+  writeMatildaDashDirection,
 } from '../components/Enemy.jsx'
 import { INV_DURATION, PLAYER_HIT_KNOCKBACK_MS, resolvePlayerHitKnockback } from '../components/Player.jsx'
 import { ENEMY_PROJECTILE_DAMAGE_MULTIPLIER, ZOMBIE_CONTACT_DAMAGE_MULTIPLIER } from './outfitCatalog.js'
@@ -1015,6 +1016,7 @@ export function runStageRuntimeProbe({
     special.z = moveScratch.z
   }
 
+  const matildaAimScratch = { x: 0, z: 1 }
   function stepMatilda(special, dirX, dirZ, dist) {
     const deltaMs = PROBE_FRAME_DELTA * 1000
     const args = {
@@ -1030,12 +1032,9 @@ export function runStageRuntimeProbe({
       special.killCountdown = createMatildaContactKillCountdown()
     }
     if (special.state === 'matildaAim') {
-      if (dist > 0.0001) { special.chargeDirX = dirX / dist; special.chargeDirZ = dirZ / dist }
-      else {
-        const len = Math.hypot(special.x, special.z) || 1
-        special.chargeDirX = -special.x / len
-        special.chargeDirZ = -special.z / len
-      }
+      const aim = writeMatildaDashDirection(matildaAimScratch, special, dirX, dirZ, bounds)
+      special.chargeDirX = aim.x
+      special.chargeDirZ = aim.z
       special.prevX = special.x
       special.prevZ = special.z
       special.stallMs = 0
@@ -1057,7 +1056,10 @@ export function runStageRuntimeProbe({
       }
       special.prevX = special.x
       special.prevZ = special.z
-      moveSpecial(special, special.chargeDirX * dashSpeed, special.chargeDirZ * dashSpeed)
+      // 게임의 마틸다 콜라이더는 sensor라 소품을 통과한다(Enemy.jsx `sensor={isMatilda}`). 다른 보스처럼 소품에 미끄러뜨리면
+      // 게임에 없는 '소품 사이 왕복 갇힘'이 시뮬에만 생긴다(2026-12-22).
+      special.x += special.chargeDirX * dashSpeed * PROBE_FRAME_DELTA
+      special.z += special.chargeDirZ * dashSpeed * PROBE_FRAME_DELTA
       special.yaw = Math.atan2(special.chargeDirX, special.chargeDirZ)
       if (isMatildaChargingOutward({ x: special.x, z: special.z }, { x: special.chargeDirX, z: special.chargeDirZ }, bounds)) {
         special.state = 'matildaLaugh'

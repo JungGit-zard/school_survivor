@@ -269,6 +269,26 @@ export function isMatildaChargingOutward(position, direction, bounds, inset = MA
     || (position.z <= -edgeZ && direction.z < 0)
 }
 
+// 돌진 방향 정하기(2026-12-22 "마틸다 맨날 중간에 정지했었어"). 플레이어는 아래쪽 벽(스테이지 2는 좌우 벽도)에서 마틸다의
+// 가장자리선(1.2u)보다 바깥까지 갈 수 있다. 그때 선 위의 마틸다가 로사리를 그대로 겨누면 방향이 바깥쪽이라 돌진 첫 프레임에
+// 도달로 판정돼 다시 웃고, 로사리가 벽을 떠날 때까지 제자리에서 웃음만 반복했다. 이미 닿은 가장자리 쪽 성분은 버리고
+// 벽을 따라 돌진한다. 남는 방향이 없으면(정확히 겹침) 맵 중앙으로 간다. out에 단위 벡터를 쓴다(할당 없음).
+export function writeMatildaDashDirection(out, position, toPlayerX, toPlayerZ, bounds, inset = MATILDA_EDGE_INSET) {
+  const edgeX = bounds.halfX - inset - MATILDA_EDGE_REACH_EPSILON
+  const edgeZ = bounds.halfZ - inset - MATILDA_EDGE_REACH_EPSILON
+  let x = Math.abs(position.x) >= edgeX && toPlayerX * position.x > 0 ? 0 : toPlayerX
+  let z = Math.abs(position.z) >= edgeZ && toPlayerZ * position.z > 0 ? 0 : toPlayerZ
+  let length = Math.hypot(x, z)
+  if (length <= 0.0001) {
+    x = -position.x
+    z = -position.z
+    length = Math.hypot(x, z)
+  }
+  out.x = length > 0 ? x / length : 0
+  out.z = length > 0 ? z / length : 1
+  return out
+}
+
 export function isMatildaChargeBlockedFrame({
   movedAlong,
   expectedMove,
@@ -2173,11 +2193,7 @@ function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverride, isMatilda = 
         }
 
         if (chargeState.current === 'matildaAim') {
-          if (dist > 0.0001) {
-            chargeDir.current.copy(_dir).normalize()
-          } else {
-            chargeDir.current.set(-t.x, 0, -t.z).normalize()
-          }
+          writeMatildaDashDirection(chargeDir.current, t, _dir.x, _dir.z, stageCombatConfig.bounds)
           matildaPreviousChargePosRef.current.x = t.x
           matildaPreviousChargePosRef.current.z = t.z
           matildaChargeStallMsRef.current = 0
