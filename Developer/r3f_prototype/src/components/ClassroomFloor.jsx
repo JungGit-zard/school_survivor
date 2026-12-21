@@ -15,6 +15,8 @@ import { getStageFloorGrade } from '../lib/floorGrade.js'
 import { createMaterialStubs, registerPrewarm } from '../lib/runtimePrewarm.js'
 import { EXPANSION_STAGE_VISUALS } from '../lib/expansionVisuals.js'
 import Stage2CorridorDecor from './Stage2CorridorDecor.jsx'
+import { buildTerrazzoTexture } from '../lib/terrazzoFloor.js'
+import { buildSchoolCorridorWalls } from '../lib/schoolCorridorWalls.js'
 import IndoorFloorArt, { createFloorDecalMaterial, createFloorZoneMaterial } from './IndoorFloorArt.jsx'
 import { FLOOR_ART_DECAL_Y, FLOOR_ART_LAYER_Y } from '../lib/indoorFloorArt.js'
 import { WALL_PUDDLE_WALL_RENDER_ORDER, wallStencilWriteProps } from '../lib/wallPuddleStencil.js'
@@ -292,6 +294,11 @@ export function buildStage5LinoleumTexture(stageId) {
 export const FLOOR_SURFACES = Object.freeze({
   // 체육관 나무마루: 200×200 평면이 화면을 다 덮는다. arena = 맵 경계의 체육관 벽(Stage3Arena).
   gymWood: Object.freeze({ build: () => buildStage3WoodTexture(), planeSize: () => ({ width: FLOOR_SIZE, depth: FLOOR_SIZE }), arena: true }),
+  // 학교 복도 도끼다시(테라조): 평면이 화면을 다 덮는다(lib/terrazzoFloor.js).
+  terrazzo: Object.freeze({
+    build: () => buildTerrazzoTexture({ width: FLOOR_SIZE, depth: FLOOR_SIZE }, { anisotropy: FLOOR_TEXTURE_ANISOTROPY }),
+    planeSize: () => ({ width: FLOOR_SIZE, depth: FLOOR_SIZE }),
+  }),
   // 교무실 리놀륨: 맵 경계를 정확히 덮는다.
   linoleum: Object.freeze({
     build: (stageId) => buildStage5LinoleumTexture(stageId),
@@ -572,6 +579,7 @@ export default function ClassroomFloor({ stageId = 'stage1' }) {
 
       {/* 마지막 자식으로 둔다 — 앞선 바닥 파츠의 Studio 순번이 바뀌지 않는다. */}
       <IndoorFloorArt stageId={stageId} width={floorPlaneWidth} depth={floorPlaneDepth} lightBake={lightBake} grade={floorGrade} />
+      <RoomWalls stageId={stageId} />
     </group>
   )
 }
@@ -583,6 +591,19 @@ export const STAGE3_COURT_DECAL_Y = Object.freeze({ paint: FLOOR_ART_LAYER_Y[0],
 // 실내 벽(축 정렬 상자): 재질 색 × 정점 색(면별 Lambert 음영, bakeLambertShadeColors). 조명 계산 없는 MeshBasic.
 export function createIndoorWallMaterial(color) {
   return new THREE.MeshBasicMaterial({ color, vertexColors: true, ...wallStencilWriteProps() })
+}
+
+// 방 벽 한 벌(지오메트리 1개): 스테이지 데이터 STAGE_CONFIGS[id].roomWalls가 이름으로 고른다. 없으면 벽 없음. 충돌체는 만들지 않는다.
+export const ROOM_WALLS = Object.freeze({ schoolCorridor: buildSchoolCorridorWalls })
+const ROOM_WALLS_USER_DATA = Object.freeze({ planarShadow: false })
+
+function RoomWalls({ stageId }) {
+  const build = Object.hasOwn(STAGE_CONFIGS, stageId) ? ROOM_WALLS[STAGE_CONFIGS[stageId].roomWalls] : null
+  const geometry = useMemo(() => build?.({ ...getStageBounds(stageId), stageId }) ?? null, [build, stageId])
+  const material = useMemo(() => (geometry ? createIndoorWallMaterial(0xffffff) : null), [geometry])
+  useEffect(() => () => { geometry?.dispose(); material?.dispose() }, [geometry, material])
+  // 창으로 해가 드는 벽이라 바닥에 통째로 그늘을 드리우지 않는다(planarShadow: false — lib/planarShadowBake.js).
+  return geometry && <mesh name="room-walls" geometry={geometry} material={material} renderOrder={WALL_PUDDLE_WALL_RENDER_ORDER} userData={ROOM_WALLS_USER_DATA} />
 }
 
 // 상자 목록 [x, y, z(중심), 폭, 높이, 깊이, 색] → 정점 색(색 × 면 음영)을 구운 메시 하나.

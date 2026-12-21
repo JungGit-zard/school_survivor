@@ -61,10 +61,9 @@ export function solid(x, z, w, d, h, rot, tint) {
 }
 
 // 왼쪽 위 창에서 들어온 햇빛. 색을 1보다 밝게(gain) 줘서 밝은 바닥 위에서도 햇빛으로 보인다. (x, z) = 북서 모서리, w = 창 폭(Z), len = 뻗은 길이. 살대 자리는 비운다.
-export function windowLight(x, z, w, len, { alpha = 0.42, cols = 2, rows = 2, tint = '#FFF6DC' } = {}) {
+export function windowLight(x, z, w, len, { alpha = 0.42, cols = 2, rows = 2, tint = '#FFF6DC', gap = 0.1, gain = 1.3 } = {}) {
   const run = Math.hypot(SHADOW_KX, SHADOW_KZ)
   const at = (u, v) => [x + (u * SHADOW_KX) / run, z + v + (u * SHADOW_KZ) / run]
-  const gap = 0.1
   const pu = (len - gap * (cols - 1)) / cols
   const pv = (w - gap * (rows - 1)) / rows
   const out = []
@@ -72,7 +71,21 @@ export function windowLight(x, z, w, len, { alpha = 0.42, cols = 2, rows = 2, ti
     for (let j = 0; j < rows; j += 1) {
       const u = i * (pu + gap)
       const v = j * (pv + gap)
-      out.push({ pts: [at(u, v), at(u + pu, v), at(u + pu, v + pv), at(u, v + pv)], tint, gain: 1.3, alpha: Math.min(0.75, alpha * 1.4) * (1 - 0.3 * (i / cols)) })
+      out.push({ pts: [at(u, v), at(u + pu, v), at(u + pu, v + pv), at(u, v + pv)], tint, gain, alpha: Math.min(0.85, alpha * 1.4) * (1 - 0.3 * (i / cols)) })
+    }
+  }
+  return out
+}
+
+// 윤 나는 바닥에 비친 불빛: 가운데 심(w × len)은 고르게 밝고 feather 폭만큼 부드럽게 사라지는 긴 띠. 정점마다 불투명도(alphas)가 다르다.
+export function sheen(x, z, w, len, feather, alpha, tint = '#FFFFFF') {
+  const xs = [-w / 2 - feather, -w / 2, w / 2, w / 2 + feather].map((k) => x + k)
+  const zs = [-len / 2 - feather * 2, -len / 2, len / 2, len / 2 + feather * 2].map((k) => z + k)
+  const at = (i, j) => (i % 3 && j % 3 ? alpha : 0)
+  const out = []
+  for (let i = 0; i < 3; i += 1) {
+    for (let j = 0; j < 3; j += 1) {
+      out.push({ pts: [[xs[i], zs[j]], [xs[i + 1], zs[j]], [xs[i + 1], zs[j + 1]], [xs[i], zs[j + 1]]], tint, alphas: [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)] })
     }
   }
   return out

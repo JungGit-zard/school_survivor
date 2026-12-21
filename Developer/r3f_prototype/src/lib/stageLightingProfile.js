@@ -15,10 +15,11 @@ export const STAGE_LIGHTING_PROFILES = Object.freeze({
     { kind: 'spot', position: [-6, 6, 0], target: [-4.5, 0, 0], color: '#FFD9AE', intensity: 154, distance: 13.5, angle: 0.70, penumbra: 0.42 },
     { kind: 'spot', position: [1, 7, 12.5], target: [0, 0, 9], color: '#FFE08A', intensity: 188, distance: 15, angle: 0.84, penumbra: 0.36 },
   ]),
+  // stage2 복도: 회색 테라조가 중립 회색으로 읽히게 거의 흰 창빛만 쓴다(2026-12-22, 옛 파랑·호박·민트 폐기).
   stage2: freezeProfile([
-    { kind: 'spot', position: [0, 7, -18], target: [0, 0, -12], color: '#7EC8FF', intensity: 178, distance: 16, angle: 0.68, penumbra: 0.38 },
-    { kind: 'spot', position: [-5, 6, 0], target: [0, 0, 0], color: '#FFC56E', intensity: 172, distance: 14.5, angle: 0.58, penumbra: 0.46 },
-    { kind: 'spot', position: [2, 7, 17], target: [0, 0, 12], color: '#7FE7D4', intensity: 174, distance: 16, angle: 0.68, penumbra: 0.38 },
+    { kind: 'spot', position: [0, 7, -18], target: [0, 0, -12], color: '#EEF3F2', intensity: 178, distance: 16, angle: 0.68, penumbra: 0.38 },
+    { kind: 'spot', position: [-5, 6, 0], target: [0, 0, 0], color: '#FFF6E8', intensity: 105, distance: 14.5, angle: 0.58, penumbra: 0.46 },
+    { kind: 'spot', position: [2, 7, 17], target: [0, 0, 12], color: '#F1F3EC', intensity: 174, distance: 16, angle: 0.68, penumbra: 0.38 },
   ]),
   stage3: freezeProfile([
     { kind: 'spot', position: [-1, 8, -17], target: [0, 0, -11], color: '#F4F6F2', intensity: 178, distance: 17, angle: 0.70, penumbra: 0.38 },

@@ -266,7 +266,7 @@ describe('P1 — 굽기 결과', () => {
   // 변경 전과 같은 rgb 경로 + 알파 255. stage1~3 바이트가 1바이트라도 바뀌면 이 해시가 깨진다.
   const STAGE_1_TO_3_BAKE_SHA256 = {
     stage1: 'a7ef0962c240e3b019aa65382050da1425e09fa26d75584aadcc438ab7c12649',
-    stage2: '9c897eb5c76eb668b5155be64166b85e0581daa1f57015b9c8035f2956195725',
+    stage2: 'f48f193ee1b1c2967dc3ce9b348980f2237a7e0cd4c5aebde6a707887c8a07b6', // 2026-12-22 회색 테라조용 중립 창빛
     stage3: '427cd9a028dbf83c03120cb88f1777194654beee0b033cb346718d981e8bd171', // 2026-12-22 체육관 등을 흰빛으로,
   }
   const FLOOR_SIZES = { stage1: [20, 28.8], stage2: [200, 200], stage3: [200, 200] }

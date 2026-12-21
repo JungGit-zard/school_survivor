@@ -1,7 +1,6 @@
 // Stage timing and progression rules live in one place so future modes can reuse them.
 import { EXPANSION_STAGES, getExpansionStageConfig } from './expansionContent.js'
 import stage1TileUrl from '../assets/background_floor/tile_stage01_honey.webp'
-import stage2TileUrl from '../assets/background_floor/tile_stage02_corridor_cream.webp'
 import stage2EndWallUrl from '../assets/background_floor/stage02_corridor_end_wall.webp'
 import stage4TileUrl from '../assets/background_floor/tile_stage04_white_ceramic_mint.webp'
 import indoorFloorAtlasUrl from '../assets/background_floor/indoor_floor_atlas.webp'
@@ -86,8 +85,12 @@ export const STAGE_CONFIGS = {
     // 복도형: 벽/바닥/포탈/이동경계 모두 이 값에서 파생.
     mapHalfX: 7.5,
     mapHalfZ: 19.2,
-    entryAssets: Object.freeze({ textures: Object.freeze([stage2TileUrl, stage2EndWallUrl, indoorFloorAtlasUrl]), models: Object.freeze([]) }),
+    // 바닥은 절차적 테라조 캔버스(파일 없음) + 끝벽 그림 + 실내 바닥 무늬 아틀라스.
+    entryAssets: Object.freeze({ textures: Object.freeze([stage2EndWallUrl, indoorFloorAtlasUrl]), models: Object.freeze([]) }),
     slteraPass: true,
+    floorSurface: 'terrazzo', // ClassroomFloor.jsx FLOOR_SURFACES
+    roomWalls: 'schoolCorridor', // ClassroomFloor.jsx ROOM_WALLS
+    floorGrade: Object.freeze({ contrast: 1.1, saturation: 1 }), // 회색 돌바닥: 채도를 올리지 않는다
     survivalMilestones: [
       { atMs: 48_000, gold: 2, label: '복도 적응 보너스' },
       { atMs: 144_000, gold: 4, label: '탄환 회피 보너스' },

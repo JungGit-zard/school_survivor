@@ -14,9 +14,9 @@ const expectedProfiles = {
     { kind: 'spot', position: [1, 7, 12.5], target: [0, 0, 9], color: '#FFE08A', intensity: 188, distance: 15, angle: 0.84, penumbra: 0.36 },
   ],
   stage2: [
-    { kind: 'spot', position: [0, 7, -18], target: [0, 0, -12], color: '#7EC8FF', intensity: 178, distance: 16, angle: 0.68, penumbra: 0.38 },
-    { kind: 'spot', position: [-5, 6, 0], target: [0, 0, 0], color: '#FFC56E', intensity: 172, distance: 14.5, angle: 0.58, penumbra: 0.46 },
-    { kind: 'spot', position: [2, 7, 17], target: [0, 0, 12], color: '#7FE7D4', intensity: 174, distance: 16, angle: 0.68, penumbra: 0.38 },
+    { kind: 'spot', position: [0, 7, -18], target: [0, 0, -12], color: '#EEF3F2', intensity: 178, distance: 16, angle: 0.68, penumbra: 0.38 },
+    { kind: 'spot', position: [-5, 6, 0], target: [0, 0, 0], color: '#FFF6E8', intensity: 105, distance: 14.5, angle: 0.58, penumbra: 0.46 },
+    { kind: 'spot', position: [2, 7, 17], target: [0, 0, 12], color: '#F1F3EC', intensity: 174, distance: 16, angle: 0.68, penumbra: 0.38 },
   ],
   stage3: [
     { kind: 'spot', position: [-1, 8, -17], target: [0, 0, -11], color: '#F4F6F2', intensity: 178, distance: 17, angle: 0.70, penumbra: 0.38 },

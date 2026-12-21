@@ -4,7 +4,7 @@
 // 비주얼 전용이다 — 콜라이더·스폰·경고 판정과 무관하다. 물체 그림자는 여기서 그리지 않는다.
 import * as THREE from 'three'
 import { getStageBounds } from './stageConfig.js'
-import { inlay, paper, rack, tray, windowLight } from './indoorFloorRelief.js'
+import { flat, inlay, paper, sheen, tray, windowLight } from './indoorFloorRelief.js'
 import { basketballCourtZones, fitBasketballCourt } from './basketballCourt.js'
 
 export const FLOOR_PATTERN = Object.freeze({ tile: 0, parquet: 1, carpet: 2, plain: 3, stripe: 4, hazard: 5, plate: 6, boards: 7 })
@@ -117,11 +117,11 @@ function pushDecal(buffer, floor, [name, x, z, size, tint, alpha = 1, rot = 0]) 
 }
 
 // 데칼 층의 단색 볼록 다각형(위에서 볼 때 북서부터 시계 방향).
-function pushPolygon(buffer, floor, { pts, tint, gain = 1, alpha = 1 }) {
+function pushPolygon(buffer, floor, { pts, tint, gain = 1, alpha = 1, alphas = null }) {
   const start = buffer.position.length / 3
   const [u, v] = patternUv(FLOOR_PATTERN.plain, 0.5, 0.5)
   const rgb = rgbOf(tint).map((k) => k * gain)
-  pts.forEach(([x, z]) => pushVertex(buffer, floor, x, FLOOR_ART_DECAL_Y, z, u, v, rgb, alpha))
+  pts.forEach(([x, z], i) => pushVertex(buffer, floor, x, FLOOR_ART_DECAL_Y, z, u, v, rgb, alphas ? alphas[i] : alpha))
   for (let i = 1; i < pts.length - 1; i += 1) buffer.index.push(start, start + i + 1, start + i)
 }
 
@@ -148,10 +148,7 @@ const mirrorX = (rect) => [rect, [-rect[2], rect[1], -rect[0], rect[3]]]
 // 기본 좀비가 파란 교복이라 바닥에 파랑·남색을 쓰지 않는다. 싸우는 자리의 표시 그림은 작고 옅게 둔다.
 // 걸어 다니는 자리(맵 경계 안 전부 — 좀비는 벽선까지 온다)에는 깔개·띠·타일·종이처럼 납작한 것만 둔다. 충돌체 없는 물건이 서 있으면 장애물로 오해한다.
 // 솟아 보이는 그림은 맵 경계 밖에만 둔다(정본 검사: indoorFloorArt.test.js).
-// 꿀색 마루+칠판색 교단 · 크림 통로+벽돌색 벽쪽+세이지 건널목 · 단풍 코트+청록 · 청록/흰 체커+벽돌색 주방 · 장밋빛 카펫.
-
-const SHOES = Object.freeze(['#F4E7CC', '#E0AE4C', null, '#F4E7CC', '#7FA58C', '#D9785A', '#F4E7CC'])
-const shoesFrom = (n) => SHOES.map((_, i) => SHOES[(i + n * 2) % SHOES.length])
+// 꿀색 마루+칠판색 교단 · 회색 테라조 복도+창문 햇빛 · 단풍 코트+청록 · 청록/흰 체커+벽돌색 주방 · 장밋빛 카펫.
 
 // 구역 사이 문턱: 바닥과 같은 높이의 납작한 띠. 양쪽 가장자리가 똑같이 밝아 어느 쪽도 높아 보이지 않는다.
 const trim = ([x0, z0, x1, z1], tint, edge = '#F1E0BC', layer = 1) => {
@@ -214,60 +211,45 @@ function classroom() {
   return { zones, decals }
 }
 
-// ── Stage 2 복도: 크림색 통행로 + 벽돌색 벽쪽(타일 줄무늬) + 교실 문 앞 세이지색 건널목, 벽 밖 신발장 ─────────────
-const CROSSINGS = Object.freeze([-10.4, 0.2, 10.8])
+// ── Stage 2 복도: 회색 테라조(FLOOR_SURFACES terrazzo) 위에 창문 햇빛이 일정한 간격으로 비스듬히 눕는다 ─────────────
+// 시작 화면(가로 ±3.3)에는 벽이 보이지 않으므로 이 햇빛 줄이 "복도"를 말한다. 벽·문·신발장은 lib/schoolCorridorWalls.js.
+export const CORRIDOR_SUN = Object.freeze({ period: 4.8, first: -21.6, count: 9, x: -3.3, width: 2.9 })
 function corridor() {
   const { halfX, halfZ } = B('stage2')
-  const cream = '#FFF3D6'
-  const dark = '#4C3E38'
+  const outside = '#3B3A3A'
+  const skirting = '#55443A'
+  const course = '#46413D'
+  const guide = '#557A69'
   const zones = [
-    ...mirrorX([2.5, -halfZ, halfX, halfZ]).map((rect) => ({ rect, pattern: 'tile', cell: 1.25, tint: '#CC9C7E', tint2: '#D5A88B' })),
-    // 통행로 가장자리를 따라가는 진한 타일 띠
-    ...mirrorX([1.84, -halfZ, 2.5, halfZ]).map((rect) => ({ rect, pattern: 'tile', cell: 0.625, tint: '#D2AE7C', tint2: '#D9B787' })),
-    // 벽 바깥: 걸레받이와 어두운 벽 밑동
-    ...mirrorX([halfX, -halfZ, halfX + 0.28, halfZ]).map((rect) => ({ rect, tint: '#F4EBD6' })),
-    ...mirrorX([halfX + 0.28, -32, halfX + 14, 32]).map((rect) => ({ rect, tint: dark })),
-    { rect: [-halfX - 0.28, halfZ, halfX + 0.28, 32], tint: dark },
-    { rect: [-halfX - 0.28, -32, halfX + 0.28, -halfZ], tint: dark },
+    // 양쪽 벽 밑 어두운 갈색 걸레받이 줄
+    ...mirrorX([halfX - 0.34, -halfZ, halfX, halfZ]).map((rect) => ({ rect, pattern: 'carpet', cell: 0.6, tint: skirting })),
+    // 벽 바깥
+    ...mirrorX([halfX, -32, halfX + 14, 32]).map((rect) => ({ rect, tint: outside })),
+    { rect: [-halfX, halfZ, halfX, 32], tint: outside },
+    { rect: [-halfX, -32, halfX, -halfZ], tint: outside },
   ]
   const decals = []
-  const ends = [-halfZ, ...CROSSINGS.flatMap((z) => [z - 1.25, z + 1.25]), halfZ]
-  for (const [i, z] of CROSSINGS.entries()) {
-    zones.push(
-      { rect: [-halfX, z - 1.25, halfX, z + 1.25], pattern: 'tile', cell: 1.25, tint: '#6FA184', tint2: '#7BAD90', layer: 1 },
-      { rect: [-halfX, z - 1.25, halfX, z - 1.13], tint: cream, layer: 2 },
-      { rect: [-halfX, z + 1.13, halfX, z + 1.25], tint: cream, layer: 2 },
+  // 복도를 따라 끝까지 가는 어두운 테라조 띠. 반투명이라 돌 조각이 비친다.
+  for (const x of [-2.95, 2.95]) decals.push(flat([x - 0.1, -halfZ, x + 0.1, halfZ], course, 0.6))
+  // 젖은 듯한 윤: 벽 쪽 창빛이 길게 비친 두 줄과, 햇빛 사이마다 천장 형광등 두 줄이 비친 자리
+  for (const x of [-5.2, 4.7]) decals.push(...sheen(x, 0, 0.5, halfZ * 2 - 4, 0.75, 0.2))
+  for (let i = 0; i < CORRIDOR_SUN.count; i += 1) {
+    const z = CORRIDOR_SUN.first + i * CORRIDOR_SUN.period + 3.7
+    if (Math.abs(z) < halfZ - 1.4) for (const x of [2.06, 2.34]) decals.push(...sheen(x, z, 0.08, 1.7, 0.07, 0.5))
+  }
+  // 창문 햇빛: 큰 창 넉 장, 조금 떨어져 위쪽 작은 창 두 줄. 창가(왼쪽)에서 그림자와 같은 방향으로 눕는다.
+  for (let i = 0; i < CORRIDOR_SUN.count; i += 1) {
+    const z = CORRIDOR_SUN.first + i * CORRIDOR_SUN.period
+    decals.push(
+      ...windowLight(CORRIDOR_SUN.x, z, CORRIDOR_SUN.width, 3.1, { alpha: 0.6, cols: 2, rows: 3, gap: 0.16, tint: '#FFE5B8', gain: 1.18 }),
+      ...windowLight(CORRIDOR_SUN.x + 3.35, z + 3.35 * 0.525, CORRIDOR_SUN.width, 1.35, { alpha: 0.5, cols: 2, rows: 3, gap: 0.14, tint: '#FFE5B8', gain: 1.18 }),
     )
-    // 교실 번호는 화면 폭(약 ±3.3) 안에 든다. 가운데 건널목은 로사리 출발 자리라 문양을 두지 않는다(Terry: 로사리 밑 표시 금지).
-    if (i !== 1) decals.push(['crest', 0, z, 1.8, '#FFE9B4', 1])
-    for (const x of [-2.5, 2.5]) {
-      const n = i * 2 + (x > 0 ? 2 : 1)
-      decals.push([2, x - 0.52, z, 0.92, cream, 0.85], ['minus', x, z, 0.64, cream, 0.85], [n, x + 0.52, z, 0.92, cream, 0.85])
-    }
   }
-  // 벽쪽과 통행로 사이는 같은 높이의 납작한 띠
-  for (let k = 0; k < ends.length; k += 2) {
-    for (const x of [-2.5, 2.5]) zones.push(...trim([x - 0.11, ends[k], x + 0.11, ends[k + 1]], '#B5714F', cream))
-  }
-  // 교실 문 앞 발 닦는 깔개(문 자리는 Stage2CorridorDecor CORRIDOR_DOORS, 건널목 줄에 걸치지 않게 조금 옮겼다)
-  for (const [side, z] of [[-1, -10.4], [1, -6], [-1, 5], [1, 11.1]]) {
-    const x = side * 6.5
-    zones.push(...mat([x - 0.6, z - 0.8, x + 0.6, z + 0.8], '#8DB79F', cream, { pattern: 'stripe', cell: 1.2, layer: 2 }))
-  }
-  // 왼쪽 창에서 들어온 햇빛: 칸마다 하나
-  for (const z of [-17, -7.6, 3.4, 13.4]) decals.push(...windowLight(-1.65, z, 2.3, 3.6, { alpha: 0.24 }))
-  // 우측 통행 화살표: 칸마다 한 쌍, 타일에 닳아 옅게
-  for (const z of [-15.6, -5.2, 5.6, 16]) {
-    decals.push(['arrow', 1.05, z, 1.1, '#C58C4E', 0.8], ['arrow', -1.05, z - 0.6, 1.1, '#C58C4E', 0.8, Math.PI])
-  }
-  // 벽쪽 바닥의 마름모 타일 줄. 좌우 같은 간격이라 복도가 한 줄로 읽힌다.
-  const diamonds = [-17.4, -15.4, -13.4, -7.5, -5.5, -3.5, 2.8, 4.8, 6.8, 13.4, 15.4, 17.4]
-  // 벽 밖에 선 신발장: 벽에 붙었을 때 화면 위쪽에 보인다. 교실 문 자리는 비운다.
-  const shelves = [-17.2, -15, -13, -8.6, -3.4, -1.2, 2.4, 7.4, 9.4, 14.4, 16.6]
+  // 우측통행 가운데 줄(점선)과 작은 화살표. 로사리 출발 자리(z = 0 둘레)는 비운다.
+  for (let z = -18; z < 18; z += 1.6) if (Math.abs(z + 0.5) > 1.6) decals.push(flat([-0.04, z, 0.04, z + 1], guide, 0.7))
+  for (const z of [-13.2, -5.6, 4.4, 12]) decals.push(['arrow', 0.75, z, 0.62, guide, 0.62], ['arrow', -0.75, z, 0.62, guide, 0.62, Math.PI])
   decals.push(
-    ['crack', 1.3, -8, 1.1, '#B4925F', 0.55, 0.3],
-    ...diamonds.flatMap((z) => [-3.6, 3.6].flatMap((x) => inlay(x, z, 0.62, 0.62, Math.PI / 4, '#E9CFAF', '#B97B5C'))),
-    ...shelves.flatMap((z, i) => [-1, 1].flatMap((side) => rack(side * (halfX + 0.6), z, 1.1, '#A8764A', shoesFrom(i + (side > 0 ? 3 : 0)), { cols: 2 }))),
+    ['crack', 1.9, -8.2, 1, '#6E6C68', 0.5, 0.3],
     ...paper(1.6, -3.9, 0.6, 0.4), ...paper(1.2, -3.5, 0.56, -0.5), ...paper(-1.6, 2.8, 0.6, 1.1), ...paper(1.5, 13.1, 0.6, -0.3), ...paper(-1.4, -14.4, 0.6, 0.9),
   )
   return { zones, decals }

@@ -9,7 +9,8 @@ const joined = (stageId) => getStageEntryTextureUrls(stageId).join(' ')
 describe('stage entry preload mapping', () => {
   it('preloads only the selected stage floor assets', () => {
     expect(joined('stage1')).toMatch(/tile_stage01/)
-    expect(joined('stage2')).toMatch(/tile_stage02_corridor/)
+    expect(joined('stage2')).toMatch(/stage02_corridor_end_wall/)
+    expect(joined('stage2')).not.toMatch(/tile_stage0/) // 2026-12-22: 절차적 테라조 바닥이라 타일 그림을 받지 않는다
     expect(joined('stage3')).not.toMatch(/tile_stage0[12]/)
     expect(joined('stage4')).toMatch(/tile_stage04_white_ceramic/)
   })

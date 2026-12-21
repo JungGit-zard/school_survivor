@@ -167,7 +167,7 @@ export default function Stage2CorridorDecor() {
   // ── 정적 머티리얼(공유) ──
   const doorMats = useMemo(
     () => ({
-      frame: toonMat(0x6b7a80, 0.03),
+      frame: toonMat(0x6b4126, 0.03),
       dark: toonMat(0x1a2326, 0),
       leaf: toonMat(0x9c6a37, 0.03),
       glass: toonMat(0xbcd0d4, 0.14),
