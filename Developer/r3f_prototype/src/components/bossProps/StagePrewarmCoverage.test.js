@@ -188,7 +188,6 @@ const EXEMPT = Object.freeze({
   'components/Wave3bMotionLayer.jsx': `${ENTRY}: GameCanvas, streak/arm InstancedMeshes in useMemo`,
   'components/WaveRoleRingLayer.jsx': `${ENTRY}: GameCanvas, ring mesh in useMemo, hidden until used`,
   'components/ZombieInstanceLayer.jsx': `${ENTRY}: GameCanvas, every body/outline/cue/bar/accessory pool built at mount`,
-  'components/MiniHealthBar.jsx': 'plain MeshBasicMaterial (no map) mounted with bosses/specials — same program key as the plain basic materials already compiled at entry',
   // 버스 판(보너스 판) 전용: BusRampageScene이 기사 컷 동안 숨겨 미리 만들고 자기 gl.compile로 컴파일한다.
   'components/CoastRunZombieLayer.jsx': 'bus round only — BusRampageScene prebuilds it hidden during the driver cut and compiles it there',
   'components/RampageBus.jsx': 'bus round only — BusRampageScene prebuilds it hidden during the driver cut and compiles it there',
