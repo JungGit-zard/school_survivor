@@ -6,15 +6,16 @@ import { getClassicCartPlacements } from '../../lib/classicCartStalls.js'
 import { fitBasketballCourt } from '../../lib/basketballCourt.js'
 
 // Rule: stage1(교실, mapHalfX=10 / mapHalfZ=14.4) = 칠판(-Z)을 보는 줄 맞춘 책걸상(2026-12-22, 실제 한국 교실 기준).
-//  1) 줄: classroomSeat는 x = ±2.35(안쪽 두 줄), ±8.4(창가·복도 쪽 바깥 두 줄) / z = ±2.35, ±5.25 에만 둔다. 안쪽 줄은 4벌씩, 바깥 줄은 3벌씩이다.
-//     바깥 줄을 안쪽으로 당기거나 벌수를 늘리면 슬테라가 책상 사이에 끼여 뚫고 나가는 일이 는다(x=±6.6에서 11%, ±8.4에서 4.6%).
+//  1) 줄: classroomSeat는 x = ±2.9 / z = ±4.6, ±8.2 에만 둔다. 두 줄에 4벌씩, 모두 8벌이다(배치 F).
+//     balanceqa 봇 사망률 실측(2026-12-22): 라이브 37%, 14벌(x ±2.35·±8.4 / z ±2.35·±5.25) 46%, 배치 F 35%.
+//     시작점 옆 책상을 가깝게 당기거나 벌수를 늘리려면 사망률을 다시 재야 한다.
 //     줄 안의 책걸상은 이 한 종류뿐이다. 살짝 틀어진 것(|회전| ≤ 0.1)과 넘어진 것(variant 'toppled')도 같은 자리에 있다.
 //  2) 시작점: 모든 콜라이더는 (0, 0)에서 2.4 이상 떨어진다.
 //  3) 가운데(|x| < 6 이고 |z| < 12): solid는 책걸상 8벌까지, 다른 solid는 없다.
 //  4) 통로: 모든 solid 두 개 사이 틈은 가로나 세로로 1.6 이상이다. 벽과의 틈은 0.272 이하(막힘)이거나 0.847 이상(가장 넓은 일반 좀비 0.747이 지나간다).
 //  5) 옛 책상·의자(classroomDesk / classroomChair)는 줄 밖 — 교실 뒷벽에 붙은 자리(z ≥ 12, 뒤로 돌아 들어갈 틈 없음), 칠판 옆(z ≤ -12), 바깥쪽(|x| ≥ 6)의 빈자리 — 에만 둔다.
 //  6) 교탁은 칠판 앞 가운데(|z| ≥ 12). 쓰러진 학생은 콜라이더가 없고 통로에 누워 있다.
-//  7) 막는 상자(getStageObjectSightObstacles)는 모두 합쳐 30개까지. 공격 안전 계산은 32개(EXPANSION_SAFETY_LIMITS.obstacles)를 넘으면
+//  7) 막는 상자(getStageObjectSightObstacles)는 모두 합쳐 24개까지(지금 24개). 공격 안전 계산은 32개(EXPANSION_SAFETY_LIMITS.obstacles)를 넘으면
 //     그 스테이지의 확장 적·보스 공격을 아예 내지 않는다.
 //  감시: stageObjectPlacements.test.js 「Stage 1 classroom rows」.
 // Rule: stage4(급식실/주방, mapHalfX=9.36 / mapHalfZ=16)는 프랍 X를 새 가로 경계에 맞게 재배치하고,
@@ -55,20 +56,14 @@ export const STAGE_OBJECT_PLACEMENTS = {
     { id: 'user-classPresidentStudent-msl7serx-1', type: 'classPresidentStudent', position: [-4.54, 0, -6.587], rotation: [0, 0, 0], scale: 0.3673, props: { variant: 'faceUp' } },
     // 칠판 앞 교탁과 줄 맞춘 책걸상(책상+의자 한 벌 = 콜라이더 한 상자 1.1 × 1.2).
     { id: 'stage1-podium', type: 'teacherPodium', position: [0, 0, -12.55], rotation: [0, 0, 0], scale: 1 },
-    { id: 'stage1-seat-w-1', type: 'classroomSeat', position: [-2.35, 0, -5.25], rotation: [0, 0.04, 0], scale: 1, props: { variant: 'notebook' } },
-    { id: 'stage1-seat-w-2', type: 'classroomSeat', position: [-2.35, 0, -2.35], rotation: [0, 0, 0], scale: 1, props: { variant: 'books' } },
-    { id: 'stage1-seat-w-3', type: 'classroomSeat', position: [-2.35, 0, 2.35], rotation: [0, -0.05, 0], scale: 1, props: { variant: 'notebook' } },
-    { id: 'stage1-seat-w-4', type: 'classroomSeat', position: [-2.35, 0, 5.25], rotation: [0, 0.1, 0], scale: 1, props: { variant: 'bag' } },
-    { id: 'stage1-seat-e-1', type: 'classroomSeat', position: [2.35, 0, -5.25], rotation: [0, 0, 0], scale: 1, props: { variant: 'toppled' } },
-    { id: 'stage1-seat-e-2', type: 'classroomSeat', position: [2.35, 0, -2.35], rotation: [0, -0.03, 0], scale: 1, props: { variant: 'bag' } },
-    { id: 'stage1-seat-e-3', type: 'classroomSeat', position: [2.35, 0, 2.35], rotation: [0, 0, 0], scale: 1, props: { variant: 'notebook' } },
-    { id: 'stage1-seat-e-4', type: 'classroomSeat', position: [2.35, 0, 5.25], rotation: [0, -0.04, 0], scale: 1, props: { variant: 'books' } },
-    { id: 'stage1-seat-ww-1', type: 'classroomSeat', position: [-8.4, 0, -5.25], rotation: [0, 0, 0], scale: 1, props: { variant: 'tidy' } },
-    { id: 'stage1-seat-ww-2', type: 'classroomSeat', position: [-8.4, 0, -2.35], rotation: [0, 0.05, 0], scale: 1, props: { variant: 'bag' } },
-    { id: 'stage1-seat-ww-3', type: 'classroomSeat', position: [-8.4, 0, 2.35], rotation: [0, 0, 0], scale: 1, props: { variant: 'toppled' } },
-    { id: 'stage1-seat-ee-2', type: 'classroomSeat', position: [8.4, 0, -2.35], rotation: [0, 0, 0], scale: 1, props: { variant: 'tidy' } },
-    { id: 'stage1-seat-ee-3', type: 'classroomSeat', position: [8.4, 0, 2.35], rotation: [0, 0.04, 0], scale: 1, props: { variant: 'notebook' } },
-    { id: 'stage1-seat-ee-4', type: 'classroomSeat', position: [8.4, 0, 5.25], rotation: [0, 0, 0], scale: 1, props: { variant: 'bag' } },
+    { id: 'stage1-seat-w-1', type: 'classroomSeat', position: [-2.9, 0, -8.2], rotation: [0, 0.04, 0], scale: 1, props: { variant: 'notebook' } },
+    { id: 'stage1-seat-w-2', type: 'classroomSeat', position: [-2.9, 0, -4.6], rotation: [0, 0, 0], scale: 1, props: { variant: 'books' } },
+    { id: 'stage1-seat-w-3', type: 'classroomSeat', position: [-2.9, 0, 4.6], rotation: [0, -0.05, 0], scale: 1, props: { variant: 'notebook' } },
+    { id: 'stage1-seat-w-4', type: 'classroomSeat', position: [-2.9, 0, 8.2], rotation: [0, 0.1, 0], scale: 1, props: { variant: 'bag' } },
+    { id: 'stage1-seat-e-1', type: 'classroomSeat', position: [2.9, 0, -8.2], rotation: [0, 0, 0], scale: 1, props: { variant: 'toppled' } },
+    { id: 'stage1-seat-e-2', type: 'classroomSeat', position: [2.9, 0, -4.6], rotation: [0, -0.03, 0], scale: 1, props: { variant: 'bag' } },
+    { id: 'stage1-seat-e-3', type: 'classroomSeat', position: [2.9, 0, 4.6], rotation: [0, 0, 0], scale: 1, props: { variant: 'notebook' } },
+    { id: 'stage1-seat-e-4', type: 'classroomSeat', position: [2.9, 0, 8.2], rotation: [0, -0.04, 0], scale: 1, props: { variant: 'books' } },
   ],
   stage2: [
     {

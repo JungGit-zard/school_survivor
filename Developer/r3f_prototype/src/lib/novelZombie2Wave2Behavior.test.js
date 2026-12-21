@@ -25,7 +25,7 @@ import { getStageObjectSightObstacles } from '../components/StageObjects/stageOb
 
 // 2차 신규 좀비 2차분(wave 2, 2026-11-15): E90 숙제 걷기 당번 · E91 교과서 미믹 · E92 기관사(치프) · E95 줄넘기 듀오(치프).
 // 못박는 것: 예고 중 피해 0, 예고 때 확정한 방향·자리 고정, 옆으로 비키면 피해 0, 공격이 예고선 밖으로 나가지 않음,
-// 정지한 플레이어는 공격형에게 60초 안에 맞음, 버프·지휘 대상 제외, 동시 150 상한, Stage 3 장애물 39개 대응.
+// 정지한 플레이어는 공격형에게 60초 안에 맞음, 버프·지휘 대상 제외, 동시 150 상한, 장애물이 상한(32)을 넘는 방 대응.
 
 const DT = 1 / 60
 const BOUNDS = { halfX: 7.5, halfZ: 19.2 }
@@ -662,8 +662,10 @@ describe('E95 긴줄넘기 듀오(치프, 두 몸)', () => {
     expect(damage).toBeGreaterThan(0)
   })
 
-  it('Stage 3 체육관 장애물(39개 > 상한 32)에서도 가까운 32개로 줄 안전 기하를 만든다', () => {
-    const obstacles = getStageObjectSightObstacles('stage3')
+  // 2026-12-22 코트 개편으로 Stage 3 실제 장애물은 39 → 30개(상한 아래)가 됐다. 상한을 넘는 방은 실제 체육관에 벽 쪽 상자 12개를 더 놓아 만든다.
+  it('장애물이 상한(32)을 넘는 체육관에서도 가까운 32개로 줄 안전 기하를 만든다', () => {
+    const wallBoxes = Array.from({ length: 12 }, (_, i) => ({ id: `box-${i}`, x: i % 2 ? 7 : -7, z: -15 + Math.floor(i / 2) * 6, halfX: 0.3, halfZ: 0.3, rotationY: 0 }))
+    const obstacles = [...getStageObjectSightObstacles('stage3'), ...wallBoxes]
     expect(obstacles.length).toBeGreaterThan(EXPANSION_SAFETY_LIMITS.obstacles)
     const near = novel2NearSafetyObstacles(obstacles, 0, 0, 0, 0)
     expect(near.length).toBeLessThanOrEqual(EXPANSION_SAFETY_LIMITS.obstacles)

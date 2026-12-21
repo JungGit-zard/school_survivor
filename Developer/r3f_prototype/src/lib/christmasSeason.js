@@ -39,8 +39,8 @@ export const CHRISTMAS_SNOWMAN_FOOTPRINT = 0.42
 //  - stage5 방송실 교실: 서쪽 책상 열 사이 가로 통로(호출 레인 L1·L2 사이 — 레인 위가 아니다), 눈사람은 트리 앞
 const SNOWMAN_LEFT = Object.freeze([-1.75, 0.45])
 export const CHRISTMAS_STAGE_DECOR = Object.freeze({
-  // stage1 교실(2026-12-22): 줄 맞춘 책걸상 콜라이더를 피해 왼쪽 안줄의 두 책상 사이 통로로 1u 올렸다.
-  stage1: Object.freeze({ x: -1.9, z: -3.8, snowman: SNOWMAN_LEFT }),
+  // stage1 교실: 왼쪽 앞 책상(-2.9, -4.6)과 시작점 사이 빈 마루(책걸상 배치 F, 2026-12-22 — 라이브와 같은 자리).
+  stage1: Object.freeze({ x: -1.4, z: -2.8, snowman: SNOWMAN_LEFT }),
   stage2: Object.freeze({ x: -1.4, z: -2.8, snowman: SNOWMAN_LEFT }),
   stage3: Object.freeze({ x: -1.4, z: -2.8, snowman: SNOWMAN_LEFT }),
   stage4: Object.freeze({ x: -1.4, z: 4.2, snowman: SNOWMAN_LEFT }),

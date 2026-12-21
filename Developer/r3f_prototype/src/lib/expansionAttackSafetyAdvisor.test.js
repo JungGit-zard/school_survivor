@@ -1,6 +1,6 @@
 import {afterEach,expect,it} from 'vitest'
 import {certifyExpansionEscape,expansionSafetyContext,EXPANSION_SAFETY_LIMITS} from './expansionAttackSafety.js'
-import {createExpansionAttackState,stepExpansionAttack,clearExpansionAttacks} from './expansionAttackRuntime.js'
+import {createExpansionAttackState,stepExpansionAttack,clearExpansionAttacks,expansionAttackContains} from './expansionAttackRuntime.js'
 const args={x:0,z:0,playerX:0,playerZ:0,playing:true,alive:true,gameKey:0,hpRatio:1,deltaMs:2500,halfX:7.5,halfZ:19.2,obstacles:[]}
 afterEach(clearExpansionAttacks)
 it('rejects a full-width escape corridor crossing a surrounding active hazard even with safe endpoints',()=>{
@@ -55,6 +55,19 @@ it('profiles bounded authored obstacle work at cap150 and retains locked geometr
  const ft=performance.now();for(let f=0;f<10;f++)states.forEach(s=>stepExpansionAttack(s,{...a,deltaMs:16}))
  expect(snaps.map(s=>JSON.stringify(s.safetyWork))).toEqual(receipts);snaps.forEach((s,i)=>expect(s.safetyPolygons).toBe(geometry[i]))
  console.log('ATTACK_SAFETY_WINDUP_PROFILE',JSON.stringify({actors:150,admitted:snaps.length,startupMs,tenFramesMs:performance.now()-ft,work:snaps.map(s=>s.safetyWork)}))
+})
+// 2026-12-22 스1 교실(가구 24개)에서 발견: 고리·원 셋 공격이 멀리 있는 가구까지 시야 계산에 넣다가 한도를 넘어 조용히 사라졌다.
+it('far furniture neither silences an attack nor changes its shape; near furniture still clips it',()=>{
+ const far=Array.from({length:EXPANSION_SAFETY_LIMITS.obstacles-1},(_,i)=>({x:-6+(i%7)*2,z:(i%2?1:-1)*(9+Math.floor(i/7)*1.5),halfX:.5,halfZ:.5}))
+ const near={x:1.8,z:-1.4,halfX:.4,halfZ:.3,rotationY:.2}
+ const fire=(type,patternIndex,obstacles)=>{clearExpansionAttacks();const s=createExpansionAttackState(type,'far');s.patternIndex=patternIndex;stepExpansionAttack(s,{...args,obstacles});return s.snapshot}
+ for(const [type,index] of [['B06',1],['B07',0],['B07',1]]){
+  const alone=fire(type,index,[near]),crowded=fire(type,index,[near,...far]),open=fire(type,index,[])
+  expect(crowded,`${type}/${index}`).toBeTruthy();expect(crowded.safetyWork.exhausted).toBe(false)
+  const hits=s=>{let out='';for(let x=-5;x<=5;x+=.23)for(let z=-5;z<=5;z+=.23)out+=expansionAttackContains(s,x,z)?1:0;return out}
+  expect(hits(crowded)).toBe(hits(alone))
+  if(type==='B07'&&index===1)expect(hits(crowded)).not.toBe(hits(open))
+ }
 })
 it('returns no certificate on over-budget layouts, not a partially clipped damaging attack',()=>{
  const state=createExpansionAttackState('B09','budget')

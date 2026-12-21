@@ -181,12 +181,23 @@ function classroom() {
     { rect: [-halfX - 0.06, halfZ + 3.4, halfX + 0.06, out], tint: dark },
   ]
   const chalkDust = '#E9E4D6'
+  // 펼쳐진 공책 + 연필: 책걸상이 없는 양옆 자리용. 납작한 그림이고, 줍는 교과서(파랑·빨강 표지)와 헷갈리지 않게 흰 속지만 보인다.
+  const openNotebook = (x, z, rot) => {
+    const at = (u, v) => [x + u * Math.cos(rot) - v * Math.sin(rot), z + u * Math.sin(rot) + v * Math.cos(rot)]
+    return [
+      ...paper(...at(-0.21, 0), 0.58, rot), ...paper(...at(0.21, 0), 0.58, rot),
+      ...inlay(x, z, 0.03, 0.58, rot, '#B9AE98'),
+      ...inlay(...at(0.62, 0.1), 0.05, 0.4, rot + 0.5, '#D9A62E'),
+    ]
+  }
   const decals = [
     // 왼쪽 창 햇빛: 창마다 한 자리씩 널 위로 길게 눕는다
     ...[-12.6, -7.7, -2.8, 2.1, 7].flatMap((z) => windowLight(-9.6, z, 2.8, 9.4, { alpha: 0.26, cols: 4, rows: 2 })),
     ['scuff', -1.2, -11.4, 1.3, chalkDust, 0.35, 0.3], ['scuff', 1.6, -11.2, 1.1, chalkDust, 0.3, -0.4],
     ['scuff', 0.7, 3.6, 1.2, '#5E4A38', 0.3, 0.8], ['scuff', -4.3, 0.9, 1.1, '#5E4A38', 0.28, -0.5], ['scuff', 4.4, -3.9, 1.2, '#5E4A38', 0.28, 0.2],
     ...paper(1.2, -4.1, 0.5, 0.5), ...paper(-0.9, 5.6, 0.5, -0.35), ...paper(4.6, 1.2, 0.5, 0.9), ...paper(-4.7, 6.9, 0.5, 0.2), ...paper(3.2, 9.4, 0.5, -0.7), ...paper(-1.6, -9.2, 0.5, 0.3),
+    ...openNotebook(6.3, -4.4, 0.35), ...openNotebook(-6.6, -4.9, -0.3), ...openNotebook(6.1, 6.3, -0.5), ...openNotebook(-7.3, 4, 0.25),
+    ...paper(7.6, -5.4, 0.5, -0.4), ...paper(-8.1, -1.9, 0.5, 0.7), ...paper(8, 3.2, 0.5, 0.2), ...paper(7.4, 7.1, 0.5, 1), ...paper(-6.3, 2.6, 0.5, -0.6), ...paper(1.5, -7, 0.5, -0.2), ...paper(-0.8, -6.6, 0.5, 0.8),
   ]
   return { zones, decals }
 }

@@ -130,12 +130,19 @@ export function buildExpansionSafetyGeometry(s,ctx){
  // Grid lines emit from their own fixed centres, not from the boss-to-player ray.
  const origins=s.shape==='grid'?s.lineOffsetsUnits.flatMap(o=>[[s.originXZ[0]+o,s.originXZ[1]],[s.originXZ[0],s.originXZ[1]+o]]):s.shape==='three_disks'?s.offsetsUnits.map(([ox,oz])=>[s.originXZ[0]+ox,s.originXZ[1]+oz]):null
  const cache=new Map()
+ // 이 공격이 닿는 거리 밖의 장애물은 그 안을 가릴 수 없다 → 시야 계산에서 뺀다(피해 모양은 그대로, 계산량만 준다).
+ // 빼지 않으면 방에 가구가 20개쯤 되는 순간 고리(128조각)·원 셋 공격이 계산 한도를 넘어 아무 예고 없이 사라진다(2026-12-22 스1 책걸상 배치에서 발견).
+ const withinReach=([ox,oz])=>{
+  let reach=0
+  authored.forEach((poly,i)=>{const o=origins?.[i]??s.originXZ;if(o[0]===ox&&o[1]===oz)for(const [vx,vz]of poly)reach=Math.max(reach,Math.hypot(vx-ox,vz-oz))})
+  return ctx.obstacles.filter(o=>isStageObjectSightBlocked({x:ox,z:oz},{x:ox,z:oz},[o],reach+.01))
+ }
  authored.forEach((poly,index)=>{
   const clipped=clip(poly,bounds);if(!clipped.length)return
   const sourceIndex=poly.sourceIndex??(s.shape==='three_disks'?index:0)
   if(!ctx.obstacles.length){clipped.sourceIndex=sourceIndex;pieces.push(clipped);return}
   const origin=origins?.[index]??s.originXZ,key=origin.join(',')
-  let visible=cache.get(key);if(!visible){visible=visibility(origin,ctx);cache.set(key,visible)}
+  let visible=cache.get(key);if(!visible){visible=visibility(origin,{...ctx,obstacles:withinReach(origin)});cache.set(key,visible)}
   for(let i=0;i<visible.length;i++){
    const triangle=ccw([origin,visible[i],visible[(i+1)%visible.length]])
    if(Math.abs(cross(triangle[0],triangle[1],triangle[2]))<EPS)continue

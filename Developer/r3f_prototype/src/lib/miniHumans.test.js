@@ -210,8 +210,10 @@ describe('스테이지 배치 안전(콜라이더·프롭·플레이어 시작�
 
   it.each(STAGES)('%s: 프롭 콜라이더 위는 거른다', (stageId) => {
     const colliders = getStageObjectColliders(stageId)
+    // 프롭 원점이 아니라 실제로 막는 상자의 가운데를 본다: 농구 골대는 원점이 바스켓 밑이고 막는 받침은 3.25 m 뒤에 선다.
     for (const collider of colliders.slice(0, 5)) {
-      expect(miniHumanPlacementProblems(stageId, { x: collider.position[0], z: collider.position[2] }), collider.id).toContain('overlaps a prop collider')
+      const { x, z } = new THREE.Vector3(...collider.parts[0].position).applyEuler(new THREE.Euler(...collider.rotation)).add(new THREE.Vector3(...collider.position))
+      expect(miniHumanPlacementProblems(stageId, { x, z }), collider.id).toContain('overlaps a prop collider')
     }
   })
 

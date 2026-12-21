@@ -122,13 +122,13 @@ describe('stage object placements', () => {
     expect([...studentVariants].every((variant) => UNCONSCIOUS_STUDENT_VARIANTS[variant])).toBe(true)
   })
 
-  it('keeps the 21 old Stage 1 props plus 14 row seats and one podium in the visible envelope', () => {
+  it('keeps the 21 old Stage 1 props plus 8 row seats and one podium in the visible envelope', () => {
     const placements = getStageObjectPlacements('stage1')
     const { halfX, halfZ } = getStageBounds('stage1')
 
     expect(pinned.stage1).toHaveLength(21)
-    expect(placements).toHaveLength(36)
-    expect(placements.filter(({ type }) => type === 'classroomSeat')).toHaveLength(14)
+    expect(placements).toHaveLength(30)
+    expect(placements.filter(({ type }) => type === 'classroomSeat')).toHaveLength(8)
     expect(placements.filter(({ type }) => type === 'teacherPodium')).toHaveLength(1)
     expect(placements.filter(({ type }) => type === 'classroomSeat').every(({ props }) => props.variant in CLASSROOM_SEAT_VARIANTS)).toBe(true)
     expect(STAGE_OBJECT_PLACEMENTS.stage1.every(isStage1VisiblePropPlacement)).toBe(true)
@@ -743,7 +743,7 @@ function classroomRowViolations(placements) {
   for (const a of solids) {
     const row = a.type === 'classroomSeat'
     if (row) {
-      if (!near(Math.abs(a.x), [2.35, 8.4]) || !near(Math.abs(a.z), [2.35, 5.25])) out.push(`${a.id}: off the rows`)
+      if (!near(Math.abs(a.x), [2.9]) || !near(Math.abs(a.z), [4.6, 8.2])) out.push(`${a.id}: off the rows`)
       if (Math.abs(a.angle) > 0.1) out.push(`${a.id}: skewed more than 0.1`)
     } else if (a.type === 'teacherPodium') {
       if (Math.abs(a.x) > 1e-9 || a.z > -12) out.push(`${a.id}: podium not at the board`)
@@ -768,18 +768,22 @@ describe('Stage 1 classroom rows', () => {
 
   it('follows the written rule: straight rows facing the board, clear start, 8 seats in the centre, 1.6 aisles', () => {
     expect(classroomRowViolations(placements)).toEqual([])
+    // 배치 F: 두 줄 × 4벌, 자리마다 정확히 한 벌.
+    const spots = placements.filter(({ type }) => type === 'classroomSeat').map(({ position: [x, , z] }) => `${x},${z}`)
+    expect(spots).toHaveLength(8)
+    expect(new Set(spots).size).toBe(8)
   })
 
   it('stays under the attack-safety obstacle limit (over it, expansion attacks silently never fire)', () => {
-    expect(getStageObjectSightObstacles('stage1').length).toBeLessThanOrEqual(30)
-    expect(30).toBeLessThan(EXPANSION_SAFETY_LIMITS.obstacles)
+    expect(getStageObjectSightObstacles('stage1').length).toBeLessThanOrEqual(24)
+    expect(24).toBeLessThan(EXPANSION_SAFETY_LIMITS.obstacles)
   })
 
   it('catches a broken rule (negative test)', () => {
     expect(classroomRowViolations(moved('stage1-seat-w-2', { position: [-1.2, 0, -1.2] })).join()).toMatch(/off the rows.*too close to the start/)
     expect(classroomRowViolations(moved('stage1-seat-e-3', { rotation: [0, 0.6, 0] })).join()).toMatch(/skewed/)
-    expect(classroomRowViolations(moved('stage1-seat-e-3', { position: [2.35, 0, 3.6] })).join()).toMatch(/aisle/)
+    expect(classroomRowViolations(moved('stage1-seat-e-3', { position: [2.9, 0, 6.2] })).join()).toMatch(/aisle/)
     expect(classroomRowViolations(moved('stage1-desk-se-01', { position: [0, 0, 9] })).join()).toMatch(/old prop in the fighting area.*centre holds 9 solids/)
-    expect(classroomRowViolations(moved('stage1-seat-ee-2', { position: [8.9, 0, -2.35] })).join()).toMatch(/wall gap/)
+    expect(classroomRowViolations(moved('stage1-seat-e-2', { position: [8.9, 0, -4.6] })).join()).toMatch(/wall gap/)
   })
 })
