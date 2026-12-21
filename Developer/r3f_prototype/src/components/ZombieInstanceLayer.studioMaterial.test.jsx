@@ -29,6 +29,10 @@ const { applyStudioTuning, tuneStudioColorInto } = await import('./StudioTunedGr
 const { DEFAULT_STUDIO_TUNING, normalizeStudioTuning } = await import('../lib/graphicsStudioConfig.js')
 const { commitFirebaseStudioRuntime } = await import('../lib/studioRuntimeState.js')
 const { enemyPool, playerPos } = await import('../lib/refs.js')
+// 2026-12-21: crowd bodies carry a per-zombie shade (lib/crowdShade.js); expected colours apply the same shade.
+const { applyCrowdShade, crowdShadeOf } = await import('../lib/crowdShade.js')
+// The one live zombie (render slot 0 after a fresh spawn): read its pool slot, the pool reuses slots LIFO.
+const shaded = (color, poolIndex = enemyPool.active.indexOf(1)) => applyCrowdShade(color, crowdShadeOf(enemyPool, poolIndex))
 
 function collect(el, out = []) {
   if (!el) return out
@@ -148,7 +152,8 @@ describe('ZombieInstanceLayer Studio material frame path', () => {
     frame()
     const table = buildPooledStudioMaterialTable(1, 'zombie-e01', { 'zombie-e01': E01_TUNING })
     bodies[0].getColorAt(0, c)
-    expect(c.r).toBeCloseTo(table[0], 6); expect(c.g).toBeCloseTo(table[1], 6); expect(c.b).toBeCloseTo(table[2], 6)
+    const tableColor = shaded(new THREE.Color(table[0], table[1], table[2]))
+    expect(c.r).toBeCloseTo(tableColor.r, 6); expect(c.g).toBeCloseTo(tableColor.g, 6); expect(c.b).toBeCloseTo(tableColor.b, 6)
     expect(bodies[0].userData.instanceEmissive.array[0]).toBeCloseTo(0.7, 6)
     const outline = outlines[0].userData.instanceOutline
     expect(Array.from(outline.array.slice(0, 4)).map((v) => Number(v.toFixed(5)))).toEqual([table[4], table[5], table[6], table[7]].map((v) => Number(v.toFixed(5))))
@@ -162,7 +167,7 @@ describe('ZombieInstanceLayer Studio material frame path', () => {
     expect(Array.from(outline.array.slice(0, 4))).toEqual(Array.from(new Float32Array([base.r, base.g, base.b, DEFAULT_STUDIO_TUNING.outlineOpacity])))
     frame()
     bodies[0].getColorAt(0, c)
-    expect(c.getHex()).toBe(new THREE.Color(paint.skin).getHex())
+    expect(c.getHex()).toBe(shaded(new THREE.Color(paint.skin)).getHex())
   })
 
   it('uploads colour, glow and hull size only when a slot changes, and never loses a slot', () => {
@@ -178,7 +183,7 @@ describe('ZombieInstanceLayer Studio material frame path', () => {
     clearPool(); spawn('E01', 0, 1); frame()
     expect(colors.updateRanges).toEqual([{ start: 0, count: 6 }])
     bodies[0].getColorAt(0, c)
-    expect(c.getHex()).toBe(new THREE.Color(paint.skin).getHex())
+    expect(c.getHex()).toBe(shaded(new THREE.Color(paint.skin)).getHex())
   })
 
   it('E07 bodies beyond the face-layer slots take the E07 Studio root transform', () => {

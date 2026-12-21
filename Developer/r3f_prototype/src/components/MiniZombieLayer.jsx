@@ -49,6 +49,7 @@ import { getMiniZombieAssets } from '../lib/miniZombieGeometry.js'
 import { MINI_POSE_BOB, MINI_POSE_LIFT, MINI_POSE_OFFSET, MINI_POSE_PROP_LIFT, MINI_POSE_PROP_SPIN, MINI_POSE_ROOT_ROLL, MINI_POSE_ROOT_YAW, createMiniPose, fillMiniZombiePose } from '../lib/miniZombiePose.js'
 import { createMiniBodyTransform, createMochiDrawMemory, miniBodyTransformInto, miniInstanceTintInto, miniPoseStyleFor, novel2ReducedMotion } from '../lib/novelZombie2Wave3Visuals.js'
 import { phase as pooledPhase } from './ZombieInstanceLayer.jsx'
+import { applyCrowdShade, crowdShadeOf } from '../lib/crowdShade.js'
 import { ENEMY_RENDER_CULLED, ENEMY_VISUAL_WORLD_SCALE, POOLED_ENEMY_CAPACITY, SPAWN_REVEAL_MS, getPooledEnemyAnimationTime, getPooledEnemyRenderTier } from './PooledEnemyVisuals.js'
 
 export const MINI_ZOMBIES_URL = miniZombiesUrl
@@ -512,6 +513,8 @@ function MiniZombieLayerInner({ resetKey, pickVariant, propScale = DEFAULT_PROP_
         color.setRGB(flashing ? FLASH_GAIN : 1, flashing ? FLASH_GAIN : 1, flashing ? FLASH_GAIN : 1)
         // wave 3: E101 용지 걸림 = 빨간 오류 깜박임(피격 플래시가 우선).
         if (!flashing && miniInstanceTintInto(tint, pool, i, miniBehaviorClockSec())) color.setRGB(tint[0], tint[1], tint[2])
+        // 무리 속 한 마리씩 갈라 보이게: 슬롯·세대로 정한 작은 명도·색온도 차(lib/crowdShade.js). 섬광·오류 깜박임은 그대로.
+        else if (!flashing) applyCrowdShade(color, crowdShadeOf(pool, i))
         if (set.torsoIndex >= 0) composePart(torsoMat, base, set.entries[set.torsoIndex], out)
         for (let k = 0; k < set.entries.length; k += 1) {
           const entry = set.entries[k]

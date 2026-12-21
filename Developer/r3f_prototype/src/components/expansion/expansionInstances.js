@@ -6,6 +6,7 @@ import { getToonGradient } from '../../lib/toon.js'
 import { ZOMBIE_LOOKS } from '../../lib/zombieLooks.js'
 import { createCharacterShadowMesh, writeCharacterShadow, writePuffShadow, ZOMBIE_SHADOW_HEIGHT, ZOMBIE_SHADOW_WIDTH } from '../../lib/planarShadow.js'
 import { crowdLeafHex } from '../../lib/crowdPalette.js'
+import { applyCrowdShade, crowdShadeOf } from '../../lib/crowdShade.js'
 import { beginLookAccessories, createLookAccessoryMeshes, disposeLookAccessoryMeshes, endLookAccessories, getLookAccessoryPlan, writeLookAccessories } from '../zombieLookAccessories.js'
 
 // Look variants (lib/zombieLooks.js, E19/E21 in Stage 6): per-instance colour multipliers on the existing
@@ -15,6 +16,7 @@ const LOOKS_BY_CODE=new Map(Object.values(EXPANSION_VISUALS).filter(d=>!d.boss&&
 const TYPE_BY_CODE=new Map(Object.values(EXPANSION_VISUALS).map(d=>[d.typeCode,d.id]))
 const LOOK_FIELD_BY_LEAF={coat:'shirt',sleeveL:'shirt',sleeveR:'shirt',trouserL:'pants',trouserR:'pants','head-shell':'skin',handL:'skin',handR:'skin','gear-cap':'cap','gear-cap-brim':'cap',shoeL:'shoe',shoeR:'shoe'}
 const WHITE=new THREE.Color(1,1,1)
+const shaded=new THREE.Color() // scratch: crowd shade × look colour (lib/crowdShade.js)
 // Health bars: the same yellow fill as every other zombie bar (ZombieInstanceLayer / MiniHealthBar), hidden at full HP.
 export const HEALTH_BAR_FULL=.9999
 
@@ -200,14 +202,14 @@ export function updateExpansionInstances(state,pool,{time=0,cameraQuaternion,red
    const root=state.rigs.get(code),plan=state.posePlans.get(code)
    animateExpansionRig(root,time+i*.31,phaseOf(pool.state[i]),reducedMotion)
    const looks=LOOKS_BY_CODE.get(code),lookIndex=looks&&pool.look?pool.look[i]:0,look=lookIndex?looks[lookIndex]:null
-   const flashing=pool.hitFlashTimer[i]>0
+   const flashing=pool.hitFlashTimer[i]>0,shade=flashing?0:crowdShadeOf(pool,i)
    p.set(x,y,z);e.set(0,pool.yaw[i]||0,0);q.setFromEuler(e);s.set(scale*(look?.scale?.[0]??1),scale*(look?.scale?.[1]??1),scale*(look?.scale?.[0]??1));parent.compose(p,q,s)
    poseJoints(plan,parent)
-   for(const {bucket,flashBucket,flashColor,lookMul,pose}of state.entries.get(code)) {
+   for(const {bucket,flashBucket,flashColor,lookMul,pose,leaf}of state.entries.get(code)) {
      const target=flashing&&flashBucket?flashBucket:bucket
      const slot=target.count++
      target.mesh.setMatrixAt(slot,linkedWorld(matrix,plan,parent,pose))
-     target.mesh.setColorAt(slot,flashing?(flashColor??WHITE):(lookMul?.[lookIndex]||WHITE))
+     target.mesh.setColorAt(slot,flashing?(flashColor??WHITE):applyCrowdShade(shaded.copy(lookMul?.[lookIndex]||WHITE),leaf.userData.expansionOutline?0:shade))
    }
    if(look?.acc.length) {
      const frames=state.lookFrames.get(code)

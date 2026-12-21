@@ -28,6 +28,7 @@ import { ENEMY_RENDER_CULLED, POOLED_ENEMY_CAPACITY, SPAWN_REVEAL_MS, getPooledE
 import { ZOMBIE_LOOKS } from '../lib/zombieLooks.js'
 import { createCrowdOutlineMaterial, installInstanceOutline } from '../lib/crowdOutline.js'
 import { CROWD_ATLAS_TINTS } from '../lib/crowdPalette.js'
+import { applyCrowdShade, crowdShadeOf } from '../lib/crowdShade.js'
 import { beginLookAccessories, createLookAccessoryMeshes, disposeLookAccessoryMeshes, endLookAccessories, getLookAccessoryPlan, writeLookAccessories } from './zombieLookAccessories.js'
 
 const OUTLINE = 1
@@ -222,13 +223,15 @@ function BlockyZombieLayerInner({ resetKey }) {
         base.multiply(fit)
         composePart(torsoMat, base, KENNEY_BLOCKY_PARTS[TORSO_INDEX], out, POSE_OFFSET.torso)
         const flashing = pool.hitFlashTimer[i] > 0
+        // 무리 속 한 마리씩 갈라 보이게(lib/crowdShade.js): 섬광은 순백 그대로.
+        const shade = flashing ? 0 : crowdShadeOf(pool, i)
         const [ox, oz] = ATLAS_OFFSET_BY_INDEX[index]
         for (let k = 0; k < KENNEY_BLOCKY_PARTS.length; k += 1) {
           const part = KENNEY_BLOCKY_PARTS[k]
           if (k === TORSO_INDEX) partMat.copy(torsoMat)
           else composePart(partMat, PARENT_TORSO[k] ? torsoMat : base, part, out, POSE_OFFSET[part.key])
           all.body[k].setMatrixAt(slot, partMat)
-          all.body[k].setColorAt(slot, flashing ? color.setRGB(FLASH_GAIN, FLASH_GAIN, FLASH_GAIN) : tint ? color.copy(tint) : color.setRGB(1, 1, 1))
+          all.body[k].setColorAt(slot, flashing ? color.setRGB(FLASH_GAIN, FLASH_GAIN, FLASH_GAIN) : applyCrowdShade(tint ? color.copy(tint) : color.setRGB(1, 1, 1), shade))
           const atlasAttr = all.body[k].userData.atlas.array
           atlasAttr[slot * 2] = ox; atlasAttr[slot * 2 + 1] = oz
           if (k === HEAD_PART_INDEX) lookHeadFrame.multiplyMatrices(partMat, HEAD_FRAME_LOCAL)

@@ -119,6 +119,8 @@ export const STAGE_CONFIGS = {
     entryAssets: Object.freeze({ textures: Object.freeze([indoorFloorAtlasUrl]), models: Object.freeze([]) }),
     slteraPass: true,
     sunWindow: Object.freeze({ rowPeriod: 7.6, rowOpen: 4.2, rowOffset: 1.6, colPeriod: 9, colOpen: 7, colOffset: 3.4, soft: 0.5 }),
+    // 바닥 표면(ClassroomFloor.jsx FLOOR_SURFACES): 체육관 나무마루 캔버스. 없으면 스테이지 타일 이미지.
+    floorSurface: 'gymWood',
     survivalMilestones: [
       { atMs: 48_000, gold: 3, label: '아레나 적응 보너스' },
       { atMs: 144_000, gold: 5, label: '3축 돌파 보너스' },
@@ -165,6 +167,7 @@ export const STAGE_CONFIGS = {
 // 책상 섬 12개가 레인 4개를 만드는 solid 가구 스테이지(isSolidPropStage). 보스 = B10 교감 좀비.
 STAGE_CONFIGS.stage5 = {
   id: 'stage5', label: 'Stage 5', title: '교무실 최종 돌파',
+  floorSurface: 'linoleum', // 교무실 리놀륨 캔버스(ClassroomFloor.jsx FLOOR_SURFACES)
   description: '3분 30초 후 열린 탈출구로 탈출하기',
   durationSec: STAGE_DURATION_SEC,
   clearRecordKey: 'stage5Clears', bestRecordKey: 'stage5BestSurvivalSec',

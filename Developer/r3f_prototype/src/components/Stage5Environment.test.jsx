@@ -43,7 +43,7 @@ describe('Stage5 staff room environment (spec Part B §3-3)', () => {
 
   it('sizes the linoleum plane to the stage5 bounds with 1.2u square tiles', () => {
     expect(getFloorPlaneSize('stage5')).toEqual({ width: 18.72, depth: 32 })
-    const repeat = getStage5LinoleumRepeat()
+    const repeat = getStage5LinoleumRepeat('stage5')
     const canvasWorld = STAGE5_LINOLEUM.tileWorldSize * STAGE5_LINOLEUM.tilesPerCanvas
     expect(repeat.x * canvasWorld).toBeCloseTo(18.72, 6)
     expect(repeat.z * canvasWorld).toBeCloseTo(32, 6)

@@ -15,6 +15,11 @@ import * as THREE from 'three'
 import { SHADOW_KX, SHADOW_KZ } from './planarShadow.js'
 import { getStageLightingProfile } from './stageLightingProfile.js'
 import { STAGE_CONFIGS } from './stageConfig.js'
+import { EXPANSION_STAGE_VISUALS } from './expansionVisuals.js'
+import { patchPortalGroundGlow } from './portalGroundGlow.js'
+import { applyFloorGrade } from './floorGrade.js'
+import { EXPANSION_GROUND_LIGHT_RIG } from '../components/expansion/schoolyardGround.js'
+import { keepShaderOnClone } from '../components/expansion/schoolyardProps.js'
 
 // 색 얼룩은 완만한 그라데이션이라 이 해상도로 충분하다. 스테이지 진입 시 1회만 굽는다.
 export const STAGE_FLOOR_LIGHT_BAKE_RESOLUTION = 256
@@ -309,4 +314,76 @@ export function buildStageFloorLightMap(stageId, {
   texture.offset.set(offsetX, offsetY)
 
   return { texture, intensity: peak, span, occlusion: Boolean(alpha), sun }
+}
+
+// ── Unlit indoor floors and walls (2026-12-21, graphics methodology 3.12/3.13) ──
+// Stage 1-5 floors were MeshLambertMaterial under the fixed Game.jsx rig (ambient + key + rim directional, no
+// shadow-casting light). For a flat face that is one constant per face:
+//   lambert = diffuse × (ambient + Σ directional × max(N·L, 0) + lightMap × lightMapIntensity) / π × occlusion/sun
+// MeshBasicMaterial already adds lightMap × intensity / π; the patch below adds the constant term (plus the escape
+// portal's light, lib/portalGroundGlow.js) before <aomap_fragment>, so the occlusion and sun-window chunks still
+// multiply everything, exactly as they did on Lambert. Same pixels, no per-pixel light loop.
+// The rig is the outdoor ground's mirror of Game.jsx (EXPANSION_GROUND_LIGHT_RIG; SchoolyardGround.test.js keeps it in
+// step); a stage's `ambient` override in EXPANSION_STAGE_VISUALS applies here too. Nothing here names a stage.
+const _shadeLight = new THREE.Color()
+export function getLambertShade(stageId, normal = [0, 1, 0], target = new THREE.Color()) {
+  const a = EXPANSION_STAGE_VISUALS[stageId]?.ambient, R = EXPANSION_GROUND_LIGHT_RIG
+  const [nx, ny, nz] = normal
+  target.set(a?.color ?? R.ambient.color).multiplyScalar(a?.intensity ?? R.ambient.intensity)
+  const directional = (position, intensity, color) => {
+    const [x, y, z] = position
+    const nDotL = (x * nx + y * ny + z * nz) / Math.hypot(x, y, z)
+    if (nDotL > 0) target.add(_shadeLight.set(color).multiplyScalar(intensity * nDotL))
+  }
+  directional(R.key.position, a?.keyIntensity ?? R.key.intensity, a?.keyColor ?? R.key.color)
+  directional(R.rim.position, R.rim.intensity, a?.rimColor ?? R.rim.color)
+  return target.multiplyScalar(1 / Math.PI)
+}
+
+export const UNLIT_FLOOR_PROGRAM_KEY = 'indoor-floor-unlit-v1'
+
+/**
+ * Unlit floor material (flat, facing +Y): `params` are MeshBasicMaterial params plus anything stageFloorLightMapProps
+ * returns (its onBeforeCompile / customProgramCacheKey are chained after the shade patch). `grade` = floor grade.
+ */
+export function createUnlitFloorMaterial(params = {}, { stageId = null, grade = null } = {}) {
+  const { onBeforeCompile: lightPatch = null, customProgramCacheKey: lightKey = null, ...rest } = params
+  const material = new THREE.MeshBasicMaterial(rest)
+  const shade = { value: getLambertShade(stageId) }
+  material.onBeforeCompile = (shader, renderer) => {
+    shader.uniforms.uFloorShade = shade
+    shader.fragmentShader = `uniform vec3 uFloorShade;\n${shader.fragmentShader}`
+      .replace('reflectedLight.indirectDiffuse += vec3( 1.0 );', '')
+      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse += uFloorShade + portalGroundGlow();\n\t#include <aomap_fragment>')
+    patchPortalGroundGlow(shader)
+    lightPatch?.call(material, shader, renderer)
+  }
+  material.customProgramCacheKey = () => (lightKey ? `${UNLIT_FLOOR_PROGRAM_KEY}|${lightKey()}` : UNLIT_FLOOR_PROGRAM_KEY)
+  material.userData.unlitFloorShade = shade.value
+  if (grade) applyFloorGrade(material, grade)
+  return keepShaderOnClone(material)
+}
+
+/**
+ * Bakes the Lambert shade of each vertex normal into a `color` attribute (walls: boxes, any normals). Pair it with
+ * `new THREE.MeshBasicMaterial({ color, vertexColors: true })` — colour × shade is the old Lambert face colour.
+ */
+export function bakeLambertShadeColors(geometry, stageId) {
+  const normal = geometry.attributes.normal
+  const colors = new Float32Array(normal.count * 3)
+  const c = new THREE.Color()
+  for (let i = 0; i < normal.count; i += 1) {
+    getLambertShade(stageId, [normal.getX(i), normal.getY(i), normal.getZ(i)], c).toArray(colors, i * 3)
+  }
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+  return geometry
+}
+
+// What buildStageFloorLightMap returns, minus the texture (null = no light map): enough for the stage-entry prewarm
+// stubs to build the exact floor programs without baking.
+export function describeStageFloorLightMap(stageId, { occlusion = null, sun = null } = {}) {
+  const lights = getStageLightingProfile(stageId)
+  const span = getStageFloorLightHalfExtent(lights) * 2
+  if (prepareStageFloorLights(lights).length === 0 || !(span > 0)) return null
+  return { span, occlusion: Boolean(occlusion), sun }
 }

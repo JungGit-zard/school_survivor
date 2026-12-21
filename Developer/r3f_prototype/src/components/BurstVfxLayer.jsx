@@ -27,6 +27,7 @@ import { COMMON_ENEMY_CRITICAL_HIT_BURST, COMMON_ENEMY_HIT_SPARK, setPooledEnemy
 import { VFX_COLORS } from '../lib/vfxPalette.js'
 import { composeStudioRootMatrix, hasStudioPartTunings, studioTuningFor, watchStudioTunings } from '../lib/pooledStudioTuning.js'
 import { tuneStudioColorInto } from './StudioTunedGroup.jsx'
+import { createMaterialStubs, registerPrewarm } from '../lib/runtimePrewarm.js'
 
 // 2026-12-18: 빨강·주황은 위험 예고 전용 → 플레이어 타격은 흰 심 + 노랑(Terry 2026-11-15 선택한 모양·크기·노랑 그대로, 바깥 주황만 금색).
 // 하늘색은 쓰지 않는다 — 파란 교복 좀비와 파란 바닥에 묻힌다.
@@ -37,7 +38,18 @@ const PLAYER_HIT_COLORS = { core: 0xffffff, mid: 0xffec5c, edge: 0xffc21a }
 const REEBO_FLASH_U = Object.freeze({ peak: 0.2, core: 0.35, crossAmt: 1, crossW: 0.09 })
 const REEBO_FLASH_QUAD = 0.9
 const REEBO_RAYS_QUAD = 1.1
-const HIT_POP = Object.freeze({ size: 0.72, life: 0.4, chips: 5, chipSize: 0.2, chipFrom: 0.22, chipTo: 0.6 })
+// 2026-12-21 look gap #3 (critics: hits too weak): star 0.72 → 0.84, chips 5 → 6, flung 0.6 → 0.72, chip 0.2 → 0.23.
+const HIT_POP = Object.freeze({ size: 0.84, life: 0.4, chips: 6, chipSize: 0.23, chipFrom: 0.22, chipTo: 0.72 })
+// Hit flash (same date): a white 4-point glint (Kenney star_07, soft) that pops 0.55 → 1.15 and is gone in 0.1 s,
+// under the star, on every zombie hit (weapon hit bursts + the common hit spark). Never over Rosari (stencil 3, like
+// the spark). Same sprite program and the same cached texture as the lantern star: +0 programs, +0 textures, +1 draw
+// while a flash is live. Registered for the entry warm-up below.
+export const HIT_FLASH = Object.freeze({ life: 0.1, from: 0.55, to: 1.15 })
+export function createHitFlashMaterial() {
+  const material = createVfxSpriteMaterial('kenney_star_07', { mode: 'soft', color: 0xffffff })
+  Object.assign(material, { stencilWrite: true, stencilRef: 3, stencilFuncMask: 3, stencilFunc: THREE.NotEqualStencilFunc })
+  return material
+}
 function createHitPopGeometry() {
   const pos = []; const uv = []
   const star = (scale, u) => {
@@ -146,8 +158,8 @@ function composeAnchoredEffect(out, root, x, y, z, rx, ry, rz, scale) {
   return out.multiplyMatrices(_sparkTmp, _sparkLocal)
 }
 
-// 로자리를 비켜 갈 때 쓰는 타격 그림의 보이는 반지름(world units).
-const HIT_CLEAR_RADIUS = 0.38
+// 로자리를 비켜 갈 때 쓰는 타격 그림의 보이는 반지름(world units) = 타격 별 반지름(HIT_POP.size / 2).
+const HIT_CLEAR_RADIUS = 0.42
 const _clear = { x: 0, z: 0 }
 const LEVEL_UP_COLORS = { core: 0xffffff, mid: 0x9ff0ff, edge: 0x3aa0ff }
 
@@ -169,7 +181,8 @@ export const BURST_PIECE_LAYERS = Object.freeze([
   { key: 'healStar', cap: 16, make: () => createVfxSpriteMaterial('kenney_star_07', { mode: 'toon', color: 0xfff6b0 }) },
   { key: 'pickupTwinkle', cap: 24, make: () => createVfxSpriteMaterial('reebo_twinkle', { mode: 'toon', color: 0xffffff }) },
   { key: 'onigiriTwinkle', cap: 96, make: () => createVfxSpriteMaterial('reebo_twinkle', { mode: 'toon', color: 0xfff27a }) },
-  { key: 'hitPop', cap: 240, geometry: createHitPopGeometry, make: createHitPopMaterial },
+  { key: 'hitFlash', cap: 96, make: createHitFlashMaterial },
+  { key: 'hitPop', cap: 280, geometry: createHitPopGeometry, make: createHitPopMaterial },
   { key: 'pencilDot', cap: 48, make: () => createVfxSpriteMaterial('kenney_circle_05', { mode: 'toon', color: 0xffffff }) },
   { key: 'pencilStar', cap: 48, make: () => createVfxSpriteMaterial('kenney_star_07', { mode: 'toon', color: 0xfff27a }) },
   { key: 'lanternStar', cap: 64, make: () => createVfxSpriteMaterial('kenney_star_07', { mode: 'soft', color: 0xffe840 }) },
@@ -185,8 +198,17 @@ export const BURST_PIECE_LAYERS = Object.freeze([
   { key: 'critStar', cap: 48, mesh3d: true, renderOrder: 0, geometry: createCritStarGeometry, make: createCritStarMaterial },
 ])
 
+// 타격 섬광: 흰 반짝임이 0.1초 동안 확 커지며 사라진다(크기 HIT_FLASH.from → to, 투명도 (1 − p)²). age = 초.
+function writeHitFlash(e, age, put) {
+  const p = age / HIT_FLASH.life
+  if (p >= 1) return
+  const s = HIT_FLASH.from + (HIT_FLASH.to - HIT_FLASH.from) * ease(p)
+  put('hitFlash', e.x, e.y, e.z, s, s, 0, p, (1 - p) * (1 - p), 0)
+}
+
 // 타격 공통: 맞은 자리에 단색 별이 톡 튀고 조각이 사방으로 흩어진다(투명도 없이 크기로만 사라진다). age = 초.
 function writeHitPop(e, age, put) {
+  writeHitFlash(e, age, put)
   const p = age / HIT_POP.life
   if (p >= 1) return
   // 톡 커져 잠깐 버티다가(읽히는 시간) 쪼그라든다.
@@ -314,6 +336,7 @@ export const BURST_KINDS = Object.freeze({
     const opacity = Math.max(0, 1 - p * p) * (0.75 + Math.sin(p * Math.PI) * 0.25)
     const spin = p * (COMMON_ENEMY_HIT_SPARK.life / 1000) * SPARK_SPIN_PER_SEC
     putMatrix('spark', composeAnchoredEffect(_sparkM, studio.sparkRoot, e.x, e.y, e.z, 0, spin, 0, scale), p, opacity, 0)
+    writeHitFlash(e, p * (COMMON_ENEMY_HIT_SPARK.life / 1000), put)
   } },
   [VFX_BURST.CRIT_STAR]: { life: COMMON_ENEMY_CRITICAL_HIT_BURST.life / 1000, cap: 48, realtime: true, write(e, p, put, putMatrix, studio) {
     const pulse = Math.sin(p * Math.PI)
@@ -488,6 +511,15 @@ export function createBurstVfxSystem() {
 
   return { group, layers, step, reset, dispose, activeCount, applyStudioTunings, studio }
 }
+
+// 진입 예열(lib/runtimePrewarm.js): 타격 섬광 재질은 이 층과 함께 진입 때 만들어지지만, 같은 프로그램의 숨긴 스텁을
+// 등록해 둬 판 도중 컴파일이 없음을 등록부가 보장한다(모든 스테이지 — 모든 무기가 좀비를 때린다).
+registerPrewarm({
+  key: 'vfx-hit-flash',
+  when: { always: true },
+  create: () => createMaterialStubs('hit-flash', [createHitFlashMaterial], { instanced: true }),
+  source: 'components/BurstVfxLayer.jsx',
+})
 
 export default function BurstVfxLayer() {
   const system = useMemo(() => createBurstVfxSystem(), [])

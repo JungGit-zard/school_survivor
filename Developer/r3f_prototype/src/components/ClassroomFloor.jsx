@@ -6,11 +6,15 @@ import stage2TileUrl from '../assets/background_floor/tile_stage02_corridor_crea
 import stage2EndWallUrl from '../assets/background_floor/stage02_corridor_end_wall.webp'
 import stage4TileUrl from '../assets/background_floor/tile_stage04_white_ceramic_mint.webp'
 import { getStage2CorridorWallDisplay } from '../lib/stage2CorridorWall.js'
-import { getStageBounds, isSolidPropStage } from '../lib/stageConfig.js'
+import { STAGE_CONFIGS, getStageBounds, isSolidPropStage } from '../lib/stageConfig.js'
 import { buildStageFloorLightMap, stageFloorLightMapProps } from '../lib/stageFloorLightBake.js'
 import { STAGE_FLOOR_OCCLUSION, STAGE_SUN_WINDOWS } from '../lib/stageFloorLightBake.js'
+import { bakeLambertShadeColors, createUnlitFloorMaterial, describeStageFloorLightMap } from '../lib/stageFloorLightBake.js'
+import { getStageFloorGrade } from '../lib/floorGrade.js'
+import { createMaterialStubs, registerPrewarm } from '../lib/runtimePrewarm.js'
+import { EXPANSION_STAGE_VISUALS } from '../lib/expansionVisuals.js'
 import Stage2CorridorDecor from './Stage2CorridorDecor.jsx'
-import IndoorFloorArt from './IndoorFloorArt.jsx'
+import IndoorFloorArt, { createFloorDecalMaterial, createFloorZoneMaterial } from './IndoorFloorArt.jsx'
 import { WALL_PUDDLE_WALL_RENDER_ORDER, wallStencilWriteProps } from '../lib/wallPuddleStencil.js'
 import { getStageObjectFootprint, getStageObjectSightObstacles } from './StageObjects/stageObjectColliders.js'
 import { getStageObjectPlacements } from './StageObjects/stageObjectPlacements.js'
@@ -79,19 +83,30 @@ export function floorTileTintColor(floorTile) {
   return new THREE.Color().setRGB(t, t, t, THREE.SRGBColorSpace)
 }
 
+// 스테이지 바닥 = 스테이지 데이터의 floorSurface(아래 FLOOR_SURFACES, 절차적 캔버스) 또는 타일 이미지
+// (STAGE_FLOOR_TILES, 없으면 기본 FLOOR_TILE). 스테이지 id를 코드에 적지 않는다 — 새 스테이지는 데이터만 고른다.
+export function getStageFloorTile(stageId) {
+  return STAGE_FLOOR_TILES[stageId] ?? FLOOR_TILE
+}
+
+export function getStageFloorSurface(stageId) {
+  const kind = Object.hasOwn(STAGE_CONFIGS, stageId) ? STAGE_CONFIGS[stageId].floorSurface : undefined
+  return kind ? FLOOR_SURFACES[kind] ?? null : null
+}
+
 export function getFloorPlaneSize(stageId) {
-  // Stage 3는 절차적 나무마루라 STAGE_FLOOR_TILES 항목이 없고 FloorPlane 기본값을 쓴다.
-  if (stageId === 'stage3') return { width: FLOOR_SIZE, depth: FLOOR_SIZE }
-  // Stage 5 교무실은 절차적 리놀륨이 맵 경계(18.72 × 32)를 정확히 덮는다.
-  if (stageId === 'stage5') {
-    const { halfX, halfZ } = getStageBounds('stage5')
-    return { width: halfX * 2, depth: halfZ * 2 }
-  }
-  const tile = STAGE_FLOOR_TILES[stageId] ?? STAGE_FLOOR_TILES.stage1
+  const surface = getStageFloorSurface(stageId)
+  if (surface) return surface.planeSize(stageId)
+  const tile = getStageFloorTile(stageId)
   return {
     width: tile.floorWidth ?? tile.floorSize,
     depth: tile.floorDepth ?? tile.floorSize,
   }
+}
+
+// 창문 햇빛 무늬(STAGE_SUN_WINDOWS에 있는 스테이지만) 굽기 입력.
+export function getStageFloorSun(stageId) {
+  return STAGE_SUN_WINDOWS[stageId] ? { ...STAGE_SUN_WINDOWS[stageId], ...getStageBounds(stageId) } : null
 }
 
 // Stage 4·5 바닥 접지 음영 입력. 소품을 그리는 StageObjectLayer와 같은 resolved 배치
@@ -194,8 +209,8 @@ export const STAGE5_LINOLEUM = Object.freeze({
   seed: 0x5f5,
 })
 
-export function getStage5LinoleumRepeat() {
-  const { width, depth } = getFloorPlaneSize('stage5')
+export function getStage5LinoleumRepeat(stageId) {
+  const { width, depth } = getFloorPlaneSize(stageId)
   const canvasWorld = STAGE5_LINOLEUM.tileWorldSize * STAGE5_LINOLEUM.tilesPerCanvas
   return { x: width / canvasWorld, z: depth / canvasWorld }
 }
@@ -211,7 +226,7 @@ function mulberry32(seed) {
   }
 }
 
-export function buildStage5LinoleumTexture() {
+export function buildStage5LinoleumTexture(stageId) {
   if (typeof document === 'undefined') return null
   const L = STAGE5_LINOLEUM
   const size = L.canvasSize
@@ -253,13 +268,28 @@ export function buildStage5LinoleumTexture() {
   }
 
   const tex = new THREE.CanvasTexture(canvas)
-  const repeat = getStage5LinoleumRepeat()
+  const repeat = getStage5LinoleumRepeat(stageId)
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping
   tex.repeat.set(repeat.x, repeat.z)
   tex.anisotropy = FLOOR_TEXTURE_ANISOTROPY
   tex.colorSpace = THREE.SRGBColorSpace
   return tex
 }
+
+// 절차적 바닥 표면. 스테이지 데이터 STAGE_CONFIGS[id].floorSurface가 이름으로 고른다(없으면 타일 이미지).
+// build(stageId) = 바닥이 소유하는 CanvasTexture, planeSize(stageId) = FloorPlane 크기(lightMap UV가 여기에 걸린다).
+export const FLOOR_SURFACES = Object.freeze({
+  // 체육관 나무마루: 200×200 평면이 화면을 다 덮는다. arena = 맵 경계에 코트 라인 + 사방 벽(Stage3Arena).
+  gymWood: Object.freeze({ build: () => buildStage3WoodTexture(), planeSize: () => ({ width: FLOOR_SIZE, depth: FLOOR_SIZE }), arena: true }),
+  // 교무실 리놀륨: 맵 경계를 정확히 덮는다.
+  linoleum: Object.freeze({
+    build: (stageId) => buildStage5LinoleumTexture(stageId),
+    planeSize: (stageId) => {
+      const { halfX, halfZ } = getStageBounds(stageId)
+      return { width: halfX * 2, depth: halfZ * 2 }
+    },
+  }),
+})
 
 function buildRepeatingTexture(tile) {
   const tex = tile
@@ -280,7 +310,7 @@ function buildEndWallTexture(config) {
   return tex
 }
 
-function TexturedFloor({ floorTile, lightBake }) {
+function TexturedFloor({ stageId, floorTile, lightBake, grade }) {
   const texture = useLoader(THREE.TextureLoader, floorTile.src)
   // The R3F loader cache owns the image/texture.  Repeating parameters are
   // stage-specific and are set once when the stage floor mounts.
@@ -288,8 +318,8 @@ function TexturedFloor({ floorTile, lightBake }) {
   texture.userData.floorRepeatZ = floorTile.repeatZ ?? floorTile.repeat
   const floorTex = useMemo(() => buildRepeatingTexture(texture), [texture])
   const floorMat = useMemo(
-    () => new THREE.MeshLambertMaterial({ map: floorTex, color: floorTileTintColor(floorTile), ...stageFloorLightMapProps(lightBake) }),
-    [floorTex, lightBake, floorTile],
+    () => createUnlitFloorMaterial({ map: floorTex, color: floorTileTintColor(floorTile), ...stageFloorLightMapProps(lightBake) }, { stageId, grade }),
+    [floorTex, lightBake, floorTile, grade, stageId],
   )
   useEffect(() => () => floorMat.dispose(), [floorMat])
 
@@ -391,21 +421,23 @@ export function buildFloorBackdropGeometry(width, depth, { margin = FLOOR_BACKDR
   return geometry
 }
 
-// 바닥과 같은 Lambert 음영(색 구역 lightMap만 없음)에 고정 색 하나만 곱한다. 매 프레임 작업이 없다.
+// 바닥과 같은 음영(무광 Lambert 베이크, 색 구역 lightMap만 없음)에 고정 색 하나만 곱한다. 매 프레임 작업이 없다.
 // Color.setScalar는 작업 색공간(선형) 값을 그대로 넣는다 — 16진 색은 sRGB로 해석돼 0.55가 되지 않는다.
-export function createFloorBackdropMaterial(map, floorTile = null) {
+// grade = the stage's floor grade (lib/floorGrade.js) so the ring matches the floor it continues; null = none.
+export function createFloorBackdropMaterial(map, floorTile = null, grade = null, stageId = null) {
   const color = new THREE.Color().setScalar(FLOOR_BACKDROP.tint)
   if (floorTile) color.multiply(floorTileTintColor(floorTile))
-  return new THREE.MeshLambertMaterial({ map, color })
+  return createUnlitFloorMaterial({ map, color }, { stageId, grade })
 }
 
 // 게임 화면(Floor.jsx)에서만 그린다. Studio 미리보기(FloorVisual)와 StudioTunedGroup 숫자 파츠 경로 밖이다.
 export function FloorBackdrop({ stageId = 'stage1' }) {
   const spec = getFloorBackdropSpec(stageId)
-  return spec ? <FloorBackdropRing floorTile={spec.tile} /> : null
+  return spec ? <FloorBackdropRing stageId={stageId} floorTile={spec.tile} /> : null
 }
 
-function FloorBackdropRing({ floorTile }) {
+function FloorBackdropRing({ stageId, floorTile }) {
+  const grade = useMemo(() => getStageFloorGrade(stageId), [stageId])
   // TexturedFloor와 같은 R3F 캐시 텍스처·같은 repeat 설정(멱등)이다. GPU 텍스처 업로드는 늘지 않는다.
   const texture = useLoader(THREE.TextureLoader, floorTile.src)
   texture.userData.floorRepeatX = floorTile.repeatX ?? floorTile.repeat
@@ -416,7 +448,7 @@ function FloorBackdropRing({ floorTile }) {
     [floorTile.floorWidth, floorTile.floorDepth],
   )
   // 텍스처는 캐시 소유라 dispose하지 않는다. 직접 만든 geometry·material만 해제한다.
-  const material = useMemo(() => createFloorBackdropMaterial(backdropTex, floorTile), [backdropTex, floorTile])
+  const material = useMemo(() => createFloorBackdropMaterial(backdropTex, floorTile, grade, stageId), [backdropTex, floorTile, grade, stageId])
   useEffect(() => () => geometry.dispose(), [geometry])
   useEffect(() => () => material.dispose(), [material])
 
@@ -433,11 +465,53 @@ function FloorBackdropRing({ floorTile }) {
   )
 }
 
+// 스테이지 진입 예열(lib/runtimePrewarm.js): 이 스테이지 실내 바닥이 쓰는 무광 프로그램을 같은 키로 미리 만든다 —
+// 바닥(타일/절차 표면, lightMap·접지 음영·창문 햇빛 그대로), 구역·데칼(IndoorFloorArt), 테두리 띠, 정점 색 벽.
+// 텍스처는 빈 스텁이다(컴파일은 업로드하지 않는다). 야외 스테이지(EXPANSION_STAGE_VISUALS)는 이 바닥이 없어 빈 묶음이다.
+export function createIndoorFloorPrewarmStubs(stageId) {
+  if (!stageId || EXPANSION_STAGE_VISUALS[stageId]) return createMaterialStubs('indoor-floor-unlit', [])
+  const map = new THREE.Texture()
+  const atlas = new THREE.Texture()
+  atlas.channel = 1
+  const desc = describeStageFloorLightMap(stageId, { occlusion: getStageFloorOcclusion(stageId), sun: getStageFloorSun(stageId) })
+  const bake = desc && { ...desc, texture: new THREE.Texture(), intensity: 1 }
+  const grade = getStageFloorGrade(stageId)
+  const floors = createMaterialStubs('indoor-floor-unlit', [
+    () => createUnlitFloorMaterial({ map, ...stageFloorLightMapProps(bake) }, { stageId, grade }),
+    () => createFloorBackdropMaterial(map, null, grade, stageId),
+    () => createIndoorWallMaterial(0xffffff),
+  ])
+  // 구역은 정점 색 RGB, 데칼은 RGBA(vertexAlphas가 프로그램 키에 들어간다) — 지오메트리가 달라 묶음을 나눈다.
+  const art = [3, 4].map((size) => {
+    const geometry = new THREE.PlaneGeometry(0.01, 0.01)
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(4 * size).fill(1), size))
+    const make = size === 3 ? createFloorZoneMaterial : createFloorDecalMaterial
+    return createMaterialStubs(`indoor-floor-art-${size}`, [() => make(atlas, bake, grade, stageId)], { geometry })
+  })
+  floors.object.add(...art.map((stub) => stub.object))
+  return {
+    object: floors.object,
+    dispose() {
+      floors.dispose()
+      for (const stub of art) stub.dispose()
+      for (const t of [map, atlas, bake?.texture]) t?.dispose()
+    },
+  }
+}
+
+registerPrewarm({
+  key: 'indoor-floor-unlit',
+  when: { always: true },
+  create: (profile) => createIndoorFloorPrewarmStubs(profile?.stageId),
+  source: 'components/ClassroomFloor.jsx',
+})
+
 export default function ClassroomFloor({ stageId = 'stage1' }) {
   // STAGE_FLOOR_TILES 값은 모듈 수준 상수 객체다 — stageId로 키를 선택해야
   // 실제 의존이 stageId에 걸리게 된다. floorTile을 dep으로 쓰면 항상 같은
   // 참조라 memo가 재실행되지 않아 stageId 전환 시 텍스처가 갱신되지 않는다.
-  const floorTile = STAGE_FLOOR_TILES[stageId] ?? STAGE_FLOOR_TILES.stage1
+  const floorTile = getStageFloorTile(stageId)
+  const surface = getStageFloorSurface(stageId)
   // 스테이지 색 구역은 실시간 SpotLight가 아니라 바닥 lightMap 한 장으로 굽는다.
   // 광원을 추가하지 않으므로 씬의 NUM_SPOT_LIGHTS는 0으로 유지된다.
   const { width: floorPlaneWidth, depth: floorPlaneDepth } = getFloorPlaneSize(stageId)
@@ -451,42 +525,31 @@ export default function ClassroomFloor({ stageId = 'stage1' }) {
       width: floorPlaneWidth,
       depth: floorPlaneDepth,
       occlusion: JSON.parse(occlusionKey),
-      sun: STAGE_SUN_WINDOWS[stageId] ? { ...STAGE_SUN_WINDOWS[stageId], ...getStageBounds(stageId) } : null,
+      sun: getStageFloorSun(stageId),
     }),
     [stageId, floorPlaneWidth, floorPlaneDepth, occlusionKey],
   )
   useEffect(() => () => lightBake?.texture.dispose(), [lightBake])
-  const stage3Texture = useMemo(() => (stageId === 'stage3' ? buildStage3WoodTexture() : null), [stageId])
-  const stage3Material = useMemo(
-    () => (stage3Texture
-      ? new THREE.MeshLambertMaterial({ map: stage3Texture, ...stageFloorLightMapProps(lightBake) })
+  // 바닥 대비·채도(lib/floorGrade.js): 스테이지 데이터의 floorGrade, 없으면 기본값. 모든 바닥 재질이 같은 값을 쓴다.
+  const floorGrade = useMemo(() => getStageFloorGrade(stageId), [stageId])
+  // 절차적 표면(스테이지 데이터 floorSurface)은 이 바닥이 소유하는 CanvasTexture다 — 재질과 함께 해제한다.
+  // R3F 로더 캐시 텍스처(타일 이미지, Stage 2 끝벽)는 해제하지 않는다.
+  const surfaceTexture = useMemo(() => surface?.build(stageId) ?? null, [surface, stageId])
+  const surfaceMaterial = useMemo(
+    () => (surfaceTexture
+      ? createUnlitFloorMaterial({ map: surfaceTexture, ...stageFloorLightMapProps(lightBake) }, { stageId, grade: floorGrade })
       : null),
-    [stage3Texture, lightBake],
+    [surfaceTexture, lightBake, floorGrade, stageId],
   )
   useEffect(() => () => {
-    // Stage 3 owns this procedural CanvasTexture.  Do not dispose R3F loader
-    // cache textures used by stages 1/2 or the Stage 2 end-wall.
-    stage3Material?.dispose()
-    stage3Texture?.dispose()
-  }, [stage3Material, stage3Texture])
-  // Stage 5 리놀륨도 이 바닥이 소유하는 CanvasTexture다(stage3와 같은 dispose 규칙).
-  const stage5Texture = useMemo(() => (stageId === 'stage5' ? buildStage5LinoleumTexture() : null), [stageId])
-  const stage5Material = useMemo(
-    () => (stageId === 'stage5'
-      ? new THREE.MeshLambertMaterial({ map: stage5Texture, ...stageFloorLightMapProps(lightBake) })
-      : null),
-    [stageId, stage5Texture, lightBake],
-  )
-  useEffect(() => () => {
-    stage5Material?.dispose()
-    stage5Texture?.dispose()
-  }, [stage5Material, stage5Texture])
+    surfaceMaterial?.dispose()
+    surfaceTexture?.dispose()
+  }, [surfaceMaterial, surfaceTexture])
 
   return (
     <group>
-      {stageId === 'stage3' && <FloorPlane material={stage3Material} />}
-      {stageId === 'stage5' && <FloorPlane material={stage5Material} width={floorPlaneWidth} depth={floorPlaneDepth} />}
-      {stageId !== 'stage3' && stageId !== 'stage5' && <TexturedFloor floorTile={floorTile} lightBake={lightBake} />}
+      {surfaceMaterial && <FloorPlane material={surfaceMaterial} width={floorPlaneWidth} depth={floorPlaneDepth} />}
+      {!surface && <TexturedFloor stageId={stageId} floorTile={floorTile} lightBake={lightBake} grade={floorGrade} />}
 
       {stageId === 'stage2' && (
         <Stage2EndWall />
@@ -494,10 +557,10 @@ export default function ClassroomFloor({ stageId = 'stage1' }) {
 
       {stageId === 'stage2' && <Stage2CorridorDecor />}
 
-      {stageId === 'stage3' && <Stage3Arena stageId={stageId} />}
+      {surface?.arena && <Stage3Arena stageId={stageId} />}
 
       {/* 마지막 자식으로 둔다 — 앞선 바닥 파츠의 Studio 순번이 바뀌지 않는다. */}
-      <IndoorFloorArt stageId={stageId} width={floorPlaneWidth} depth={floorPlaneDepth} lightBake={lightBake} />
+      <IndoorFloorArt stageId={stageId} width={floorPlaneWidth} depth={floorPlaneDepth} lightBake={lightBake} grade={floorGrade} />
     </group>
   )
 }
@@ -505,6 +568,17 @@ export default function ClassroomFloor({ stageId = 'stage1' }) {
 // Stage 3 코트 바닥 무늬 높이(바닥 y=0 위). 화학 웅덩이(Flask.jsx FLASK_ZONE_POOL_Y)는 이보다 높아야
 // 라인·페인트 밑으로 사라지지 않는다 — Flask.floorLayer.test.js가 이 값을 읽어 고정한다.
 export const STAGE3_COURT_DECAL_Y = Object.freeze({ paint: 0.015, line: 0.02 })
+
+// 실내 벽(축 정렬 상자): 재질 색 × 정점 색(면별 Lambert 음영, bakeLambertShadeColors). 조명 계산 없는 MeshBasic.
+export function createIndoorWallMaterial(color) {
+  return new THREE.MeshBasicMaterial({ color, vertexColors: true, ...wallStencilWriteProps() })
+}
+
+function ShadedBoxGeometry({ args: [w, h, d], stageId }) {
+  const geometry = useMemo(() => bakeLambertShadeColors(new THREE.BoxGeometry(w, h, d), stageId), [w, h, d, stageId])
+  useEffect(() => () => geometry.dispose(), [geometry])
+  return <primitive object={geometry} attach="geometry" />
+}
 
 // 개방형 아레나(체육관 코트) — 코트 라인 + 사방 경계 벽.
 // 맵 경계(getStageBounds)에 라인/벽을 정렬해 "사방 포위"가 성립하는 개방 정사각 공간.
@@ -529,10 +603,12 @@ function Stage3Arena({ stageId = 'stage3' }) {
     }),
     [],
   )
-  // 벽·스트라이프는 원래 재질·깊이 그대로, 보이는 픽셀에 스텐실 비트만 남긴다 — 화학 웅덩이 겹쳐 그리기
+  // 벽·스트라이프는 원래 깊이 그대로, 보이는 픽셀에 스텐실 비트만 남긴다 — 화학 웅덩이 겹쳐 그리기
   // 사본(Flask.jsx)이 그 픽셀에만 덧칠해 웅덩이가 회색 띠 위로 보인다(Terry 2026-12-07, lib/wallPuddleStencil.js).
-  const wallMat = useMemo(() => new THREE.MeshLambertMaterial({ color: A.wallColor, ...wallStencilWriteProps() }), [])
-  const stripeMat = useMemo(() => new THREE.MeshLambertMaterial({ color: A.wallStripeColor, ...wallStencilWriteProps() }), [])
+  // 무광(2026-12-21): 면마다 Lambert 음영을 정점 색으로 구워(bakeLambertShadeColors) 같은 그림을 조명 계산 없이 그린다.
+  const wallMat = useMemo(() => createIndoorWallMaterial(A.wallColor), [])
+  const stripeMat = useMemo(() => createIndoorWallMaterial(A.wallStripeColor), [])
+  useEffect(() => () => { wallMat.dispose(); stripeMat.dispose() }, [wallMat, stripeMat])
 
   const lineW = 0.28 // 코트 라인 폭
   const L = STAGE3_COURT_DECAL_Y.line
@@ -579,7 +655,7 @@ function Stage3Arena({ stageId = 'stage3' }) {
       {walls.map(({ pos, size }, i) => (
         <group key={i}>
           <mesh name="stage3-boundary-wall" position={pos} material={wallMat} renderOrder={WALL_PUDDLE_WALL_RENDER_ORDER} castShadow receiveShadow>
-            <boxGeometry args={size} />
+            <ShadedBoxGeometry args={size} stageId={stageId} />
           </mesh>
           <mesh
             name="stage3-boundary-wall-stripe"
@@ -587,7 +663,7 @@ function Stage3Arena({ stageId = 'stage3' }) {
             material={stripeMat}
             renderOrder={WALL_PUDDLE_WALL_RENDER_ORDER}
           >
-            <boxGeometry args={[size[0] + 0.02, A.wallStripeHeight, size[2] + 0.02]} />
+            <ShadedBoxGeometry args={[size[0] + 0.02, A.wallStripeHeight, size[2] + 0.02]} stageId={stageId} />
           </mesh>
         </group>
       ))}
