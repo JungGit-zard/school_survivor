@@ -70,16 +70,16 @@ function screenCornersOnGround(camera) {
 }
 
 describe('Floor backdrop past the arena edge', () => {
-  it('fills only the floors cut to the combat bounds (Stages 1 and 4)', () => {
-    for (const stageId of ['stage1', 'stage4']) {
+  it('fills only the floors cut to the combat bounds (Stage 4; the Stage 1 planks already run past the edge)', () => {
+    for (const stageId of ['stage4']) {
       const { halfX, halfZ } = getStageBounds(stageId)
       expect(getFloorBackdropSpec(stageId)).toMatchObject({ width: halfX * 2, depth: halfZ * 2 })
     }
-    for (const stageId of ['stage2', 'stage3', 'stage5', 'stage6', 'stage10']) expect(getFloorBackdropSpec(stageId)).toBeNull()
+    for (const stageId of ['stage1', 'stage2', 'stage3', 'stage5', 'stage6', 'stage10']) expect(getFloorBackdropSpec(stageId)).toBeNull()
   })
 
   it('is one upward ring that tucks under the floor edge and continues the floor UVs', () => {
-    const { width, depth } = getFloorBackdropSpec('stage1')
+    const { width, depth } = getFloorBackdropSpec('stage4')
     const geometry = buildFloorBackdropGeometry(width, depth)
     const position = geometry.getAttribute('position')
     const uv = geometry.getAttribute('uv')
@@ -135,8 +135,8 @@ describe('Floor backdrop past the arena edge', () => {
     }
   })
 
-  it('mounts the band in the gameplay Floor for Stages 1 and 4, never in the Studio preview path', () => {
-    for (const stageId of ['stage1', 'stage4']) {
+  it('mounts the band in the gameplay Floor for Stage 4, never in the Studio preview path', () => {
+    for (const stageId of ['stage4']) {
       const bands = descendants(Floor({ stageId })).filter((node) => node.type === FloorBackdrop)
       expect(bands).toHaveLength(1)
       expect(bands[0].props.stageId).toBe(stageId)
@@ -146,7 +146,7 @@ describe('Floor backdrop past the arena edge', () => {
     for (const stageId of ['stage1', 'stage2', 'stage3', 'stage4']) {
       expect(descendants(FloorVisual({ stageId })).some((node) => node.type === FloorBackdrop)).toBe(false)
     }
-    for (const stageId of ['stage2', 'stage3']) expect(FloorBackdrop({ stageId })).toBeNull()
+    for (const stageId of ['stage1', 'stage2', 'stage3']) expect(FloorBackdrop({ stageId })).toBeNull()
   })
 
   it('dims the band with one fixed linear tint equal to the Stage 4 baked wall-edge level', () => {

@@ -17,6 +17,7 @@ import { EXPANSION_STAGE_VISUALS } from '../lib/expansionVisuals.js'
 import Stage2CorridorDecor from './Stage2CorridorDecor.jsx'
 import { buildTerrazzoTexture } from '../lib/terrazzoFloor.js'
 import { buildSchoolCorridorWalls } from '../lib/schoolCorridorWalls.js'
+import ClassroomRoom from './ClassroomRoom.jsx'
 import IndoorFloorArt, { createFloorDecalMaterial, createFloorZoneMaterial } from './IndoorFloorArt.jsx'
 import { FLOOR_ART_DECAL_Y, FLOOR_ART_LAYER_Y } from '../lib/indoorFloorArt.js'
 import { WALL_PUDDLE_WALL_RENDER_ORDER, wallStencilWriteProps } from '../lib/wallPuddleStencil.js'
@@ -60,8 +61,8 @@ export const FLOOR_TILE = {
   floorDepth: STAGE1_FLOOR_DEPTH,
 }
 
+// stage1 교실은 절차적 교실 마루(아래 FLOOR_SURFACES.classroomPlanks)를 쓴다. FLOOR_TILE은 표면도 타일도 없는 스테이지의 기본값으로 남는다.
 export const STAGE_FLOOR_TILES = {
-  stage1: FLOOR_TILE,
   stage2: {
     src: stage2TileUrl,
     repeat: Math.round(FLOOR_SIZE / STAGE2_TILE_WORLD_SIZE) * STAGE2_TILE_DENSITY_MULTIPLIER,
@@ -289,6 +290,80 @@ export function buildStage5LinoleumTexture(stageId) {
   return tex
 }
 
+// 교실 마루(2026-12-22, 실제 한국 교실 사진 기준): 칠판 쪽으로 길게 놓인 좁은 널. 오래 써서 회색이 돈 중간 갈색, 무광.
+// 체육관 마루(STAGE3_ARENA)보다 널 폭이 절반이고 훨씬 어둡고 덜 노랗다. 캔버스 한 장 = 6.4 × 12.8 unit(널 22줄).
+export const CLASSROOM_PLANKS = Object.freeze({
+  canvasSize: 1024,
+  worldWidth: 6.4,
+  worldLength: 12.8,
+  planks: 22,
+  tones: Object.freeze(['#8C7762', '#836E5A', '#937E68', '#7B6754', '#8A7866', '#80705F']),
+  gap: '#43372C',
+  grain: '#5F4E3F',
+  worn: '#B5A48E',
+  margin: 24, // 맵 밖으로 이어지는 폭(units). 벽 밖은 indoorFloorArt.js classroom()의 어두운 구역이 덮는다.
+  seed: 0x1c1a,
+})
+
+export function buildClassroomPlankTexture(stageId) {
+  if (typeof document === 'undefined') return null
+  const P = CLASSROOM_PLANKS
+  const size = P.canvasSize
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = size
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return null
+  const random = mulberry32(P.seed)
+  const w = size / P.planks
+  ctx.fillStyle = P.tones[0]
+  ctx.fillRect(0, 0, size, size)
+  for (let i = 0; i < P.planks; i += 1) {
+    const x = i * w
+    // 널마다 이음이 어긋난 두 장. 세로로 이어 붙여도 맞도록 위아래로 한 번 더 그린다.
+    const joint = ((i * 7) % P.planks) * w + random() * w * 0.5
+    const lengths = [0.42 + random() * 0.16]
+    const cuts = [joint, joint + lengths[0] * size]
+    cuts.forEach((y0, k) => {
+      const y1 = k === 0 ? cuts[1] : cuts[0] + size
+      const tone = P.tones[Math.floor(random() * P.tones.length)]
+      const grains = Array.from({ length: 5 }, () => [random(), random() * 0.7, 0.2 + random() * 0.3, 0.1 + random() * 0.16])
+      const worn = random()
+      for (const shift of [0, -size]) {
+        const y = y0 + shift
+        const h = y1 - y0
+        ctx.globalAlpha = 1
+        ctx.fillStyle = tone
+        ctx.fillRect(x, y, w, h)
+        // 닳아 허옇게 뜬 가운데(널 셋 중 하나쯤)
+        if (worn > 0.62) { ctx.globalAlpha = 0.2; ctx.fillStyle = P.worn; ctx.fillRect(x + w * 0.2, y + h * 0.15, w * 0.55, h * 0.6); ctx.globalAlpha = 0.14; ctx.fillRect(x + w * 0.32, y + h * 0.25, w * 0.3, h * 0.4) }
+        // 나뭇결: 가는 세로줄 몇 개
+        ctx.fillStyle = P.grain
+        for (const [gx, gy, gl, alpha] of grains) { ctx.globalAlpha = alpha; ctx.fillRect(x + 6 + gx * (w - 14), y + gy * h, 2, gl * h) }
+        // 이음과 못 한 쌍
+        ctx.globalAlpha = 0.85
+        ctx.fillStyle = P.gap
+        ctx.fillRect(x, y, w, 3)
+        ctx.globalAlpha = 0.6
+        for (const nx of [0.24, 0.72]) ctx.fillRect(x + w * nx, y + 9, 3, 2)
+      }
+    })
+    ctx.globalAlpha = 0.9
+    ctx.fillStyle = P.gap
+    ctx.fillRect(x, 0, 3, size)
+    ctx.globalAlpha = 0.25
+    ctx.fillStyle = P.worn
+    ctx.fillRect(x + 3, 0, 2, size)
+  }
+  ctx.globalAlpha = 1
+  const tex = new THREE.CanvasTexture(canvas)
+  const { width, depth } = getFloorPlaneSize(stageId)
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+  tex.repeat.set(width / P.worldWidth, depth / P.worldLength)
+  tex.anisotropy = FLOOR_TEXTURE_ANISOTROPY
+  tex.colorSpace = THREE.SRGBColorSpace
+  return tex
+}
+
 // 절차적 바닥 표면. 스테이지 데이터 STAGE_CONFIGS[id].floorSurface가 이름으로 고른다(없으면 타일 이미지).
 // build(stageId) = 바닥이 소유하는 CanvasTexture, planeSize(stageId) = FloorPlane 크기(lightMap UV가 여기에 걸린다).
 export const FLOOR_SURFACES = Object.freeze({
@@ -299,6 +374,14 @@ export const FLOOR_SURFACES = Object.freeze({
     build: () => buildTerrazzoTexture({ width: FLOOR_SIZE, depth: FLOOR_SIZE }, { anisotropy: FLOOR_TEXTURE_ANISOTROPY }),
     planeSize: () => ({ width: FLOOR_SIZE, depth: FLOOR_SIZE }),
   }),
+  // 교실 마루: 맵 밖까지 이어져 화면을 다 덮는다(테두리 띠 FloorBackdrop이 필요 없다).
+  classroomPlanks: Object.freeze({
+    build: (stageId) => buildClassroomPlankTexture(stageId),
+    planeSize: (stageId) => {
+      const { halfX, halfZ } = getStageBounds(stageId)
+      return { width: (halfX + CLASSROOM_PLANKS.margin) * 2, depth: (halfZ + CLASSROOM_PLANKS.margin) * 2 }
+    },
+  }),
   // 교무실 리놀륨: 맵 경계를 정확히 덮는다.
   linoleum: Object.freeze({
     build: (stageId) => buildStage5LinoleumTexture(stageId),
@@ -308,6 +391,17 @@ export const FLOOR_SURFACES = Object.freeze({
     },
   }),
 })
+
+// 맵 경계 밖에 서는 방 세트. 스테이지 데이터 STAGE_CONFIGS[id].roomDecor가 이름으로 고른다(없으면 없음).
+// 벽·칠판 같은 정적 그림(콜라이더 없음). 재질의 진입 예열은 각 파일이 registerPrewarm으로 등록한다.
+export const ROOM_DECORS = Object.freeze({
+  classroom: ClassroomRoom,
+})
+
+export function getStageRoomDecor(stageId) {
+  const kind = Object.hasOwn(STAGE_CONFIGS, stageId) ? STAGE_CONFIGS[stageId].roomDecor : undefined
+  return kind ? ROOM_DECORS[kind] ?? null : null
+}
 
 function buildRepeatingTexture(tile) {
   const tex = tile
@@ -391,7 +485,7 @@ function FloorPlane({ material, width = FLOOR_SIZE, depth = FLOOR_SIZE }) {
   )
 }
 
-// Stage 1·4 바닥은 전투 경계 크기로 잘려 있다(위 STAGE1/STAGE4 계약). 옆벽에 붙은 로사리를 화면 안에
+// Stage 4 바닥은 전투 경계 크기로 잘려 있다(위 STAGE4 계약. Stage 1은 2026-12-22부터 교실 마루가 화면을 다 덮는다). 옆벽에 붙은 로사리를 화면 안에
 // 두려고 카메라가 맵 밖으로 밀리면(gameCameraFraming.keepPlayerInsideCameraX) 화면 위 모서리에 캔버스
 // 배경이 쐐기 모양으로 드러난다. 바닥 평면(크기·repeat·lightMap)은 그대로 두고, 같은 타일을 바닥 밖으로
 // 이어 그리는 고정 테두리 메시 하나로 그 자리를 채운다. 가운데가 뚫린 사각형이라 바닥 픽셀은 다시 칠하지 않는다.
@@ -530,6 +624,7 @@ export default function ClassroomFloor({ stageId = 'stage1' }) {
   // 참조라 memo가 재실행되지 않아 stageId 전환 시 텍스처가 갱신되지 않는다.
   const floorTile = getStageFloorTile(stageId)
   const surface = getStageFloorSurface(stageId)
+  const RoomDecor = getStageRoomDecor(stageId)
   // 스테이지 색 구역은 실시간 SpotLight가 아니라 바닥 lightMap 한 장으로 굽는다.
   // 광원을 추가하지 않으므로 씬의 NUM_SPOT_LIGHTS는 0으로 유지된다.
   const { width: floorPlaneWidth, depth: floorPlaneDepth } = getFloorPlaneSize(stageId)
@@ -580,6 +675,8 @@ export default function ClassroomFloor({ stageId = 'stage1' }) {
       {/* 마지막 자식으로 둔다 — 앞선 바닥 파츠의 Studio 순번이 바뀌지 않는다. */}
       <IndoorFloorArt stageId={stageId} width={floorPlaneWidth} depth={floorPlaneDepth} lightBake={lightBake} grade={floorGrade} />
       <RoomWalls stageId={stageId} />
+
+      {RoomDecor && <RoomDecor stageId={stageId} />}
     </group>
   )
 }

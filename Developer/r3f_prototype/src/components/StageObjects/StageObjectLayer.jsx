@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import ClassroomDesk from './ClassroomDesk.jsx'
 import ClassroomChair from './ClassroomChair.jsx'
+import { ClassroomSeat, TeacherPodium } from './ClassroomRowProps.jsx'
 import UnconsciousStudent from './UnconsciousStudent.jsx'
 import ClassPresidentStudent from './ClassPresidentStudent.jsx'
 import PressureCauldron from './PressureCauldron.jsx'
@@ -47,6 +48,8 @@ import StaticPropBake from './StaticPropBake.jsx'
 const STAGE_OBJECT_COMPONENTS = {
   classroomChair: ClassroomChair,
   classroomDesk: ClassroomDesk,
+  classroomSeat: ClassroomSeat,
+  teacherPodium: TeacherPodium,
   unconsciousStudent: UnconsciousStudent,
   classPresidentStudent: ClassPresidentStudent,
   pressureCauldron: PressureCauldron,

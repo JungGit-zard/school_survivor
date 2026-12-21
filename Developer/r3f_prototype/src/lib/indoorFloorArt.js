@@ -148,7 +148,7 @@ const mirrorX = (rect) => [rect, [-rect[2], rect[1], -rect[0], rect[3]]]
 // 기본 좀비가 파란 교복이라 바닥에 파랑·남색을 쓰지 않는다. 싸우는 자리의 표시 그림은 작고 옅게 둔다.
 // 걸어 다니는 자리(맵 경계 안 전부 — 좀비는 벽선까지 온다)에는 깔개·띠·타일·종이처럼 납작한 것만 둔다. 충돌체 없는 물건이 서 있으면 장애물로 오해한다.
 // 솟아 보이는 그림은 맵 경계 밖에만 둔다(정본 검사: indoorFloorArt.test.js).
-// 꿀색 마루+칠판색 교단 · 회색 테라조 복도+창문 햇빛 · 단풍 코트+청록 · 청록/흰 체커+벽돌색 주방 · 장밋빛 카펫.
+// 회갈색 널마루 · 회색 테라조 복도+창문 햇빛 · 단풍나무 농구 코트 · 청록/흰 체커+벽돌색 주방 · 장밋빛 카펫.
 
 // 구역 사이 문턱: 바닥과 같은 높이의 납작한 띠. 양쪽 가장자리가 똑같이 밝아 어느 쪽도 높아 보이지 않는다.
 const trim = ([x0, z0, x1, z1], tint, edge = '#F1E0BC', layer = 1) => {
@@ -162,51 +162,31 @@ const mat = ([x0, z0, x1, z1], tint, line, { pattern = 'carpet', cell = 1.4, lay
   { frame: true, rect: [x0 + inset, z0 + inset, x1 - inset, z1 - inset], width, tint: line, layer: layer + 1 },
 ]
 
-// ── Stage 1 교실: 꿀색 마루 + 칠판색 교단 + 놀이 러그 + 책 읽는 자리 + 현관 ──────────────
+// ── Stage 1 교실(2026-12-22, 실제 한국 교실 사진 기준): 닳은 널마루(floorSurface 'classroomPlanks')가 주인이고 바닥 그림은 거의 없다.
+// 칠판 앞 교단 널과 왼쪽 창 햇빛, 떨어진 종이 몇 장뿐. 벽·칠판·사물함은 components/ClassroomRoom.jsx(맵 밖), 책걸상은 배치 소품이다.
 function classroom() {
   const { halfX, halfZ } = B('stage1')
+  const out = 34
+  const dark = '#5B5249' // 벽 너머
+  const step = -halfZ + 2.5
   const zones = [
-    { rect: [-halfX, -halfZ, halfX, -6.6], pattern: 'tile', cell: 1.6, tint: '#7DAA90', tint2: '#88B49A' },
-    ...mirrorX([4.9, -6.6, halfX, 6.8]).map((rect) => ({ rect, pattern: 'parquet', cell: 1.5, tint: '#C8925C', tint2: '#BB8550' })),
-    ...mirrorX([4.74, -6.6, 4.9, 6.8]).map((rect) => ({ rect, tint: '#8F6238' })),
-    { rect: [-halfX, 6.8, halfX, halfZ], pattern: 'tile', cell: 1.6, tint: '#CF8F6B', tint2: '#E6C39B' },
-    // 놀이 러그
-    { rect: [-2.5, -3.3, 2.5, 2.7], tint: '#5C9C86' },
-    { rect: [-2.22, -3.02, 2.22, 2.42], tint: '#F3E7CB', layer: 1 },
-    { rect: [-2.1, -2.9, 2.1, 2.3], pattern: 'carpet', cell: 1.4, tint: '#E4CB9B', tint2: '#EFDDB5', layer: 2 },
-    // 교단·현관 문턱 띠
-    ...trim([-halfX, -6.72, halfX, -6.5], '#B5804E'), ...trim([-halfX, 6.7, halfX, 6.92], '#B5804E'),
-    // 러그 왼쪽 책 읽는 자리
-    ...mat([-4.5, -0.9, -2.86, 2.5], '#D4917A', '#F7E6C6'),
-    // 아래 왼쪽 글자 퍼즐 깔개 네 칸
-    ...[['#DE9A80', 0, 0], ['#EBCB7E', 1, 0], ['#8DBBA3', 0, 1], ['#F3E7CB', 1, 1]].map(([tint, i, j]) => ({ rect: [-4.6 + i * 0.95, 4 + j * 0.95, -3.65 + i * 0.95, 4.95 + j * 0.95], pattern: 'carpet', cell: 0.95, tint, layer: 1 })),
-    // 현관 발 닦는 깔개
-    ...mat([-1.9, 7.6, 1.9, 8.9], '#7FAE98', '#F4E7CC', { pattern: 'stripe', cell: 1.3 }),
-    // 사방치기(분필)
-    ...[0, 1, 2, 3].map((i) => ({ frame: true, rect: [3.15, 2.2 + i * 0.95, 4.15, 3.2 + i * 0.95], width: 0.07, tint: '#FFF8E6' })),
+    // 교단: 가로로 놓인 조금 짙은 널과 닳은 앞 모서리(납작하다)
+    { rect: [-5.4, -halfZ, 5.4, step], pattern: 'boards', cell: 2.5, tint: '#927A60', tint2: '#897158' },
+    { rect: [-5.4, step - 0.1, 5.4, step], tint: '#BCA88C', layer: 1 },
+    { rect: [-5.4, step, 5.4, step + 0.06], tint: '#6A543F', layer: 1 },
+    ...mirrorX([5.4, -halfZ, 5.46, step + 0.06]).map((rect) => ({ rect, tint: '#6A543F', layer: 1 })),
+    // 벽 너머
+    ...mirrorX([halfX + 0.06, -out, out, out]).map((rect) => ({ rect, tint: dark })),
+    { rect: [-halfX - 0.06, -out, halfX + 0.06, -halfZ - 0.12], tint: dark },
+    { rect: [-halfX - 0.06, halfZ + 3.4, halfX + 0.06, out], tint: dark },
   ]
-  const chalk = '#FBF7E8'
-  const sunny = '#FFE9A6'
+  const chalkDust = '#E9E4D6'
   const decals = [
-    // 왼쪽 창 햇빛: 화면에 하나씩 크게
-    ...windowLight(-4.7, -4.9, 2.1, 3.6, { alpha: 0.3 }), ...windowLight(-4.9, 3.2, 2.3, 4, { alpha: 0.3 }), ...windowLight(-5.2, -13, 2.2, 4, { alpha: 0.2 }), ...windowLight(-4, 8.8, 2.2, 4, { alpha: 0.28 }),
-    ['A', -1.25, -1.95, 1.15, '#D9694C', 0.68], ['B', 0, -1.95, 1.15, '#3F8571', 0.68], ['C', 1.25, -1.95, 1.15, '#D69A2C', 0.68],
-    [1, -1.25, 1.35, 1.15, '#D69A2C', 0.68], [2, 0, 1.35, 1.15, '#D9694C', 0.68], [3, 1.25, 1.35, 1.15, '#3F8571', 0.68],
-    ['star', 0, -0.3, 1.6, '#DFA236', 0.68],
-    [1, 3.65, 5.55, 0.7, '#FFF8E6', 0.95], [2, 3.65, 4.6, 0.7, '#FFF8E6', 0.95], [3, 3.65, 3.65, 0.7, '#FFF8E6', 0.95], [4, 3.65, 2.7, 0.7, '#FFF8E6', 0.95],
-    // 교단 분필 그림: 크고 또렷하게 몇 개만
-    ['sun', -3.6, -9.1, 2.1, sunny, 0.95, 0.2], ['house', -1.3, -8.8, 2.3, chalk, 0.95, -0.06],
-    [1, 1, -8.6, 1.15, chalk, 0.95, 0.04], ['plus', 1.8, -8.6, 1.15, chalk, 0.95, 0.04], [2, 2.6, -8.6, 1.15, chalk, 0.95, 0.04], ['equals', 3.4, -8.6, 1.15, chalk, 0.95, 0.04], [3, 4.2, -8.6, 1.15, sunny, 0.95, 0.04],
-    ['flower', -7.8, -11, 2, '#F7D6C4', 0.95], ['heart', 7.3, -12.3, 1.5, '#F7D6C4', 0.95, -0.2],
-    ['star', 0, 10.4, 2.6, '#FFF3DC', 0.9, 0.2],
-    // 앉는 자리 표시: 책 자리 셋, 러그 오른쪽 둘
-    ...inlay(-3.95, 0, 0.72, 0.72, 0.2, '#EBCB7E', '#FBF1DC'), ...inlay(-3.4, 1, 0.72, 0.72, -0.25, '#8DBBA3', '#FBF1DC'), ...inlay(-4, 1.95, 0.72, 0.72, 0.4, '#F3E7CB', '#D4917A'),
-    ...inlay(3.5, -1.9, 0.72, 0.72, 0.3, '#8DBBA3', '#FBF1DC'), ...inlay(3.75, -0.85, 0.72, 0.72, -0.2, '#EBCB7E', '#FBF1DC'),
-    // 퍼즐 깔개 그림
-    ['sun', -4.12, 4.48, 0.66, '#FFF3DC', 0.9], ['flower', -3.17, 4.48, 0.66, '#B9793A', 0.6], ['heart', -4.12, 5.43, 0.6, '#FFF3DC', 0.9], ['star', -3.17, 5.43, 0.66, '#C9785C', 0.7],
-    // 현관 신 벗는 자리
-    ...[-3.6, 3.6].map((x) => ['feet', x, 8.2, 1.1, '#FFF3DC', 0.85]),
-    ...paper(-3.3, -0.35, 0.56, 0.4), ...paper(-2.95, -4.6, 0.56, 0.6), ...paper(1.7, -7.3, 0.62, -0.4), ...paper(2.1, 10.2, 0.62, 0.2), ...paper(2.6, 10.6, 0.62, 1),
+    // 왼쪽 창 햇빛: 창마다 한 자리씩 널 위로 길게 눕는다
+    ...[-12.6, -7.7, -2.8, 2.1, 7].flatMap((z) => windowLight(-9.6, z, 2.8, 9.4, { alpha: 0.26, cols: 4, rows: 2 })),
+    ['scuff', -1.2, -11.4, 1.3, chalkDust, 0.35, 0.3], ['scuff', 1.6, -11.2, 1.1, chalkDust, 0.3, -0.4],
+    ['scuff', 0.7, 3.6, 1.2, '#5E4A38', 0.3, 0.8], ['scuff', -4.3, 0.9, 1.1, '#5E4A38', 0.28, -0.5], ['scuff', 4.4, -3.9, 1.2, '#5E4A38', 0.28, 0.2],
+    ...paper(1.2, -4.1, 0.5, 0.5), ...paper(-0.9, 5.6, 0.5, -0.35), ...paper(4.6, 1.2, 0.5, 0.9), ...paper(-4.7, 6.9, 0.5, 0.2), ...paper(3.2, 9.4, 0.5, -0.7), ...paper(-1.6, -9.2, 0.5, 0.3),
   ]
   return { zones, decals }
 }

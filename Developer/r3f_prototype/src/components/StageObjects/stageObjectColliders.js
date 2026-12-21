@@ -8,6 +8,9 @@ export const BLOCKING_STAGE_OBJECT_TYPES = new Set([
   'expansionObstacle',
   'classroomChair',
   'classroomDesk',
+  // stage1 교실 줄 책걸상(책상+의자 한 상자)과 교탁.
+  'classroomSeat',
+  'teacherPodium',
   'corridorLockerBank',
   'corridorJanitorCart',
   'corridorLostFoundBoard',
@@ -48,6 +51,15 @@ const DESK_COLLIDER_PARTS = [
 const CHAIR_COLLIDER_PARTS = [
   { key: 'chair-seat-footprint', position: [0, 0.38, 0], size: [1.02, 0.76, 0.9] },
   { key: 'chair-back-footprint', position: [0, 0.44, -0.36], size: [1.02, 0.88, 0.16] },
+]
+
+// 책상과 의자를 한 상자로 막는다 — 둘 사이에 로사리만 들어가는 틈이 생기지 않는다. 모든 변형이 이 발자국 안에 있다.
+const CLASSROOM_SEAT_COLLIDER_PARTS = [
+  { key: 'classroom-seat-footprint', position: [0, 0.42, 0], size: [1.1, 0.84, 1.2] },
+]
+
+const TEACHER_PODIUM_COLLIDER_PARTS = [
+  { key: 'teacher-podium-footprint', position: [0, 0.5, 0], size: [1.6, 1.0, 0.8] },
 ]
 
 const CORRIDOR_LOCKER_COLLIDER_PARTS = [
@@ -209,6 +221,8 @@ const COLLIDER_DEFS = {
     variants: CLASSROOM_DESK_VARIANTS,
     parts: DESK_COLLIDER_PARTS,
   },
+  classroomSeat: { parts: CLASSROOM_SEAT_COLLIDER_PARTS },
+  teacherPodium: { parts: TEACHER_PODIUM_COLLIDER_PARTS },
   corridorLockerBank: { parts: CORRIDOR_LOCKER_COLLIDER_PARTS },
   corridorJanitorCart: { parts: CORRIDOR_CART_COLLIDER_PARTS },
   corridorLostFoundBoard: { parts: CORRIDOR_LOST_FOUND_COLLIDER_PARTS },

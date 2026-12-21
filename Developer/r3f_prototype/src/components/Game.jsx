@@ -262,8 +262,8 @@ export default function Game() {
     }
     // 게임플레이(스폰·무기·컬링)가 쓰는 화면 사각형은 「시점」 버튼과 무관하게 언제나 평소 시야다.
     const plainView = getGameplayCameraView(viewArgs)
-    screenBounds.minX = plainView.fx - plainView.reachSide
-    screenBounds.maxX = plainView.fx + plainView.reachSide
+    screenBounds.minX = plainView.plainFx - plainView.reachSide
+    screenBounds.maxX = plainView.plainFx + plainView.reachSide
     screenBounds.minZ = plainView.plainFz - plainView.reachUp
     screenBounds.maxZ = plainView.plainFz + plainView.reachDown
     plainZoomRef.current = plainView.zoom

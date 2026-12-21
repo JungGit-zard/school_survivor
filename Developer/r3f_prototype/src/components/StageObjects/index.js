@@ -1,5 +1,6 @@
 export { default as ClassroomDesk, CLASSROOM_DESK_VARIANTS } from './ClassroomDesk.jsx'
 export { default as ClassroomChair, CLASSROOM_CHAIR_VARIANTS } from './ClassroomChair.jsx'
+export { ClassroomSeat, CLASSROOM_SEAT_VARIANTS, TeacherPodium } from './ClassroomRowProps.jsx'
 export { default as StageObjectColliderLayer } from './StageObjectColliderLayer.jsx'
 export { default as StageObjectLayer } from './StageObjectLayer.jsx'
 export { default as UnconsciousStudent, UNCONSCIOUS_STUDENT_VARIANTS } from './UnconsciousStudent.jsx'

@@ -4,7 +4,7 @@ import { propLabel, t } from './i18n.js'
 
 // Authored hazards can be investigated without becoming editor palette entries.
 const SUBJECT_NAMES = new Map([
-  ...STAGE_PROP_PALETTE.map(({ type, label }) => [type, label]),
+  ...STAGE_PROP_PALETTE.filter(({ investigable }) => investigable !== false).map(({ type, label }) => [type, label]),
   ['pressureCauldron', '압력 가마솥'],
 ])
 

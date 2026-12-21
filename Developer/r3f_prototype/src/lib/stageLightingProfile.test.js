@@ -9,9 +9,9 @@ const PLAYABLE_STAGE_IDS = ['stage1', 'stage2', 'stage3', 'stage4']
 
 const expectedProfiles = {
   stage1: [
-    { kind: 'spot', position: [-1, 7, -12.5], target: [0, 0, -9], color: '#C4E8DC', intensity: 176, distance: 15, angle: 0.84, penumbra: 0.36 },
-    { kind: 'spot', position: [-6, 6, 0], target: [-4.5, 0, 0], color: '#FFD9AE', intensity: 154, distance: 13.5, angle: 0.70, penumbra: 0.42 },
-    { kind: 'spot', position: [1, 7, 12.5], target: [0, 0, 9], color: '#FFE08A', intensity: 188, distance: 15, angle: 0.84, penumbra: 0.36 },
+    { kind: 'spot', position: [-1, 7, -12.5], target: [0, 0, -9], color: '#EFF1EA', intensity: 176, distance: 15, angle: 0.84, penumbra: 0.36 },
+    { kind: 'spot', position: [-6, 6, 0], target: [-4.5, 0, 0], color: '#FFF0DA', intensity: 154, distance: 13.5, angle: 0.70, penumbra: 0.42 },
+    { kind: 'spot', position: [1, 7, 12.5], target: [0, 0, 9], color: '#F6EEE0', intensity: 188, distance: 15, angle: 0.84, penumbra: 0.36 },
   ],
   stage2: [
     { kind: 'spot', position: [0, 7, -18], target: [0, 0, -12], color: '#EEF3F2', intensity: 178, distance: 16, angle: 0.68, penumbra: 0.38 },

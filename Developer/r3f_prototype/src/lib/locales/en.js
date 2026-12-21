@@ -1094,6 +1094,8 @@ export default {
   // ─── Stage prop names ───
   'prop.classroomDesk': 'Desk',
   'prop.classroomChair': 'Chair',
+  'prop.classroomSeat': 'Desk and Chair',
+  'prop.teacherPodium': "Teacher's Podium",
   'prop.unconsciousStudent': 'Student',
   'prop.classPresidentStudent': 'Class president',
   'prop.corridorLockerBank': 'Lockers',

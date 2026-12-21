@@ -19,6 +19,9 @@ export const STAGE_PROP_TYPES = Object.freeze([
   'classroomChair',
   'unconsciousStudent',
   'classPresidentStudent',
+  // 교실(stage1) 줄 책걸상·교탁
+  'classroomSeat',
+  'teacherPodium',
   'corridorLockerBank',
   'corridorJanitorCart',
   'corridorLostFoundBoard',

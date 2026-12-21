@@ -20,6 +20,8 @@ import { QUEST_DEFINITIONS, getStageQuestDefinitions } from '../lib/quests.js'
 export const TYPE_COLORS = {
   classroomDesk: '#c79a52',
   classroomChair: '#8f6cc0',
+  classroomSeat: '#e0b478',
+  teacherPodium: '#9a6236',
   unconsciousStudent: '#5fb0d8',
   classPresidentStudent: '#c23535',
   corridorLockerBank: '#6fb98a',

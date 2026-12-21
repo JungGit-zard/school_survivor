@@ -1,6 +1,5 @@
 // Stage timing and progression rules live in one place so future modes can reuse them.
 import { EXPANSION_STAGES, getExpansionStageConfig } from './expansionContent.js'
-import stage1TileUrl from '../assets/background_floor/tile_stage01_honey.webp'
 import stage2EndWallUrl from '../assets/background_floor/stage02_corridor_end_wall.webp'
 import stage4TileUrl from '../assets/background_floor/tile_stage04_white_ceramic_mint.webp'
 import indoorFloorAtlasUrl from '../assets/background_floor/indoor_floor_atlas.webp'
@@ -41,6 +40,7 @@ export function rollBossSpawnSec() {
 //  entryAssets: { textures, models } — 그 보드(components/ClassroomFloor.jsx·IndoorFloorArt.jsx)가 읽는 파일. 진입 로딩이 받아 둔다
 //    (lib/stageEntryPreload.js). 스6~10은 lib/expansionVisuals.js EXPANSION_STAGE_VISUALS[id].entryAssets.
 //  slteraPass: true — 슬테라(니쿠오 바이크)가 지나가는 스테이지(lib/slteraEvent.js). 없으면 false.
+//  floorSurface / roomDecor — 절차적 바닥 표면 / 맵 밖 방 세트 이름(components/ClassroomFloor.jsx). 없으면 타일 이미지 / 없음.
 //  sunWindow — 창으로 든 햇빛 바닥 무늬(lib/stageFloorLightBake.js STAGE_SUN_WINDOWS). 없으면 없음.
 export const STAGE_CONFIGS = {
   stage1: {
@@ -59,8 +59,12 @@ export const STAGE_CONFIGS = {
     // 맵 경계(월드 유닛, 중심 0). 교실 구도에 맞춰 세로로 긴 직사각형 — 화면 세로=Z, 가로=X.
     mapHalfX: 10,
     mapHalfZ: 14.4,
-    entryAssets: Object.freeze({ textures: Object.freeze([stage1TileUrl, indoorFloorAtlasUrl]), models: Object.freeze([]) }),
+    entryAssets: Object.freeze({ textures: Object.freeze([indoorFloorAtlasUrl]), models: Object.freeze([]) }),
     slteraPass: true,
+    // 실제 한국 교실(2026-12-22): 닳은 갈색 널마루 + 맵 밖 벽 세트(칠판·창·복도문·사물함). 이름은 ClassroomFloor.jsx FLOOR_SURFACES / ROOM_DECORS.
+    floorSurface: 'classroomPlanks',
+    floorGrade: Object.freeze({ contrast: 1.12, saturation: 0.95, pivot: 0.6 }),
+    roomDecor: 'classroom',
     survivalMilestones: [
       { atMs: 48_000, gold: 1, label: '초반 생존 보너스' },
       { atMs: 144_000, gold: 3, label: '중반 돌파 보너스' },

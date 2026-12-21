@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { createHash } from 'node:crypto'
 import pinned from './__fixtures__/placements-revision1947-b1d1d58.json'
 import { CLASSROOM_CHAIR_VARIANTS } from './ClassroomChair.jsx'
+import { CLASSROOM_SEAT_VARIANTS } from './ClassroomRowProps.jsx'
+import { getStageObjectFootprint, getStageObjectSightObstacles } from './stageObjectColliders.js'
+import { EXPANSION_SAFETY_LIMITS } from '../../lib/expansionAttackSafety.js'
 import { CLASSROOM_DESK_VARIANTS } from './ClassroomDesk.jsx'
 import { UNCONSCIOUS_STUDENT_VARIANTS } from './UnconsciousStudent.jsx'
 import {
@@ -35,6 +38,8 @@ describe('stage object placements', () => {
   })
   it('provides supported stage object props for both playable stages', () => {
     const supportedTypes = new Set([
+      'classroomSeat',
+      'teacherPodium',
       'classroomChair',
       'classroomDesk',
       'unconsciousStudent',
@@ -63,10 +68,13 @@ describe('stage object placements', () => {
     expect(getStageObjectPlacements('stage3').filter((item) => !item.breakable).every((item) => supportedTypes.has(item.type))).toBe(true)
   })
 
-  // Owner PHASE2: July central predicate superseded by revision1947 + exact3 deltas.
+  // 2026-12-22 실제 한국 교실 배치: 옛 소품 21개는 그대로 있고(자리만 옮김) 줄 맞춘 책걸상과 교탁이 더해졌다.
   // Physical spawn/exit/quest access is tested independently in authoredPlacementSafety.test.js.
-  it('pins every Stage 1 authored field to the independent accepted historical fixture', () => {
-    expect(STAGE_OBJECT_PLACEMENTS.stage1).toEqual(pinned.stage1)
+  it('keeps every historically accepted Stage 1 prop (same id, type, scale, variant); only positions moved', () => {
+    const identity = ({ id, type, scale, props }) => ({ id, type, scale, props })
+    const now = STAGE_OBJECT_PLACEMENTS.stage1
+    expect(now.slice(0, pinned.stage1.length).map(identity)).toEqual(pinned.stage1.map(identity))
+    expect(new Set(now.slice(pinned.stage1.length).map(({ type }) => type))).toEqual(new Set(['classroomSeat', 'teacherPodium']))
   })
 
   it('uses disrupted Stage 1 desk variants for a zombie-scattered classroom feel', () => {
@@ -114,14 +122,15 @@ describe('stage object placements', () => {
     expect([...studentVariants].every((variant) => UNCONSCIOUS_STUDENT_VARIANTS[variant])).toBe(true)
   })
 
-  // revision1947 baked inventory, with exactly three b1d1d58 safety deltas.
-  it('keeps exactly the 21 historically accepted Stage 1 props in the visible envelope', () => {
+  it('keeps the 21 old Stage 1 props plus 14 row seats and one podium in the visible envelope', () => {
     const placements = getStageObjectPlacements('stage1')
     const { halfX, halfZ } = getStageBounds('stage1')
 
     expect(pinned.stage1).toHaveLength(21)
-    expect(STAGE_OBJECT_PLACEMENTS.stage1).toEqual(pinned.stage1)
-    expect(placements).toHaveLength(pinned.stage1.length)
+    expect(placements).toHaveLength(36)
+    expect(placements.filter(({ type }) => type === 'classroomSeat')).toHaveLength(14)
+    expect(placements.filter(({ type }) => type === 'teacherPodium')).toHaveLength(1)
+    expect(placements.filter(({ type }) => type === 'classroomSeat').every(({ props }) => props.variant in CLASSROOM_SEAT_VARIANTS)).toBe(true)
     expect(STAGE_OBJECT_PLACEMENTS.stage1.every(isStage1VisiblePropPlacement)).toBe(true)
     expect(placements.every(isStage1VisiblePropPlacement)).toBe(true)
     expect(halfX + STAGE1_VISIBLE_PROP_PADDING).toBe(13)
@@ -132,7 +141,7 @@ describe('stage object placements', () => {
     // 반장 둘 = 비상 출석부 제공자 + 말빨기술책 제공자.
     expect(placements.filter(({ type }) => type === 'classPresidentStudent')).toHaveLength(2)
     placements.forEach((item, index) => {
-      const authored = pinned.stage1[index]
+      const authored = STAGE_OBJECT_PLACEMENTS.stage1[index]
       expect(item.id).toBe(authored.id)
       expect(item.position).toEqual(authored.position)
       expect(item.scale).toEqual(authored.scale)
@@ -262,9 +271,10 @@ describe('stage object placements', () => {
     for (const stageId of ['stage1', 'stage2']) {
       const placements = getStageObjectPlacements(stageId)
       const expected = pinned[stageId]
-      expect(new Set(placements.map(({ id }) => id)).size).toBe(expected.length)
-      expect(new Set(placements.map(({ position: [x, , z] }) => `${x}:${z}`)).size).toBe(expected.length)
-      expect(placements.map(({ id, position }) => ({ id, position })))
+      expect(new Set(placements.map(({ id }) => id)).size).toBe(placements.length)
+      expect(new Set(placements.map(({ position: [x, , z] }) => `${x}:${z}`)).size).toBe(placements.length)
+      // Stage 1 자리는 2026-12-22 교실 배치 규칙이 정한다(아래 「Stage 1 classroom rows」).
+      if (stageId === 'stage2') expect(placements.map(({ id, position }) => ({ id, position })))
         .toEqual(expected.map(({ id, position }) => ({ id, position })))
     }
   })
@@ -715,5 +725,61 @@ describe('stage 4 cafeteria kitchen placements', () => {
     const registered = STAGE4_KITCHEN_TYPES.filter((type) => STAGE_PROP_TYPES.includes(type))
 
     expect([0, STAGE4_KITCHEN_TYPES.length]).toContain(registered.length)
+  })
+})
+
+// stageObjectPlacements.js 맨 위 stage1 규칙 1~6을 실제 콜라이더 발자국으로 검사한다. 위반을 글로 돌려준다(부정 시험이 같은 함수를 쓴다).
+function classroomRowViolations(placements) {
+  const { halfX, halfZ } = getStageBounds('stage1')
+  const near = (value, list) => list.some((v) => Math.abs(value - v) < 1e-9)
+  const solids = placements.map((p) => {
+    const f = getStageObjectFootprint(p)
+    if (!f) return null
+    const [x, , z] = p.position
+    return { id: p.id, type: p.type, x, z, angle: p.rotation[1], minX: f.x - f.halfX, maxX: f.x + f.halfX, minZ: f.z - f.halfZ, maxZ: f.z + f.halfZ }
+  }).filter(Boolean)
+  const out = []
+  let central = 0
+  for (const a of solids) {
+    const row = a.type === 'classroomSeat'
+    if (row) {
+      if (!near(Math.abs(a.x), [2.35, 8.4]) || !near(Math.abs(a.z), [2.35, 5.25])) out.push(`${a.id}: off the rows`)
+      if (Math.abs(a.angle) > 0.1) out.push(`${a.id}: skewed more than 0.1`)
+    } else if (a.type === 'teacherPodium') {
+      if (Math.abs(a.x) > 1e-9 || a.z > -12) out.push(`${a.id}: podium not at the board`)
+    } else if (!(Math.abs(a.z) >= 12 || Math.abs(a.x) >= 6)) out.push(`${a.id}: old prop in the fighting area`)
+    const gapToStart = Math.hypot(Math.max(a.minX, -a.maxX, 0), Math.max(a.minZ, -a.maxZ, 0))
+    if (gapToStart < 2.4) out.push(`${a.id}: too close to the start`)
+    if (Math.abs(a.x) < 6 && Math.abs(a.z) < 12) { central += 1; if (!row) out.push(`${a.id}: not a row seat inside the centre`) }
+    for (const gap of [a.minX + halfX, halfX - a.maxX, a.minZ + halfZ, halfZ - a.maxZ]) if (gap > 0.272 && gap < 0.847) out.push(`${a.id}: wall gap ${gap.toFixed(3)}`)
+  }
+  if (central > 8) out.push(`centre holds ${central} solids`)
+  for (let i = 0; i < solids.length; i += 1) for (let j = i + 1; j < solids.length; j += 1) {
+    const [a, b] = [solids[i], solids[j]]
+    const gx = Math.max(a.minX - b.maxX, b.minX - a.maxX), gz = Math.max(a.minZ - b.maxZ, b.minZ - a.maxZ)
+    if (Math.max(gx, gz) < 1.6) out.push(`${a.id} / ${b.id}: aisle ${Math.max(gx, gz).toFixed(3)}`)
+  }
+  return out
+}
+
+describe('Stage 1 classroom rows', () => {
+  const placements = getStageObjectPlacements('stage1')
+  const moved = (id, patch) => placements.map((p) => (p.id === id ? { ...p, ...patch } : p))
+
+  it('follows the written rule: straight rows facing the board, clear start, 8 seats in the centre, 1.6 aisles', () => {
+    expect(classroomRowViolations(placements)).toEqual([])
+  })
+
+  it('stays under the attack-safety obstacle limit (over it, expansion attacks silently never fire)', () => {
+    expect(getStageObjectSightObstacles('stage1').length).toBeLessThanOrEqual(30)
+    expect(30).toBeLessThan(EXPANSION_SAFETY_LIMITS.obstacles)
+  })
+
+  it('catches a broken rule (negative test)', () => {
+    expect(classroomRowViolations(moved('stage1-seat-w-2', { position: [-1.2, 0, -1.2] })).join()).toMatch(/off the rows.*too close to the start/)
+    expect(classroomRowViolations(moved('stage1-seat-e-3', { rotation: [0, 0.6, 0] })).join()).toMatch(/skewed/)
+    expect(classroomRowViolations(moved('stage1-seat-e-3', { position: [2.35, 0, 3.6] })).join()).toMatch(/aisle/)
+    expect(classroomRowViolations(moved('stage1-desk-se-01', { position: [0, 0, 9] })).join()).toMatch(/old prop in the fighting area.*centre holds 9 solids/)
+    expect(classroomRowViolations(moved('stage1-seat-ee-2', { position: [8.9, 0, -2.35] })).join()).toMatch(/wall gap/)
   })
 })

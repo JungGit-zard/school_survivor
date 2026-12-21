@@ -14,6 +14,8 @@ import {
   ClassroomChair,
   ClassPresidentStudent,
   ClassroomDesk,
+  ClassroomSeat,
+  TeacherPodium,
   CorridorJanitorCart,
   CorridorLockerBank,
   CorridorLostFoundBoard,
@@ -619,6 +621,8 @@ function RenderPreviewItem({ item }) {
   if (item.previewKind === 'stageObject' && item.objectType === 'classroomDesk') {
     return <ClassroomDesk variant={item.variant} />
   }
+  if (item.previewKind === 'stageObject' && item.objectType === 'classroomSeat') return <ClassroomSeat variant={item.variant} />
+  if (item.previewKind === 'stageObject' && item.objectType === 'teacherPodium') return <TeacherPodium />
   if (item.previewKind === 'stageObject' && item.objectType === 'classroomChair') {
     return <ClassroomChair variant={item.variant} />
   }

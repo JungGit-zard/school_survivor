@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { PLAYER_MESH_WORLD_HALF_WIDTH, PLAYER_MESH_WORLD_HEIGHT } from './characterVisualScale.js'
 import { getPlayerMovementBounds } from './playerMovementBounds.js'
 import { getStageBounds } from './stageConfig.js'
-import {
+import { STAGE_CAMERA_END_REVEAL,
   GAME_CAMERA_BACK, GAME_CAMERA_HEIGHT, GAME_VIEW_ZOOM, GAME_VIEW_ZOOM_SEC,
   clampGameplayCameraFocus, getGameplayCameraView, getGameplayGroundReach, getStageCameraEndReveal, getViewZoomFactor,
   keepPlayerInsideCameraX, stepViewZoomProgress,
@@ -50,7 +50,14 @@ function legacyView({ stageId, fov, aspect, halfX, halfZ, playerX, playerY, play
 
 describe('view button camera', () => {
   it('is exactly the old camera at factor 1, on every stage', () => {
-    eachCase((args) => expect(getGameplayCameraView(args)).toStrictEqual(legacyView(args)))
+    eachCase((args) => {
+      const { fx, plainFx, ...view } = getGameplayCameraView(args)
+      const { fx: legacyFx, ...legacy } = legacyView(args)
+      expect(view).toStrictEqual(legacy)
+      expect(plainFx).toBe(legacyFx) // 게임플레이가 쓰는 화면 사각형은 옛 식 그대로
+      // 좌우 끝을 더 보여 주는 스테이지(beyondSide, gameCameraFraming.endReveal.test.js)만 그리는 초점이 다르다.
+      if (!STAGE_CAMERA_END_REVEAL[args.stageId]?.beyondSide) expect(fx).toBe(legacyFx)
+    })
   })
 
   it('renders at fitZoom × 1.3 and keeps Rosari inside the screen on every stage edge', () => {

@@ -36,7 +36,7 @@ const STUDIO_KO = Object.freeze({
   'actor-nikuo-bike': '니쿠오 오토바이', 'zombie-procedural-face-test': '실험 · SDF 절차적 얼굴 좀비',
   'pickup-gold-coin': '금화', 'pickup-xp-textbook': '경험치 교과서', 'pickup-xp-orb': '경험치 구슬',
   'pickup-lunch-meal': '급식 식판', 'pickup-lunch-milk': '급식 우유',
-  'stage-object-desk': '교실 책상', 'stage-object-chair': '교실 의자', 'stage-object-unconscious-student': '쓰러진 학생 (스1)',
+  'stage-object-desk': '교실 책상', 'stage-object-chair': '교실 의자', 'stage-object-classroom-seat': '교실 줄 책걸상', 'stage-object-teacher-podium': '교탁', 'stage-object-unconscious-student': '쓰러진 학생 (스1)',
   'stage-object-class-president-student': '반장 (스1)', 'stage-object-treasure-chest': '보물 상자', 'stage-object-escape-portal': '탈출구',
   'stage-floor-stage1': '스1 교실 바닥', 'stage-floor-stage2': '스2 복도 바닥',
   'weapon-starlink-satellite': '스타링크 위성', 'weapon-starlink-crash-fall': '스타링크 추락 1 - 떨어짐',

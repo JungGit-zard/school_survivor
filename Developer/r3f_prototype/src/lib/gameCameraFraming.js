@@ -58,7 +58,10 @@ export function keepPlayerInsideCameraX({
 // Stages without an entry here get null and keep the old camera bit-for-bit.
 // Stage 7 학교 앞 마을(2026-11-29): 위 끝에서 학교 담장·닫힌 정문·교명 간판(z ≈ −16.6, 높이 2.8u)이, 아래 끝에서 마을 끝
 // 산울타리가 보이게 한다. 줌은 그대로(렌더링만).
+// Stage 1 교실(2026-12-22): 위 끝에서 칠판 벽(높이 3.7u, z = −14.4), 아래 끝에서 사물함 줄과 뒤 게시판이 보인다. 줌은 그대로(렌더링만).
+// beyondSide(선택) = 좌우 끝에서 벽 너머로 더 따라가는 폭: 왼쪽 창 벽과 오른쪽 복도 벽이 보인다. 초점은 로자리를 넘지 않는다.
 export const STAGE_CAMERA_END_REVEAL = Object.freeze({
+  stage1: Object.freeze({ beyondTop: 8.4, beyondBottom: 3, beyondSide: 2.4 }),
   stage6: Object.freeze({ beyondTop: 8, beyondBottom: 3.2 }),
   stage7: Object.freeze({ beyondTop: 5, beyondBottom: 2 }),
   // Stage 8 새싹 상점가(2026-12-05, plan §3-2): 위 끝 북문 빨간 아치(z −18.6), 아래 끝 남문 파란 아치(z +21, 빔이 z 17.7~18.4만 가림).
@@ -129,13 +132,16 @@ export function getGameplayCameraView({
   }
   const zoom = fitZoom * viewFactor
   const plainFz = clampGameplayCameraFocus(playerZ, reachUp, reachDown, halfZ)
-  // Stage 6~8 only: near the ends the rendered camera travels on past the arena edge (same zoom) to show the
+  // Stages with an end reveal only (1, 6~8): near the ends the rendered camera travels on past the arena edge (same zoom) to show the
   // school front / gate (null elsewhere, so fz === plainFz). Gameplay screenBounds keep the plain clamp.
   const fz = getStageCameraEndReveal(stageId, { fov, fitZoom: zoom, halfZ, playerZ })?.focusZ ?? plainFz
   // 몸통보다 좁아지는 원근 가까운 행에서도 머리까지 화면 안에 둔다.
-  const fx = keepPlayerInsideCameraX({
-    focusX: followPlayerX ? playerX : clampGameplayCameraFocus(playerX, reachSide, reachSide, halfX),
+  const focusXWithin = (half) => keepPlayerInsideCameraX({
+    focusX: followPlayerX ? playerX : clampGameplayCameraFocus(playerX, reachSide, reachSide, half),
     focusZ: fz, playerX, playerY, playerZ, playerHalfWidth, fov, aspect, zoom,
   })
-  return { zoom, fx, fz, plainFz, reachSide, reachUp, reachDown }
+  const plainFx = focusXWithin(halfX)
+  const beyondSide = STAGE_CAMERA_END_REVEAL[stageId]?.beyondSide ?? 0
+  const fx = beyondSide > 0 ? focusXWithin(halfX + beyondSide) : plainFx
+  return { zoom, fx, fz, plainFx, plainFz, reachSide, reachUp, reachDown }
 }

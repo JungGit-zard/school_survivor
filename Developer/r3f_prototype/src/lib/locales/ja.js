@@ -1093,6 +1093,8 @@ export default {
   // ─── ステージ小物 ───
   'prop.classroomDesk': '机',
   'prop.classroomChair': '椅子',
+  'prop.classroomSeat': '机と椅子',
+  'prop.teacherPodium': '教卓',
   'prop.unconsciousStudent': '生徒',
   'prop.classPresidentStudent': '学級委員長',
   'prop.corridorLockerBank': 'ロッカー',

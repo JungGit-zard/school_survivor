@@ -5,9 +5,18 @@ import { getStagePropOverride } from '../../lib/stagePropPlacements.js'
 import { getClassicCartPlacements } from '../../lib/classicCartStalls.js'
 import { fitBasketballCourt } from '../../lib/basketballCourt.js'
 
-// Rule: every stage1 object must satisfy Math.abs(x) >= 6 OR Math.abs(z) >= 12
-// (keeps the central spawn/play zone clear).
-// mapHalfX=10, so |x| 6-6.9 is valid near-wall placement for the center Z band.
+// Rule: stage1(교실, mapHalfX=10 / mapHalfZ=14.4) = 칠판(-Z)을 보는 줄 맞춘 책걸상(2026-12-22, 실제 한국 교실 기준).
+//  1) 줄: classroomSeat는 x = ±2.35(안쪽 두 줄), ±8.4(창가·복도 쪽 바깥 두 줄) / z = ±2.35, ±5.25 에만 둔다. 안쪽 줄은 4벌씩, 바깥 줄은 3벌씩이다.
+//     바깥 줄을 안쪽으로 당기거나 벌수를 늘리면 슬테라가 책상 사이에 끼여 뚫고 나가는 일이 는다(x=±6.6에서 11%, ±8.4에서 4.6%).
+//     줄 안의 책걸상은 이 한 종류뿐이다. 살짝 틀어진 것(|회전| ≤ 0.1)과 넘어진 것(variant 'toppled')도 같은 자리에 있다.
+//  2) 시작점: 모든 콜라이더는 (0, 0)에서 2.4 이상 떨어진다.
+//  3) 가운데(|x| < 6 이고 |z| < 12): solid는 책걸상 8벌까지, 다른 solid는 없다.
+//  4) 통로: 모든 solid 두 개 사이 틈은 가로나 세로로 1.6 이상이다. 벽과의 틈은 0.272 이하(막힘)이거나 0.847 이상(가장 넓은 일반 좀비 0.747이 지나간다).
+//  5) 옛 책상·의자(classroomDesk / classroomChair)는 줄 밖 — 교실 뒷벽에 붙은 자리(z ≥ 12, 뒤로 돌아 들어갈 틈 없음), 칠판 옆(z ≤ -12), 바깥쪽(|x| ≥ 6)의 빈자리 — 에만 둔다.
+//  6) 교탁은 칠판 앞 가운데(|z| ≥ 12). 쓰러진 학생은 콜라이더가 없고 통로에 누워 있다.
+//  7) 막는 상자(getStageObjectSightObstacles)는 모두 합쳐 30개까지. 공격 안전 계산은 32개(EXPANSION_SAFETY_LIMITS.obstacles)를 넘으면
+//     그 스테이지의 확장 적·보스 공격을 아예 내지 않는다.
+//  감시: stageObjectPlacements.test.js 「Stage 1 classroom rows」.
 // Rule: stage4(급식실/주방, mapHalfX=9.36 / mapHalfZ=16)는 프랍 X를 새 가로 경계에 맞게 재배치하고,
 // |z| <= 15.5 안에 있어야 한다. 벽면 프랍의 rotation Y 기준 — 북 0 / 남 Math.PI /
 // 서 +Math.PI/2 / 동 -Math.PI/2.
@@ -22,219 +31,44 @@ const STAGE3_BASKET_Z = Number(STAGE3_COURT.basketZ.toFixed(3))
 
 export const STAGE_OBJECT_PLACEMENTS = {
   stage1: [
-    {
-      "id": "stage1-chair-nw-01",
-      "type": "classroomChair",
-      "position": [-4.418, 0, -11.61],
-      "rotation": [0, -0.92, 0],
-      "scale": 0.736,
-      "props": {
-        "variant": "tilted"
-      }
-    },
-    {
-      "id": "stage1-desk-ne-01",
-      "type": "classroomDesk",
-      "position": [-3.567, 0, 8.968],
-      "rotation": [0, -0.72, 0],
-      "scale": 0.784,
-      "props": {
-        "variant": "abandoned"
-      }
-    },
-    {
-      "id": "stage1-chair-ne-01",
-      "type": "classroomChair",
-      "position": [7.361, 0, -10.182],
-      "rotation": [0, 1.28, 0],
-      "scale": 0.704,
-      "props": {
-        "variant": "overturned"
-      }
-    },
-    {
-      "id": "stage1-desk-sw-01",
-      "type": "classroomDesk",
-      "position": [-4.558, 0, 12.308],
-      "rotation": [0, 1.35, 0],
-      "scale": 0.816,
-      "props": {
-        "variant": "overturned"
-      }
-    },
-    {
-      "id": "stage1-student-sw-02",
-      "type": "unconsciousStudent",
-      "position": [-7.104, 0, 9.732],
-      "rotation": [0, 2.16, 0],
-      "scale": 0.3673,
-      "props": {
-        "variant": "sideRightFlipped"
-      }
-    },
-    {
-      "id": "stage1-student-south-01",
-      "type": "classPresidentStudent",
-      "position": [-5.796, 0, -0.031],
-      "rotation": [0, 1.42, 0],
-      "scale": 0.3673,
-      "props": {
-        "variant": "sideLeftFlipped"
-      }
-    },
-    {
-      "id": "stage1-desk-se-01",
-      "type": "classroomDesk",
-      // 안쪽으로 당김(개방): 남벽 +Z 틈 0.391 → 0.914 (좀비 직경 0.747 통과).
-      "position": [7.043, 0, 12.6],
-      "rotation": [0, -1.18, 0],
-      "scale": 0.8,
-      "props": {
-        "variant": "abandoned"
-      }
-    },
-    {
-      "id": "stage1-student-se-02",
-      "type": "unconsciousStudent",
-      "position": [7.582, 0, 10.126],
-      "rotation": [0, -2.28, 0],
-      "scale": 0.3673,
-      "props": {
-        "variant": "faceUpFlipped"
-      }
-    },
-    {
-      "id": "stage1-desk-west-02",
-      "type": "classroomDesk",
-      "position": [-6.526, 0, -4.805],
-      "rotation": [0, 2.55, 0],
-      "scale": 0.768,
-      "props": {
-        "variant": "tilted"
-      }
-    },
-    {
-      "id": "stage1-chair-west-02",
-      "type": "classroomChair",
-      // 관통 해소 + 개방: stage1-desk-mid-03와 0.067 겹침 → Z 틈 0.873.
-      "position": [-6.2, 0, 3.86],
-      "rotation": [0, -2.8, 0],
-      "scale": 0.688,
-      "props": {
-        "variant": "abandoned"
-      }
-    },
-    {
-      "id": "stage1-student-nw-01",
-      "type": "unconsciousStudent",
-      "position": [-5.715, 0, -2.374],
-      "rotation": [0, 0.52, 0],
-      "scale": 0.3673,
-      "props": {
-        "variant": "sideLeftFlipped"
-      }
-    },
-    {
-      "id": "stage1-desk-east-02",
-      "type": "classroomDesk",
-      "position": [7.679, 0, 5.01],
-      "rotation": [0, -2.35, 0],
-      "scale": 0.752,
-      "props": {
-        "variant": "abandoned"
-      }
-    },
-    {
-      "id": "stage1-student-east-01",
-      "type": "unconsciousStudent",
-      "position": [7.439, 0, 1.888],
-      "rotation": [0, 1.94, 0],
-      "scale": 0.3673,
-      "props": {
-        "variant": "sideRightFlipped"
-      }
-    },
-    {
-      "id": "stage1-student-ne-01",
-      "type": "unconsciousStudent",
-      "position": [7.202, 0, -7.318],
-      "rotation": [0, -0.48, 0],
-      "scale": 0.3673,
-      "props": {
-        "variant": "faceUpFlipped"
-      }
-    },
-    {
-      "id": "stage1-student-mid-02",
-      "type": "unconsciousStudent",
-      "position": [0.933, 0, -12.42],
-      "rotation": [0, -0.52, 0],
-      "scale": 0.3673,
-      "props": {
-        "variant": "faceUp"
-      }
-    },
-    {
-      "id": "stage1-desk-mid-02",
-      "type": "classroomDesk",
-      "position": [6.63, 0, -4.247],
-      "rotation": [0, 2.76, 0],
-      "scale": 0.83,
-      "props": {
-        "variant": "abandoned"
-      }
-    },
-    {
-      "id": "stage1-chair-mid-02",
-      "type": "classroomChair",
-      // 개방 유지: stage1-desk-mid-02와의 Z 틈 0.671 → 0.897.
-      "position": [7.918, 0, -2.32],
-      "rotation": [0, 0.12, 0],
-      "scale": 0.676,
-      "props": {
-        "variant": "tilted"
-      }
-    },
-    {
-      "id": "stage1-student-mid-03",
-      "type": "unconsciousStudent",
-      "position": [-6.769, 0, -8.613],
-      "rotation": [0, 2.62, 0],
-      "scale": 0.3673,
-      "props": {
-        "variant": "sideLeftFlipped"
-      }
-    },
-    {
-      "id": "stage1-desk-mid-03",
-      "type": "classroomDesk",
-      "position": [-6.5, 0, 6],
-      "rotation": [0, -0.84, 0],
-      "scale": 0.79,
-      "props": {
-        "variant": "tilted"
-      }
-    },
-    {
-      "id": "stage1-student-mid-07",
-      "type": "unconsciousStudent",
-      "position": [-7.437, 0, 2.661],
-      "rotation": [0, 1.32, 0],
-      "scale": 0.3673,
-      "props": {
-        "variant": "sideLeftFlipped"
-      }
-    },
-    {
-      "id": "user-classPresidentStudent-msl7serx-1",
-      "type": "classPresidentStudent",
-      "position": [-4.54, 0, -6.587],
-      "rotation": [0, 0, 0],
-      "scale": 0.3673,
-      "props": {
-        "variant": "faceUp"
-      }
-    }
+    // 교실 뒤·앞 구석으로 밀린 옛 책상과 의자. 첫 책상(stage1-desk-ne-01)이 비상 출석부 퀘스트가 가리키는 「교실 북서쪽 책상」이다.
+    { id: 'stage1-chair-nw-01', type: 'classroomChair', position: [-4.25, 0, -12.3], rotation: [0, -0.92, 0], scale: 0.736, props: { variant: 'tilted' } },
+    { id: 'stage1-desk-ne-01', type: 'classroomDesk', position: [-6.1, 0, -8.6], rotation: [0, 0.08, 0], scale: 0.784, props: { variant: 'abandoned' } },
+    { id: 'stage1-chair-ne-01', type: 'classroomChair', position: [6.8, 0, -11], rotation: [0, 1.28, 0], scale: 0.704, props: { variant: 'overturned' } },
+    { id: 'stage1-desk-sw-01', type: 'classroomDesk', position: [-5.12, 0, 13.41], rotation: [0, 1.35, 0], scale: 0.816, props: { variant: 'overturned' } },
+    { id: 'stage1-student-sw-02', type: 'unconsciousStudent', position: [-7.104, 0, 9.732], rotation: [0, 2.16, 0], scale: 0.3673, props: { variant: 'sideRightFlipped' } },
+    { id: 'stage1-student-south-01', type: 'classPresidentStudent', position: [-5.796, 0, -0.031], rotation: [0, 1.42, 0], scale: 0.3673, props: { variant: 'sideLeftFlipped' } },
+    { id: 'stage1-desk-se-01', type: 'classroomDesk', position: [6.85, 0, 13.31], rotation: [0, -1.18, 0], scale: 0.8, props: { variant: 'abandoned' } },
+    { id: 'stage1-student-se-02', type: 'unconsciousStudent', position: [7.582, 0, 10.126], rotation: [0, -2.28, 0], scale: 0.3673, props: { variant: 'faceUpFlipped' } },
+    { id: 'stage1-desk-west-02', type: 'classroomDesk', position: [-8.25, 0, 13.48], rotation: [0, 2.55, 0], scale: 0.768, props: { variant: 'tilted' } },
+    { id: 'stage1-chair-west-02', type: 'classroomChair', position: [0.9, 0, 13.78], rotation: [0, -2.8, 0], scale: 0.688, props: { variant: 'abandoned' } },
+    { id: 'stage1-student-nw-01', type: 'unconsciousStudent', position: [-4.5, 0, -3.3], rotation: [0, 0.52, 0], scale: 0.3673, props: { variant: 'sideLeftFlipped' } },
+    { id: 'stage1-desk-east-02', type: 'classroomDesk', position: [3.8, 0, 13.42], rotation: [0, -2.35, 0], scale: 0.752, props: { variant: 'abandoned' } },
+    { id: 'stage1-student-east-01', type: 'unconsciousStudent', position: [7.3, 0, 0.05], rotation: [0, 1.94, 0], scale: 0.3673, props: { variant: 'sideRightFlipped' } },
+    { id: 'stage1-student-ne-01', type: 'unconsciousStudent', position: [4.4, 0, -8.6], rotation: [0, -0.48, 0], scale: 0.3673, props: { variant: 'faceUpFlipped' } },
+    { id: 'stage1-student-mid-02', type: 'unconsciousStudent', position: [2.6, 0, -12.2], rotation: [0, -0.52, 0], scale: 0.3673, props: { variant: 'faceUp' } },
+    { id: 'stage1-desk-mid-02', type: 'classroomDesk', position: [6.9, 0, -8.2], rotation: [0, 3.09, 0], scale: 0.83, props: { variant: 'abandoned' } },
+    { id: 'stage1-chair-mid-02', type: 'classroomChair', position: [-6.8, 0, 8.15], rotation: [0, 0.12, 0], scale: 0.676, props: { variant: 'tilted' } },
+    { id: 'stage1-student-mid-03', type: 'unconsciousStudent', position: [-3.9, 0, -9.6], rotation: [0, 2.62, 0], scale: 0.3673, props: { variant: 'sideLeftFlipped' } },
+    { id: 'stage1-desk-mid-03', type: 'classroomDesk', position: [-2.04, 0, 13.4], rotation: [0, -0.84, 0], scale: 0.79, props: { variant: 'tilted' } },
+    { id: 'stage1-student-mid-07', type: 'unconsciousStudent', position: [-4.4, 0, 3.7], rotation: [0, 1.32, 0], scale: 0.3673, props: { variant: 'sideLeftFlipped' } },
+    { id: 'user-classPresidentStudent-msl7serx-1', type: 'classPresidentStudent', position: [-4.54, 0, -6.587], rotation: [0, 0, 0], scale: 0.3673, props: { variant: 'faceUp' } },
+    // 칠판 앞 교탁과 줄 맞춘 책걸상(책상+의자 한 벌 = 콜라이더 한 상자 1.1 × 1.2).
+    { id: 'stage1-podium', type: 'teacherPodium', position: [0, 0, -12.55], rotation: [0, 0, 0], scale: 1 },
+    { id: 'stage1-seat-w-1', type: 'classroomSeat', position: [-2.35, 0, -5.25], rotation: [0, 0.04, 0], scale: 1, props: { variant: 'notebook' } },
+    { id: 'stage1-seat-w-2', type: 'classroomSeat', position: [-2.35, 0, -2.35], rotation: [0, 0, 0], scale: 1, props: { variant: 'books' } },
+    { id: 'stage1-seat-w-3', type: 'classroomSeat', position: [-2.35, 0, 2.35], rotation: [0, -0.05, 0], scale: 1, props: { variant: 'notebook' } },
+    { id: 'stage1-seat-w-4', type: 'classroomSeat', position: [-2.35, 0, 5.25], rotation: [0, 0.1, 0], scale: 1, props: { variant: 'bag' } },
+    { id: 'stage1-seat-e-1', type: 'classroomSeat', position: [2.35, 0, -5.25], rotation: [0, 0, 0], scale: 1, props: { variant: 'toppled' } },
+    { id: 'stage1-seat-e-2', type: 'classroomSeat', position: [2.35, 0, -2.35], rotation: [0, -0.03, 0], scale: 1, props: { variant: 'bag' } },
+    { id: 'stage1-seat-e-3', type: 'classroomSeat', position: [2.35, 0, 2.35], rotation: [0, 0, 0], scale: 1, props: { variant: 'notebook' } },
+    { id: 'stage1-seat-e-4', type: 'classroomSeat', position: [2.35, 0, 5.25], rotation: [0, -0.04, 0], scale: 1, props: { variant: 'books' } },
+    { id: 'stage1-seat-ww-1', type: 'classroomSeat', position: [-8.4, 0, -5.25], rotation: [0, 0, 0], scale: 1, props: { variant: 'tidy' } },
+    { id: 'stage1-seat-ww-2', type: 'classroomSeat', position: [-8.4, 0, -2.35], rotation: [0, 0.05, 0], scale: 1, props: { variant: 'bag' } },
+    { id: 'stage1-seat-ww-3', type: 'classroomSeat', position: [-8.4, 0, 2.35], rotation: [0, 0, 0], scale: 1, props: { variant: 'toppled' } },
+    { id: 'stage1-seat-ee-2', type: 'classroomSeat', position: [8.4, 0, -2.35], rotation: [0, 0, 0], scale: 1, props: { variant: 'tidy' } },
+    { id: 'stage1-seat-ee-3', type: 'classroomSeat', position: [8.4, 0, 2.35], rotation: [0, 0.04, 0], scale: 1, props: { variant: 'notebook' } },
+    { id: 'stage1-seat-ee-4', type: 'classroomSeat', position: [8.4, 0, 5.25], rotation: [0, 0, 0], scale: 1, props: { variant: 'bag' } },
   ],
   stage2: [
     {

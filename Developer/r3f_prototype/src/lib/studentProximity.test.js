@@ -10,6 +10,9 @@ import {
 } from './studentProximity.js'
 import { getStageObjectPlacements } from '../components/StageObjects/stageObjectPlacements.js'
 import { STAGE_PROP_PALETTE } from './stagePropEditorGeometry.js'
+
+// 스튜디오 팔레트에서 investigable: false인 가구(교실 줄 책걸상·교탁)는 조사 대상이 아니다.
+const NOT_INVESTIGABLE = new Set(STAGE_PROP_PALETTE.filter(({ investigable }) => investigable === false).map(({ type }) => type))
 import { saveStagePropPlacements } from './stagePropPlacements.js'
 import { commitFirebaseStudioRuntime } from './studioRuntimeState.js'
 import { getPlayerMovementBounds } from './playerMovementBounds.js'
@@ -87,7 +90,7 @@ describe('전 스테이지 공용 조사 대상', () => {
   it('네 스테이지의 실제 배치를 빠짐없이 조사 대상으로 포함한다', () => {
     for (const stageId of ['stage1', 'stage2', 'stage3', 'stage4']) {
       // 부서지는 리어카(스3 붕어빵 리어카)는 가게이자 맞는 물건이라 조사 대상이 아니다.
-      const placements = getStageObjectPlacements(stageId).filter(({ breakable }) => breakable !== true)
+      const placements = getStageObjectPlacements(stageId).filter(({ breakable, type }) => breakable !== true && !NOT_INVESTIGABLE.has(type))
       const targets = getInvestigationTargets(stageId)
 
       expect(targets.map(({ id }) => id)).toEqual(placements.map(({ id }) => id))
@@ -208,7 +211,7 @@ describe('전 스테이지 공용 조사 대상', () => {
 
   it('makes every valid non-student Firebase override investigable on every stage', () => {
     const props = STAGE_PROP_PALETTE
-      .filter(({ type }) => !['unconsciousStudent', 'classPresidentStudent'].includes(type))
+      .filter(({ type }) => !['unconsciousStudent', 'classPresidentStudent'].includes(type) && !NOT_INVESTIGABLE.has(type))
       .map(({ type }, index) => ({
         id: `override-${type}`,
         type,
@@ -234,7 +237,7 @@ describe('전 스테이지 공용 조사 대상', () => {
     expect(targets.some(({ id }) => id === 'override-kitchenPrepTable')).toBe(true)
     expect(targets.some(({ id }) => id === 'override-kitchenClutter')).toBe(true)
     expect(getInvestigationTargets('stage1').map(({ id }) => id)).toEqual(
-      getStageObjectPlacements('stage1').map(({ id }) => id),
+      getStageObjectPlacements('stage1').filter(({ type }) => !NOT_INVESTIGABLE.has(type)).map(({ id }) => id),
     )
   })
 })

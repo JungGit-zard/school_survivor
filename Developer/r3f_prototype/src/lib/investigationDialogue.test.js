@@ -5,12 +5,18 @@ import { getInvestigationDialogue } from './investigationDialogue.js'
 
 describe('getInvestigationDialogue', () => {
   it('returns an ID, never an executable dialogue string, for every inspectable prop', () => {
-    for (const { type } of STAGE_PROP_PALETTE) {
+    for (const { type } of STAGE_PROP_PALETTE.filter(({ investigable }) => investigable !== false)) {
       const dialogue = getInvestigationDialogue('stage2', type, { random: () => 0 })
       expect(dialogue?.subjectName).toBeTruthy()
       expect(dialogue?.dialogueId).toMatch(/^[a-zA-Z0-9.]+$/)
       expect(getDialogueText(dialogue.dialogueId)).not.toBe('')
     }
+  })
+
+  it('gives the plain classroom row furniture no dialogue (no popup, no search reward)', () => {
+    const plain = STAGE_PROP_PALETTE.filter(({ investigable }) => investigable === false).map(({ type }) => type)
+    expect(plain).toEqual(['classroomSeat', 'teacherPodium'])
+    for (const type of plain) expect(getInvestigationDialogue('stage1', type, { random: () => 0 })).toBeNull()
   })
 
   it('uses the 300-target Stage 1 generic student ID pool for both fallen-student models', () => {

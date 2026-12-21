@@ -12,7 +12,7 @@ import { createExpansionRig, collectExpansionLeaves, disposeExpansionRig, expans
 import { createExpansionInstanceState, refreshExpansionInstanceTunings, updateExpansionInstances, disposeExpansionInstanceState } from './expansion/expansionInstances.js'
 import { createEnemyEntityPool } from '../lib/enemyEntityPool.js'
 import { ENEMY_RENDER_FAR, ENEMY_RENDER_MID, ENEMY_RENDER_NEAR, shouldDrawPooledHealthBar } from './PooledEnemyVisuals.js'
-import { STAGE_FLOOR_TILES, createFloorBackdropMaterial, floorTileTintColor } from './ClassroomFloor.jsx'
+import { FLOOR_TILE, STAGE_FLOOR_TILES, createFloorBackdropMaterial, floorTileTintColor } from './ClassroomFloor.jsx'
 import { inflateScale } from '../lib/toon.js'
 import { E104_BALL_VISUAL } from '../lib/novelZombie2Wave3Visuals.js'
 
@@ -120,11 +120,11 @@ describe('Stage 4 floor is darkened so zombies and snow read', () => {
     expect(STAGE_FLOOR_TILES.stage4.tint).toBe(0.8)
     const c = floorTileTintColor(STAGE_FLOOR_TILES.stage4)
     expect(c.getHexString(THREE.SRGBColorSpace)).toBe('cccccc')
-    for (const id of ['stage1', 'stage2']) expect(floorTileTintColor(STAGE_FLOOR_TILES[id]).getHex()).toBe(0xffffff)
+    for (const tile of [FLOOR_TILE, STAGE_FLOOR_TILES.stage2]) expect(floorTileTintColor(tile).getHex()).toBe(0xffffff)
   })
 
   it('the stage 4 backdrop ring carries the same tint; untinted stages keep the old backdrop colour', () => {
-    const plain = createFloorBackdropMaterial(null), s1 = createFloorBackdropMaterial(null, STAGE_FLOOR_TILES.stage1)
+    const plain = createFloorBackdropMaterial(null), s1 = createFloorBackdropMaterial(null, FLOOR_TILE)
     const s4 = createFloorBackdropMaterial(null, STAGE_FLOOR_TILES.stage4)
     expect(s1.color.getHex()).toBe(plain.color.getHex())
     expect(s4.color.r).toBeLessThan(plain.color.r)

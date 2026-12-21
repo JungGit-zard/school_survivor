@@ -264,8 +264,9 @@ describe('P1 — stage4 접지 음영·경계 띠 계수', () => {
 
 describe('P1 — 굽기 결과', () => {
   // 변경 전과 같은 rgb 경로 + 알파 255. stage1~3 바이트가 1바이트라도 바뀌면 이 해시가 깨진다.
+  // stage1은 2026-12-22 교실 조명(중립 앞빛·따뜻한 뒤빛)으로 일부러 바뀌었다.
   const STAGE_1_TO_3_BAKE_SHA256 = {
-    stage1: 'a7ef0962c240e3b019aa65382050da1425e09fa26d75584aadcc438ab7c12649',
+    stage1: 'dc6bf2f4022186cc0b9d50791106730c97a845694f7da1c31b2a710a4c5ef40f',
     stage2: 'f48f193ee1b1c2967dc3ce9b348980f2237a7e0cd4c5aebde6a707887c8a07b6', // 2026-12-22 회색 테라조용 중립 창빛
     stage3: '427cd9a028dbf83c03120cb88f1777194654beee0b033cb346718d981e8bd171', // 2026-12-22 체육관 등을 흰빛으로,
   }

@@ -9,6 +9,9 @@ export const STAGE_PROP_PALETTE = Object.freeze([
   { type: 'classroomChair', label: '의자', defaultScale: 0.7, defaultVariant: 'abandoned', glyph: '▪' },
   { type: 'unconsciousStudent', label: '학생', defaultScale: UNCONSCIOUS_STUDENT_PLAYER_SCALE, defaultVariant: 'faceUp', glyph: '☻' },
   { type: 'classPresidentStudent', label: '반장', defaultScale: UNCONSCIOUS_STUDENT_PLAYER_SCALE, defaultVariant: 'faceUp', glyph: '★' },
+  // investigable: false — 줄마다 놓이는 배경 가구라 조사 대상이 아니다(조사 보상 확률·대사 창이 늘지 않게, investigationDialogue.js).
+  { type: 'classroomSeat', label: '책걸상', defaultScale: 1, defaultVariant: 'tidy', glyph: '▣', investigable: false },
+  { type: 'teacherPodium', label: '교탁', defaultScale: 1, glyph: '▩', investigable: false },
   { type: 'corridorLockerBank', label: '사물함', defaultScale: 1, defaultVariant: null, glyph: '▤' },
   { type: 'corridorJanitorCart', label: '청소카트', defaultScale: 0.82, defaultVariant: null, glyph: '▥' },
   { type: 'corridorLostFoundBoard', label: '분실물판', defaultScale: 1, defaultVariant: null, glyph: '▦' },

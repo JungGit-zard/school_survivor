@@ -11,9 +11,9 @@ const freezeProfile = (lights) => Object.freeze(lights.map(freezeLight))
 
 export const STAGE_LIGHTING_PROFILES = Object.freeze({
   stage1: freezeProfile([
-    { kind: 'spot', position: [-1, 7, -12.5], target: [0, 0, -9], color: '#C4E8DC', intensity: 176, distance: 15, angle: 0.84, penumbra: 0.36 },
-    { kind: 'spot', position: [-6, 6, 0], target: [-4.5, 0, 0], color: '#FFD9AE', intensity: 154, distance: 13.5, angle: 0.70, penumbra: 0.42 },
-    { kind: 'spot', position: [1, 7, 12.5], target: [0, 0, 9], color: '#FFE08A', intensity: 188, distance: 15, angle: 0.84, penumbra: 0.36 },
+    { kind: 'spot', position: [-1, 7, -12.5], target: [0, 0, -9], color: '#EFF1EA', intensity: 176, distance: 15, angle: 0.84, penumbra: 0.36 },
+    { kind: 'spot', position: [-6, 6, 0], target: [-4.5, 0, 0], color: '#FFF0DA', intensity: 154, distance: 13.5, angle: 0.70, penumbra: 0.42 },
+    { kind: 'spot', position: [1, 7, 12.5], target: [0, 0, 9], color: '#F6EEE0', intensity: 188, distance: 15, angle: 0.84, penumbra: 0.36 },
   ]),
   // stage2 복도: 회색 테라조가 중립 회색으로 읽히게 거의 흰 창빛만 쓴다(2026-12-22, 옛 파랑·호박·민트 폐기).
   stage2: freezeProfile([

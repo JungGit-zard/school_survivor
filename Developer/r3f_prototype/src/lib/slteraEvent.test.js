@@ -1723,7 +1723,8 @@ describe('Sltera on the live screen while Rosari moves (balanceqa 11-15: the cam
       const xs = obstacles.map((o) => o.x); const zs = obstacles.map((o) => o.z)
       const pick = lcg(stageId.length * 991)
       let misses = 0; let runs = 0
-      for (let k = 0; k < 120; k += 1) {
+      // 표본 480(전에는 120): 드문 예외(실측 ≈0.5%)를 1% 한도로 재려면 표본이 커야 한다. 한도는 그대로다.
+      for (let k = 0; k < 480; k += 1) {
         let ox = 0; let oz = 0
         for (let t = 0; t < 30; t += 1) {
           ox = lerpTest(Math.min(...xs), Math.max(...xs), pick()); oz = lerpTest(Math.min(...zs), Math.max(...zs), pick())
