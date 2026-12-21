@@ -48,6 +48,7 @@ import { EXPANSION_STAGE_VISUALS } from '../lib/expansionVisuals.js'
 import { GAME_CAMERA_BACK, GAME_CAMERA_HEIGHT, getStageCameraEndReveal } from '../lib/gameCameraFraming.js'
 import { getStageBounds } from '../lib/stageConfig.js'
 import { useGameStore } from '../store/useGameStore.js'
+import { skipMatrixWhenHidden } from '../lib/hiddenSubtree.js'
 import {
   playBusRampageBusSwitch, playBusRampageHits, playBusRampageStallSmash, setBusRampageEngine, startBusRampageAudio, stopBusRampageAudio,
 } from '../lib/busRampageAudio.js'
@@ -423,8 +424,8 @@ export default function BusRampageScene({ resetKey = 0, shown: shownProp }) {
   }, -1)
 
   return (
-    // 숨어 있는 동안(보너스 판이 있는 스테이지 내내) 월드 행렬 갱신을 건너뛴다: 물체 553개, 데스크톱 실측 프레임당 0.07 ms. 보일 때 다시 켠다.
-    <group ref={sceneRef} name="bus-rampage-scene" visible={shown} matrixWorldAutoUpdate={shown} userData={ENTRY_VIEW}>
+    // 숨어 있는 동안(보너스 판이 있는 스테이지 내내) 월드 행렬 갱신을 건너뛴다(물체 553개, lib/hiddenSubtree.js). 보일 때 다시 켠다.
+    <group ref={(g) => { sceneRef.current = g; skipMatrixWhenHidden(g) }} name="bus-rampage-scene" visible={shown} userData={ENTRY_VIEW}>
       <ambientLight intensity={ambient?.intensity ?? 0.38} color={ambient?.color ?? 0x6d6780} />
       <directionalLight position={[-10, 22, 12]} intensity={ambient?.keyIntensity ?? 3.2} color={ambient?.keyColor ?? 0xffffff} />
       <directionalLight position={[10, 12, -10]} intensity={0.85} color={ambient?.rimColor ?? 0xffe2b0} />

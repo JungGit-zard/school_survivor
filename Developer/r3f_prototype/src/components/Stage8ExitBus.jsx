@@ -7,6 +7,7 @@
 //   z ≥ 15.6)·포털 고리(x ≤ 1.5) 어느 것과도 겹치지 않는다. 승강문(버스 오른쪽 = 화면 아래 +Z 쪽)이 카메라를 본다.
 //   기사 = 승강문 앞 (2.6, 15.45), 카메라 쪽을 보고 손짓. 차 안 기사와 같은 사람이라 같은 배율(0.8).
 import { useGameStore } from '../store/useGameStore.js'
+import { skipMatrixWhenHidden } from '../lib/hiddenSubtree.js'
 import RampageBus, { RAMPAGE_BUS_MODEL_SCALE } from './RampageBus.jsx'
 import BusDriverModel from './BusDriverModel.jsx'
 
@@ -19,7 +20,7 @@ export default function Stage8ExitBus() {
   const open = useGameStore((s) => s.escapePortalActive === true)
   const { bus, driver } = STAGE8_EXIT_BUS
   return (
-    <group name="stage8-exit-bus" visible={open}>
+    <group ref={skipMatrixWhenHidden} name="stage8-exit-bus" visible={open}>
       <group position={[bus.x, 0, bus.z]} rotation={[0, bus.heading, 0]}>
         <RampageBus speed={0} steer={0} showDriver={false} headlightBeams={false} />
       </group>

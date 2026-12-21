@@ -11,6 +11,7 @@
 import { Suspense, useEffect, useMemo } from 'react'
 import { getStageRunProfile } from '../../lib/stageRunProfile.js'
 import { selectStagePrewarms } from '../../lib/runtimePrewarm.js'
+import { skipMatrixWhenHidden } from '../../lib/hiddenSubtree.js'
 
 function CreatedStub({ entry, profile }) {
   const stub = useMemo(() => entry.create(profile), [entry, profile])
@@ -34,7 +35,7 @@ export default function BossPropShaderPrewarm({ stageId } = {}) {
   const profile = useMemo(() => getStageRunProfile(stageId), [stageId])
   const entries = useMemo(() => selectStagePrewarms(profile), [profile])
   return (
-    <group name="boss-prop-shader-prewarm" visible={false}>
+    <group ref={skipMatrixWhenHidden} name="boss-prop-shader-prewarm" visible={false}>
       {entries.map((entry) => <PrewarmEntry key={entry.key} entry={entry} profile={profile} />)}
     </group>
   )
