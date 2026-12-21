@@ -59,13 +59,21 @@ export async function visit(signOut) {
  return { appName, authType, users };
 }`
 
+// Asset imports (stage data lists board textures, e.g. lib/stageConfig.js entryAssets, reached through
+// firebaseProgress → missionProgress) become a URL string, as Vite's asset handling does in the game.
+const ASSET_FILE = /\.(webp|png|jpe?g|gif|svg|glb|gltf|mp3|ogg|m4a|wav)(\?url)?$/
+const assetUrlPlugin = { name: 'storage-test-asset-urls',
+ resolveId(id, importer) { if (importer && id.startsWith('.') && /\?url$/.test(id)) return path.resolve(path.dirname(importer), id) },
+ load(id) { if (ASSET_FILE.test(id)) return { code: `export default ${JSON.stringify(`/assets/${path.basename(id.replace(/\?url$/, ''))}`)}`, moduleType: 'js' } },
+}
+
 export async function bundleSDK(plugins, source = entry) {
  const bundle = await rolldown({
   input: 'phase5-sdk-entry', platform: 'browser', transform: { define: { 'import.meta.env': '{}' } }, resolve: { conditionNames: ['browser', 'import', 'default'] },
   plugins: [{ name: 'storage-test-entry',
    resolveId(id) { if (id === 'phase5-sdk-entry') return path.resolve('phase5-sdk-entry.js') },
    load(id) { if (id === path.resolve('phase5-sdk-entry.js')) return source },
-  }, ...plugins],
+  }, assetUrlPlugin, ...plugins],
  })
  try {
   const { output } = await bundle.generate({ format: 'iife', name: 'StorageTest', codeSplitting: false })

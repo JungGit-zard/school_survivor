@@ -374,6 +374,8 @@ export function LineDrawWeapon() {
     trailPool.releaseAll()
   }
 
+  // STUDIO_OUTER_MOTION_ONLY — 이 파일의 프레임 콜백은 LineDrawModel(StudioTunedGroup)을 감싼 바깥 그룹(visualRef)의
+  // 위치·회전·표시와 Studio 밖 절단선 슬롯만 쓴다. Studio 파츠에는 손대지 않는다.
   // 예전 동작 모델의 마운트·언마운트 시점: setSwing 커밋 다음 프레임에 나타나고, 끝난(progress ≥ 1) 프레임까지 보인 뒤 사라졌다.
   useFrame(() => {
     const swing = swingRef.current

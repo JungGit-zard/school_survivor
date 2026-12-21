@@ -458,6 +458,8 @@ export function StunGunWeapon() {
     committedBoltCountRef.current = bolts
   })
 
+  // STUDIO_OUTER_MOTION_ONLY — 이 파일의 프레임 콜백은 LightningBoltModel(StudioTunedGroup)을 감싼 볼트 슬롯 그룹(refs.group)의
+  // 위치·회전·표시와 Studio 밖 호 슬롯만 쓴다. Studio 파츠에는 손대지 않는다.
   // 그림. 일시정지 중에도 돈다(예전 마운트된 볼트는 멈춘 화면에도 그려졌다).
   useFrame(() => {
     const frame = frameRef.current

@@ -12,7 +12,9 @@ vi.mock('../store/useGameStore.js', () => {
   return { useGameStore }
 })
 vi.mock('../lib/sfxEvents.js', () => ({ emitSfx: h.emit }))
-vi.mock('../lib/refs.js', () => ({ playerPos: { x: 8, y: 0, z: 8 }, screenBounds: {} }))
+// Full module with the test's player position: Game.jsx reaches Enemy.jsx (storyCutScenes → Stage6StoryScene), whose
+// weaponTargeting import reads enemyPool at module load.
+vi.mock('../lib/refs.js', async (importOriginal) => ({ ...(await importOriginal()), playerPos: { x: 8, y: 0, z: 8 }, screenBounds: {} }))
 vi.mock('../lib/criticalScreenShake.js', () => ({ createCriticalScreenShakeFrame: () => ({}), sampleCriticalScreenShake: () => ({ active: false }) }))
 vi.mock('./Player.jsx', () => ({ default: () => null }))
 vi.mock('./Floor.jsx', () => ({ default: () => null }))
