@@ -36,6 +36,36 @@ const n = (tag, ko, en, ja) => ({ tag, ko, en, ja })
 
 export const UPDATE_NOTES = Object.freeze([
   {
+    date: '2026-12-22',
+    title: {
+      ko: '끊김 없이 더 부드럽게',
+      en: 'Smoother from start to finish',
+      ja: '最後までなめらかに',
+    },
+    items: [
+      n('perf',
+        '무기 효과, 보스, 스토리 장면을 스테이지에 들어갈 때 모두 준비해요. 플레이 중에 불러오느라 멈칫하는 일을 줄였어요.',
+        'Weapon effects, bosses and story scenes are now prepared as you enter a stage, so there are fewer hitches from loading while you play.',
+        '武器の効果、ボス、ストーリー場面をステージに入るときにまとめて準備します。プレイ中の読み込みによる引っかかりを減らしました。'),
+      n('perf',
+        '좀비가 많이 몰려도 화면이 더 부드럽게 움직여요.',
+        'The game moves more smoothly even when zombies crowd in.',
+        'ゾンビが大勢集まっても、画面がよりなめらかに動きます。'),
+      n('fix',
+        '마틸다가 화면 안에서 가만히 멈춰 서 있던 문제를 고쳤어요.',
+        'Fixed Matilda sometimes standing frozen on the screen.',
+        'マチルダが画面の中で止まったままになる問題を直しました。'),
+      n('zombie',
+        '같은 좀비라도 밝기가 조금씩 달라 무리 속에서 한 마리씩 구분돼요.',
+        'Zombies of the same kind now differ slightly in brightness, so you can pick them out of a crowd.',
+        '同じ種類のゾンビでも明るさが少しずつ違い、群れの中で見分けやすくなりました。'),
+      n('weapon',
+        '좀비를 때릴 때 번쩍임과 튀는 조각이 더 커졌어요.',
+        'Hitting a zombie now makes a bigger flash and more flying pieces.',
+        'ゾンビに当てたときの光と飛び散る破片が大きくなりました。'),
+    ],
+  },
+  {
     date: '2026-12-18',
     title: {
       ko: '그래픽 다듬기',
