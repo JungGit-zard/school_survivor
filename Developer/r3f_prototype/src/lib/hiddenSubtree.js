@@ -13,3 +13,25 @@ export function skipMatrixWhenHidden(object) {
     if (this.visible) update.call(this, force)
   }
 }
+
+const held = new WeakMap() // hidden group → its parent's world matrix at the last real pass (null = pass still owed)
+
+/**
+ * For hidden sources whose world matrices are still read (static prop bake: the planar shadow checks them). Call it each time
+ * the group is hidden: the next pass updates the whole subtree once, then it is skipped while the group stays hidden and
+ * nothing above it moves. Visible groups update as usual.
+ */
+export function holdMatrixWhileHidden(object) {
+  const known = held.has(object)
+  held.set(object, null)
+  if (known) return
+  const update = object.updateMatrixWorld
+  object.updateMatrixWorld = function updateMatrixWorld(force) {
+    const above = this.parent?.matrixWorld
+    if (this.visible || !above) { update.call(this, force); return }
+    const last = held.get(this)
+    if (last?.equals(above)) return
+    update.call(this, true)
+    held.set(this, last ? last.copy(above) : above.clone())
+  }
+}

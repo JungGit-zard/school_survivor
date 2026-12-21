@@ -85,6 +85,20 @@ describe('static prop bake', () => {
     expect(leaks).toEqual([])
   })
 
+  // Guard (2026-12-22): the hidden sources of a baked stage must not recompose their matrices every frame. On the A24 that
+  // cost about 0.4 ms a frame per 1000 objects, so a stage with more props ran slower although it drew no more calls.
+  it.each(STAGES)('%s hidden prop sources cost no matrix work per frame', async (stageId) => {
+    const { state } = await mount(<StageObjectLayer stageId={stageId} />)
+    state.scene.updateMatrixWorld()
+    const composed = vi.spyOn(THREE.Object3D.prototype, 'updateMatrix')
+    state.scene.updateMatrixWorld()
+    const hidden = composed.mock.contexts.filter((object) => {
+      for (let node = object.parent; node; node = node.parent) if (node.userData.staticPropBakeHidden) return true
+      return false
+    })
+    expect(hidden.length).toBe(0)
+  })
+
   it('a pressure cauldron bakes its fixed body; needle, glow lamps and steam stay live', async () => {
     const live = await calls(<PressureCauldronModel />)
     const { state } = await mount(<PressureCauldron />)

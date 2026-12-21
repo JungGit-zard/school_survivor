@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { holdMatrixWhileHidden } from './hiddenSubtree.js'
 import { relativeMatrixInto } from './templateInstanceLayer.js'
 import { isSolidOutlineHull } from './toon.js'
 import { GAME_CAMERA_BACK, GAME_CAMERA_HEIGHT } from './gameCameraFraming.js'
@@ -305,8 +306,9 @@ export function staticPropBakeSignature(parts) {
 }
 
 // Hide the baked sources: merged meshes leave the camera layer; a group whose whole subtree was baked is
-// switched off (the renderer skips it) and flagged for the shadow pass. World matrices keep updating as
-// before, so the static shadow's moved/in-place checks see exactly what they saw without the bake.
+// switched off (the renderer skips it) and flagged for the shadow pass. Its world matrices are updated once after every
+// hide and again only if something above it moves (holdMatrixWhileHidden), so the static shadow's moved/in-place checks
+// see what they saw without the bake, and a stage's prop count costs nothing per frame (A24, 2026-12-22).
 export function hideStaticPropSources(sourceRoot, parts, fullyBaked, hidden) {
   for (const { mesh } of parts) {
     hidden.meshes.push(mesh)
@@ -319,6 +321,7 @@ export function hideStaticPropSources(sourceRoot, parts, fullyBaked, hidden) {
       object.visible = false
       object.userData[STATIC_PROP_BAKE_HIDDEN_FLAG] = true
       hidden.groups.push(object)
+      holdMatrixWhileHidden(object)
       return
     }
     if (baked && parentBaked) return
