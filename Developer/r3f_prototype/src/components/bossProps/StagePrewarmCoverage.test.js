@@ -219,13 +219,12 @@ const EXEMPT = Object.freeze({
   'lib/toon.js': `${FACTORY}: shared toon/outline caches everywhere; flash variants share program keys with the toon materials compiled at entry`,
   'lib/vfxRibbonTrail.js': `${FACTORY}: Weapons/PaperPlane.jsx (hidden ribbon mounted at entry)`,
   'lib/vfxShaders.js': `${FACTORY}: BurstVfxLayer, DamageNumbersLayer, PajamaGuardEffect (entry) and weapon layers (own registrations)`,
+  'components/expansion/Stage6StrangerStudent.jsx': 'drawn only inside the Stage 6 story cut; its face/slash materials are warmed by the story-cut registration in Stage6StoryScene.jsx (storyCuts data)',
 })
 // 알려진 빈틈: 판 도중 처음 그려질 수 있는데 아직 예열 등록이 없다(2026-12-21 감사). 고치면 여기서 지운다 — 등록이 생기면 아래 검사가
 // "더 이상 빈틈이 아니다"로 실패해 목록이 낡지 않게 한다. 실행 중 감지기(lateLoadDetector)·쓸기(late-load-sweep)가 실제로 잡는다.
 const KNOWN_GAPS = Object.freeze({
   'components/TreasureChest.jsx': 'chest glow MeshBasicMaterial mounts when a treasure event drops a chest (Enemies.jsx) — no registration yet',
-  'components/expansion/Stage6StoryScene.jsx': 'story-cut actors mount after the stage clear (story token) — no registration yet (file owned by another agent 12-21)',
-  'components/expansion/Stage6StrangerStudent.jsx': 'stranger student face/slash materials mount inside the story cut — no registration yet',
   'components/PlayerRosariModel.jsx': 'model materials mount with Player (entry); the hit-flash MeshBasicMaterial is first drawn on the first hit',
   'components/PlayerV9Model.jsx': 'model materials mount with Player (entry); the hit-flash MeshBasicMaterial is first drawn on the first hit',
   'components/QuestWorldLayer.jsx': 'layer mounts at entry; the quest item marker ring/spark mount only when a quest item target appears',

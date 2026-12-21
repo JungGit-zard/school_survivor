@@ -140,7 +140,7 @@ const stageButtons = Object.keys(STAGE_CONFIGS)
 // 장면 목록은 components/VfxPreviewScenes.jsx VFX_PREVIEW_SCENES와 같다(visuals.coverage 테스트가 비교한다).
 // 여기서 그 파일을 import하면 3D 모듈이 목록 화면에 실리므로 id·이름만 적는다.
 export const VFX_SCENE_BUTTONS = Object.freeze([
-  ['hits', '무기 타격 7종'],
+  ['hits', '무기 타격 7종·피격 불꽃·치명타 별'],
   ['big', '처치·줍기·하트·상어 폭발·스타링크 충돌'],
   ['heal', '회복'],
   ['levelup', '레벨업'],
