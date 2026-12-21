@@ -339,7 +339,7 @@ describe('stage object placements', () => {
 
     expect(byId.get('stage3-hoop-north-normal').rotation).toEqual([0, 0, 0])
     expect(byId.get('stage3-hoop-south-playful')).toMatchObject({
-      position: [0, 0, 16.0],
+      position: [0, 0, 9.809],
       rotation: [0, Math.PI, 0],
       props: { playful: true },
     })

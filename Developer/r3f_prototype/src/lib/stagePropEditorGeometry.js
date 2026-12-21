@@ -13,7 +13,7 @@ export const STAGE_PROP_PALETTE = Object.freeze([
   { type: 'corridorJanitorCart', label: '청소카트', defaultScale: 0.82, defaultVariant: null, glyph: '▥' },
   { type: 'corridorLostFoundBoard', label: '분실물판', defaultScale: 1, defaultVariant: null, glyph: '▦' },
   // 체육관(stage3) 프랍 10종
-  { type: 'basketballHoop', label: '농구골대', defaultScale: 1.18, glyph: '🥅' },
+  { type: 'basketballHoop', label: '농구골대', defaultScale: 0.79, glyph: '🥅' },
   { type: 'basketballBallCart', label: '공카트', defaultScale: 1.05, glyph: '🛒' },
   { type: 'basketballCluster', label: '농구공', defaultScale: 1.15, glyph: '🏀', defaultProps: { count: 5 } },
   { type: 'gymBench', label: '체육벤치', defaultScale: 1.08, glyph: '🛋' },

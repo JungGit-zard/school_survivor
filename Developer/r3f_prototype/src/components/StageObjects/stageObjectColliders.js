@@ -62,13 +62,10 @@ const CORRIDOR_LOST_FOUND_COLLIDER_PARTS = [
   { key: 'lost-found-footprint', position: [0, 0.78, 0], size: [1.34, 1.56, 0.18] },
 ]
 
+// 골대(미터, 원점 = 바스켓 바로 밑 — GymProps.jsx BasketballHoop과 같은 좌표). 막는 것은 바닥에 선 받침뿐이다.
+// 백보드·링·지지대는 머리 위(2 m 이상)로 지나가므로 콜라이더를 두지 않는다 — 코트 위 골밑에 안 보이는 벽이 생긴다.
 const BASKETBALL_HOOP_COLLIDER_PARTS = [
-  { key: 'hoop-wood-base', position: [0, 0.06, 0], size: [1.72, 0.12, 1.02] },
-  { key: 'hoop-blue-base', position: [0, 0.38, 0], size: [0.72, 0.62, 0.52] },
-  { key: 'hoop-post', position: [0, 1.26, -0.18], size: [0.20, 1.28, 0.20] },
-  { key: 'hoop-support-arm', position: [0, 1.86, 0.04], size: [0.92, 0.16, 0.18] },
-  { key: 'hoop-backboard', position: [0, 2.32, 0.4], size: [1.72, 1.08, 0.12] },
-  { key: 'hoop-rim', position: [0, 1.94, 0.98], size: [0.9, 0.18, 0.56] },
+  { key: 'hoop-base', position: [0, 0.48, -3.25], size: [1.26, 0.96, 1.5] },
 ]
 
 const BASKETBALL_CART_COLLIDER_PARTS = [

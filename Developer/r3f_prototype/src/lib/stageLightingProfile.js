@@ -21,9 +21,9 @@ export const STAGE_LIGHTING_PROFILES = Object.freeze({
     { kind: 'spot', position: [2, 7, 17], target: [0, 0, 12], color: '#7FE7D4', intensity: 174, distance: 16, angle: 0.68, penumbra: 0.38 },
   ]),
   stage3: freezeProfile([
-    { kind: 'spot', position: [-1, 8, -17], target: [0, 0, -11], color: '#6FD6FF', intensity: 198, distance: 17, angle: 0.70, penumbra: 0.38 },
-    { kind: 'spot', position: [-5, 7, 0], target: [0, 0, 0], color: '#FFD37A', intensity: 186, distance: 15.5, angle: 0.68, penumbra: 0.44 },
-    { kind: 'spot', position: [1, 8, 16], target: [0, 0, 13], color: '#FF9A3D', intensity: 196, distance: 16.5, angle: 0.68, penumbra: 0.40 },
+    { kind: 'spot', position: [-1, 8, -17], target: [0, 0, -11], color: '#F4F6F2', intensity: 178, distance: 17, angle: 0.70, penumbra: 0.38 },
+    { kind: 'spot', position: [-5, 7, 0], target: [0, 0, 0], color: '#FFF6E6', intensity: 166, distance: 15.5, angle: 0.68, penumbra: 0.44 },
+    { kind: 'spot', position: [1, 8, 16], target: [0, 0, 13], color: '#F6F3EA', intensity: 176, distance: 16.5, angle: 0.68, penumbra: 0.40 },
   ]),
   // stage4: 작업등은 냉백 계열만 쓴다 — 따뜻한 색은 위험(솥 경고 #FFE576·국물·폭발)에만, 민트는 E04 투사체 #34D6B8과 분리.
   stage4: freezeProfile([

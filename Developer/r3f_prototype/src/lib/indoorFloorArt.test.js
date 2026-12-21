@@ -105,10 +105,11 @@ describe('indoor floor art (Stages 1 to 5)', () => {
     expect(Math.max(...faces[0].pts.map(([, z]) => z))).toBeCloseTo(0.5)
   })
 
-  it('keeps the Stage 3 centre decal between the court paint and the court lines', () => {
-    expect(Math.max(...FLOOR_ART_LAYER_Y)).toBeLessThan(STAGE3_COURT_DECAL_Y.paint)
-    expect(FLOOR_ART_DECAL_Y).toBeGreaterThan(STAGE3_COURT_DECAL_Y.paint)
-    expect(FLOOR_ART_DECAL_Y).toBeLessThan(STAGE3_COURT_DECAL_Y.line)
+  // 2026-12-22: 코트 선이 따로 뜬 메시에서 바닥 그림 층으로 옮겨 왔다. 페인트 < 선 < 문양·윤기 순서로 쌓인다.
+  it('stacks the Stage 3 court as paint, then lines, then emblem and gloss', () => {
+    expect(STAGE3_COURT_DECAL_Y.paint).toBeLessThan(STAGE3_COURT_DECAL_Y.line)
+    expect(STAGE3_COURT_DECAL_Y.line).toBeLessThan(STAGE3_COURT_DECAL_Y.sheen)
+    expect(STAGE3_COURT_DECAL_Y).toEqual({ paint: Math.min(...FLOOR_ART_LAYER_Y), line: Math.max(...FLOOR_ART_LAYER_Y), sheen: FLOOR_ART_DECAL_Y })
   })
 
   it('shares the floor lightMap UV and stays in the opaque pass so it never covers a character', () => {

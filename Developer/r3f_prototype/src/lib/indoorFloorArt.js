@@ -5,6 +5,7 @@
 import * as THREE from 'three'
 import { getStageBounds } from './stageConfig.js'
 import { inlay, paper, rack, tray, windowLight } from './indoorFloorRelief.js'
+import { basketballCourtZones, fitBasketballCourt } from './basketballCourt.js'
 
 export const FLOOR_PATTERN = Object.freeze({ tile: 0, parquet: 1, carpet: 2, plain: 3, stripe: 4, hazard: 5, plate: 6, boards: 7 })
 export const FLOOR_DECAL = Object.freeze({
@@ -122,6 +123,22 @@ function pushPolygon(buffer, floor, { pts, tint, gain = 1, alpha = 1 }) {
   const rgb = rgbOf(tint).map((k) => k * gain)
   pts.forEach(([x, z]) => pushVertex(buffer, floor, x, FLOOR_ART_DECAL_Y, z, u, v, rgb, alpha))
   for (let i = 1; i < pts.length - 1; i += 1) buffer.index.push(start, start + i + 1, start + i)
+}
+
+// 니스 칠한 마루에 비친 천장 등: 가장자리로 갈수록 사라지는 길쭉한 빛 자국(데칼 층). 바닥 무늬가 그대로 비쳐 보인다.
+const SHEEN_STOPS = Object.freeze([[0, 0], [0.22, 0.5], [0.5, 1], [0.78, 0.5], [1, 0]])
+function pushSheen(buffer, floor, { sheen: [x0, z0, x1, z1], tint, alpha }) {
+  const start = buffer.position.length / 3
+  const [u, v] = patternUv(FLOOR_PATTERN.plain, 0.5, 0.5)
+  const rgb = rgbOf(tint)
+  const n = SHEEN_STOPS.length
+  for (const [fz, az] of SHEEN_STOPS) for (const [fx, ax] of SHEEN_STOPS) pushVertex(buffer, floor, x0 + (x1 - x0) * fx, FLOOR_ART_DECAL_Y, z0 + (z1 - z0) * fz, u, v, rgb, alpha * ax * az)
+  for (let r = 0; r < n - 1; r += 1) {
+    for (let c = 0; c < n - 1; c += 1) {
+      const i = start + r * n + c
+      buffer.index.push(i, i + n, i + n + 1, i, i + n + 1, i + 1)
+    }
+  }
 }
 
 const B = (stageId) => getStageBounds(stageId)
@@ -256,46 +273,32 @@ function corridor() {
   return { zones, decals }
 }
 
-// ── Stage 3 체육관: 단풍나무 코트 + 청록 바깥 코트 + 벽돌색 골밑 + 바닥에 편 매트 ─────────────────────────
+// ── Stage 3 실내 체육관 농구 코트: 연한 단풍나무 마루 + 먹색 골밑·바깥 띠 + 흰 선(FIBA 비율, lib/basketballCourt.js) ─────
+// 농구 말고 다른 종목 선·깔개는 두지 않는다. 가운데 원의 학교 문양은 나무에 스민 옅은 얼룩이다(로사리 밑 표시 금지).
+// 페인트는 무채색이어야 한다: 버건디(#6B1F2B)로 찍어 보니 보스의 진홍 예고(telegraphPalette boss)가 골밑에서 묻혔다(2026-12-22).
+export const GYM_COURT_COLORS = Object.freeze({ paint: '#66625E', line: '#FFFDF6', outside: '#4A3A34', sheen: '#FFFFFF' })
 function gym() {
   const { halfX, halfZ } = B('stage3')
-  const outer = { pattern: 'boards', cell: 2.4, tint: '#6FA896', tint2: '#7AB2A0' }
-  const white = '#FFF8E8'
-  const line = '#C0683F'
+  const court = fitBasketballCourt({ halfX, halfZ })
+  const { paint, line, outside, sheen } = GYM_COURT_COLORS
   const zones = [
-    ...mirrorX([4.7, -11.4, halfX, 11.4]).map((rect) => ({ rect, ...outer })),
-    { rect: [-halfX, 11.4, halfX, halfZ], ...outer },
-    { rect: [-halfX, -halfZ, halfX, -11.4], ...outer },
-    { frame: true, rect: [-4.84, -11.54, 4.84, 11.54], width: 0.24, tint: white, layer: 1 },
-    // 배드민턴 선
-    { frame: true, rect: [-3.3, -7.4, 3.3, 7.4], width: 0.11, tint: line, layer: 1 },
-    { rect: [-3.2, -4.1, 3.2, -3.99], tint: line, layer: 1 }, { rect: [-3.2, 3.99, 3.2, 4.1], tint: line, layer: 1 },
+    ...basketballCourtZones(court, { paint, line }),
+    // 벽 바깥
+    ...mirrorX([halfX, -32, halfX + 14, 32]).map((rect) => ({ rect, tint: outside })),
+    { rect: [-halfX, halfZ, halfX, 32], tint: outside }, { rect: [-halfX, -32, halfX, -halfZ], tint: outside },
   ]
-  for (const dir of [-1, 1]) {
-    const z = (a, b) => (dir < 0 ? [-b, -a] : [a, b])
-    const [k0, k1] = z(13.2, halfZ)
-    zones.push({ rect: [-2.3, k0, 2.3, k1], pattern: 'boards', cell: 2.3, tint: '#D98A5E', tint2: '#DF976D', layer: 1 })
-    zones.push({ frame: true, rect: [-2.42, k0 - (dir < 0 ? 0 : 0.12), 2.42, k1 + (dir < 0 ? 0.12 : 0)], width: 0.14, tint: white, layer: 2 })
-    const arc = dir < 0 ? [0, Math.PI] : [Math.PI, Math.PI * 2]
-    zones.push({ arc: true, center: [0, dir * 13.2], inner: 0, outer: 1.75, from: arc[0], to: arc[1], tint: '#D98A5E', layer: 1, segments: 20 })
-    zones.push({ arc: true, center: [0, dir * 13.2], inner: 1.68, outer: 1.82, from: arc[0], to: arc[1], tint: white, layer: 2, segments: 20 })
-  }
-  // 코트 네 모서리에 한 장씩 펴 놓은 접이식 매트(접는 선 둘)와 뜀뛰기 발판 두 장
-  for (const [x, z, tint, tint2] of [[-2.95, 5.6, '#85B8A3', '#92C2AE'], [2.95, 5.9, '#DFA07A', '#E6AC88'], [-3, -9.4, '#DFA07A', '#E6AC88'], [3, -7.6, '#85B8A3', '#92C2AE']]) {
-    zones.push(
-      { rect: [x - 0.75, z - 1.05, x + 0.75, z + 1.05], pattern: 'plain', tint, layer: 2 },
-      ...[-0.35, 0.35].map((k) => ({ rect: [x - 0.75, z + k - 0.02, x + 0.75, z + k + 0.02], tint: white, layer: 3 })),
-      { frame: true, rect: [x - 0.65, z - 0.95, x + 0.65, z + 0.95], width: 0.06, tint: tint2, layer: 3 },
-    )
-  }
-  for (const [x, z] of [[-3, 3], [3, -5.1]]) zones.push(...mat([x - 0.7, z - 0.45, x + 0.7, z + 0.45], '#E9CB91', white, { layer: 2, cell: 0.9 }))
+  const w = court.lineWidth
+  // 천장 등 비친 자국: 등 줄(X) × 등 간격(Z), 한 줄 걸러 반 칸 어긋난다.
+  const lamps = [-5.4, -1.9, 1.9, 5.4].flatMap((x, i) => [-3, -2, -1, 0, 1, 2, 3].map((k) => {
+    const z = k * 6 + (i % 2 ? 1.6 : -1.4)
+    return { sheen: [x - 0.5, z - 2.5, x + 0.5, z + 2.5], tint: sheen, alpha: 0.85 }
+  }))
   const decals = [
-    ['ball', 0, 0, 3.3, white, 0.95],
-    [1, 6.1, -9, 1.7, white, 0.95], [2, 6.1, 0.3, 1.7, white, 0.95], [3, 6.1, 9, 1.7, white, 0.95],
-    [4, -6.1, -9, 1.7, white, 0.95], [5, -6.1, 3, 1.7, white, 0.95], [6, -6.1, 9, 1.7, white, 0.95],
-    ['star', 0, -15.2, 1.8, white, 0.95], ['star', 0, 15.2, 1.8, white, 0.95],
-    ['feet', -3, 3, 0.8, '#B9793A', 0.6], ['feet', 3, -5.1, 0.8, '#B9793A', 0.6],
-    ...paper(2.2, -6.2, 0.62, 0.5), ...paper(2.6, -5.9, 0.6, -0.3), ...paper(-2.1, 3.9, 0.62, -0.4),
+    ['crest', 0, 0.06, court.centreRadius * 1.3, paint, 0.2],
+    { pts: [[-court.centreRadius + w, -w / 2], [court.centreRadius - w, -w / 2], [court.centreRadius - w, w / 2], [-court.centreRadius + w, w / 2]], tint: line, alpha: 1 },
+    ...lamps,
+    // 급정거한 운동화 자국
+    ['scuff', -2.6, 3.3, 1, '#8A6A48', 0.35, 0.5], ['scuff', 2.4, -3.9, 1, '#8A6A48', 0.35, -0.7], ['scuff', 3.6, 6.1, 1.1, '#8A6A48', 0.3, 1.1], ['scuff', -3.9, -5.4, 1.1, '#8A6A48', 0.3, 2.2],
   ]
   return { zones, decals }
 }
@@ -411,6 +414,6 @@ export function buildIndoorFloorArt(stageId, floor) {
     else if (item.frame) pushFrame(zones, floor, item)
     else pushZone(zones, floor, item)
   }
-  for (const item of layout.decals) (Array.isArray(item) ? pushDecal : pushPolygon)(decals, floor, item)
+  for (const item of layout.decals) (Array.isArray(item) ? pushDecal : item.sheen ? pushSheen : pushPolygon)(decals, floor, item)
   return { zones: toGeometry(zones, 3), decals: toGeometry(decals, 4) }
 }

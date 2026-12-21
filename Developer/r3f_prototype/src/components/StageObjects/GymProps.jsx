@@ -1,5 +1,8 @@
-import { getStagePropDepthWritingToonMaterial, getStagePropToonMaterial, STAGE_PROP_SURFACE_RENDERING } from './propRendering.js'
+import { getStagePropDepthWritingToonMaterial, STAGE_PROP_SURFACE_RENDERING } from './propRendering.js'
 import StudioTunedGroup from '../StudioTunedGroup.jsx'
+import { FIBA } from '../../lib/basketballCourt.js'
+
+// 체육관 소품은 전부 깊이를 기록한다: 겹친 파츠(콘·공·매트)의 밑면이 윗면 위로 비쳐 갈색으로 보이던 문제.
 
 function PropBox({ position = [0, 0, 0], rotation = [0, 0, 0], size = [1, 1, 1], material }) {
   return (
@@ -27,8 +30,10 @@ function LowPolyBall({ position = [0, 0, 0], radius = 0.18, material, seamMateri
       <mesh {...STAGE_PROP_SURFACE_RENDERING} material={material}>
         <icosahedronGeometry args={[radius, 1]} />
       </mesh>
-      <PropBox position={[0, radius * 0.05, 0]} size={[radius * 1.72, radius * 0.08, radius * 0.16]} material={seamMaterial} />
-      <PropBox position={[0, radius * 0.05, 0]} size={[radius * 0.16, radius * 0.08, radius * 1.72]} material={seamMaterial} />
+      {/* 솔기: 공 둘레를 도는 얇은 띠 셋(가로 하나, 세로 둘) */}
+      {[[0, 0, 0], [Math.PI / 2, 0, 0.4], [Math.PI / 2, 0, 0.4 + Math.PI / 2]].map((rotation, i) => (
+        <PropCylinder key={i} rotation={rotation} args={[radius * 1.015, radius * 1.015, radius * 0.09, 12, 1, true]} material={seamMaterial} />
+      ))}
     </group>
   )
 }
@@ -92,97 +97,124 @@ function SevenSegmentDisplay({ value, position = [0, 0, 0], material, scale = 1 
   )
 }
 
-function HoopRim({ position = [0, 0, 0], damaged = false, orange, net }) {
-  const rimSegments = [
-    { key: 'front', position: [0, 0, 0.24], size: [0.74, 0.08, 0.08] },
-    { key: 'back', position: [0, 0, -0.24], size: [0.74, 0.08, 0.08] },
-    { key: 'left', position: [-0.38, 0, 0], size: [0.08, 0.08, 0.48] },
-    { key: 'right', position: [0.38, 0, 0], size: [0.08, 0.08, 0.48] },
-    { key: 'front-left', position: [-0.28, 0, 0.17], rotation: [0, -0.7, 0], size: [0.28, 0.08, 0.07] },
-    { key: 'front-right', position: [0.28, 0, 0.17], rotation: [0, 0.7, 0], size: [0.28, 0.08, 0.07] },
-    { key: 'back-left', position: [-0.28, 0, -0.17], rotation: [0, 0.7, 0], size: [0.28, 0.08, 0.07] },
-    { key: 'back-right', position: [0.28, 0, -0.17], rotation: [0, -0.7, 0], size: [0.28, 0.08, 0.07] },
-  ]
+// 골대 치수는 미터다(FIBA, lib/basketballCourt.js). 원점 = 바스켓 중심 바로 밑 바닥, +Z = 코트 가운데 쪽.
+// 배치 scale에 코트 배율(unit)을 넣으면 바스켓·백보드·받침이 코트 선과 같은 비율로 선다.
+const HOOP_BOARD_Z = -(FIBA.basketFromBaseline - FIBA.boardFromBaseline)
+const HOOP_BOARD_Y = FIBA.boardLowerEdge + FIBA.boardHeight / 2
+const HOOP_INNER_Y = FIBA.rimHeight + FIBA.boardInnerHeight / 2
+const RIM_RADIUS = 0.3 // 규격 0.225보다 살짝 크게: 폰에서 링이 고리로 보인다
+const HOOP_BASE_Z = -3.25
 
+// 두 점(y, z)을 잇는 각재. x는 고정.
+function HoopBeam({ x = 0, from: [y0, z0], to: [y1, z1], width = 0.14, material }) {
+  const dy = y1 - y0
+  const dz = z1 - z0
+  return <PropBox position={[x, (y0 + y1) / 2, (z0 + z1) / 2]} rotation={[-Math.atan2(dy, dz), 0, 0]} size={[width, width, Math.hypot(dy, dz)]} material={material} />
+}
+
+function HoopRim({ position = [0, 0, 0], damaged = false, orange, net }) {
+  const strands = 8
   return (
     <group position={position} rotation={damaged ? [0.12, 0, -0.22] : [0, 0, 0]}>
-      {damaged ? rimSegments.map((part) => <PropBox key={part.key} {...part} material={orange} />) : (
-        <mesh {...STAGE_PROP_SURFACE_RENDERING} material={orange} rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[0.38, 0.045, 6, 18]} />
-        </mesh>
-      )}
-      {[-0.3, -0.18, -0.06, 0.06, 0.18, 0.3].map((x) => (
-        <PropBox key={x} position={[x, -0.25, 0.19]} rotation={[0.16, 0, x * 0.34]} size={[0.04, 0.48, 0.04]} material={net} />
-      ))}
+      <mesh {...STAGE_PROP_SURFACE_RENDERING} material={orange} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[RIM_RADIUS, 0.04, 6, 20]} />
+      </mesh>
+      <PropBox position={[0, 0, -RIM_RADIUS - 0.03]} size={[0.22, 0.1, 0.12]} material={orange} />
+      {/* 그물: 아래로 좁아지는 끈과 가로 고리 둘 */}
+      {Array.from({ length: strands }, (_, i) => {
+        const a = (i / strands) * Math.PI * 2
+        return (
+          <group key={i} rotation={[0, a, 0]}>
+            <PropBox position={[0, -0.24, RIM_RADIUS * 0.8]} rotation={[0.24, 0, 0]} size={[0.035, 0.48, 0.035]} material={net} />
+            <PropBox position={[0, -0.2, RIM_RADIUS * 0.82]} size={[RIM_RADIUS * 0.7, 0.03, 0.03]} material={net} />
+            <PropBox position={[0, -0.42, RIM_RADIUS * 0.63]} size={[RIM_RADIUS * 0.54, 0.03, 0.03]} material={net} />
+          </group>
+        )
+      })}
     </group>
   )
 }
 
+// 이동식 농구 골대: 패드 감은 받침, 비스듬한 지지대, 유리 백보드, 링과 그물.
+// playful = 카메라 쪽(남쪽) 골대. 유리를 비워 두어 백보드가 코트의 로사리·좀비를 가리지 않는다.
 export function BasketballHoop({ damaged = false, playful = false, ...props }) {
-  const blue = getStagePropDepthWritingToonMaterial(playful ? 0x2f6eb9 : 0x2457a6, playful ? 0.12 : 0.08)
-  const orange = getStagePropDepthWritingToonMaterial(playful ? 0xf27a1a : 0xb53625, playful ? 0.16 : 0.1)
-  const redPad = getStagePropDepthWritingToonMaterial(0xef5142, 0.12)
-  const metal = getStagePropDepthWritingToonMaterial(playful ? 0x426a86 : 0x44484d, 0.04)
-  const white = getStagePropDepthWritingToonMaterial(0xf7f0df, 0.06)
-  const glass = getStagePropDepthWritingToonMaterial(playful ? 0xfff7df : 0xdfe7ec, 0.04)
+  const pad = getStagePropDepthWritingToonMaterial(0xb32f35, 0.1)
+  const padBand = getStagePropDepthWritingToonMaterial(0xf4efe2, 0.08)
+  const metal = getStagePropDepthWritingToonMaterial(0x3c4048, 0.05)
+  const frame = getStagePropDepthWritingToonMaterial(0x2b2e35, 0.04)
+  const glass = getStagePropDepthWritingToonMaterial(0xdcebf0, 0.16)
+  const shine = getStagePropDepthWritingToonMaterial(0xffffff, 0.24)
+  const mark = getStagePropDepthWritingToonMaterial(0xc4352f, 0.12)
+  const orange = getStagePropDepthWritingToonMaterial(0xf06a1c, 0.18)
+  const net = getStagePropDepthWritingToonMaterial(0xffffff, 0.2)
   const crack = getStagePropDepthWritingToonMaterial(0x1e2428, 0)
-  const net = getStagePropDepthWritingToonMaterial(0xf3ead8, 0.05)
-  const wood = getStagePropDepthWritingToonMaterial(0xd59b4c, 0.08)
-  const seam = getStagePropDepthWritingToonMaterial(0x2b2119, 0)
+  const W = FIBA.boardWidth
+  const H = FIBA.boardHeight
+  const innerW = FIBA.boardInnerWidth
+  const innerH = FIBA.boardInnerHeight
+  const innerY = HOOP_INNER_Y - HOOP_BOARD_Y
+  const f = 0.08
 
   return (
     <group {...props} name={playful ? 'gym-basketball-hoop-playful' : damaged ? 'gym-basketball-hoop-damaged' : 'gym-basketball-hoop'}>
       <StudioTunedGroup itemId="stage-object-gym-basketball-hoop">
-        <PropBox position={[0, 0.06, 0]} size={[1.82, 0.12, 1.08]} material={wood} />
-        <PropBox position={[0, 0.36, 0]} size={[0.86, 0.6, 0.62]} material={playful ? redPad : blue} />
-        <PropBox position={[0, 0.72, 0.32]} size={[0.56, 0.08, 0.08]} material={white} />
-        <PropBox position={[0, 1.2, -0.18]} rotation={damaged ? [0, 0, -0.18] : [0, 0, 0]} size={[0.18, 1.28, 0.18]} material={playful ? blue : metal} />
-        <PropBox position={[0, 1.74, 0.15]} rotation={damaged ? [0.1, 0, -0.24] : [-0.22, 0, 0]} size={[0.18, 0.98, 0.16]} material={playful ? blue : metal} />
-        <PropBox position={[0, 1.86, 0.04]} rotation={damaged ? [0.1, 0, -0.24] : [0, 0, 0]} size={[0.96, 0.12, 0.14]} material={playful ? blue : metal} />
-        <group position={[0, 2.32, 0.40]} rotation={damaged ? [0.04, 0, 0.08] : [0, 0, 0]}>
-          <PropBox size={[1.82, 1.12, 0.08]} material={playful ? blue : glass} />
-          <PropBox position={[0, 0, 0.055]} size={[1.5, 0.8, 0.035]} material={playful ? glass : white} />
-          <PropBox position={[0, -0.12, 0.08]} size={[0.56, 0.38, 0.04]} material={playful ? blue : orange} />
-          <PropBox position={[0, -0.12, 0.115]} size={[0.42, 0.24, 0.04]} material={white} />
+        {/* 받침 */}
+        <PropBox position={[0, 0.1, HOOP_BASE_Z]} size={[1.26, 0.2, 1.5]} material={frame} />
+        <PropBox position={[0, 0.56, HOOP_BASE_Z]} size={[1.14, 0.78, 1.36]} material={pad} />
+        <PropBox position={[0, 0.62, HOOP_BASE_Z]} size={[1.16, 0.16, 1.38]} material={padBand} />
+        {/* 지지대: 평행한 긴 팔 둘, 버팀대 둘 */}
+        {[-0.24, 0.24].map((x) => (
+          <group key={x}>
+            <HoopBeam x={x} from={[0.9, HOOP_BASE_Z + 0.42]} to={[HOOP_BOARD_Y + 0.3, HOOP_BOARD_Z - 0.16]} width={0.13} material={metal} />
+            <HoopBeam x={x} from={[0.9, HOOP_BASE_Z - 0.3]} to={[2.5, HOOP_BASE_Z + 1.55]} width={0.1} material={metal} />
+          </group>
+        ))}
+        <HoopBeam from={[1.0, HOOP_BASE_Z + 0.5]} to={[2.1, HOOP_BASE_Z + 1.55]} width={0.44} material={pad} />
+        <group position={[0, HOOP_BOARD_Y, HOOP_BOARD_Z]} rotation={damaged ? [0.04, 0, 0.08] : [0, 0, 0]}>
+          {/* 테두리 */}
+          {[-1, 1].map((k) => <PropBox key={`v${k}`} position={[k * (W - f) / 2, 0, -0.03]} size={[f, H, 0.09]} material={frame} />)}
+          <PropBox position={[0, (H - f) / 2, -0.03]} size={[W, f, 0.09]} material={frame} />
+          <PropBox position={[0, -H / 2, -0.03]} size={[W + 0.06, 0.15, 0.14]} material={pad} />
+          <PropBox position={[0, 0.1, -0.13]} size={[1.1, 0.12, 0.1]} material={metal} />
+          {!playful && (
+            <>
+              <PropBox position={[0, 0, -0.05]} size={[W - f, H - f, 0.04]} material={glass} />
+              <PropBox position={[-0.62, 0.14, -0.022]} rotation={[0, 0, -0.5]} size={[0.1, 0.56, 0.02]} material={shine} />
+              <PropBox position={[-0.46, 0.2, -0.022]} rotation={[0, 0, -0.5]} size={[0.045, 0.46, 0.02]} material={shine} />
+            </>
+          )}
+          {/* 안쪽 조준 사각형 */}
+          {[-1, 1].map((k) => <PropBox key={`i${k}`} position={[k * (innerW / 2), innerY, 0.005]} size={[0.06, innerH + 0.06, 0.05]} material={mark} />)}
+          {[-1, 1].map((k) => <PropBox key={`j${k}`} position={[0, innerY + k * (innerH / 2), 0.005]} size={[innerW, 0.06, 0.05]} material={mark} />)}
           {damaged && (
             <>
-              <PropBox position={[-0.33, 0.24, 0.12]} rotation={[0, 0, 0.55]} size={[0.52, 0.035, 0.035]} material={crack} />
-              <PropBox position={[0.24, 0.18, 0.12]} rotation={[0, 0, -0.75]} size={[0.46, 0.035, 0.035]} material={crack} />
-              <PropBox position={[0.46, -0.16, 0.12]} rotation={[0, 0, 0.28]} size={[0.32, 0.035, 0.035]} material={crack} />
+              <PropBox position={[-0.33, 0.24, 0.04]} rotation={[0, 0, 0.55]} size={[0.52, 0.035, 0.035]} material={crack} />
+              <PropBox position={[0.24, 0.18, 0.04]} rotation={[0, 0, -0.75]} size={[0.46, 0.035, 0.035]} material={crack} />
             </>
           )}
         </group>
-        <HoopRim position={[0, 1.94, 0.98]} damaged={damaged} orange={orange} net={net} />
-        {playful && (
-          <>
-            <LowPolyBall position={[-0.48, 0.22, 0.68]} radius={0.22} material={orange} seamMaterial={seam} />
-            <LowPolyBall position={[0.42, 0.2, 0.86]} radius={0.2} material={orange} seamMaterial={seam} />
-          </>
-        )}
-        {damaged && [-0.46, -0.24, 0.34].map((x, index) => (
-          <PropBox key={x} position={[x, 0.14, 0.72 + index * 0.12]} rotation={[0, index * 0.2, 0]} size={[0.22, 0.16, 0.18]} material={metal} />
-        ))}
+        <HoopRim position={[0, FIBA.rimHeight, 0]} damaged={damaged} orange={orange} net={net} />
       </StudioTunedGroup>
     </group>
   )
 }
 
 export function BallCart({ ...props }) {
-  const frame = getStagePropToonMaterial(0x4c5558, 0.04)
-  const dark = getStagePropToonMaterial(0x1f2528, 0.02)
-  const orange = getStagePropToonMaterial(0xd97424, 0.12)
-  const seam = getStagePropToonMaterial(0x2b2119, 0)
+  const frame = getStagePropDepthWritingToonMaterial(0xb32f35, 0.25)
+  const dark = getStagePropDepthWritingToonMaterial(0x1f2528, 0.02)
+  const orange = getStagePropDepthWritingToonMaterial(0xe8742a, 0.42)
+  const seam = getStagePropDepthWritingToonMaterial(0x2b2119, 0)
 
   return (
     <group {...props} name="gym-ball-cart">
       <StudioTunedGroup itemId="stage-object-gym-ball-cart">
-        <PropBox position={[0, 0.58, 0]} size={[1.55, 1.04, 0.95]} material={frame} />
-        <PropBox position={[0, 0.62, 0]} size={[1.28, 0.82, 0.74]} material={dark} />
+        {[0.24, 0.92].map((y) => <PropBox key={`shelf-${y}`} position={[0, y, 0]} size={[1.5, 0.06, 0.8]} material={dark} />)}
+        {[-0.48, 0, 0.48].map((x) => <LowPolyBall key={`low:${x}`} position={[x, 0.48, 0.2]} radius={0.2} material={orange} seamMaterial={seam} />)}
+        {[-0.72, 0.72].flatMap((x) => [-0.4, 0.4].map((z) => <PropBox key={`post-${x}-${z}`} position={[x, 0.68, z]} size={[0.08, 1.16, 0.08]} material={frame} />))}
+        {[-0.4, 0.4].map((z) => <PropBox key={`rail-${z}`} position={[0, 1.22, z]} size={[1.52, 0.07, 0.07]} material={frame} />)}
         {[-0.48, 0, 0.48].flatMap((x) => [-0.24, 0.24].map((z) => (
           <LowPolyBall key={`${x}:${z}`} position={[x, 1.16, z]} radius={0.2} material={orange} seamMaterial={seam} />
         )))}
-        {[-0.62, 0, 0.62].map((x) => <PropBox key={`bar-x-${x}`} position={[x, 0.63, 0.5]} size={[0.08, 1.0, 0.08]} material={frame} />)}
-        {[-0.34, 0.34].map((z) => <PropBox key={`bar-z-${z}`} position={[0, 0.68, z]} size={[1.55, 0.08, 0.08]} material={frame} />)}
         {[-0.58, 0.58].flatMap((x) => [-0.34, 0.34].map((z) => (
           <PropCylinder key={`${x}:${z}`} position={[x, 0.08, z]} rotation={[Math.PI / 2, 0, 0]} args={[0.1, 0.1, 0.08, 6]} material={dark} />
         )))}
@@ -192,8 +224,8 @@ export function BallCart({ ...props }) {
 }
 
 export function BasketballCluster({ count = 5, ...props }) {
-  const orange = getStagePropToonMaterial(0xd97424, 0.12)
-  const seam = getStagePropToonMaterial(0x2b2119, 0)
+  const orange = getStagePropDepthWritingToonMaterial(0xe8742a, 0.42)
+  const seam = getStagePropDepthWritingToonMaterial(0x2b2119, 0)
   const positions = [
     [-0.62, 0.19, -0.22],
     [-0.18, 0.19, 0.24],
@@ -215,8 +247,8 @@ export function BasketballCluster({ count = 5, ...props }) {
 }
 
 export function GymBench({ knockedOver = false, ...props }) {
-  const wood = getStagePropToonMaterial(0xa66b38, 0.06)
-  const metal = getStagePropToonMaterial(0x3f4a50, 0.03)
+  const wood = getStagePropDepthWritingToonMaterial(0xc48a4e, 0.25)
+  const metal = getStagePropDepthWritingToonMaterial(0x3f4a50, 0.03)
   const modelRotation = knockedOver ? [0, 0, -Math.PI / 2] : [0, 0, 0]
   const modelPosition = knockedOver ? [0, 0.34, 0] : [0, 0, 0]
 
@@ -237,8 +269,8 @@ export function GymBench({ knockedOver = false, ...props }) {
 }
 
 export function TrainingCones({ ...props }) {
-  const orange = getStagePropToonMaterial(0xe36f1e, 0.13)
-  const white = getStagePropToonMaterial(0xf2eee4, 0.04)
+  const orange = getStagePropDepthWritingToonMaterial(0xf26a1b, 0.45)
+  const white = getStagePropDepthWritingToonMaterial(0xf6f3ea, 0.4)
   const conePositions = [
     [-0.78, 0, -0.44],
     [-0.34, 0, 0.16],
@@ -253,8 +285,8 @@ export function TrainingCones({ ...props }) {
           <group key={index} position={[x, y, z]}>
             {/* 받침 밑면을 바닥(0)에서 0.004 띄운다: 깊이 미기록 재질이라 밑면이 바닥과 같은 높이면 번쩍였다 */}
             <PropBox position={[0, 0.044, 0]} size={[0.34, 0.08, 0.34]} material={orange} />
-            <PropCylinder position={[0, 0.24, 0]} args={[0.08, 0.18, 0.38, 4]} material={orange} />
-            <PropBox position={[0, 0.26, 0]} size={[0.22, 0.04, 0.22]} material={white} />
+            <PropCylinder position={[0, 0.3, 0]} args={[0.035, 0.14, 0.46, 8]} material={orange} />
+            <PropCylinder position={[0, 0.32, 0]} args={[0.078, 0.112, 0.13, 8]} material={white} />
           </group>
         ))}
       </StudioTunedGroup>
@@ -263,12 +295,11 @@ export function TrainingCones({ ...props }) {
 }
 
 export function GymMats({ ...props }) {
-  const blue = getStagePropToonMaterial(0x3169bf, 0.08)
-  const green = getStagePropToonMaterial(0x3f8c4d, 0.08)
-  const red = getStagePropToonMaterial(0xc7493f, 0.08)
-  const yellow = getStagePropToonMaterial(0xd9b747, 0.1)
-  const strap = getStagePropToonMaterial(0x2f363b, 0.02)
-  const mats = [yellow, red, green, blue]
+  const blue = getStagePropDepthWritingToonMaterial(0x3169bf, 0.3)
+  const cream = getStagePropDepthWritingToonMaterial(0xe8e2d2, 0.3)
+  const red = getStagePropDepthWritingToonMaterial(0xb23a3a, 0.3)
+  const strap = getStagePropDepthWritingToonMaterial(0x2f363b, 0.02)
+  const mats = [blue, red, cream, blue]
 
   return (
     <group {...props} name="gym-mats-stacked">
@@ -284,20 +315,22 @@ export function GymMats({ ...props }) {
 }
 
 export function GymScoreboard({ ...props }) {
-  const body = getStagePropToonMaterial(0x202326, 0.02)
-  const trim = getStagePropToonMaterial(0x3a4147, 0.04)
-  const green = getStagePropToonMaterial(0x72e05d, 0.4)
-  const red = getStagePropToonMaterial(0xff503e, 0.35)
-  const yellow = getStagePropToonMaterial(0xffc846, 0.4)
+  const body = getStagePropDepthWritingToonMaterial(0x202326, 0.02)
+  const trim = getStagePropDepthWritingToonMaterial(0x3a4147, 0.04)
+  const green = getStagePropDepthWritingToonMaterial(0x72e05d, 0.4)
+  const red = getStagePropDepthWritingToonMaterial(0xff503e, 0.35)
+  const yellow = getStagePropDepthWritingToonMaterial(0xffc846, 0.4)
 
   return (
     <group {...props} name="gym-scoreboard">
       <StudioTunedGroup itemId="stage-object-gym-scoreboard">
         <PropBox position={[0, 1.15, 0]} size={[2.55, 1.2, 0.16]} material={body} />
         <PropBox position={[0, 1.15, 0.09]} size={[2.72, 1.34, 0.06]} material={trim} />
-        <PropBox position={[-0.82, 0.93, 0.14]} size={[0.48, 0.34, 0.04]} material={green} />
-        <PropBox position={[0.82, 0.93, 0.14]} size={[0.48, 0.34, 0.04]} material={red} />
-        <PropBox position={[0, 1.2, 0.14]} size={[0.52, 0.24, 0.04]} material={yellow} />
+        <PropBox position={[-0.82, 0.93, 0.14]} size={[0.7, 0.5, 0.04]} material={body} />
+        <PropBox position={[0.82, 0.93, 0.14]} size={[0.7, 0.5, 0.04]} material={body} />
+        <PropBox position={[0, 1.2, 0.14]} size={[0.52, 0.3, 0.04]} material={body} />
+        <PropBox position={[-0.82, 1.5, 0.14]} size={[0.56, 0.09, 0.04]} material={green} />
+        <PropBox position={[0.82, 1.5, 0.14]} size={[0.56, 0.09, 0.04]} material={red} />
         <PropBox position={[0, 0.62, 0.14]} size={[0.82, 0.20, 0.04]} material={red} />
         <group name="gym-scoreboard-home-12">
           <SevenSegmentDisplay value="12" position={[-0.82, 0.93, 0.18]} material={green} scale={0.76} />
@@ -316,11 +349,11 @@ export function GymScoreboard({ ...props }) {
 }
 
 export function GymBanner({ ...props }) {
-  const cloth = getStagePropToonMaterial(0xf1dfbd, 0.06)
-  const red = getStagePropToonMaterial(0xc84035, 0.12)
-  const blue = getStagePropToonMaterial(0x2f6eb9, 0.1)
-  const gold = getStagePropToonMaterial(0xf0b52b, 0.22)
-  const rope = getStagePropToonMaterial(0x7b5b39, 0.04)
+  const cloth = getStagePropDepthWritingToonMaterial(0xf1dfbd, 0.06)
+  const red = getStagePropDepthWritingToonMaterial(0xc84035, 0.12)
+  const blue = getStagePropDepthWritingToonMaterial(0x2f6eb9, 0.1)
+  const gold = getStagePropDepthWritingToonMaterial(0xf0b52b, 0.22)
+  const rope = getStagePropDepthWritingToonMaterial(0x7b5b39, 0.04)
 
   return (
     <group {...props} name="gym-sports-day-banner">
@@ -350,10 +383,10 @@ export function GymBanner({ ...props }) {
 }
 
 export function GymExitDoor({ ...props }) {
-  const door = getStagePropToonMaterial(0x5c7f83, 0.04)
-  const green = getStagePropToonMaterial(0x3da36a, 0.2)
-  const white = getStagePropToonMaterial(0xeef4e6, 0.08)
-  const metal = getStagePropToonMaterial(0x2d373c, 0.03)
+  const door = getStagePropDepthWritingToonMaterial(0x5c7f83, 0.04)
+  const green = getStagePropDepthWritingToonMaterial(0x3da36a, 0.2)
+  const white = getStagePropDepthWritingToonMaterial(0xeef4e6, 0.08)
+  const metal = getStagePropDepthWritingToonMaterial(0x2d373c, 0.03)
 
   return (
     <group {...props} name="gym-exit-door">
@@ -370,11 +403,11 @@ export function GymExitDoor({ ...props }) {
 }
 
 export function GymEquipmentSpill({ ...props }) {
-  const crate = getStagePropToonMaterial(0x68a85d, 0.08)
-  const crateRim = getStagePropToonMaterial(0x3f7046, 0.08)
-  const orange = getStagePropToonMaterial(0xe07a22, 0.12)
-  const seam = getStagePropToonMaterial(0x2b2119, 0)
-  const white = getStagePropToonMaterial(0xf2eee4, 0.04)
+  const crate = getStagePropDepthWritingToonMaterial(0x3f6fb0, 0.3)
+  const crateRim = getStagePropDepthWritingToonMaterial(0x2d5088, 0.25)
+  const orange = getStagePropDepthWritingToonMaterial(0xf26a1b, 0.45)
+  const seam = getStagePropDepthWritingToonMaterial(0x2b2119, 0)
+  const white = getStagePropDepthWritingToonMaterial(0xf6f3ea, 0.4)
 
   return (
     <group {...props} name="gym-equipment-spill">
@@ -396,8 +429,8 @@ export function GymEquipmentSpill({ ...props }) {
           <group key={`${x}-${z}`} name="gym-equipment-cone" position={[x, y, z]}>
             {/* 받침 밑면 0.004 띄움(바닥과 같은 높이면 번쩍임) */}
             <PropBox position={[0, 0.044, 0]} size={[0.30, 0.08, 0.30]} material={orange} />
-            <PropCylinder position={[0, 0.22, 0]} args={[0.07, 0.15, 0.34, 4]} material={orange} />
-            <PropBox position={[0, 0.25, 0]} size={[0.19, 0.04, 0.19]} material={white} />
+            <PropCylinder position={[0, 0.27, 0]} args={[0.03, 0.125, 0.4, 8]} material={orange} />
+            <PropCylinder position={[0, 0.29, 0]} args={[0.07, 0.1, 0.12, 8]} material={white} />
           </group>
         ))}
       </StudioTunedGroup>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import { useLoader } from '@react-three/fiber'
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import stage1TileUrl from '../assets/background_floor/tile_stage01_honey.webp'
 import stage2TileUrl from '../assets/background_floor/tile_stage02_corridor_cream.webp'
 import stage2EndWallUrl from '../assets/background_floor/stage02_corridor_end_wall.webp'
@@ -15,6 +16,7 @@ import { createMaterialStubs, registerPrewarm } from '../lib/runtimePrewarm.js'
 import { EXPANSION_STAGE_VISUALS } from '../lib/expansionVisuals.js'
 import Stage2CorridorDecor from './Stage2CorridorDecor.jsx'
 import IndoorFloorArt, { createFloorDecalMaterial, createFloorZoneMaterial } from './IndoorFloorArt.jsx'
+import { FLOOR_ART_DECAL_Y, FLOOR_ART_LAYER_Y } from '../lib/indoorFloorArt.js'
 import { WALL_PUDDLE_WALL_RENDER_ORDER, wallStencilWriteProps } from '../lib/wallPuddleStencil.js'
 import { getStageObjectFootprint, getStageObjectSightObstacles } from './StageObjects/stageObjectColliders.js'
 import { getStageObjectPlacements } from './StageObjects/stageObjectPlacements.js'
@@ -136,24 +138,29 @@ export const STAGE2_CORRIDOR_LANES = {
   safeLaneColor: '#4e725f',
 }
 
-// Stage 3 = 개방형 아레나(체육관 나무마루 코트). 절차적 텍스처/라인이라
-// 별도 바이너리 에셋 의존이 없다. 코트 라인은 맵 경계(getStageBounds)에 맞춰 그린다.
+// Stage 3 = 실내 체육관 농구 코트. 마루는 절차적 캔버스, 코트 선·페인트는 indoorFloorArt gym()(FIBA 비율)이 그린다.
 export const STAGE3_ARENA = {
-  // 나무마루 텍스처 반복 수. FLOOR_SIZE(200) / repeat 로 판자 한 폭의 월드 크기가 정해진다.
-  woodRepeat: 25, // 200 / 25 = 8 world units per canvas tile (판자 약 2유닛)
-  woodBase: '#dfae6e',
-  woodLight: '#e8bd82',
-  woodDark: '#d29f5d',
-  courtLineColor: '#f4f1e8',
-  keyPaintColor: '#7db5a3', // 센터 서클 페인트. 파란 교복 좀비가 묻히지 않는 청록(2026-12-18)
-  wallColor: '#e3e7ee',
-  wallStripeColor: '#4f8a79',
-  wallHeight: 2.6,
+  // 나무마루 텍스처 반복 수. FLOOR_SIZE(200) / repeat = 8 world units per canvas tile.
+  woodRepeat: 25,
+  // 연한 단풍나무 좁은 쪽마루: 8 유닛에 64줄 = 한 줄 0.125 유닛, 길이는 줄마다 제각각이다.
+  woodStrips: 64,
+  woodTones: Object.freeze(['#dcc095', '#d7b98b', '#e0c79f', '#d1b081', '#dabd91', '#cba978']),
+  woodSeam: 'rgba(120, 84, 44, 0.30)',
+  woodSeed: 0x3a11,
+  // 체육관 껍데기: 바닥에 붙은 안전 패드, 크림 벽, 패드 감은 기둥
+  padColor: '#3b3e46',
+  padSeamColor: '#565a64',
+  wallColor: '#ebe4d3',
+  pillarPadColor: '#a92f33',
+  pillarColor: '#cfc9ba',
+  wallHeight: 3.4,
   wallThickness: 0.4,
-  wallStripeHeight: 0.55,
+  padHeight: 1.3,
+  // 남쪽 벽은 카메라와 코트 사이에 선다. 높으면 로사리·좀비를 가리므로 낮은 패드만 둔다.
+  southHeight: 0.28,
 }
 
-// 체육관 나무마루 캔버스 텍스처를 절차적으로 생성한다(바이너리 에셋 불필요).
+// 체육관 쪽마루 캔버스 텍스처를 절차적으로 생성한다(바이너리 에셋 불필요).
 function buildStage3WoodTexture() {
   if (typeof document === 'undefined') return null
   const size = 1024
@@ -162,25 +169,29 @@ function buildStage3WoodTexture() {
   const ctx = canvas.getContext('2d')
   if (!ctx) return null
 
-  ctx.fillStyle = STAGE3_ARENA.woodBase
+  const { woodStrips, woodTones, woodSeam } = STAGE3_ARENA
+  const rand = mulberry32(STAGE3_ARENA.woodSeed)
+  const strip = size / woodStrips
+  ctx.fillStyle = woodTones[0]
   ctx.fillRect(0, 0, size, size)
-
-  // 세로 판자 12장(폭 약 0.67 unit). 세 가지 평평한 색과 어긋난 이음선만 쓴다 — 사진 같은 나뭇결은 없다.
-  const planks = 12
-  const plankW = size / planks
-  const tones = [STAGE3_ARENA.woodLight, STAGE3_ARENA.woodBase, STAGE3_ARENA.woodLight, STAGE3_ARENA.woodDark, STAGE3_ARENA.woodBase]
-  for (let i = 0; i < planks; i += 1) {
-    const x = i * plankW
-    const joint = ((i * 5) % planks) * plankW
-    for (const [k, y] of [joint - size, joint - size / 2, joint, joint + size / 2].entries()) {
-      ctx.globalAlpha = 0.6
-      ctx.fillStyle = tones[(i * 2 + (k % 2)) % tones.length]
-      ctx.fillRect(x, y, plankW, size / 2)
-      ctx.globalAlpha = 1
-      ctx.fillStyle = 'rgba(136, 88, 38, 0.45)'
-      ctx.fillRect(x, y, plankW, 3)
-    }
-    ctx.fillRect(x, 0, 3, size)
+  for (let i = 0; i < woodStrips; i += 1) {
+    const x = i * strip
+    // 줄마다 널 네댓 장. 첫 널은 위아래로 이어져 반복 경계가 보이지 않는다.
+    const joints = []
+    for (let y = rand() * 200; y < size - 90; y += 150 + rand() * 170) joints.push(y)
+    joints.forEach((y, k) => {
+      const end = joints[k + 1] ?? joints[0] + size
+      ctx.fillStyle = woodTones[Math.floor(rand() * woodTones.length)]
+      ctx.fillRect(x, y, strip, end - y)
+      if (end > size) ctx.fillRect(x, 0, strip, end - size)
+      // 결 한 줄
+      ctx.fillStyle = 'rgba(150, 108, 60, 0.10)'
+      ctx.fillRect(x + 3 + rand() * (strip - 7), y + 8, 2, Math.max(0, end - y - 16))
+      ctx.fillStyle = woodSeam
+      ctx.fillRect(x, y, strip, 2)
+    })
+    ctx.fillStyle = woodSeam
+    ctx.fillRect(x, 0, 1, size)
   }
 
   const tex = new THREE.CanvasTexture(canvas)
@@ -279,7 +290,7 @@ export function buildStage5LinoleumTexture(stageId) {
 // 절차적 바닥 표면. 스테이지 데이터 STAGE_CONFIGS[id].floorSurface가 이름으로 고른다(없으면 타일 이미지).
 // build(stageId) = 바닥이 소유하는 CanvasTexture, planeSize(stageId) = FloorPlane 크기(lightMap UV가 여기에 걸린다).
 export const FLOOR_SURFACES = Object.freeze({
-  // 체육관 나무마루: 200×200 평면이 화면을 다 덮는다. arena = 맵 경계에 코트 라인 + 사방 벽(Stage3Arena).
+  // 체육관 나무마루: 200×200 평면이 화면을 다 덮는다. arena = 맵 경계의 체육관 벽(Stage3Arena).
   gymWood: Object.freeze({ build: () => buildStage3WoodTexture(), planeSize: () => ({ width: FLOOR_SIZE, depth: FLOOR_SIZE }), arena: true }),
   // 교무실 리놀륨: 맵 경계를 정확히 덮는다.
   linoleum: Object.freeze({
@@ -565,108 +576,62 @@ export default function ClassroomFloor({ stageId = 'stage1' }) {
   )
 }
 
-// Stage 3 코트 바닥 무늬 높이(바닥 y=0 위). 화학 웅덩이(Flask.jsx FLASK_ZONE_POOL_Y)는 이보다 높아야
+// Stage 3 코트 바닥 무늬 높이(바닥 y=0 위) = indoorFloorArt 층. 화학 웅덩이(Flask.jsx FLASK_ZONE_POOL_Y)는 이보다 높아야
 // 라인·페인트 밑으로 사라지지 않는다 — Flask.floorLayer.test.js가 이 값을 읽어 고정한다.
-export const STAGE3_COURT_DECAL_Y = Object.freeze({ paint: 0.015, line: 0.02 })
+export const STAGE3_COURT_DECAL_Y = Object.freeze({ paint: FLOOR_ART_LAYER_Y[0], line: FLOOR_ART_LAYER_Y[3], sheen: FLOOR_ART_DECAL_Y })
 
 // 실내 벽(축 정렬 상자): 재질 색 × 정점 색(면별 Lambert 음영, bakeLambertShadeColors). 조명 계산 없는 MeshBasic.
 export function createIndoorWallMaterial(color) {
   return new THREE.MeshBasicMaterial({ color, vertexColors: true, ...wallStencilWriteProps() })
 }
 
-function ShadedBoxGeometry({ args: [w, h, d], stageId }) {
-  const geometry = useMemo(() => bakeLambertShadeColors(new THREE.BoxGeometry(w, h, d), stageId), [w, h, d, stageId])
-  useEffect(() => () => geometry.dispose(), [geometry])
-  return <primitive object={geometry} attach="geometry" />
+// 상자 목록 [x, y, z(중심), 폭, 높이, 깊이, 색] → 정점 색(색 × 면 음영)을 구운 메시 하나.
+export function buildShadedBoxes(boxes, stageId) {
+  const tint = new THREE.Color()
+  const parts = boxes.map(([x, y, z, w, h, d, color]) => {
+    const geometry = bakeLambertShadeColors(new THREE.BoxGeometry(w, h, d), stageId)
+    const { array } = geometry.attributes.color
+    tint.set(color)
+    for (let i = 0; i < array.length; i += 3) { array[i] *= tint.r; array[i + 1] *= tint.g; array[i + 2] *= tint.b }
+    return geometry.translate(x, y, z)
+  })
+  const merged = mergeGeometries(parts, false)
+  for (const part of parts) part.dispose()
+  return merged
 }
 
-// 개방형 아레나(체육관 코트) — 코트 라인 + 사방 경계 벽.
-// 맵 경계(getStageBounds)에 라인/벽을 정렬해 "사방 포위"가 성립하는 개방 정사각 공간.
-function Stage3Arena({ stageId = 'stage3' }) {
-  const { halfX, halfZ } = getStageBounds(stageId)
+// 체육관 껍데기. 전부 맵 경계선 위나 바깥이라 걷는 자리에 새로 서는 물건이 없다(콜라이더는 Floor.jsx 경계 벽 그대로).
+export function gymHallBoxes({ halfX, halfZ }) {
   const A = STAGE3_ARENA
-  // 코트 라인/페인트는 반드시 "바닥에 그려진" 것으로 보여야 한다(정본: 사용자 지시 2026-07-13).
-  // 이전 transparent+depthWrite:false+renderOrder 조합은 투명 패스에서 캐릭터 위에 덮여
-  // 라인이 허리높이에 떠 보였다. 불투명+깊이기록으로 캐릭터가 라인을 정상 가리게 하고,
-  // polygonOffset으로 바닥면과의 z-파이팅만 방지한다.
-  const lineMat = useMemo(
-    () => new THREE.MeshBasicMaterial({
-      color: A.courtLineColor,
-      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-    }),
-    [],
-  )
-  const paintMat = useMemo(
-    () => new THREE.MeshBasicMaterial({
-      color: A.keyPaintColor,
-      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
-    }),
-    [],
-  )
-  // 벽·스트라이프는 원래 깊이 그대로, 보이는 픽셀에 스텐실 비트만 남긴다 — 화학 웅덩이 겹쳐 그리기
-  // 사본(Flask.jsx)이 그 픽셀에만 덧칠해 웅덩이가 회색 띠 위로 보인다(Terry 2026-12-07, lib/wallPuddleStencil.js).
-  // 무광(2026-12-21): 면마다 Lambert 음영을 정점 색으로 구워(bakeLambertShadeColors) 같은 그림을 조명 계산 없이 그린다.
-  const wallMat = useMemo(() => createIndoorWallMaterial(A.wallColor), [])
-  const stripeMat = useMemo(() => createIndoorWallMaterial(A.wallStripeColor), [])
-  useEffect(() => () => { wallMat.dispose(); stripeMat.dispose() }, [wallMat, stripeMat])
+  const T = A.wallThickness
+  const boxes = []
+  const wallH = A.wallHeight - A.padHeight
+  const wallY = A.padHeight + wallH / 2
+  for (const side of [-1, 1]) {
+    const x = side * (halfX + T / 2)
+    boxes.push([x, wallY, 0, T, wallH, halfZ * 2, A.wallColor], [x, A.padHeight / 2, 0, T + 0.04, A.padHeight, halfZ * 2, A.padColor])
+    for (let z = -halfZ + 1.6; z < halfZ; z += 1.6) boxes.push([x - side * 0.02, A.padHeight / 2, z, T + 0.02, A.padHeight, 0.05, A.padSeamColor])
+    for (let z = -16; z <= 16; z += 6.4) {
+      boxes.push(
+        [x - side * 0.04, A.wallHeight / 2, z, T + 0.06, A.wallHeight, 0.62, A.pillarColor],
+        [x - side * 0.06, 0.95, z, T + 0.06, 1.9, 0.72, A.pillarPadColor],
+      )
+    }
+  }
+  const north = -halfZ - T / 2
+  boxes.push([0, wallY, north, halfX * 2 + T * 2, wallH, T, A.wallColor], [0, A.padHeight / 2, north, halfX * 2, A.padHeight, T + 0.04, A.padColor])
+  for (let x = -halfX + 1.5; x < halfX; x += 1.5) boxes.push([x, A.padHeight / 2, north + 0.02, 0.05, A.padHeight, T + 0.02, A.padSeamColor])
+  boxes.push([0, A.southHeight / 2, halfZ + T / 2, halfX * 2 + T * 2, A.southHeight, T, A.padColor])
+  return boxes
+}
 
-  const lineW = 0.28 // 코트 라인 폭
-  const L = STAGE3_COURT_DECAL_Y.line
-  const circleR = Math.min(halfX, halfZ) * 0.3
-
-  // 코트 라인: 경계 사각형(4변) + 센터 라인(z=0, X축) + 센터 서클.
-  const lineStrips = [
-    // 경계 상/하 (z = ±halfZ), X 폭 전체
-    { pos: [0, L, halfZ], size: [halfX * 2, lineW] },
-    { pos: [0, L, -halfZ], size: [halfX * 2, lineW] },
-    // 경계 좌/우 (x = ±halfX), Z 깊이 전체
-    { pos: [halfX, L, 0], size: [lineW, halfZ * 2] },
-    { pos: [-halfX, L, 0], size: [lineW, halfZ * 2] },
-    // 센터 라인
-    { pos: [0, L, 0], size: [halfX * 2, lineW] },
-  ]
-
-  const walls = [
-    // 앞/뒤 벽 (z = ±halfZ)
-    { pos: [0, A.wallHeight / 2, halfZ], size: [halfX * 2 + A.wallThickness, A.wallHeight, A.wallThickness] },
-    { pos: [0, A.wallHeight / 2, -halfZ], size: [halfX * 2 + A.wallThickness, A.wallHeight, A.wallThickness] },
-    // 좌/우 벽 (x = ±halfX)
-    { pos: [halfX, A.wallHeight / 2, 0], size: [A.wallThickness, A.wallHeight, halfZ * 2 + A.wallThickness] },
-    { pos: [-halfX, A.wallHeight / 2, 0], size: [A.wallThickness, A.wallHeight, halfZ * 2 + A.wallThickness] },
-  ]
-
-  return (
-    <group>
-      {/* 센터 서클 페인트(채움) — 코트 대비색 */}
-      <mesh position={[0, STAGE3_COURT_DECAL_Y.paint, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={1} material={paintMat}>
-        <circleGeometry args={[circleR, 48]} />
-      </mesh>
-      {/* 센터 서클 라인(링) */}
-      <mesh position={[0, L, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={2} material={lineMat}>
-        <ringGeometry args={[circleR - lineW / 2, circleR + lineW / 2, 48]} />
-      </mesh>
-      {/* 코트 라인 스트립 */}
-      {lineStrips.map(({ pos, size }, i) => (
-        <mesh key={i} position={pos} rotation={[-Math.PI / 2, 0, 0]} renderOrder={2} material={lineMat}>
-          <planeGeometry args={size} />
-        </mesh>
-      ))}
-      {/* 사방 경계 벽 + 하단 스포츠 스트라이프 */}
-      {walls.map(({ pos, size }, i) => (
-        <group key={i}>
-          <mesh name="stage3-boundary-wall" position={pos} material={wallMat} renderOrder={WALL_PUDDLE_WALL_RENDER_ORDER} castShadow receiveShadow>
-            <ShadedBoxGeometry args={size} stageId={stageId} />
-          </mesh>
-          <mesh
-            name="stage3-boundary-wall-stripe"
-            position={[pos[0], A.wallStripeHeight / 2, pos[2]]}
-            material={stripeMat}
-            renderOrder={WALL_PUDDLE_WALL_RENDER_ORDER}
-          >
-            <ShadedBoxGeometry args={[size[0] + 0.02, A.wallStripeHeight, size[2] + 0.02]} stageId={stageId} />
-          </mesh>
-        </group>
-      ))}
-    </group>
-  )
+// 체육관 벽(카메라 쪽 남쪽은 낮은 패드). 벽 전체가 메시 하나·재질 하나다.
+function Stage3Arena({ stageId = 'stage3' }) {
+  const geometry = useMemo(() => buildShadedBoxes(gymHallBoxes(getStageBounds(stageId)), stageId), [stageId])
+  // 원래 깊이 그대로, 보이는 픽셀에 스텐실 비트만 남긴다 — 화학 웅덩이 겹쳐 그리기 사본(Flask.jsx)이 그 픽셀에만
+  // 덧칠해 웅덩이가 벽 밑동 위로 보인다(Terry 2026-12-07, lib/wallPuddleStencil.js).
+  const material = useMemo(() => createIndoorWallMaterial(0xffffff), [])
+  useEffect(() => () => geometry.dispose(), [geometry])
+  useEffect(() => () => material.dispose(), [material])
+  return <mesh name="stage3-boundary-wall" geometry={geometry} material={material} renderOrder={WALL_PUDDLE_WALL_RENDER_ORDER} castShadow receiveShadow />
 }
