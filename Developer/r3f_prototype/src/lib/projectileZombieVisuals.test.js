@@ -133,8 +133,10 @@ describe('projectile zombie procedural faces', () => {
     }
     expect(PROJECTILE_FACE_FRAGMENT_SHADER).not.toMatch(/texture2D|texture\(/)
     expect(PROJECTILE_FACE_FRAGMENT_SHADER).toContain('fwidth')
-    // 2026-12-11 Terry "붉은 눈은 하지 마라": telegraph eyes are bright yellow #FFDB1A, never the old orange #FF7A1A.
-    expect(PROJECTILE_FACE_FRAGMENT_SHADER).toContain('vec3(1.0, 0.86, 0.1)') // #FFDB1A
+    // 2026-12-11 Terry "붉은 눈은 하지 마라" → 2026-12-21 그림 규칙(색 있는·빛나는 눈은 마틸다만): telegraph eyes are white,
+    // never the old yellow #FFDB1A or orange #FF7A1A (TitleBossEyes.test.js checks every telegraph branch).
+    expect(PROJECTILE_FACE_FRAGMENT_SHADER).toContain('const vec3 WARN = vec3(1.0);')
+    expect(PROJECTILE_FACE_FRAGMENT_SHADER).not.toContain('vec3(1.0, 0.86, 0.1)')
     expect(PROJECTILE_FACE_FRAGMENT_SHADER).not.toContain('vec3(1.0, 0.478, 0.102)')
   })
 

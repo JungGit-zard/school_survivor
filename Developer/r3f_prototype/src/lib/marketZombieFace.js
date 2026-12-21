@@ -3,7 +3,8 @@
 // 한 InstancedMesh(평면 1장 × 인스턴스)가 시장 좀비 전원의 얼굴을 그린다 → 스테이지 8 전체 드로콜 +1.
 // 얼굴 판은 머리 파트 행렬에 붙는다(Mini 보스 얼굴 판과 같은 배치: 눈 중심 = Kenney 눈 조각 중심 x ±0.0721, y 0.1417).
 // Kenney 눈·입 조각은 몸 빌드에서 피부색 채널로 지운다(lib/marketZombieVisuals.js chan eye/mouth → skin).
-// 피부는 그리지 않는다(feature-only alpha, 이미지·텍스처 없음). 예고 중 눈 = 공통 경고색 밝은 노랑 #FFDB1A. 맞으면 하얗게.
+// 피부는 그리지 않는다(feature-only alpha, 이미지·텍스처 없음). 예고 중에도 눈은 흰색(2026-12-21 그림 규칙: 색 있는·빛나는 눈은 마틸다만 —
+// 예전 노란 경고 눈 금지). 예고는 모양으로 읽힌다: 동공이 사라진 흰 눈, 실눈·>< 눈이 굵은 흰 선으로, 마네킹은 눈 틈이 벌어진다. 맞으면 하얗게.
 // 효과 규칙대로 외곽선 없음.
 //
 // 인스턴스 속성: aFace = (얼굴 번호, 개체 씨앗 0..1, 예고 0/1, 모습 번호), aFaceAux = (피격 플래시 0/1, 예비).
@@ -51,7 +52,7 @@ uniform float uTime;
 varying vec2 vUv;
 varying vec4 vFace;
 varying vec2 vAux;
-const vec3 WARN = vec3(1.0, 0.86, 0.1); // telegraph eyes: bright yellow #FFDB1A (was orange #FF7A1A; 2026-12-11 no red eyes)
+const vec3 WARN = vec3(1.0); // telegraph eyes stay white (2026-12-21: coloured/glowing eyes are Matilda's only; was yellow #FFDB1A)
 float gT; float gWarn; float gSeed;
 float cov(float d) { float a = max(fwidth(d), 1e-5) * 0.75; return 1.0 - smoothstep(-a, a, d); }
 float strokeCov(float d, float w) { return cov(d - max(w, 0.75 * fwidth(d))); }
@@ -122,13 +123,15 @@ void face5(vec2 p, inout vec4 acc) {
   lay(acc, eye, strokeCov(sdArcUp(p, vec2(0.165, 0.01), 0.065), w));
   lay(acc, MOUTH, cov(sdEll(p, vec2(0.0, -0.17), vec2(0.11, 0.06))) * (1.0 - cov(sdEll(p, vec2(0.0, -0.13), vec2(0.13, 0.06)))));
 }
-// 6 마네킹: 깨어나면 하얗게 빛나는 가는 눈(2026-12-11 빨강→흰색) + 꿰맨 입(진열 중에는 그리지 않는다 — 인스턴스를 넣지 않는다).
+// 6 마네킹: 깨어나면 하얀 가는 눈(2026-12-11 빨강→흰색) + 꿰맨 입(진열 중에는 그리지 않는다 — 인스턴스를 넣지 않는다).
+// 예고 때도 흰색 그대로, 눈 틈이 1.5배로 벌어지는 모양으로 읽힌다.
 void face6(vec2 p, inout vec4 acc) {
   vec3 glow = gWarn > 0.5 ? WARN : vec3(1.0);
   float pulse = 0.85 + 0.15 * sin(gT * 9.0 + gSeed * 6.0);
+  float slit = gWarn > 0.5 ? 0.033 : 0.022;
   for (int i = 0; i < 2; i++) {
     vec2 c = vec2(i == 0 ? -0.165 : 0.165, 0.035);
-    lay(acc, glow * pulse, cov(sdEll(p, c, vec2(0.07, 0.022))));
+    lay(acc, glow * pulse, cov(sdEll(p, c, vec2(0.07, slit))));
     lay(acc, vec3(1.0, 0.9, 0.7), cov(sdEll(p, c, vec2(0.025, 0.01))));
   }
   lay(acc, INK, strokeCov(sdSeg(p, vec2(-0.11, -0.18), vec2(0.11, -0.18)), 0.01));

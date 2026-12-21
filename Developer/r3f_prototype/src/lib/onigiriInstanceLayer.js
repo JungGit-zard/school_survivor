@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { toonMat } from './toon.js'
+import { outlineMat, toonMat } from './toon.js'
+import { registerPrewarm } from './runtimePrewarm.js'
 import { createTemplateInstanceLayer, markInstanceUpload } from './templateInstanceLayer.js'
 
 export { relativeMatrixInto } from './templateInstanceLayer.js'
@@ -146,3 +147,38 @@ export function createOnigiriGrainLayer(initialCapacity = ONIGIRI_BURST_GRAINS *
     },
   }
 }
+
+// ── 진입 예열(lib/runtimePrewarm.js, 2026-12-21) ──
+// 주먹밥은 레벨업으로 얻는 순간 Weapons/Onigiri.jsx가 이 두 층을 처음 붙인다 — 쌀알 재질(onBeforeCompile,
+// customProgramCacheKey 'onigiri-grain-instance-opacity')과 인스턴싱 툰·외곽선이 그때 처음 그려졌다.
+// 무기 풀에 주먹밥이 있는 스테이지면 같은 층 생성 함수(몸통 층 + 쌀알 층)와 OnigiiriModel과 같은 재질 함수(toonMat·outlineMat)로
+// 만든 템플릿 스텁을 진입 때 붙이고, 축척 0 인스턴스 1개씩을 둬 진입 예열의 한 번 그리기가 실제로 그리게 한다.
+const _prewarmZeroGrain = Object.freeze({ x: 0, z: 0, delayMs: 0, size: 0, angle: 0, speed: 0, lift: 0, spin: 0 })
+export function createOnigiriPrewarmStub() {
+  const object = new THREE.Group()
+  object.name = 'onigiri-pool-prewarm'
+  const geometry = new THREE.BoxGeometry(0.01, 0.01, 0.01)
+  const rice = toonMat(0xfcf8f0, 0.06)
+  const outline = outlineMat(0.97)
+  const template = new THREE.Group()
+  template.name = 'onigiri-pool-prewarm-template'
+  template.visible = false
+  template.add(new THREE.Mesh(geometry, outline), new THREE.Mesh(geometry, rice))
+  const body = createOnigiriBodyLayer(1)
+  body.syncTemplate(template)
+  body.claim() // 축척 0 자세(claim이 0 행렬로 쓴다)
+  const grains = createOnigiriGrainLayer(1)
+  grains.writeBursts([{ startMs: 0, grains: [_prewarmZeroGrain] }], 0)
+  object.add(template, body.group, grains.group)
+  return {
+    object,
+    dispose() {
+      body.dispose()
+      grains.dispose()
+      geometry.dispose()
+      rice.dispose()
+      outline.dispose()
+    },
+  }
+}
+registerPrewarm({ key: 'weapon-pool:onigiri', when: { weapons: ['onigiri'] }, create: createOnigiriPrewarmStub, source: 'lib/onigiriInstanceLayer.js' })

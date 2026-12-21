@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { toonMat } from '../lib/toon.js'
+import { createMaterialStubs, registerPrewarm } from '../lib/runtimePrewarm.js'
 import { PLAYER_OUTLINE_THICKNESS, PLAYER_OUTLINE_THICKNESS_PREVIEW, addPlayerV9Outlines } from '../lib/playerV9Outline.js'
 import { DEFAULT_ROSARI_OUTFIT_ID, applyRosariOutfit } from '../lib/rosariOutfits.js'
 import { bagSwingState, playerArmActionState } from '../lib/refs.js'
@@ -179,6 +180,25 @@ export function setPlayerRosariFlash(root, flashMaterial, active) {
   })
 }
 
+// 피격 플래시 재질(흰 basic, 외곽선 스텐실 3을 쓴다) — 모든 로자리 인스턴스가 이 하나를 같이 쓴다(색·스텐실이 늘 같다, 2026-12-21).
+// 예전에는 인스턴스마다 만들어 첫 피격 순간 처음 그려졌다(판 도중 셰이더 준비). 이제 아래 등록이 진입 예열 때 바로 이 재질을 한 번 그린다.
+export const PLAYER_ROSARI_HIT_FLASH_MATERIAL = (() => {
+  const material = new THREE.MeshBasicMaterial({ color: 0xffffff })
+  material.name = 'player-rosari-hit-flash'
+  material.stencilWrite = true
+  material.stencilRef = 3
+  material.stencilFunc = THREE.AlwaysStencilFunc
+  material.stencilZPass = THREE.ReplaceStencilOp
+  return material
+})()
+// 주인공은 모든 스테이지에 있다 → always. 공유 재질이라 스텁은 붙이기만 하고 버리지 않는다.
+registerPrewarm({
+  key: 'player-hit-flash:rosari',
+  when: { always: true },
+  create: () => createMaterialStubs('player-hit-flash:rosari', [], { shared: [PLAYER_ROSARI_HIT_FLASH_MATERIAL] }),
+  source: 'components/PlayerRosariModel.jsx',
+})
+
 function PlayerRosariShadow() {
   const shadowMat = useMemo(
     () =>
@@ -249,11 +269,7 @@ export default function PlayerRosariModel({ groupRef, movingRef, animateRef = nu
   const blend = useRef(0)
   const lastHitFlashToken = useRef(hitFlashToken)
   const hitFlashFrames = useRef(0)
-  const flashMat = useMemo(() => new THREE.MeshBasicMaterial({ color: 0xffffff }), [])
-  flashMat.stencilWrite = true
-  flashMat.stencilRef = 3
-  flashMat.stencilFunc = THREE.AlwaysStencilFunc
-  flashMat.stencilZPass = THREE.ReplaceStencilOp
+  const flashMat = PLAYER_ROSARI_HIT_FLASH_MATERIAL
 
   const setRoot = (el) => {
     if (groupRef) groupRef.current = el
@@ -271,6 +287,8 @@ export default function PlayerRosariModel({ groupRef, movingRef, animateRef = nu
     })
     parts.current = found
     return () => {
+      // 플래시 프레임 중에 내려가도 공유 플래시 재질을 버리지 않도록 원래 재질로 먼저 되돌린다.
+      setPlayerRosariFlash(scene, PLAYER_ROSARI_HIT_FLASH_MATERIAL, false)
       scene.traverse((object) => {
         if (object.userData.studioRenderOutline) {
           object.geometry.dispose()

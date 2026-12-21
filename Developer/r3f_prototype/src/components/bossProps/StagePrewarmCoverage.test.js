@@ -30,6 +30,7 @@ import { getStageBgmUrl } from '../Stage1Bgm.jsx'
 import { BOSS_PROCEDURAL_FACE_SPECS } from '../BossProceduralFace.jsx'
 import { BONUS_ROUND_SCENES, STORY_CUT_SCENES } from '../storyCutScenes.jsx'
 import { getStageClearBonusRound } from '../../lib/stageConfig.js'
+import { getStageQuestDefinitions } from '../../lib/quests.js'
 
 const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const rel = (abs) => relative(SRC, abs).replaceAll('\\', '/')
@@ -78,6 +79,7 @@ function rawStage(stageId) {
   if (Number.isFinite(config.escapePortalSec)) features.add('escapePortal')
   for (const h of [config.busHazard, config.flashSale, config.popCannon, ...getExpansionStageHazards(stageId)]) if (h?.id) features.add(h.id)
   if (config.clearBonusRound?.id) features.add(config.clearBonusRound.id)
+  if (getStageQuestDefinitions(stageId).length > 0) features.add('quests')
   // 로스터 = 프로필과 같은 입력(스폰 표·웨이브 가중치·로스터 순환·계절 좀비·데이터 enemyIds·chiefId·보스 소환)을 따로 읽는다.
   const enemyTypes = new Set()
   const addEnemy = (t) => { if (typeof t === 'string' && t && !isBossType(t)) enemyTypes.add(t) }
@@ -223,10 +225,6 @@ const EXEMPT = Object.freeze({
 // "더 이상 빈틈이 아니다"로 실패해 목록이 낡지 않게 한다. 실행 중 감지기(lateLoadDetector)·쓸기(late-load-sweep)가 실제로 잡는다.
 const KNOWN_GAPS = Object.freeze({
   'components/TreasureChest.jsx': 'chest glow MeshBasicMaterial mounts when a treasure event drops a chest (Enemies.jsx) — no registration yet',
-  'components/PlayerRosariModel.jsx': 'model materials mount with Player (entry); the hit-flash MeshBasicMaterial is first drawn on the first hit',
-  'components/PlayerV9Model.jsx': 'model materials mount with Player (entry); the hit-flash MeshBasicMaterial is first drawn on the first hit',
-  'components/QuestWorldLayer.jsx': 'layer mounts at entry; the quest item marker ring/spark mount only when a quest item target appears',
-  'lib/onigiriInstanceLayer.js': 'only caller Weapons/Onigiri.jsx renders nothing until the weapon is picked and has no registration',
 })
 
 // 게임 청크에서 닿는 파일(상대 경로만): 정적 import·export from, import.meta.glob 패턴, dynamic: true면 import('./x')도.

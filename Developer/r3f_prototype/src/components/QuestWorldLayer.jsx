@@ -9,6 +9,7 @@ import { usePlayingFrame } from '../lib/usePlayingFrame.js'
 import { playerPos } from '../lib/refs.js'
 import { VFX_BURST, spawnVfxBurst } from '../lib/vfxBursts.js'
 import { getCachedToonMat } from '../lib/toon.js'
+import { createMaterialStubs, registerPrewarm } from '../lib/runtimePrewarm.js'
 import { getStageObjectFootprint } from './StageObjects/stageObjectColliders.js'
 import { getStageObjectPlacements } from './StageObjects/stageObjectPlacements.js'
 import StudioTunedGroup, {
@@ -377,9 +378,22 @@ function QuestItemMaterial({ color }) {
   return <primitive object={getCachedToonMat(color, 0.12)} attach="material" />
 }
 
-// Ring and spark under/over an item: one shared material each instead of one per mount.
+// Ring and spark under/over a quest item (never under Rosari): one shared material each instead of one per mount.
 const QUEST_ITEM_RING_MATERIAL = new THREE.MeshBasicMaterial({ color: 0x21162e, side: THREE.DoubleSide })
 const QUEST_ITEM_SPARK_MATERIAL = new THREE.MeshBasicMaterial({ color: 0xfff1a8 })
+
+// 진입 예열(lib/runtimePrewarm.js, 2026-12-21): 퀘스트 물건 표식(고리·반짝이)은 퀘스트가 진행 중이 되는 순간 처음 붙고,
+// 말풍선 기호도 표식이 모두 사라졌다 다시 생기면 그때 처음 그려진다. 스테이지 데이터에 퀘스트가 있으면(기능 'quests',
+// lib/stageRunProfile.js) 바로 그 공유 재질들을 진입 때 한 번 그린다. 말풍선 배경(<meshBasicMaterial transparent toneMapped={false}>)은
+// 기호 재질과 프로그램 키가 같다. 공유 재질이라 스텁은 붙이기만 하고 버리지 않는다.
+registerPrewarm({
+  key: 'quest-item-marker',
+  when: { features: ['quests'] },
+  create: () => createMaterialStubs('quest-item-marker', [], {
+    shared: [QUEST_ITEM_RING_MATERIAL, QUEST_ITEM_SPARK_MATERIAL, getQuestNoticeSymbolMaterial(0xffd84a)],
+  }),
+  source: 'components/QuestWorldLayer.jsx',
+})
 
 function QuestItemModel({ visualKind }) {
   const style = QUEST_ITEM_STYLE[visualKind] ?? QUEST_ITEM_STYLE.book

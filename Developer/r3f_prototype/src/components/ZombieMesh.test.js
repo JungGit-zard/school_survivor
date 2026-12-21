@@ -521,7 +521,7 @@ describe('no red eyes', () => {
     }
   })
 
-  it('face shaders draw no red pupils and telegraph eyes are yellow, not orange-red', async () => {
+  it('face shaders draw no red pupils and telegraph eyes are white, not orange-red', async () => {
     const shaderFiles = ['../lib/marketZombieFace.js', '../lib/projectileZombieFace.js', './MiniBossMesh.jsx', './B10ViceBossMesh.jsx', './SantaZombieMeshes.jsx']
     for (const file of shaderFiles) {
       const src = readFileSync(new URL(file, import.meta.url), 'utf8')

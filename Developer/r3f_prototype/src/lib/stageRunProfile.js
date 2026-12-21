@@ -14,6 +14,7 @@
 //  - lib/expansionContent.js getExpansionStageHazards — 비보스 위험 요소(스6 훈화 H06)
 //  - lib/weaponCatalog.js — 무기 풀(스테이지별 제한 데이터가 없어 모든 스테이지가 같은 풀이다)
 //  - lib/stageConfig.js getStageStoryCuts — 판 위 클리어 컷 장면(스테이지 데이터 storyCuts, 스6 구출 컷)
+//  - lib/quests.js getStageQuestDefinitions — 스테이지 퀘스트(있으면 기능 'quests': 퀘스트 물건 표식이 판 도중 나타난다)
 import { STAGE_CONFIGS, getStageStoryCuts } from './stageConfig.js'
 import { EXPANSION_BOSSES, getExpansionStageHazards } from './expansionContent.js'
 import { AUTHORED_ATTACK_BOSSES } from './stage5ViceBoss.js'
@@ -23,6 +24,7 @@ import { getStageRotationRoster } from './stageRosterRotation.js'
 import { getSantaRuntimeEvents } from './santaEvent.js'
 import { isChiefType } from './stageChiefContent.js'
 import { getAllWeaponIds } from './weaponCatalog.js'
+import { getStageQuestDefinitions } from './quests.js'
 
 const uniq = (list) => [...new Set(list.filter((x) => typeof x === 'string' && x))]
 
@@ -91,6 +93,7 @@ export function getStageRunProfile(stageId, { date = new Date() } = {}) {
     config.busHazard?.id, config.flashSale?.id, config.popCannon?.id,
     ...getExpansionStageHazards(stageId).map((h) => h.id),
     ...clearBonusRounds.map((r) => r.id),
+    getStageQuestDefinitions(stageId).length > 0 ? 'quests' : null,
   ])
   return Object.freeze({
     stageId,

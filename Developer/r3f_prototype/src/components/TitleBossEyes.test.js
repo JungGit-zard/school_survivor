@@ -10,6 +10,8 @@ import { BOSS_FACE_FRAGMENT_SHADERS } from './BossProceduralFace.jsx'
 import { ZOMBIE_PALETTE } from './ZombieMesh.jsx'
 import { getMiniBossVisual } from '../lib/miniBossRoster.js'
 import { EXPANSION_VISUALS } from '../lib/expansionVisuals.js'
+import { MARKET_FACE_FRAGMENT_SHADER } from '../lib/marketZombieFace.js'
+import { FACE_WARN_COLOR, PROJECTILE_FACE_FRAGMENT_SHADER } from '../lib/projectileZombieFace.js'
 
 const FACE_SHADER_BY_STYLE = { stern: B05_FACE_FRAGMENT_SHADER, tired: B10_FACE_FRAGMENT_SHADER, merchant: B12_FACE_FRAGMENT_SHADER }
 const TITLE_PRINCIPALS = ['B05', 'B10', 'B11']
@@ -82,5 +84,43 @@ describe('title boss eyes are never red', () => {
     expect(isRedish(lerp([1, 1, 1], [1.0, 0.478, 0.102], 1))).toBe(true)
     expect(isRedish([1, 1, 1])).toBe(false)
     expect(isRedish([1.0, 0.86, 0.1])).toBe(false)
+  })
+})
+
+// 그림 규칙(2026-12-21): 일반 좀비 얼굴 셰이더(시장 좀비 E113~E119, 투사체 좀비 E46~E70)도 예고 때 눈이 흰색이다(예전 노란 경고 눈 금지).
+// 예고는 모양으로 읽힌다(동공이 사라짐·눈 모양이 바뀜·마네킹 눈 틈이 벌어짐) — 색으로 읽히지 않는다.
+describe('zombie face shaders: warning eyes stay white', () => {
+  const warnConst = (shader) => {
+    const m = shader.match(/const vec3 WARN = (vec3\([^)]*\));/)
+    expect(m, 'shader declares one WARN eye colour').not.toBeNull()
+    return vec3(m[1])
+  }
+  // 예고 분기(gWarn > 0.5 ? X : … / gTel ? X : …)가 고르는 색 X. 숫자(굵기·크기)는 빼고 색만 본다.
+  const telegraphColours = (shader, test) => [...shader.matchAll(new RegExp(`${test}\\s*\\?\\s*([A-Za-z_][\\w]*|vec3\\([^)]*\\))\\s*:`, 'g'))].map((m) => m[1])
+
+  it.each([['market (E113~E119)', MARKET_FACE_FRAGMENT_SHADER], ['projectile (E46~E70)', PROJECTILE_FACE_FRAGMENT_SHADER]])('%s: the WARN eye colour is pure white and the old yellow is gone', (_, shader) => {
+    expect(warnConst(shader)).toEqual([1, 1, 1])
+    expect(shader).not.toContain('vec3(1.0, 0.86, 0.1)')
+    expect(shader).not.toContain('vec3(1.0, 0.75, 0.45)')
+  })
+
+  it('market faces: every telegraph eye colour is WARN, and the warning still reads by shape', () => {
+    const picked = telegraphColours(MARKET_FACE_FRAGMENT_SHADER, 'gWarn > 0\\.5')
+    expect(picked.length).toBeGreaterThanOrEqual(5)
+    expect(picked.filter((c) => c !== 'WARN')).toEqual([])
+    expect(MARKET_FACE_FRAGMENT_SHADER).toMatch(/if \(gWarn < 0\.5\) lay\(acc, pupilColor/) // pupils vanish on warning
+    expect(MARKET_FACE_FRAGMENT_SHADER).toMatch(/float slit = gWarn > 0\.5 \? 0\.033 : 0\.022;/) // mannequin eye slit opens
+  })
+
+  it('projectile faces: every telegraph eye colour is WARN (white), FACE_WARN_COLOR is white, and the warning still reads by shape', () => {
+    const picked = [
+      ...telegraphColours(PROJECTILE_FACE_FRAGMENT_SHADER, 'gTel'),
+      ...telegraphColours(PROJECTILE_FACE_FRAGMENT_SHADER, '\\(gTel && flash < 0\\.5\\)'),
+    ]
+    expect(picked.length).toBeGreaterThanOrEqual(10)
+    expect(picked.filter((c) => c !== 'WARN')).toEqual([])
+    expect(FACE_WARN_COLOR).toBe(0xffffff)
+    expect(PROJECTILE_FACE_FRAGMENT_SHADER).toMatch(/if \(!gTel\) lay\(acc, vec3\(0\.08\)/) // pupils vanish on warning
+    expect(PROJECTILE_FACE_FRAGMENT_SHADER).toMatch(/led = WARN \* \(/) // LED eyes flicker white
   })
 })
