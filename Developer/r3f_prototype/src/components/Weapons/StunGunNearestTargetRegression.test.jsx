@@ -1,32 +1,46 @@
-import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { enemyBodies, playerPos } from '../../lib/refs.js'
 import { findClosestEnemy } from '../../lib/weaponTargeting.js'
-import { getStunBoltVisualPose } from './StunGun.jsx'
+import { createStunBoltEntry, stepStunBolt } from './StunGun.jsx'
 
-function extractProjectileFrameBody(source) {
-  const projectileStart = source.indexOf('function StunBoltProjectile')
-  const callbackStart = source.indexOf('usePlayingFrame((_, delta) => {', projectileStart)
-  expect(callbackStart).toBeGreaterThanOrEqual(0)
-
-  const bodyStart = callbackStart + 'usePlayingFrame((_, delta) => {'.length
-  let depth = 1
-  for (let index = bodyStart; index < source.length; index += 1) {
-    if (source[index] === '{') depth += 1
-    if (source[index] === '}') depth -= 1
-    if (depth === 0) return source.slice(bodyStart, index)
+// 풀(2026-12-21): 예전 StunBoltProjectile의 usePlayingFrame 본문은 이제 stepStunBolt(entry, delta, ctx)다.
+// 예전 하니스가 넣던 의존성(ref·콜백·게임 함수)을 그대로 받아 같은 본문을 돌리고, 스텝이 볼트를 옮기면
+// 예전처럼 그룹에 위치·자세를 쓴다(그림 슬롯이 렌더 프레임마다 하는 일).
+function compileProductionProjectileFrame(dependencies) {
+  const entry = createStunBoltEntry({
+    id: dependencies.id,
+    startX: dependencies.posRef.current.x,
+    startZ: dependencies.posRef.current.z,
+    sourceEndpoint: dependencies.sourceEndpoint,
+    targetRb: dependencies.targetRb,
+    targetGeneration: dependencies.targetGeneration,
+    hitSet: dependencies.hitSet,
+    chainsLeft: dependencies.chainsLeft,
+    chainDepth: dependencies.chainDepth,
+  }, 0)
+  entry.age = dependencies.ageRef.current
+  entry.done = dependencies.doneRef.current
+  const ctx = {
+    damage: dependencies.damage,
+    critChance: dependencies.critChance,
+    critMultiplier: dependencies.critMultiplier,
+    onHit: dependencies.onHit,
+    onExpire: (bolt) => dependencies.onExpire(bolt.id),
+    isEnemyHitLive: dependencies.isEnemyHitLive,
+    applyEnemyHit: dependencies.applyEnemyHit,
+    emitSfx: dependencies.emitSfx,
   }
-  throw new Error('StunBoltProjectile frame callback closing brace was not found')
-}
-
-function compileProductionProjectileFrame(source, dependencies) {
-  const speed = Number(source.match(/const BOLT_SPEED\s*=\s*(\d+(?:\.\d+)?)/)?.[1])
-  expect(speed).toBeGreaterThan(0)
-  const body = extractProjectileFrameBody(source)
-  const names = [...Object.keys(dependencies), 'BOLT_SPEED', 'getStunBoltVisualPose']
-  const values = [...Object.values(dependencies), speed, getStunBoltVisualPose]
-  return new Function(...names, `return (delta) => {${body}}`)(...values)
+  const group = dependencies.groupRef.current
+  return (delta) => {
+    const wasDone = entry.done
+    stepStunBolt(entry, delta, ctx)
+    dependencies.doneRef.current = entry.done
+    if (wasDone || entry.done) return
+    const { look } = entry
+    group.position.set(look.x, 0.55, look.z)
+    group.rotation.set(look.rx, look.ry, look.rz, look.order)
+  }
 }
 
 function directionStillFacesInitialNearestTarget(pose) {
@@ -62,14 +76,13 @@ describe('StunGun nearest-target projectile regression', () => {
     const selected = findClosestEnemy(60)
     expect(selected?.rb).toBe(nearest)
 
-    const source = readFileSync(new URL('./StunGun.jsx', import.meta.url), 'utf8')
     const positions = []
     const poses = []
     const projectileGroup = {
       position: { set: (x, _y, z) => positions.push({ x, z }) },
       rotation: { set: (x, y, z, order) => poses.push({ x, y, z, order }) },
     }
-    const runProductionFrame = compileProductionProjectileFrame(source, {
+    const runProductionFrame = compileProductionProjectileFrame({
       doneRef: { current: false },
       groupRef: { current: projectileGroup },
       posRef: { current: { x: 0, z: 0 } },
@@ -106,7 +119,6 @@ describe('StunGun nearest-target projectile regression', () => {
   })
 
   it('keeps the existing 2.5-second playing-time expiry even while travel delta is clamped', () => {
-    const source = readFileSync(new URL('./StunGun.jsx', import.meta.url), 'utf8')
     const onExpire = vi.fn()
     const doneRef = { current: false }
     const targetRb = {
@@ -114,7 +126,7 @@ describe('StunGun nearest-target projectile regression', () => {
       _enemyHit: vi.fn(() => true),
       translation: () => ({ x: 100, z: 0 }),
     }
-    const runProductionFrame = compileProductionProjectileFrame(source, {
+    const runProductionFrame = compileProductionProjectileFrame({
       doneRef,
       groupRef: {
         current: {

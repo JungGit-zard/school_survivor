@@ -14,7 +14,8 @@ describe('ScienceFlaskSplash zone payload', () => {
 
     expect(source).toContain('position={[0, FLASK_ZONE_POOL_Y, 0]} renderOrder={1}')
     expect(source).toContain('position={[0, FLASK_ZONE_CORE_Y, 0]} renderOrder={2}')
-    expect(source.match(/depthWrite=\{false\} side=\{THREE\.DoubleSide\} \{\.\.\.FLASK_ZONE_POLYGON_OFFSET\}/g)).toHaveLength(2)
+    // 원판·코어 재질(2026-12-21부터 슬롯마다 모듈에서 한 번 만든다): 깊이 안 씀, 양면, polygon offset.
+    expect(source.match(/depthWrite: false, side: THREE\.DoubleSide, \.\.\.FLASK_ZONE_POLYGON_OFFSET/g)).toHaveLength(2)
   })
 
   it('plays one landing sound and only plays a puddle tick sound when damage hits', () => {

@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 // 2026-11-13 Terry: "연필로 계속 진행하다 보면 화면에 잔상이 연필 남는다".
+// (2026-12-21: pencils are now plain entries in a ref list stepped by PencilThrow — lib/effectSlotPool.js —
+// so the list can no longer lag behind; this test keeps guarding the symptom: no spent pencil stays on screen.)
 // R3F 8 requests its next loop frame *before* running useFrame callbacks, so a
 // deferred-list flush queued in frame N runs only after frame N+1's callbacks.
 // A pencil that spent its last pierce hit in frame N was removed only from the
@@ -13,10 +15,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const frameCallbacks = vi.hoisted(() => new Set())
 const animationFrames = vi.hoisted(() => [])
 
-// Mirrors useFrame subscription: one live entry per mounted component, in mount
-// order, removed on unmount.
-vi.mock('../../lib/usePlayingFrame.js', () => ({
-  usePlayingFrame: (callback) => {
+// Mirrors useFrame subscription: one live entry per frame hook, in mount order,
+// removed on unmount. usePlayingFrame / lib/effectSlotPool.js run for real on top
+// of it (phase gate + fixed-step clocks), so pencils are stepped as in the game.
+vi.mock('@react-three/fiber', () => ({
+  useFrame: (callback) => {
     const callbackRef = useRef(callback)
     callbackRef.current = callback
     useEffect(() => {
@@ -25,8 +28,6 @@ vi.mock('../../lib/usePlayingFrame.js', () => ({
       return () => { frameCallbacks.delete(entry) }
     }, [])
   },
-  // Visual-only slot writes; this test counts live pool slots, not drawn matrices.
-  usePlayingVisualFrame: () => {},
 }))
 
 vi.mock('../../lib/sfxEvents.js', () => ({

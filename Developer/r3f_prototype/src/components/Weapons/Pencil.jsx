@@ -1,15 +1,15 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { registerPrewarm } from '../../lib/runtimePrewarm.js'
 import { usePlayingFrame, usePlayingVisualFrame } from '../../lib/usePlayingFrame.js'
 import { createTemplateInstancePool } from '../../lib/templateInstancePool.js'
+import { runEntryFixedSteps, usePlayingRawFrame, useRenderFrameCounter } from '../../lib/effectSlotPool.js'
 import { emitSfx } from '../../lib/sfxEvents.js'
 import { playerPos } from '../../lib/refs.js'
 import { useGameStore } from '../../store/useGameStore.js'
 import { outlineMat, toonMat, inflateScale } from '../../lib/toon.js'
 import { createWeaponTargetScratch, resolveWeaponTarget, scanClosestEnemiesInto, scanSweptCapsuleEnemiesInto } from '../../lib/weaponTargeting.js'
 import { applyEnemyHit, isEnemyHitLive } from '../../lib/weaponCollision.js'
-import { useDeferredProjectileState } from '../../lib/useDeferredProjectileState.js'
 import { PENCIL_FIRE_RANGE_WORLD_UNITS } from '../../lib/gameplayUnits.js'
 import StudioTunedGroup from '../StudioTunedGroup.jsx'
 
@@ -29,7 +29,7 @@ export function releasePencilHomingTargetAfterHit(target, index, generation, spe
   return true
 }
 
-// 연필은 발사마다 Projectile이 마운트/언마운트된다. 지오메트리·재질을 인스턴스마다
+// 연필 모델은 숨긴 템플릿·예열 스텁·Studio 미리보기에 마운트된다(예전엔 발사마다). 지오메트리·재질을 인스턴스마다
 // useMemo로 새로 만들면 dispose되지 않고 renderer.info.memory.geometries가 초당 ~10개씩
 // 쌓인다(2026-10-31 poststay 부하 테스트). 모든 연필이 같은 모듈 싱글턴을 공유한다.
 // Studio 튜닝은 applyStudioTuning이 원본 색을 userData에 한 번만 저장하고 같은 값으로
@@ -94,117 +94,116 @@ function writePencilSlot(pool, slot, p, yaw) {
   pool.writeSlot(slot, _pencilObjectMatrix)
 }
 
-function Projectile({ id, position, yaw, damage, speed, pierce, targetIndex, targetGeneration, targetSpecial, critChance, critMultiplier, onExpire, pool }) {
-  const slotRef = useRef(-1)
-  const yawRef = useRef(yaw)
-  const visualDirtyRef = useRef(false)
-  const hitsLeftRef = useRef(pierce ?? 1)    // pierce=N: N명까지 관통
-  const hitIndicesRef = useRef(new Int16Array(16))
-  const hitGenerationsRef = useRef(new Uint16Array(16))
-  const hitSpecialRef = useRef(new Array(16))
-  const hitCountRef = useRef(0)
-  const targetRef = useRef({ index: targetIndex, generation: targetGeneration, special: targetSpecial })
-  const sweepScratchRef = useRef(createWeaponTargetScratch())
-  const impactRef = useRef({ critChance, critMultiplier, weaponKey: 'pencilThrow' })
-  const ageRef = useRef(0)
-  const positionRef = useRef({ x: position[0], y: position[1], z: position[2] })
-  const velocityRef = useRef({ x: Math.sin(yaw) * speed, z: Math.cos(yaw) * speed })
-
-  const tryHit = (rb, generation, index, special) => {
-    if (!isEnemyHitLive(rb, generation)) return false
-    for (let hitIndex = 0; hitIndex < hitCountRef.current; hitIndex += 1) {
-      if (special ? hitSpecialRef.current[hitIndex] === special : (hitIndicesRef.current[hitIndex] === index && hitGenerationsRef.current[hitIndex] === generation)) return false
-    }
-    const impact = impactRef.current
-    impact.critChance = critChance
-    impact.critMultiplier = critMultiplier
-    if (!applyEnemyHit(rb, generation, damage, impact)) return false
-    releasePencilHomingTargetAfterHit(targetRef.current, index, generation, special)
-    const slot = hitCountRef.current
-    if (slot < hitIndicesRef.current.length) {
-      hitIndicesRef.current[slot] = index
-      hitGenerationsRef.current[slot] = generation ?? 0
-      hitSpecialRef.current[slot] = special
-      hitCountRef.current += 1
-    }
-    emitSfx({
-      id: 'pencilHit',
-      volume: 0.48 + Math.random() * 0.12,
-      rate: 0.94 + Math.random() * 0.14,
-    })
-    hitsLeftRef.current -= 1
-    if (hitsLeftRef.current <= 0) onExpire(id)
-    return true
+// ── 연필 목록(2026-12-21, graphics-methodology 3.8) ───────────────────────────────────────────────
+// 예전: 발사마다 <Projectile> React 컴포넌트를 마운트했다(커밋·새 ref·프레임 콜백 2개). 지금: 연필 한 자루 = 평범한 목록 항목.
+// PencilThrow가 항목을 예전 Projectile의 usePlayingFrame 본문 그대로(stepPencil) 고정 스텝으로 돌린다
+// (lib/effectSlotPool.js runEntryFixedSteps: 항목마다 자기 시계, useDeferredProjectileState의 rAF 커밋 다음 프레임 = 발사 2프레임 뒤부터).
+// 풀 슬롯은 예전 레이아웃 이펙트 시점(항목이 처음 준비되는 프레임)에 빌리고, 연필이 끝나거나 목록이 비워지면 바로 돌려준다.
+// 목록은 ref라서 끝난 연필은 그 자리에서 빠진다 — 마지막 타격을 쓴 연필이 다시 살아나지 않는다(2026-11-13 잔상 버그).
+function createPencilEntry(spec, bornFrame) {
+  const { position, yaw, speed, pierce, targetIndex, targetGeneration, targetSpecial, critChance, critMultiplier } = spec
+  return {
+    ...spec,
+    bornFrame,
+    startDelayFrames: 2, // 예전 useDeferredProjectileState: rAF 커밋 → 다음 프레임에 첫 콜백
+    clock: null,
+    slot: -1,
+    slotTaken: false,
+    done: false,
+    yaw,
+    visualDirty: false,
+    hitsLeft: pierce ?? 1,    // pierce=N: N명까지 관통
+    hitIndices: new Int16Array(16),
+    hitGenerations: new Uint16Array(16),
+    hitSpecial: new Array(16),
+    hitCount: 0,
+    target: { index: targetIndex, generation: targetGeneration, special: targetSpecial },
+    sweepScratch: createWeaponTargetScratch(),
+    impact: { critChance, critMultiplier, weaponKey: 'pencilThrow' },
+    age: 0,
+    pos: { x: position[0], y: position[1], z: position[2] },
+    vel: { x: Math.sin(yaw) * speed, z: Math.cos(yaw) * speed },
   }
+}
 
-  usePlayingFrame((_, delta) => {
-    if (hitsLeftRef.current <= 0) return
-    ageRef.current += delta
-    if (ageRef.current > 3.5) { onExpire(id); return }
-
-    // 타겟이 살아있는 동안 호밍
-    const tgt = targetRef.current
-    let targetRb = null
-    if (tgt.index >= 0 || tgt.special) {
-      targetRb = resolveWeaponTarget(tgt.index, tgt.generation, tgt.special)
-    }
-    const p = positionRef.current
-    if (targetRb && isEnemyHitLive(targetRb, tgt.generation)) {
-      const t = targetRb.translation()
-      const dx = t.x - p.x
-      const dz = t.z - p.z
-      const len = Math.hypot(dx, dz)
-      if (len >= 0.001) {
-        velocityRef.current.x = (dx / len) * speed
-        velocityRef.current.z = (dz / len) * speed
-      }
-    } else {
-      // 타겟이 despawn/reuse되어도 마지막 속도로 직선 비행한다.
-    }
-    const vx = velocityRef.current.x
-    const vz = velocityRef.current.z
-    const nextX = p.x + vx * delta
-    const nextZ = p.z + vz * delta
-    const sweepScratch = sweepScratchRef.current
-    const sweepCandidateLimit = Math.min(sweepScratch.indices.length, hitsLeftRef.current + hitCountRef.current)
-    const sweepCount = scanSweptCapsuleEnemiesInto(sweepScratch, p.x, p.z, nextX, nextZ, 0.34, sweepCandidateLimit)
-    p.x = nextX
-    p.z = nextZ
-    yawRef.current = Math.atan2(vx, vz)
-    visualDirtyRef.current = true
-    for (let hitIndex = 0; hitIndex < sweepCount && hitsLeftRef.current > 0; hitIndex += 1) {
-      const special = sweepScratch.special[hitIndex]
-      const index = sweepScratch.indices[hitIndex]
-      const generation = special ? (sweepScratch.generations[hitIndex] || null) : sweepScratch.generations[hitIndex]
-      const rb = special ?? resolveWeaponTarget(index, generation, null)
-      tryHit(rb, generation, index, special)
-    }
+// 예전 Projectile의 tryHit. onExpire = 예전 onExpire(id) 자리(항목을 끝내고 슬롯을 돌려준다).
+function tryPencilHit(entry, rb, generation, index, special, onExpire) {
+  const { damage, critChance, critMultiplier } = entry
+  if (!isEnemyHitLive(rb, generation)) return false
+  for (let hitIndex = 0; hitIndex < entry.hitCount; hitIndex += 1) {
+    if (special ? entry.hitSpecial[hitIndex] === special : (entry.hitIndices[hitIndex] === index && entry.hitGenerations[hitIndex] === generation)) return false
+  }
+  const impact = entry.impact
+  impact.critChance = critChance
+  impact.critMultiplier = critMultiplier
+  if (!applyEnemyHit(rb, generation, damage, impact)) return false
+  releasePencilHomingTargetAfterHit(entry.target, index, generation, special)
+  const slot = entry.hitCount
+  if (slot < entry.hitIndices.length) {
+    entry.hitIndices[slot] = index
+    entry.hitGenerations[slot] = generation ?? 0
+    entry.hitSpecial[slot] = special
+    entry.hitCount += 1
+  }
+  emitSfx({
+    id: 'pencilHit',
+    volume: 0.48 + Math.random() * 0.12,
+    rate: 0.94 + Math.random() * 0.14,
   })
+  entry.hitsLeft -= 1
+  if (entry.hitsLeft <= 0) onExpire(entry)
+  return true
+}
 
-  // 슬롯은 마운트 직후(첫 프레임 전)에 빌려 시작 위치를 바로 쓴다 — 예전 그룹의 첫 프레임과 같다.
-  useLayoutEffect(() => {
-    if (!pool) return undefined
-    const slot = pool.allocate()
-    slotRef.current = slot
-    writePencilSlot(pool, slot, positionRef.current, yawRef.current)
-    return () => {
-      pool.release(slot)
-      slotRef.current = -1
+// 예전 Projectile의 usePlayingFrame 본문(한 고정 스텝).
+function stepPencil(entry, delta, onExpire) {
+  if (entry.done || entry.hitsLeft <= 0) return
+  const { speed } = entry
+  entry.age += delta
+  if (entry.age > 3.5) { onExpire(entry); return }
+
+  // 타겟이 살아있는 동안 호밍
+  const tgt = entry.target
+  let targetRb = null
+  if (tgt.index >= 0 || tgt.special) {
+    targetRb = resolveWeaponTarget(tgt.index, tgt.generation, tgt.special)
+  }
+  const p = entry.pos
+  if (targetRb && isEnemyHitLive(targetRb, tgt.generation)) {
+    const t = targetRb.translation()
+    const dx = t.x - p.x
+    const dz = t.z - p.z
+    const len = Math.hypot(dx, dz)
+    if (len >= 0.001) {
+      entry.vel.x = (dx / len) * speed
+      entry.vel.z = (dz / len) * speed
     }
-  }, [pool])
-
-  // 화면 쓰기는 렌더 프레임당 한 번. 고정 스텝이 여러 번 돌아도 마지막 위치만 쓴다.
-  usePlayingVisualFrame(() => {
-    if (!visualDirtyRef.current || !pool || slotRef.current < 0) return
-    visualDirtyRef.current = false
-    writePencilSlot(pool, slotRef.current, positionRef.current, yawRef.current)
-  })
-
-  return null
+  } else {
+    // 타겟이 despawn/reuse되어도 마지막 속도로 직선 비행한다.
+  }
+  const vx = entry.vel.x
+  const vz = entry.vel.z
+  const nextX = p.x + vx * delta
+  const nextZ = p.z + vz * delta
+  const sweepScratch = entry.sweepScratch
+  const sweepCandidateLimit = Math.min(sweepScratch.indices.length, entry.hitsLeft + entry.hitCount)
+  const sweepCount = scanSweptCapsuleEnemiesInto(sweepScratch, p.x, p.z, nextX, nextZ, 0.34, sweepCandidateLimit)
+  p.x = nextX
+  p.z = nextZ
+  entry.yaw = Math.atan2(vx, vz)
+  entry.visualDirty = true
+  for (let hitIndex = 0; hitIndex < sweepCount && entry.hitsLeft > 0; hitIndex += 1) {
+    const special = sweepScratch.special[hitIndex]
+    const index = sweepScratch.indices[hitIndex]
+    const generation = special ? (sweepScratch.generations[hitIndex] || null) : sweepScratch.generations[hitIndex]
+    const rb = special ?? resolveWeaponTarget(index, generation, null)
+    tryPencilHit(entry, rb, generation, index, special, onExpire)
+  }
 }
 
 export function PencilThrow() {
-  const [projectiles, activeProjectilesRef, requestProjectiles, expire] = useDeferredProjectileState()
+  const frameRef = useRenderFrameCounter()
+  const pencilsRef = useRef([])
   const templateRef = useRef(null)
   const pool = useMemo(() => createTemplateInstancePool({ name: 'pencil-pool', capacity: PENCIL_POOL_CAPACITY }), [])
   // 템플릿의 StudioTunedGroup 레이아웃 이펙트(튜닝 적용)가 먼저 돈 뒤 파츠 행렬·재질을 읽는다.
@@ -219,7 +218,7 @@ export function PencilThrow() {
     }
   }, [pool])
   // Studio Apply가 실행 중에 오면 다음 프레임에 같은 값이 모든 연필에 반영된다.
-  // 연필 슬롯 쓰기보다 먼저 구독되므로(연필보다 먼저 마운트) 같은 프레임 안에서 순서가 맞다.
+  // 연필 슬롯 쓰기(아래 목록 루프)보다 먼저 구독되므로 같은 프레임 안에서 순서가 맞다.
   usePlayingVisualFrame(() => {
     pool.syncTemplate(templateRef.current)
   })
@@ -228,12 +227,23 @@ export function PencilThrow() {
   const weapons = useGameStore((s) => s.weapons)
   const phase = useGameStore((s) => s.phase)
 
+  // 예전 onExpire(id) + 언마운트 때의 pool.release(slot).
+  const expirePencil = useCallback((entry) => {
+    if (entry.done) return
+    entry.done = true
+    if (entry.slot >= 0) pool.release(entry.slot)
+    entry.slot = -1
+  }, [pool])
+
   // Projectile frames are intentionally paused outside gameplay, so their
   // ordinary hit/lifetime expiry cannot run there. Clear the visible list at
   // the phase boundary instead of leaving pencils frozen under an overlay.
   useEffect(() => {
-    if (phase !== 'playing') requestProjectiles([])
-  }, [phase, requestProjectiles])
+    if (phase === 'playing') return
+    const pencils = pencilsRef.current
+    pencilsRef.current = []
+    for (let i = 0; i < pencils.length; i += 1) expirePencil(pencils[i])
+  }, [phase, expirePencil])
 
   usePlayingFrame(({ clock }) => {
     const w = weapons.pencilThrow
@@ -249,7 +259,6 @@ export function PencilThrow() {
     lastFireRef.current = now
     emitSfx({ id: 'pencilFire' })
 
-    const activeProjectiles = activeProjectilesRef.current
     let validTargetCount = 0
     for (let targetIndex = 0; targetIndex < targetCount; targetIndex += 1) {
       const special = targetScratch.special[targetIndex]
@@ -259,11 +268,7 @@ export function PencilThrow() {
     }
     if (validTargetCount === 0) return
 
-    const next = new Array(activeProjectiles.length + validTargetCount)
-    for (let activeIndex = 0; activeIndex < activeProjectiles.length; activeIndex += 1) {
-      next[activeIndex] = activeProjectiles[activeIndex]
-    }
-    let nextIndex = activeProjectiles.length
+    const pencils = pencilsRef.current
     for (let targetIndex = 0; targetIndex < targetCount; targetIndex += 1) {
       const special = targetScratch.special[targetIndex]
       const poolIndex = targetScratch.indices[targetIndex]
@@ -276,7 +281,7 @@ export function PencilThrow() {
       if (!targetRb) continue
       const targetPos = targetRb.translation()
       const facingAngle = Math.atan2(targetPos.x - playerPos.x, targetPos.z - playerPos.z)
-      next[nextIndex] = {
+      pencils.push(createPencilEntry({
         id: ++_projId,
         position: [
           playerPos.x + Math.sin(facingAngle) * 0.35,
@@ -292,10 +297,33 @@ export function PencilThrow() {
         targetSpecial: special,
         critChance: w.critChance,
         critMultiplier: w.critMultiplier,
-      }
-      nextIndex += 1
+      }, frameRef.current))
     }
-    requestProjectiles(next)
+  })
+
+  // 예전 연필 컴포넌트들의 프레임 콜백(발사 순서대로, 연필마다 고정 스텝 → 화면 쓰기).
+  usePlayingRawFrame((_, delta) => {
+    const frame = frameRef.current
+    const pencils = pencilsRef.current
+    let anyDone = false
+    for (let i = 0; i < pencils.length; i += 1) {
+      const entry = pencils[i]
+      if (entry.done) { anyDone = true; continue }
+      // 슬롯은 예전 레이아웃 이펙트처럼 첫 프레임 전에 빌려 시작 위치를 바로 쓴다.
+      if (!entry.slotTaken && frame - entry.bornFrame >= entry.startDelayFrames) {
+        entry.slotTaken = true
+        entry.slot = pool.allocate()
+        writePencilSlot(pool, entry.slot, entry.pos, entry.yaw)
+      }
+      const steps = runEntryFixedSteps(entry, frame, delta, (e, fixedDelta) => stepPencil(e, fixedDelta, expirePencil))
+      if (entry.done) { anyDone = true; continue }
+      // 화면 쓰기는 렌더 프레임당 한 번. 고정 스텝이 여러 번 돌아도 마지막 위치만 쓴다.
+      if (steps > 0 && entry.visualDirty && entry.slot >= 0) {
+        entry.visualDirty = false
+        writePencilSlot(pool, entry.slot, entry.pos, entry.yaw)
+      }
+    }
+    if (anyDone) pencilsRef.current = pencilsRef.current.filter((e) => !e.done)
   })
 
   return (
@@ -305,9 +333,6 @@ export function PencilThrow() {
         <PencilModel />
       </group>
       <primitive object={pool.root} />
-      {projectiles.map((p) => (
-        <Projectile key={p.id} {...p} pool={pool} onExpire={expire} />
-      ))}
     </>
   )
 }

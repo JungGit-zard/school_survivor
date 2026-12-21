@@ -51,6 +51,7 @@ import { WEAPON_CATALOG } from '../../lib/weaponCatalog.js'
 import { enemyPool, playerPos } from '../../lib/refs.js'
 import { emitSfx } from '../../lib/sfxEvents.js'
 import { useGameStore } from '../../store/useGameStore.js'
+import { getEffectSlotPool } from '../../lib/effectSlotPool.js'
 
 const STEP = 1 / 60
 // useDeferredProjectileState commits on requestAnimationFrame; run those inside the frame's act().
@@ -122,25 +123,32 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function renderedNodeCount() {
-  return container.querySelectorAll('*').length
+// 2026-12-21: shots no longer mount a component each (graphics-methodology 3.8) — the weapon mounts a fixed set of visual
+// slots once. "A shot on screen" = a live slot in the weapon's shot pool(s) (lib/effectSlotPool.js getEffectSlotPool).
+function liveShots(poolNames) {
+  return poolNames.reduce((sum, name) => sum + (getEffectSlotPool(name)?.liveCount() ?? 0), 0)
 }
 
+const POOLS_FLASK = ['flask', 'flask-explosion', 'flask-zone']
+const POOLS_ERASER = ['eraser', 'eraser-explosion']
+const POOLS_UMBRELLA = ['umbrella', 'umbrella-explosion']
+const POOLS_STUNGUN = ['stungun-bolt', 'stungun-arc']
+
 describe.each([
-  ['guidedMissile', GuidedMissile, 'missileFire', 4],
-  ['sharkMissile', SharkMissileWeapon, 'sharkFire', 4],
-  ['chibiko', ChibikoWeapon, 'chibikoFire', 4],
-  ['scienceFlask', ScienceFlaskSplash, 'flaskFire', 1.8], // flask range 2
-  ['eraserBomb', EraserBombWeapon, 'eraserFire', 4],
-  ['stunGun', StunGunWeapon, 'stunGunFire', 4],
-  ['umbrellaGuard', UmbrellaGuardWeapon, 'umbrellaFire', 4],
-])('%s dropped mid-flight -> re-acquired in the same run', (id, Weapon, fireSfx, targetX) => {
+  ['guidedMissile', GuidedMissile, 'missileFire', 4, ['missile', 'missile-explosion']],
+  ['sharkMissile', SharkMissileWeapon, 'sharkFire', 4, ['shark-missile']],
+  ['chibiko', ChibikoWeapon, 'chibikoFire', 4, ['chibiko-pencil']],
+  ['scienceFlask', ScienceFlaskSplash, 'flaskFire', 1.8, POOLS_FLASK], // flask range 2
+  ['eraserBomb', EraserBombWeapon, 'eraserFire', 4, POOLS_ERASER],
+  ['stunGun', StunGunWeapon, 'stunGunFire', 4, POOLS_STUNGUN],
+  ['umbrellaGuard', UmbrellaGuardWeapon, 'umbrellaFire', 4, POOLS_UMBRELLA],
+])('%s dropped mid-flight -> re-acquired in the same run', (id, Weapon, fireSfx, targetX, pools) => {
   it('does not resurrect the shot that was in the air when the weapon was dropped', () => {
     useGameStore.setState({ phase: 'playing' })
     setWeapon(id, true)
     act(() => { root.render(<Weapon />) })
     patchGroups()
-    const idleNodes = renderedNodeCount() // weapon mounted, no shot in the air
+    expect(liveShots(pools)).toBe(0) // weapon mounted, no shot in the air
 
     // Unkillable far target so the first shot is still in the air when the weapon is dropped.
     const handle = enemyPool.spawn({ type: 'E01', x: targetX, y: 0, z: 0, hp: 1e9, maxHp: 1e9 })
@@ -148,14 +156,14 @@ describe.each([
 
     runSeconds(0.1)
     expect(fireCount(fireSfx)).toBe(1)
-    expect(renderedNodeCount()).toBeGreaterThan(idleNodes) // the shot is on screen
+    expect(liveShots(pools)).toBeGreaterThan(0) // the shot is on screen
 
     // Replacement card drops the weapon mid-flight, then the same run re-acquires it.
     setWeapon(id, false)
     runSeconds(0.5)
     setWeapon(id, true)
-    // Nothing from before the drop comes back: same DOM as a freshly mounted, idle weapon.
-    expect(renderedNodeCount()).toBe(idleNodes)
+    // Nothing from before the drop comes back: no live shot, as on a freshly mounted, idle weapon.
+    expect(liveShots(pools)).toBe(0)
 
     // And the re-acquired weapon fires NEW shots on its own once its cooldown (missile/shark 6 s, flask 8.4 s,
     // Chibiko 1.1 s, counted from the pre-drop shot) has passed.

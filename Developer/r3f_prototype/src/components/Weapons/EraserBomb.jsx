@@ -1,5 +1,6 @@
-import { useRef, useState, useCallback, useEffect } from 'react'
-import { usePlayingFrame, usePlayingVisualFrame } from '../../lib/usePlayingFrame.js'
+import { useRef, useCallback, useEffect, useMemo } from 'react'
+import { usePlayingFrame } from '../../lib/usePlayingFrame.js'
+import { createEffectSlotPool, createSlotMaterials, runEntryFixedSteps, runEntryVisualFrame, usePlayingRawFrame, useRenderFrameCounter } from '../../lib/effectSlotPool.js'
 import { emitSfx } from '../../lib/sfxEvents.js'
 import { VFX_BURST, spawnVfxBurst } from '../../lib/vfxBursts.js'
 import * as THREE from 'three'
@@ -26,7 +27,7 @@ export function getEraserExplosionVisualScale(radius, progress) {
   return scaleEffectVisual(0.3 + radius * 2 * progress)
 }
 
-// 지우개는 던질 때마다 마운트된다. 재질·지오메트리는 모듈 싱글턴으로 모든 투척이 공유한다
+// 지우개 슬롯은 무기를 집을 때 고정 개수만 마운트된다(아래 풀). 재질·지오메트리는 모듈 싱글턴으로 모든 슬롯이 공유한다
 // (Pencil.jsx getPencilModelAssets와 같은 이유, lib/weaponModelCache.js).
 // 하얀 지우개: 따뜻한 오프화이트 본체 + 파란 브랜드 띠 + 닳은 끝부분 디테일
 const getEraserAssets = lazyWeaponAssets(() => ({
@@ -60,97 +61,153 @@ export function EraserModel() {
   )
 }
 
-function EraserProjectile({ id, start, target, damage, radius, onExplode }) {
-  const groupRef = useRef(null)
-  const ageRef = useRef(0)
-  const explodedRef = useRef(false)
+// ── 풀(2026-12-21, graphics-methodology 3.2·3.3·3.8) ───────────────────────────────────────────────
+// 예전: 던질 때마다 EraserProjectile, 터질 때마다 DustExplosion(JSX 재질 1개)을 React로 마운트했다. 지금: 무기를 집을 때
+// 지우개·먼지 슬롯을 고정 개수만 마운트해 숨겨 두고, 사건은 평범한 목록 항목이 슬롯을 빌려 ref로 그린다.
+// 비행·착탄 피해는 목록에서 예전 콜백 본문 그대로 돈다(항목마다 자기 고정 스텝 시계, 발사 다음 렌더 프레임부터 = 예전 마운트 시점).
+export const ERASER_PROJECTILE_SLOTS = 2  // 공중의 지우개는 늘 1개(발사 게이트: activeErasers가 비어야 던진다). 여유 1.
+export const ERASER_EXPLOSION_SLOTS = 2   // 먼지 0.5 s, 착탄은 비행 2.0 s 간격 이상 — 동시 1개. 여유 1.
 
-  usePlayingFrame((_, delta) => {
-    if (!groupRef.current || explodedRef.current) return
-    ageRef.current += delta
-    const t = Math.min(1, ageRef.current / FLIGHT_DURATION)
+// 슬롯마다 재질 하나(투명도가 폭발마다 따로 움직인다). 예전 JSX 재질과 같은 값.
+const eraserDustMaterials = createSlotMaterials(ERASER_EXPLOSION_SLOTS, [
+  () => new THREE.MeshBasicMaterial({ color: 0xc9cb9f, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }),
+])
 
-    const x = THREE.MathUtils.lerp(start[0], target.x, t)
-    const z = THREE.MathUtils.lerp(start[2], target.z, t)
-    // 수직 솟구침: 시작 높이→지면 선형 + 높은 포물선 (7유닛 정점).
-    // 상승 속도 = 하강 속도의 절반 (기획 정본): 정점을 t=2/3에 둬 상승 2/3·하강 1/3로 시간 배분.
-    const arcPhase = t < ERASER_APEX_T
-      ? (t / ERASER_APEX_T) * 0.5
-      : 0.5 + ((t - ERASER_APEX_T) / (1 - ERASER_APEX_T)) * 0.5
-    const y = THREE.MathUtils.lerp(start[1], 0, t) + Math.sin(arcPhase * Math.PI) * 7.0
-    groupRef.current.position.set(x, y, z)
-    groupRef.current.rotation.x += delta * 3.2
-    groupRef.current.rotation.z -= delta * 4.0
-
-    if (t >= 1) {
-      explodedRef.current = true
-      onExplode(id, { x: target.x, z: target.z, damage, radius })
-    }
-  })
-
+// 슬롯 = 예전 EraserProjectile의 그림 트리 그대로(같은 Studio 아이템·같은 파츠 순서). 무기를 집을 때 한 번 마운트된다.
+function EraserProjectileSlot({ slot }) {
+  const refs = slot.refs
   return (
-    <group ref={groupRef} position={start}>
+    <group ref={(node) => { refs.group = node }} visible={false}>
       <EraserModel />
     </group>
   )
 }
 
-function DustExplosion({ id, x, z, radius, onDone }) {
-  const meshRef = useRef(null)
-  const ageRef = useRef(0)
-
-  // 화면 연출만 한다(나이에 비례한 크기·투명도) — 렌더 프레임당 한 번, 같은 누적 시간.
-  usePlayingVisualFrame((_, delta) => {
-    ageRef.current += delta
-    const t = Math.min(1, ageRef.current / 0.5)
-    if (meshRef.current) {
-      meshRef.current.scale.setScalar(getEraserExplosionVisualScale(radius, t))
-      meshRef.current.material.opacity = 0.5 * (1 - t)
-    }
-    if (t >= 1) onDone(id)
-  })
-
+// 슬롯 = 예전 DustExplosion의 원판(위치는 빌릴 때 쓴다).
+function DustExplosionSlot({ slot }) {
+  const [dustMat] = eraserDustMaterials.get()[slot.index]
+  const refs = slot.refs
   return (
-    <mesh ref={meshRef} rotation={[-Math.PI / 2, 0, 0]} position={[x, 0.08, z]} renderOrder={4} geometry={getWeaponGeo('circle', 0.5, 48)}>
-      <meshBasicMaterial color={0xc9cb9f} transparent opacity={0.5} depthWrite={false} side={THREE.DoubleSide} />
-    </mesh>
+    <mesh ref={(node) => { refs.mesh = node }} visible={false} rotation={[-Math.PI / 2, 0, 0]} renderOrder={4} material={dustMat} geometry={getWeaponGeo('circle', 0.5, 48)} />
   )
 }
 
+// 예전 EraserProjectile의 usePlayingFrame 본문(한 고정 스텝). 그룹 쓰기는 entry.look에 담는다.
+function stepEraser(entry, delta, onExplode) {
+  if (entry.exploded) return
+  entry.age += delta
+  const { start, target, damage, radius } = entry
+  const look = entry.look
+  const t = Math.min(1, entry.age / FLIGHT_DURATION)
+
+  const x = THREE.MathUtils.lerp(start[0], target.x, t)
+  const z = THREE.MathUtils.lerp(start[2], target.z, t)
+  // 수직 솟구침: 시작 높이→지면 선형 + 높은 포물선 (7유닛 정점).
+  // 상승 속도 = 하강 속도의 절반 (기획 정본): 정점을 t=2/3에 둬 상승 2/3·하강 1/3로 시간 배분.
+  const arcPhase = t < ERASER_APEX_T
+    ? (t / ERASER_APEX_T) * 0.5
+    : 0.5 + ((t - ERASER_APEX_T) / (1 - ERASER_APEX_T)) * 0.5
+  const y = THREE.MathUtils.lerp(start[1], 0, t) + Math.sin(arcPhase * Math.PI) * 7.0
+  look.x = x; look.y = y; look.z = z
+  look.rx += delta * 3.2
+  look.rz -= delta * 4.0
+
+  if (t >= 1) {
+    entry.exploded = true
+    onExplode(entry, { x: target.x, z: target.z, damage, radius })
+  }
+}
+
+// 예전 DustExplosion의 usePlayingVisualFrame 본문(화면 연출만).
+function stepDust(entry, delta) {
+  entry.age += delta
+  const t = Math.min(1, entry.age / 0.5)
+  const mesh = entry.visual?.refs.mesh
+  if (mesh) {
+    mesh.scale.setScalar(getEraserExplosionVisualScale(entry.radius, t))
+    mesh.material.opacity = 0.5 * (1 - t)
+  }
+  if (t >= 1) entry.done = true
+}
+
+// 슬롯 초기 상태 = 예전 새 마운트(그룹 위치 start, 회전 0).
+function resetEraserSlot(slot, entry) {
+  const group = slot.refs.group
+  if (!group) return
+  group.visible = false
+  group.position.set(entry.start[0], entry.start[1], entry.start[2])
+  group.rotation.set(0, 0, 0)
+}
+
+function applyEraserLook(slot, look) {
+  const group = slot.refs.group
+  if (!group) return
+  group.visible = true
+  group.position.set(look.x, look.y, look.z)
+  group.rotation.x = look.rx
+  group.rotation.z = look.rz
+}
+
+// 예전 컴포넌트는 마운트된 프레임(발사 다음 렌더 프레임)부터 그려졌다 — 그 프레임에 고정 스텝이 0번이면(120Hz) 새 마운트 모습 그대로.
+// 슬롯도 그 프레임부터 보이고, 아직 안 돈 항목은 빌릴 때 맞춘 새 마운트 모습을 보인다.
+function isEntryShown(entry, frame) {
+  return frame - entry.bornFrame >= entry.startDelayFrames
+}
+
+function hideEraserSlot(slot) {
+  if (slot?.refs.group) slot.refs.group.visible = false
+}
+
+function resetDustSlot(slot, entry) {
+  const mesh = slot.refs.mesh
+  if (!mesh) return
+  mesh.visible = false
+  mesh.position.set(entry.x, 0.08, entry.z)
+  mesh.scale.setScalar(1)
+  mesh.material.opacity = 0.5
+}
+
+function hideDustSlot(slot) {
+  if (slot?.refs.mesh) slot.refs.mesh.visible = false
+}
+
 export function EraserBombWeapon() {
-  const [erasers, setErasers] = useState([])
-  const [explosions, setExplosions] = useState([])
+  const frameRef = useRenderFrameCounter()
+  const eraserPool = useMemo(() => createEffectSlotPool(ERASER_PROJECTILE_SLOTS, 'eraser'), [])
+  const dustPool = useMemo(() => createEffectSlotPool(ERASER_EXPLOSION_SLOTS, 'eraser-explosion'), [])
   const activeErasersRef = useRef([])
+  const explosionsRef = useRef([])
   const lastFireRef = useRef(0)
   const phase = useGameStore((s) => s.phase)
   const weapons = useGameStore((s) => s.weapons)
 
-  // A replacement card can drop the weapon while a shot is in the air. Rendering null unmounts it
-  // without its onExplode/onExpire, so the entry stayed in the list and re-acquiring the weapon
-  // relaunched it from its old spot (same bug class as balanceqa F1 for onigiri/miniRosari).
+  // A replacement card can drop the weapon while a shot is in the air. The old per-shot components unmounted
+  // without their onExplode/onExpire, so the lists are cleared here (same bug class as balanceqa F1 for
+  // onigiri/miniRosari).
   const active = !!weapons.eraserBomb?.active
   useEffect(() => {
     if (active) return
     activeErasersRef.current = []
-    setErasers([])
-    setExplosions([])
-  }, [active])
+    explosionsRef.current = []
+    eraserPool.releaseAll()
+    dustPool.releaseAll()
+  }, [active, eraserPool, dustPool])
 
-  const removeExplosion = useCallback((eid) => {
-    setExplosions((prev) => prev.filter((item) => item.id !== eid))
-  }, [])
-
-  const explode = useCallback((eid, blast) => {
-    activeErasersRef.current = activeErasersRef.current.filter((item) => item.id !== eid)
-    setErasers([...activeErasersRef.current])
+  const explode = useCallback((entry, blast) => {
+    activeErasersRef.current = activeErasersRef.current.filter((item) => item !== entry)
+    hideEraserSlot(entry.visual)
+    eraserPool.release(entry.visual)
 
     emitSfx({ id: 'eraserHit', volume: 0.66 })
     applyEraserBombImpact({ x: blast.x, z: blast.z, radius: blast.radius, damage: blast.damage })
 
-    setExplosions((prev) => [...prev, { id: eid, x: blast.x, z: blast.z, radius: blast.radius }])
+    // 예전 setExplosions(useState) 커밋 다음 프레임에 마운트됐다 → startDelayFrames 1.
+    const explosion = { id: entry.id, x: blast.x, z: blast.z, radius: blast.radius, age: 0, done: false, bornFrame: frameRef.current, startDelayFrames: 1, clock: null, visual: null }
+    resetDustSlot(dustPool.acquire(explosion), explosion)
+    explosionsRef.current.push(explosion)
     // Terry 2026-11-15 pick: AD_FX hand-drawn hearts burst out on top of the existing dust explosion.
     spawnVfxBurst(VFX_BURST.HEART_BURST, blast.x, 0, blast.z, blast.radius)
-  }, [])
+  }, [eraserPool, dustPool, frameRef])
 
   usePlayingFrame(({ clock }) => {
     const w = weapons.eraserBomb
@@ -172,38 +229,64 @@ export function EraserBombWeapon() {
 
     lastFireRef.current = now
     emitSfx({ id: 'eraserFire' })
+    const start = [playerPos.x, playerPos.y + 0.36, playerPos.z]
     const next = {
       id: ++_eraserId,
-      start: [playerPos.x, playerPos.y + 0.36, playerPos.z],
+      start,
       target: landTarget,
       damage: w.damage,
       radius: w.radius ?? 1.35,
+      // 예전 setErasers(useState) 커밋 다음 프레임에 마운트됐다.
+      bornFrame: frameRef.current, startDelayFrames: 1, clock: null, visual: null,
+      age: 0, exploded: false,
+      look: { x: start[0], y: start[1], z: start[2], rx: 0, rz: 0 },
     }
+    resetEraserSlot(eraserPool.acquire(next), next)
     activeErasersRef.current = [next]
-    setErasers([next])
+  })
+
+  // 예전 지우개·먼지 컴포넌트들의 프레임 콜백(같은 순서: 지우개 → 먼지). 무기를 놓으면 예전처럼 아무것도 돌지 않는다.
+  usePlayingRawFrame((_, delta) => {
+    if (!weapons.eraserBomb?.active) return
+    const frame = frameRef.current
+    const erasers = activeErasersRef.current
+    for (let i = 0; i < erasers.length; i += 1) {
+      const entry = erasers[i]
+      if (entry.exploded) continue
+      runEntryFixedSteps(entry, frame, delta, (e, fixedDelta) => stepEraser(e, fixedDelta, explode))
+      if (!entry.exploded && entry.visual && isEntryShown(entry, frame)) applyEraserLook(entry.visual, entry.look)
+    }
+    const explosions = explosionsRef.current
+    let anyDone = false
+    for (let i = 0; i < explosions.length; i += 1) {
+      const entry = explosions[i]
+      if (entry.visual?.refs.mesh && isEntryShown(entry, frame)) entry.visual.refs.mesh.visible = true
+      runEntryVisualFrame(entry, frame, delta, stepDust)
+      if (entry.done) {
+        anyDone = true
+        hideDustSlot(entry.visual)
+        dustPool.release(entry.visual)
+      }
+    }
+    if (anyDone) explosionsRef.current = explosions.filter((e) => !e.done)
   })
 
   if (!weapons.eraserBomb?.active) return null
 
   return (
     <>
-      {erasers.map((e) => (
-        <EraserProjectile key={e.id} {...e} onExplode={explode} />
-      ))}
-      {explosions.map((ex) => (
-        <DustExplosion key={ex.id} {...ex} onDone={removeExplosion} />
-      ))}
+      {eraserPool.slots.map((slot) => <EraserProjectileSlot key={slot.index} slot={slot} />)}
+      {dustPool.slots.map((slot) => <DustExplosionSlot key={slot.index} slot={slot} />)}
     </>
   )
 }
 
-// 진입 예열(lib/runtimePrewarm.js, 2026-12-20 일반성 규칙): 지우개 폭발 원판(투명 양면)은 폭발마다 마운트된다.
-// 무기 풀(stageRunProfile.weaponIds)에 이 무기가 있는 스테이지면 같은 키의 숨긴 스텁을 진입 때 붙여 둔다.
+// 진입 예열(lib/runtimePrewarm.js, 2026-12-20 일반성 규칙): 지우개 먼지 원판(투명 양면)의 슬롯 재질.
+// 무기 풀(stageRunProfile.weaponIds)에 이 무기가 있는 스테이지면 게임이 쓰는 바로 그 객체를 숨긴 스텁에 붙여 진입 때 컴파일한다
+// (공유 재질이라 스텁이 버리지 않는다). 이후 판 도중 재질을 새로 만들지 않는다.
 registerPrewarm({
   key: 'weapon-fx:EraserBomb.jsx',
   when: { weapons: ['eraserBomb'] },
-  create: () => createMaterialStubs('eraser-bomb-fx', [
-    () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }),
-  ]),
+  create: () => createMaterialStubs('eraser-bomb-fx', [], { shared: eraserDustMaterials.all() }),
   source: 'components/Weapons/EraserBomb.jsx',
 })

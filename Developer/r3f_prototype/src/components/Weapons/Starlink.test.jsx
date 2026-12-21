@@ -158,11 +158,15 @@ describe('StarlinkWeapon dev crash cheat', () => {
     expect(source).toContain('window.addEventListener(STARLINK_CHEAT_CRASH_EVENT, triggerCrash)')
     expect(source).toContain('createStarlinkCrash')
     expect(source).toContain('appendCrash')
-    expect(source).toContain('bossId={c.bossId}')
+    // 풀(2026-12-21): 추락은 목록 항목(createStarlinkCrashEntry)이고 보스 ID·착지 콜백을 그대로 들고 간다.
+    const satellite = readFileSync(new URL('./StarlinkSatellite.jsx', import.meta.url), 'utf8')
+    expect(source).toContain('const c = { id: ++_crashId, ...crash }')
+    expect(satellite).toContain('bossId: crash.bossId')
     expect(source).toContain('useBeforePhysicsStep')
     expect(source).toContain('pendingCrashImpactsRef')
-    expect(source).toContain('onImpact={(impactCenter) => queueCrashImpact(c, impactCenter)}')
-    expect(source).toContain('!weapons.starlink?.active && strikes.length === 0 && crashes.length === 0')
+    expect(source).toContain('createStarlinkCrashEntry(c, frameRef.current, (impactCenter) => queueCrashImpact(c, impactCenter))')
+    // 비활성이어도 남은 낙뢰·추락(치트 추락 포함)이 있으면 슬롯을 마운트해 둔다(예전 `!active && strikes.length === 0 && crashes.length === 0` → null).
+    expect(source).toContain('const slotsMounted = active || effectsRef.current.length > 0')
   })
 
   it('renders the escaping Zomlonbisk at half size after the crash', () => {
@@ -186,7 +190,10 @@ describe('StarlinkWeapon dev crash cheat', () => {
     const source = readFileSync(new URL('./Starlink.jsx', import.meta.url), 'utf8')
     // the white/yellow ground flash and its two rings show again during every gameplay strike
     expect(source).toContain('const flashOpacity = t >= 0.35 ? Math.max(0, 1 - (t - 0.35) / 0.65) : 0')
-    expect(source).toContain('return <StrikeVisual x={x} z={z} ageRef={strikeAgeRef} />')
+    // 게임 낙뢰는 Studio 미리보기(StrikeVisual)와 같은 트리·같은 진행 함수를 슬롯으로 그린다(풀, 2026-12-21).
+    expect(source).toContain('return <StrikeVisualTree x={x} z={z} refs={refsRef.current} materials={materials} />')
+    expect(source).toContain('<StrikeVisualTree refs={slot.refs} materials={strikeSlotMaterials.get()[slot.index]} visible={false} />')
+    expect(source).toContain('applyStrikeLook(slot.refs, entry.strikeAge)')
     expect(source).not.toContain('groundFlash')
     // the 11-15 REEBOO fireball + shock ring + rays impact is no longer spawned
     expect(source).not.toContain('STARLINK_IMPACT')

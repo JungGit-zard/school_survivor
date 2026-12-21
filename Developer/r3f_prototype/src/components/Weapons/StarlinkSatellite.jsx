@@ -1,8 +1,9 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { createMaterialStubs, registerPrewarm } from '../../lib/runtimePrewarm.js'
-import { usePlayingFrame } from '../../lib/usePlayingFrame.js'
+import { createSlotMaterials } from '../../lib/effectSlotPool.js'
+import { getWeaponGeo } from '../../lib/weaponModelCache.js'
 import { enemyBodies, screenBounds } from '../../lib/refs.js'
 import { emitSfx } from '../../lib/sfxEvents.js'
 import { inflateScale, getCachedBoxGeo, getCachedCylinderGeo, getCachedToonMat, getSharedOutlineMat } from '../../lib/toon.js'
@@ -19,7 +20,7 @@ import {
   isEscapeDone,
   runOverZombiesWithZomlon,
 } from '../../lib/starlinkCrash.js'
-import StudioTunedGroup, { composeStudioPartPosition, composeStudioPartRotation } from '../StudioTunedGroup.jsx'
+import StudioTunedGroup, { composeStudioPartPosition, composeStudioPartRotation, composeStudioPartScale } from '../StudioTunedGroup.jsx'
 
 const ZOMLON_ESCAPE_SCALE = 0.5
 const SATELLITE_CRASH_PIVOT_Y = 0.34
@@ -277,166 +278,282 @@ export function ZomlonbiskModel({ running = true }) {
 }
 
 // ── 추락 폭발 이펙트 (데미지 없음, 순수 비주얼) ──────────────────────────────
-// Studio 재질 튜닝은 메시 재질을 복제본으로 교체한다. JSX opacity prop은 원본 재질에만 들어가므로
-// 지금 메시에 붙은 재질에도 같은 값을 써야 튜닝 후에도 폭발이 사라진다.
+// Studio 재질 튜닝은 메시 재질을 복제본으로 교체한다. 원본 재질이 아니라 지금 메시에 붙은 재질에
+// 투명도를 써야 튜닝 후에도 폭발이 사라진다.
 function setLiveOpacity(mesh, opacity) {
   const material = mesh?.material
   if (material) material.opacity = opacity
 }
 
-export function CrashExplosionVisual({ x, z, t }) {
-  const fade = Math.max(0, 1 - t)
-  const ringScale = 0.6 + t * 3.4
-  const coreFlashRef = useRef(null)
-  const fireFlashRef = useRef(null)
-  const yellowRingRef = useRef(null)
-  const blueRingRef = useRef(null)
-  const pillarRef = useRef(null)
-  useLayoutEffect(() => {
-    setLiveOpacity(coreFlashRef.current, fade * 0.95)
-    setLiveOpacity(fireFlashRef.current, fade * 0.85)
-    setLiveOpacity(yellowRingRef.current, fade * 0.9)
-    setLiveOpacity(blueRingRef.current, fade * 0.5)
-    if (t < 0.45) setLiveOpacity(pillarRef.current, (1 - t / 0.45) * 0.7)
-  })
+// 폭발 재질 5종(코어·화염·노란 링·청백 링·기둥). 예전 JSX 재질과 같은 값(초기 투명도 = t 0일 때 값).
+const CRASH_EXPLOSION_MATERIAL_MAKERS = [
+  () => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide }), // 백색 코어 플래시
+  () => new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }), // 주황 화염 플래시
+  () => new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }),  // 노란 확산 링
+  () => new THREE.MeshBasicMaterial({ color: 0x88ddff, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }),  // 청백 외곽 링
+  () => new THREE.MeshBasicMaterial({ color: 0xffc46a, transparent: true, opacity: 0.7, depthWrite: false }),                          // 섬광 기둥
+]
 
+// 예전에는 t가 바뀔 때마다(=매 고정 스텝 리렌더) 원·기둥 지오메트리를 새 반지름으로 다시 만들었다.
+// 지금은 t 0의 지오메트리 하나를 공유하고 같은 비율만큼 메시 배율을 곱한다(원·원기둥 정점은 반지름에 정비례 → 같은 모양).
+// 배율은 Studio 파츠 배율 위에 곱한다(composeStudioPartScale: base × 스튜디오 × 애니메이션).
+const CRASH_CORE_R0 = 0.7
+const CRASH_FIRE_R0 = 1.35
+const CRASH_YELLOW_RING_REST = 0.6   // ringScale(t 0)
+const CRASH_BLUE_RING_REST = 0.9     // ringScale(t 0) × 1.5
+
+function CrashExplosionTree({ refs, materials, x = 0, z = 0 }) {
+  const [coreMat, fireMat, yellowMat, blueMat, pillarMat] = materials
   return (
     <StudioTunedGroup itemId="weapon-starlink-crash-impact">
-    <group position={[x, 0, z]}>
+    <group ref={(node) => { refs.group = node }} position={[x, 0, z]}>
       {/* 백색 코어 플래시 */}
-      <mesh ref={coreFlashRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.06, 0]} renderOrder={6}>
-        <circleGeometry args={[scaleEffectVisual(0.7 + t * 0.5), 32]} />
-        <meshBasicMaterial color={0xffffff} transparent opacity={fade * 0.95} depthWrite={false} side={THREE.DoubleSide} />
-      </mesh>
+      <mesh ref={(node) => { refs.coreFlash = node }} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.06, 0]} renderOrder={6} material={coreMat} geometry={getWeaponGeo('circle', scaleEffectVisual(CRASH_CORE_R0), 32)} />
       {/* 주황 화염 플래시 */}
-      <mesh ref={fireFlashRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.05, 0]} renderOrder={5}>
-        <circleGeometry args={[scaleEffectVisual(1.35 + t * 0.8), 32]} />
-        <meshBasicMaterial color={0xff8a2a} transparent opacity={fade * 0.85} depthWrite={false} side={THREE.DoubleSide} />
-      </mesh>
+      <mesh ref={(node) => { refs.fireFlash = node }} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.05, 0]} renderOrder={5} material={fireMat} geometry={getWeaponGeo('circle', scaleEffectVisual(CRASH_FIRE_R0), 32)} />
       {/* 노란 확산 링 */}
-      <mesh ref={yellowRingRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.07, 0]} scale={[ringScale, ringScale, 1]} renderOrder={4}>
-        <ringGeometry args={[scaleEffectVisual(0.85), scaleEffectVisual(1.1), 32]} />
-        <meshBasicMaterial color={0xffd23a} transparent opacity={fade * 0.9} depthWrite={false} side={THREE.DoubleSide} />
-      </mesh>
+      <mesh ref={(node) => { refs.yellowRing = node }} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.07, 0]} scale={[CRASH_YELLOW_RING_REST, CRASH_YELLOW_RING_REST, 1]} renderOrder={4} material={yellowMat} geometry={getWeaponGeo('ring', scaleEffectVisual(0.85), scaleEffectVisual(1.1), 32)} />
       {/* 청백 외곽 링 (스타링크 전기 느낌 잔향) */}
-      <mesh ref={blueRingRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.04, 0]} scale={[ringScale * 1.5, ringScale * 1.5, 1]} renderOrder={3}>
-        <ringGeometry args={[scaleEffectVisual(0.9), scaleEffectVisual(1.12), 32]} />
-        <meshBasicMaterial color={0x88ddff} transparent opacity={fade * 0.5} depthWrite={false} side={THREE.DoubleSide} />
-      </mesh>
-      {/* 솟는 섬광 기둥 (짧게) */}
-      {t < 0.45 && (
-        <mesh ref={pillarRef} position={[0, 1.1, 0]}>
-          <cylinderGeometry args={[0.3 * (1 - t), 0.55 * (1 - t), 2.2, 10]} />
-          <meshBasicMaterial color={0xffc46a} transparent opacity={(1 - t / 0.45) * 0.7} depthWrite={false} />
-        </mesh>
-      )}
+      <mesh ref={(node) => { refs.blueRing = node }} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.04, 0]} scale={[CRASH_BLUE_RING_REST, CRASH_BLUE_RING_REST, 1]} renderOrder={3} material={blueMat} geometry={getWeaponGeo('ring', scaleEffectVisual(0.9), scaleEffectVisual(1.12), 32)} />
+      {/* 솟는 섬광 기둥 (짧게, t < 0.45에서만 보인다) */}
+      <mesh ref={(node) => { refs.pillar = node }} position={[0, 1.1, 0]} material={pillarMat} geometry={getWeaponGeo('cylinder', 0.3, 0.55, 2.2, 10)} />
     </group>
     </StudioTunedGroup>
   )
 }
 
-// ── 추락 시퀀스: 낙하 → 폭발 → 좀론비스크 도주 → 언마운트 ────────────────────
-// 첫 착지 프레임에서만 onImpact를 호출하고, usePlayingFrame으로 일시정지 시 정지한다.
-export function StarlinkCrashSequence({ x, z, bossId, onImpact, onDone }) {
-  const ageRef = useRef(0)
-  const escapeDirRef = useRef(null)
-  const fallSfxRef = useRef(false)
-  const impactRef = useRef(false)
-  const doneRef = useRef(false)
-  const [, force] = useState(0)
-  const endRef = useRef(null)
-  if (!endRef.current) endRef.current = { x, z }
+function setPartScale(mesh, base, x, y, z) {
+  if (!mesh) return
+  mesh.scale.set(
+    composeStudioPartScale(mesh, 'x', base, x),
+    composeStudioPartScale(mesh, 'y', base, y),
+    composeStudioPartScale(mesh, 'z', 1, z),
+  )
+}
 
-  usePlayingFrame((_, delta) => {
-    if (doneRef.current) return
-    ageRef.current += delta * 1000
-    if (!fallSfxRef.current) {
-      fallSfxRef.current = true
-      emitSfx({ id: 'starlinkFall' })
+// 예전 CrashExplosionVisual의 렌더(t → 투명도·크기)와 layout effect 본문.
+function applyCrashExplosionLook(refs, t) {
+  const fade = Math.max(0, 1 - t)
+  const ringScale = 0.6 + t * 3.4
+  setLiveOpacity(refs.coreFlash, fade * 0.95)
+  setLiveOpacity(refs.fireFlash, fade * 0.85)
+  setLiveOpacity(refs.yellowRing, fade * 0.9)
+  setLiveOpacity(refs.blueRing, fade * 0.5)
+  const coreScale = (CRASH_CORE_R0 + t * 0.5) / CRASH_CORE_R0
+  const fireScale = (CRASH_FIRE_R0 + t * 0.8) / CRASH_FIRE_R0
+  setPartScale(refs.coreFlash, 1, coreScale, coreScale, 1)
+  setPartScale(refs.fireFlash, 1, fireScale, fireScale, 1)
+  setPartScale(refs.yellowRing, CRASH_YELLOW_RING_REST, ringScale / CRASH_YELLOW_RING_REST, ringScale / CRASH_YELLOW_RING_REST, 1)
+  setPartScale(refs.blueRing, CRASH_BLUE_RING_REST, (ringScale * 1.5) / CRASH_BLUE_RING_REST, (ringScale * 1.5) / CRASH_BLUE_RING_REST, 1)
+  const pillar = refs.pillar
+  if (pillar) {
+    pillar.visible = t < 0.45
+    if (t < 0.45) {
+      setLiveOpacity(pillar, (1 - t / 0.45) * 0.7)
+      // 원기둥 반지름 0.3·0.55 × (1 - t), 높이 2.2 그대로 → XZ 배율 (1 - t)
+      pillar.scale.set(
+        composeStudioPartScale(pillar, 'x', 1, 1 - t),
+        composeStudioPartScale(pillar, 'y', 1, 1),
+        composeStudioPartScale(pillar, 'z', 1, 1 - t),
+      )
     }
-    if (!impactRef.current) refreshCrashLandingEnd(endRef.current, bossId, enemyBodies)
-    const { phase } = getCrashPhase(ageRef.current)
-    const impactEnd = consumeCrashImpactEnd(impactRef.current, phase, endRef.current)
-    if (impactEnd) {
-      impactRef.current = true
-      onImpact?.(impactEnd)
-    }
+  }
+}
 
-    if (phase === 'landed' && !escapeDirRef.current) {
-      // 착지 순간: 도주 방향 확정 + 충돌음 (기존 등록 사운드 재사용)
-      escapeDirRef.current = pickEscapeDirection(endRef.current.x, endRef.current.z, screenBounds)
-      emitSfx({ id: 'starlinkExplosion' })
-    }
+// Studio 미리보기·테스트 페이지용(고정 t). 게임은 아래 추락 슬롯이 같은 트리를 쓴다.
+export function CrashExplosionVisual({ x, z, t }) {
+  const refsRef = useRef(null)
+  if (!refsRef.current) refsRef.current = {}
+  const materials = useMemo(() => CRASH_EXPLOSION_MATERIAL_MAKERS.map((make) => make()), [])
+  useEffect(() => () => { for (const material of materials) material.dispose() }, [materials])
+  const apply = () => applyCrashExplosionLook(refsRef.current, t)
+  // StudioTunedGroup(자식)의 튜닝·재질 복제가 끝난 뒤, 첫 페인트 전에 한 번 적용하고, 튜닝이 바뀌어도 다음 프레임에 다시 맞춘다.
+  useLayoutEffect(apply)
+  useFrame(apply)
+  return <CrashExplosionTree refs={refsRef.current} materials={materials} x={x} z={z} />
+}
 
-    if (escapeDirRef.current) {
-      const escapeElapsed = ageRef.current - CRASH_FALL_MS - ZOMLON_SPAWN_DELAY_MS
-      if (escapeElapsed > 0) {
-        const pos = getZomlonPosition(end, escapeDirRef.current, escapeElapsed)
-        if (isEscapeDone(pos, screenBounds, escapeElapsed)) {
-          doneRef.current = true
-          onDone()
-          return
-        }
-        runOverZombiesWithZomlon(pos.x, pos.z)
-      }
-    }
-    force((n) => n + 1)
-  })
+// ── 추락 시퀀스: 낙하 → 폭발 → 좀론비스크 도주 ───────────────────────────────
+// 풀(2026-12-21, graphics-methodology 3.2·3.3·3.8). 예전: 추락마다 StarlinkCrashSequence(위성 모델 + 폭발 + 좀론비스크 트리,
+// StudioTunedGroup 3개)를 React로 마운트하고, 고정 스텝마다 setState로 다시 렌더했다(폭발 원·기둥 지오메트리도 매번 새로).
+// 지금: 무기를 장착할 때 추락 슬롯을 고정 개수만 마운트해 두고, 추락은 평범한 목록 항목(createStarlinkCrashEntry)이
+// stepStarlinkCrash(예전 usePlayingFrame 본문 그대로)로 돈다. 그림은 applyStarlinkCrashLook이 ref로 쓴다(리렌더 없음).
+// 착지 피해(onImpact)·좀론비스크 치기·소리는 목록 항목에서 돌고 슬롯 유무와 상관없다.
+// 슬롯 수: 추락은 발사 15회마다 한 번(쿨다운 ≥ 수 초 × 15)이고 한 번은 길어야 낙하 2.7 s + 0.26 s + 도주 2 s ≈ 5 s → 동시에 1개.
+// 개발 치트로 겹치면 가장 오래된 그림을 넘겨받는다(앞 추락의 피해·도주는 그림 없이 끝까지 돈다).
+// 쉬는 슬롯(위성·좀론비스크 트리 ≈ 190 노드)은 장면에서 떼어 둔다 — 숨겨도 three.js는 매 프레임 행렬을 갱신하기 때문.
+export const STARLINK_CRASH_SLOTS = 1
 
-  const age = ageRef.current
-  const { phase, t } = getCrashPhase(age)
-  const end = endRef.current
+const crashExplosionMaterials = createSlotMaterials(STARLINK_CRASH_SLOTS, CRASH_EXPLOSION_MATERIAL_MAKERS)
 
-  // 1) 낙하 중인 위성
-  if (phase === 'falling') {
-    const pose = getCrashPose(end, t)
-    return (
-      <group position={[pose.x, pose.y, pose.z]}>
-        <group position={[0, SATELLITE_CRASH_PIVOT_Y, 0]} rotation={[pose.tilt, pose.spin, pose.tilt * 0.6]}>
+function setCrashSlotRoot(slot, node) {
+  const refs = slot.refs
+  refs.root = node
+  if (!node) return
+  if (node.parent) refs.home = node.parent
+  if (!slot.live) node.parent?.remove(node)
+}
+
+export const StarlinkCrashSlot = memo(function StarlinkCrashSlot({ slot }) {
+  const refs = slot.refs
+  if (!refs.explosion) refs.explosion = {}
+  return (
+    <group ref={(node) => setCrashSlotRoot(slot, node)} visible={false}>
+      {/* 1) 낙하 중인 위성 */}
+      <group ref={(node) => { refs.fall = node }} visible={false}>
+        <group ref={(node) => { refs.fallSpin = node }} position={[0, SATELLITE_CRASH_PIVOT_Y, 0]}>
           <group position={[0, -SATELLITE_CRASH_PIVOT_Y, 0]}>
             <StarlinkSatelliteModel studioItemId="weapon-starlink-crash-fall" />
           </group>
         </group>
       </group>
-    )
+      {/* 2) 착지 후: 폭발 + 좀론비스크 도주 */}
+      <group ref={(node) => { refs.landed = node }} visible={false}>
+        <group ref={(node) => { refs.explosionRoot = node }} visible={false}>
+          <CrashExplosionTree refs={refs.explosion} materials={crashExplosionMaterials.get()[slot.index]} />
+        </group>
+        <group ref={(node) => { refs.zomlon = node }} visible={false}>
+          <ZomlonbiskModel running />
+        </group>
+      </group>
+    </group>
+  )
+})
+
+export function createStarlinkCrashEntry(crash, bornFrame, onImpact) {
+  return {
+    kind: 'crash',
+    crash,
+    bossId: crash.bossId,
+    // 착지 전에는 보스를 따라 같은 객체를 갱신한다(예전 endRef).
+    end: { x: crash.x, z: crash.z },
+    onImpact,
+    bornFrame,
+    startDelayFrames: 1, // 예전 setCrashes(useState) 커밋 다음 프레임에 마운트됐다
+    clock: null,
+    visual: null,
+    shown: false,
+    age: 0,
+    escapeDir: null,
+    fallSfx: false,
+    impacted: false,
+    done: false,
+  }
+}
+
+// 예전 StarlinkCrashSequence의 usePlayingFrame 본문(한 고정 스텝). 첫 착지 스텝에서만 onImpact를 부른다.
+export function stepStarlinkCrash(entry, delta, onDone) {
+  if (entry.done) return
+  entry.age += delta * 1000
+  if (!entry.fallSfx) {
+    entry.fallSfx = true
+    emitSfx({ id: 'starlinkFall' })
+  }
+  if (!entry.impacted) refreshCrashLandingEnd(entry.end, entry.bossId, enemyBodies)
+  const { phase } = getCrashPhase(entry.age)
+  const impactEnd = consumeCrashImpactEnd(entry.impacted, phase, entry.end)
+  if (impactEnd) {
+    entry.impacted = true
+    entry.onImpact?.(impactEnd)
+  }
+
+  if (phase === 'landed' && !entry.escapeDir) {
+    // 착지 순간: 도주 방향 확정 + 충돌음 (기존 등록 사운드 재사용)
+    entry.escapeDir = pickEscapeDirection(entry.end.x, entry.end.z, screenBounds)
+    emitSfx({ id: 'starlinkExplosion' })
+  }
+
+  if (entry.escapeDir) {
+    const escapeElapsed = entry.age - CRASH_FALL_MS - ZOMLON_SPAWN_DELAY_MS
+    if (escapeElapsed > 0) {
+      const pos = getZomlonPosition(entry.end, entry.escapeDir, escapeElapsed)
+      if (isEscapeDone(pos, screenBounds, escapeElapsed)) {
+        entry.done = true
+        onDone(entry)
+        return
+      }
+      runOverZombiesWithZomlon(pos.x, pos.z)
+    }
+  }
+}
+
+/** 빌린 슬롯을 장면에 다시 붙이고 지금 상태(예전 렌더 본문)를 쓴다. */
+export function applyStarlinkCrashLook(slot, entry) {
+  const refs = slot?.refs
+  const root = refs?.root
+  if (!root) return
+  if (refs.home && root.parent !== refs.home) refs.home.add(root)
+  root.visible = true
+  entry.shown = true
+
+  const age = entry.age
+  const { phase, t } = getCrashPhase(age)
+  const end = entry.end
+
+  // 1) 낙하 중인 위성
+  if (phase === 'falling') {
+    if (refs.landed) refs.landed.visible = false
+    if (refs.fall) {
+      refs.fall.visible = true
+      const pose = getCrashPose(end, t)
+      refs.fall.position.set(pose.x, pose.y, pose.z)
+      refs.fallSpin?.rotation.set(pose.tilt, pose.spin, pose.tilt * 0.6)
+    }
+    return
   }
 
   // 2) 착지 후: 폭발 + 좀론비스크 도주
-  const dir = escapeDirRef.current
+  if (refs.fall) refs.fall.visible = false
+  if (refs.landed) refs.landed.visible = true
+  if (refs.explosionRoot) {
+    refs.explosionRoot.visible = t < 1
+    if (t < 1) {
+      const group = refs.explosion.group
+      if (group) {
+        group.position.set(
+          composeStudioPartPosition(group, 'x', 0, end.x),
+          composeStudioPartPosition(group, 'y', 0, 0),
+          composeStudioPartPosition(group, 'z', 0, end.z),
+        )
+      }
+      applyCrashExplosionLook(refs.explosion, t)
+    }
+  }
+  const dir = entry.escapeDir
   const escapeElapsed = age - CRASH_FALL_MS - ZOMLON_SPAWN_DELAY_MS
   const zomPos = dir && escapeElapsed > 0 ? getZomlonPosition(end, dir, escapeElapsed) : null
+  const zomlon = refs.zomlon
+  if (!zomlon) return
+  zomlon.visible = !!zomPos
+  if (!zomPos) return
   const zomFacing = dir ? Math.atan2(dir.x, dir.z) : 0
   // 등장 팝: 폭발에서 튀어나오며 커진다
   const popScale = Math.min(1, Math.max(0.25, escapeElapsed / 220))
-
-  return (
-    <group>
-      {t < 1 && <CrashExplosionVisual x={end.x} z={end.z} t={t} />}
-      {zomPos && (
-        <group
-          position={[zomPos.x, 0.55 * ZOMLON_ESCAPE_SCALE, zomPos.z]}
-          rotation={[0, zomFacing, 0]}
-          scale={[
-            popScale * ZOMLON_ESCAPE_SCALE,
-            popScale * ZOMLON_ESCAPE_SCALE,
-            popScale * ZOMLON_ESCAPE_SCALE,
-          ]}
-        >
-          <ZomlonbiskModel running />
-        </group>
-      )}
-    </group>
-  )
+  zomlon.position.set(zomPos.x, 0.55 * ZOMLON_ESCAPE_SCALE, zomPos.z)
+  zomlon.rotation.set(0, zomFacing, 0)
+  zomlon.scale.setScalar(popScale * ZOMLON_ESCAPE_SCALE)
 }
 
-// 진입 예열(lib/runtimePrewarm.js, 2026-12-20 일반성 규칙): 위성 스파크·추락 파편(투명 양면/앞면)은 위성이 나올 때 만들어진다.
-// 무기 풀(stageRunProfile.weaponIds)에 이 무기가 있는 스테이지면 같은 키의 숨긴 스텁을 진입 때 붙여 둔다.
+/** 추락이 끝난 슬롯을 숨기고 장면에서 뗀다(null-safe). */
+export function hideStarlinkCrashSlot(slot) {
+  const refs = slot?.refs
+  if (!refs?.root) return
+  refs.root.visible = false
+  if (refs.fall) refs.fall.visible = false
+  if (refs.landed) refs.landed.visible = false
+  if (refs.explosionRoot) refs.explosionRoot.visible = false
+  if (refs.zomlon) refs.zomlon.visible = false
+  refs.root.parent?.remove(refs.root)
+}
+
+// 진입 예열(lib/runtimePrewarm.js, 2026-12-20 일반성 규칙): 추락 폭발(투명 양면 4 + 투명 앞면 기둥)은 슬롯 재질을 모듈에서 한 번 만들고,
+// 위성 스파크(MastSparks, 투명 양면)는 슬롯 마운트(무기 장착) 때 만들어진다 — 둘 다 같은 프로그램 키다.
+// 무기 풀(stageRunProfile.weaponIds)에 이 무기가 있는 스테이지면 게임이 쓰는 바로 그 슬롯 재질을 숨긴 스텁에 붙여 진입 때 컴파일한다.
 registerPrewarm({
   key: 'weapon-fx:StarlinkSatellite.jsx',
   when: { weapons: ['starlink'] },
   create: () => createMaterialStubs('starlink-satellite-fx', [
     () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }),
-    () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }),
-  ]),
+  ], { shared: crashExplosionMaterials.all() }),
   source: 'components/Weapons/StarlinkSatellite.jsx',
 })

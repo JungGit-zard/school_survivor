@@ -1,7 +1,8 @@
 import { useRef, useMemo, useCallback, useEffect } from 'react'
 import * as THREE from 'three'
 import { createMaterialStubs, registerPrewarm } from '../../lib/runtimePrewarm.js'
-import { usePlayingFrame, usePlayingVisualFrame } from '../../lib/usePlayingFrame.js'
+import { usePlayingFrame } from '../../lib/usePlayingFrame.js'
+import { createEffectSlotPool, createSlotMaterials, runEntryVisualFrame, usePlayingRawFrame, useRenderFrameCounter } from '../../lib/effectSlotPool.js'
 import { emitSfx } from '../../lib/sfxEvents.js'
 import { playerPos } from '../../lib/refs.js'
 import { useGameStore } from '../../store/useGameStore.js'
@@ -15,7 +16,6 @@ import {
 } from '../../lib/compassBlade.js'
 import { applyRadialDamage, createWeaponTargetScratch, resolveWeaponTarget, scanOrbitEnemiesInto } from '../../lib/weaponTargeting.js'
 import { applyEnemyHit, isEnemyHitLive } from '../../lib/weaponCollision.js'
-import { useDeferredProjectileState } from '../../lib/useDeferredProjectileState.js'
 import { outlineMat, toonMat, inflateScale } from '../../lib/toon.js'
 import { getWeaponGeo } from '../../lib/weaponModelCache.js'
 import StudioTunedGroup from '../StudioTunedGroup.jsx'
@@ -133,127 +133,127 @@ export function CompassBladeModel() {
   )
 }
 
-function CompassBladeExplosion({ id, x, z, radius, onDone }) {
-  const groupRef = useRef(null)
-  const flashRef = useRef(null)
-  const innerRingRef = useRef(null)
-  const outerRingRef = useRef(null)
-  const burstRef = useRef(null)
-  const ageRef = useRef(0)
-  const mats = useMemo(() => ({
-    flash: new THREE.MeshBasicMaterial({
-      color: 0xffffff,
-      transparent: true,
-      opacity: 0.86,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-    }),
-    innerRing: new THREE.MeshBasicMaterial({
-      color: 0xc9f4ff,
-      transparent: true,
-      opacity: 0.82,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-    }),
-    outerRing: new THREE.MeshBasicMaterial({
-      color: 0x3fa9ff,
-      transparent: true,
-      opacity: 0.72,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-    }),
-    burst: new THREE.MeshBasicMaterial({
-      color: 0x9fe8ff,
-      transparent: true,
-      opacity: 0.68,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    }),
-    spark: new THREE.MeshBasicMaterial({
-      color: 0xc9f4ff,
-      transparent: true,
-      opacity: 0.95,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    }),
-  }), [])
-  // 폭발마다 투명도가 따로 움직여 재질은 폭발별이다. <primitive>·prop 재질은 R3F가 해제하지 않으므로
-  // 언마운트 때 직접 해제한다(예전에는 폭발마다 5개가 쌓였다).
-  useEffect(() => () => {
-    Object.values(mats).forEach((material) => material.dispose())
-  }, [mats])
+// ── 폭발 풀(2026-12-21, graphics-methodology 3.2·3.3·3.8) ─────────────────────────────────────────────
+// 예전: 요강이 터질 때마다 CompassBladeExplosion을 React로 마운트했다(재질 5개 새로 생성·dispose + 프레임 콜백 + 메시 20개).
+// 지금: 무기를 장착할 때 폭발 슬롯을 고정 개수만 마운트해 숨겨 두고, 폭발은 평범한 목록 항목이 슬롯을 빌려 ref로 그린다
+// (lib/effectSlotPool.js runEntryVisualFrame: 항목마다 자기 고정 스텝 시계, 예전 useDeferredProjectileState 마운트 시점 = 발사 2프레임 뒤).
+// 피해(applyRadialDamage)는 폭발 순간 explode()에서 바로 들어가므로 슬롯과 무관하다.
+// 동시 폭발 최대 = 요강 3개(count ≤ 3). 요강은 터지면 COMPASS_BLADE_RESPAWN_MS(3 s) 동안 사라지고 폭발은 0.34 s라
+// 한 요강이 두 번 겹쳐 터질 수 없다 → 3개 + 여유 1.
+export const COMPASS_BLADE_EXPLOSION_SLOTS = 4
 
-  // 화면 연출만 한다(나이에 비례한 크기·투명도) — 렌더 프레임당 한 번, 같은 누적 시간.
-  usePlayingVisualFrame((_, delta) => {
-    ageRef.current += delta
-    const t = Math.min(1, ageRef.current / COMPASS_BLADE_EXPLOSION_DURATION_SEC)
-    // 크기는 e(앞으로 몰린 확산), 불투명도는 t(선형 수명). 예전엔 둘 다 t라 링이 실제
-    // 피해 반경에 닿는 순간 opacity가 0이었다 — 보이는 내내 실제보다 작은 폭발이었다.
-    const e = getCompassBladeExplosionExpansion(t)
-    const fastPop = 1 - Math.min(1, t / 0.34)
-    const lateFade = Math.max(0, 1 - t)
-    if (groupRef.current) {
-      // 바깥 링의 월드 반경 = 피해 반경. 예전 스케일 식은 완전 확산 시 피해 반경의 5.7배까지
-      // 부풀어 "닿았는데 안 죽는다"를 만들었고, 반경에 비례하지 않는 상수항 때문에 영구
-      // 반경 강화가 비주얼에 반영되지도 않았다.
-      groupRef.current.scale.setScalar(getCompassBladeExplosionVisualScale(radius, e))
-      groupRef.current.rotation.y += delta * 4.4
-    }
-    if (flashRef.current) {
-      flashRef.current.scale.setScalar(0.65 + e * 0.7)
-      flashRef.current.material.opacity = 0.92 * fastPop
-    }
-    if (innerRingRef.current) {
-      innerRingRef.current.scale.setScalar(0.72 + e * 0.9)
-      innerRingRef.current.material.opacity = 0.84 * lateFade
-    }
-    if (outerRingRef.current) {
-      outerRingRef.current.scale.setScalar(0.95 + e * 1.4)
-      outerRingRef.current.material.opacity = 0.72 * lateFade
-    }
-    if (burstRef.current) {
-      burstRef.current.scale.set(1.2 + e * 0.8, 1.3 + e * 1.8, 1.2 + e * 0.8)
-      burstRef.current.material.opacity = 0.62 * fastPop
-    }
-    mats.spark.opacity = 0.9 * lateFade
-    if (t >= 1) onDone(id)
-  })
+const ADDITIVE_FX = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }
+// 슬롯마다 하나씩(투명도가 폭발마다 따로 움직인다). 값은 예전 폭발별 useMemo 재질 그대로.
+const compassExplosionMaterials = createSlotMaterials(COMPASS_BLADE_EXPLOSION_SLOTS, [
+  () => new THREE.MeshBasicMaterial({ ...ADDITIVE_FX, color: 0xffffff, opacity: 0.86, side: THREE.DoubleSide }), // flash
+  () => new THREE.MeshBasicMaterial({ ...ADDITIVE_FX, color: 0xc9f4ff, opacity: 0.82, side: THREE.DoubleSide }), // innerRing
+  () => new THREE.MeshBasicMaterial({ ...ADDITIVE_FX, color: 0x3fa9ff, opacity: 0.72, side: THREE.DoubleSide }), // outerRing
+  () => new THREE.MeshBasicMaterial({ ...ADDITIVE_FX, color: 0x9fe8ff, opacity: 0.68 }), // burst
+  () => new THREE.MeshBasicMaterial({ ...ADDITIVE_FX, color: 0xc9f4ff, opacity: 0.95 }), // spark (불똥 16개 공유)
+])
+const COMPASS_EXPLOSION_INITIAL_OPACITY = [0.86, 0.82, 0.72, 0.68, 0.95]
 
+// 불똥 16개 배치(예전 JSX와 같은 값). 모듈에서 한 번 계산한다.
+const COMPASS_EXPLOSION_SPARKS = Array.from({ length: 16 }, (_, index) => {
+  const angle = (index * Math.PI * 2) / 16
+  const longSpark = index % 2 === 0
+  return {
+    index,
+    position: [Math.sin(angle) * (longSpark ? 0.68 : 0.5), 0.06, Math.cos(angle) * (longSpark ? 0.68 : 0.5)],
+    rotation: [0, angle, longSpark ? 0.48 : -0.36],
+    scale: [longSpark ? 0.08 : 0.055, 0.035, longSpark ? 0.46 : 0.3],
+    userData: { baseOpacity: longSpark ? 0.95 : 0.78 },
+  }
+})
+
+// 슬롯 하나 = 예전 CompassBladeExplosion의 그림 트리 그대로(같은 자식 순서). 무기 장착 때 한 번 마운트된다.
+function CompassBladeExplosionSlot({ slot }) {
+  const [flashMat, innerRingMat, outerRingMat, burstMat, sparkMat] = compassExplosionMaterials.get()[slot.index]
+  const refs = slot.refs
   return (
-    <group ref={groupRef} position={[x, 0.14, z]} renderOrder={15}>
-      <mesh ref={flashRef} rotation={[-Math.PI / 2, 0, 0]} userData={{ baseOpacity: 0.92 }} geometry={getWeaponGeo('circle', 0.5, 48)}>
-        <primitive object={mats.flash} attach="material" />
-      </mesh>
-      <mesh ref={innerRingRef} rotation={[-Math.PI / 2, 0, 0]} userData={{ baseOpacity: 0.84 }} geometry={getWeaponGeo('ring', 0.28, 0.5, 56)}>
-        <primitive object={mats.innerRing} attach="material" />
-      </mesh>
-      <mesh ref={outerRingRef} rotation={[-Math.PI / 2, 0, 0]} userData={{ baseOpacity: 0.72 }} geometry={getWeaponGeo('ring', 0.48, 0.72, 64)}>
-        <primitive object={mats.outerRing} attach="material" />
-      </mesh>
-      <mesh ref={burstRef} position={[0, 0.16, 0]} userData={{ baseOpacity: 0.62 }} geometry={getWeaponGeo('sphere', 0.22, 12, 8)}>
-        <primitive object={mats.burst} attach="material" />
-      </mesh>
-      {Array.from({ length: 16 }, (_, index) => {
-        const angle = (index * Math.PI * 2) / 16
-        const longSpark = index % 2 === 0
-        return (
-          <mesh
-            key={index}
-            material={mats.spark}
-            position={[Math.sin(angle) * (longSpark ? 0.68 : 0.5), 0.06, Math.cos(angle) * (longSpark ? 0.68 : 0.5)]}
-            rotation={[0, angle, longSpark ? 0.48 : -0.36]}
-            scale={[longSpark ? 0.08 : 0.055, 0.035, longSpark ? 0.46 : 0.3]}
-            userData={{ baseOpacity: longSpark ? 0.95 : 0.78 }} geometry={getWeaponGeo('box', 1, 1, 1)} />
-        )
-      })}
+    <group ref={(node) => { refs.group = node }} visible={false} renderOrder={15}>
+      <mesh ref={(node) => { refs.flash = node }} material={flashMat} rotation={[-Math.PI / 2, 0, 0]} userData={{ baseOpacity: 0.92 }} geometry={getWeaponGeo('circle', 0.5, 48)} />
+      <mesh ref={(node) => { refs.innerRing = node }} material={innerRingMat} rotation={[-Math.PI / 2, 0, 0]} userData={{ baseOpacity: 0.84 }} geometry={getWeaponGeo('ring', 0.28, 0.5, 56)} />
+      <mesh ref={(node) => { refs.outerRing = node }} material={outerRingMat} rotation={[-Math.PI / 2, 0, 0]} userData={{ baseOpacity: 0.72 }} geometry={getWeaponGeo('ring', 0.48, 0.72, 64)} />
+      <mesh ref={(node) => { refs.burst = node }} material={burstMat} position={[0, 0.16, 0]} userData={{ baseOpacity: 0.62 }} geometry={getWeaponGeo('sphere', 0.22, 12, 8)} />
+      {COMPASS_EXPLOSION_SPARKS.map((spark) => (
+        <mesh
+          key={spark.index}
+          material={sparkMat}
+          position={spark.position}
+          rotation={spark.rotation}
+          scale={spark.scale}
+          userData={spark.userData} geometry={getWeaponGeo('box', 1, 1, 1)} />
+      ))}
     </group>
   )
 }
 
+// 슬롯 초기 상태 = 예전 새 마운트(그룹 위치 [x, 0.14, z]·회전 0·스케일 1, 메시 스케일 1, 재질 초기 투명도).
+function resetCompassExplosionSlot(slot, entry) {
+  const { group, flash, innerRing, outerRing, burst } = slot.refs
+  if (group) {
+    group.visible = false
+    group.position.set(entry.x, 0.14, entry.z)
+    group.rotation.set(0, 0, 0)
+    group.scale.setScalar(1)
+  }
+  for (const mesh of [flash, innerRing, outerRing, burst]) mesh?.scale.setScalar(1)
+  const mats = compassExplosionMaterials.get()[slot.index]
+  for (let i = 0; i < mats.length; i += 1) mats[i].opacity = COMPASS_EXPLOSION_INITIAL_OPACITY[i]
+}
+
+function hideCompassExplosionSlot(slot) {
+  if (slot?.refs.group) slot.refs.group.visible = false
+}
+
+// 예전 CompassBladeExplosion의 usePlayingVisualFrame 본문 — 화면 연출만 한다(나이에 비례한 크기·투명도),
+// 렌더 프레임당 한 번, 같은 누적 시간.
+function stepCompassExplosion(entry, delta) {
+  entry.age += delta
+  const radius = entry.radius
+  const t = Math.min(1, entry.age / COMPASS_BLADE_EXPLOSION_DURATION_SEC)
+  // 크기는 e(앞으로 몰린 확산), 불투명도는 t(선형 수명). 예전엔 둘 다 t라 링이 실제
+  // 피해 반경에 닿는 순간 opacity가 0이었다 — 보이는 내내 실제보다 작은 폭발이었다.
+  const e = getCompassBladeExplosionExpansion(t)
+  const fastPop = 1 - Math.min(1, t / 0.34)
+  const lateFade = Math.max(0, 1 - t)
+  const slot = entry.visual
+  if (slot) {
+    const { group, flash, innerRing, outerRing, burst } = slot.refs
+    if (group) {
+      group.visible = true
+      // 바깥 링의 월드 반경 = 피해 반경. 예전 스케일 식은 완전 확산 시 피해 반경의 5.7배까지
+      // 부풀어 "닿았는데 안 죽는다"를 만들었고, 반경에 비례하지 않는 상수항 때문에 영구
+      // 반경 강화가 비주얼에 반영되지도 않았다.
+      group.scale.setScalar(getCompassBladeExplosionVisualScale(radius, e))
+      group.rotation.y += delta * 4.4
+    }
+    if (flash) {
+      flash.scale.setScalar(0.65 + e * 0.7)
+      flash.material.opacity = 0.92 * fastPop
+    }
+    if (innerRing) {
+      innerRing.scale.setScalar(0.72 + e * 0.9)
+      innerRing.material.opacity = 0.84 * lateFade
+    }
+    if (outerRing) {
+      outerRing.scale.setScalar(0.95 + e * 1.4)
+      outerRing.material.opacity = 0.72 * lateFade
+    }
+    if (burst) {
+      burst.scale.set(1.2 + e * 0.8, 1.3 + e * 1.8, 1.2 + e * 0.8)
+      burst.material.opacity = 0.62 * fastPop
+    }
+    compassExplosionMaterials.get()[slot.index][4].opacity = 0.9 * lateFade
+  }
+  if (t >= 1) entry.done = true
+}
+
 export function CompassBladeWeapon() {
+  const frameRef = useRenderFrameCounter()
+  const explosionPool = useMemo(() => createEffectSlotPool(COMPASS_BLADE_EXPLOSION_SLOTS, 'compass-blade-explosion'), [])
+  const explosionsRef = useRef([])
   const visualRefs = useRef([])
   const lastHitRef = useRef({ times: new Float64Array(200), generations: new Uint16Array(200), special: new Array(3), specialTimes: new Float64Array(3) })
   const targetScratchRef = useRef(createWeaponTargetScratch())
@@ -269,7 +269,6 @@ export function CompassBladeWeapon() {
   const hitStacksRef = useRef(new Uint8Array(3))
   const respawnUntilRef = useRef(new Float64Array(3))
   const wasActiveRef = useRef(false)
-  const [explosions, explosionsRef, requestExplosions, removeExplosion] = useDeferredProjectileState()
   const weapons = useGameStore((s) => s.weapons)
   const compassActive = !!weapons.compassBlade?.active
 
@@ -284,6 +283,13 @@ export function CompassBladeWeapon() {
     wasActiveRef.current = compassActive
   }, [compassActive])
 
+  // 무기를 놓으면(교체 카드) 터지던 폭발 그림도 정리한다. 예전에는 폭발 목록이 남아 다시 집을 때 처음부터 다시 그려졌다.
+  useEffect(() => {
+    if (compassActive) return
+    explosionsRef.current = []
+    explosionPool.releaseAll()
+  }, [compassActive, explosionPool])
+
   const explode = useCallback((blast) => {
     emitSfx({ id: 'compassHit' })
     applyRadialDamage({
@@ -293,13 +299,21 @@ export function CompassBladeWeapon() {
       vfxKey: 'compassBlade',
     })
 
-    requestExplosions([...explosionsRef.current, {
+    const explosion = {
       id: ++_compassExplosionId,
       x: blast.x,
       z: blast.z,
       radius: blast.radius,
-    }])
-  }, [explosionsRef, requestExplosions])
+      age: 0,
+      done: false,
+      bornFrame: frameRef.current,
+      startDelayFrames: 2, // 예전 useDeferredProjectileState: 다음 rAF에 커밋 → 두 프레임 뒤 첫 콜백
+      clock: null,
+      visual: null,
+    }
+    resetCompassExplosionSlot(explosionPool.acquire(explosion), explosion)
+    explosionsRef.current.push(explosion)
+  }, [explosionPool, frameRef])
 
   usePlayingFrame(({ clock }) => {
     const w = weapons.compassBlade
@@ -418,6 +432,24 @@ export function CompassBladeWeapon() {
     }
   })
 
+  // 예전 폭발 컴포넌트들의 프레임 콜백(무기 콜백 뒤, 목록 순서).
+  usePlayingRawFrame((_, delta) => {
+    const explosions = explosionsRef.current
+    if (explosions.length === 0) return
+    const frame = frameRef.current
+    let anyDone = false
+    for (let i = 0; i < explosions.length; i += 1) {
+      const entry = explosions[i]
+      runEntryVisualFrame(entry, frame, delta, stepCompassExplosion)
+      if (entry.done) {
+        anyDone = true
+        hideCompassExplosionSlot(entry.visual)
+        explosionPool.release(entry.visual)
+      }
+    }
+    if (anyDone) explosionsRef.current = explosions.filter((e) => !e.done)
+  })
+
   if (!weapons.compassBlade?.active) return null
 
   const bladeCount = Math.max(1, Math.min(3, weapons.compassBlade.count ?? 1))
@@ -436,21 +468,17 @@ export function CompassBladeWeapon() {
         </group>
       ))}
 
-      {explosions.map((explosion) => (
-        <CompassBladeExplosion key={explosion.id} {...explosion} onDone={removeExplosion} />
-      ))}
+      {explosionPool.slots.map((slot) => <CompassBladeExplosionSlot key={slot.index} slot={slot} />)}
     </>
   )
 }
 
-// 진입 예열(lib/runtimePrewarm.js, 2026-12-20 일반성 규칙): 컴퍼스 칼날 폭발 번쩍임·고리(가산 양면/앞면)는 폭발마다 만들고 dispose한다.
-// 무기 풀(stageRunProfile.weaponIds)에 이 무기가 있는 스테이지면 같은 키의 숨긴 스텁을 진입 때 붙여 둔다.
+// 진입 예열(lib/runtimePrewarm.js, 2026-12-20 일반성 규칙): 컴퍼스 칼날 폭발 번쩍임·고리(가산 양면)·폭발구·불똥(가산 앞면)의 슬롯 재질.
+// 무기 풀(stageRunProfile.weaponIds)에 이 무기가 있는 스테이지면 게임이 쓰는 바로 그 슬롯 재질을 숨긴 스텁에 붙여 진입 때 컴파일한다
+// (공유 재질이라 스텁이 버리지 않는다). 이후 판 도중 재질을 새로 만들지 않는다.
 registerPrewarm({
   key: 'weapon-fx:CompassBlade.jsx',
   when: { weapons: ['compassBlade'] },
-  create: () => createMaterialStubs('compass-blade-fx', [
-    () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }),
-    () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
-  ]),
+  create: () => createMaterialStubs('compass-blade-fx', [], { shared: compassExplosionMaterials.all() }),
   source: 'components/Weapons/CompassBlade.jsx',
 })

@@ -1,5 +1,6 @@
-import { useRef, useState, useCallback, useEffect } from 'react'
-import { usePlayingFrame, usePlayingVisualFrame } from '../../lib/usePlayingFrame.js'
+import { useRef, useCallback, useEffect, useMemo } from 'react'
+import { usePlayingFrame } from '../../lib/usePlayingFrame.js'
+import { createEffectSlotPool, createSlotMaterials, runEntryFixedSteps, runEntryVisualFrame, usePlayingRawFrame, useRenderFrameCounter } from '../../lib/effectSlotPool.js'
 import { emitSfx } from '../../lib/sfxEvents.js'
 import * as THREE from 'three'
 import { createMaterialStubs, registerPrewarm } from '../../lib/runtimePrewarm.js'
@@ -14,7 +15,7 @@ import { WALL_PUDDLE_OVERLAY_RENDER_ORDER, WALL_PUDDLE_STAGES, wallPuddleOverlay
 let _flaskId = 0
 const FLASK_FLIGHT_DURATION = 1.55
 
-// 플라스크는 발사마다 마운트된다. 재질·지오메트리는 모듈 싱글턴으로 모든 발사가 공유한다
+// 플라스크 슬롯은 무기를 집을 때 고정 개수만 마운트된다(아래 풀). 재질·지오메트리는 모듈 싱글턴으로 모든 슬롯이 공유한다
 // (Pencil.jsx getPencilModelAssets와 같은 이유, lib/weaponModelCache.js).
 const getFlaskAssets = lazyWeaponAssets(() => {
   // 유리는 반투명 처리 — 불투명하면 안의 녹색 액체가 가려져 보이지 않는다.
@@ -59,41 +60,6 @@ export function FlaskModel() {
   )
 }
 
-function FlaskProjectile({ id, start, target, radius, damage, zoneRadius, zoneDurationMs, zoneTickDamage, critChance, critMultiplier, onExplode }) {
-  const groupRef = useRef(null)
-  const ageRef = useRef(0)
-  const explodedRef = useRef(false)
-  const posRef = useRef(new THREE.Vector3(start[0], start[1], start[2]))
-
-  usePlayingFrame((_, delta) => {
-    if (!groupRef.current) return
-    if (explodedRef.current) return
-    ageRef.current += delta
-    const t = Math.min(1, ageRef.current / FLASK_FLIGHT_DURATION)
-    const ease = 1 - Math.pow(1 - t, 2)
-
-    posRef.current.x = THREE.MathUtils.lerp(start[0], target.x, ease)
-    posRef.current.z = THREE.MathUtils.lerp(start[2], target.z, ease)
-    posRef.current.y = start[1] + Math.sin(t * Math.PI) * 1.55 - t * 0.25
-    groupRef.current.position.copy(posRef.current)
-    groupRef.current.rotation.x += delta * 5.2
-    groupRef.current.rotation.y += delta * 7.4
-    groupRef.current.rotation.z -= delta * 6.6
-
-    if (t >= 1) {
-      explodedRef.current = true
-      onExplode(id, { x: target.x, z: target.z, radius, damage, zoneRadius, zoneDurationMs, zoneTickDamage, critChance, critMultiplier })
-      return
-    }
-  })
-
-  return (
-    <group ref={groupRef} position={start}>
-      <FlaskModel />
-    </group>
-  )
-}
-
 // ── 화학 웅덩이 존 (리워크 2026-07-04) ─────────────────────────────────
 // 플라스크가 깨진 자리에 남는 원형 화학액체 웅덩이. durationMs 동안 유지되며
 // 위에 있는 모든 좀비에게 1초마다 tickDamage(연필 Lv1)를 입힌다.
@@ -115,130 +81,249 @@ export const FLASK_ZONE_POLYGON_OFFSET = Object.freeze({ polygonOffset: true, po
 // 바닥 위 웅덩이는 원래 원판이 그대로 그리고, 벽에 가려진 부분만 이 사본이 벽 위로 보이게 한다.
 export const FLASK_WALL_OVERLAY_PROPS = Object.freeze(wallPuddleOverlayProps())
 
-function ChemicalZone({ id, x, z, radius, durationMs, tickDamage, critChance, critMultiplier, wallOverlay = false, onDone }) {
-  const ageRef = useRef(0)
-  const tickTimerRef = useRef(0)
-  const doneRef = useRef(false)
-  const poolRef = useRef(null)
-  const coreRef = useRef(null)
-  const poolOverlayRef = useRef(null)
-  const coreOverlayRef = useRef(null)
 
-  usePlayingFrame((_, delta) => {
-    if (doneRef.current) return
-    ageRef.current += delta
-    const ageMs = ageRef.current * 1000
+// ── 풀(2026-12-21, graphics-methodology 3.2·3.3·3.8) ───────────────────────────────────────────────
+// 예전: 던질 때마다 FlaskProjectile, 깨질 때마다 FlaskExplosion(JSX 재질 1개)과 ChemicalZone(JSX 재질 2~4개)을
+// React로 마운트했다. 지금: 무기를 집을 때 플라스크·튐·웅덩이 슬롯을 고정 개수만 마운트해 숨겨 두고, 사건은 평범한
+// 목록 항목이 슬롯을 빌려 ref로 그린다. 게임 로직(비행·착탄 피해·웅덩이 틱 피해·수명)은 목록에서 예전 콜백 본문
+// 그대로 돈다(lib/effectSlotPool.js: 항목마다 자기 고정 스텝 시계, 발사 다음 렌더 프레임부터 = 예전 마운트 시점).
+// 플라스크·튐·웅덩이는 한 목록에 만든 순서(= 예전 마운트 순서)대로 있어, 같은 프레임의 착탄 피해와 웅덩이 틱 순서도 예전과 같다.
+// 웅덩이 피해는 슬롯과 무관하다 — 슬롯이 모자라도 항목은 목록에 남아 끝까지 틱 피해를 준다(그림만 가장 오래된 것을 넘겨받는다).
+export const FLASK_PROJECTILE_SLOTS = 2  // 공중의 플라스크는 늘 1개(발사 게이트: activeFlasks가 비어야 던진다). 여유 1.
+export const FLASK_EXPLOSION_SLOTS = 2   // 튐 0.36 s, 착탄은 비행 1.55 s 간격 이상 — 동시 1개. 여유 1.
+// 웅덩이 최대 수명 ≈ (5 s × 영구 지속시간 보너스 ≤ +25 %) + 레벨업 4번 × 1 s ≈ 10.3 s, 착탄 간격 ≥ 비행 1.55 s
+// → 겹치는 웅덩이 ≤ 7개(쿨다운과 무관한 상한). 8이면 넘겨받기가 일어나지 않는다.
+export const FLASK_ZONE_SLOTS = 8
 
-    if (ageMs >= durationMs) {
-      doneRef.current = true
-      onDone(id)
-      return
-    }
+// 슬롯마다 재질 하나씩(투명도가 웅덩이·튐마다 따로 움직인다). 예전 JSX 재질과 같은 값.
+const flaskExplosionMaterials = createSlotMaterials(FLASK_EXPLOSION_SLOTS, [
+  () => new THREE.MeshBasicMaterial({ color: 0x6dff7a, transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide }),
+])
+const flaskZoneMaterials = createSlotMaterials(FLASK_ZONE_SLOTS, [
+  // 웅덩이 본체 — 산성 그린 반투명 원판
+  () => new THREE.MeshBasicMaterial({ color: 0x46c81e, transparent: true, opacity: 0.46, depthWrite: false, side: THREE.DoubleSide, ...FLASK_ZONE_POLYGON_OFFSET }),
+  // 중심 발광 코어 — 더 밝은 라임
+  () => new THREE.MeshBasicMaterial({ color: 0x86ff4f, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide, ...FLASK_ZONE_POLYGON_OFFSET }),
+  // 벽 위 겹쳐 그리기 사본(Stage 3만 마운트된다)
+  () => new THREE.MeshBasicMaterial({ color: 0x46c81e, opacity: 0.46, side: THREE.DoubleSide, ...FLASK_WALL_OVERLAY_PROPS }),
+  () => new THREE.MeshBasicMaterial({ color: 0x86ff4f, opacity: 0.5, side: THREE.DoubleSide, ...FLASK_WALL_OVERLAY_PROPS }),
+])
 
-    // 1초마다 웅덩이 위 좀비 전원에게 틱 데미지 (넉백 없음 — 지속 피해 존)
-    tickTimerRef.current += delta * 1000
-    if (tickTimerRef.current >= ZONE_TICK_MS) {
-      tickTimerRef.current -= ZONE_TICK_MS
-      const hitCount = applyRadialDamage({ x, z, radius, damage: tickDamage, knockback: 0, knockbackMs: 0, critChance, critMultiplier, weaponKey: 'scienceFlask' })
-      if (hitCount > 0) emitSfx({ id: 'flaskTick', volume: 0.18 })
-    }
-
-    // 표면 일렁임 + 종료 직전 페이드아웃
-    const remainSec = durationMs / 1000 - ageRef.current
-    const fade = Math.min(1, remainSec / ZONE_FADE_SEC)
-    const wobble = 1 + Math.sin(ageRef.current * 3.1) * 0.025
-    if (poolRef.current) {
-      poolRef.current.scale.setScalar(radius * wobble)
-      poolRef.current.material.opacity = 0.46 * fade
-    }
-    if (coreRef.current) {
-      coreRef.current.scale.setScalar(radius * 0.62 * (2 - wobble))
-      coreRef.current.material.opacity = 0.5 * fade
-    }
-    if (poolOverlayRef.current) poolOverlayRef.current.material.opacity = 0.46 * fade
-    if (coreOverlayRef.current) coreOverlayRef.current.material.opacity = 0.5 * fade
-  })
-
+// 슬롯 = 예전 FlaskProjectile의 그림 트리 그대로(같은 Studio 아이템·같은 파츠 순서). 무기를 집을 때 한 번 마운트된다.
+function FlaskProjectileSlot({ slot }) {
+  const refs = slot.refs
   return (
-    <group position={[x, 0, z]}>
+    <group ref={(node) => { refs.group = node }} visible={false}>
+      <FlaskModel />
+    </group>
+  )
+}
+
+// 슬롯 = 예전 FlaskExplosion의 원판(위치는 빌릴 때 쓴다).
+function FlaskExplosionSlot({ slot }) {
+  const [splashMat] = flaskExplosionMaterials.get()[slot.index]
+  const refs = slot.refs
+  return (
+    <mesh ref={(node) => { refs.mesh = node }} visible={false} rotation={[-Math.PI / 2, 0, 0]} renderOrder={4} material={splashMat} geometry={getWeaponGeo('circle', 0.5, 48)} />
+  )
+}
+
+// 슬롯 = 예전 ChemicalZone의 원판·코어(+ Stage 3 벽 덧칠 사본, 원판의 자식이라 원판 크기를 따른다).
+function ChemicalZoneSlot({ slot, wallOverlay }) {
+  const [poolMat, coreMat, poolOverlayMat, coreOverlayMat] = flaskZoneMaterials.get()[slot.index]
+  const refs = slot.refs
+  return (
+    <group ref={(node) => { refs.group = node }} visible={false}>
       {/* 웅덩이 본체 — 산성 그린 반투명 원판 */}
-      <mesh ref={poolRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, FLASK_ZONE_POOL_Y, 0]} renderOrder={1} geometry={getWeaponGeo('circle', 1, 40)}>
-        <meshBasicMaterial color={0x46c81e} transparent opacity={0.46} depthWrite={false} side={THREE.DoubleSide} {...FLASK_ZONE_POLYGON_OFFSET} />
+      <mesh ref={(node) => { refs.pool = node }} rotation={[-Math.PI / 2, 0, 0]} position={[0, FLASK_ZONE_POOL_Y, 0]} renderOrder={1} material={poolMat} geometry={getWeaponGeo('circle', 1, 40)}>
         {wallOverlay && (
-          <mesh ref={poolOverlayRef} name="flask-zone-pool-wall-overlay" renderOrder={WALL_PUDDLE_OVERLAY_RENDER_ORDER.pool} geometry={getWeaponGeo('circle', 1, 40)}>
-            <meshBasicMaterial color={0x46c81e} opacity={0.46} side={THREE.DoubleSide} {...FLASK_WALL_OVERLAY_PROPS} />
-          </mesh>
+          <mesh ref={(node) => { refs.poolOverlay = node }} name="flask-zone-pool-wall-overlay" renderOrder={WALL_PUDDLE_OVERLAY_RENDER_ORDER.pool} material={poolOverlayMat} geometry={getWeaponGeo('circle', 1, 40)} />
         )}
       </mesh>
       {/* 중심 발광 코어 — 더 밝은 라임 */}
-      <mesh ref={coreRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, FLASK_ZONE_CORE_Y, 0]} renderOrder={2} geometry={getWeaponGeo('circle', 1, 32)}>
-        <meshBasicMaterial color={0x86ff4f} transparent opacity={0.5} depthWrite={false} side={THREE.DoubleSide} {...FLASK_ZONE_POLYGON_OFFSET} />
+      <mesh ref={(node) => { refs.core = node }} rotation={[-Math.PI / 2, 0, 0]} position={[0, FLASK_ZONE_CORE_Y, 0]} renderOrder={2} material={coreMat} geometry={getWeaponGeo('circle', 1, 32)}>
         {wallOverlay && (
-          <mesh ref={coreOverlayRef} name="flask-zone-core-wall-overlay" renderOrder={WALL_PUDDLE_OVERLAY_RENDER_ORDER.core} geometry={getWeaponGeo('circle', 1, 32)}>
-            <meshBasicMaterial color={0x86ff4f} opacity={0.5} side={THREE.DoubleSide} {...FLASK_WALL_OVERLAY_PROPS} />
-          </mesh>
+          <mesh ref={(node) => { refs.coreOverlay = node }} name="flask-zone-core-wall-overlay" renderOrder={WALL_PUDDLE_OVERLAY_RENDER_ORDER.core} material={coreOverlayMat} geometry={getWeaponGeo('circle', 1, 32)} />
         )}
       </mesh>
     </group>
   )
 }
 
-function FlaskExplosion({ id, x, z, radius, onDone }) {
-  const meshRef = useRef(null)
-  const ageRef = useRef(0)
+// 예전 FlaskProjectile의 usePlayingFrame 본문(한 고정 스텝). 그룹 쓰기는 entry.look에 담는다.
+function stepFlask(entry, delta, onExplode) {
+  if (entry.exploded) return
+  entry.age += delta
+  const { start, target } = entry
+  const look = entry.look
+  const t = Math.min(1, entry.age / FLASK_FLIGHT_DURATION)
+  const ease = 1 - Math.pow(1 - t, 2)
 
-  // 화면 연출만 한다(나이에 비례한 크기·투명도) — 렌더 프레임당 한 번, 같은 누적 시간.
-  usePlayingVisualFrame((_, delta) => {
-    ageRef.current += delta
-    const t = Math.min(1, ageRef.current / 0.36)
-    if (meshRef.current) {
-      meshRef.current.scale.setScalar(0.2 + radius * 2 * t)
-      meshRef.current.material.opacity = 0.38 * (1 - t)
-    }
-    if (t >= 1) onDone(id)
-  })
+  look.x = THREE.MathUtils.lerp(start[0], target.x, ease)
+  look.z = THREE.MathUtils.lerp(start[2], target.z, ease)
+  look.y = start[1] + Math.sin(t * Math.PI) * 1.55 - t * 0.25
+  look.rx += delta * 5.2
+  look.ry += delta * 7.4
+  look.rz -= delta * 6.6
 
-  return (
-    <mesh ref={meshRef} rotation={[-Math.PI / 2, 0, 0]} position={[x, 0.07, z]} renderOrder={4} geometry={getWeaponGeo('circle', 0.5, 48)}>
-      <meshBasicMaterial color={0x6dff7a} transparent opacity={0.38} depthWrite={false} side={THREE.DoubleSide} />
-    </mesh>
-  )
+  if (t >= 1) {
+    entry.exploded = true
+    const { radius, damage, zoneRadius, zoneDurationMs, zoneTickDamage, critChance, critMultiplier } = entry
+    onExplode(entry, { x: target.x, z: target.z, radius, damage, zoneRadius, zoneDurationMs, zoneTickDamage, critChance, critMultiplier })
+  }
+}
+
+// 예전 ChemicalZone의 usePlayingFrame 본문(한 고정 스텝). 원판 쓰기는 entry.look에 담는다.
+function stepZone(entry, delta) {
+  if (entry.done) return
+  entry.age += delta
+  const { x, z, radius, durationMs, tickDamage, critChance, critMultiplier } = entry
+  const ageMs = entry.age * 1000
+
+  if (ageMs >= durationMs) {
+    entry.done = true
+    return
+  }
+
+  // 1초마다 웅덩이 위 좀비 전원에게 틱 데미지 (넉백 없음 — 지속 피해 존)
+  entry.tickTimer += delta * 1000
+  if (entry.tickTimer >= ZONE_TICK_MS) {
+    entry.tickTimer -= ZONE_TICK_MS
+    const hitCount = applyRadialDamage({ x, z, radius, damage: tickDamage, knockback: 0, knockbackMs: 0, critChance, critMultiplier, weaponKey: 'scienceFlask' })
+    if (hitCount > 0) emitSfx({ id: 'flaskTick', volume: 0.18 })
+  }
+
+  // 표면 일렁임 + 종료 직전 페이드아웃
+  const remainSec = durationMs / 1000 - entry.age
+  const fade = Math.min(1, remainSec / ZONE_FADE_SEC)
+  const wobble = 1 + Math.sin(entry.age * 3.1) * 0.025
+  const look = entry.look
+  look.poolScale = radius * wobble
+  look.poolOpacity = 0.46 * fade
+  look.coreScale = radius * 0.62 * (2 - wobble)
+  look.coreOpacity = 0.5 * fade
+}
+
+// 예전 FlaskExplosion의 usePlayingVisualFrame 본문(화면 연출만).
+function stepFlaskExplosion(entry, delta) {
+  entry.age += delta
+  const t = Math.min(1, entry.age / 0.36)
+  const mesh = entry.visual?.refs.mesh
+  if (mesh) {
+    mesh.scale.setScalar(0.2 + entry.radius * 2 * t)
+    mesh.material.opacity = 0.38 * (1 - t)
+  }
+  if (t >= 1) entry.done = true
+}
+
+// 슬롯 초기 상태 = 예전 새 마운트(그룹 위치 start, 회전 0).
+function resetFlaskSlot(slot, entry) {
+  const group = slot.refs.group
+  if (!group) return
+  group.visible = false
+  group.position.set(entry.start[0], entry.start[1], entry.start[2])
+  group.rotation.set(0, 0, 0)
+}
+
+function applyFlaskLook(slot, look) {
+  const group = slot.refs.group
+  if (!group) return
+  group.visible = true
+  group.position.set(look.x, look.y, look.z)
+  group.rotation.set(look.rx, look.ry, look.rz)
+}
+
+// 예전 컴포넌트는 마운트된 프레임(발사 다음 렌더 프레임)부터 그려졌다 — 그 프레임에 고정 스텝이 0번이면(120Hz) 새 마운트 모습 그대로.
+// 슬롯도 그 프레임부터 보이고, 아직 안 돈 항목은 빌릴 때 맞춘 새 마운트 모습을 보인다.
+function isEntryShown(entry, frame) {
+  return frame - entry.bornFrame >= entry.startDelayFrames
+}
+
+function hideFlaskSlot(slot) {
+  if (slot?.refs.group) slot.refs.group.visible = false
+}
+
+function resetFlaskExplosionSlot(slot, entry) {
+  const mesh = slot.refs.mesh
+  if (!mesh) return
+  mesh.visible = false
+  mesh.position.set(entry.x, 0.07, entry.z)
+  mesh.scale.setScalar(1)
+  mesh.material.opacity = 0.38
+}
+
+function hideFlaskExplosionSlot(slot) {
+  if (slot?.refs.mesh) slot.refs.mesh.visible = false
+}
+
+function setOpacity(mesh, opacity) {
+  if (mesh) mesh.material.opacity = opacity
+}
+
+// 슬롯 초기 상태 = 예전 새 마운트(그룹 위치 (x, 0, z), 원판 크기 1, 재질 투명도 JSX 값).
+function resetZoneSlot(slot, entry) {
+  const { group, pool, core, poolOverlay, coreOverlay } = slot.refs
+  if (!group) return
+  group.visible = false
+  group.position.set(entry.x, 0, entry.z)
+  if (pool) pool.scale.setScalar(1)
+  if (core) core.scale.setScalar(1)
+  setOpacity(pool, 0.46)
+  setOpacity(core, 0.5)
+  setOpacity(poolOverlay, 0.46)
+  setOpacity(coreOverlay, 0.5)
+}
+
+function applyZoneLook(slot, look) {
+  const { group, pool, core, poolOverlay, coreOverlay } = slot.refs
+  if (!group) return
+  group.visible = true
+  if (pool) {
+    pool.scale.setScalar(look.poolScale)
+    pool.material.opacity = look.poolOpacity
+  }
+  if (core) {
+    core.scale.setScalar(look.coreScale)
+    core.material.opacity = look.coreOpacity
+  }
+  setOpacity(poolOverlay, look.poolOpacity)
+  setOpacity(coreOverlay, look.coreOpacity)
+}
+
+function hideZoneSlot(slot) {
+  if (slot?.refs.group) slot.refs.group.visible = false
 }
 
 export function ScienceFlaskSplash() {
-  const [flasks, setFlasks] = useState([])
-  const [explosions, setExplosions] = useState([])
-  const [zones, setZones] = useState([])
+  const frameRef = useRenderFrameCounter()
+  const flaskPool = useMemo(() => createEffectSlotPool(FLASK_PROJECTILE_SLOTS, 'flask'), [])
+  const explosionPool = useMemo(() => createEffectSlotPool(FLASK_EXPLOSION_SLOTS, 'flask-explosion'), [])
+  const zonePool = useMemo(() => createEffectSlotPool(FLASK_ZONE_SLOTS, 'flask-zone'), [])
+  // 플라스크·튐·웅덩이 항목을 만든 순서대로(= 예전 컴포넌트 마운트 순서 = 예전 프레임 콜백 순서).
+  const effectsRef = useRef([])
   const activeFlasksRef = useRef([])
   const lastFireRef = useRef(0)
   const phase = useGameStore((s) => s.phase)
   const weapons = useGameStore((s) => s.weapons)
   const wallOverlay = useGameStore((s) => WALL_PUDDLE_STAGES.includes(s.currentStageId))
 
-  // A replacement card can drop the weapon while a shot is in the air. Rendering null unmounts it
-  // without its onExplode/onExpire, so the entry stayed in the list and re-acquiring the weapon
-  // relaunched it from its old spot (same bug class as balanceqa F1 for onigiri/miniRosari).
-  // Damaging chemical zones are cleared too, otherwise they restart their full 5 s of ticks.
+  // A replacement card can drop the weapon while a shot is in the air. The old per-shot components unmounted
+  // without their onExplode/onExpire, so the lists are cleared here (same bug class as balanceqa F1 for
+  // onigiri/miniRosari). Damaging chemical zones are cleared too, otherwise they restart their full 5 s of ticks.
   const active = !!weapons.scienceFlask?.active
   useEffect(() => {
     if (active) return
     activeFlasksRef.current = []
-    setFlasks([])
-    setExplosions([])
-    setZones([])
-  }, [active])
+    effectsRef.current = []
+    flaskPool.releaseAll()
+    explosionPool.releaseAll()
+    zonePool.releaseAll()
+  }, [active, flaskPool, explosionPool, zonePool])
 
-  const removeExplosion = useCallback((id) => {
-    setExplosions((prev) => prev.filter((item) => item.id !== id))
-  }, [])
-
-  const removeZone = useCallback((id) => {
-    setZones((prev) => prev.filter((item) => item.id !== id))
-  }, [])
-
-  const explode = useCallback((id, blast) => {
-    activeFlasksRef.current = activeFlasksRef.current.filter((item) => item.id !== id)
-    setFlasks([...activeFlasksRef.current])
+  const explode = useCallback((entry, blast) => {
+    activeFlasksRef.current = activeFlasksRef.current.filter((item) => item !== entry)
+    hideFlaskSlot(entry.visual)
+    flaskPool.release(entry.visual)
 
     emitSfx({ id: 'flaskHit', volume: 0.65 })
     applyRadialDamage({
@@ -248,14 +333,21 @@ export function ScienceFlaskSplash() {
       weaponKey: 'scienceFlask',
     })
 
-    setExplosions((prev) => [...prev, { id, x: blast.x, z: blast.z, radius: blast.radius }])
+    // 예전 setExplosions·setZones(useState) 커밋 다음 프레임에 마운트됐다 → startDelayFrames 1.
+    const bornFrame = frameRef.current
+    const explosion = { kind: 'explosion', id: entry.id, x: blast.x, z: blast.z, radius: blast.radius, age: 0, done: false, bornFrame, startDelayFrames: 1, clock: null, visual: null }
+    resetFlaskExplosionSlot(explosionPool.acquire(explosion), explosion)
     // 깨진 자리에 화학 웅덩이 존 생성 (쿨다운 2.8s < 지속 5s+ → 다중 존 허용)
-    setZones((prev) => [...prev, {
-      id, x: blast.x, z: blast.z,
+    const zone = {
+      kind: 'zone', id: entry.id, x: blast.x, z: blast.z,
       radius: blast.zoneRadius, durationMs: blast.zoneDurationMs, tickDamage: blast.zoneTickDamage,
       critChance: blast.critChance, critMultiplier: blast.critMultiplier,
-    }])
-  }, [])
+      age: 0, tickTimer: 0, done: false, bornFrame, startDelayFrames: 1, clock: null, visual: null,
+      look: { poolScale: 1, poolOpacity: 0.46, coreScale: 1, coreOpacity: 0.5 },
+    }
+    resetZoneSlot(zonePool.acquire(zone), zone)
+    effectsRef.current.push(explosion, zone)
+  }, [flaskPool, explosionPool, zonePool, frameRef])
 
   usePlayingFrame(({ clock }) => {
     const w = weapons.scienceFlask
@@ -269,11 +361,13 @@ export function ScienceFlaskSplash() {
     lastFireRef.current = now
     emitSfx({ id: 'flaskFire' })
 
+    const start = [playerPos.x, playerPos.y + 0.36, playerPos.z]
     const next = {
+      kind: 'flask',
       id: ++_flaskId,
-      start: [playerPos.x, playerPos.y + 0.36, playerPos.z],
+      start,
       target: { x: target.x, z: target.z },
-      // 발사 게이트(167줄)와 동일한 폴백을 둬, radius가 undefined여도 폭발 거리 판정이
+      // 발사 게이트와 동일한 폴백을 둬, radius가 undefined여도 폭발 거리 판정이
       // NaN(전 적 타격)이 되지 않게 한다.
       radius: w.radius ?? 1.6,
       damage: w.damage ?? 7.5,
@@ -283,35 +377,71 @@ export function ScienceFlaskSplash() {
       zoneTickDamage: w.zoneTickDamage ?? 1.5,
       critChance: w.critChance,
       critMultiplier: w.critMultiplier,
+      // 예전 setFlasks(useState) 커밋 다음 프레임에 마운트됐다.
+      bornFrame: frameRef.current, startDelayFrames: 1, clock: null, visual: null,
+      age: 0, exploded: false,
+      look: { x: start[0], y: start[1], z: start[2], rx: 0, ry: 0, rz: 0 },
     }
+    resetFlaskSlot(flaskPool.acquire(next), next)
     activeFlasksRef.current = [next]
-    setFlasks([next])
+    effectsRef.current.push(next)
+  })
+
+  // 예전 플라스크·튐·웅덩이 컴포넌트들의 프레임 콜백(마운트 순서 그대로). 무기를 놓으면 예전처럼 아무것도 돌지 않는다.
+  usePlayingRawFrame((_, delta) => {
+    if (!weapons.scienceFlask?.active) return
+    const frame = frameRef.current
+    const list = effectsRef.current
+    let anyDone = false
+    // 착탄이 같은 루프 안에서 튐·웅덩이를 덧붙인다 — 이번 프레임에는 아직 돌지 않는다(startDelayFrames).
+    for (let i = 0; i < list.length; i += 1) {
+      const entry = list[i]
+      if (entry.kind === 'flask') {
+        if (entry.exploded) { anyDone = true; continue }
+        runEntryFixedSteps(entry, frame, delta, (e, fixedDelta) => stepFlask(e, fixedDelta, explode))
+        if (entry.exploded) anyDone = true
+        else if (entry.visual && isEntryShown(entry, frame)) applyFlaskLook(entry.visual, entry.look)
+      } else if (entry.kind === 'zone') {
+        if (entry.done) { anyDone = true; continue }
+        runEntryFixedSteps(entry, frame, delta, stepZone)
+        if (entry.done) {
+          anyDone = true
+          hideZoneSlot(entry.visual)
+          zonePool.release(entry.visual)
+        } else if (entry.visual && isEntryShown(entry, frame)) applyZoneLook(entry.visual, entry.look)
+      } else {
+        if (entry.done) { anyDone = true; continue }
+        if (entry.visual?.refs.mesh && isEntryShown(entry, frame)) entry.visual.refs.mesh.visible = true
+        runEntryVisualFrame(entry, frame, delta, stepFlaskExplosion)
+        if (entry.done) {
+          anyDone = true
+          hideFlaskExplosionSlot(entry.visual)
+          explosionPool.release(entry.visual)
+        }
+      }
+    }
+    if (anyDone) effectsRef.current = effectsRef.current.filter((entry) => !entry.exploded && !entry.done)
   })
 
   if (!weapons.scienceFlask?.active) return null
 
   return (
     <>
-      {flasks.map((flask) => (
-        <FlaskProjectile key={flask.id} {...flask} onExplode={explode} />
-      ))}
-      {explosions.map((explosion) => (
-        <FlaskExplosion key={explosion.id} {...explosion} onDone={removeExplosion} />
-      ))}
-      {zones.map((zone) => (
-        <ChemicalZone key={zone.id} {...zone} wallOverlay={wallOverlay} onDone={removeZone} />
-      ))}
+      {flaskPool.slots.map((slot) => <FlaskProjectileSlot key={slot.index} slot={slot} />)}
+      {explosionPool.slots.map((slot) => <FlaskExplosionSlot key={slot.index} slot={slot} />)}
+      {zonePool.slots.map((slot) => <ChemicalZoneSlot key={slot.index} slot={slot} wallOverlay={wallOverlay} />)}
     </>
   )
 }
 
-// 진입 예열(lib/runtimePrewarm.js, 2026-12-20 일반성 규칙): 플라스크 웅덩이·벽 덧칠·튐(투명 양면)은 던질 때마다 마운트된다. 유리(투명 툰)는 모델 싱글턴 재질을 그대로 붙인다(버리지 않는다).
-// 무기 풀(stageRunProfile.weaponIds)에 이 무기가 있는 스테이지면 같은 키의 숨긴 스텁을 진입 때 붙여 둔다.
+// 진입 예열(lib/runtimePrewarm.js, 2026-12-20 일반성 규칙): 웅덩이·벽 덧칠·튐(투명 양면)의 슬롯 재질과 유리(투명 툰) 모델 재질.
+// 무기 풀(stageRunProfile.weaponIds)에 이 무기가 있는 스테이지면 게임이 쓰는 바로 그 객체를 숨긴 스텁에 붙여 진입 때 컴파일한다
+// (공유 재질이라 스텁이 버리지 않는다). 이후 판 도중 재질을 새로 만들지 않는다.
 registerPrewarm({
   key: 'weapon-fx:Flask.jsx',
   when: { weapons: ['scienceFlask'] },
-  create: () => createMaterialStubs('science-flask-fx', [
-    () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }),
-  ], { shared: [getFlaskAssets().glassMat] }),
+  create: () => createMaterialStubs('science-flask-fx', [], {
+    shared: [...flaskZoneMaterials.all(), ...flaskExplosionMaterials.all(), getFlaskAssets().glassMat],
+  }),
   source: 'components/Weapons/Flask.jsx',
 })

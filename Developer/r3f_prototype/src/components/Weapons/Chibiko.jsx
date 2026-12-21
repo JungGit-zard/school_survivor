@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { emitSfx } from '../../lib/sfxEvents.js'
 import * as THREE from 'three'
 import { useGameStore } from '../../store/useGameStore.js'
@@ -12,7 +12,7 @@ import {
 import { usePlayingFrame } from '../../lib/usePlayingFrame.js'
 import { createWeaponTargetScratch, resolveWeaponTarget, scanClosestEnemiesInto, scanSweptCapsuleEnemiesInto } from '../../lib/weaponTargeting.js'
 import { applyEnemyHit, isEnemyHitLive } from '../../lib/weaponCollision.js'
-import { useDeferredProjectileState } from '../../lib/useDeferredProjectileState.js'
+import { createEffectSlotPool, runEntryFixedSteps, usePlayingRawFrame, useRenderFrameCounter } from '../../lib/effectSlotPool.js'
 import { outlineMat, toonMat, inflateScale } from '../../lib/toon.js'
 import { getWeaponGeo, lazyWeaponAssets } from '../../lib/weaponModelCache.js'
 import StudioTunedGroup, { composeStudioPartPosition, composeStudioPartRotation } from '../StudioTunedGroup.jsx'
@@ -117,7 +117,7 @@ export function ChibikoModel({ attackPhaseRef }) {
   )
 }
 
-// 치비코 연필은 던질 때마다 마운트된다. 재질·지오메트리는 모듈 싱글턴으로 공유한다.
+// 치비코 연필 슬롯(아래 풀)이 모두 이 재질·지오메트리 모듈 싱글턴을 공유한다.
 // 연필 무기(Pencil.jsx getPencilModelAssets)의 재질과는 일부러 나눈다 — 그쪽은 Studio 튜닝이
 // 제자리에서 정규화하고(emissive 등), 이 모델은 StudioTunedGroup 밖이라 원래 값 그대로 그려야 한다.
 const getChibikoPencilAssets = lazyWeaponAssets(() => ({
@@ -144,72 +144,116 @@ export function ChibikoPencilModel() {
   )
 }
 
-function ChibikoPencilProjectile({ id, position, yaw, damage, speed, targetIndex, targetGeneration, targetSpecial, critChance, critMultiplier, onExpire }) {
-  const visualRef = useRef()
-  const hitRef = useRef(false)
-  const targetRef = useRef({ index: targetIndex, generation: targetGeneration, special: targetSpecial })
-  const sweepScratchRef = useRef(createWeaponTargetScratch(1))
-  // vfxKey: Terry 2026-11-15 pick — Kenney star_06 + circle_02 on every zombie Chibiko's pencil hits.
-  const impactRef = useRef({ critChance, critMultiplier, vfxKey: 'chibiko' })
-  const ageRef = useRef(0)
-  const positionRef = useRef({ x: position[0], y: position[1], z: position[2] })
+// ── 치비코 연필 풀(2026-12-21, graphics-methodology 3.2·3.3·3.8) ─────────────────────────────────────
+// 예전: 던질 때마다 ChibikoPencilProjectile(그룹 + 메시 6개 + 프레임 콜백)을 React로 마운트했다. 지금: 치비코를 장착할 때
+// 연필 슬롯을 고정 개수만 마운트해 숨겨 두고, 연필 한 자루 = 평범한 목록 항목이 슬롯을 빌려 ref로 그린다.
+// 게임 로직은 예전 usePlayingFrame 본문 그대로(stepChibikoPencil) 항목마다 자기 고정 스텝 시계로 돈다
+// (useDeferredProjectileState의 rAF 커밋 다음 프레임 = 발사 2프레임 뒤부터, lib/effectSlotPool.js).
+// 재질·지오메트리는 원래도 모듈 싱글턴(getChibikoPencilAssets·getWeaponGeo)이라 슬롯이 모두 같은 객체를 쓴다 — 새 재질 없음.
+// 슬롯 수: 발사 게이트가 목록이 비었을 때만(activeProjectilesRef.length > 0 → return) 한 번에 projectileCount ≤ 2개를 던지고,
+// 끝난 연필은 그 자리에서 슬롯을 돌려주므로 동시에 날아가는 연필은 최대 2개다.
+export const CHIBIKO_PENCIL_SLOTS = 2
+let _activeChibikoPool = null
+// 테스트용: 지금 화면에 있는 치비코 연필 수 = 풀의 사용 중 슬롯 수(liveCount()).
+export function getActiveChibikoPool() {
+  return _activeChibikoPool
+}
 
-  const hitEnemy = (rb, generation) => {
-    if (hitRef.current || !isEnemyHitLive(rb, generation)) return false
-    const impact = impactRef.current
-    impact.critChance = critChance
-    impact.critMultiplier = critMultiplier
-    if (!applyEnemyHit(rb, generation, damage, impact)) return false
-    hitRef.current = true
-    emitSfx({ id: 'chibikoHit', volume: 0.42 })
-    onExpire(id)
-    return true
+// 슬롯 하나 = 예전 ChibikoPencilProjectile의 그림 트리 그대로(같은 자식 순서). 치비코 장착 때 한 번 마운트된다.
+function ChibikoPencilSlot({ slot }) {
+  return (
+    <group ref={(node) => { slot.refs.group = node }} visible={false}>
+      <ChibikoPencilModel />
+    </group>
+  )
+}
+
+function createChibikoPencilEntry(spec, bornFrame) {
+  const { position, yaw, targetIndex, targetGeneration, targetSpecial, critChance, critMultiplier } = spec
+  return {
+    ...spec,
+    bornFrame,
+    startDelayFrames: 2, // 예전 useDeferredProjectileState: rAF 커밋 → 다음 프레임에 첫 콜백
+    clock: null,
+    visual: null,
+    slotTaken: false,
+    done: false,
+    hit: false,
+    target: { index: targetIndex, generation: targetGeneration, special: targetSpecial },
+    sweepScratch: createWeaponTargetScratch(1),
+    // vfxKey: Terry 2026-11-15 pick — Kenney star_06 + circle_02 on every zombie Chibiko's pencil hits.
+    impact: { critChance, critMultiplier, vfxKey: 'chibiko' },
+    age: 0,
+    pos: { x: position[0], y: position[1], z: position[2] },
+    // 예전 프레임 콜백이 그룹에 바로 쓰던 값. 렌더 프레임마다 슬롯에 옮긴다(마지막 스텝 값 = 예전 화면).
+    look: { x: position[0], y: position[1], z: position[2], yaw, dirty: false },
+  }
+}
+
+// 예전 ChibikoPencilProjectile의 hitEnemy. onExpire = 예전 onExpire(id) 자리.
+function hitChibikoEnemy(entry, rb, generation, onExpire) {
+  const { damage, critChance, critMultiplier } = entry
+  if (entry.hit || !isEnemyHitLive(rb, generation)) return false
+  const impact = entry.impact
+  impact.critChance = critChance
+  impact.critMultiplier = critMultiplier
+  if (!applyEnemyHit(rb, generation, damage, impact)) return false
+  entry.hit = true
+  emitSfx({ id: 'chibikoHit', volume: 0.42 })
+  onExpire(entry)
+  return true
+}
+
+// 예전 ChibikoPencilProjectile의 usePlayingFrame 본문(한 고정 스텝). 그룹 쓰기는 entry.look에 담는다.
+function stepChibikoPencil(entry, delta, onExpire) {
+  if (entry.done || entry.hit) return
+  const { speed } = entry
+  entry.age += delta
+  if (entry.age > 3.2) {
+    onExpire(entry)
+    return
+  }
+  const target = entry.target
+  const targetRb = resolveWeaponTarget(target.index, target.generation, target.special)
+  if (!targetRb || !isEnemyHitLive(targetRb, target.generation)) {
+    onExpire(entry)
+    return
   }
 
-  usePlayingFrame((_, delta) => {
-    if (hitRef.current) return
-    ageRef.current += delta
-    if (ageRef.current > 3.2) {
-      onExpire(id)
-      return
-    }
-    const target = targetRef.current
-    const targetRb = resolveWeaponTarget(target.index, target.generation, target.special)
-    if (!targetRb || !isEnemyHitLive(targetRb, target.generation)) {
-      onExpire(id)
-      return
-    }
+  const p = entry.pos
+  const t = targetRb.translation()
+  const dx = t.x - p.x
+  const dz = t.z - p.z
+  const len = Math.hypot(dx, dz)
+  if (len < 0.001) return
 
-    const p = positionRef.current
-    const t = targetRb.translation()
-    const dx = t.x - p.x
-    const dz = t.z - p.z
-    const len = Math.hypot(dx, dz)
-    if (len < 0.001) return
+  const vx = (dx / len) * speed
+  const vz = (dz / len) * speed
+  const nextX = p.x + vx * delta
+  const nextZ = p.z + vz * delta
+  const sweepScratch = entry.sweepScratch
+  const hitCount = scanSweptCapsuleEnemiesInto(sweepScratch, p.x, p.z, nextX, nextZ, 0.32, 1)
+  p.x = nextX
+  p.z = nextZ
+  const look = entry.look
+  look.x = p.x; look.y = p.y; look.z = p.z
+  look.yaw = Math.atan2(vx, vz)
+  look.dirty = true
+  if (hitCount > 0) {
+    const special = sweepScratch.special[0]
+    const generation = special ? (sweepScratch.generations[0] || null) : sweepScratch.generations[0]
+    hitChibikoEnemy(entry, special ?? resolveWeaponTarget(sweepScratch.indices[0], generation, null), generation, onExpire)
+  }
+}
 
-    const vx = (dx / len) * speed
-    const vz = (dz / len) * speed
-    const nextX = p.x + vx * delta
-    const nextZ = p.z + vz * delta
-    const sweepScratch = sweepScratchRef.current
-    const hitCount = scanSweptCapsuleEnemiesInto(sweepScratch, p.x, p.z, nextX, nextZ, 0.32, 1)
-    p.x = nextX
-    p.z = nextZ
-    if (visualRef.current) {
-      visualRef.current.position.set(p.x, p.y, p.z)
-      visualRef.current.rotation.y = Math.atan2(vx, vz)
-    }
-    if (hitCount > 0) {
-      const special = sweepScratch.special[0]
-      const generation = special ? (sweepScratch.generations[0] || null) : sweepScratch.generations[0]
-      hitEnemy(special ?? resolveWeaponTarget(sweepScratch.indices[0], generation, null), generation)
-    }
-  })
-
-  return <group ref={visualRef} position={position} rotation={[0, yaw, 0]}><ChibikoPencilModel /></group>
+function hideChibikoPencilSlot(slot) {
+  if (slot?.refs.group) slot.refs.group.visible = false
 }
 
 export function ChibikoWeapon() {
+  const frameRef = useRenderFrameCounter()
+  const pencilPool = useMemo(() => createEffectSlotPool(CHIBIKO_PENCIL_SLOTS, 'chibiko-pencil'), [])
+  const pencilsRef = useRef([])
   const groupRef = useRef()
   const posRef = useRef(new THREE.Vector3())
   const targetRef = useRef(new THREE.Vector3())
@@ -219,15 +263,31 @@ export function ChibikoWeapon() {
   const targetYawRef = useRef(0)
   const lastFireRef = useRef(0)
   const targetScratchRef = useRef(createWeaponTargetScratch(1))
-  const [projectiles, activeProjectilesRef, requestProjectiles, expire] = useDeferredProjectileState()
   const weapons = useGameStore((s) => s.weapons)
+
+  useEffect(() => {
+    _activeChibikoPool = pencilPool
+    return () => { if (_activeChibikoPool === pencilPool) _activeChibikoPool = null }
+  }, [pencilPool])
+
+  // 예전 onExpire(id) + 언마운트(그룹이 사라짐).
+  const expirePencil = useCallback((entry) => {
+    if (entry.done) return
+    entry.done = true
+    hideChibikoPencilSlot(entry.visual)
+    pencilPool.release(entry.visual)
+  }, [pencilPool])
 
   // Dropped by a replacement card mid-flight: clear the in-flight pencils so re-acquiring Chibiko does
   // not relaunch them from their old spot (same bug class as balanceqa F1).
   const active = !!weapons.chibiko?.active
   useEffect(() => {
-    if (!active) requestProjectiles([])
-  }, [active, requestProjectiles])
+    if (active) return
+    const pencils = pencilsRef.current
+    pencilsRef.current = []
+    for (let i = 0; i < pencils.length; i += 1) expirePencil(pencils[i])
+    pencilPool.releaseAll()
+  }, [active, expirePencil, pencilPool])
 
   usePlayingFrame(({ clock }, delta) => {
     const w = weapons.chibiko
@@ -264,7 +324,7 @@ export function ChibikoWeapon() {
 
     const attack = createChibikoAttackConfig(w)
     if (now - lastFireRef.current < attack.cooldown) return
-    if (activeProjectilesRef.current.length > 0) return
+    if (pencilsRef.current.length > 0) return
 
     const targetScratch = targetScratchRef.current
     if (scanClosestEnemiesInto(targetScratch, attack.range, 1) === 0) return
@@ -283,9 +343,10 @@ export function ChibikoWeapon() {
     emitSfx({ id: 'chibikoFire' })
 
     const projectileCount = Math.max(1, Math.min(2, Math.floor(attack.projectileCount ?? 1)))
-    const nextProjectiles = Array.from({ length: projectileCount }, (_, index) => {
+    const bornFrame = frameRef.current
+    pencilsRef.current = Array.from({ length: projectileCount }, (_, index) => {
       const side = projectileCount === 1 ? 0 : (index === 0 ? -1 : 1)
-      return {
+      return createChibikoPencilEntry({
         id: ++_chibikoPencilId,
         position: [
           posRef.current.x + Math.sin(yaw) * 0.22 + Math.cos(yaw) * side * 0.11,
@@ -300,10 +361,43 @@ export function ChibikoWeapon() {
         targetSpecial: special,
         critChance: w.critChance,
         critMultiplier: w.critMultiplier,
-      }
+      }, bornFrame)
     })
+  })
 
-    requestProjectiles(nextProjectiles)
+  // 예전 연필 컴포넌트들의 프레임 콜백(던진 순서대로).
+  usePlayingRawFrame((_, delta) => {
+    const frame = frameRef.current
+    const pencils = pencilsRef.current
+    let anyDone = false
+    for (let i = 0; i < pencils.length; i += 1) {
+      const entry = pencils[i]
+      if (entry.done) { anyDone = true; continue }
+      // 슬롯 초기 상태 = 예전 새 마운트(position = 던진 자리, rotation [0, yaw, 0]).
+      if (!entry.slotTaken && frame - entry.bornFrame >= entry.startDelayFrames) {
+        entry.slotTaken = true
+        const slot = pencilPool.acquire(entry)
+        const group = slot.refs.group
+        if (group) {
+          group.position.set(entry.position[0], entry.position[1], entry.position[2])
+          group.rotation.set(0, entry.yaw, 0)
+        }
+      }
+      runEntryFixedSteps(entry, frame, delta, (e, fixedDelta) => stepChibikoPencil(e, fixedDelta, expirePencil))
+      if (entry.done) { anyDone = true; continue }
+      const group = entry.visual?.refs.group
+      if (group) {
+        // 첫 프레임부터 보인다(예전 컴포넌트가 처음 그려진 프레임). 위치는 그 프레임 마지막 스텝 값.
+        group.visible = true
+        const look = entry.look
+        if (look.dirty) {
+          look.dirty = false
+          group.position.set(look.x, look.y, look.z)
+          group.rotation.y = look.yaw
+        }
+      }
+    }
+    if (anyDone) pencilsRef.current = pencilsRef.current.filter((e) => !e.done)
   })
 
   if (!weapons.chibiko?.active) return null
@@ -313,9 +407,7 @@ export function ChibikoWeapon() {
       <group ref={groupRef} scale={[0.255, 0.255, 0.255]}>
         <ChibikoModel attackPhaseRef={attackPhaseRef} />
       </group>
-      {projectiles.map((projectile) => (
-        <ChibikoPencilProjectile key={projectile.id} {...projectile} onExpire={expire} />
-      ))}
+      {pencilPool.slots.map((slot) => <ChibikoPencilSlot key={slot.index} slot={slot} />)}
     </>
   )
 }

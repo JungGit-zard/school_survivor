@@ -47,8 +47,10 @@ describe('StunGun projectile visual pose', () => {
 
     expect(source).toContain('export function getStunBoltVisualPose(dx, dz)')
     expect(source).toContain('const pose = getStunBoltVisualPose(dx, dz)')
-    expect(source).toContain('groupRef.current.rotation.set(pose.x, pose.y, pose.z, pose.order)')
-    expect(source).not.toContain('groupRef.current.rotation.y = Math.atan2(dx, dz)')
+    // 볼트 스텝(예전 StunBoltProjectile 프레임 콜백)이 자세 전체를 담고, 그림 슬롯이 그 자세를 그대로 쓴다(풀, 2026-12-21).
+    expect(source).toMatch(/look\.rx = pose\.x[\s\S]*look\.ry = pose\.y[\s\S]*look\.rz = pose\.z[\s\S]*look\.order = pose\.order/)
+    expect(source).toContain('group.rotation.set(look.rx, look.ry, look.rz, look.order)')
+    expect(source).not.toContain('rotation.y = Math.atan2(dx, dz)')
   })
 })
 
@@ -93,22 +95,24 @@ describe('StunGun chain arc live endpoints', () => {
     }
   })
 
-  it('updates both ChainArcVisual endpoints and segment transforms in its frame loop instead of relying on initial coordinates', () => {
+  it('updates both chain arc endpoints and segment transforms in its frame step instead of relying on initial coordinates', () => {
     const source = readFileSync(new URL('./StunGun.jsx', import.meta.url), 'utf8')
-    const start = source.indexOf('function ChainArcVisual')
-    const end = source.indexOf('\nfunction StunBoltProjectile', start)
+    // 풀(2026-12-21): 예전 ChainArcVisual의 usePlayingFrame 본문 = stepChainArc, 무기의 고정 스텝 루프가 호마다 부른다.
+    const start = source.indexOf('function stepChainArc')
+    const end = source.indexOf('\nconst StunBoltSlot', start)
+    expect(start).toBeGreaterThan(0)
     const chainArcSource = source.slice(start, end)
 
     expect(source).toContain('export function resolveStunArcEndpoint(out, endpoint)')
-    expect(chainArcSource).toContain('usePlayingFrame')
+    expect(source).toContain("runEntryFixedSteps(entry, frame, delta, entry.kind === 'bolt' ? stepBoltFn : stepArcFn)")
+    expect(source).toContain('usePlayingRawFrame')
     expect(chainArcSource).toMatch(/resolveStunArcEndpoint\([^\n]+from/)
     expect(chainArcSource).toMatch(/resolveStunArcEndpoint\([^\n]+to/)
-    expect(chainArcSource).toMatch(/\w+Refs\.current\[i\]\.position\.set/)
-    expect(chainArcSource).toMatch(/\w+Refs\.current\[i\]\.rotation\.y/)
+    expect(chainArcSource).toMatch(/\w+Refs\[i\]\.position\.set/)
+    expect(chainArcSource).toMatch(/\w+Refs\[i\]\.rotation\.y/)
     expect(chainArcSource).not.toContain('}, [fromX, fromZ, toX, toZ])')
-    expect(chainArcSource).toContain('const doneRef = useRef(false)')
-    expect(chainArcSource).toContain('if (doneRef.current) return')
-    expect(chainArcSource).toContain('doneRef.current = true')
+    expect(chainArcSource).toContain('if (entry.done) return')
+    expect(chainArcSource).toContain('entry.done = true')
     expect(chainArcSource).not.toContain('mats.forEach')
   })
 })
@@ -135,9 +139,11 @@ describe('StunGun mobile readability (2026-10-28: nearly invisible on Stage 2)',
     expect(source).not.toContain('toonMat(0xffe840')
   })
 
-  it('shares arc geometry at module level and disposes per-arc materials', () => {
+  it('shares arc geometry at module level and creates arc materials once per slot (no material per arc)', () => {
     expect(source).toContain('const STUN_ARC_UNIT_BOX = new THREE.BoxGeometry(1, 1, 1)')
-    expect(source).toContain('mats.edge.dispose()')
+    // 풀(2026-12-21): 호마다 재질 3개를 만들고 버리던 것을 슬롯마다 한 번(모듈)으로 바꿨다.
+    expect(source).toContain('const stunArcMaterials = createSlotMaterials(STUN_ARC_SLOTS, [')
+    expect(source).not.toMatch(/useMemo\(\(\) => \(\{\s*edge: createStunEffectMaterial/)
     expect(source).not.toContain('<boxGeometry')
   })
 })

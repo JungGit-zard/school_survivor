@@ -64,16 +64,16 @@ describe('Pencil pierce homing release', () => {
 
   it('releases homing immediately after applyEnemyHit succeeds and never resolves a cleared target for steering', () => {
     const source = readFileSync(new URL('./Pencil.jsx', import.meta.url), 'utf8')
-    const tryHitStart = source.indexOf('const tryHit =')
-    const frameStart = source.indexOf('usePlayingFrame', tryHitStart)
+    const tryHitStart = source.indexOf('function tryPencilHit(')
+    const frameStart = source.indexOf('function stepPencil(', tryHitStart)
     const tryHitSource = source.slice(tryHitStart, frameStart)
-    const steeringStart = source.indexOf('const tgt = targetRef.current')
-    const steeringEnd = source.indexOf('const p = positionRef.current', steeringStart)
+    const steeringStart = source.indexOf('const tgt = entry.target')
+    const steeringEnd = source.indexOf('const p = entry.pos', steeringStart)
     const steeringSource = source.slice(steeringStart, steeringEnd)
 
     expect(source).toContain('export function releasePencilHomingTargetAfterHit(target, index, generation, special)')
     expect(tryHitSource).toContain('if (!applyEnemyHit(rb, generation, damage, impact)) return false')
-    expect(tryHitSource).toContain('releasePencilHomingTargetAfterHit(targetRef.current, index, generation, special)')
+    expect(tryHitSource).toContain('releasePencilHomingTargetAfterHit(entry.target, index, generation, special)')
     expect(tryHitSource.indexOf('applyEnemyHit')).toBeLessThan(tryHitSource.indexOf('releasePencilHomingTargetAfterHit'))
     expect(steeringSource).toContain('if (tgt.index >= 0 || tgt.special)')
     expect(steeringSource).toContain('resolveWeaponTarget(tgt.index, tgt.generation, tgt.special)')
@@ -90,9 +90,9 @@ describe('Pencil pierce sweep candidate capacity', () => {
     // With pierce=2, a repeated A can be the first swept candidate. The scan must
     // still include B, while tryHit alone decides that A consumes no remaining hit.
     // The candidate budget stays small: prior hits + the remaining valid hits.
-    expect(source).toContain('const sweepCandidateLimit = Math.min(sweepScratch.indices.length, hitsLeftRef.current + hitCountRef.current)')
+    expect(source).toContain('const sweepCandidateLimit = Math.min(sweepScratch.indices.length, entry.hitsLeft + entry.hitCount)')
     expect(scanCall).toContain('sweepCandidateLimit')
-    expect(scanCall).not.toContain('hitsLeftRef.current')
+    expect(scanCall).not.toContain('entry.hitsLeft')
   })
 })
 

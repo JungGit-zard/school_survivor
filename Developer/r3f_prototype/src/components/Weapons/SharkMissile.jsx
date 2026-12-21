@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { usePlayingFrame } from '../../lib/usePlayingFrame.js'
+import { createEffectSlotPool, runEntryFixedSteps, usePlayingRawFrame, useRenderFrameCounter } from '../../lib/effectSlotPool.js'
 import { emitSfx } from '../../lib/sfxEvents.js'
 import { VFX_BURST, spawnVfxBurst } from '../../lib/vfxBursts.js'
 import * as THREE from 'three'
@@ -30,7 +31,7 @@ function reportSharkMissileDebug(type, payload = {}) {
   window.__sharkMissileDebug.push({ type, payload })
 }
 
-// 상어 미사일은 발사마다 마운트된다. 재질·지오메트리는 모듈 싱글턴으로 모든 발사가 공유한다
+// 상어 미사일 슬롯은 무기 장착 때 고정 개수만 마운트된다(아래 풀). 재질·지오메트리는 모듈 싱글턴으로 모든 슬롯이 공유한다
 // (Pencil.jsx getPencilModelAssets와 같은 이유, lib/weaponModelCache.js). 같은 Studio 아이템
 // 'weapon-shark-missile' 안에서만 쓰이므로 튜닝 결과는 발사마다 같다.
 const getSharkAssets = lazyWeaponAssets(() => ({
@@ -163,96 +164,143 @@ export function FlameTrail({ flameRef }) {
 // 이전 방식(밀집점만 220ms 재조준)은 표적이 고정점이라 도착 후 제자리 궤도
 // 선회(≈3바퀴)로 보이는 문제가 있었다.
 
-function SharkMissileProjectile({ id, start, initialTarget, damage, radius, range, speed = SHARK_DART.SPEED, homingStartMultiplier = 1, onExplode }) {
-  const groupRef = useRef(null)
-  const ageRef = useRef(0)
-  const targetRef = useRef(initialTarget)
-  const retargetAtRef = useRef(0)
-  const posRef = useRef({ x: start[0], y: start[1], z: start[2] })
-  const explodedRef = useRef(false)
-  const flameRef = useRef(null)
+// ── 풀(2026-12-21, graphics-methodology 3.2·3.3·3.8) ───────────────────────────────────────────────
+// 예전: 발사마다 SharkMissileProjectile(상어 모델 메시 ~40개 + StudioTunedGroup 한 번 + 화염 + 프레임 콜백)을 React로 마운트했다.
+// 지금: 무기를 장착할 때 상어 슬롯을 고정 개수만 마운트해 숨겨 두고, 발사는 평범한 목록 항목이 슬롯을 빌려 ref로 그린다.
+// 비행·폭발·피해는 목록에서 예전 콜백 본문 그대로 돈다(lib/effectSlotPool.js runEntryFixedSteps: 항목마다 자기 고정 스텝 시계,
+// 발사 다음 렌더 프레임부터 = 예전 setMissiles 커밋 뒤 마운트 시점). 폭발 그림은 예전처럼 BurstVfxLayer 풀이 그린다.
+// 동시에 나는 상어 = 1(canFireSharkMissile: 날고 있는 상어가 있으면 발사하지 않는다, activeMissilesRef = [next]). 여유 1.
+export const SHARK_MISSILE_VISUAL_SLOTS = 2
 
-  const initDx = initialTarget.x - start[0]
-  const initDz = initialTarget.z - start[2]
-  const initDist = Math.hypot(initDx, initDz)
-  const yawRef = useRef(initDist > 0.001 ? Math.atan2(initDx / initDist, initDz / initDist) : 0)
-
-  usePlayingFrame((_, delta) => {
-    if (!groupRef.current || explodedRef.current) return
-    ageRef.current += delta
-    const nowMs = ageRef.current * 1000
-    const p = posRef.current
-    const homing = isSharkHomingPhase(ageRef.current, homingStartMultiplier)
-
-    const explode = () => {
-      explodedRef.current = true
-      onExplode(id, { x: p.x, z: p.z, damage, radius })
-    }
-
-    // 총 비행 시간 만료 → 현재 위치에서 폭발
-    if (ageRef.current >= SHARK_DART.DURATION_SEC) { explode(); return }
-
-    const target = targetRef.current
-    let dx = target.x - p.x
-    let dz = target.z - p.z
-    let dist = Math.hypot(dx, dz)
-
-    if (homing) {
-      // 귀소: 밀집점 추적, 도착 즉시 폭발 (제자리 궤도 선회 방지)
-      if (nowMs >= retargetAtRef.current) {
-        const next = findSharkMissileClusterTarget({ range, radius })
-        if (next) targetRef.current = clampToScreen(next.x, next.z)
-        retargetAtRef.current = nowMs + 150
-      }
-      if (dist < SHARK_DART.HOMING_HIT_DIST) { explode(); return }
-    } else if (nowMs >= retargetAtRef.current || dist < SHARK_DART.WANDER_ARRIVE_DIST) {
-      // 방랑: 주기 만료 또는 웨이포인트 도착 → 화면 안 새 랜덤 지점
-      targetRef.current = pickSharkWanderPoint(screenBounds)
-      retargetAtRef.current = nowMs + SHARK_DART.WANDER_RETARGET_MS
-      dx = targetRef.current.x - p.x
-      dz = targetRef.current.z - p.z
-      dist = Math.hypot(dx, dz)
-    }
-
-    if (dist > 0.1) {
-      const desiredYaw = Math.atan2(dx / dist, dz / dist)
-      const turnRate = homing ? SHARK_DART.TURN_RATE_HOMING : SHARK_DART.TURN_RATE_WANDER
-      yawRef.current += shortestAngleDelta(yawRef.current, desiredYaw) * Math.min(1, delta * turnRate)
-    }
-
-    const prevX = p.x
-    const prevZ = p.z
-    p.x += Math.sin(yawRef.current) * speed * delta
-    p.z += Math.cos(yawRef.current) * speed * delta
-    // 화면 밖 이탈 방지 — 클램프 후 yaw도 보정해 벽면 허깅 방지
-    const sc = clampToScreen(p.x, p.z)
-    if (sc.x !== p.x || sc.z !== p.z) {
-      const cdx = sc.x - prevX
-      const cdz = sc.z - prevZ
-      if (Math.hypot(cdx, cdz) > 0.001) yawRef.current = Math.atan2(cdx, cdz)
-    }
-    p.x = sc.x
-    p.z = sc.z
-    p.y = start[1] + Math.sin(ageRef.current * 10) * 0.04
-
-    groupRef.current.position.set(p.x, p.y, p.z)
-    groupRef.current.rotation.set(0.06 * Math.sin(ageRef.current * 8), yawRef.current, 0.16 * Math.sin(ageRef.current * 5))
-    if (flameRef.current) {
-      const pulse = 0.72 + Math.sin(ageRef.current * 32) * 0.16
-      flameRef.current.scale.setScalar(pulse)
-    }
-  })
-
+// 슬롯 하나 = 예전 SharkMissileProjectile의 그림 트리 그대로(같은 Studio 아이템·같은 자식 순서). 무기 장착 때 한 번 마운트된다.
+function SharkMissileSlot({ slot }) {
+  const refs = slot.refs
   return (
-    <group ref={groupRef} position={start}>
+    <group ref={(node) => { refs.group = node }} visible={false}>
       <SharkMissileModel />
-      <FlameTrail flameRef={flameRef} />
+      <FlameTrail flameRef={(node) => { refs.flame = node }} />
     </group>
   )
 }
 
+function createSharkMissileEntry(launch, bornFrame) {
+  const { start, initialTarget } = launch
+  const initDx = initialTarget.x - start[0]
+  const initDz = initialTarget.z - start[2]
+  const initDist = Math.hypot(initDx, initDz)
+  return {
+    ...launch,
+    speed: launch.speed === undefined ? SHARK_DART.SPEED : launch.speed, // 예전 prop 기본값(speed = SHARK_DART.SPEED)과 같은 규칙
+    homingStartMultiplier: launch.homingStartMultiplier === undefined ? 1 : launch.homingStartMultiplier,
+    bornFrame,
+    startDelayFrames: 1, // 예전 setMissiles(useState) 커밋 다음 프레임에 마운트됐다
+    clock: null,
+    visual: null,
+    age: 0,
+    target: initialTarget,
+    retargetAt: 0,
+    pos: { x: start[0], y: start[1], z: start[2] },
+    exploded: false,
+    yaw: initDist > 0.001 ? Math.atan2(initDx / initDist, initDz / initDist) : 0,
+    // 예전 프레임 콜백이 그룹·화염에 바로 쓰던 값. 렌더 프레임마다 슬롯에 옮긴다(마지막 스텝 값 = 예전 화면).
+    look: { stepped: false, x: start[0], y: start[1], z: start[2], rx: 0, ry: 0, rz: 0, flameScale: 1 },
+  }
+}
+
+// 예전 SharkMissileProjectile의 usePlayingFrame 본문(한 고정 스텝). 그룹·화염 쓰기는 entry.look에 담는다.
+function stepSharkMissile(entry, delta, onExplode) {
+  if (entry.exploded) return
+  entry.age += delta
+  const nowMs = entry.age * 1000
+  const p = entry.pos
+  const { start, damage, radius, range, speed, homingStartMultiplier } = entry
+  const homing = isSharkHomingPhase(entry.age, homingStartMultiplier)
+
+  const explode = () => {
+    entry.exploded = true
+    onExplode(entry, { x: p.x, z: p.z, damage, radius })
+  }
+
+  // 총 비행 시간 만료 → 현재 위치에서 폭발
+  if (entry.age >= SHARK_DART.DURATION_SEC) { explode(); return }
+
+  const target = entry.target
+  let dx = target.x - p.x
+  let dz = target.z - p.z
+  let dist = Math.hypot(dx, dz)
+
+  if (homing) {
+    // 귀소: 밀집점 추적, 도착 즉시 폭발 (제자리 궤도 선회 방지)
+    if (nowMs >= entry.retargetAt) {
+      const next = findSharkMissileClusterTarget({ range, radius })
+      if (next) entry.target = clampToScreen(next.x, next.z)
+      entry.retargetAt = nowMs + 150
+    }
+    if (dist < SHARK_DART.HOMING_HIT_DIST) { explode(); return }
+  } else if (nowMs >= entry.retargetAt || dist < SHARK_DART.WANDER_ARRIVE_DIST) {
+    // 방랑: 주기 만료 또는 웨이포인트 도착 → 화면 안 새 랜덤 지점
+    entry.target = pickSharkWanderPoint(screenBounds)
+    entry.retargetAt = nowMs + SHARK_DART.WANDER_RETARGET_MS
+    dx = entry.target.x - p.x
+    dz = entry.target.z - p.z
+    dist = Math.hypot(dx, dz)
+  }
+
+  if (dist > 0.1) {
+    const desiredYaw = Math.atan2(dx / dist, dz / dist)
+    const turnRate = homing ? SHARK_DART.TURN_RATE_HOMING : SHARK_DART.TURN_RATE_WANDER
+    entry.yaw += shortestAngleDelta(entry.yaw, desiredYaw) * Math.min(1, delta * turnRate)
+  }
+
+  const prevX = p.x
+  const prevZ = p.z
+  p.x += Math.sin(entry.yaw) * speed * delta
+  p.z += Math.cos(entry.yaw) * speed * delta
+  // 화면 밖 이탈 방지 — 클램프 후 yaw도 보정해 벽면 허깅 방지
+  const sc = clampToScreen(p.x, p.z)
+  if (sc.x !== p.x || sc.z !== p.z) {
+    const cdx = sc.x - prevX
+    const cdz = sc.z - prevZ
+    if (Math.hypot(cdx, cdz) > 0.001) entry.yaw = Math.atan2(cdx, cdz)
+  }
+  p.x = sc.x
+  p.z = sc.z
+  p.y = start[1] + Math.sin(entry.age * 10) * 0.04
+
+  const look = entry.look
+  look.stepped = true
+  look.x = p.x; look.y = p.y; look.z = p.z
+  look.rx = 0.06 * Math.sin(entry.age * 8); look.ry = entry.yaw; look.rz = 0.16 * Math.sin(entry.age * 5)
+  look.flameScale = 0.72 + Math.sin(entry.age * 32) * 0.16
+}
+
+// 슬롯 초기 상태 = 예전 새 마운트(그룹 위치 start, 회전 0, 화염 스케일 1).
+function resetSharkMissileSlot(slot, entry) {
+  const { group, flame } = slot.refs
+  if (group) {
+    group.visible = false
+    group.position.set(entry.start[0], entry.start[1], entry.start[2])
+    group.rotation.set(0, 0, 0)
+  }
+  flame?.scale.setScalar(1)
+}
+
+function applySharkMissileLook(slot, look) {
+  const { group, flame } = slot.refs
+  if (!group) return
+  group.visible = true
+  group.position.set(look.x, look.y, look.z)
+  group.rotation.set(look.rx, look.ry, look.rz)
+  flame?.scale.setScalar(look.flameScale)
+}
+
+function hideSharkMissileSlot(slot) {
+  if (slot?.refs.group) slot.refs.group.visible = false
+}
+
 export function SharkMissileWeapon() {
-  const [missiles, setMissiles] = useState([])
+  const frameRef = useRenderFrameCounter()
+  const missilePool = useMemo(() => createEffectSlotPool(SHARK_MISSILE_VISUAL_SLOTS, 'shark-missile'), [])
   const activeMissilesRef = useRef([])
   const lastFireRef = useRef(0)
   const phase = useGameStore((s) => s.phase)
@@ -264,12 +312,13 @@ export function SharkMissileWeapon() {
   useEffect(() => {
     if (active) return
     activeMissilesRef.current = []
-    setMissiles([])
-  }, [active])
+    missilePool.releaseAll()
+  }, [active, missilePool])
 
-  const explode = useCallback((id, blast) => {
-    activeMissilesRef.current = activeMissilesRef.current.filter((item) => item.id !== id)
-    setMissiles([...activeMissilesRef.current])
+  const explode = useCallback((entry, blast) => {
+    activeMissilesRef.current = activeMissilesRef.current.filter((item) => item !== entry)
+    hideSharkMissileSlot(entry.visual)
+    missilePool.release(entry.visual)
     reportSharkMissileDebug('explode', blast)
 
     emitSfx({ id: 'sharkHit', volume: 0.72 })
@@ -289,7 +338,7 @@ export function SharkMissileWeapon() {
     // Terry 2026-11-15 pick: CodeManu explosion flipbook (codemanu.itch.io/vfx-free-pack) replaces the
     // old blue disc + orange ring. Pooled in BurstVfxLayer — no React mount per explosion.
     spawnVfxBurst(VFX_BURST.SHARK_EXPLOSION, blast.x, 0, blast.z, blast.radius)
-  }, [])
+  }, [missilePool])
 
   usePlayingFrame(({ clock }) => {
     const w = weapons.sharkMissile
@@ -323,17 +372,30 @@ export function SharkMissileWeapon() {
       weapon: w,
     })
     reportSharkMissileDebug('launch', next)
-    activeMissilesRef.current = [next]
-    setMissiles([next])
+    const entry = createSharkMissileEntry(next, frameRef.current)
+    resetSharkMissileSlot(missilePool.acquire(entry), entry)
+    activeMissilesRef.current = [entry]
+  })
+
+  // 예전 상어 컴포넌트들의 프레임 콜백(무기 콜백 뒤, 목록 순서). 폭발이 목록을 바꾸므로 스냅샷을 돈다.
+  usePlayingRawFrame((_, delta) => {
+    const missiles = activeMissilesRef.current
+    if (missiles.length === 0) return
+    const frame = frameRef.current
+    for (let i = 0; i < missiles.length; i += 1) {
+      const entry = missiles[i]
+      if (entry.exploded) continue
+      runEntryFixedSteps(entry, frame, delta, (e, fixedDelta) => stepSharkMissile(e, fixedDelta, explode))
+      // 고정 스텝이 돈 프레임의 마지막 값을 화면에 쓴다(예전 콜백이 스텝마다 쓰던 것의 마지막 값).
+      if (!entry.exploded && entry.visual && entry.look.stepped) applySharkMissileLook(entry.visual, entry.look)
+    }
   })
 
   if (!weapons.sharkMissile?.active) return null
 
   return (
     <>
-      {missiles.map((missile) => (
-        <SharkMissileProjectile key={missile.id} {...missile} onExplode={explode} />
-      ))}
+      {missilePool.slots.map((slot) => <SharkMissileSlot key={slot.index} slot={slot} />)}
     </>
   )
 }

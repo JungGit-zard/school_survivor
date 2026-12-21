@@ -1,10 +1,12 @@
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { createMaterialStubs, registerPrewarm } from '../../lib/runtimePrewarm.js'
 import { outlineMat, toonMat, inflateScale } from '../../lib/toon.js'
 import { getWeaponGeo, lazyWeaponAssets } from '../../lib/weaponModelCache.js'
 import StudioTunedGroup from '../StudioTunedGroup.jsx'
-import { usePlayingFrame, usePlayingVisualFrame } from '../../lib/usePlayingFrame.js'
+import { usePlayingFrame } from '../../lib/usePlayingFrame.js'
+import { createEffectSlotPool, createSlotMaterials, runEntryVisualFrame, usePlayingRawFrame, useRenderFrameCounter } from '../../lib/effectSlotPool.js'
 import { normalizePlanarFacing } from '../../lib/boxCutter.js'
 // ↓ 무기 로직(파일 하단 LineDrawWeapon)에서만 쓴다. 모델·이펙트는 위 import만 사용한다.
 import { emitSfx } from '../../lib/sfxEvents.js'
@@ -182,8 +184,7 @@ export function buildLineDrawTrailGeometry(
   return geo
 }
 
-// 교차 번쩍임 판은 모든 절단선이 같은 1x1 판을 쓴다. 절단선마다 이펙트가 마운트되므로
-// 모듈당 하나만 만든다.
+// 교차 번쩍임 판은 모든 절단선 슬롯이 같은 1x1 판을 쓴다. 모듈당 하나만 만든다.
 let lineDrawFlashGeometry = null
 function getLineDrawFlashGeometry() {
   if (!lineDrawFlashGeometry) {
@@ -193,139 +194,149 @@ function getLineDrawFlashGeometry() {
   return lineDrawFlashGeometry
 }
 
-/**
- * 절단선 이펙트.
- *
- * @param {object} props
- * @param {{startMs:number, x:number, z:number, facing:{x:number,z:number}}|null} props.trail
- *   그어진 선. null이면 아무 선도 표시하지 않는다.
- * @param {number} [props.length=6] 선 길이(world units). 지오메트리가 이 값으로 다시 만들어진다.
- * @param {number} [props.width=0.16] 선 폭.
- * @param {number} [props.durationMs=2000] 선이 남아 있는 시간.
- *
- * @ref {{ flashAt(x:number, z:number, nowMs?:number): number, clearFlashes(): void }}
- *   `flashAt`은 world XZ 좌표에 교차 번쩍임 하나를 띄운다. nowMs를 넘기지 않으면
- *   이펙트가 마지막 프레임에서 본 시각을 쓴다. 반환값은 사용한 풀 슬롯 인덱스다.
- */
-export const LineDrawTrailEffect = forwardRef(function LineDrawTrailEffect({
-  trail = null,
-  length = LINE_DRAW_TRAIL_LENGTH,
-  width = LINE_DRAW_TRAIL_WIDTH,
-  durationMs = LINE_DRAW_TRAIL_MS,
-}, ref) {
-  const rootRef = useRef(null)
-  const trailRef = useRef(null)
-  const flashRefs = useRef([])
-  const cursorRef = useRef(0)
-  const nowRef = useRef(0)
+// 그은 선 판 지오메트리는 길이·폭마다 하나만 만들어 모든 슬롯이 나눠 쓴다(길이 = 무기 range, 한 판에 몇 가지뿐).
+// 예전에는 절단선마다 buildLineDrawTrailGeometry를 새로 만들고 버렸다.
+const lineDrawTrailGeometries = new Map()
+function getLineDrawTrailGeometry(length = LINE_DRAW_TRAIL_LENGTH, width = LINE_DRAW_TRAIL_WIDTH) {
+  const key = `${length},${width}`
+  let geometry = lineDrawTrailGeometries.get(key)
+  if (!geometry) {
+    geometry = buildLineDrawTrailGeometry(length, width)
+    lineDrawTrailGeometries.set(key, geometry)
+  }
+  return geometry
+}
 
-  const trailGeometry = useMemo(() => buildLineDrawTrailGeometry(length, width), [length, width])
-  const flashGeometry = getLineDrawFlashGeometry()
+// ── 절단선 풀(2026-12-21, graphics-methodology 3.2·3.3·3.8) ───────────────────────────────────────
+// 예전: 선을 그을 때마다 LineDrawTrailEffect를 React로 마운트했다(재질 9개·지오메트리 1개 새로 생성·dispose + 메시 9개 +
+// 프레임 콜백). 긋는 동작마다 LineDrawModel(StudioTunedGroup + 메시 ~35개)도 새로 마운트했다.
+// 지금: 무기를 장착할 때 절단선 슬롯을 고정 개수만, 무기 모델을 하나만 마운트해 숨겨 두고, 선과 동작은 평범한 항목이
+// 슬롯을 빌려 ref로 그린다. 피해(직격·통과)는 예전처럼 lib/lineDraw.js 런타임이 낸다 — 슬롯과 무관하다.
+// 동시에 남는 절단선 = ceil(지속 / 쿨다운): 지속 최대 4000 ms(lineDrawDuration cap), 쿨다운 최소 4200 × 0.8(손놀림 10레벨)
+// = 3360 ms → 최대 2개. 여유 2 → 4.
+export const LINE_DRAW_TRAIL_SLOTS = 4
 
-  const trailMat = useMemo(() => new THREE.MeshBasicMaterial({
+// 이펙트 재질은 MeshBasicMaterial + AdditiveBlending + depthWrite:false(BoxCutterStrikeEffect와 같은 정본 패턴).
+// 슬롯마다 궤적 1개 + 번쩍임 LINE_DRAW_FLASH_POOL개(투명도가 선·번쩍임마다 따로 움직인다). 값은 예전 useMemo 재질 그대로.
+const lineDrawTrailMaterials = createSlotMaterials(LINE_DRAW_TRAIL_SLOTS, [
+  () => new THREE.MeshBasicMaterial({
     color: 0x3fd8ff,
     transparent: true,
     opacity: 0,
     depthWrite: false,
     side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending,
-  }), [])
+  }),
+  ...Array.from({ length: LINE_DRAW_FLASH_POOL }, () => () => new THREE.MeshBasicMaterial({
+    color: 0xe8fbff,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+  })),
+])
 
-  const flashMats = useMemo(() => (
-    Array.from({ length: LINE_DRAW_FLASH_POOL }, () => new THREE.MeshBasicMaterial({
-      color: 0xe8fbff,
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-    }))
-  ), [])
+const LINE_DRAW_FLASH_SLOTS = Array.from({ length: LINE_DRAW_FLASH_POOL }, (_, i) => i)
 
-  // 절단선 하나가 사라질 때 그 이펙트가 만든 지오메트리·재질을 정리한다(prop으로 넘긴 객체는 R3F가 정리하지 않는다).
-  useEffect(() => () => trailGeometry.dispose(), [trailGeometry])
-  useEffect(() => () => {
-    trailMat.dispose()
-    flashMats.forEach((material) => material.dispose())
-  }, [trailMat, flashMats])
-
-  const flashes = useMemo(() => (
-    Array.from({ length: LINE_DRAW_FLASH_POOL }, () => ({ startMs: -Infinity, x: 0, z: 0 }))
-  ), [])
-
-  useImperativeHandle(ref, () => ({
-    flashAt(x, z, nowMs) {
-      const slot = cursorRef.current % LINE_DRAW_FLASH_POOL
-      cursorRef.current += 1
-      const flash = flashes[slot]
-      flash.x = Number(x) || 0
-      flash.z = Number(z) || 0
-      flash.startMs = Number.isFinite(nowMs) ? nowMs : nowRef.current
-      return slot
-    },
-    clearFlashes() {
-      flashes.forEach((flash) => { flash.startMs = -Infinity })
-    },
-  }), [flashes])
-
-  // 화면 연출만 한다(clock 기준 위치·투명도). 같은 렌더 프레임 안의 고정 스텝은 clock이 같아
-  // 결과가 같으므로, 렌더 프레임당 한 번만 돈다(nowRef도 같은 값).
-  usePlayingVisualFrame(({ clock }) => {
-    const now = clock.elapsedTime * 1000
-    nowRef.current = now
-
-    if (rootRef.current && trailRef.current) {
-      if (!trail) {
-        trailRef.current.visible = false
-        trailMat.opacity = 0
-      } else {
-        const progress = THREE.MathUtils.clamp((now - trail.startMs) / durationMs, 0, 1)
-        const dir = normalizePlanarFacing(trail.facing)
-        rootRef.current.position.set(trail.x, LINE_DRAW_TRAIL_Y, trail.z)
-        rootRef.current.rotation.set(0, Math.atan2(dir.x, dir.z), 0)
-        // 그은 직후 확 밝게 남았다가 2초에 걸쳐 옅어진다.
-        const appear = THREE.MathUtils.clamp(progress / 0.04, 0, 1)
-        trailRef.current.visible = progress < 1
-        trailMat.opacity = appear * THREE.MathUtils.lerp(0.95, 0.12, progress)
-      }
-    }
-
-    for (let i = 0; i < LINE_DRAW_FLASH_POOL; i += 1) {
-      const mesh = flashRefs.current[i]
-      if (!mesh) continue
-      const flash = flashes[i]
-      const elapsed = now - flash.startMs
-      if (!(elapsed >= 0 && elapsed <= LINE_DRAW_FLASH_MS)) {
-        mesh.visible = false
-        flashMats[i].opacity = 0
-        continue
-      }
-      const t = elapsed / LINE_DRAW_FLASH_MS
-      mesh.visible = true
-      mesh.position.set(flash.x, LINE_DRAW_TRAIL_Y + 0.01, flash.z)
-      // 교차 지점에서 짧게 부풀었다 사라진다.
-      mesh.scale.setScalar(0.3 + t * 0.75)
-      flashMats[i].opacity = (1 - t) * 0.9
-    }
-  })
-
+// 슬롯 하나 = 예전 LineDrawTrailEffect의 그림 트리 그대로. 무기 장착 때 한 번 마운트된다.
+function LineDrawTrailSlot({ slot }) {
+  const [trailMat, ...flashMats] = lineDrawTrailMaterials.get()[slot.index]
+  const refs = slot.refs
+  if (!refs.flashMeshes) refs.flashMeshes = []
   return (
     <group renderOrder={20}>
-      <group ref={rootRef}>
-        <mesh ref={trailRef} geometry={trailGeometry} material={trailMat} visible={false} />
+      <group ref={(node) => { refs.root = node }}>
+        <mesh ref={(node) => { refs.trail = node }} geometry={getLineDrawTrailGeometry()} material={trailMat} visible={false} />
       </group>
-      {flashMats.map((mat, i) => (
+      {LINE_DRAW_FLASH_SLOTS.map((i) => (
         <mesh
           key={i}
-          ref={(node) => { flashRefs.current[i] = node }}
-          geometry={flashGeometry}
-          material={mat}
+          ref={(node) => { refs.flashMeshes[i] = node }}
+          geometry={getLineDrawFlashGeometry()}
+          material={flashMats[i]}
           visible={false}
         />
       ))}
     </group>
   )
-})
+}
+
+function hideLineDrawTrailSlot(slot) {
+  if (!slot) return
+  const mats = lineDrawTrailMaterials.get()[slot.index]
+  if (slot.refs.trail) slot.refs.trail.visible = false
+  for (let i = 0; i < LINE_DRAW_FLASH_POOL; i += 1) {
+    const mesh = slot.refs.flashMeshes?.[i]
+    if (mesh) mesh.visible = false
+  }
+  for (const material of mats) material.opacity = 0
+}
+
+// 슬롯 초기 상태 = 예전 새 마운트(궤적·번쩍임 숨김, 재질 투명도 0, 루트 원점, 번쩍임 풀 비움, 이 선 길이의 판).
+function resetLineDrawTrailSlot(slot, entry) {
+  hideLineDrawTrailSlot(slot)
+  const { root, trail } = slot.refs
+  if (root) {
+    root.position.set(0, 0, 0)
+    root.rotation.set(0, 0, 0)
+  }
+  if (trail) trail.geometry = getLineDrawTrailGeometry(entry.length)
+  slot.cursor = 0
+  if (!slot.flashes) slot.flashes = Array.from({ length: LINE_DRAW_FLASH_POOL }, () => ({ startMs: -Infinity, x: 0, z: 0 }))
+  for (const flash of slot.flashes) { flash.startMs = -Infinity; flash.x = 0; flash.z = 0 }
+}
+
+// 예전 LineDrawTrailEffect ref의 flashAt: world XZ 좌표에 교차 번쩍임 하나를 띄운다. 반환값은 사용한 풀 슬롯 인덱스다.
+function flashAt(slot, x, z, nowMs) {
+  const index = slot.cursor % LINE_DRAW_FLASH_POOL
+  slot.cursor += 1
+  const flash = slot.flashes[index]
+  flash.x = Number(x) || 0
+  flash.z = Number(z) || 0
+  flash.startMs = nowMs
+  return index
+}
+
+// 예전 LineDrawTrailEffect의 usePlayingVisualFrame 본문 — 화면 연출만 한다(clock 기준 위치·투명도).
+// now = 이번 렌더 프레임의 clock 시각(entry.frameNowMs, 렌더 루프가 넣는다).
+function drawLineDrawTrail(entry) {
+  const slot = entry.visual
+  if (!slot) return
+  const now = entry.frameNowMs
+  const { root, trail, flashMeshes } = slot.refs
+  const mats = lineDrawTrailMaterials.get()[slot.index]
+  const trailMat = mats[0]
+
+  if (root && trail) {
+    const progress = THREE.MathUtils.clamp((now - entry.startMs) / entry.durationMs, 0, 1)
+    const dir = normalizePlanarFacing(entry.facing)
+    root.position.set(entry.x, LINE_DRAW_TRAIL_Y, entry.z)
+    root.rotation.set(0, Math.atan2(dir.x, dir.z), 0)
+    // 그은 직후 확 밝게 남았다가 2초에 걸쳐 옅어진다.
+    const appear = THREE.MathUtils.clamp(progress / 0.04, 0, 1)
+    trail.visible = progress < 1
+    trailMat.opacity = appear * THREE.MathUtils.lerp(0.95, 0.12, progress)
+  }
+
+  for (let i = 0; i < LINE_DRAW_FLASH_POOL; i += 1) {
+    const mesh = flashMeshes?.[i]
+    if (!mesh) continue
+    const flash = slot.flashes[i]
+    const elapsed = now - flash.startMs
+    if (!(elapsed >= 0 && elapsed <= LINE_DRAW_FLASH_MS)) {
+      mesh.visible = false
+      mats[i + 1].opacity = 0
+      continue
+    }
+    const t = elapsed / LINE_DRAW_FLASH_MS
+    mesh.visible = true
+    mesh.position.set(flash.x, LINE_DRAW_TRAIL_Y + 0.01, flash.z)
+    // 교차 지점에서 짧게 부풀었다 사라진다.
+    mesh.scale.setScalar(0.3 + t * 0.75)
+    mats[i + 1].opacity = (1 - t) * 0.9
+  }
+}
 
 // ─── 무기 로직 ──────────────────────────────────────────────────────────────
 //
@@ -341,17 +352,47 @@ export const LineDrawTrailEffect = forwardRef(function LineDrawTrailEffect({
 // zustand 스토어에 올리면 전역 리렌더를 유발한다.
 
 export function LineDrawWeapon() {
+  const frameRef = useRenderFrameCounter()
+  const trailPool = useMemo(() => createEffectSlotPool(LINE_DRAW_TRAIL_SLOTS, 'line-draw-trail'), [])
   const weapons = useGameStore((s) => s.weapons)
   const runtimeRef = useRef(null)
   if (runtimeRef.current === null) runtimeRef.current = createLineDrawRuntime()
 
   // 절단선은 동시에 여러 개일 수 있다(쿨다운 감소가 붙어 지속시간을 넘길 때).
-  // 시각 이펙트도 선 하나당 하나씩 붙이고, 교차 번쩍임은 그 선의 ref로 보낸다.
-  const [trails, setTrails] = useState([])
-  const trailRefs = useRef(new Map())
-  const [swing, setSwing] = useState(null)
+  // 선마다 항목 하나(슬롯을 빌려 그린다), 교차 번쩍임은 그 선의 슬롯으로 보낸다.
+  const trailsRef = useRef([])
+  const trailById = useRef(new Map())
+  // 긋는 동작(예전 swing 상태). 모델은 무기 장착 때 한 번 마운트해 두고 동작 동안만 보인다.
+  const swingRef = useRef(null)
   const visualRef = useRef(null)
   const lastFireRef = useRef(-Infinity)
+
+  const clearTrails = () => {
+    for (const entry of trailsRef.current) hideLineDrawTrailSlot(entry.visual)
+    trailsRef.current = []
+    trailById.current.clear()
+    trailPool.releaseAll()
+  }
+
+  // 예전 동작 모델의 마운트·언마운트 시점: setSwing 커밋 다음 프레임에 나타나고, 끝난(progress ≥ 1) 프레임까지 보인 뒤 사라졌다.
+  useFrame(() => {
+    const swing = swingRef.current
+    if (!swing) return
+    const group = visualRef.current
+    const frame = frameRef.current
+    if (swing.endFrame >= 0 && frame > swing.endFrame) {
+      if (group) group.visible = false
+      swingRef.current = null
+      return
+    }
+    if (!group || frame - swing.bornFrame < 1) return
+    if (!group.visible) {
+      // 새 마운트 자세(예전 JSX position = 플레이어 위 0.22, 회전 0).
+      group.visible = true
+      group.position.set(playerPos.x, playerPos.y + 0.22, playerPos.z)
+      group.rotation.set(0, 0, 0)
+    }
+  })
 
   usePlayingFrame(({ clock }) => {
     const w = weapons.lineDraw
@@ -362,8 +403,7 @@ export function LineDrawWeapon() {
       if (runtime.lines.length > 0) {
         runtime.lines = []
         runtime.tracked.clear()
-        trailRefs.current.clear()
-        setTrails([])
+        clearTrails()
       }
       return
     }
@@ -372,9 +412,12 @@ export function LineDrawWeapon() {
     const expired = pruneExpiredCutLines(runtime, now)
     if (expired.length > 0) {
       emitSfx({ id: 'lineDrawExpire', volume: 0.34 })
-      for (const line of expired) trailRefs.current.delete(line.id)
-      const liveIds = new Set(runtime.lines.map((line) => line.id))
-      setTrails((prev) => prev.filter((t) => liveIds.has(t.id)))
+      for (const line of expired) {
+        const entry = trailById.current.get(line.id)
+        trailById.current.delete(line.id)
+        // 예전 이펙트는 이 프레임까지 그려진 뒤 커밋 때 사라졌다 → 렌더 루프가 이번 프레임을 그린 뒤 슬롯을 돌려준다.
+        if (entry) entry.expired = true
+      }
     }
 
     // ② 잔류 절단선 통과 판정 — 이 무기의 핵심
@@ -388,12 +431,15 @@ export function LineDrawWeapon() {
       onCut: ({ x, z, line }) => {
         // 2026-11-14 Terry 청취 지시 "볼륨 2배": 0.5 → 1.0(+6dB). 음원 피크 -9.8dBFS라 클리핑 여유가 있다.
         emitSfx({ id: 'lineDrawCross', volume: 1, rate: 0.95 + Math.random() * 0.12 })
-        trailRefs.current.get(line.id)?.flashAt(x, z, now)
+        // 예전에는 이펙트가 마운트된 뒤(그은 다음 프레임부터)에만 ref가 있었다.
+        const entry = trailById.current.get(line.id)
+        if (entry?.visual && frameRef.current - entry.bornFrame >= entry.startDelayFrames) flashAt(entry.visual, x, z, now)
       },
     })
 
     // ③ 긋는 동작 중이면 무기 메시를 팔과 같은 위상으로 움직인다(커터칼과 동일 타이밍).
-    if (swing) {
+    const swing = swingRef.current
+    if (swing && frameRef.current - swing.bornFrame >= 1 && (swing.endFrame < 0 || swing.endFrame === frameRef.current)) {
       const progress = Math.min(1, (now - swing.startMs) / BOX_CUTTER_ACTION_MS)
       const dir = normalizePlanarFacing(swing.facing)
       const yaw = Math.atan2(dir.x, dir.z)
@@ -408,7 +454,7 @@ export function LineDrawWeapon() {
         )
         visualRef.current.rotation.set(-0.2 - raise * 0.4 * env, yaw, -0.24 - thrust * 0.18 * env)
       }
-      if (progress >= 1) setSwing(null)
+      if (progress >= 1 && swing.endFrame < 0) swing.endFrame = frameRef.current
     }
 
     // ④ 쿨다운마다 새 선을 긋는다 — 대상 유무와 무관(선점형)
@@ -422,7 +468,7 @@ export function LineDrawWeapon() {
 
     emitSfx({ id: 'lineDrawSlash' })
     startPlayerArmAction(playerArmActionState, 'boxCutter', now, BOX_CUTTER_ACTION_MS)
-    setSwing({ startMs: now, facing })
+    swingRef.current = { startMs: now, facing, bornFrame: frameRef.current, endFrame: -1 }
 
     // 긋는 순간의 직격 — 잔류선 통과 판정과 별개로 선상의 적 전원에게 즉시 들어간다.
     applyLineDrawStrike({
@@ -436,7 +482,7 @@ export function LineDrawWeapon() {
       critMultiplier: w.critMultiplier,
     })
 
-    setTrails((prev) => [...prev, {
+    const entry = {
       id: line.id,
       x: line.ax,
       z: line.az,
@@ -444,41 +490,58 @@ export function LineDrawWeapon() {
       startMs: now,
       durationMs,
       length: range,
-    }])
+      bornFrame: frameRef.current,
+      startDelayFrames: 1, // 예전 setTrails(useState) 커밋 다음 프레임에 마운트됐다
+      clock: null,
+      visual: null,
+      expired: false,
+      frameNowMs: now,
+    }
+    resetLineDrawTrailSlot(trailPool.acquire(entry), entry)
+    trailsRef.current.push(entry)
+    trailById.current.set(line.id, entry)
+  })
+
+  // 예전 절단선 이펙트들의 usePlayingVisualFrame(무기 콜백 뒤, 목록 순서). 만료된 선은 이번 프레임을 그린 뒤 슬롯을 돌려준다.
+  usePlayingRawFrame((state, delta) => {
+    const trails = trailsRef.current
+    if (trails.length === 0) return
+    const frame = frameRef.current
+    const now = state.clock.elapsedTime * 1000
+    let anyExpired = false
+    for (let i = 0; i < trails.length; i += 1) {
+      const entry = trails[i]
+      entry.frameNowMs = now
+      runEntryVisualFrame(entry, frame, delta, drawLineDrawTrail)
+      if (entry.expired) anyExpired = true
+    }
+    if (!anyExpired) return
+    for (const entry of trails) {
+      if (!entry.expired) continue
+      hideLineDrawTrailSlot(entry.visual)
+      trailPool.release(entry.visual)
+    }
+    trailsRef.current = trails.filter((entry) => !entry.expired)
   })
 
   if (!weapons.lineDraw?.active) return null
 
   return (
     <>
-      {swing ? (
-        <group ref={visualRef} position={[playerPos.x, playerPos.y + 0.22, playerPos.z]}>
-          <LineDrawModel />
-        </group>
-      ) : null}
-      {trails.map((t) => (
-        <LineDrawTrailEffect
-          key={t.id}
-          ref={(node) => {
-            if (node) trailRefs.current.set(t.id, node)
-            else trailRefs.current.delete(t.id)
-          }}
-          trail={{ startMs: t.startMs, x: t.x, z: t.z, facing: t.facing }}
-          length={t.length}
-          durationMs={t.durationMs}
-        />
-      ))}
+      <group ref={visualRef} visible={false}>
+        <LineDrawModel />
+      </group>
+      {trailPool.slots.map((slot) => <LineDrawTrailSlot key={slot.index} slot={slot} />)}
     </>
   )
 }
 
-// 진입 예열(lib/runtimePrewarm.js, 2026-12-20 일반성 규칙): 선긋기 궤적·번쩍임 재질은 절단선마다 만들고 dispose한다.
-// 무기 풀(stageRunProfile.weaponIds)에 이 무기가 있는 스테이지면 같은 키의 숨긴 스텁을 진입 때 붙여 둔다.
+// 진입 예열(lib/runtimePrewarm.js, 2026-12-20 일반성 규칙): 선긋기 궤적·번쩍임(가산 양면)의 슬롯 재질.
+// 무기 풀(stageRunProfile.weaponIds)에 이 무기가 있는 스테이지면 게임이 쓰는 바로 그 슬롯 재질을 숨긴 스텁에 붙여 진입 때 컴파일한다
+// (공유 재질이라 스텁이 버리지 않는다). 이후 판 도중 재질을 새로 만들지 않는다.
 registerPrewarm({
   key: 'weapon-fx:LineDraw.jsx',
   when: { weapons: ['lineDraw'] },
-  create: () => createMaterialStubs('line-draw-fx', [
-    () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }),
-  ]),
+  create: () => createMaterialStubs('line-draw-fx', [], { shared: lineDrawTrailMaterials.all() }),
   source: 'components/Weapons/LineDraw.jsx',
 })

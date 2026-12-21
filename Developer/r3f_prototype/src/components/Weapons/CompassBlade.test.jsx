@@ -130,7 +130,7 @@ describe('CompassBladeWeapon orbit pose', () => {
     // COMPASS_BLADE_EXPLOSION_EDGE_LOCAL_RADIUS = 0.72 × (0.95 + 1.4)의 두 입력.
     // (모양은 모듈 캐시 lib/weaponModelCache.js에서 같은 인자로 받는다.)
     expect(source).toContain("getWeaponGeo('ring', 0.48, 0.72, 64)")
-    expect(source).toContain('outerRingRef.current.scale.setScalar(0.95 + e * 1.4)')
+    expect(source).toContain('outerRing.scale.setScalar(0.95 + e * 1.4)')
     expect(source).toContain('getCompassBladeExplosionVisualScale(radius, e)')
     expect(source).not.toContain('0.24 + radius * 2.9 * t')
   })
@@ -141,11 +141,11 @@ describe('CompassBladeWeapon orbit pose', () => {
     // 크기를 t로 되돌리는 회귀 방지. 하나라도 t로 돌아가면 그 요소만 뒤늦게 벌어져
     // 폭발이 다시 "천천히 부푸는" 연출이 된다. 불투명도(fastPop·lateFade)는 t가 맞다.
     expect(source).toContain('const e = getCompassBladeExplosionExpansion(t)')
-    expect(source).toContain('ageRef.current / COMPASS_BLADE_EXPLOSION_DURATION_SEC')
+    expect(source).toContain('entry.age / COMPASS_BLADE_EXPLOSION_DURATION_SEC')
     for (const scaleExpr of [
-      'flashRef.current.scale.setScalar(0.65 + e * 0.7)',
-      'innerRingRef.current.scale.setScalar(0.72 + e * 0.9)',
-      'burstRef.current.scale.set(1.2 + e * 0.8, 1.3 + e * 1.8, 1.2 + e * 0.8)',
+      'flash.scale.setScalar(0.65 + e * 0.7)',
+      'innerRing.scale.setScalar(0.72 + e * 0.9)',
+      'burst.scale.set(1.2 + e * 0.8, 1.3 + e * 1.8, 1.2 + e * 0.8)',
     ]) {
       expect(source).toContain(scaleExpr)
     }

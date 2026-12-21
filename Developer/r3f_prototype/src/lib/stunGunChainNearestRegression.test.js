@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 // This regression only exercises chain-radius ordering.  Sight obstacles and
@@ -11,7 +10,7 @@ vi.mock('../components/StageObjects/stageObjectColliders.js', () => ({
 import { enemyPool, enemySimulationRuntime, playerPos, resetRuntimeRefs } from './refs.js'
 import { pickStunGunChainTarget } from './stunGun.js'
 import { findClosestEnemy } from './weaponTargeting.js'
-import { getStunBoltVisualPose } from '../components/Weapons/StunGun.jsx'
+import { createStunBoltEntry, stepStunBolt } from '../components/Weapons/StunGun.jsx'
 
 const CHAIN_RANGE = 4.5
 
@@ -31,28 +30,43 @@ function distance(fromX, fromZ, rb) {
   return Number(Math.hypot(point.x - fromX, point.z - fromZ).toFixed(3))
 }
 
-function extractProjectileFrameBody(source) {
-  const projectileStart = source.indexOf('function StunBoltProjectile')
-  const callbackStart = source.indexOf('usePlayingFrame((_, delta) => {', projectileStart)
-  expect(callbackStart).toBeGreaterThanOrEqual(0)
-
-  const bodyStart = callbackStart + 'usePlayingFrame((_, delta) => {'.length
-  let depth = 1
-  for (let index = bodyStart; index < source.length; index += 1) {
-    if (source[index] === '{') depth += 1
-    if (source[index] === '}') depth -= 1
-    if (depth === 0) return source.slice(bodyStart, index)
+// 풀(2026-12-21): 예전 StunBoltProjectile의 usePlayingFrame 본문은 이제 stepStunBolt(entry, delta, ctx)다.
+// 예전 하니스가 넣던 의존성(ref·콜백·게임 함수)을 그대로 받아 같은 본문을 돌리고, 스텝이 볼트를 옮기면
+// 예전처럼 그룹에 위치·자세를 쓴다(그림 슬롯이 렌더 프레임마다 하는 일).
+function compileProductionProjectileFrame(dependencies) {
+  const entry = createStunBoltEntry({
+    id: dependencies.id,
+    startX: dependencies.posRef.current.x,
+    startZ: dependencies.posRef.current.z,
+    sourceEndpoint: dependencies.sourceEndpoint,
+    targetRb: dependencies.targetRb,
+    targetGeneration: dependencies.targetGeneration,
+    hitSet: dependencies.hitSet,
+    chainsLeft: dependencies.chainsLeft,
+    chainDepth: dependencies.chainDepth,
+  }, 0)
+  entry.age = dependencies.ageRef.current
+  entry.done = dependencies.doneRef.current
+  const ctx = {
+    damage: dependencies.damage,
+    critChance: dependencies.critChance,
+    critMultiplier: dependencies.critMultiplier,
+    onHit: dependencies.onHit,
+    onExpire: (bolt) => dependencies.onExpire(bolt.id),
+    isEnemyHitLive: dependencies.isEnemyHitLive,
+    applyEnemyHit: dependencies.applyEnemyHit,
+    emitSfx: dependencies.emitSfx,
   }
-  throw new Error('StunBoltProjectile frame callback closing brace was not found')
-}
-
-function compileProductionProjectileFrame(source, dependencies) {
-  const speed = Number(source.match(/const BOLT_SPEED\s*=\s*(\d+(?:\.\d+)?)/)?.[1])
-  expect(speed).toBeGreaterThan(0)
-  const body = extractProjectileFrameBody(source)
-  const names = [...Object.keys(dependencies), 'BOLT_SPEED', 'getStunBoltVisualPose']
-  const values = [...Object.values(dependencies), speed, getStunBoltVisualPose]
-  return new Function(...names, `return (delta) => {${body}}`)(...values)
+  const group = dependencies.groupRef.current
+  return (delta) => {
+    const wasDone = entry.done
+    stepStunBolt(entry, delta, ctx)
+    dependencies.doneRef.current = entry.done
+    if (wasDone || entry.done) return
+    const { look } = entry
+    group.position.set(look.x, 0.55, look.z)
+    group.rotation.set(look.rx, look.ry, look.rz, look.order)
+  }
 }
 
 afterEach(() => {
@@ -167,11 +181,10 @@ describe('StunGun chain nearest-target regression', () => {
     // it skip to a farther target.
     expect(thirdTarget).toEqual({ rb: recycledCurrentRb, generation: recycledCurrentRb.generation })
 
-    const source = readFileSync(new URL('../components/Weapons/StunGun.jsx', import.meta.url), 'utf8')
     const targetPositions = []
     const applyHit = vi.fn(() => true)
     const onHit = vi.fn()
-    const runProductionFrame = compileProductionProjectileFrame(source, {
+    const runProductionFrame = compileProductionProjectileFrame({
       doneRef: { current: false },
       groupRef: {
         current: {

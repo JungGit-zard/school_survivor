@@ -11,7 +11,7 @@ import EnemyDeathCollapseLayer, { spawnPooledDeathCollapse } from './EnemyDeathC
 import { ZOMBIE_PALETTE } from './ZombieMesh.jsx'
 import { crowdPalette } from '../lib/crowdPalette.js'
 import { purifiedStudentPool, spawnPurifiedStudent } from '../lib/purifiedStudentPool.js'
-import GoldCoin from './GoldCoin.jsx'
+import { GoldCoinLayer, spawnPooledGoldCoin } from './GoldCoin.jsx'
 import { XpTextbookLayer } from './XpTextbook.jsx'
 import DancingDogeEvent from './DancingDogeEvent.jsx'
 import TreasureChest from './TreasureChest.jsx'
@@ -1688,7 +1688,6 @@ export default function Enemies() {
   // React/Rapier 는 보스와 마틸다(최대 3체)만 사용한다. E01~E06/RZ는 아래 pool 정본이다.
   const [specialEnemies, setSpecialEnemies] = useState([])
   const [textbooks, setTextbooks]   = useState([])
-  const [goldCoins, setGoldCoins]   = useState([])
   const [collapses, setCollapses]   = useState([])
   const [doges, setDoges]           = useState([])
   const [chests, setChests]         = useState([])
@@ -1866,7 +1865,11 @@ export default function Enemies() {
         setSpecialEnemies([...enemiesRef.current])
       }
       if (queue.textbooks.length) setTextbooks((prev) => [...prev, ...queue.textbooks.splice(0, queue.textbooks.length)])
-      if (queue.gold.length) setGoldCoins((prev) => [...prev, ...queue.gold.splice(0, queue.gold.length)])
+      // 코인은 GoldCoinLayer 풀에 바로 넣는다(2026-12-21: 코인마다 마운트·Enemies 다시 렌더 없음, 들어온 순서 그대로).
+      if (queue.gold.length) {
+        for (let coinIndex = 0; coinIndex < queue.gold.length; coinIndex += 1) spawnPooledGoldCoin(queue.gold[coinIndex])
+        queue.gold.length = 0
+      }
       if (queue.collapses.length) {
         setCollapses((prev) => [...prev, ...queue.collapses.splice(0, queue.collapses.length)].slice(-12))
       }
@@ -2498,10 +2501,6 @@ export default function Enemies() {
     setTextbooks((prev) => prev.filter((o) => o.id !== id))
   }, [])
 
-  const onCoinCollect = useCallback((id) => {
-    setGoldCoins((prev) => prev.filter((o) => o.id !== id))
-  }, [])
-
   // ── 테스트 페이지(샌드박스 판 전용, 2026-12-12 P1) ─────────────────────────────────────────────
   // 아래 함수들은 isQaSandboxRunActive()가 참일 때만 불린다(초기화 효과·프레임 루프의 한 줄 확인). 몸은 전부 기존
   // addEnemies·spawnBoss·enqueueScheduled 경로로 만든다 — 치프 배너·스테이지 HP·동시 150 상한이 그대로 적용된다.
@@ -2835,9 +2834,8 @@ export default function Enemies() {
       ))}
       {/* 교과서 전부를 Studio 튜닝 템플릿 1벌 + InstancedMesh로 그린다(2026-11-13, 동작 변화 없음). */}
       <XpTextbookLayer textbooks={textbooks} onCollect={onTextbookCollect} />
-      {goldCoins.map((c) => (
-        <GoldCoin key={c.id} id={c.id} pos={c.pos} value={c.value} onCollect={onCoinCollect} />
-      ))}
+      {/* 황금 코인 전부를 Studio 튜닝 템플릿 1벌 + InstancedMesh 풀로 그린다(2026-12-21, 동작 변화 없음). */}
+      <GoldCoinLayer />
       <EnemyDeathCollapseLayer />
       {collapses.map((c) => (
         <EnemyDeathCollapse key={c.id} {...c} onDone={onCollapseDone} />
