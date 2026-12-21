@@ -15,8 +15,10 @@
 //  - lib/weaponCatalog.js — 무기 풀(스테이지별 제한 데이터가 없어 모든 스테이지가 같은 풀이다)
 //  - lib/stageConfig.js getStageStoryCuts — 판 위 클리어 컷 장면(스테이지 데이터 storyCuts, 스6 구출 컷)
 //  - lib/quests.js getStageQuestDefinitions — 스테이지 퀘스트(있으면 기능 'quests': 퀘스트 물건 표식이 판 도중 나타난다)
+//  - stageHasDancingDoge(아래) — 60초 춤추는 도지 이벤트(기능 'dancingDoge': 처치하면 보물상자가 판 도중 떨어진다).
+//    고전 스테이지(lib/expansionContent.js EXPANSION_STAGES에 없는 판)만 — Enemies.jsx 스폰 게이트도 이 함수를 쓴다.
 import { STAGE_CONFIGS, getStageStoryCuts } from './stageConfig.js'
-import { EXPANSION_BOSSES, getExpansionStageHazards } from './expansionContent.js'
+import { EXPANSION_BOSSES, getExpansionStageHazards, isExpansionStage } from './expansionContent.js'
 import { AUTHORED_ATTACK_BOSSES } from './stage5ViceBoss.js'
 import { getRuntimeSpawnEventsForStage, isBossType } from './burstEvents.js'
 import { getDefaultWavePhases } from './waveTimelines.js'
@@ -25,6 +27,11 @@ import { getSantaRuntimeEvents } from './santaEvent.js'
 import { isChiefType } from './stageChiefContent.js'
 import { getAllWeaponIds } from './weaponCatalog.js'
 import { getStageQuestDefinitions } from './quests.js'
+
+/** 60초 춤추는 도지 이벤트(→ 보물상자)가 도는 스테이지인가: 확장 스테이지(자기 이벤트 표를 쓴다)가 아닌 판. */
+export function stageHasDancingDoge(stageId) {
+  return !isExpansionStage(stageId)
+}
 
 const uniq = (list) => [...new Set(list.filter((x) => typeof x === 'string' && x))]
 
@@ -94,6 +101,7 @@ export function getStageRunProfile(stageId, { date = new Date() } = {}) {
     ...getExpansionStageHazards(stageId).map((h) => h.id),
     ...clearBonusRounds.map((r) => r.id),
     getStageQuestDefinitions(stageId).length > 0 ? 'quests' : null,
+    stageHasDancingDoge(stageId) ? 'dancingDoge' : null,
   ])
   return Object.freeze({
     stageId,

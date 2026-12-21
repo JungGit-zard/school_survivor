@@ -1,9 +1,11 @@
 import { useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
+import * as THREE from 'three'
 import { useGameStore } from '../store/useGameStore.js'
 import { emitSfx } from '../lib/sfxEvents.js'
 import { emitVfx } from '../lib/vfxEvents.js'
 import { getCachedOutlineMat, getCachedToonMat, inflateScale, toonMat } from '../lib/toon.js'
+import { createMaterialStubs, registerPrewarm } from '../lib/runtimePrewarm.js'
 import StudioTunedGroup, {
   composeStudioPartPosition,
   composeStudioPartRotation,
@@ -33,11 +35,50 @@ const CHEST_FLASH = 0xfff3b0       // 오픈 플래시 크림골드
 // 치수 스케일(0.5 등)을 직접 넣으면 0/음수 스케일이 되어 BackSide가 뒤집힌 검은 박스
 // (블롭)로 렌더된다 — 도지 스폰 블롭 버그와 동일 원인. 계수를 한 번만 변환해 치수에 곱한다.
 const CHEST_OUTLINE_INFLATE = inflateScale(1.06)
+const CHEST_OUTLINE_OPACITY = 0.95
+const CHEST_GLOW_OPACITY = 0.55
+
+// 상자는 도지 처치 순간(판 도중) 처음 마운트된다 — 그때 새 재질을 만들면 그 자리에서 셰이더를 컴파일한다.
+// 그래서 버스트 재질 둘(플래시 기둥·바닥 글로우)은 모듈 공유 재질 하나씩이고(처음 쓸 때 만든다 — 툰 램프가 캔버스를 쓴다),
+// 몸통은 lib/toon.js 공유 캐시를 쓴다. 공유 재질이라 언마운트 때 버리지 않는다.
+// 버스트 opacity는 공유 재질을 직접 구동한다(도지는 판마다 한 번 — 상자 버스트가 겹치지 않는다). 버스트 시작 때 처음 값으로 되돌린다.
+let chestFlashMaterial = null
+/** 플래시 기둥 재질 — 순백금 발광 토온(transparent, depthWrite·toneMapped 끔). */
+export function getChestFlashMaterial() {
+  if (!chestFlashMaterial) {
+    const m = toonMat(CHEST_FLASH, 1.0)
+    m.transparent = true
+    m.depthWrite = false
+    m.toneMapped = false
+    chestFlashMaterial = m
+  }
+  return chestFlashMaterial
+}
+
+let chestGlowMaterial = null
+/** 바닥 금빛 글로우 원반 재질. */
+export function getChestGlowMaterial() {
+  if (!chestGlowMaterial) {
+    chestGlowMaterial = new THREE.MeshBasicMaterial({ color: CHEST_FLASH, transparent: true, opacity: CHEST_GLOW_OPACITY, depthWrite: false })
+  }
+  return chestGlowMaterial
+}
+
+// 진입 예열: 도지 이벤트가 도는 스테이지(기능 'dancingDoge', lib/stageRunProfile.js)는 상자가 쓰는 바로 그 공유 재질들
+// (몸통 툰·외곽선 캐시, 플래시, 글로우)을 진입 때 한 번 그린다. 스텁은 붙이기만 하고 버리지 않는다.
+registerPrewarm({
+  key: 'treasure-chest',
+  when: { features: ['dancingDoge'] },
+  create: () => createMaterialStubs('treasure-chest', [], {
+    shared: [getCachedToonMat(CHEST_WOOD, 0.1), getCachedOutlineMat(CHEST_OUTLINE_OPACITY), getChestFlashMaterial(), getChestGlowMaterial()],
+  }),
+  source: 'components/TreasureChest.jsx',
+})
 
 function ChestBox({ position, rotation = [0, 0, 0], scale, color, emissive = 0.1 }) {
   // 같은 색·발광 = 같은 재질 하나(규칙 3.2). Studio 튜닝은 복제본으로 분리한다(StudioTunedGroup).
   const mat = getCachedToonMat(color, emissive)
-  const outline = getCachedOutlineMat(0.95)
+  const outline = getCachedOutlineMat(CHEST_OUTLINE_OPACITY)
   const outlineScale = useMemo(
     () => (Array.isArray(scale) ? scale.map((v) => v * CHEST_OUTLINE_INFLATE) : scale * CHEST_OUTLINE_INFLATE),
     [scale],
@@ -112,17 +153,11 @@ export default function TreasureChest({ id, position, scale = 1, onOpen }) {
   const groupRef = useRef()
   const lidRef = useRef()
   const flashRef = useRef()
-  const glowMatRef = useRef()
   const phase = useGameStore((s) => s.phase)
 
-  // 플래시 기둥 재질 — 순백금 발광 토온. 버스트 동안 opacity를 직접 구동한다.
-  const flashMat = useMemo(() => {
-    const m = toonMat(CHEST_FLASH, 1.0)
-    m.transparent = true
-    m.depthWrite = false
-    m.toneMapped = false
-    return m
-  }, [])
+  // 플래시 기둥·바닥 글로우 — 공유 재질(위). 버스트 동안 opacity를 직접 구동한다.
+  const flashMat = getChestFlashMaterial()
+  const glowMat = getChestGlowMaterial()
 
   const s = scale
 
@@ -142,6 +177,9 @@ export default function TreasureChest({ id, position, scale = 1, onOpen }) {
 
       if (elapsedRef.current >= CHEST_OPEN_DELAY_MS) {
         openedRef.current = true
+        // 공유 재질이라 지난 버스트가 남긴 opacity를 처음 값으로 되돌린다(새로 만들던 때와 같은 첫 그림).
+        flashMat.opacity = 1
+        glowMat.opacity = CHEST_GLOW_OPACITY
         setBurst(true)
         // 전용 상자 오픈음: 잠금쇠 딸깍 + 금빛 버스트.
         emitSfx({ id: 'chestOpen', volume: 0.78, rate: 0.96 + Math.random() * 0.08 })
@@ -200,7 +238,7 @@ export default function TreasureChest({ id, position, scale = 1, onOpen }) {
       flashRef.current.position.y = composeStudioPartPosition(flashRef.current, 'y', 0.3 * s, rise * 0.5 * s)
     }
     flashMat.opacity = Math.max(0, 1 - t * 1.6)
-    if (glowMatRef.current) glowMatRef.current.opacity = Math.max(0, 0.55 * (1 - t))
+    glowMat.opacity = Math.max(0, CHEST_GLOW_OPACITY * (1 - t))
 
     if (t >= 1) setDone(true)
   })
@@ -222,9 +260,8 @@ export default function TreasureChest({ id, position, scale = 1, onOpen }) {
               <boxGeometry args={[0.3 * s, 0.3 * s, 0.3 * s]} />
             </mesh>
             {/* 바닥 금빛 글로우 원반 */}
-            <mesh position={[0, 0.02 * s, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={49}>
+            <mesh position={[0, 0.02 * s, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={49} material={glowMat}>
               <circleGeometry args={[0.55 * s, 24]} />
-              <meshBasicMaterial ref={glowMatRef} color={CHEST_FLASH} transparent opacity={0.55} depthWrite={false} />
             </mesh>
           </>
         )}

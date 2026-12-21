@@ -15,7 +15,7 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { STAGE_CONFIGS, VISIBLE_STAGE_IDS } from '../../lib/stageConfig.js'
-import { EXPANSION_BOSSES, getExpansionStageHazards } from '../../lib/expansionContent.js'
+import { EXPANSION_BOSSES, getExpansionStageHazards, isExpansionStage } from '../../lib/expansionContent.js'
 import { AUTHORED_ATTACK_BOSSES } from '../../lib/stage5ViceBoss.js'
 import { getRuntimeSpawnEventsForStage, isBossType } from '../../lib/burstEvents.js'
 import { getDefaultWavePhases } from '../../lib/waveTimelines.js'
@@ -80,6 +80,8 @@ function rawStage(stageId) {
   for (const h of [config.busHazard, config.flashSale, config.popCannon, ...getExpansionStageHazards(stageId)]) if (h?.id) features.add(h.id)
   if (config.clearBonusRound?.id) features.add(config.clearBonusRound.id)
   if (getStageQuestDefinitions(stageId).length > 0) features.add('quests')
+  // 60초 춤추는 도지(→ 보물상자)는 확장 스테이지(자기 이벤트 표)가 아닌 판에서만 돈다(Enemies.jsx 스폰 게이트).
+  if (!isExpansionStage(stageId)) features.add('dancingDoge')
   // 로스터 = 프로필과 같은 입력(스폰 표·웨이브 가중치·로스터 순환·계절 좀비·데이터 enemyIds·chiefId·보스 소환)을 따로 읽는다.
   const enemyTypes = new Set()
   const addEnemy = (t) => { if (typeof t === 'string' && t && !isBossType(t)) enemyTypes.add(t) }
@@ -222,9 +224,7 @@ const EXEMPT = Object.freeze({
 })
 // 알려진 빈틈: 판 도중 처음 그려질 수 있는데 아직 예열 등록이 없다(2026-12-21 감사). 고치면 여기서 지운다 — 등록이 생기면 아래 검사가
 // "더 이상 빈틈이 아니다"로 실패해 목록이 낡지 않게 한다. 실행 중 감지기(lateLoadDetector)·쓸기(late-load-sweep)가 실제로 잡는다.
-const KNOWN_GAPS = Object.freeze({
-  'components/TreasureChest.jsx': 'chest glow MeshBasicMaterial mounts when a treasure event drops a chest (Enemies.jsx) — no registration yet',
-})
+const KNOWN_GAPS = Object.freeze({})
 
 // 게임 청크에서 닿는 파일(상대 경로만): 정적 import·export from, import.meta.glob 패턴, dynamic: true면 import('./x')도.
 // import.meta.glob 인자(문자열 또는 배열, '!'는 제외 패턴) → 맞는 원본 파일.

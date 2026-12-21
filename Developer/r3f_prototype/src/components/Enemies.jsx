@@ -32,6 +32,7 @@ import { isRangedPropBlockStage } from '../lib/stageRangedBlockers.js'
 import { subscribeShopTextbookDrops } from '../lib/stageShops.js'
 import { GAME_CAMERA_EDGE_INSET_FRACTION, getGameplayGroundReach } from '../lib/gameCameraFraming.js'
 import { dogeEscapeDirection } from '../lib/dogeEscape.js'
+import { stageHasDancingDoge } from '../lib/stageRunProfile.js'
 import { getDefaultWavePhases } from '../lib/waveTimelines.js'
 import { RUN_ZOMBIE_CREW_FORMATION, STAGE2_GUARD_CHASE_FORMATION, STAGE5_CALL_LANE_FORMATION, shouldRetryRewardBurst, getBurstEventsForStage, getRuntimeBurstEventsForStage, getRuntimeSpawnEventsForStage, isBossType, isRepeatingBurstEvent, postExitRepeatWaveIndex, postExitWaveCount, repeatingBurstSecAtTick, repeatingBurstTickAt } from '../lib/burstEvents.js'
 import { deathSfxId } from '../lib/enemyDeathSfx.js'
@@ -2725,7 +2726,7 @@ export default function Enemies() {
     }
 
     // 춤추는 도지 이벤트 — 모든 스테이지 60초 시점에 중앙에서 1회 스폰(스폰 펑 연출 경유).
-    if (!isExpansionStage(stageRuntime.id) && shouldSpawnDoge(sec, dogeSpawnedRef.current)) {
+    if (stageHasDancingDoge(stageRuntime.id) && shouldSpawnDoge(sec, dogeSpawnedRef.current)) {
       dogeSpawnedRef.current = true
       enqueueScheduled(SCHEDULE_DOGE)
     }

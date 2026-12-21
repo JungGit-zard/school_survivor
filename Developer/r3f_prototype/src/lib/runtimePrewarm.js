@@ -13,7 +13,7 @@
 //   { bosses: 'any' | ['B01', ...] }    그 스테이지에 나오는 보스(본 보스·이벤트 보스·소환 보스) 중 하나
 //   { bossSpecials: 'any' | ['shutter_wall', ...] }  그 스테이지 보스 패턴의 special 중 하나
 //   { weapons: ['tumbler', ...] }       그 스테이지 무기 풀에 있는 무기 중 하나
-//   { features: ['matilda', ...] }      스테이지 기능(마틸다·탈출구·위험 요소 id·보너스 판 id·퀘스트가 있으면 'quests') 중 하나
+//   { features: ['matilda', ...] }      스테이지 기능(마틸다·탈출구·위험 요소 id·보너스 판 id·퀘스트가 있으면 'quests'·도지 이벤트 'dancingDoge') 중 하나
 //   { enemyTypes: ['E113', ...] }       그 스테이지 로스터(이벤트·웨이브·순환·계절·소환) 중 하나
 //   { storyCuts: ['stage6Rescue', ...] } 그 스테이지 데이터 storyCuts(판 위 클리어 컷 장면) 중 하나
 // 여러 조건을 적으면 하나라도 맞으면 고른다.
