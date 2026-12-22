@@ -240,6 +240,13 @@ export default defineConfig({
     },
     rollupOptions: {
       output: {
+        // 해시 뒤의 'b': 2026-12-23 배포에서 새 파일 이름에 HTML이 1년 캐시로 저장돼 게임이 멈췄다(scripts/deploy-cloudflare.mjs 두 단계 배포 주석).
+        // 엣지와 손님 브라우저에 남은 그 이름을 다시 쓰지 않도록 JS·CSS 이름을 통째로 바꾼다. 같은 사고가 나면 글자만 바꾸면 된다.
+        entryFileNames: 'assets/[name]-[hash]b.js',
+        chunkFileNames: 'assets/[name]-[hash]b.js',
+        assetFileNames: ({ names = [] }) => (names.some((name) => name.endsWith('.css'))
+          ? 'assets/[name]-[hash]b[extname]'
+          : 'assets/[name]-[hash][extname]'),
         // Rapier WASM(gzip ~736kB)은 게임플레이 전용: 별도 청크로 떼어 타이틀이 받지 않게 한다.
         // rolldown은 manualChunks를 의존성까지 끌어오는 단일 그룹으로 처리해 three까지 rapier 청크로 끌려가므로,
         // 기존 vendor 분류 그룹을 더 높은 priority로 먼저 잡고 rapier 그룹은 남은 rapier 모듈만 가져간다.

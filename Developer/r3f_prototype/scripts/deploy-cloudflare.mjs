@@ -13,8 +13,14 @@
 //       카드 PNG는 git 미추적일 수 있으므로 깨끗한 워크트리에서 배포할 때는 전체 풀이 있는 트리를 지정한다.
 // media: media-site/site/ 를 그대로 배포한다. 게임 번들(assets/)이 섞여 있으면 거부한다.
 //
+// game은 두 단계로 올린다(2026-12-23). 새 index.html이 새 파일보다 먼저 퍼지면, 아직 옛 배포인 엣지가 새 파일 이름에
+// 옛 index.html을 돌려주고 그 HTML이 /assets/* immutable 규칙으로 1년 캐시되어 게임이 시작되지 않는다(9ee53bd6에서 실제 발생).
+//   1단계: 지금 라이브(LAST_LIVE) 그대로 + 새 파일만. 첫 화면이 옛 것이라 새 이름을 부르는 사람이 없다.
+//   2단계: 새 파일이 다 퍼진 뒤 전체. 이미 열려 있던 옛 화면이 부를 옛 assets/도 한 세대 함께 둔다.
+//   배포 직후 실제 주소를 직접 확인하지 말 것 — 그 확인이 캐시를 오염시킨다. 이 스크립트가 끝에서 안전하게 확인한다.
+//
 // Firebase Hosting(firebase.json)은 롤백용으로만 남는다. Auth/RTDB/Functions는 계속 Firebase.
-import { cpSync, existsSync, mkdtempSync, readdirSync, statSync } from 'node:fs'
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, relative, sep } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -29,6 +35,10 @@ const POSTING_TREE = 'F:/From_SSD_D_20261005/JungSil/2.Minigame_project/school_s
 const X_CARDS_REPO_ROOT = resolve(xCardsRootIndex > 0 ? process.argv[xCardsRootIndex + 1] : existsSync(POSTING_TREE) ? POSTING_TREE : join(ROOT, '..', '..'))
 const X_CARDS_DIR = join('share', 'x')
 const X_CARDS_BUILDER = join(ROOT, '..', '..', 'marketing', 'x_daily_zombie_school_posting', 'Build-XWebsiteCards.mjs')
+
+const LIVE = 'https://escapezombie.com'
+// 마지막으로 라이브에 올린 폴더의 사본(배포 트리 옆, git 밖). 1단계의 바탕이 된다.
+const LAST_LIVE = resolve(ROOT, '..', '..', '..', 'ezs-last-live-game')
 
 const PROJECTS = {
   game: 'escape-zombie-school',
@@ -160,12 +170,80 @@ for (const p of listFiles(dir)) {
   if (statSync(p).size > 25 * 1024 * 1024) fail(`25MiB 초과 파일: ${relative(dir, p)}`)
 }
 console.log(`[deploy-cloudflare] ${target} -> ${PROJECTS[target]} (${files} files) from ${dir}`)
-if (dryRun) process.exit(0)
 
-const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx'
-const result = spawnSync(
-  npx,
-  ['-y', 'wrangler@4', 'pages', 'deploy', dir, '--project-name', PROJECTS[target], '--branch', 'main', '--commit-dirty=true'],
-  { stdio: 'inherit', env: npmEnv(), shell: process.platform === 'win32' },
-)
-process.exit(result.status ?? 1)
+function upload(from) {
+  const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx'
+  const result = spawnSync(
+    npx,
+    ['-y', 'wrangler@4', 'pages', 'deploy', from, '--project-name', PROJECTS[target], '--branch', 'main', '--commit-dirty=true'],
+    { stdio: 'inherit', env: npmEnv(), shell: process.platform === 'win32' },
+  )
+  if (result.status !== 0) fail(`wrangler 실패 (${from})`)
+}
+
+const mainScript = (html) => html.match(/assets\/index-[\w-]+\.js/)?.[0]
+const pause = (ms) => new Promise((done) => { setTimeout(done, ms) })
+const posix = (base) => (p) => relative(base, p).split(sep).join('/')
+
+// 파일 대신 HTML(첫 화면)이나 오류가 돌아오는 이름들.
+async function brokenOnLive(names, query = '') {
+  const queue = [...names]
+  const broken = []
+  await Promise.all(Array.from({ length: 8 }, async () => {
+    while (queue.length) {
+      const name = queue.pop()
+      const response = await fetch(`${LIVE}/${name}${query}`).catch(() => null)
+      await response?.arrayBuffer().catch(() => null)
+      if (!response?.ok || response.headers.get('content-type')?.includes('text/html')) broken.push(name)
+    }
+  }))
+  return broken
+}
+
+// check()가 5초 간격으로 5번 연속 참이어야 다 퍼진 것으로 본다.
+async function untilSpread(label, check) {
+  for (let round = 0, clean = 0; round < 60; round += 1) {
+    clean = (await check()) ? clean + 1 : 0
+    if (clean === 5) return console.log(`[deploy-cloudflare] ${label}: 다 퍼짐`)
+    await pause(5000)
+  }
+  return fail(`${label}: 5분 안에 다 퍼지지 않음`)
+}
+
+async function deployGame(stage) {
+  if (!existsSync(join(LAST_LIVE, 'index.html'))) fail(`${LAST_LIVE} 없음 — 지금 라이브에 올라간 폴더의 사본이 필요하다`)
+  const liveMain = mainScript(await (await fetch(`${LIVE}/?deploycheck=${Date.now()}`)).text())
+  const lastMain = mainScript(readFileSync(join(LAST_LIVE, 'index.html'), 'utf8'))
+  if (!liveMain || liveMain !== lastMain) fail(`LAST_LIVE(${lastMain})가 지금 라이브(${liveMain})와 다르다`)
+
+  const added = listFiles(stage).map(posix(stage))
+    .filter((name) => !existsSync(join(LAST_LIVE, name)) && !name.endsWith('.html') && !/^_/.test(name))
+  console.log(`[deploy-cloudflare] 새 파일 ${added.length}개를 먼저 올린다`)
+  if (dryRun) return
+
+  if (added.length) {
+    const first = mkdtempSync(join(tmpdir(), 'escape-cf-first-'))
+    cpSync(LAST_LIVE, first, { recursive: true })
+    cpSync(stage, first, { recursive: true, force: false })
+    upload(first)
+    // 매번 다른 ?를 붙이면 실제 주소의 캐시를 건드리지 않고 확인할 수 있다.
+    await untilSpread('1단계 새 파일', async () => (await brokenOnLive(added, `?deploycheck=${Date.now()}`)).length === 0)
+  }
+
+  const full = mkdtempSync(join(tmpdir(), 'escape-cf-full-'))
+  cpSync(stage, full, { recursive: true })
+  cpSync(join(LAST_LIVE, 'assets'), join(full, 'assets'), { recursive: true, force: false })
+  upload(full)
+  rmSync(LAST_LIVE, { recursive: true, force: true })
+  cpSync(stage, LAST_LIVE, { recursive: true })
+
+  const newMain = mainScript(readFileSync(join(stage, 'index.html'), 'utf8'))
+  await untilSpread('2단계 첫 화면', async () => mainScript(await (await fetch(`${LIVE}/?deploycheck=${Date.now()}`)).text()) === newMain)
+  const assets = listFiles(join(stage, 'assets')).map(posix(stage))
+  const broken = await brokenOnLive([...new Set([...assets, ...added])])
+  if (broken.length) fail(`라이브에서 파일 대신 HTML이 나오는 이름 ${broken.length}개: ${broken.join(', ')}`)
+  console.log(`[deploy-cloudflare] 라이브 확인 끝: ${newMain}, 파일 ${assets.length}개 정상`)
+}
+
+if (target === 'game') await deployGame(dir)
+else if (!dryRun) upload(dir)
