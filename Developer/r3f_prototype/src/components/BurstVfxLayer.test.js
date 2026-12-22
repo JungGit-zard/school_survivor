@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import * as THREE from 'three'
 import { readFileSync } from 'node:fs'
 import { URL as NodeURL } from 'node:url'
-import { BURST_KINDS, BURST_PIECE_LAYERS, SHARK_EXPLOSION_VISUAL_SCALE, createBurstVfxSystem } from './BurstVfxLayer.jsx'
+import { BURST_KINDS, BURST_PIECE_LAYERS, HIT_EFFECT_SCALE, SHARK_EXPLOSION_VISUAL_SCALE, createBurstVfxSystem } from './BurstVfxLayer.jsx'
+import { DEATH_DEBRIS_RENDER_ORDER } from './EnemyDeathCollapse.jsx'
 import { VFX_BURST, VFX_BURST_KIND_COUNT, clearVfxBursts, spawnVfxBurst } from '../lib/vfxBursts.js'
 import { playerPos } from '../lib/refs.js'
 
@@ -45,17 +46,40 @@ describe('BurstVfxLayer pooled system', () => {
     system.step(0.016)
     expect(spark.mesh.count).toBe(15)
     expect(crit.mesh.count).toBe(1)
-    // size curve 0.16 + 0.22t at the spawn spot, y = spark height (column 1 length = scale, no Studio root)
+    // size curve (0.16 + 0.22t) × HIT_EFFECT_SCALE at the spawn spot, y = spark height (column 1 length = scale, no Studio root)
     const t = 0 // spawned during this step: progress starts at 0
     const sx = Math.hypot(spark.matrix[0], spark.matrix[1], spark.matrix[2])
-    expect(sx).toBeCloseTo(0.16 + 0.22 * t, 5)
+    expect(sx).toBeCloseTo((0.16 + 0.22 * t) * HIT_EFFECT_SCALE, 5)
     expect(spark.matrix[13]).toBeCloseTo(0.42, 6)
     expect(spark.data[1]).toBeCloseTo((1 - t * t) * (0.75 + 0.25 * Math.sin(t * Math.PI)), 5)
     const cs = Math.hypot(crit.matrix[0], crit.matrix[1], crit.matrix[2])
-    expect(cs).toBeCloseTo((0.226 + 0.414 * Math.sin(t * Math.PI)) * 1.18, 5)
+    expect(cs).toBeCloseTo((0.226 + 0.414 * Math.sin(t * Math.PI)) * 1.18 * HIT_EFFECT_SCALE, 5)
     for (let i = 0; i < 3; i += 1) system.step(0.1)
     expect(spark.mesh.count).toBe(0)
     expect(crit.mesh.count).toBe(0)
+  })
+
+  // Terry 2026-12-23 "좀비 쳐 맞는 효과 전부 크기 3분의 1로" + "파편 절대로 가리지 마": every hit effect stays small and below the debris (101+)
+  it('draws every hit effect at a third of its size, inside a small spot, below the zombie debris', () => {
+    expect(HIT_EFFECT_SCALE).toBeCloseTo(1 / 3, 6)
+    for (const kind of Object.values(VFX_BURST)) {
+      system?.dispose(); system = createBurstVfxSystem()
+      spawnVfxBurst(kind, 10, 0.5, 10, 1)
+      const isHit = !!(BURST_KINDS[kind].hit || BURST_KINDS[kind].hitSize) || kind === VFX_BURST.CRIT_STAR
+      for (let f = 0; f < 12; f += 1) {
+        system.step(0.016)
+        for (const layer of system.layers) {
+          expect(layer.mesh.renderOrder).toBeLessThan(DEATH_DEBRIS_RENDER_ORDER)
+          if (!isHit) continue
+          for (let i = 0; i < layer.mesh.count; i += 1) {
+            const m = layer.matrix.subarray(i * 16, i * 16 + 16)
+            const half = Math.max(Math.hypot(m[0], m[1], m[2]), Math.hypot(m[4], m[5], m[6])) / 2
+            expect(half, `${kind} ${layer.key}`).toBeLessThan(0.62)
+            expect(Math.hypot(m[12] - 10, m[13] - 0.5, m[14] - 10), `${kind} ${layer.key}`).toBeLessThan(0.75)
+          }
+        }
+      }
+    }
   })
 
   it('keeps the spark and critical star animating through a pause/hit-stop while other bursts hold still', () => {
@@ -78,7 +102,7 @@ describe('BurstVfxLayer pooled system', () => {
     const spark = system.layers.find((l) => l.key === 'spark')
     expect(spark.matrix[12]).toBeCloseTo(2, 5)
     expect(spark.matrix[13]).toBeCloseTo(0.5 + 0.4 * 2, 4) // anchor · root(scale 2, +0.5 y) · T(0, y, 0)
-    expect(Math.hypot(spark.matrix[0], spark.matrix[1], spark.matrix[2])).toBeCloseTo(0.16 * 2, 3)
+    expect(Math.hypot(spark.matrix[0], spark.matrix[1], spark.matrix[2])).toBeCloseTo(0.16 * 2 * HIT_EFFECT_SCALE, 3)
     expect(system.applyStudioTunings({ 'vfx-hit-spark::part::0.0.1': { scale: 1.2 } })).toBe(false)
     expect(isPooledEnemyHitVfx()).toBe(false)
     expect(system.applyStudioTunings({})).toBe(true)
@@ -125,18 +149,15 @@ describe('BurstVfxLayer pooled system', () => {
     expect(Object.values(counts(system)).every((n) => n === 0)).toBe(true)
   })
 
-  it('keeps heal and level-up on the player and shows two level-up rings', () => {
+  it('keeps level-up on the player and shows two level-up rings', () => {
     system = createBurstVfxSystem()
     playerPos.set(3, 0, -2)
     spawnVfxBurst(VFX_BURST.LEVEL_UP, 0, 0, 0)
-    spawnVfxBurst(VFX_BURST.HEAL, 0, 0, 0)
     system.step(0.05)
     for (let i = 0; i < 3; i += 1) system.step(0.05)
     const live = counts(system)
     expect(live.levelPillar).toBe(1)
     expect(live.levelRing).toBe(2)
-    expect(live.healMagic).toBe(1)
-    expect(live.healStar).toBe(4)
     const ring = system.layers.find((l) => l.key === 'levelRing')
     expect(ring.matrix[12]).toBeCloseTo(3)
     expect(ring.matrix[14]).toBeCloseTo(-2)

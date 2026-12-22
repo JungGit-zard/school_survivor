@@ -207,7 +207,6 @@ const EXEMPT = Object.freeze({
   'components/expansion/villageSigns.js': `${FACTORY}: village ground/props (board, entry)`,
   'components/zombieLookAccessories.js': `${FACTORY}: ZombieInstanceLayer, BlockyZombieLayer, expansionInstances at layer creation`,
   'lib/bungeoppangCartGeometry.js': `${FACTORY}: RollingBallLayer (GameCanvas, entry)`,
-  'lib/heroSight.js': `${FACTORY}: HeroSight, which builds an empty stand-in mesh for the entry warm-up`,
   'lib/marketZombieFace.js': `${FACTORY}: MiniZombieLayer prebuild (entry)`,
   'lib/planarShadow.js': `${FACTORY}: StagePlanarShadows (always mounted), expansionInstances`,
   'lib/projectileZombieFace.js': `${FACTORY}: ZombieInstanceLayer (entry)`,

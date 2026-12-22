@@ -11,8 +11,9 @@ describe('pooled enemy visual pure contracts', () => {
     expect(getPooledEnemyVisibility(1, 0)).toEqual({ smoke: true, body: false, health: false, cue: false })
     expect(getPooledEnemyVisibility(1, 299.999).body).toBe(false)
     expect(getPooledEnemyVisibility(1, 300)).toMatchObject({ smoke: true, body: true, health: true, cue: true })
-    expect(getPooledEnemyVisibility(1, 849.999).smoke).toBe(true)
-    expect(getPooledEnemyVisibility(1, 850).smoke).toBe(false)
+    // Terry 2026-12-23 "연기 안 없어지고": gone 0.2 s after the zombie shows (was 850 ms)
+    expect(getPooledEnemyVisibility(1, 499.999).smoke).toBe(true)
+    expect(getPooledEnemyVisibility(1, 500).smoke).toBe(false)
     expect(getSpawnSmokeOpacity(300)).toBe(1)
   })
 

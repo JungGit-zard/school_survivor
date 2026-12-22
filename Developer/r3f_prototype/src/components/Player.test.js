@@ -3,19 +3,18 @@ import { bagSwingState, playerArmActionState } from '../lib/refs.js'
 import { getActivePlayerArmAction, startPlayerArmAction } from '../lib/playerArmAction.js'
 import { readFileSync } from 'node:fs'
 import {
-  HEAL_EFFECT_DURATION_MS,
   INV_DURATION,
   PLAYER_HIT_KNOCKBACK_MS,
   PLAYER_HIT_KNOCKBACK_SPEED,
-  HEAL_EFFECT_MIN_INTERVAL_MS,
   MATILDA_FAINTED_POSE_ROTATION_Z,
   MATILDA_FAINTED_POSE_Y_OFFSET,
   getPlayerVisualPoseTransform,
   advancePlayerStep,
   resetPlayerPoseGlobals,
   resolvePlayerHitKnockback,
-  shouldStartHealEffect,
 } from './Player.jsx'
+import { DEATH_DEBRIS_RENDER_ORDER } from './EnemyDeathCollapse.jsx'
+import { HERO_HEALTH_BAR_STYLE, MINI_HEALTH_BAR_STYLE } from '../lib/miniHealthBarStyle.js'
 
 describe('player hit knockback', () => {
   it('pushes the player backward from the last facing direction at a stable speed', () => {
@@ -40,24 +39,14 @@ describe('player hit knockback', () => {
     expect(source).toContain('invTimer.current += dt * 1000')
   })
 
-  it('turns heal tokens into the pooled picked heal burst (Kenney toon cut, no outline)', () => {
+  // Terry 2026-12-23: no white border / see-through copy of her, no ring turning round her when she heals, old HP bar
+  it('draws no white border, no healing ring and the plain HP bar on the play screen', () => {
     const source = readFileSync(new URL('./Player.jsx', import.meta.url), 'utf8')
-    expect(source).toContain('function PlayerHealEffect')
-    expect(source).toContain('<PlayerHealEffect token={healFlashToken} />')
-    expect(source).toContain('spawnVfxBurst(VFX_BURST.HEAL, playerPos.x, 0, playerPos.z, 1)')
-    // Terry 2026-11-15 pick: same 0.8 s life as the trial's kenney_toon level-up entry.
-    expect(HEAL_EFFECT_DURATION_MS).toBe(800)
-  })
-
-  it('does not restart the heal pulse for frequent heals (one effect at a time, minimum interval)', () => {
-    expect(shouldStartHealEffect(0, -Infinity)).toBe(true)
-    const gap = Math.max(HEAL_EFFECT_DURATION_MS, HEAL_EFFECT_MIN_INTERVAL_MS)
-    expect(HEAL_EFFECT_MIN_INTERVAL_MS).toBeGreaterThanOrEqual(HEAL_EFFECT_DURATION_MS)
-    expect(shouldStartHealEffect(1000 + 150, 1000)).toBe(false)
-    expect(shouldStartHealEffect(1000 + gap - 1, 1000)).toBe(false)
-    expect(shouldStartHealEffect(1000 + gap, 1000)).toBe(true)
-    const source = readFileSync(new URL('./Player.jsx', import.meta.url), 'utf8')
-    expect(source).toContain('if (shouldStartHealEffect(nowMs, lastStartMsRef.current))')
+    expect(source).not.toMatch(/HeroSeeThrough|HealEffect|spawnVfxBurst/)
+    expect(source).toContain('<MiniHealthBar current={hp} max={maxHp} hero={gameplay} width={0.38} height={0.052} y={0.75} />')
+    const { renderOrder, ...look } = HERO_HEALTH_BAR_STYLE
+    expect({ ...look, renderOrder: MINI_HEALTH_BAR_STYLE.renderOrder }).toEqual({ ...MINI_HEALTH_BAR_STYLE })
+    expect(renderOrder).toBeGreaterThan(DEATH_DEBRIS_RENDER_ORDER + 1)
   })
 
   it('uses a Matilda-only fainted floor pose after gameover while keeping ordinary play upright', () => {

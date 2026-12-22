@@ -1,7 +1,13 @@
 // Pool renderer's pure visual rules.  No React, Three, Firebase, or storage dependency.
 export const POOLED_ENEMY_CAPACITY = 200
 export const SPAWN_REVEAL_MS = 300
-export const SPAWN_SMOKE_MS = 850
+// 2026-12-23 Terry "연기 안 없어지고 따라오는 거": gone 0.2 s after the zombie shows (was 850), and it stays where it appeared.
+export const SPAWN_SMOKE_MS = 500
+// 2026-12-23 Terry "당장 다 줄여": half the old size (was 1.7 → 3.1).
+export const SPAWN_SMOKE_START_SCALE = 0.85
+export const SPAWN_SMOKE_END_SCALE = 1.55
+// Smoke is drawn on the floor only (stencil 0 = floor): zombies, debris and Rosari are never covered. 516 = THREE.GreaterStencilFunc.
+export const SMOKE_FLOOR_ONLY = Object.freeze({ stencilWrite: true, stencilRef: 1, stencilFunc: 516 })
 export const CHARGE_CUE_CAPACITY = 16
 export const POOLED_CHARGE_CUE_TYPE_CODE = 5
 export const POOLED_CHARGE_CUE_PARTS = [

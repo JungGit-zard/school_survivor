@@ -17,6 +17,10 @@ import { ZOMBIE_PALETTE } from './ZombieMesh.jsx'
 import { crowdPalette } from '../lib/crowdPalette.js'
 import StudioTunedGroup from './StudioTunedGroup.jsx'
 
+// 2026-12-23 Terry "좀비 파편되는 거 절대로 가리지 마": debris is drawn after every hit/kill effect (20-50) and the spawn
+// smoke (100). Outline here, bodies at +1. Rosari's own HP bar is 110 (lib/miniHealthBarStyle.js).
+export const DEATH_DEBRIS_RENDER_ORDER = 101
+
 export function resolvePartColor(part, palette) {
   if (part.color === 'foot') return 0x1a1a1a
   if (part.color === 'body' && palette.sleeve != null && part.key.startsWith('arm')) return palette.sleeve // short sleeves (lib/crowdPalette.js)
@@ -191,10 +195,10 @@ function CollapsePart({ part, index, origin, visualScale, palette, startedAt, st
       position={[pos.current.x, pos.current.y, pos.current.z]}
       rotation={[pos.current.rx, pos.current.ry, pos.current.rz]}
     >
-      <mesh ref={outlineRef} renderOrder={1} material={outMat} scale={[outlineScale, outlineScale, outlineScale]}>
+      <mesh ref={outlineRef} renderOrder={DEATH_DEBRIS_RENDER_ORDER} material={outMat} scale={[outlineScale, outlineScale, outlineScale]}>
         <boxGeometry args={size} />
       </mesh>
-      <mesh ref={meshRef} renderOrder={2} material={mat}>
+      <mesh ref={meshRef} renderOrder={DEATH_DEBRIS_RENDER_ORDER + 1} material={mat}>
         <boxGeometry args={size} />
       </mesh>
     </group>

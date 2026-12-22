@@ -43,7 +43,7 @@ export function isSantaPooledCode(code) { return code > 0 && (code === SANTA_SAC
 const eaten = { scale: 1, lift: 0, spin: 0 }
 // 풀링된 E05 "GO!" 말풍선 맥동(2026-11-14 Terry: 절반 속도). Enemy.jsx ChargeToonCue와 같은 rad/s를 ms 단위로.
 const CHARGE_CUE_PULSE_RAD_PER_MS = CHARGE_CUE_PULSE_RAD_PER_SEC / 1000
-import { ENEMY_RENDER_FAR, POOLED_CHARGE_CUE_PARTS, POOLED_ENEMY_CAPACITY, PROCEDURAL_FACE_ZOMBIE_CAPACITY, isProceduralFaceZombieCandidate, SPAWN_REVEAL_MS, SPAWN_SMOKE_MS, applyPooledZombieStudioPartTunings, fillEnemyHealthBarLayout, fillVisibleChargeCueSlots, shouldDrawPooledHealthBar, getPooledChargeCueY, getPooledEnemyAnimationTime, getPooledEnemyRenderTier, getSpawnSmokeOpacity, pooledZombiePartSlotsForNumericPath, setSlotOpacity, shouldRenderPooledEnemyPart, updateHealthVisualState } from './PooledEnemyVisuals.js'
+import { ENEMY_RENDER_FAR, POOLED_CHARGE_CUE_PARTS, POOLED_ENEMY_CAPACITY, PROCEDURAL_FACE_ZOMBIE_CAPACITY, isProceduralFaceZombieCandidate, SPAWN_REVEAL_MS, SMOKE_FLOOR_ONLY, SPAWN_SMOKE_END_SCALE, SPAWN_SMOKE_MS, SPAWN_SMOKE_START_SCALE, applyPooledZombieStudioPartTunings, fillEnemyHealthBarLayout, fillVisibleChargeCueSlots, shouldDrawPooledHealthBar, getPooledChargeCueY, getPooledEnemyAnimationTime, getPooledEnemyRenderTier, getSpawnSmokeOpacity, pooledZombiePartSlotsForNumericPath, setSlotOpacity, shouldRenderPooledEnemyPart, updateHealthVisualState } from './PooledEnemyVisuals.js'
 
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0)
 const m = new THREE.Matrix4(); const a = new THREE.Matrix4(); const e = new THREE.Euler(0, 0, 0, 'XYZ')
@@ -426,8 +426,7 @@ function bodyIM(part, mesh) { const capacity = MESH_CAPACITY[mesh]; const x = im
 function outlineIM(part, mesh) { const capacity = MESH_CAPACITY[mesh]; const x = im(part, createCrowdOutlineMaterial(), capacity); x.geometry = new THREE.BufferGeometry().copy(x.geometry); x.userData.instanceOutline = installInstanceOutline(x.geometry, x.material, capacity); x.userData.outlineScale = x.geometry.attributes.instanceOutlineScale; return x }
 // MiniHealthBar와 같은 계층: 좀비 위치 · Studio 루트 · (0, y, 0) · 카메라 회전 · 바별 x 오프셋 · 크기.
 function setBarMatrix(mesh, slot, dx, sx, sy) { barPart.makeScale(sx, sy, 1); barPart.elements[12] = dx; a.multiplyMatrices(barBase, barPart); mesh.setMatrixAt(slot, a) }
-// Enemy bars lie over the whole crowd but never over Rosari (2026-12-18): stencil 3 = her visible surfaces, and the
-// see-through copy of her (lib/heroSight.js) sits in the nearest 1 % of the depth range, just in front of the bars.
+// Enemy bars lie over the whole crowd but never over Rosari (2026-12-18): stencil 3 = her visible surfaces.
 function barMaterial(hex, opacity) {
   const x = new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity, depthWrite: false })
   x.stencilWrite = true; x.stencilRef = 3; x.stencilFuncMask = 3; x.stencilFunc = THREE.NotEqualStencilFunc
@@ -439,6 +438,9 @@ function barPlane(hex, opacity) {
   x.material.customProgramCacheKey = () => 'pooled-enemy-bar-v1'
   return x
 }
+// Where each slot's smoke appeared (x, z): the zombie walks on, the smoke does not.
+const smokeSpot = new Float32Array(POOLED_ENEMY_CAPACITY * 2)
+const smokeOwner = new Uint32Array(POOLED_ENEMY_CAPACITY)
 function createDefaultStudioSmoke() { return { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), scale: new THREE.Vector3(1, 1, 1) } }
 function composeStudioRoot(out, transform) { p.set(transform.position[0], transform.position[1], transform.position[2]); e.set(transform.rotation[0], transform.rotation[1], transform.rotation[2]); q.setFromEuler(e); s.set(transform.scale[0], transform.scale[1], transform.scale[2]); return out.compose(p, q, s) }
 function plane(material) { const geometry=new THREE.PlaneGeometry(1,1); const x = new THREE.InstancedMesh(geometry,material,POOLED_ENEMY_CAPACITY); x.frustumCulled=false; x.instanceMatrix.setUsage(THREE.DynamicDrawUsage); x.userData.instanceAlpha=installInstanceAlpha(geometry,material,POOLED_ENEMY_CAPACITY); for(let i=0;i<POOLED_ENEMY_CAPACITY;i++) x.setMatrixAt(i,ZERO); x.count=0; x.visible=false; return x }
@@ -526,7 +528,7 @@ export default function ZombieInstanceLayer({ resetKey }) {
     const body = MESH_PARTS.map(bodyIM); const out=MESH_PARTS.map(outlineIM); for(let i=0;i<out.length;i++)out[i].instanceMatrix=body[i].instanceMatrix // one set of matrices per shape
     const shadow=createCharacterShadowMesh(POOLED_ENEMY_CAPACITY);
     const bars=[barPlane(0,.88),barPlane(0xd72832,.95),barPlane(0xffffff,.9),barPlane(0xffd23c,1)]
-    smokeTexture.colorSpace=THREE.SRGBColorSpace; const smoke=plane(new THREE.MeshBasicMaterial({map:smokeTexture,transparent:true,depthTest:false,depthWrite:false,alphaTest:.01,toneMapped:false}))
+    smokeTexture.colorSpace=THREE.SRGBColorSpace; const smoke=plane(new THREE.MeshBasicMaterial({map:smokeTexture,transparent:true,depthTest:false,depthWrite:false,alphaTest:.01,toneMapped:false,...SMOKE_FLOOR_ONLY}))
     const cue=CUE.map(def=>cueIM(def,makeCueMat()))
     // 신규 투사체 15종 소품: 형태 클래스 4종 × (툰 + 외곽선) = 최대 8 드로콜.
     const propGeometries=PROJECTILE_ZOMBIE_PROP_SHAPES.map(createPropGeometry)
@@ -629,7 +631,7 @@ export default function ZombieInstanceLayer({ resetKey }) {
           const faceSlot=faceCount++;composePooledFaceMatrix(a,parentMats[0],PROJ_HEAD_BOX[proj-1]);all.face.setMatrixAt(faceSlot,a);const fo=faceSlot*4;faceArr[fo]=PROJ_FACE_ID[proj-1];faceArr[fo+1]=time%600;faceArr[fo+2]=state==='warn'?1:0;faceArr[fo+3]=getProjectileZombieTelegraphProgress(type,pool.state[i],pool.stateTimer[i]);auxArr[faceSlot*2]=PROJ_FACE_ASPECT[proj-1];auxArr[faceSlot*2+1]=flashing?1:0}
         {const chief=isChiefTypeCode(type);if(shouldDrawPooledHealthBar(tier,chief)){const ratio=(pool.maxHp[i]>0?pool.hp[i]/pool.maxHp[i]:1);updateHealthVisualState(health.current,i,pool.generation[i],ratio,delta);if(!disguised&&shouldDrawPooledHealthBar(tier,chief,ratio)){const healthSlot=healthCount++;const visibleTrailRatio=health.current.visibleTrailRatio[i];const currentRatio=health.current.ratio[i];const flash=health.current.flash[i];const layout=fillEnemyHealthBarLayout(healthBarLayout.current,pool.visualScale[i]);const w=layout[0];const h=layout[1];translate.makeTranslation(pool.posX[i],pool.posY[i]+novel2BarLiftWorld(pool,i,enemySimulationRuntime),pool.posZ[i]);barBase.multiplyMatrices(translate,studio.current.barRoot);translate.makeTranslation(0,layout[2],0);barBase.multiply(translate).multiply(cameraRotation);setBarMatrix(all.bars[0],healthSlot,0,w+.008,h+.008);setBarMatrix(all.bars[1],healthSlot,0,w,h);setBarMatrix(all.bars[2],healthSlot,-w*(1-visibleTrailRatio)/2,w*visibleTrailRatio,h);setBarMatrix(all.bars[3],healthSlot,-w*(1-currentRatio)/2,w*currentRatio,h);setSlotOpacity(all.bars[2].userData.instanceAlpha,healthSlot,visibleTrailRatio-currentRatio>.006?.18+flash*.82:0)}}}
       }
-      if(smokeVisible){const smokeSlot=smokeCount++;const t=timer/SPAWN_SMOKE_MS;const size=(pool.visualScale[i]||1)*.333*(1.7+(1-(1-t)*(1-t))*(3.1-1.7));if(!bodyVisible)writePuffShadow(all.shadow,bodyCount++,pool.posX[i],pool.posZ[i],size);const puff=studio.current.smoke;p.set(0,(pool.visualScale[i]||1)*.333*(1+t*.32),0).multiply(puff.scale).applyQuaternion(puff.quaternion).add(puff.position);p.x+=pool.posX[i];p.y+=pool.posY[i];p.z+=pool.posZ[i];q.copy(camera.quaternion);s.set(size*puff.scale.x,size*puff.scale.y,1);a.compose(p,q,s);all.smoke.setMatrixAt(smokeSlot,a);setSlotOpacity(all.smoke.userData.instanceAlpha,smokeSlot,getSpawnSmokeOpacity(timer))}
+      if(smokeVisible){const smokeSlot=smokeCount++;const t=timer/SPAWN_SMOKE_MS;const size=(pool.visualScale[i]||1)*.333*(SPAWN_SMOKE_START_SCALE+(1-(1-t)*(1-t))*(SPAWN_SMOKE_END_SCALE-SPAWN_SMOKE_START_SCALE));if(!bodyVisible)writePuffShadow(all.shadow,bodyCount++,pool.posX[i],pool.posZ[i],size);const puff=studio.current.smoke;p.set(0,(pool.visualScale[i]||1)*.333*(1+t*.32),0).multiply(puff.scale).applyQuaternion(puff.quaternion).add(puff.position);if(timer<SPAWN_REVEAL_MS||smokeOwner[i]!==pool.generation[i]){smokeOwner[i]=pool.generation[i];smokeSpot[i*2]=pool.posX[i];smokeSpot[i*2+1]=pool.posZ[i]}p.x+=smokeSpot[i*2];p.y+=pool.posY[i];p.z+=smokeSpot[i*2+1];q.copy(camera.quaternion);s.set(size*puff.scale.x,size*puff.scale.y,1);a.compose(p,q,s);all.smoke.setMatrixAt(smokeSlot,a);setSlotOpacity(all.smoke.userData.instanceAlpha,smokeSlot,getSpawnSmokeOpacity(timer))}
     }
     const cueIndices=cueIndicesRef.current;cueOverflowRef.current=fillVisibleChargeCueSlots(pool,tiers,cueIndices);let cueCount=0
     for(let ci=0;ci<16;ci++){const enemyIndex=cueIndices[ci];if(enemyIndex<0)continue;const cueSlot=cueCount++;const pulse=1+Math.sin(pool.spawnTimer[enemyIndex]*CHARGE_CUE_PULSE_RAD_PER_MS)*.08;p.set(pool.posX[enemyIndex],getPooledChargeCueY(pool.posY[enemyIndex],pool.visualScale[enemyIndex]),pool.posZ[enemyIndex]);q.copy(camera.quaternion);s.set(pulse,pulse,pulse);m.compose(p,q,s);for(let part=0;part<CUE.length;part++){a.copy(m);const cuePart=CUE[part];translate.makeTranslation(cuePart.position[0],cuePart.position[1],cuePart.position[2]);a.multiply(translate);if(cuePart.rotation){e.set(cuePart.rotation[0],cuePart.rotation[1],cuePart.rotation[2]);rotate.makeRotationFromEuler(e);a.multiply(rotate)}all.cue[part].setMatrixAt(cueSlot,a);color.setHex(cuePart.color);all.cue[part].setColorAt(cueSlot,color)}}

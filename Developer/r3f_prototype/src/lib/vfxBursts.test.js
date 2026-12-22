@@ -37,7 +37,7 @@ describe('pooled VFX burst queue (Terry 2026-11-15 picks)', () => {
   it('rejects unknown kinds and non-finite positions, and drops the oldest when full', () => {
     expect(spawnVfxBurst(0, 0, 0, 0)).toBe(false)
     expect(spawnVfxBurst(99, 0, 0, 0)).toBe(false)
-    expect(spawnVfxBurst(VFX_BURST.HEAL, Number.NaN, 0, 0)).toBe(false)
+    expect(spawnVfxBurst(VFX_BURST.LEVEL_UP, Number.NaN, 0, 0)).toBe(false)
     for (let i = 0; i < VFX_BURST_QUEUE_CAPACITY + 5; i += 1) spawnVfxBurst(VFX_BURST.HIT_PIXEL, i, 0, 0)
     const out = drainAll()
     expect(out).toHaveLength(VFX_BURST_QUEUE_CAPACITY)

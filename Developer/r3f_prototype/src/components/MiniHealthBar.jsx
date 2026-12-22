@@ -12,7 +12,7 @@ function clamp01(value) {
 
 // ── 재질·지오메트리 공유(2026-12-21, graphics-methodology 3.2·3.8) ─────────────────────────────────────────
 // 예전: 막대가 마운트될 때마다(특수 좀비·도지·이누콘·로자리) MeshBasicMaterial 4~5개 + 평면 지오메트리 4~5개를 새로 만들었다.
-// 지금: 테두리·바탕·채움·흰 테두리(로자리) 재질은 스타일(일반/로자리)마다 모듈에서 한 번 만들어 모든 막대가 같이 쓴다
+// 지금: 테두리·바탕·채움 재질은 스타일(일반/로자리)마다 모듈에서 한 번 만들어 모든 막대가 같이 쓴다
 // (색·투명도·깊이 설정은 예전과 같은 값, Studio 'ui-mini-health-bar' 튜닝은 공유 재질에 같은 값으로 쓰이거나
 // 아이템·원본 재질마다 공유 복제본 하나로 분리된다 — Pencil.jsx와 같은 이유). 지오메트리는 크기마다 하나(lib/weaponModelCache.js).
 // 잔상(흰 띠) 재질은 막대마다 투명도가 따로 움직이므로 막대마다 하나가 필요하다: 모듈 빈 목록에서 마운트 때 빌리고
@@ -31,13 +31,11 @@ const getMiniBarMaterials = lazyWeaponAssets(() => ({
   border: barMaterial(MINI_HEALTH_BAR_STYLE.border),
   bg: barMaterial(MINI_HEALTH_BAR_STYLE.bg),
   fill: barMaterial(MINI_HEALTH_BAR_STYLE.fill),
-  frame: null,
 }))
 const getHeroBarMaterials = lazyWeaponAssets(() => ({
   border: barMaterial(HERO_HEALTH_BAR_STYLE.border),
   bg: barMaterial(HERO_HEALTH_BAR_STYLE.bg),
   fill: barMaterial(HERO_HEALTH_BAR_STYLE.fill),
-  frame: barMaterial(HERO_HEALTH_BAR_STYLE.frame),
 }))
 
 // 동시에 떠 있는 막대: 특수 좀비 ≤ 3(MAX_SPECIAL_ENEMIES) + 도지·이누콘 몇 개 + 스튜디오 미리보기 → 일반 8개면 넉넉하다.
@@ -93,7 +91,7 @@ export default function MiniHealthBar({
   width = 0.371,
   height = 0.124,
   y = 0.9,
-  hero = false, // Rosari's own bar on the play screen: green, framed in white, drawn over every enemy bar
+  hero = false, // Rosari's own bar on the play screen: same look, drawn over every enemy bar and the debris
 }) {
   const S = hero ? HERO_HEALTH_BAR_STYLE : MINI_HEALTH_BAR_STYLE
   const { camera } = useThree()
@@ -106,7 +104,7 @@ export default function MiniHealthBar({
 
   // 재질은 마운트 때의 스타일로 정해진다(예전 useMemo([])도 첫 렌더의 hero 값으로 재질을 만들었다).
   const trailStyleRef = useRef(S)
-  const { border: borderMat, bg: bgMat, fill: fillMat, frame: frameMat } = trailStyleRef.current === HERO_HEALTH_BAR_STYLE ? getHeroBarMaterials() : getMiniBarMaterials()
+  const { border: borderMat, bg: bgMat, fill: fillMat } = trailStyleRef.current === HERO_HEALTH_BAR_STYLE ? getHeroBarMaterials() : getMiniBarMaterials()
   // 잔상 재질: 마운트 동안 이 막대 것(예전 useMemo와 같은 수명).
   const trailMatRef = useRef(null)
   if (trailMatRef.current === null) trailMatRef.current = acquireTrailMaterial(trailStyleRef.current)
@@ -152,10 +150,6 @@ export default function MiniHealthBar({
       <group ref={groupRef} position={[0, y, 0]} renderOrder={S.renderOrder}>
         <mesh position={[0, 0, -0.003]} renderOrder={S.renderOrder} material={borderMat}
           geometry={getWeaponGeo('plane', width + S.borderPad, height + S.borderPad)} />
-        {frameMat && (
-          <mesh position={[0, 0, -0.0025]} renderOrder={S.renderOrder + 0.5} material={frameMat}
-            geometry={getWeaponGeo('plane', width + S.framePad, height + S.framePad)} />
-        )}
         <mesh position={[0, 0, -0.002]} renderOrder={S.renderOrder + 1} material={bgMat}
           geometry={getWeaponGeo('plane', width, height)} />
         <mesh ref={trailRef} position={[0, 0, -0.001]} renderOrder={S.renderOrder + 2} material={trailMat}
@@ -178,7 +172,7 @@ registerPrewarm({
     const miniTrails = ensureTrailMaterials(MINI_HEALTH_BAR_STYLE, MINI_HEALTH_BAR_TRAIL_PREFILL).all
     const heroTrails = ensureTrailMaterials(HERO_HEALTH_BAR_STYLE, HERO_HEALTH_BAR_TRAIL_PREFILL).all
     return createMaterialStubs('mini-health-bar', [], {
-      shared: [mini.border, mini.bg, mini.fill, heroMats.border, heroMats.bg, heroMats.fill, heroMats.frame, ...miniTrails, ...heroTrails],
+      shared: [mini.border, mini.bg, mini.fill, heroMats.border, heroMats.bg, heroMats.fill, ...miniTrails, ...heroTrails],
     })
   },
   source: 'components/MiniHealthBar.jsx',

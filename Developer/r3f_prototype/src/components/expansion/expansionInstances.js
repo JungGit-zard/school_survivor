@@ -8,6 +8,7 @@ import { createCharacterShadowMesh, writeCharacterShadow, writePuffShadow, ZOMBI
 import { crowdLeafHex } from '../../lib/crowdPalette.js'
 import { applyCrowdShade, crowdShadeOf } from '../../lib/crowdShade.js'
 import { beginLookAccessories, createLookAccessoryMeshes, disposeLookAccessoryMeshes, endLookAccessories, getLookAccessoryPlan, writeLookAccessories } from '../zombieLookAccessories.js'
+import { SMOKE_FLOOR_ONLY } from '../PooledEnemyVisuals.js'
 
 // Look variants (lib/zombieLooks.js, E19/E21 in Stage 6): per-instance colour multipliers on the existing
 // batches (white = untouched, so every other type renders exactly as before), the look's build as a
@@ -91,7 +92,7 @@ export function createExpansionInstanceState(capacity=200) {
  const healthBack=dynamicMesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:'#191824',depthTest:false}),capacity)
  const health=dynamicMesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:0xffd23c,depthTest:false}),capacity)
  healthBack.renderOrder=10;health.renderOrder=11
- const smoke=dynamicMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshToonMaterial({color:'#c7d6cb',gradientMap:getToonGradient(),transparent:true,opacity:.48,depthWrite:false}),capacity*3)
+ const smoke=dynamicMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshToonMaterial({color:'#c7d6cb',gradientMap:getToonGradient(),transparent:true,opacity:.48,depthWrite:false,...SMOKE_FLOOR_ONLY}),capacity*3)
  const acc=createLookAccessoryMeshes(capacity);group.add(acc.body,acc.out)
  const lookFrames=new Map()
  for(const code of LOOKS_BY_CODE.keys()) {
@@ -194,7 +195,7 @@ export function updateExpansionInstances(state,pool,{time=0,cameraQuaternion,red
      const progress=Math.max(0,timer/300)
      for(let k=0;k<3;k++) {
        p.set(x+Math.sin(k*2.1)*scale*.5,y+scale*(.5+progress*.7),z+Math.cos(k*2.1)*scale*.4)
-       s.setScalar(scale*(.35+progress*.5));matrix.compose(p,up,s);state.smoke.setMatrixAt(state.smoke.count++,matrix)
+       s.setScalar(scale*(.18+progress*.25));matrix.compose(p,up,s);state.smoke.setMatrixAt(state.smoke.count++,matrix)
      }
      writePuffShadow(state.shadow,state.shadow.count++,x,z,scale*(1.2+progress*.9))
      continue

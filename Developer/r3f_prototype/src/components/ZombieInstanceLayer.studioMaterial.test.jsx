@@ -24,7 +24,7 @@ const {
   installInstanceEmissive, installInstanceOutline, resolvePooledZombieVisual,
 } = await import('./ZombieInstanceLayer.jsx')
 const { crowdRoleHex } = await import('../lib/crowdPalette.js')
-const { POOLED_ENEMY_CAPACITY, PROCEDURAL_FACE_ZOMBIE_CAPACITY } = await import('./PooledEnemyVisuals.js')
+const { POOLED_ENEMY_CAPACITY, PROCEDURAL_FACE_ZOMBIE_CAPACITY, SPAWN_SMOKE_END_SCALE, SPAWN_SMOKE_MS, SPAWN_SMOKE_START_SCALE } = await import('./PooledEnemyVisuals.js')
 const { applyStudioTuning, tuneStudioColorInto } = await import('./StudioTunedGroup.jsx')
 const { DEFAULT_STUDIO_TUNING, normalizeStudioTuning } = await import('../lib/graphicsStudioConfig.js')
 const { commitFirebaseStudioRuntime } = await import('../lib/studioRuntimeState.js')
@@ -234,8 +234,8 @@ describe('ZombieInstanceLayer Studio material frame path', () => {
     setTunings({})
     clearPool(); spawn('E01', 1, 1, { spawnTimer: 100 })
     frame()
-    const t = 100 / 850
-    const size = 0.333 * (1.7 + (1 - (1 - t) * (1 - t)) * (3.1 - 1.7))
+    const t = 100 / SPAWN_SMOKE_MS
+    const size = 0.333 * (SPAWN_SMOKE_START_SCALE + (1 - (1 - t) * (1 - t)) * (SPAWN_SMOKE_END_SCALE - SPAWN_SMOKE_START_SCALE))
     expect(translation(smoke, 0).y).toBeCloseTo(0.333 * (1 + t * 0.32), 5)
     expect(xScale(smoke, 0)).toBeCloseTo(size, 5)
     setTunings({ 'vfx-zombie-spawn-puff': { scale: 2, positionY: 0.3, color: '#ff30ff', colorStrength: 0.8 } })
@@ -247,6 +247,19 @@ describe('ZombieInstanceLayer Studio material frame path', () => {
     expect(smoke.material.color.getHex()).not.toBe(0xffffff)
     setTunings({})
     expect(smoke.material.color.getHex()).toBe(0xffffff)
+  })
+
+  // Terry 2026-12-23 "연기 안 없어지고 따라오는 거": the puff stays where it appeared while the zombie walks on, and is gone at SPAWN_SMOKE_MS
+  it('a spawn puff does not follow the zombie', () => {
+    clearPool(); spawn('E01', 1, 1, { spawnTimer: 100 })
+    frame()
+    pool.spawnTimer[0] = SPAWN_SMOKE_MS - 20; pool.posX[0] = 4; pool.posZ[0] = -3
+    frame()
+    expect(smoke.count).toBe(1)
+    expect([translation(smoke, 0).x, translation(smoke, 0).z]).toEqual([1, 1])
+    pool.spawnTimer[0] = SPAWN_SMOKE_MS
+    frame()
+    expect(smoke.count).toBe(0)
   })
 })
 

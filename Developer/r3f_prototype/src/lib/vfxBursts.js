@@ -17,18 +17,17 @@ export const VFX_BURST = Object.freeze({
   HIT_CHIBIKO: 7, // Chibiko's pencil: Kenney star_06 x3 + circle_02 toon cut
   KILL_PUFF: 8, // every kill: REEBOO puff x5 flung out (on top of the untouched shatter/collapse)
   PICKUP: 9, // XP / coin / item collected: REEBOO thin ring + twinkle
-  HEAL: 10, // every HP recovery: Kenney magic_03 ground + circle_03 + rising star_07
-  LEVEL_UP: 11, // REEBOO light pillar + 2 rings
-  HEART_BURST: 12, // powerBank missile + eraser bomb explosions: AD_FX heart (existing explosion kept)
-  SHARK_EXPLOSION: 13, // shark missile: CodeManu explosion flipbook
-  STARLINK_IMPACT: 14, // starlink ground impact: REEBOO fireball + shock ring + rays
-  ONIGIRI_TWINKLE: 15, // onigiri trail: REEBOO twinkle stars shed behind the rice ball
+  LEVEL_UP: 10, // REEBOO light pillar + 2 rings
+  HEART_BURST: 11, // powerBank missile + eraser bomb explosions: AD_FX heart (existing explosion kept)
+  SHARK_EXPLOSION: 12, // shark missile: CodeManu explosion flipbook
+  STARLINK_IMPACT: 13, // starlink ground impact: REEBOO fireball + shock ring + rays
+  ONIGIRI_TWINKLE: 14, // onigiri trail: REEBOO twinkle stars shed behind the rice ball
   // 2026-12-20 opt #7: the old per-hit VFXLayer HitSpark / CriticalHitBurst React mounts, now pooled (same look).
-  SPARK: 16, // common zombie hit spark (enemyHitVfx COMMON_ENEMY_HIT_SPARK): octahedron + 4 shards, 180 ms
-  CRIT_STAR: 17, // critical-hit gold star (COMMON_ENEMY_CRITICAL_HIT_BURST), 180 ms; scale 1.18 = strong critical
+  SPARK: 15, // common zombie hit spark (enemyHitVfx COMMON_ENEMY_HIT_SPARK): octahedron + 4 shards, 180 ms
+  CRIT_STAR: 16, // critical-hit gold star (COMMON_ENEMY_CRITICAL_HIT_BURST), 180 ms; scale 1.18 = strong critical
 })
 
-export const VFX_BURST_KIND_COUNT = 18
+export const VFX_BURST_KIND_COUNT = 17
 
 // Terry's per-weapon hit distribution (picks.md "HIT per weapon"). Keys are weaponCatalog ids, plus the
 // hit-only key 'chibiko' for the pencil Chibiko throws. Anything not listed (tumbler, umbrellaGuard,

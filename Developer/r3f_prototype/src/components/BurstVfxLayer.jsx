@@ -1,5 +1,5 @@
 // Terry 2026-11-15 VFX picks — one pooled layer for every one-shot effect Terry chose on the trial page
-// (per-weapon hits, Chibiko pencil hit, kill puff, pickup, heal, level-up, heart burst, shark explosion,
+// (per-weapon hits, Chibiko pencil hit, kill puff, pickup, level-up, heart burst, shark explosion,
 // starlink impact, onigiri twinkle trail). Port of trial_src.js S.* build() functions, without any outline.
 //
 // Performance (phones): every effect piece type is ONE InstancedMesh with a fixed capacity, built once.
@@ -39,6 +39,8 @@ const REEBO_FLASH_U = Object.freeze({ peak: 0.2, core: 0.35, crossAmt: 1, crossW
 const REEBO_FLASH_QUAD = 0.9
 const REEBO_RAYS_QUAD = 1.1
 // 2026-12-21 look gap #3 (critics: hits too weak): star 0.72 → 0.84, chips 5 → 6, flung 0.6 → 0.72, chip 0.2 → 0.23.
+// 2026-12-23 Terry "좀비 쳐 맞는 효과 전부 크기 3분의 1로": every hit effect is drawn at this size around its own spot.
+export const HIT_EFFECT_SCALE = 1 / 3
 const HIT_POP = Object.freeze({ size: 0.84, life: 0.4, chips: 6, chipSize: 0.23, chipFrom: 0.22, chipTo: 0.72 })
 // Hit flash (same date): a white 4-point glint (Kenney star_07, soft) that pops 0.55 → 1.15 and is gone in 0.1 s,
 // under the star, on every zombie hit (weapon hit bursts + the common hit spark). Never over Rosari (stencil 3, like
@@ -159,7 +161,7 @@ function composeAnchoredEffect(out, root, x, y, z, rx, ry, rz, scale) {
 }
 
 // 로자리를 비켜 갈 때 쓰는 타격 그림의 보이는 반지름(world units) = 타격 별 반지름(HIT_POP.size / 2).
-const HIT_CLEAR_RADIUS = 0.42
+const HIT_CLEAR_RADIUS = 0.42 * HIT_EFFECT_SCALE
 const _clear = { x: 0, z: 0 }
 const LEVEL_UP_COLORS = { core: 0xffffff, mid: 0x9ff0ff, edge: 0x3aa0ff }
 
@@ -168,17 +170,14 @@ const LEVEL_UP_COLORS = { core: 0xffffff, mid: 0x9ff0ff, edge: 0x3aa0ff }
 export const BURST_PIECE_LAYERS = Object.freeze([
   { key: 'chibikoRing', cap: 24, ground: true, make: () => createVfxSpriteMaterial('kenney_circle_02', { mode: 'toon', color: 0xffe36a, billboard: false }) },
   { key: 'pickupRing', cap: 24, ground: true, make: () => createReeboMaterial('ring', { core: 0xffffff, mid: 0xffe36a, edge: 0xe0a020, u: { r0: 0.15, r1: 0.85, w0: 0.25, w1: 0, breakup: 0.3 }, billboard: false }) },
-  { key: 'healMagic', cap: 4, ground: true, make: () => createVfxSpriteMaterial('kenney_magic_03', { mode: 'toon', color: 0x9ff0ff, billboard: false }) },
-  { key: 'healCircle', cap: 4, ground: true, make: () => createVfxSpriteMaterial('kenney_circle_03', { mode: 'toon', color: 0xffffff, billboard: false }) },
   { key: 'levelRing', cap: 8, ground: true, make: () => createReeboMaterial('ring', { ...LEVEL_UP_COLORS, u: { r0: 0.1, r1: 0.9, w0: 0.25, w1: 0, breakup: 0.3 }, billboard: false }) },
   { key: 'fireRing', cap: 12, ground: true, make: () => createReeboMaterial('ring', { u: { r0: 0.1, r1: 0.9, w0: 0.3, w1: 0, breakup: 0.45 }, billboard: false }) },
-  { key: 'killPuff', cap: 120, make: () => createVfxSpriteMaterial('reebo_puff', { mode: 'asis' }) },
+  { key: 'killPuff', cap: 120, make: () => Object.assign(createVfxSpriteMaterial('reebo_puff', { mode: 'asis' }), { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.GreaterStencilFunc }) },
   { key: 'fireBlob', cap: 12, make: () => createReeboMaterial('blob', { u: { s0: 0.25, s1: 0.85, distort: 0.45, ns: 1.4, e0: 0, e1: 0.95, drift: 0.35, cool: 1.2 } }) },
   { key: 'fireRays', cap: 12, make: () => createReeboMaterial('flashRays', { u: { count: 15, fill: 0.7, rw: 0.05, flashScale: 0, ...REEBO_FLASH_U } }) },
   { key: 'sharkExplosion', cap: 8, make: () => createVfxSpriteMaterial('codemanu_explosion', { mode: 'asis' }) },
   { key: 'heart', cap: 36, make: () => createVfxSpriteMaterial('adfx_heart', { mode: 'asis' }) },
   { key: 'levelPillar', cap: 4, make: () => createReeboMaterial('pillar', { ...LEVEL_UP_COLORS, u: { width: 0.4, rise: 0.22, scrollS: 1.6, streaks: 0.5 } }) },
-  { key: 'healStar', cap: 16, make: () => createVfxSpriteMaterial('kenney_star_07', { mode: 'toon', color: 0xfff6b0 }) },
   { key: 'pickupTwinkle', cap: 24, make: () => createVfxSpriteMaterial('reebo_twinkle', { mode: 'toon', color: 0xffffff }) },
   { key: 'onigiriTwinkle', cap: 96, make: () => createVfxSpriteMaterial('reebo_twinkle', { mode: 'toon', color: 0xfff27a }) },
   { key: 'hitFlash', cap: 96, make: createHitFlashMaterial },
@@ -271,9 +270,10 @@ export const BURST_KINDS = Object.freeze({
     }
   } },
   [VFX_BURST.KILL_PUFF]: { life: 0.45, cap: 24, write(e, p, put) {
-    const d = (0.16 + 0.52 * ease(p)) * e.s
-    const s = 0.54 * (1 - p * 0.8) * e.s
-    const y = e.y + (0.35 + 0.25 * p) * e.s
+    // 2026-12-23 Terry "좀비 뒤질 때 연기 크기 줄여": a third of the old size, hugging the floor round the debris.
+    const d = (0.16 + 0.26 * ease(p)) * e.s
+    const s = 0.18 * (1 - p * 0.8) * e.s
+    const y = e.y + (0.12 + 0.1 * p) * e.s
     const o = p < 0.7 ? 1 : (1 - p) / 0.3
     for (let i = 0; i < 5; i += 1) {
       const a = i / 5 * Math.PI * 2 + 0.3
@@ -287,17 +287,7 @@ export const BURST_KINDS = Object.freeze({
     const s = 0.4 * pop(p)
     put('pickupTwinkle', e.x, 0.35 + 0.3 * p, e.z, s, s, 0, p, 1, 0.5)
   } },
-  [VFX_BURST.HEAL]: { life: 0.8, cap: 4, follow: true, write(e, p, put) {
-    const m = 1.6 + 0.4 * ease(p)
-    put('healMagic', e.x, 0.05, e.z, m, m, p * 2, p, p < 0.7 ? 1 : (1 - p) / 0.3, 0.5)
-    const c = 0.5 + 2.0 * ease(p)
-    put('healCircle', e.x, 0.06, e.z, c, c, 0, p, 1 - p, 0.5)
-    const s = 0.38 * pop(p)
-    for (let i = 0; i < 4; i += 1) {
-      const a = i * Math.PI / 2 + 0.4 + p * 2
-      put('healStar', e.x + Math.cos(a) * 0.55, 0.2 + 1.4 * p, e.z + Math.sin(a) * 0.55, s, s, 0, p, 1, 0.45)
-    }
-  } },
+  // No heal burst: Terry 2026-12-23 had the turning ring round her removed ("연기가 회전하는 효과 없애", "안 없어지고 따라오는 거").
   [VFX_BURST.LEVEL_UP]: { life: 0.8, cap: 4, follow: true, write(e, p, put) {
     put('levelRing', e.x, 0.05, e.z, 2.2, 2.2, 0, Math.min(1, p * 1.4), 1, 0)
     // Terry's pick is "빛기둥 + 링 2개": the second ring trails the first.
@@ -331,8 +321,8 @@ export const BURST_KINDS = Object.freeze({
     const s = 0.28 * (1 - p * 0.8)
     put('onigiriTwinkle', e.x, e.y + Math.sin(e.seed * 2.3) * 0.1, e.z, s, s, 0, p, p < 0.7 ? 1 : (1 - p) / 0.3, 0.5)
   } },
-  [VFX_BURST.SPARK]: { life: COMMON_ENEMY_HIT_SPARK.life / 1000, cap: 96, realtime: true, write(e, p, put, putMatrix, studio) {
-    const scale = COMMON_ENEMY_HIT_SPARK.baseScale + p * COMMON_ENEMY_HIT_SPARK.growScale
+  [VFX_BURST.SPARK]: { life: COMMON_ENEMY_HIT_SPARK.life / 1000, cap: 96, realtime: true, hitSize: true, write(e, p, put, putMatrix, studio) {
+    const scale = (COMMON_ENEMY_HIT_SPARK.baseScale + p * COMMON_ENEMY_HIT_SPARK.growScale) * HIT_EFFECT_SCALE
     const opacity = Math.max(0, 1 - p * p) * (0.75 + Math.sin(p * Math.PI) * 0.25)
     const spin = p * (COMMON_ENEMY_HIT_SPARK.life / 1000) * SPARK_SPIN_PER_SEC
     putMatrix('spark', composeAnchoredEffect(_sparkM, studio.sparkRoot, e.x, e.y, e.z, 0, spin, 0, scale), p, opacity, 0)
@@ -340,7 +330,7 @@ export const BURST_KINDS = Object.freeze({
   } },
   [VFX_BURST.CRIT_STAR]: { life: COMMON_ENEMY_CRITICAL_HIT_BURST.life / 1000, cap: 48, realtime: true, write(e, p, put, putMatrix, studio) {
     const pulse = Math.sin(p * Math.PI)
-    const scale = (COMMON_ENEMY_CRITICAL_HIT_BURST.baseScale + pulse * COMMON_ENEMY_CRITICAL_HIT_BURST.growScale) * e.s
+    const scale = (COMMON_ENEMY_CRITICAL_HIT_BURST.baseScale + pulse * COMMON_ENEMY_CRITICAL_HIT_BURST.growScale) * e.s * HIT_EFFECT_SCALE
     const opacity = Math.max(0, 1 - p * p) * (0.72 + pulse * 0.28)
     const spin = p * (COMMON_ENEMY_CRITICAL_HIT_BURST.life / 1000) * CRIT_SPIN_PER_SEC
     putMatrix('critStar', composeAnchoredEffect(_sparkM, studio.critRoot, e.x, e.y, e.z, CRIT_TILT_X, 0, spin, scale), p, opacity, 0)
@@ -410,6 +400,10 @@ export function createBurstVfxSystem() {
     layer.n += 1
   }
 
+  // putHit(): put() for hit effects, shrunk to HIT_EFFECT_SCALE around the effect's own spot.
+  const K = HIT_EFFECT_SCALE
+  const putHit = (key, x, y, z, sx, sy, rotZ, d0, d1, d2) => put(key, effect.x + (x - effect.x) * K, effect.y + (y - effect.y) * K, effect.z + (z - effect.z) * K, sx * K, sy * K, rotZ, d0, d1, d2)
+
   // putMatrix(): write one instance with a full matrix (3D mesh layers: spark, critStar).
   const putMatrix = (key, matrix, d0, d1, d2) => {
     const layer = byKey[key]
@@ -461,8 +455,8 @@ export function createBurstVfxSystem() {
           effect.x = _clear.x; effect.z = _clear.z
         }
         effect.seed = pool.seed[i]
-        if (def.hit) writeHitPop(effect, state.time - pool.t0[i], put)
-        if (p < 1) def.write(effect, p, put, putMatrix, studio)
+        if (def.hit) writeHitPop(effect, state.time - pool.t0[i], putHit)
+        if (p < 1) def.write(effect, p, def.hit || def.hitSize ? putHit : put, putMatrix, studio)
       }
     }
     for (const material of reeboMaterials) material.uniforms.uTime.value = state.time

@@ -14,7 +14,6 @@ import { clampPlayerPosition } from '../lib/playerMovementBounds.js'
 import { getPlayerStartPosition } from '../lib/playerStartPosition.js'
 import { createGameplayFixedStepClock, runGameplayFixedSteps } from '../lib/gameplayFrameTime.js'
 import { emitSfx } from '../lib/sfxEvents.js'
-import { VFX_BURST, spawnVfxBurst } from '../lib/vfxBursts.js'
 import { isFirebaseProgressHydrated } from '../lib/firebaseProgress.js'
 import { loadGuestSessionSettings, loadTitleSettings } from '../lib/titleSettings.js'
 import { useAuthStore } from '../store/useAuthStore.js'
@@ -26,7 +25,6 @@ import { applyStage6StoryRosariPose } from '../lib/stage6StoryScene.js'
 import PlayerRosariModel from './PlayerRosariModel.jsx'
 import PlayerMesh from './PlayerMesh.jsx'
 import MiniHealthBar from './MiniHealthBar.jsx'
-import { HeroSeeThrough } from './HeroSight.jsx'
 import { getBuffedMoveSpeed } from '../lib/playerBuffs.js'
 // 테스트 페이지(P2): 샌드박스 판에서만 값이 있는 순간이동 요청·외형 덮어쓰기(lib/qaTestBridge.js).
 import { getQaAppearance } from '../lib/qaTestBridge.js'
@@ -77,17 +75,6 @@ export const INV_DURATION = 260
 const TURN_SPEED = 14
 export const PLAYER_HIT_KNOCKBACK_SPEED = 2
 export const PLAYER_HIT_KNOCKBACK_MS = 160
-// 2026-10-28 Terry 모바일 피드백: "회복 시각효과가 지나치다". 흡혈·랜턴처럼 회복이 잦아져도
-// 화면을 덮지 않도록 작게·짧게·옅게 줄이고, 재생 중이거나 직전 재생 직후의 회복 토큰은 새로
-// 재생하지 않는다(동시 이펙트 최대 1개, 최소 재생 간격). 그래도 한 번의 회복은 분명히 보인다.
-// 2026-11-15: the heal visual is now Terry's picked Kenney toon cut (BurstVfxLayer VFX_BURST.HEAL, 0.8 s, trial life).
-export const HEAL_EFFECT_DURATION_MS = 800
-export const HEAL_EFFECT_MIN_INTERVAL_MS = 1200
-
-// 새 회복 토큰을 재생할지. 이전 재생이 끝났고 마지막 재생 시작에서 최소 간격이 지났을 때만 true.
-export function shouldStartHealEffect(nowMs, lastStartMs) {
-  return !(nowMs - lastStartMs < Math.max(HEAL_EFFECT_DURATION_MS, HEAL_EFFECT_MIN_INTERVAL_MS))
-}
 export const MATILDA_FAINTED_POSE_ROTATION_Z = -Math.PI / 2
 export const MATILDA_FAINTED_POSE_Y_OFFSET = 0.18
 const PLAYER_UPRIGHT_POSE = Object.freeze({ rotation: Object.freeze([0, 0, 0]), position: Object.freeze([0, 0, 0]) })
@@ -139,26 +126,7 @@ function shortestAngleDiff(target, current) {
   return diff
 }
 
-// Terry 2026-11-15 pick: every HP recovery plays the Kenney magic_03 ground + circle_03 + rising star_07 toon cut
-// (Kenney Particle Pack, CC0; no outline). BurstVfxLayer draws it pooled and keeps it on the player's feet.
-// This component only turns heal tokens into that burst and keeps the 2026-10-28 throttle (one effect at a time,
-// minimum interval) so frequent small heals (lifesteal, lantern, Inucon) never stack.
-function PlayerHealEffect({ token = 0 }) {
-  const lastTokenRef = useRef(token)
-  const lastStartMsRef = useRef(-Infinity)
-  useEffect(() => {
-    if (token === lastTokenRef.current) return
-    lastTokenRef.current = token
-    const nowMs = performance.now()
-    if (shouldStartHealEffect(nowMs, lastStartMsRef.current)) {
-      lastStartMsRef.current = nowMs
-      spawnVfxBurst(VFX_BURST.HEAL, playerPos.x, 0, playerPos.z, 1)
-    }
-  }, [token])
-  return null
-}
-
-export function PlayerVisual({ meshGroup, movingRef, hp, maxHp, hitFlashToken = 0, healFlashToken = 0, showHealthBar = true, previewArmAction = null, visualPose = PLAYER_UPRIGHT_POSE, comparisonModel = null, gameplay = false, outfit = 'default', floorShadow = true }) {
+export function PlayerVisual({ meshGroup, movingRef, hp, maxHp, hitFlashToken = 0, showHealthBar = true, previewArmAction = null, visualPose = PLAYER_UPRIGHT_POSE, comparisonModel = null, gameplay = false, outfit = 'default', floorShadow = true }) {
   const appearance = resolvePlayerAppearance(comparisonModel ?? DEFAULT_PLAYER_APPEARANCE)
   return (
     <>
@@ -169,11 +137,9 @@ export function PlayerVisual({ meshGroup, movingRef, hp, maxHp, hitFlashToken = 
             : appearance === 'rosari'
               ? <PlayerRosariModel movingRef={movingRef} hitFlashToken={hitFlashToken} previewArmAction={previewArmAction} gameplay={gameplay} outfit={outfit} shadow={floorShadow} />
               : <PlayerV9Model movingRef={movingRef} hitFlashToken={hitFlashToken} previewArmAction={previewArmAction} gameplay={gameplay} outfit={outfit} shadow={floorShadow} />}
-          {gameplay && showHealthBar && <HeroSeeThrough rootRef={meshGroup} buildKey={`${appearance}:${outfit}`} />}
         </group>
       </group>
-      <PlayerHealEffect token={healFlashToken} />
-      {showHealthBar && <MiniHealthBar current={hp} max={maxHp} hero={gameplay} width={gameplay ? 0.62 : 0.38} height={gameplay ? 0.082 : 0.052} y={gameplay ? 0.8 : 0.75} />}
+      {showHealthBar && <MiniHealthBar current={hp} max={maxHp} hero={gameplay} width={0.38} height={0.052} y={0.75} />}
     </>
   )
 }
@@ -210,7 +176,6 @@ export default function Player() {
   const hp              = useGameStore((s) => s.player.hp)
   const maxHp           = useGameStore((s) => s.player.maxHp)
   const hitFlashToken   = useGameStore((s) => s.player.hitFlashToken)
-  const healFlashToken  = useGameStore((s) => s.player.healFlashToken)
   const lastKnockbackHitToken = useRef(hitFlashToken)
   const endInvulnerable = useGameStore((s) => s.endInvulnerable)
   const damagePlayer    = useGameStore((s) => s.damagePlayer)
@@ -405,7 +370,7 @@ export default function Player() {
     >
       <CuboidCollider args={[0.136, 0.32, 0.136]} />
       <group ref={launchLiftRef}>
-        <PlayerVisual meshGroup={meshGroup} movingRef={movingRef} hp={hp} maxHp={maxHp} hitFlashToken={hitFlashToken} healFlashToken={healFlashToken} visualPose={visualPose} comparisonModel={comparisonModel ?? savedAppearance} outfit={savedOutfit} gameplay floorShadow={false} />
+        <PlayerVisual meshGroup={meshGroup} movingRef={movingRef} hp={hp} maxHp={maxHp} hitFlashToken={hitFlashToken} visualPose={visualPose} comparisonModel={comparisonModel ?? savedAppearance} outfit={savedOutfit} gameplay floorShadow={false} />
       </group>
       {import.meta.env.DEV && comparisonModel && (
         <Html position={[0, 1.12, 0]} center style={{ pointerEvents: 'none', whiteSpace: 'nowrap', fontSize: 12, color: '#fff', background: '#111c', padding: '3px 6px', borderRadius: 4 }}>

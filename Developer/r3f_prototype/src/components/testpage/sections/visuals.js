@@ -142,7 +142,6 @@ const stageButtons = Object.keys(STAGE_CONFIGS)
 export const VFX_SCENE_BUTTONS = Object.freeze([
   ['hits', '무기 타격 7종·피격 불꽃·치명타 별'],
   ['big', '처치·줍기·하트·상어 폭발·스타링크 충돌'],
-  ['heal', '회복'],
   ['levelup', '레벨업'],
   ['guard', '이누콘 막기'],
   ['portal', '탈출구'],

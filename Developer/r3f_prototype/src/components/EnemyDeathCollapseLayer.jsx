@@ -35,7 +35,7 @@ import {
 } from '../lib/enemyDeathCollapse.js'
 import { crowdPalette } from '../lib/crowdPalette.js'
 import { ZOMBIE_PALETTE } from './ZombieMesh.jsx'
-import { resolvePartColor } from './EnemyDeathCollapse.jsx'
+import { DEATH_DEBRIS_RENDER_ORDER, resolvePartColor } from './EnemyDeathCollapse.jsx'
 import { installInstanceAlpha, markInstanceAttributePrefix } from './ZombieInstanceLayer.jsx'
 import { getStudioOutlineScaleFactor, tuneStudioColorInto } from './StudioTunedGroup.jsx'
 import { composeStudioRootMatrix, hasStudioPartTunings, studioTuningFor, watchStudioTunings } from '../lib/pooledStudioTuning.js'
@@ -103,13 +103,14 @@ export function createDeathCollapseSystem() {
   })
   body.mesh.setColorAt(0, _c.set(0xffffff))
   body.mesh.instanceColor.setUsage(THREE.DynamicDrawUsage)
-  body.mesh.renderOrder = 2
+  // 2026-12-23 Terry "좀비 파편되는 거 절대로 가리지 마": after every effect (20-50) and the spawn smoke (100).
+  body.mesh.renderOrder = DEATH_DEBRIS_RENDER_ORDER + 1
   body.mesh.name = 'death-collapse-bodies'
   // 몸(투명, 인스턴스 알파)과 함께 사라지는 헐: 투명 패스에 남긴다(fades, lib/toon.js 규칙 3.9).
   const outlineMaterial = createOutlineHullMaterial({ opacity: 1, fades: true })
   outlineMaterial.depthTest = true
   const outline = instanced(new THREE.BoxGeometry(1, 1, 1), outlineMaterial, (g, m) => installInstanceAlpha(g, m, INSTANCE_CAP))
-  outline.mesh.renderOrder = 1
+  outline.mesh.renderOrder = DEATH_DEBRIS_RENDER_ORDER
   outline.mesh.name = 'death-collapse-outlines'
 
   const slots = Array.from({ length: DEATH_COLLAPSE_POOL_CAP }, () => ({

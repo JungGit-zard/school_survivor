@@ -34,7 +34,8 @@ export const KNOCK_FLIGHT_SPIN = Object.freeze([21, 13, 21]) // full spread of t
 export const KNOCK_FLIGHT_FEET_DROP = 0.63
 
 // Racer puffs: radius 0.42 icosahedron, scale 0.6..1.5, life 0.38..0.63 s, v (±4.5, 1..7, ±4.5), drag 4/s, lift 2/s².
-export const KNOCK_FLIGHT_PUFF_RADIUS = 0.42
+// 2026-12-23 Terry: death smoke a third of its size and no spin (was radius 0.42, turning).
+export const KNOCK_FLIGHT_PUFF_RADIUS = 0.14
 export const KNOCK_FLIGHT_PUFF_COLORS = Object.freeze([0xfff6dc, 0xffffff, 0xffe08a, 0xc8f0a0, 0xffb3c6])
 
 const DEFAULT_BODY = 0x4a7a2c

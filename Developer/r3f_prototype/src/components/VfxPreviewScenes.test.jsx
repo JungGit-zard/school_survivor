@@ -66,7 +66,7 @@ describe('VfxPreviewScenes (H30)', () => {
   })
 
   it('keeps the 7 dev-page scenes in order, with Korean names', () => {
-    expect([...VFX_PREVIEW_SCENE_IDS]).toEqual(['hits', 'big', 'heal', 'levelup', 'guard', 'portal', 'trails'])
+    expect([...VFX_PREVIEW_SCENE_IDS]).toEqual(['hits', 'big', 'levelup', 'guard', 'portal', 'trails'])
     for (const s of VFX_PREVIEW_SCENES) expect(s.ko).toMatch(/[가-힣]/)
   })
 
@@ -86,7 +86,7 @@ describe('VfxPreviewScenes (H30)', () => {
     expect(vfxPreviewCamera(10).position).toEqual([0, 10 * 0.72, 10 * 0.72])
   })
 
-  it.each(['hits', 'big', 'heal', 'levelup', 'guard', 'portal', 'trails'])('scene %s mounts in the real R3F reconciler', async (scene) => {
+  it.each(['hits', 'big', 'levelup', 'guard', 'portal', 'trails'])('scene %s mounts in the real R3F reconciler', async (scene) => {
     const parent = await mountScene(scene)
     expect(parent).toBeTruthy()
     let meshes = 0

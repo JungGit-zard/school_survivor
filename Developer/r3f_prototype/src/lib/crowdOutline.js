@@ -13,7 +13,7 @@ import * as THREE from 'three'
 import { DEFAULT_STUDIO_TUNING } from './graphicsStudioConfig.js'
 import { createOutlineHullMaterial, outlineMat } from './toon.js'
 
-const HERO_STENCIL = 3 // lib/playerV9Outline.js, lib/heroSight.js
+const HERO_STENCIL = 3 // lib/playerV9Outline.js
 const PUSH = 0.15 // world units; a fodder zombie is about 0.56 tall and 0.17 wide
 
 export const DEFAULT_OUTLINE_RGBA = (() => { const c = new THREE.Color(DEFAULT_STUDIO_TUNING.outlineColor); return new Float32Array([c.r, c.g, c.b, DEFAULT_STUDIO_TUNING.outlineOpacity]) })()

@@ -429,9 +429,9 @@ describe('Enemy charge warning cue', () => {
     expect(source).not.toContain('setTimeout(() =>')
     expect(SPAWN_SMOKE_DURATION_MS).toBeGreaterThan(ENEMY_SPAWN_REVEAL_DELAY_MS)
     expect(SPAWN_SMOKE_START_SCALE).toBeLessThan(SPAWN_SMOKE_END_SCALE)
-    // 정본 스펙: 줌아웃 카메라에서 좀비보다 큼직하게 — 기존(끝 1.12) 대비 2배 이상 확대
-    expect(SPAWN_SMOKE_START_SCALE).toBeGreaterThanOrEqual(1.2)
-    expect(SPAWN_SMOKE_END_SCALE).toBeGreaterThanOrEqual(2.4)
+    // Terry 2026-12-23 "당장 다 줄여": half the old size (was 1.7 → 3.1); still wider than the zombie's body (0.747)
+    expect(SPAWN_SMOKE_START_SCALE).toBeGreaterThanOrEqual(0.747)
+    expect(SPAWN_SMOKE_END_SCALE).toBeLessThanOrEqual(1.6)
     expect(source).toContain('depthTest={false}')
     expect(source).toContain('depthWrite={false}')
     expect(asset.subarray(0, 4).toString('ascii')).toBe('RIFF')

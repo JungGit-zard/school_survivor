@@ -142,7 +142,7 @@ export default function KnockFlightDeathLayer({ resetKey, pool = knockFlightDeat
     for (let i = 0; i < pool.puffCapacity && p < meshes.puffCapacity; i += 1) {
       if (!pool.puffActive[i]) continue
       const s = getKnockFlightPuffScale(pool.puffAge[i], pool.puffLife[i], pool.puffSize[i])
-      pos.set(pool.puffX[i], pool.puffY[i], pool.puffZ[i]); euler.set(pool.puffAge[i] * 3, pool.puffAge[i] * 2, 0); quat.setFromEuler(euler); scl.set(s, s, s)
+      pos.set(pool.puffX[i], pool.puffY[i], pool.puffZ[i]); quat.identity(); scl.set(s, s, s)
       m.compose(pos, quat, scl)
       puff.setMatrixAt(p, m)
       puff.setColorAt(p, color.setHex(pool.puffColor[i]))

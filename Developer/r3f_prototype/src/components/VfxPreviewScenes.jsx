@@ -22,7 +22,6 @@ import { withProductCanvas } from '../lib/productCanvas.js'
 export const VFX_PREVIEW_SCENES = Object.freeze([
   Object.freeze({ id: 'hits', ko: '무기 타격 7종·피격 불꽃·치명타 별' }),
   Object.freeze({ id: 'big', ko: '처치·줍기·하트·상어 폭발·스타링크 충돌' }),
-  Object.freeze({ id: 'heal', ko: '회복' }),
   Object.freeze({ id: 'levelup', ko: '레벨업' }),
   Object.freeze({ id: 'guard', ko: '이누콘 막기' }),
   Object.freeze({ id: 'portal', ko: '탈출구' }),
@@ -43,7 +42,6 @@ const LAYOUTS = {
     [S.KILL_PUFF, -3.6, 0, -1.6, 1], [S.PICKUP, -1.2, 0, -1.6, 1], [S.HEART_BURST, 2.2, 0, -1.6, 1.6],
     [S.SHARK_EXPLOSION, -2.2, 0, 1.8, 1.6], [S.STARLINK_IMPACT, 2.4, 0, 1.8, 1.2],
   ],
-  heal: [[S.HEAL, 0, 0, 0]],
   levelup: [[S.LEVEL_UP, 0, 0, 0]],
 }
 const ZOMBIE_SPOTS = { hits: LAYOUTS.hits, big: [[0, -3.6, 0, -1.6], [0, 2.2, 0, -1.6], [0, -2.2, 0, 1.8], [0, 2.4, 0, 1.8]] }
@@ -150,12 +148,12 @@ function Trails() {
   )
 }
 
-// Canvas 안에 넣는 장면 본체. scene = VFX_PREVIEW_SCENE_IDS 중 하나, t = 멈출 진행도(hits/big/heal/levelup).
+// Canvas 안에 넣는 장면 본체. scene = VFX_PREVIEW_SCENE_IDS 중 하나, t = 멈출 진행도(hits/big/levelup).
 export function VfxScene({ scene = 'hits', t = VFX_PREVIEW_DEFAULT_FREEZE }) {
   const floor = useMemo(() => floorTexture(), [])
   useEffect(() => () => floor.dispose(), [floor])
   const freeze = clampVfxFreeze(t)
-  const actor = scene === 'heal' || scene === 'levelup' || scene === 'guard'
+  const actor = scene === 'levelup' || scene === 'guard'
   return (
     <>
       <ambientLight intensity={0.9} />

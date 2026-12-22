@@ -98,11 +98,11 @@ it('health bars share their materials and reuse trail materials across mounts', 
     const store = await mount(<>{[0, 1, 2, 3].map((i) => <MiniHealthBar key={i} current={5} max={10} />)}<MiniHealthBar hero current={50} max={100} /></>)
     const mats = new Set()
     store.getState().scene.traverse((o) => { if (o.isMesh) mats.add(o.material) })
-    expect(mats.size).toBe(3 + 4 + 5) // 일반 공유 3 + 로자리 공유 4 + 잔상 5(막대마다 하나: 일반 4 + 로자리 1)
+    expect(mats.size).toBe(3 + 3 + 5) // 일반 공유 3 + 로자리 공유 3 + 잔상 5(막대마다 하나: 일반 4 + 로자리 1)
     for (const m of mats) { expect(m.id).toBeLessThan(watermark); seen.add(m) }
     await act(async () => roots.pop().unmount())
   }
-  expect(seen.size).toBe(12) // 다섯 판 내내 같은 12개
+  expect(seen.size).toBe(11) // 다섯 판 내내 같은 11개
   const stats = getHealthBarTrailPoolStats()
   expect(stats.mini).toEqual({ all: 8, free: 8 })
   expect(stats.hero).toEqual({ all: 2, free: 2 })

@@ -339,8 +339,7 @@ function StudioVfxPreview({ type }) {
 
   const onDone = () => {}
 
-  // 스폰 연기는 크기에 따라 구현이 갈린다(Enemy.jsx의 isBigSpawnSmoke). 0.65 하나만 띄우면
-  // 빌보드 쪽만 보여서 큰 몬스터용 3D 연기는 스튜디오에서 영영 확인할 수 없다. 둘 다 띄운다.
+  // 스폰 연기: 잡몹 크기와 보스 크기를 나란히 띄운다(그림은 하나다).
   if (type === 'spawnSmoke') {
     return (
       <>

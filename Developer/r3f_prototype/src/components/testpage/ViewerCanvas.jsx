@@ -598,7 +598,7 @@ function VfxView({ scene, title }) {
   return (
     <>
       <VfxPreviewScenes scene={scene} dpr={DPR} style={fill} />
-      <Overlay title={title} hint={['hits', 'big', 'heal', 'levelup'].includes(scene) ? '버스트를 진행 40% 시점에 멈춰 보여 줍니다.' : '실제 게임 이펙트 코드 그대로입니다.'} />
+      <Overlay title={title} hint={['hits', 'big', 'levelup'].includes(scene) ? '버스트를 진행 40% 시점에 멈춰 보여 줍니다.' : '실제 게임 이펙트 코드 그대로입니다.'} />
     </>
   )
 }

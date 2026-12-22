@@ -16,9 +16,7 @@ import * as THREE from 'three'
 import reeboNoiseUrl from '../assets/vfx/reebo_noise.png'
 import reeboTwinkleUrl from '../assets/vfx/reebo_twinkle.png'
 import reeboPuffUrl from '../assets/vfx/reebo_puff.png'
-import kenneyMagic03Url from '../assets/vfx/kenney_magic_03.png'
 import kenneyCircle02Url from '../assets/vfx/kenney_circle_02.png'
-import kenneyCircle03Url from '../assets/vfx/kenney_circle_03.png'
 import kenneyCircle05Url from '../assets/vfx/kenney_circle_05.png'
 import kenneyStar06Url from '../assets/vfx/kenney_star_06.png'
 import kenneyStar07Url from '../assets/vfx/kenney_star_07.png'
@@ -32,9 +30,7 @@ export const VFX_TEXTURES = Object.freeze({
   reebo_noise: { url: reeboNoiseUrl, cols: 1, rows: 1, frames: 1 },
   reebo_twinkle: { url: reeboTwinkleUrl, cols: 1, rows: 1, frames: 1 },
   reebo_puff: { url: reeboPuffUrl, cols: 1, rows: 1, frames: 1 },
-  kenney_magic_03: { url: kenneyMagic03Url, cols: 1, rows: 1, frames: 1 },
   kenney_circle_02: { url: kenneyCircle02Url, cols: 1, rows: 1, frames: 1 },
-  kenney_circle_03: { url: kenneyCircle03Url, cols: 1, rows: 1, frames: 1 },
   kenney_circle_05: { url: kenneyCircle05Url, cols: 1, rows: 1, frames: 1 },
   kenney_star_06: { url: kenneyStar06Url, cols: 1, rows: 1, frames: 1 },
   kenney_star_07: { url: kenneyStar07Url, cols: 1, rows: 1, frames: 1 },
