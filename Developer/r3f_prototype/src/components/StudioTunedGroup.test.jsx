@@ -32,6 +32,17 @@ describe('StudioTunedGroup', () => {
     }, { revision: 1 })
   })
 
+  it('never adds a white glow to parts painted per vertex (12-23: grey tyres on the title bike and car)', () => {
+    const root = new THREE.Group()
+    const painted = new THREE.MeshToonMaterial({ color: 0xffffff, emissive: 0x08080a, emissiveIntensity: 0.06, vertexColors: true })
+    const plain = new THREE.MeshToonMaterial({ color: 0xd2202e, emissive: 0x000000, emissiveIntensity: 0 })
+    root.add(new THREE.Mesh(new THREE.BoxGeometry(), painted), new THREE.Mesh(new THREE.BoxGeometry(), plain))
+    applyStudioTuning(root)
+    expect([painted.emissive.getHex(), painted.emissiveIntensity]).toEqual([0x08080a, 0.06])
+    expect(plain.emissive.getHex()).toBe(0xd2202e)
+    expect(plain.emissiveIntensity).toBeGreaterThan(0)
+  })
+
   it('combines scale, position, and default rotation angles', () => {
     const transform = getStudioTransformProps({
       scale: 1.5,

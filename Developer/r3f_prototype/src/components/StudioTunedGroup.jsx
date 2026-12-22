@@ -321,11 +321,11 @@ export function applyStudioTuning(root, tuning = DEFAULT_STUDIO_TUNING, { scope 
         // 불투명도에 맞춰 헐의 그리기 상태(불투명 목록·깊이·블렌딩)를 함께 맞춘다(lib/toon.js 규칙 3.9).
         setOutlineHullOpacity(material, t.outlineOpacity)
       }
-      if (!outline && typeof material.emissiveIntensity === 'number') {
-        material.emissiveIntensity = t.emissiveIntensity
-      }
-      if (!outline && material.emissive && material.color) {
-        material.emissive.copy(material.color)
+      // 자기 색으로 살짝 빛나게 하는 조정. 색을 정점마다 칠한 재질은 material.color가 흰색이라 그대로 복사하면 흰빛이 전체에
+      // 더해져 허옇게 뜬다(2026-12-23 타이틀 니쿠오 바이크·슬테라: 검은 타이어가 회색). 그런 재질은 만들 때 정한 발광을 그대로 둔다.
+      if (!outline && !material.vertexColors) {
+        if (typeof material.emissiveIntensity === 'number') material.emissiveIntensity = t.emissiveIntensity
+        if (material.emissive && material.color) material.emissive.copy(material.color)
       }
       material.needsUpdate = true
     })
