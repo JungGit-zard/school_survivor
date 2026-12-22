@@ -21,8 +21,6 @@ import {
   MATILDA_EDGE_INSET,
   MATILDA_CHARGE_STALL_REVERSE_MS,
   MATILDA_LAUGH_DURATION_MS,
-  SPAWN_SMOKE_END_SCALE,
-  SPAWN_SMOKE_START_SCALE,
   SPAWN_SMOKE_DURATION_MS,
   SPAWN_SMOKE_OPAQUE_MS,
   advanceMatildaContactKillCountdown,
@@ -47,6 +45,7 @@ import {
   shouldReverseMatildaChargeOnObstacle,
   shouldRenderB02CorridorBlockadeVisual,
 } from './Enemy.jsx'
+import { SPAWN_SMOKE_END_SCALE, SPAWN_SMOKE_START_SCALE } from './PooledEnemyVisuals.js'
 import {
   B04_SOUP_BLAST_DAMAGE,
   B04_SOUP_BLAST_EXPLOSION_MS,

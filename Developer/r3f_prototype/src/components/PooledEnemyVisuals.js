@@ -31,6 +31,8 @@ export const ENEMY_VISUAL_WORLD_SCALE = 0.333
 // Match Enemy.jsx's ChargeToonCue anchor so the pooled E05 warning stays above
 // the scaled zombie head instead of using its old, lower .9 offset.
 export const CHARGE_CUE_LOCAL_Y = 1.75
+// Terry 2026-12-23 "효과로 잘 만든 거 가리지 마": the whole bubble is about one zombie wide, so a row of them no longer hides the crowd.
+export const CHARGE_CUE_SCALE = 0.5
 export const ENEMY_RENDER_CULLED = 0
 export const ENEMY_RENDER_FAR = 1
 export const ENEMY_RENDER_MID = 2

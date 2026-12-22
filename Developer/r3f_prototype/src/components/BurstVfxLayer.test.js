@@ -62,7 +62,7 @@ describe('BurstVfxLayer pooled system', () => {
   // Terry 2026-12-23 "좀비 쳐 맞는 효과 전부 크기 3분의 1로" + "파편 절대로 가리지 마": every hit effect stays small and below the debris (101+)
   it('draws every hit effect at a third of its size, inside a small spot, below the zombie debris', () => {
     expect(HIT_EFFECT_SCALE).toBeCloseTo(1 / 3, 6)
-    for (const kind of Object.values(VFX_BURST)) {
+    for (const kind of Object.keys(BURST_KINDS).map(Number)) {
       system?.dispose(); system = createBurstVfxSystem()
       spawnVfxBurst(kind, 10, 0.5, 10, 1)
       const isHit = !!(BURST_KINDS[kind].hit || BURST_KINDS[kind].hitSize) || kind === VFX_BURST.CRIT_STAR

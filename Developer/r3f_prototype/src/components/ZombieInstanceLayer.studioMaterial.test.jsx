@@ -251,13 +251,17 @@ describe('ZombieInstanceLayer Studio material frame path', () => {
 
   // Terry 2026-12-23 "연기 안 없어지고 따라오는 거": the puff stays where it appeared while the zombie walks on, and is gone at SPAWN_SMOKE_MS
   it('a spawn puff does not follow the zombie', () => {
-    clearPool(); spawn('E01', 1, 1, { spawnTimer: 100 })
+    setTunings({}); clearPool(); spawn('E01', 0, 1, { spawnTimer: 100 })
+    const i = enemyPool.active.indexOf(1)
     frame()
-    pool.spawnTimer[0] = SPAWN_SMOKE_MS - 20; pool.posX[0] = 4; pool.posZ[0] = -3
+    const start = translation(smoke, 0)
+    enemyPool.spawnTimer[i] = SPAWN_SMOKE_MS - 20; enemyPool.posX[i] = 1.5; enemyPool.posZ[i] = 0
     frame()
     expect(smoke.count).toBe(1)
-    expect([translation(smoke, 0).x, translation(smoke, 0).z]).toEqual([1, 1])
-    pool.spawnTimer[0] = SPAWN_SMOKE_MS
+    const later = translation(smoke, 0)
+    expect(later.x).toBeCloseTo(start.x, 5)
+    expect(later.z).toBeCloseTo(start.z, 5)
+    enemyPool.spawnTimer[i] = SPAWN_SMOKE_MS
     frame()
     expect(smoke.count).toBe(0)
   })

@@ -36,6 +36,36 @@ const n = (tag, ko, en, ja) => ({ tag, ko, en, ja })
 
 export const UPDATE_NOTES = Object.freeze([
   {
+    date: '2026-12-23',
+    title: {
+      ko: '좀비가 또렷하게 보여요',
+      en: 'See every zombie clearly',
+      ja: 'ゾンビがはっきり見える',
+    },
+    items: [
+      n('weapon',
+        '좀비를 때릴 때 나오는 효과를 3분의 1 크기로 줄였어요. 좀비와 부서지는 조각을 더는 가리지 않아요.',
+        'Hit effects are now a third of their size, so they no longer cover the zombies or the pieces they break into.',
+        '攻撃が当たったときの効果を3分の1の大きさにしました。ゾンビや砕ける破片を隠しません。'),
+      n('zombie',
+        '좀비가 나타나고 쓰러질 때 연기가 훨씬 작아졌어요. 걸어가는 좀비를 연기가 따라오지도 않아요.',
+        'The smoke when zombies appear and fall is much smaller, and it no longer follows them as they walk.',
+        'ゾンビが現れるときと倒れるときの煙がずっと小さくなりました。歩くゾンビに煙がついていくこともありません。'),
+      n('ui',
+        '로자리 몸을 두르던 흰 테두리를 없애고, 체력 막대를 예전의 얇은 노란 막대로 되돌렸어요.',
+        'Removed the white border around Rosari and brought back her slim yellow health bar.',
+        'ロザリの体を囲んでいた白いふちをなくし、体力ゲージを以前の細い黄色に戻しました。'),
+      n('stage',
+        '스테이지 3 체육관의 노란 마루와 색색의 코트가 돌아왔어요.',
+        'The yellow floor and colourful court are back in the Stage 3 gym.',
+        'ステージ3の体育館に、黄色い床と色とりどりのコートが戻ってきました。'),
+      n('fix',
+        '타이틀 화면의 자동차와 오토바이가 허옇게 보이던 문제를 고쳤어요.',
+        'Fixed the car and motorbike on the title screen looking washed out.',
+        'タイトル画面の車とバイクが白っぽく見える問題を直しました。'),
+    ],
+  },
+  {
     date: '2026-12-22',
     title: {
       ko: '끊김 없이 더 부드럽게',

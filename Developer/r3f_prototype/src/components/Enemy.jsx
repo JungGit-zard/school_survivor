@@ -6,7 +6,7 @@ import StudioTunedGroup from './StudioTunedGroup.jsx'
 import { RigidBody, CuboidCollider } from '@react-three/rapier'
 import * as THREE from 'three'
 import spawnSmokeUrl from '../assets/effects/spawn_smoke_puff.webp'
-import { SMOKE_FLOOR_ONLY, SPAWN_SMOKE_END_SCALE, SPAWN_SMOKE_START_SCALE } from './PooledEnemyVisuals.js'
+import { CHARGE_CUE_SCALE, SMOKE_FLOOR_ONLY, SPAWN_SMOKE_END_SCALE, SPAWN_SMOKE_START_SCALE } from './PooledEnemyVisuals.js'
 import { enemyBodies, playerPos, enemyProjectilePool, enemyHandleScratch, playerSlow } from '../lib/refs.js'
 import { applyPlayerSlow } from '../lib/projectileZombieShotPool.js'
 import { PROJECTILE_ZOMBIE_STATS } from '../lib/projectileZombieBehavior.js'
@@ -102,7 +102,7 @@ import { B10_SFX, STAGE5_BOSS_STATS, createB10SummonState, isAuthoredAttackBoss,
 import { pushBossSummon } from '../lib/bossSummonQueue.js'
 import MiniHealthBar from './MiniHealthBar.jsx'
 import { CHARGE_CUE_PULSE_RAD_PER_SEC } from '../lib/warningPulse.js'
-import { registerPrewarm } from '../lib/runtimePrewarm.js'
+import { createMaterialStubs, registerPrewarm } from '../lib/runtimePrewarm.js'
 import { TELEGRAPH_PALETTE, circleLoop, createBossMark, setBossMark, telegraphOpacity } from '../lib/telegraphStyle.js'
 import TelegraphFeather from './TelegraphFeather.jsx'
 import {
@@ -738,7 +738,7 @@ function ChargeToonCue({ y }) {
     if (!ref.current) return
     const t = performance.now() * 0.001
     // 2026-11-14 Terry: 경고 맥동 속도 절반(12 → 6 rad/s). 진폭(pulseScale)은 그대로다.
-    const pulse = 1 + Math.sin(t * CHARGE_CUE_PULSE_RAD_PER_SEC) * CHARGE_CUE_LAYOUT.pulseScale
+    const pulse = (1 + Math.sin(t * CHARGE_CUE_PULSE_RAD_PER_SEC) * CHARGE_CUE_LAYOUT.pulseScale) * CHARGE_CUE_SCALE
     ref.current.scale.set(pulse, pulse, pulse)
     ref.current.lookAt(state.camera.position)
   })
@@ -809,7 +809,7 @@ function RollCallToonCue({ y }) {
   useFrame((state) => {
     if (!ref.current) return
     const t = performance.now() * 0.001
-    const pulse = 1 + Math.sin(t * CHARGE_CUE_PULSE_RAD_PER_SEC) * CHARGE_CUE_LAYOUT.pulseScale
+    const pulse = (1 + Math.sin(t * CHARGE_CUE_PULSE_RAD_PER_SEC) * CHARGE_CUE_LAYOUT.pulseScale) * CHARGE_CUE_SCALE
     ref.current.scale.set(pulse, pulse, pulse)
     ref.current.lookAt(state.camera.position)
   })
@@ -1112,6 +1112,13 @@ function B03ShuttleRunVisual({ phase, passIndex, laneZ, startX, endX, stateRef }
 }
 
 // 2026-12-23 Terry "연기가 회전하는 효과 없애": the turning ball cluster for big bodies is gone, every size uses this one picture.
+const SPAWN_SMOKE_MATERIAL = Object.freeze({ transparent: true, alphaTest: 0.01, toneMapped: false, ...SMOKE_FLOOR_ONLY })
+// Kept from stage entry on, so the first big zombie of a run does not compile this shader in the middle of play.
+registerPrewarm({
+  key: 'spawn-smoke-billboard', when: { always: true }, source: 'components/Enemy.jsx',
+  create: () => createMaterialStubs('spawn-smoke-billboard', [() => new THREE.MeshBasicMaterial({ map: new THREE.Texture(), ...SPAWN_SMOKE_MATERIAL })]),
+})
+
 export function SpawnSmokeEffect({ position, visualScale, frozen = false }) {
   const billboardRef = useRef()
   const materialRef = useRef()
@@ -1159,13 +1166,10 @@ export function SpawnSmokeEffect({ position, visualScale, frozen = false }) {
         <meshBasicMaterial
           ref={materialRef}
           map={texture}
-          transparent
           opacity={1}
-          alphaTest={0.01}
           depthTest={false}
           depthWrite={false}
-          toneMapped={false}
-          {...SMOKE_FLOOR_ONLY}
+          {...SPAWN_SMOKE_MATERIAL}
         />
       </mesh>
     </Billboard>
