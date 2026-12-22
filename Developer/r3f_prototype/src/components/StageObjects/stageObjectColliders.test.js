@@ -10,7 +10,6 @@ import {
 } from './stageObjectColliders.js'
 import { getStageObjectPlacements, STAGE_OBJECT_PLACEMENTS } from './stageObjectPlacements.js'
 import { getStageBounds } from '../../lib/stageConfig.js'
-import { fitBasketballCourt } from '../../lib/basketballCourt.js'
 import { getPlayerMovementBounds } from '../../lib/playerMovementBounds.js'
 import { commitFirebaseStudioRuntime } from '../../lib/studioRuntimeState.js'
 
@@ -169,16 +168,7 @@ describe('stage object blocking colliders', () => {
     expect(gymProps.every(({ type }) => BLOCKING_STAGE_OBJECT_TYPES.has(type))).toBe(true)
     expect(getStageObjectColliders('stage3')).toHaveLength(gymProps.length)
     expect(gymProps.every((placement) => getStageObjectColliderParts(placement).length > 0)).toBe(true)
-    // 골대는 바닥에 선 받침만 막는다: 백보드·링은 머리 위라, 상자를 두면 골밑에 안 보이는 벽이 생긴다(2026-12-22).
-    const hoop = gymProps.find(({ type }) => type === 'basketballHoop')
-    const hoopParts = getStageObjectColliderParts(hoop)
-    expect(hoopParts.map(({ key }) => key)).toEqual(['hoop-base'])
-    expect(hoopParts[0].position[1] - hoopParts[0].args[1]).toBeLessThanOrEqual(1e-9) // 바닥에 닿는다(공중에 뜬 상자 금지)
-    // 받침은 코트 밖에 선다
-    const court = fitBasketballCourt(getStageBounds('stage3'))
-    for (const { z, halfZ } of getStageObjectSightObstacles('stage3').filter(({ id }) => id.includes('hoop'))) {
-      expect(Math.abs(z) - halfZ).toBeGreaterThan(court.halfLength)
-    }
+    expect(getStageObjectColliderParts(gymProps.find(({ type }) => type === 'basketballHoop')).length).toBeGreaterThanOrEqual(6)
     // 공 무리는 공 사이 플레이어 전용 틈을 없애려고 단일 밀폐 박스 1개다(2026-10-28).
     expect(getStageObjectColliderParts(gymProps.find(({ type }) => type === 'basketballCluster')).length).toBe(1)
     expect(getStageObjectColliderParts(gymProps.find(({ type }) => type === 'gymTrainingCones')).length).toBe(4)

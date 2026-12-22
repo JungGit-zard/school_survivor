@@ -3,7 +3,6 @@ import { getStageBounds } from '../../lib/stageConfig.js'
 import { EXPANSION_STAGES, expansionObstacleRotationY } from '../../lib/expansionContent.js'
 import { getStagePropOverride } from '../../lib/stagePropPlacements.js'
 import { getClassicCartPlacements } from '../../lib/classicCartStalls.js'
-import { fitBasketballCourt } from '../../lib/basketballCourt.js'
 
 // Rule: stage1(교실, mapHalfX=10 / mapHalfZ=14.4) = 칠판(-Z)을 보는 줄 맞춘 책걸상(2026-12-22, 실제 한국 교실 기준).
 //  1) 줄: classroomSeat는 x = ±2.9 / z = ±4.6, ±8.2 에만 둔다. 두 줄에 4벌씩, 모두 8벌이다(배치 F).
@@ -24,11 +23,6 @@ import { fitBasketballCourt } from '../../lib/basketballCourt.js'
 // 중앙에는 사용자 정본인 압력 가마솥 1기만 정확히 [0, 0, 0]에 들어간다.
 // 대형 가구와 중앙 가마솥은 콜라이더가 붙으므로 관통이 없고, 나머지 타입은 중앙 진입 금지.
 // kitchenClutter만 콜라이더 없이 통과 가능(BLOCKING_STAGE_OBJECT_TYPES에서 타입 제외).
-
-// Stage 3 농구 코트 배율과 골대 자리: 바닥 선(indoorFloorArt gym())과 같은 식에서 나온다.
-const STAGE3_COURT = fitBasketballCourt(getStageBounds('stage3'))
-const STAGE3_COURT_UNIT = Number(STAGE3_COURT.unit.toFixed(4))
-const STAGE3_BASKET_Z = Number(STAGE3_COURT.basketZ.toFixed(3))
 
 export const STAGE_OBJECT_PLACEMENTS = {
   stage1: [
@@ -182,25 +176,24 @@ export const STAGE_OBJECT_PLACEMENTS = {
   ],
   stage3: [
     {
-      // 골대 원점 = 바스켓 중심. FIBA 자리(엔드라인에서 1.575 m)와 코트 배율을 그대로 쓴다(lib/basketballCourt.js).
       id: 'stage3-hoop-north-normal',
       type: 'basketballHoop',
-      position: [0, 0, -STAGE3_BASKET_Z],
+      position: [0, 0, -17.0],
       rotation: [0, 0, 0],
-      scale: STAGE3_COURT_UNIT,
+      scale: 1.18,
     },
     {
       id: 'stage3-hoop-south-playful',
       type: 'basketballHoop',
-      position: [0, 0, STAGE3_BASKET_Z],
+      position: [0, 0, 16.0],
       rotation: [0, Math.PI, 0],
-      scale: STAGE3_COURT_UNIT,
+      scale: 1.18,
       props: { playful: true },
     },
     {
       id: 'stage3-ball-cart-nw',
       type: 'basketballBallCart',
-      position: [-5.5, 0, -13.4], // 엔드라인 밖
+      position: [-5.5, 0, -11.8],
       rotation: [0, 0.48, 0],
       scale: 1.05,
     },
@@ -211,7 +204,7 @@ export const STAGE_OBJECT_PLACEMENTS = {
       // 걸쳐서, 자판기(x 6.25) 앞 북동 구석에서 클램프(서쪽 밀기)와 Rapier 밀어내기
       // (동쪽 밀기)가 맞붙어 플레이어가 끼었다. 이제 공 무리 maxX ≈ 4.63 → 클램프선까지
       // 0.87 units(≈0.22블록) 통로로, 좀비 최소 직경 0.747+0.1도 통과하는 개방 통로다.
-      position: [3.55, 0, -13.0],
+      position: [3.55, 0, -12.1],
       rotation: [0, -0.28, 0],
       scale: 1.15,
       props: { count: 6 },
@@ -220,16 +213,16 @@ export const STAGE_OBJECT_PLACEMENTS = {
     {
       id: 'stage3-bench-west-long',
       type: 'gymBench',
-      position: [0.4, 0, 16.9], // 남쪽 골대 뒤 선수 벤치(코트 밖, 로사리가 닿는 자리)
-      rotation: [0, 0, 0],
-      scale: 1.0,
+      position: [-5.7, 0, -2.8],
+      rotation: [0, Math.PI / 2, 0],
+      scale: 1.08,
     },
     {
       id: 'stage3-bench-east-knocked',
       type: 'gymBench',
-      position: [4.3, 0, 14.2], // 엔드라인 밖
-      rotation: [0, 0.18, 0],
-      scale: 1.0,
+      position: [5.6, 0, 3.2],
+      rotation: [0, -Math.PI / 2 + 0.18, 0],
+      scale: 1.02,
       props: { knockedOver: true },
     },
     {
@@ -245,14 +238,14 @@ export const STAGE_OBJECT_PLACEMENTS = {
     {
       id: 'stage3-mats-east-stack',
       type: 'gymMats',
-      position: [-5.2, 0, 16.4], // 남서 비품 자리(코트 밖)
-      rotation: [0, 0.12, 0],
+      position: [5.4, 0, -4.8],
+      rotation: [0, -0.38, 0],
       scale: 1.12,
     },
     {
       id: 'stage3-scoreboard-north-wall',
       type: 'gymScoreboard',
-      position: [-4.0, 0, -16.4],
+      position: [-4.8, 0, -17.6],
       rotation: [0, 0.08, 0],
       scale: 1.0,
     },
@@ -280,7 +273,7 @@ export const STAGE_OBJECT_PLACEMENTS = {
     {
       id: 'stage3-equipment-spill-sw',
       type: 'gymEquipmentSpill',
-      position: [-4.9, 0, 12.9],
+      position: [-5.0, 0, 11.4],
       rotation: [0, 0.34, 0],
       scale: 1.08,
       blocking: false,

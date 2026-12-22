@@ -268,7 +268,7 @@ describe('P1 — 굽기 결과', () => {
   const STAGE_1_TO_3_BAKE_SHA256 = {
     stage1: 'dc6bf2f4022186cc0b9d50791106730c97a845694f7da1c31b2a710a4c5ef40f',
     stage2: 'f48f193ee1b1c2967dc3ce9b348980f2237a7e0cd4c5aebde6a707887c8a07b6', // 2026-12-22 회색 테라조용 중립 창빛
-    stage3: '427cd9a028dbf83c03120cb88f1777194654beee0b033cb346718d981e8bd171', // 2026-12-22 체육관 등을 흰빛으로,
+    stage3: '08f9e2813a24671a3d4e075376c920e308b62f09e9d94c971a588a590f9497df',
   }
   const FLOOR_SIZES = { stage1: [20, 28.8], stage2: [200, 200], stage3: [200, 200] }
 

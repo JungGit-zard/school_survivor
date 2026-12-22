@@ -181,9 +181,11 @@ describe('stage object asset catalog', () => {
     for (const file of ['CorridorProps.jsx', 'GymProps.jsx']) {
       const source = readFileSync(new URL(`./${file}`, import.meta.url), 'utf8')
 
-      // 체육관 소품도 깊이를 기록한다(2026-12-22): 안 쓰면 콘·공·매트의 밑면이 윗면 위로 비친다.
-      expect(source).toContain('getStagePropDepthWritingToonMaterial(')
-      expect(source).not.toContain('getStagePropToonMaterial(')
+      expect(source).toContain(
+        file === 'CorridorProps.jsx'
+          ? 'getStagePropDepthWritingToonMaterial('
+          : 'getStagePropToonMaterial(',
+      )
       expect(source).not.toContain('toonMat(')
     }
   })
