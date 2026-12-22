@@ -87,6 +87,12 @@ function preloadModules(html) {
   return replaceOnce(html.replace(map[0], ''), /<meta charset="utf-8">\r?\n/i, (meta) => meta + head, 'charset meta')
 }
 
+// 세로 PC 창에서 「필살 점프 · Space」가 52px HUD의 연료 칸을 덮지 않게 그 위로 올린다. 원본에 이미 있으면 그대로 둔다.
+export function patchRacerJumpChip(html) {
+  if (/body\.portrait #jumpChip/.test(html)) return html
+  return replaceOnce(html, /  body\.portrait:not\(\.touch\) #hud \{ left: 8px; \}\r?\n/, (line) => `${line}  body.portrait #jumpChip { bottom: calc(66px + env(safe-area-inset-bottom)); } /* above the 52px HUD bar, not on its fuel gauge */\n`, 'portrait HUD css')
+}
+
 export function patchRacerHtml(html) {
   let out = html
   // 1) import map: CDN three → 같은 폴더의 vendor 사본
@@ -120,13 +126,23 @@ export function patchRacerHtml(html) {
   return preloadModules(out)
 }
 
+// 게임 설정의 효과음 볼륨(0~1)을 레이서가 따르게 한다: 본게임(SlteraRunOverlay)이 SlteraAudio.setVolume을 부른다. 원본에 이미 있으면 그대로 둔다.
+export function patchRacerAudio(audio) {
+  if (audio.includes('setVolume:')) return audio
+  let out = replaceOnce(audio, /var rig = null, enabled = false, suspendTimer = 0;/, 'var rig = null, enabled = false, suspendTimer = 0, volume = 1;', 'audio state')
+  out = replaceOnce(out, /setTargetAtTime\(MASTER_VOL, t, 0\.05\)/, 'setTargetAtTime(MASTER_VOL * volume, t, 0.05)', 'audio master gain')
+  return replaceOnce(out, /    isEnabled: function \(\) \{ return enabled; \},\r?\n/, (line) => `${line}    // 0..1, the game's sound-effect slider (the embedding page sets it; standalone stays 1)
+    setVolume: function (v) { volume = Math.min(1, Math.max(0, +v || 0)); if (enabled) API.setEnabled(true); },
+`, 'audio isEnabled')
+}
+
 function main() {
   const html = readFileSync(path.join(SOURCE_DIR, 'index.html'), 'utf8')
   const audio = readFileSync(path.join(SOURCE_DIR, 'audio.js'), 'utf8')
   if (/localStorage|sessionStorage|indexedDB|document\.cookie/.test(audio)) throw new Error('sync-sltera-run: audio.js touches browser storage')
   mkdirSync(OUT_DIR, { recursive: true })
-  writeFileSync(path.join(OUT_DIR, 'index.html'), patchRacerHtml(html).replace(/\r\n/g, '\n'))
-  writeFileSync(path.join(OUT_DIR, 'audio.js'), audio.replace(/\r\n/g, '\n'))
+  writeFileSync(path.join(OUT_DIR, 'index.html'), patchRacerHtml(patchRacerJumpChip(html)).replace(/\r\n/g, '\n'))
+  writeFileSync(path.join(OUT_DIR, 'audio.js'), patchRacerAudio(audio).replace(/\r\n/g, '\n'))
   mkdirSync(path.join(OUT_DIR, 'vendor'), { recursive: true })
   copyFileSync(path.join(THREE_DIR, 'build', 'three.module.js'), path.join(OUT_DIR, 'vendor', 'three.module.js'))
   const addons = new Set()

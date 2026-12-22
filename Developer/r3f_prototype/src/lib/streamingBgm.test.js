@@ -189,3 +189,29 @@ describe('streamingBgm', () => {
     expect(audio.paused).toBe(false)
   })
 })
+
+// 2026-12-22 debug: CDN track blocked/slow on lobby return -> the bridge hit its 15 s cap and the game went silent.
+describe('bridge into a track that has not sounded yet (BGM never stops)', () => {
+  it('keeps the old track past the cap while the next screen still waits for its own track', () => {
+    const stage = acquireStreamingBgm(URL_A)
+    const oldAudio = fake.instances[0]
+    fake.setDeferPlaying(true)
+    stage.release()
+    const lobby = acquireStreamingBgm(URL_B)
+    const nextAudio = fake.instances[1]
+    vi.advanceTimersByTime(BRIDGE_MAX_MS * 3 + 10)
+    expect(oldAudio.paused).toBe(false)
+    nextAudio.dispatchEvent(new Event('playing'))
+    expect(oldAudio.paused).toBe(true)
+    expect(_streamingBgmPlayersForTests().size).toBe(1)
+    lobby.release()
+  })
+
+  it('still ends at the cap when the next screen has no music of its own', () => {
+    const stage = acquireStreamingBgm(URL_A)
+    const oldAudio = fake.instances[0]
+    stage.release()
+    vi.advanceTimersByTime(BRIDGE_MAX_MS + 10)
+    expect(oldAudio.paused).toBe(true)
+  })
+})

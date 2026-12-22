@@ -663,6 +663,7 @@ registerPrewarm({
     () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, vertexShader: INUCON_FACE_VERTEX_SHADER, fragmentShader: INUCON_FACE_FRAGMENT_SHADER, uniforms: { uTime: { value: 0 } } }),
     () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false }),
     () => createBinbunShellMaterial(),
+    () => ghostToonMat(), // 첫 기절 때 유령 그라데이션 텍스처가 판 도중 올라갔다
     () => new THREE.MeshBasicMaterial({ map: getInuconPrewarmTextMap(), transparent: true, depthWrite: false, depthTest: false, toneMapped: false }),
   ]),
   source: 'components/Weapons/Inucon.jsx',

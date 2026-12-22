@@ -1,4 +1,4 @@
-import { useRef, useEffect, useState, useSyncExternalStore } from 'react'
+import { useRef, useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react'
 import { getMatildaKissStage, isMatildaKissPlayerFallen, subscribeMatildaKissStage } from '../lib/matildaKissDeath.js'
 import { useFrame } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
@@ -237,6 +237,12 @@ export default function Player() {
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [savedAppearance])
+
+  // 마틸다 접촉 즉사는 이 커밋에서 프레임 루프를 멈춘다(GameCanvas frameloop 'never') — 아래 useFrame의 되살림이 돌지 않으므로
+  // 무적 점멸의 꺼진 프레임에서 잡혀도 멈춘 화면에 로자리가 보이게 여기서 켠다.
+  useLayoutEffect(() => {
+    if (phase !== 'playing' && meshGroup.current) meshGroup.current.visible = true
+  }, [phase])
 
   // 적 투사체가 플레이어를 감지할 수 있도록 RigidBody ref에 핸들러 등록
   useEffect(() => {

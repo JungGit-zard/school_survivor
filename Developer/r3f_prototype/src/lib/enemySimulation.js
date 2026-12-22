@@ -1396,7 +1396,11 @@ export class EnemySimulationRuntime {
             // 곧은 이동(미끄러짐 포함)이 추격 방향으로 얼마나 나아갔나(1 = 막힘 없음).
             const progress = ((nextX - posX) * velocityX + (nextZ - posZ) * velocityZ) / (speedSq * delta)
             const committed = pool.steerSign[index] !== 0
-            if (progress < (committed ? OBSTACLE_STEER_RELEASE_PROGRESS : OBSTACLE_STEER_TRIGGER_PROGRESS)) {
+            // 맞닿은 두 노점의 오목한 모서리: 한쪽 면을 따라 빠져나온 걸음을 미끄러짐이 바로 되돌리면(직전 돌기 걸음과 반대 방향) 진척이
+            // 커 보여도 풀지 않는다 — 풀면 한 걸음 나갔다 되돌아오기를 끝없이 반복한다(2026-12-22, ea2·wa3 사이에서 실측).
+            const undoesSteer = committed && (nextX - posX) * pool.steerStepX[index] + (nextZ - posZ) * pool.steerStepZ[index] < 0
+            pool.steerStepX[index] = pool.steerStepZ[index] = 0
+            if (undoesSteer || progress < (committed ? OBSTACLE_STEER_RELEASE_PROGRESS : OBSTACLE_STEER_TRIGGER_PROGRESS)) {
               const speed = Math.sqrt(speedSq)
               const blockerIndex = findEnemyObstacleIndex(posX + velocityX * delta, posZ + velocityZ * delta, radius, obstacles, obstacleCount)
               if (blockerIndex >= 0) {
@@ -1409,6 +1413,19 @@ export class EnemySimulationRuntime {
                   obstacles, obstacleCount, halfX, halfZ, allowOuterBounds, side)
                 let steerMovedX = steerScratch.x - posX
                 let steerMovedZ = steerScratch.z - posZ
+                if (steerClear && steerScratch.blocked === 1
+                  && steerMovedX * steerDir.x + steerMovedZ * steerDir.z < OBSTACLE_STEER_TRIGGER_PROGRESS * speed * delta) {
+                  // 면을 따라가다 옆 장애물에 막혔다(살짝 돌아간 노점이 맞닿은 모서리) → 이번엔 그 장애물의 면을 같은 쪽으로 따라간다.
+                  const nextBlocker = findEnemyObstacleIndex(posX + steerDir.x * speed * delta, posZ + steerDir.z * speed * delta, radius, obstacles, obstacleCount)
+                  if (nextBlocker >= 0 && nextBlocker !== blockerIndex) {
+                    resolveObstacleSteerDirectionInto(steerDir, posX, posZ, velocityX / speed, velocityZ / speed, playerX, playerZ, radius,
+                      obstacles[nextBlocker], obstacles, obstacleCount, halfX, halfZ, allowOuterBounds, side, paritySign)
+                    steerClear = moveEnemyWithObstacleSlideInto(steerScratch, posX, posZ, steerDir.x * speed, steerDir.z * speed, delta, radius,
+                      obstacles, obstacleCount, halfX, halfZ, allowOuterBounds, side)
+                    steerMovedX = steerScratch.x - posX
+                    steerMovedZ = steerScratch.z - posZ
+                  }
+                }
                 if (steerMovedX * steerMovedX + steerMovedZ * steerMovedZ < ENEMY_STUCK_MOVE_EPSILON_SQ) {
                   // 고른 쪽이 막혔다(맵 끝·다른 장애물) → 반대쪽으로 바꿔 한 번 더.
                   side = -side
@@ -1422,6 +1439,8 @@ export class EnemySimulationRuntime {
                 if (steerMovedX * steerMovedX + steerMovedZ * steerMovedZ >= ENEMY_STUCK_MOVE_EPSILON_SQ) {
                   pool.steerSign[index] = side
                   pool.steerMs[index] = OBSTACLE_STEER_COMMIT_MS
+                  pool.steerStepX[index] = steerMovedX
+                  pool.steerStepZ[index] = steerMovedZ
                   moveClear = steerClear
                   nextX = steerScratch.x
                   nextZ = steerScratch.z

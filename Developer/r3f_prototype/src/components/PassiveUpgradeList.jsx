@@ -27,7 +27,9 @@ const PASSIVE_ICON_FALLBACK = {
   greed: '🐷',
 }
 
-export default function PassiveUpgradeList({ style }) {
+// signInRequired: 게스트는 store.purchasePassive가 진행도 미로드(progressUnavailable)로 언제나 거절한다.
+// 2026-12-22 UI 디버깅: 그런데도 「구매」가 파랗게 눌려서 아무 일 없이 거절음만 났다 → 게스트에게는 「로그인 필요」로 잠가 보인다.
+export default function PassiveUpgradeList({ style, signInRequired = false }) {
   useT()
   const goldTotal = useGameStore((s) => s.goldTotal)
   const passiveVersion = useGameStore((s) => s.passiveVersion)
@@ -56,6 +58,7 @@ export default function PassiveUpgradeList({ style }) {
             isMax={isMax}
             price={price}
             canAfford={canAfford}
+            signInRequired={signInRequired}
             onBuy={() => emitUiSfx(purchasePassive(id)?.ok ? 'purchase' : 'denied')}
           />
         )
@@ -64,7 +67,7 @@ export default function PassiveUpgradeList({ style }) {
   )
 }
 
-function PassiveCard({ index, entry, currentLevel, isMax, price, canAfford, onBuy }) {
+function PassiveCard({ index, entry, currentLevel, isMax, price, canAfford, signInRequired = false, onBuy }) {
   const levelText = `Lv.${currentLevel} / ${entry.maxLevel}`
   const progressPct = Math.min(100, Math.round((currentLevel / Math.max(1, entry.maxLevel)) * 100))
   const effectText = formatEffectLabel(entry.id, currentLevel)
@@ -77,6 +80,10 @@ function PassiveCard({ index, entry, currentLevel, isMax, price, canAfford, onBu
   if (isMax) {
     buttonLabel = translate('common.max')
     buttonStyle = styles.maxButton
+    disabled = true
+  } else if (signInRequired) {
+    buttonLabel = translate('shop.short.loginRequired')
+    buttonStyle = styles.insufficientButton
     disabled = true
   } else if (!canAfford) {
     buttonLabel = translate('common.notEnoughCoins')

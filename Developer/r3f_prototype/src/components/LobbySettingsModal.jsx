@@ -415,7 +415,7 @@ export default function LobbySettingsModal({ onClose, onNicknameChange, onLogout
             {guestSession && <p data-testid="settings-guest-session-note" style={styles.guestNote}>{t('settings.guestSessionOnly')}</p>}
             {!inGame && <>
             <div style={styles.languageRow}>
-              <strong style={styles.rowTitle}>{t('settings.playerAppearance')}</strong>
+              <strong style={{ ...styles.rowTitle, ...styles.segmentLabel }}>{t('settings.playerAppearance')}</strong>
               <div style={styles.languageChoices} role="group" aria-label={t('settings.playerAppearance')} aria-busy={appearanceBusy}>
                 {APPEARANCE_OPTIONS.map((appearance) => {
                   const selected = (settings.playerAppearance ?? DEFAULT_APPEARANCE) === appearance
@@ -434,7 +434,7 @@ export default function LobbySettingsModal({ onClose, onNicknameChange, onLogout
             {appearanceError && <p role="alert" style={styles.deleteErrorText}>{t('settings.playerAppearanceSaveFailed')}</p>}
             </>}
             <div style={styles.languageRow}>
-              <span style={styles.rowText}>
+              <span style={{ ...styles.rowText, ...styles.segmentLabel }}>
                 <strong style={styles.rowTitle}>{t('settings.language')}</strong>
                 <span style={styles.rowDescription}>{t('settings.languageDesc')}</span>
               </span>
@@ -721,14 +721,22 @@ const styles = {
     boxSizing: 'border-box',
     boxShadow: uiShadows.pressSmall,
   },
+  // 단추 묶음 옆 글자 칸: 기준 폭 0 → 단추 묶음이 먼저 제 폭을 갖고, 글자는 남는 폭을 쓴다(최소 = 가장 긴 낱말).
+  segmentLabel: { flex: '1 1 0' },
+  // 2026-12-22 UI 디버깅: 줄어들지 않는(0 0 auto) 묶음이라 344px 영어 「Simple/Standard/Detailed」가 칸 오른쪽 밖으로
+  // 19px 넘쳤다 → 줄어들 수 있게 하고, 모자라면 단추를 다음 줄로 넘긴다(오른쪽 정렬 유지).
   languageChoices: {
-    flex: '0 0 auto',
+    flex: '0 1 auto',
+    minWidth: 0,
     display: 'flex',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
     gap: 4,
   },
+  // 언어·주인공 외형 단추. 2026-12-22 UI 디버깅: 34px 높이는 터치 44px 기준 미달이었다.
   languageButton: (active) => ({
     minWidth: 44,
-    minHeight: 34,
+    minHeight: 44,
     padding: '0 7px',
     border: uiBorders.strong,
     borderRadius: 8,

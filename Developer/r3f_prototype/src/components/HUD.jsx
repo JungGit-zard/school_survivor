@@ -6,6 +6,7 @@ import { useAuthStore } from '../store/useAuthStore.js'
 import { enemyHandleScratch, enemyPool, joystickDir, playerPos, portalTarget } from '../lib/refs.js'
 import { ENEMY_SIZE_MULTIPLIER, ENEMY_STATS } from './Enemy.jsx'
 import { getPortalObjective } from '../lib/portalObjective.js'
+import { useDialogueRaised } from '../lib/playerScreen.js'
 import { MAX_OWNED_WEAPONS, UPGRADE_EFFECTS, isUpgradeAvailable, selectSequentialLevelupChoices } from '../lib/upgrades.js'
 import { getAccountUnlockableWeaponIds, WEAPON_CATALOG } from '../lib/weaponCatalog.js'
 import { isUnlocked as isWeaponUnlocked } from '../lib/weaponUnlocks.js'
@@ -888,6 +889,9 @@ function fitScoreFontSize(text) {
   return `clamp(10px, calc((38.5cqw - 74px) / ${em}), 24px)`
 }
 
+// Stage 6 엔딩 컷을 이미 튼 판. HUD가 다시 마운트돼도 남아야 해서 모듈에 둔다.
+let part1EndingShownRunKey = null
+
 export default function HUD({
   onOpenCoinShop,
   onGoToTitle,
@@ -1023,27 +1027,28 @@ export default function HUD({
   // (최고관리자는 클리어마다 — Terry 12-09 "무조건 나는 계속 봐야돼").
   // 볼지 말지는 판(gameKey)마다 클리어 순간 한 번 정한다 — 컷 끝에 '봤음'이 켜져도 이번 판의 흐름은 흔들리지 않는다.
   const stage6StoryDecisionRef = useRef({ key: null, play: false })
+  // 엔딩 컷까지 본 판은 결과창에서 상점·랭킹에 갔다 와도(HUD 재마운트) 컷을 다시 틀지 않는다.
+  const part1RunKey = useGameStore((s) => `${s.progressRunId}:${s.gameKey}`)
+  const part1EndingSeen = part1EndingShownRunKey === part1RunKey
   if (!isPart1Finale) stage6StoryDecisionRef.current = { key: null, play: false }
   else if (stage6StoryDecisionRef.current.key !== gameKey) {
-    stage6StoryDecisionRef.current = { key: gameKey, play: shouldPlayStage6Story({ stageId: currentStageId, phase, user: authUser }) }
+    stage6StoryDecisionRef.current = { key: gameKey, play: !part1EndingSeen && shouldPlayStage6Story({ stageId: currentStageId, phase, user: authUser }) }
   }
   const [stage6StoryDoneKey, setStage6StoryDoneKey] = useState(null)
   const stage6StoryOpen = isPart1Finale && !clearPanelHeld && stage6StoryDecisionRef.current.play && stage6StoryDoneKey !== gameKey
   const finishStage6Story = useCallback(() => setStage6StoryDoneKey(gameKey), [gameKey])
   const [part1EndingIndex, setPart1EndingIndex] = useState(-1)
   const part1EndingOpen = isPart1Finale && part1EndingIndex >= 0
-  const part1EndingShownRef = useRef(null)
   useEffect(() => {
     if (!isPart1Finale) {
-      part1EndingShownRef.current = null
       setPart1EndingIndex(-1)
       return
     }
     if (clearPanelHeld || stage6StoryOpen) return
-    if (part1EndingShownRef.current === gameKey) return
-    part1EndingShownRef.current = gameKey
+    if (part1EndingShownRunKey === part1RunKey) return
+    part1EndingShownRunKey = part1RunKey
     setPart1EndingIndex(0)
-  }, [isPart1Finale, gameKey, clearPanelHeld, stage6StoryOpen])
+  }, [isPart1Finale, part1RunKey, clearPanelHeld, stage6StoryOpen])
   const closePart1Ending = useCallback(() => setPart1EndingIndex(-1), [])
   const advancePart1Ending = useCallback(() => {
     setPart1EndingIndex((index) => (index < 0 || index >= PART1_ENDING_IDS.length - 1 ? -1 : index + 1))
@@ -1093,7 +1098,7 @@ export default function HUD({
   // 같은 니쿠오 컷 → 탑니다(레이서) / 타지 않습니다 → finalizeDeferredStageResult({ racerKills }) → 로비.
   // 스위치가 꺼져 있으면(플레이어) false라 Stage 6 엔딩은 지금과 똑같다.
   const isStage6RideCut = isPart1Finale && isStage6RacerLegEnabled() && !clearPanelHeld
-    && part1EndingShownRef.current === gameKey && part1EndingIndex < 0
+    && part1EndingSeen && part1EndingIndex < 0
   // 마을 해변 바이크 구간(lib/slteraRacerBonus.js BIKE_BEACH_LEG_*, Terry 12-12 승인으로 플레이어에게 열림):
   // 그 스테이지 탈출마다 니쿠오 컷 → 탑니다(레이서) / 타지 않습니다 → finalizeDeferredStageResult({ racerKills }) →
   // 컷이 내려가고 그 스테이지의 일반 결과창(이어 가기 포함). 컷은 이번 런의 결과가 보류된 동안에만 뜬다 — 확정되거나
@@ -1517,6 +1522,9 @@ export default function HUD({
   }, [introDialogue, introStageId])
 
   const showMatildaDialogue = matildaDialogueVisible || (isMatildaGameover && !gameoverModalReady)
+  // 카메라가 맵 끝에서 멈춰 로자리가 화면 아래에 서 있으면 아래쪽 대사 상자를 위로 비켜 띄운다(전 스테이지 공통).
+  const matildaDialogueRaised = useDialogueRaised(showMatildaDialogue, { live: true })
+  const studentDialogueRaised = useDialogueRaised(!!studentDialogue)
   const matildaDialogueLine = getDialogueText(isMatildaGameover ? 'matilda.death' : 'matilda.entry')
 
   useEffect(() => {
@@ -1724,6 +1732,30 @@ export default function HUD({
     || !!studentDialogue || !!introDialogue || questInventoryOpen
     || isTitleReturnConfirmOpen || (devToolsVisible && weaponCheatOpen)
 
+  const matildaDialogueBox = showMatildaDialogue && (
+    <div
+      data-testid="matilda-dialogue"
+      className="hud-matilda-dialogue"
+      style={matildaDialogueRaised ? { ...styles.matildaDialogueBox, ...styles.matildaDialogueBoxRaised } : styles.matildaDialogueBox}
+      role="dialog"
+      aria-label={t('hud.matildaDialogueAria')}
+      aria-live="assertive"
+    >
+      <div style={styles.matildaDialoguePortraitFrame}>
+        <img
+          src={matildaConversationPortraitSrc}
+          alt={t('hud.matildaPortraitAlt')}
+          draggable={false}
+          style={styles.matildaDialoguePortrait}
+        />
+      </div>
+      <div style={styles.matildaDialogueTextCol}>
+        <div style={styles.matildaDialogueName}>{t('hud.matildaName', null, MATILDA_DIALOGUE_NAME)}</div>
+        <div style={styles.matildaDialogueLine}>{matildaDialogueLine}</div>
+      </div>
+    </div>
+  )
+
   return (
     <div style={styles.root}>
       {/* Stage 5 B10 결재 도장 타격 순간 화면 도장 자국. 첫 자식 = 맨 아래 층: 뒤의 상단 HUD 띠·버튼·조이스틱이 항상 위에 그려진다. */}
@@ -1736,29 +1768,7 @@ export default function HUD({
           animation: 'vignettePulse 0.8s ease-in-out infinite',
         }} />
       )}
-      {showMatildaDialogue && (
-        <div
-          data-testid="matilda-dialogue"
-          className="hud-matilda-dialogue"
-          style={styles.matildaDialogueBox}
-          role="dialog"
-          aria-label={t('hud.matildaDialogueAria')}
-          aria-live="assertive"
-        >
-          <div style={styles.matildaDialoguePortraitFrame}>
-            <img
-              src={matildaConversationPortraitSrc}
-              alt={t('hud.matildaPortraitAlt')}
-              draggable={false}
-              style={styles.matildaDialoguePortrait}
-            />
-          </div>
-          <div style={styles.matildaDialogueTextCol}>
-            <div style={styles.matildaDialogueName}>{t('hud.matildaName', null, MATILDA_DIALOGUE_NAME)}</div>
-            <div style={styles.matildaDialogueLine}>{matildaDialogueLine}</div>
-          </div>
-        </div>
-      )}
+      {!matildaDialogueRaised && matildaDialogueBox}
       {portalObjective && (
         <>
           <div data-testid="portal-objective" style={styles.portalObjective} aria-hidden="true">
@@ -1889,6 +1899,7 @@ export default function HUD({
       {/* 안내 칸 — 상단 띠 바로 아래 한 자리. 위에서부터 보스 체력 → 경고 → 스테이지 줄 → 안내. 한 번에 안내는 둘까지만 보인다(.hud-note). */}
       <div data-testid="hud-notices" className="hud-notices" style={styles.notices}>
         <StageBossBar phase={phase} bossSpawned={bossSpawned} gameKey={gameKey} hidden={noticesBlocked || phase === 'cleared' || phase === 'gameover'} />
+        {matildaDialogueRaised && matildaDialogueBox}
         {bossWarning != null && (
           <HudNotice tone="danger" count={{ value: bossWarning }} title={t('hud.bossWarning')} style={styles.bossWarning} />
         )}
@@ -2448,7 +2459,7 @@ export default function HUD({
           data-testid="student-dialogue-catcher"
           style={questDialoguePopup
             ? { ...styles.dialogueCatcher, ...styles.questDialogueCatcher }
-            : styles.dialogueCatcher}
+            : studentDialogueRaised ? { ...styles.dialogueCatcher, ...styles.dialogueCatcherRaised } : styles.dialogueCatcher}
           onPointerDown={() => {
             emitUiSfx('advance')
             if (questDialoguePopup) clearQuestToast()
@@ -2755,6 +2766,11 @@ const styles = {
     animation: 'matildaDialoguePop 150ms ease-out',
     transformOrigin: 'center bottom',
     pointerEvents: 'none',
+  },
+  // 안내 칸(hud-notices) 안에서 보스 체력 줄 바로 아래에 쌓인다 — 자리를 안내 칸이 정하므로 서로 겹치지 않는다.
+  matildaDialogueBoxRaised: {
+    position: 'relative', left: 'auto', bottom: 'auto', transform: 'none', flex: '0 0 auto',
+    width: 'min(660px, 100%)', animation: 'studentDialoguePop 150ms ease-out', transformOrigin: 'center top',
   },
   matildaDialoguePortraitFrame: {
     width: 88,
@@ -3543,10 +3559,11 @@ const styles = {
   },
   questPanelTitle: { margin: 0, fontSize: 22, fontWeight: uiType.weightHeavy },
   questSummary: { marginTop: 3, color: '#5d554e', fontSize: 13, fontWeight: uiType.weightStrong },
+  // 2026-12-22 UI 디버깅: 36×36은 터치 44px 기준 미달이었다.
   questCloseButton: {
     ...schoolButton('chalk'),
-    minHeight: 36,
-    width: 36,
+    minHeight: 44,
+    width: 44,
     padding: 0,
     fontSize: 25,
     lineHeight: 1,
@@ -4028,9 +4045,14 @@ const styles = {
     justifyContent: 'center',
     alignItems: 'center',
   },
+  // 결과창 세로 단추 묶음(같은 폭). 2026-12-22 UI 디버깅: 좌우 여백 22px에서는 일본어 「コインショップ」(7자)가
+  // 「コインショ/ップ」로 낱말 중간에서 두 줄로 꺾였다 → 좌우 여백만 줄여 같은 136px 안에 한 줄로 넣는다.
   resultActionBtn: {
     width: 136,
+    paddingLeft: 6,
+    paddingRight: 6,
     textAlign: 'center',
+    whiteSpace: 'nowrap',
   },
   resultDevTools: {
     position: 'absolute',
@@ -4092,11 +4114,17 @@ const styles = {
     display: 'flex',
     alignItems: 'flex-end',
     justifyContent: 'center',
-    padding: '0 12px',
+    paddingTop: 0,
+    paddingLeft: 12,
+    paddingRight: 12,
     paddingBottom: 'max(env(safe-area-inset-bottom), 20px)',
     pointerEvents: 'auto',
     cursor: 'pointer',
     zIndex: 30,
+  },
+  dialogueCatcherRaised: {
+    alignItems: 'flex-start',
+    paddingTop: `calc(${HUD_SAFE_TOP} + ${HUD_HEADER_HEIGHT_PX + 9}px)`,
   },
   dialogueBox: {
     ...schoolPanel('dark'),

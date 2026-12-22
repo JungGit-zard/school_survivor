@@ -117,4 +117,18 @@ describe('Stage 8 zombies steer around the stall rows', () => {
     expect(maxBacktrack).toBeLessThan(0.02)
     expect(Math.hypot(pool.posX[handle.index] + 2.1, pool.posZ[handle.index] + 5.4)).toBeLessThan(contact)
   })
+
+  // 2026-12-22: 돌아간 노점과 맞닿은 옆 노점 사이 오목한 모서리에서 한 걸음 나갔다 되돌아오기를 끝없이 반복해 26초 넘게 서 있었다.
+  it('gets out of the notch where two touching stalls meet', () => {
+    const cases = [
+      [-2.79, -8.53, 0, -1.8], // ea2(회전) · wa3
+      [1, -10.2, -6, -15], // ea1 앞면
+      [-1, -17, -2, 9], // eb2 · ea1 뒤
+    ]
+    for (const [x, z, playerX, playerZ] of cases) {
+      let reached = false
+      runOne('stage8', x, z, playerX, playerZ, 4800, (ex, ez) => { if (Math.hypot(ex - playerX, ez - playerZ) < contact) reached = true })
+      expect(reached, `${x},${z} -> ${playerX},${playerZ}`).toBe(true)
+    }
+  })
 })

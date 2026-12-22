@@ -2,7 +2,7 @@
 import React from 'react'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import Lobby, { BOSS_SHOWTIME } from './Lobby.jsx'
@@ -395,7 +395,16 @@ describe('Lobby', () => {
       stage4BestSurvivalSec: 481,
     }
 
+    // 시간의 절반 이상이 jsdom이 인라인 스타일마다 cssText를 다시 조립하는 데 든다(2026-12-22 프로파일) — 이 테스트는 스타일을 보지 않는다.
+    // 첫/마지막 사이클은 진짜 스타일로, 그 사이는 스타일 쓰기만 흘려보낸다. 횟수·기록·잠금 검사는 매 사이클 그대로다.
+    // vi.spyOn은 호출마다 요소를 붙들어 메모리가 터진다 — 접근자를 직접 바꾼다.
+    const realStyle = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'style')
+    const restoreStyle = () => Object.defineProperty(HTMLElement.prototype, 'style', realStyle)
+    onTestFinished(restoreStyle)
+
     for (let attempt = 1; attempt <= 10_000; attempt += 1) {
+      if (attempt === 2) Object.defineProperty(HTMLElement.prototype, 'style', { ...realStyle, get: () => ({ setProperty() {}, removeProperty() {} }) })
+      if (attempt === 10_000) restoreStyle()
       _resetFirebaseProgressForTests()
       useAuthStore.setState({
         status: 'signedIn',

@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import * as THREE from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
-import { getPortalApproachPath, getPortalBlockers, getPortalPlacementBounds, getPortalSideLaneDetour, isPortalSegmentClear, pickPortalPosition } from './portalPlacement.js'
+import { getPortalApproachPath, getPortalBlockers, getPortalPlacementBounds, getPortalSideLaneDetour, getWalkableCells, isPortalSegmentClear, pickPortalPosition } from './portalPlacement.js'
 import { getPlayerMovementBounds, clampPlayerPosition } from './playerMovementBounds.js'
 import { getStageBounds, getStageConfig } from './stageConfig.js'
 import { getStageObjectColliders } from '../components/StageObjects/stageObjectColliders.js'
@@ -183,4 +183,50 @@ describe('portal reachability against the real movement/collider contract', () =
       expect(pickPortalPosition('stage8', { x: 0, z: 0 }, () => { throw new Error('no random') })).toEqual([0, 0.05, 14.5])
     })
   })
+})
+
+describe('로사리가 프롭에 붙어 서 있을 때의 출구 자리', () => {
+  it('실측 자리(스7 7.36, 7.77)에서 출구가 발밑이 아니라 고정 출구에 열린다', () => {
+    const [x, , z] = pickPortalPosition('stage7', { x: 7.36, z: 7.77 })
+    expect([x, z]).toEqual([0, 12.5])
+  })
+
+  it.each(['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6', 'stage7', 'stage8'])('%s: 프롭 옆면에 닿은 자리에서 출구가 발밑에 열리지 않는다', (stageId) => {
+    const blockers = getPortalBlockers(stageId)
+    const bounds = getPlayerMovementBounds(stageId)
+    const onRosari = []
+    for (const box of blockers) {
+      const midX = (box.minX + box.maxX) / 2
+      const midZ = (box.minZ + box.maxZ) / 2
+      for (const [x, z] of [[box.minX + 0.01, midZ], [box.maxX - 0.01, midZ], [midX, box.minZ + 0.01], [midX, box.maxZ - 0.01]]) {
+        if (x < bounds.minX || x > bounds.maxX || z < bounds.minZ || z > bounds.maxZ) continue
+        if (blockers.some((other) => other !== box && x > other.minX && x < other.maxX && z > other.minZ && z < other.maxZ)) continue
+        const [px, , pz] = pickPortalPosition(stageId, { x, z })
+        if (px === x && pz === z) onRosari.push([x, z])
+      }
+    }
+    expect(onRosari).toEqual([])
+  })
+
+  it.each(['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6', 'stage7', 'stage8'])('%s: 프롭에 붙은 어느 자리에서든 로사리가 실제로 걸어서 출구에 닿는다', (stageId) => {
+    // 여유 없이 로사리 몸 크기만큼만 넓힌 상자(실제로 부딪히는 자리) 위에서 걸어 본다.
+    const solid = getPortalBlockers(stageId).map((b) => ({ minX: b.minX + 0.03, maxX: b.maxX - 0.03, minZ: b.minZ + 0.03, maxZ: b.maxZ - 0.03 }))
+    const bounds = getPlayerMovementBounds(stageId)
+    const free = ([x, z]) => x >= bounds.minX && x <= bounds.maxX && z >= bounds.minZ && z <= bounds.maxZ
+      && !solid.some((b) => x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ)
+    const spots = solid.flatMap((b) => {
+      const midX = (b.minX + b.maxX) / 2
+      const midZ = (b.minZ + b.maxZ) / 2
+      return [[b.minX - 0.005, midZ], [b.maxX + 0.005, midZ], [midX, b.minZ - 0.005], [midX, b.maxZ + 0.005]].filter(free)
+    })
+    const areas = []
+    const failed = spots.filter(([x, z]) => {
+      const [px, , pz] = pickPortalPosition(stageId, { x, z })
+      let area = areas.find((cells) => cells.some((c) => Math.hypot(c.x - x, c.z - z) < 0.05))
+      if (!area) areas.push(area = getWalkableCells({ x, z }, solid, bounds))
+      return !area.some((c) => Math.hypot(c.x - px, c.z - pz) <= 0.4)
+    })
+    expect(spots.length).toBeGreaterThan(0)
+    expect(failed).toEqual([])
+  }, 60_000)
 })

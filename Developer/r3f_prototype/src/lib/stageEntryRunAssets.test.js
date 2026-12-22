@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { getStageEntryRunAssetPlan, STAGE_ENTRY_SFX_IDS } from './stageEntryRunAssets.js'
+import { getStageEntryRunAssetPlan, getStageQuestActionText, preloadStageEntryRunAssets, QUEST_ACTION_FONT, STAGE_ENTRY_SFX_IDS } from './stageEntryRunAssets.js'
+import { getStageQuestDefinitions } from './quests.js'
 import { SOUND_MAP } from './sfxRegistry.js'
 import { getEffectiveBgmStageId, getStageBgmUrl, STAGE7_BGM_URL, STAGE8_BGM_URL } from '../components/Stage1Bgm.jsx'
 import { STAGE_CONFIGS } from './stageConfig.js'
@@ -19,6 +20,25 @@ describe('stage-entry run assets (nothing loads mid-run)', () => {
     expect(getStageEntryRunAssetPlan('stage8').bgmUrls).toContain(getStageBgmUrl(getEffectiveBgmStageId('stage8', true)))
     // No other stage pays for the bus song.
     expect(getStageEntryRunAssetPlan('stage6').bgmUrls).toHaveLength(1)
+  })
+
+  it('loads the quest-notice font pieces for every character the stage quests can show', async () => {
+    const withQuests = STAGE_IDS.filter((id) => getStageQuestDefinitions(id).length > 0)
+    expect(withQuests).toContain('stage1')
+    for (const id of withQuests) {
+      const text = getStageQuestActionText(id)
+      for (const quest of getStageQuestDefinitions(id)) for (const ch of quest.objective) expect(text, `${id} ${ch}`).toContain(ch)
+    }
+    const load = vi.fn(async () => [])
+    vi.stubEnv('MODE', 'production')
+    vi.stubGlobal('window', globalThis)
+    vi.stubGlobal('Image', class { decode() { return Promise.resolve() } })
+    vi.stubGlobal('fetch', vi.fn(async () => ({ type: 'basic', ok: true, arrayBuffer: async () => new ArrayBuffer(4) })))
+    vi.stubGlobal('document', { fonts: { load } })
+    try {
+      void preloadStageEntryRunAssets('stage1')
+      expect(load).toHaveBeenCalledWith(QUEST_ACTION_FONT, getStageQuestActionText('stage1'))
+    } finally { vi.unstubAllGlobals(); vi.unstubAllEnvs() }
   })
 
   it('preloads every registered sound effect', () => {

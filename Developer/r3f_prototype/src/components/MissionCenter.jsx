@@ -10,6 +10,7 @@ import { useGameStore } from '../store/useGameStore.js'
 import { emitUiSfx } from '../lib/uiSfx.js'
 import { useGameNumber } from '../lib/numberFormat.js'
 import PopupMascotTitle from './PopupMascotTitle.jsx'
+import { useEscapeToClose } from '../lib/useEscapeToClose.js'
 
 const STATE_ORDER = { completed_unclaimed: 0, active: 1, claimed: 2 }
 
@@ -30,6 +31,7 @@ const panelTone = {
 
 export default function MissionCenter({ onBack }) {
   const t = useT()
+  useEscapeToClose(onBack)
   const user = useAuthStore((state) => state.user)
   const { missionProgress, missionSyncState, claimMissionReward } = useGameStore(useShallow((state) => ({
     missionProgress: state.missionProgress,

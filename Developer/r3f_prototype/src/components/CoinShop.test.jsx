@@ -3,13 +3,14 @@ import React from 'react'
 import { act } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createRoot } from 'react-dom/client'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import CoinShop from './CoinShop.jsx'
 import { _resetFirebaseProgressForTests, _seedHydratedFirebaseProgressForTests } from '../lib/firebaseProgress.js'
 import { resetAllLevels } from '../lib/passiveUpgrades.js'
 import { resetWeaponPermanentUpgradeLevels } from '../lib/weaponPermanentUpgrades.js'
 import { _resetForTests as resetWeaponUnlocks, setUnlocked } from '../lib/weaponUnlocks.js'
 import { useGameStore } from '../store/useGameStore.js'
+import { useAuthStore } from '../store/useAuthStore.js'
 
 describe('CoinShop', () => {
   beforeEach(() => {
@@ -18,6 +19,12 @@ describe('CoinShop', () => {
     resetWeaponUnlocks()
     resetWeaponPermanentUpgradeLevels()
     useGameStore.setState({ goldTotal: 199, passiveVersion: 0 })
+    // 영구 강화는 로그인 사용자만 산다(게스트 잠금은 아래 별도 테스트).
+    useAuthStore.setState({ user: { uid: 'shop-user' } })
+  })
+
+  afterEach(() => {
+    useAuthStore.setState({ user: null })
   })
 
   it('renders the redesigned school upgrade shop surface', () => {
@@ -39,6 +46,7 @@ describe('CoinShop', () => {
 
   it('renders both shop tabs for a guest without hydrated Firebase progress and refuses purchases', () => {
     _resetFirebaseProgressForTests()
+    useAuthStore.setState({ user: null })
     useGameStore.setState({ goldTotal: 0, passiveVersion: 0 })
     const container = document.createElement('div')
     document.body.appendChild(container)

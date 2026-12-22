@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { useGameStore } from '../store/useGameStore.js'
 import { getStageBounds, getStageConfig } from '../lib/stageConfig.js'
 import { playerPos, screenBounds } from '../lib/refs.js'
+import { publishPlayerScreen } from '../lib/playerScreen.js'
 import Player from './Player.jsx'
 import Floor from './Floor.jsx'
 import { clearExpansionAttacks, stepExpansionHazardSnapshots } from '../lib/expansionAttackRuntime.js'
@@ -307,6 +308,8 @@ export default function Game() {
       camera.lookAt(fx, 0, fz)
       camera.updateMatrixWorld()
     }
+
+    publishPlayerScreen(camera)
 
     // Keep the normal follow/lookAt pose as the source of truth, then add one
     // transient screen-local offset. The next frame recomputes the base pose, so

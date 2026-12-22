@@ -66,3 +66,15 @@ describe('dialogue voice lifecycle', () => {
     await expect(vi.runAllTimersAsync()).resolves.not.toThrow()
   })
 })
+
+it('goes quiet as soon as the tab is hidden instead of finishing the line behind another app', async () => {
+  const { playDialogueVoice } = await load()
+  vi.stubGlobal('document', { visibilityState: 'visible' })
+  playDialogueVoice('가나다라마바사아')
+  await vi.advanceTimersByTimeAsync(60)
+  const before = oscillators.length
+  expect(before).toBeGreaterThan(0)
+  document.visibilityState = 'hidden'
+  await vi.runAllTimersAsync()
+  expect(oscillators).toHaveLength(before)
+})

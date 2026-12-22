@@ -10,6 +10,8 @@ import { stageTitle, t as translate, useT } from '../lib/i18n.js'
 import RankingWindowTabs from './RankingWindowTabs.jsx'
 import { displayNickname } from '../lib/userNickname.js'
 import PopupMascotTitle from './PopupMascotTitle.jsx'
+import { useEscapeToClose } from '../lib/useEscapeToClose.js'
+import { isLongUnspaced } from '../lib/unspacedTitle.js'
 
 const panelTone = {
   navy: '#18372f',
@@ -31,6 +33,7 @@ const WINDOW_COPY = {
 
 export default function StageRanking({ stageId = 'stage1', onBack }) {
   const t = useT()
+  useEscapeToClose(onBack)
   const stage = useMemo(() => getStageConfig(stageId), [stageId])
   const season = getActiveSeason()
   const [activeWindow, setActiveWindow] = useState('allTime')
@@ -77,7 +80,7 @@ export default function StageRanking({ stageId = 'stage1', onBack }) {
       <header style={styles.hero}>
         <div style={styles.heroText}>
           <div style={styles.eyebrow}>{stage.label} · {stageTitle(stageId, stage.title)}</div>
-          <h1 style={styles.title}><PopupMascotTitle popup="stageRanking">{t('ranking.stageTitle')}</PopupMascotTitle></h1>
+          <h1 style={isLongUnspaced(t('ranking.stageTitle')) ? { ...styles.title, fontSize: 20 } : styles.title}><PopupMascotTitle popup="stageRanking">{t('ranking.stageTitle')}</PopupMascotTitle></h1>
         </div>
         <button type="button" data-ui-sfx="close" style={styles.backTop} onClick={onBack}>{t('common.back')}</button>
       </header>
@@ -144,7 +147,8 @@ const styles = {
     display: 'flex',
     flexDirection: 'column',
     gap: 10,
-    padding: '18px 14px calc(14px + env(safe-area-inset-bottom, 0px))',
+    // 2026-12-22 UI 디버깅: 노치·홈 표시줄(safe-area)을 비워 둔다 — 로비·HUD·모달과 같은 규칙. 인셋 0인 기기는 그대로.
+    padding: 'calc(18px + env(safe-area-inset-top, 0px)) 14px calc(14px + env(safe-area-inset-bottom, 0px))',
     boxSizing: 'border-box',
     background: `linear-gradient(180deg, ${panelTone.navy} 0%, #211c2b 54%, #131018 100%)`,
     color: '#f8f7f2',

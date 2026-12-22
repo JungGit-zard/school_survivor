@@ -795,9 +795,20 @@ function getRollCallLabelTexture() {
   return _rollCallLabelTexture
 }
 
+function RollCallLabel() {
+  const texture = getRollCallLabelTexture()
+  return texture && (
+    <mesh position={[0, 0.07, 0.05]} renderOrder={5} name="b02-roll-call-label">
+      <planeGeometry args={[0.96, 0.42]} />
+      <meshBasicMaterial map={texture} transparent depthWrite={false} toneMapped={false} />
+    </mesh>
+  )
+}
+// 글자 텍스처는 첫 호명 때 만들어져 판 도중 GPU에 올라갔다(2026-12-22 실측) — 진입 예열에서 미리 만든다.
+registerPrewarm({ key: 'b02-roll-call-label', when: { bosses: ['B02'] }, Component: RollCallLabel, source: 'components/Enemy.jsx' })
+
 function RollCallToonCue({ y }) {
   const ref = useRef()
-  const texture = getRollCallLabelTexture()
   useFrame((state) => {
     if (!ref.current) return
     const t = performance.now() * 0.001
@@ -810,12 +821,7 @@ function RollCallToonCue({ y }) {
     <group ref={ref} position={[0, y, 0]} name="b02-roll-call-cue">
       <ChargeCueBlock {...parts.bubble} color={0xfff4d8} emissive={0.10} />
       <ChargeCueBlock {...parts.tail} color={0xfff4d8} emissive={0.10} />
-      {texture && (
-        <mesh position={[0, 0.07, 0.05]} renderOrder={5}>
-          <planeGeometry args={[0.96, 0.42]} />
-          <meshBasicMaterial map={texture} transparent depthWrite={false} toneMapped={false} />
-        </mesh>
-      )}
+      <RollCallLabel />
     </group>
   )
 }

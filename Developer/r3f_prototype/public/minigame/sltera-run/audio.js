@@ -355,7 +355,7 @@
   }
 
   // ---------- public live wrapper ----------
-  var rig = null, enabled = false, suspendTimer = 0;
+  var rig = null, enabled = false, suspendTimer = 0, volume = 1;
   function ready() { return rig && enabled && rig.ctx.state === 'running'; }
   // live gearbox: stepped on every engine() call even while muted / before the first touch, so the shift visuals
   // (bike exhaust flame) never depend on audio playing; the sound rig consumes the same decision (no second gear model).
@@ -372,13 +372,15 @@
       enabled = !!on;
       if (!rig) return;
       var c = rig.ctx, t = c.currentTime; clearTimeout(suspendTimer);
-      if (enabled) { c.resume(); rig.master.gain.cancelScheduledValues(t); rig.master.gain.setTargetAtTime(MASTER_VOL, t, 0.05); }
+      if (enabled) { c.resume(); rig.master.gain.cancelScheduledValues(t); rig.master.gain.setTargetAtTime(MASTER_VOL * volume, t, 0.05); }
       else {
         rig.master.gain.cancelScheduledValues(t); rig.master.gain.setTargetAtTime(0, t, 0.03);
         suspendTimer = setTimeout(function () { if (!enabled) c.suspend(); }, 200);   // save phone battery
       }
     },
     isEnabled: function () { return enabled; },
+    // 0..1, the game's sound-effect slider (the embedding page sets it; standalone stays 1)
+    setVolume: function (v) { volume = Math.min(1, Math.max(0, +v || 0)); if (enabled) API.setEnabled(true); },
     // 'bike' = Nikuo's bike engine voice, anything else = the Sltera car (default). Call once at load (before or after init).
     setRide: function (kind) { rideKind = kind === 'bike' ? 'bike' : 'car'; gbox.gear = 1; gbox.shifted = 0; if (rig) rig.setVoice(rideKind); },
     engine: function (kmh, throttle01, braking) {

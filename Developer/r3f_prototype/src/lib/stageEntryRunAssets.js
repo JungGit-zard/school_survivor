@@ -19,6 +19,8 @@ import { useLoader } from '@react-three/fiber'
 import * as THREE from 'three'
 import { getStageEntryModelUrls, getStageEntryTextureUrls } from './stageEntryPreload.js'
 import { getStageAssetLoader } from './stageAssetLoaders.js'
+import { getStageQuestDefinitions } from './quests.js'
+import { t as translate } from './i18n.js'
 
 // HUD·레벨업 카드·대화 초상·탈출 그림(HUD.jsx와 같은 파일 → 같은 해시 URL).
 const UI_IMAGE_MODULES = import.meta.glob([
@@ -30,6 +32,21 @@ const UI_IMAGE_MODULES = import.meta.glob([
 
 export const STAGE_ENTRY_UI_IMAGE_URLS = Object.freeze([...new Set(Object.values(UI_IMAGE_MODULES))].filter((url) => typeof url === 'string'))
 export const STAGE_ENTRY_SFX_IDS = Object.freeze(Object.keys(SOUND_MAP))
+
+// 퀘스트 알림·대화의 다음 행동 줄(HUD.jsx questPopupNextAction)만 쓰는 글꼴. unicode-range 조각이라 글자를 줘야 그 조각이 받아진다 —
+// 첫 퀘스트 대화 때 판 도중 받았다(2026-12-22 실측, 스1). 그 스테이지 퀘스트가 지금 언어로 띄울 글자를 전부 모은다.
+export const QUEST_ACTION_FONT = '800 16px "Nanum Myeongjo"'
+export function getStageQuestActionText(stageId) {
+  const quests = getStageQuestDefinitions(stageId)
+  if (quests.length === 0) return ''
+  const templates = ['hud.questToastNextObjective', 'hud.questToastRewardReceived', 'hud.questToastNextInstall', 'hud.questToastNextReturn'].map((key) => translate(key))
+  const lines = quests.flatMap((quest) => [
+    translate(`quest.${quest.id}.objective`, null, quest.objective),
+    translate(`quest.${quest.id}.target`, null, quest.completion?.name),
+    translate(`quest.${quest.id}.giver`, null, quest.completion?.name),
+  ])
+  return [...new Set([...templates, ...lines, '0123456789'].join(''))].join('')
+}
 
 /**
  * 그 스테이지 진입 로딩이 받는 목록. bgmUrls = 그 판에서 바뀔 수 있는 곡 전부(Stage1Bgm.getStageRunBgmUrls).
@@ -87,6 +104,10 @@ export function preloadStageEntryRunAssets(stageId) {
   try { jobs.push(prefetchBgmList(plan.bgmUrls)) } catch { /* 곡은 예전처럼 스트리밍 */ }
   for (const url of plan.imageUrls) {
     try { jobs.push(decodeImage(url)) } catch { /* 첫 표시 때 받는다 */ }
+  }
+  const questText = getStageQuestActionText(stageId)
+  if (questText) {
+    try { jobs.push(document.fonts?.load(QUEST_ACTION_FONT, questText)) } catch { /* 첫 퀘스트 알림이 받는다 */ }
   }
   // 보드 텍스처·GLB: 셰이더 예열·텍스처 업로드(StageEntryRuntimeDiagnostics)가 이 약속 뒤에 돈다 — 느린 폰에서 판 도중 첫 업로드·파싱 없음.
   for (const url of plan.textureUrls) {

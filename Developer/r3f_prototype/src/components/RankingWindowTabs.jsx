@@ -1,4 +1,5 @@
 import { useT } from '../lib/i18n.js'
+import { isLongUnspaced } from '../lib/unspacedTitle.js'
 
 // 일일/주간 랭킹 창은 스테이지 랭킹과 통합 랭킹 두 화면에 똑같이 나온다.
 // 같은 개념이 화면마다 다르게 생기면 안 되므로 목록과 버튼을 여기 한 곳에서만 정의한다.
@@ -14,6 +15,8 @@ export const RANKING_WINDOWS = [
 export default function RankingWindowTabs({ ariaLabel, value, onChange }) {
   // 부모가 아니라 여기서 로케일을 구독해야 언어를 바꿨을 때 라벨이 확실히 따라온다.
   const t = useT()
+  // 일본어 「ウィークリー」·「無期限累積」는 344~360px에서 마지막 한 글자가 다음 줄로 꺾였다 → 세 탭 모두 같이 줄인다.
+  const compact = RANKING_WINDOWS.some((window) => isLongUnspaced(t(window.labelKey), 5)) ? styles.compact : null
   return (
     <div role="group" aria-label={ariaLabel} style={styles.tabs}>
       {RANKING_WINDOWS.map((window) => {
@@ -23,7 +26,7 @@ export default function RankingWindowTabs({ ariaLabel, value, onChange }) {
             key={window.id}
             type="button"
             aria-pressed={active}
-            style={active ? styles.tabActive : styles.tab}
+            style={{ ...(active ? styles.tabActive : styles.tab), ...compact }}
             onClick={() => onChange(window.id)}
           >
             <span aria-hidden="true" style={styles.marker}>{active ? '●' : '○'}</span>
@@ -73,5 +76,6 @@ const styles = {
     textDecoration: 'underline',
     textUnderlineOffset: 3,
   },
+  compact: { fontSize: 12, gap: 3, padding: 4 },
   marker: { fontSize: 11, lineHeight: 1 },
 }

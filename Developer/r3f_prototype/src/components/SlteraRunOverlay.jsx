@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { setStreamingBgmSuspended } from '../lib/streamingBgm.js'
 import { setRacerOverlayOpen } from '../lib/racerOverlayState.js'
+import { getSfxVolumeScale } from '../lib/audioSettings.js'
 import { stopDialogueVoice } from '../lib/dialogueVoice.js'
 import { useT } from '../lib/i18n.js'
 import { schoolButton } from '../lib/uiStyle.js'
@@ -84,6 +85,11 @@ export default function SlteraRunOverlay({ onExit, src = SLTERA_RUN_SRC, reveale
     try { frameRef.current?.contentWindow?.focus() } catch { /* ignore */ }
   }
 
+  // 레이서 소리(엔진·충돌·좀비)는 전부 효과음이다 — 게임 설정의 효과음 볼륨을 따른다(0이면 무음).
+  const applyGameVolume = () => {
+    try { frameRef.current?.contentWindow?.SlteraAudio?.setVolume?.(getSfxVolumeScale()) } catch { /* ignore */ }
+  }
+
   useEffect(() => {
     if (!revealed) return undefined
     if (failedWhileHiddenRef.current) {
@@ -113,7 +119,7 @@ export default function SlteraRunOverlay({ onExit, src = SLTERA_RUN_SRC, reveale
         src={src}
         allow="autoplay; fullscreen"
         tabIndex={revealed ? undefined : -1}
-        onLoad={focusFrame}
+        onLoad={() => { applyGameVolume(); focusFrame() }}
         style={styles.frame}
       />
       {revealed && !ready && <div data-testid="sltera-run-loading" role="status" style={styles.loading}>{t('loading.game')}</div>}

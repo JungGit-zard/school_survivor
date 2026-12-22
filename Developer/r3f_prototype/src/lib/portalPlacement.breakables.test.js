@@ -41,8 +41,9 @@ describe('출구 고리는 부서지는 노점·리어카 콜라이더에서 고
     expect(min).toBeGreaterThanOrEqual(PORTAL_BREAKABLE_CLEARANCE_UNITS)
   })
 
-  it('스6·스7 결과는 고치기 전과 같다(고정 씨앗 1,000번 좌표 합계)', () => {
-    const GOLDEN = { stage6: 10090511, stage7: 12200212 }
+  // 2026-12-22: 로사리가 프롭에 붙어 선 씨앗에서 출구가 발밑에 열리던 버그를 고쳐, 이제 1,000번 모두 고정 정문이다.
+  it('스6·스7은 어디 서 있든 고정 출구에 열린다(고정 씨앗 1,000번 좌표 합계)', () => {
+    const GOLDEN = { stage6: 1000 * 10500, stage7: 1000 * 12500 }
     for (const stageId of ['stage6', 'stage7']) {
       let sum = 0
       sweep(stageId, 1000, (_, [x, , z]) => { sum += Math.round(x * 1000) + Math.round(z * 1000) })

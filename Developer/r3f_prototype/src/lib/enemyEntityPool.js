@@ -261,6 +261,9 @@ export class EnemyEntityPool {
     // steerSign = 고른 쪽(추격 방향 기준 왼쪽 -1 / 오른쪽 +1, 0 = 미정), steerMs = 그 쪽을 유지하는 남은 시간.
     this.steerSign = new Int8Array(MAX_ENEMIES)
     this.steerMs = new Float32Array(MAX_ENEMIES)
+    // 직전 스텝의 돌기 걸음(실제로 움직인 양). 곧은 이동이 그 걸음을 되돌리는지 본다.
+    this.steerStepX = new Float32Array(MAX_ENEMIES)
+    this.steerStepZ = new Float32Array(MAX_ENEMIES)
     // Stage 8 반짝 세일 「떨이 손님」(lib/expansionSpawns.js 'sale_crowd'): saleShop = 세일 판매처 번호(getSaleCrowdShops 순서, -1 = 아님),
     // saleGoalX/Z = 걸어가는 점(u), saleUntilSec = 세일 창 끝(게임 시계 초, 0 = 없음). 창 안이고 로사리가 멀면 그 점으로 간다(enemySimulation).
     this.saleShop = new Int8Array(MAX_ENEMIES).fill(-1)
@@ -465,6 +468,8 @@ export class EnemyEntityPool {
     this.detourSign[index] = 0
     this.steerSign[index] = 0
     this.steerMs[index] = 0
+    this.steerStepX[index] = 0
+    this.steerStepZ[index] = 0
     {
       const sale = source.saleCrowd
       const ok = sale && Number.isInteger(sale.shopIndex) && sale.shopIndex >= 0 && sale.shopIndex < 127
@@ -614,6 +619,8 @@ export class EnemyEntityPool {
     this.detourSign[index] = 0
     this.steerSign[index] = 0
     this.steerMs[index] = 0
+    this.steerStepX[index] = 0
+    this.steerStepZ[index] = 0
     this.saleShop[index] = -1
     this.saleGoalX[index] = 0
     this.saleGoalZ[index] = 0
@@ -654,6 +661,8 @@ export class EnemyEntityPool {
     this.detourSign[index] = 0
     this.steerSign[index] = 0
     this.steerMs[index] = 0
+    this.steerStepX[index] = 0
+    this.steerStepZ[index] = 0
     this.lastSafeX[index] = x
     this.lastSafeZ[index] = z
     this.homeX[index] = x

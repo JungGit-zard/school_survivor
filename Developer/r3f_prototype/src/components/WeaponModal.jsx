@@ -28,6 +28,7 @@ import lineDrawIconSrc from '../assets/weapon_icon/18_wea_line_draw.webp'
 import sharkMissileIconSrc from '../assets/weapon_icon/14_wea_shark_missile.webp'
 import lanternIconSrc from '../assets/weapon_icon/16_wea_lantern.webp'
 import PopupMascotTitle from './PopupMascotTitle.jsx'
+import { useEscapeToClose } from '../lib/useEscapeToClose.js'
 
 const panelTone = {
   navy: '#18372f',
@@ -154,6 +155,7 @@ function loadReadOnlyWeaponRecords() {
 
 export default function WeaponModal({ onClose, initialWeaponId = null, newlyUnlockedWeaponIds = [], playerRecords, recordsStatus = 'ready', onRetryRecords }) {
   const t = useT()
+  useEscapeToClose(onClose)
   const records = playerRecords === undefined ? loadReadOnlyWeaponRecords() : playerRecords
   const unlockedByRecords = evaluateUnlocks(records)
   const ids = getAllWeaponIds()

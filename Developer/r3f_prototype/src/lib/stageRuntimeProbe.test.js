@@ -135,7 +135,9 @@ describe('C1 런타임 스폰 함수 짝 검사 (749d779 탈출 이후 +10%)', (
 
 describe('C2 Stage 5', () => {
   it('Stage 5도 버스트·보스·포탈·마틸다가 런타임 그대로 돈다', () => {
-    const run = runStageRuntimeProbe({ stageId: 'stage5', seed: 3, bot: KITE4, immortal: true, maxSec: 230 })
+    let exitDistance = null
+    const run = runStageRuntimeProbe({ stageId: 'stage5', seed: 3, bot: KITE4, immortal: true, maxSec: 230,
+      onFrame: ({ portal }) => { if (portal.active) exitDistance ??= Math.hypot(playerPos.x - portal.x, playerPos.z - portal.z) } })
     expect(run.spawnCountBySource.burst).toBeGreaterThan(20)
     expect(run.spawnCountBySource.boss).toBe(1)
     // 교무실 개편(2026-11-08): 보스는 B10 교감 좀비(150초 = 30초 bin 5). 실효 HP는 게임과 같은 경로(stageHpOverride)로 본다 —
@@ -144,8 +146,9 @@ describe('C2 Stage 5', () => {
     // 전교 호출(73·133·193)과 보스 구간 잡몹(160·180·200·220)은 반복 경로로 나온다.
     expect(run.spawnCountBySource['burst-repeat']).toBeGreaterThan(0)
     expect(run.maxActiveEnemies).toBeLessThanOrEqual(150)
-    expect(run.cleared).toBe(true)
-    expect(run.clearSec).toBeGreaterThanOrEqual(211)
+    // 2026-12-22: 책상에 붙은 봇의 발밑에 출구가 열려 바로 탈출하던 버그를 고쳤다. 곧장만 걷는 이 봇은 책상 섬을 돌아가지 못하므로
+    // 탈출 여부 대신 출구가 떨어진 곳에 열렸는지를 본다(걸어서 닿는지는 portalPlacement.test.js).
+    expect(exitDistance).toBeGreaterThanOrEqual(5)
   }, LONG)
 
   // 게이트 자체(11.9s 불가·12s 가능)는 stage2ProjectileRules.test.js가 본다. 여기서는 프로브가 그 게이트를

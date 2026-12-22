@@ -2,7 +2,7 @@
 // 그리고 종료 메시지가 처치 수를 실어 보내야 랭킹 보너스가 붙는다(빠지면 늘 0점).
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { patchRacerHtml } from '../../scripts/sync-sltera-run.mjs'
+import { patchRacerAudio, patchRacerHtml, patchRacerJumpChip } from '../../scripts/sync-sltera-run.mjs'
 
 const html = readFileSync(new URL('../../public/minigame/sltera-run/index.html', import.meta.url), 'utf8')
 
@@ -22,6 +22,29 @@ describe('embedded Sltera run', () => {
   it('Terry 12-12: ?course=village-beach selects stage 5 (the coast course as a finite bike leg to the village beach)', () => {
     expect(html).toContain("if (PARAMS.get('course') === 'village-beach') selStage = 5;")
     expect(html).toMatch(/STAGES\[5\] = \{ \.\.\.STAGES\[1\], id: 5, look: 1, finish: 4000,[^\n]*goal: '해변'/)
+  })
+
+  it('12-22: the racer has a volume the game can set, and a fresh sync keeps it', () => {
+    const audio = readFileSync(new URL('../../public/minigame/sltera-run/audio.js', import.meta.url), 'utf8')
+    const gains = []
+    const node = () => new Proxy(function () {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : k === 'setTargetAtTime' ? (v) => gains.push(v) : k === 'length' ? 1 : k === 'state' ? 'running' : k === 'currentTime' ? 0 : k === 'sampleRate' ? 100 : k === 'getChannelData' ? () => new Float32Array(100) : node()), set: () => true, apply: () => node(), construct: () => node() })
+    const page = { AudioContext: node() }
+    new Function('window', audio)(page)
+    page.SlteraAudio.init()
+    page.SlteraAudio.setVolume(0)
+    page.SlteraAudio.setEnabled(true)
+    expect(gains.at(-1)).toBe(0)
+    page.SlteraAudio.setVolume(0.5)
+    expect(gains.at(-1)).toBeCloseTo(0.4)
+    const source = audio.replace(', volume = 1;', ';').replace('MASTER_VOL * volume', 'MASTER_VOL').replace(/    \/\/ 0\.\.1, the game's[^\n]*\n    setVolume:[^\n]*\n/, '')
+    expect(source).not.toContain('setVolume')
+    expect(patchRacerAudio(source)).toBe(audio)
+  })
+
+  it('keeps the PC jump label above the 52px HUD bar on portrait windows', () => {
+    const css = /\n  body\.portrait #jumpChip[^\n]*/
+    expect(patchRacerJumpChip(html.replace(css, ''))).toBe(html) // a fresh sync keeps it
+    expect(Number(html.match(/body\.portrait #jumpChip \{ bottom: calc\((\d+)px/)?.[1])).toBeGreaterThan(8 + 52)
   })
 
   it('sends kills and arrival with the exit message', () => {

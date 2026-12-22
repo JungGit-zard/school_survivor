@@ -370,6 +370,24 @@ describe('stage entry warm-up is derived from stage data for every stage', () =>
     expect(getRegisteredPrewarms().length).toBeGreaterThanOrEqual(REGISTERING_FILES.length)
   })
 
+  // 2026-12-22: 호명 말풍선 글자 텍스처가 첫 호명 순간 판 도중 GPU에 올라갔다(late-load 기록).
+  it('the B02 roll-call label texture is warmed up on every stage whose data has B02', () => {
+    const withB02 = STAGE_IDS.filter((id) => getStageRunProfile(id, { date: DATE }).bossTypes.includes('B02'))
+    expect(withB02).toContain('stage2')
+    for (const id of withB02) expect(selectStagePrewarms(getStageRunProfile(id, { date: DATE })).map((e) => e.key), id).toContain('b02-roll-call-label')
+  })
+
+  it('the fainted-Inucon ghost gradient texture is part of its warm-up stub', () => {
+    const realGetContext = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = () => new Proxy({}, { get: () => () => ({ width: 0 }), set: () => true })
+    let stub
+    try { stub = getRegisteredPrewarms().find((e) => e.key === 'weapon-fx:Inucon.jsx').create() } finally { HTMLCanvasElement.prototype.getContext = realGetContext }
+    const widths = []
+    stub.object.traverse((o) => { if (o.material?.gradientMap) widths.push(o.material.gradientMap.image?.width) })
+    expect(widths).toContain(2)
+    stub.dispose()
+  })
+
   it('every weapon in the pool that owns a registration is selected on every stage (pencil/tumbler instanced pools included)', () => {
     const keys = getRegisteredPrewarms().map((e) => e.key)
     expect(keys).toEqual(expect.arrayContaining(['weapon-pool:Pencil.jsx', 'weapon-pool:Tumbler.jsx']))

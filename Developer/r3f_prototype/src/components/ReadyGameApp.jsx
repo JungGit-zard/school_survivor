@@ -380,20 +380,24 @@ export default function ReadyGameApp({
     if (leavingGameplayRef.current) return
     leavingGameplayRef.current = true
     let timer = null
+    let restarted = false
     try {
       const { useGameStore } = await import('../store/useGameStore.js')
+      const leavingGameKey = useGameStore.getState().gameKey
       // Leaving to the lobby ends the run (e.g. a clear the player did not continue): its one ranking write.
       useGameStore.getState().finishRankingRun?.('end')
       await Promise.race([
         Promise.resolve(useGameStore.getState().flushProgressBeforeTransition?.()),
         new Promise((resolve) => { timer = window.setTimeout(resolve, LEAVE_GAMEPLAY_SAVE_WAIT_MS) }),
       ])
+      // 저장을 기다리는 동안 결과창에서 「다시시작」을 눌렀으면 그 새 판을 하게 둔다.
+      restarted = useGameStore.getState().gameKey !== leavingGameKey
     } catch {
       // 저장 실패는 로비 이동을 막지 않는다.
     } finally {
       if (timer) window.clearTimeout(timer)
       leavingGameplayRef.current = false
-      setScreen(target === 'rosariRoom' ? 'rosariRoom' : target === 'title' ? 'title' : 'lobby')
+      if (!restarted) setScreen(target === 'rosariRoom' ? 'rosariRoom' : target === 'title' ? 'title' : 'lobby')
     }
   }
 

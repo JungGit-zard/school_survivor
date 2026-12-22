@@ -4,6 +4,21 @@ import { describe, expect, it } from 'vitest'
 const source = readFileSync(new URL('./GameCanvas.jsx', import.meta.url), 'utf8')
 
 describe('GameCanvas reset ownership', () => {
+  it('draws the boss health bar GPU steps once on the loading cover, for every stage (0.1-0.3 s stall at boss entry without it)', () => {
+    expect(source).toMatch(/\{warmupPending && <div data-testid="stage-entry-warmup-loading"[^>]*><HudPaintWarmup \/>/)
+    const warm = source.slice(source.indexOf('const HUD_WARMUP_GRADIENT'), source.indexOf('export default function GameCanvas'))
+    // ① 둥글게 잘린 자기 층 ② 그 층의 네모 그라데이션 ③ 둥근 그라데이션
+    expect(warm).toMatch(/borderRadius: 9, overflow: 'hidden'[^]*?background: HUD_WARMUP_GRADIENT, willChange: 'transform'/)
+    expect(warm).toMatch(/borderRadius: 7, background: HUD_WARMUP_GRADIENT \}\}/)
+    // 가려지거나 투명하면 브라우저가 그리지 않아 효과가 없다(실측).
+    expect(warm).not.toMatch(/opacity|visibility|display: 'none'/)
+    // 브라우저는 그라데이션 색 정지점 수(4 이하 / 5~8 / 그 이상)로 준비를 나눈다: 띠와 예열이 같은 칸이어야 한다.
+    const stops = (css) => css.replace(/^.*?deg,/, '').split(',').reduce((n, part) => n + (part.match(/ \d+%| 0(?= )/g) ?? []).length, 0)
+    const bar = readFileSync(new URL('./StageBossBar.jsx', import.meta.url), 'utf8').match(/fill: \{[^]*?background: '(linear-gradient[^']+)'/)[1]
+    const sample = warm.match(/'(linear-gradient[^']+)'/)[1]
+    for (const css of [bar, sample]) { expect(stops(css)).toBeGreaterThan(4); expect(stops(css)).toBeLessThanOrEqual(8) }
+  })
+
   it('keeps the WebGL Canvas unkeyed while Physics remains keyed by gameKey', () => {
     const canvasOpenStart = source.indexOf('<Canvas')
     const canvasOpenEnd = source.indexOf('>', canvasOpenStart)

@@ -26,6 +26,7 @@ import { useGameStore } from '../store/useGameStore.js'
 import { countClaimableVisibleMissions } from '../lib/missionProgress.js'
 import LobbyBgm from './LobbyBgm.jsx'
 import WeaponModal from './WeaponModal.jsx'
+import { isLongUnspaced } from '../lib/unspacedTitle.js'
 import LobbySettingsModal from './LobbySettingsModal.jsx'
 import MusicRoomModal from './MusicRoomModal.jsx'
 import RosariRoomSignInPopup from './RosariRoomSignInPopup.jsx'
@@ -415,7 +416,7 @@ export default function Lobby({ onStartStage, onOpenCoinShop, onOpenRanking, onO
             type="button"
             className="lobby-press"
             data-testid="lobby-menu-button"
-            aria-label="메뉴"
+            aria-label={t('title.more')}
             aria-expanded={menuOpen}
             aria-controls="lobby-menu-panel"
             style={styles.gearButton}
@@ -530,6 +531,8 @@ export default function Lobby({ onStartStage, onOpenCoinShop, onOpenRanking, onO
 
 // 영어 제목은 한국어보다 길다 — 길이에 따라 한 단계씩 줄인다(한국어·일본어는 12자 이하라 그대로).
 function longTitleStyle(title) {
+  // 띄어쓰기 없는 7자 이상 제목(일본어 教室サバイバル 등)은 꺾을 곳이 없어 한 글자만 다음 줄로 떨어진다 → 한 단계 작게.
+  if (isLongUnspaced(title) && title.length <= 12) return { fontSize: 'clamp(12px, 5.6cqw, 21px)', lineHeight: 1.15 }
   if (title.length <= 12) return undefined
   return { fontSize: title.length > 20 ? 'clamp(11px, 4.8cqw, 18px)' : 'clamp(12px, 5.6cqw, 21px)', lineHeight: 1.15 }
 }
@@ -825,6 +828,11 @@ const styles = {
     fontSize: 10,
     lineHeight: 1,
     fontWeight: uiType.weightStrong,
+    // 좁은 폰(344~360px)·영어에서 칸이 15~30px로 줄면 「PLAYER」가 코인 배지 밑으로 넘쳐 겹쳤다 → 닉네임처럼 말줄임.
+    minWidth: 0,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
   },
   profileName: {
     minWidth: 0,
@@ -1120,6 +1128,10 @@ const styles = {
     left: '47%',
     zIndex: 2,
     display: 'grid',
+    // 2026-12-22 UI 디버깅: 트랙이 max-content로 커지면 띄어쓰기 없는 일본어 제목(教室サバイバル)이 카드 밖으로 잘렸다.
+    // 트랙을 글자 칸 폭에 묶고, 더 꺾을 곳이 없을 때만 글자 사이에서 꺾는다(한국어·영어 띄어쓰기 줄바꿈은 그대로).
+    gridTemplateColumns: 'minmax(0, 1fr)',
+    overflowWrap: 'anywhere',
     gap: 3,
     justifyItems: 'end',
     pointerEvents: 'none',

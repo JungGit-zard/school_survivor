@@ -119,6 +119,8 @@ export function playDialogueVoice(text, profileName = 'protagonistIntro', option
           ACTIVE_TIMERS.delete(timer)
           if (generation !== utteranceGeneration || context.state !== 'running') return
           if (getSfxVolumeScale() <= 0) return
+          // Phone home button / tab switch mid-line: BGM pauses too, so the voice must not go on behind it.
+          if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
           try {
             if (profile.grainUrls) playGlyphGrain(context, profile, index, volume)
             else playGlyphBleep(context, profile, glyph, index, volume)

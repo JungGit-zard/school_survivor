@@ -230,3 +230,25 @@ it('ignores browser back once already in the lobby', async () => {
   await popState()
   expect(has('start-stage')).toBe(true)
 })
+
+// 2026-12-22 전체 디버그: 로비로 나가는 저장을 기다리는 동안(최대 4초) 결과창은 그대로 눌린다. 그 사이 「다시시작」으로 새 판을
+// 열었으면 그 판을 하게 둔다 — 새 판 도중 로비로 끌려가고 판이 켜진 채 남으면 안 된다.
+it('keeps a run restarted while the lobby exit was still saving', async () => {
+  await enterGame()
+  mocks.gameStore.phase = 'gameover'
+  let release
+  mocks.gameStore.flushProgressBeforeTransition.mockImplementation(() => new Promise((resolve) => { release = resolve }))
+  const key0 = mocks.gameStore.gameKey
+  try {
+    await view.click('go-lobby')
+    await flush()
+    mocks.gameStore.gameKey = key0 + 1
+    mocks.gameStore.phase = 'playing'
+    release(true)
+    await flush()
+    expect(has('gameplay-screen')).toBe(true)
+    expect(has('start-stage')).toBe(false)
+  } finally {
+    mocks.gameStore.gameKey = key0
+  }
+})

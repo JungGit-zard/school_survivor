@@ -4,6 +4,8 @@ import * as THREE from 'three'
 import { playerPos } from '../lib/refs.js'
 import { VFX_BURST, spawnVfxBurst } from '../lib/vfxBursts.js'
 import { useGameStore } from '../store/useGameStore.js'
+import { clampPlayerPosition } from '../lib/playerMovementBounds.js'
+import { clampGameplayFrameDelta } from '../lib/gameplayFrameTime.js'
 import { getLunchHealAmount } from '../lib/outfitCatalog.js'
 import { BUFF_STATS, getPlayerBuffValue } from '../lib/playerBuffs.js'
 import { getCachedOutlineMat, getCachedToonMat, inflateScale } from '../lib/toon.js'
@@ -21,7 +23,10 @@ const MAX_FORCED_DROP_SUBSCRIBERS = 1
 let _lunchId = 0
 const forcedLunchDropSubscribers = new Set()
 
-function makeLunchItem(pos, spawnMs) {
+// 벽 너머·맵 밖에 놓인 급식은 주울 수 없다 — 로자리가 걸을 수 있는 자리로 당긴다.
+function makeLunchItem([dropX, y, dropZ], spawnMs) {
+  const { x, z } = clampPlayerPosition(useGameStore.getState().currentStageId, { x: dropX, z: dropZ })
+  const pos = [x, y, z]
   const kind = Math.random() < 0.45 ? 'milk' : 'meal'
   return {
     id: ++_lunchId,
@@ -48,13 +53,17 @@ export function emitRztLunchFoodDrop(position) {
 }
 
 function randomLunchPos() {
-  const angle = Math.random() * Math.PI * 2
-  const radius = 2.8 + Math.random() * 5.8
-  return [
-    playerPos.x + Math.sin(angle) * radius,
-    LUNCH_DROP_Y,
-    playerPos.z + Math.cos(angle) * radius,
-  ]
+  const stageId = useGameStore.getState().currentStageId
+  let pos
+  // 걸을 수 있는 자리가 나올 때까지 다시 뽑는다(거리 규칙 2.8~8.6u 그대로). 끝내 못 찾으면 makeLunchItem이 당겨 놓는다.
+  for (let attempt = 0; attempt < 24; attempt += 1) {
+    const angle = Math.random() * Math.PI * 2
+    const radius = 2.8 + Math.random() * 5.8
+    pos = [playerPos.x + Math.sin(angle) * radius, LUNCH_DROP_Y, playerPos.z + Math.cos(angle) * radius]
+    const reachable = clampPlayerPosition(stageId, { x: pos[0], z: pos[2] })
+    if (reachable.x === pos[0] && reachable.z === pos[2]) break
+  }
+  return pos
 }
 
 export function LunchModel({ kind }) {
@@ -137,7 +146,7 @@ export function LunchModel({ kind }) {
   )
 }
 
-function LunchItem({ item, onCollect }) {
+function LunchItem({ item, playMsRef, onCollect }) {
   const groupRef = useRef(null)
   const collectedRef = useRef(false)
   const healPlayer = useGameStore((s) => s.healPlayer)
@@ -146,7 +155,7 @@ function LunchItem({ item, onCollect }) {
   // 스튜디오 파츠는 건드리지 않으므로 튜닝을 덮어쓰지 않고 부모 변형으로 곱해질 뿐이다.
   useFrame(({ clock }) => {
     if (collectedRef.current || !groupRef.current || useGameStore.getState().phase !== 'playing') return
-    const ageMs = clock.elapsedTime * 1000 - item.spawnMs
+    const ageMs = playMsRef.current - item.spawnMs
     groupRef.current.position.y = item.pos[1] + Math.sin(clock.elapsedTime * 3.2 + item.id) * 0.08
     groupRef.current.rotation.y += 0.025
 
@@ -178,7 +187,7 @@ export default function LunchItems() {
   const [items, setItems] = useState([])
   const itemsRef = useRef([])
   const nextSpawnRef = useRef(1600)
-  const clockMsRef = useRef(0)
+  const playMsRef = useRef(0) // 멈춘 시간(일시정지·카드 고르기)을 뺀 시계 — 사라지는 시각은 이것으로 잰다.
 
   const removeItem = (id) => {
     const previousLength = itemsRef.current.length
@@ -188,17 +197,17 @@ export default function LunchItems() {
   }
 
   useEffect(() => subscribeForcedLunchDrop((pos) => {
-    itemsRef.current = [...itemsRef.current, makeLunchItem(pos, clockMsRef.current)]
+    itemsRef.current = [...itemsRef.current, makeLunchItem(pos, playMsRef.current)]
     setItems([...itemsRef.current])
   }), [])
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, delta) => {
     if (useGameStore.getState().phase !== 'playing') return
     const now = clock.elapsedTime * 1000
-    clockMsRef.current = now
+    playMsRef.current += clampGameplayFrameDelta(delta) * 1000
     if (now < nextSpawnRef.current || itemsRef.current.length >= MAX_ITEMS) return
 
-    const next = makeLunchItem(randomLunchPos(), now)
+    const next = makeLunchItem(randomLunchPos(), playMsRef.current)
     itemsRef.current = [...itemsRef.current, next]
     setItems([...itemsRef.current])
     nextSpawnRef.current = now + SPAWN_INTERVAL_MS + Math.random() * SPAWN_INTERVAL_JITTER_MS
@@ -207,7 +216,7 @@ export default function LunchItems() {
   return (
     <>
       {items.map((item) => (
-        <LunchItem key={item.id} item={item} onCollect={removeItem} />
+        <LunchItem key={item.id} item={item} playMsRef={playMsRef} onCollect={removeItem} />
       ))}
     </>
   )

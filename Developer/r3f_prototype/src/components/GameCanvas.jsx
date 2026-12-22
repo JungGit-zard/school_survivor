@@ -79,6 +79,22 @@ function RedrawFrozenOnResize({ active }) {
   return null
 }
 
+// 보스 체력 띠를 화면에 처음 올릴 때 브라우저가 GPU 준비를 새로 만들어, 보스 등장 0.5초 뒤 화면이 0.1~0.3초 멈췄다
+// (2026-12-22 추적, 하나에 100~200 ms: ① 둥글게 잘린 층 합성 ② 5~8단 그라데이션을 네모로 칠하기 ③ 같은 그라데이션을 둥글게 칠하기.
+// 그 순간 옆에 움직이는 안내가 있으면 ①②, 없으면 ③으로 그린다 — 스1·8은 앞쪽, 스6·7은 뒤쪽이었다. 하나라도 빠지면 그대로 멈춘다).
+// 로딩 화면에 같은 구조를 하나 띄워 그때 만들게 한다 — 보스·스테이지와 무관하다. 색이 로딩 화면과 같아 보이지 않는다.
+// 조건: 자식이 자기 층(will-change)이고, 단색이 아니고(글자·거의 같은 두 색), 가려지거나 투명하지 않아야 브라우저가 실제로 그린다.
+const HUD_WARMUP_GRADIENT = 'linear-gradient(180deg, #16121d 0 18%, #17121d 18% 78%, #16121d 78% 100%)'
+export function HudPaintWarmup() {
+  const color = warmupLoadingStyle.background
+  return (
+    <div data-testid="hud-paint-warmup" aria-hidden="true" style={{ position: 'absolute', top: 80, left: 20, color, pointerEvents: 'none' }}>
+      <span style={{ position: 'absolute', width: 120, height: 32, borderRadius: 9, overflow: 'hidden', background: color }}><span style={{ position: 'absolute', inset: 0, background: HUD_WARMUP_GRADIENT, willChange: 'transform' }}>■</span></span>
+      <span style={{ position: 'absolute', top: 40, left: 0, width: 120, height: 28, borderRadius: 7, background: HUD_WARMUP_GRADIENT }} />
+    </div>
+  )
+}
+
 export default function GameCanvas({ gameKey, phase }) {
   const deathCause = useGameStore((state) => state.deathCause)
   const isMatildaContactDeath = phase === 'gameover' && deathCause === 'matilda'
@@ -106,7 +122,7 @@ export default function GameCanvas({ gameKey, phase }) {
 
   return (
     <>
-    {warmupPending && <div data-testid="stage-entry-warmup-loading" style={warmupLoadingStyle}>{t('loading.game')}</div>}
+    {warmupPending && <div data-testid="stage-entry-warmup-loading" style={warmupLoadingStyle}><HudPaintWarmup />{t('loading.game')}</div>}
     <Canvas
       // 살짝 원근(perspective) — 좁은 화각(fov)으로 직교에 가깝되,
       // 상단(먼 쪽)으로 갈수록 아주 미세하게 멀어지는 3D 깊이감을 준다.

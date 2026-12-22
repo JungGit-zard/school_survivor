@@ -118,6 +118,42 @@ export function getPortalSideLaneDetour(from, to, blockers, bounds) {
   return null
 }
 
+// 로사리가 프롭에 몸을 붙이고 서 있으면 시작점이 로사리 반폭 + 여유만큼 넓힌 상자 안에 들어가, 경로 검사가 전부 「막힘」으로 나와
+// 출구가 발밑에 열리고 그대로 탈출해 버렸다(2026-12-22 실측 스7 (7.36, 7.77)). 가장 가까운 상자 밖 자리에서 검사를 시작한다.
+export function getPortalApproachStart(from, blockers, bounds) {
+  const inside = (p, box) => p.x >= box.minX && p.x <= box.maxX && p.z >= box.minZ && p.z <= box.maxZ
+  const containing = blockers.filter((box) => inside(from, box))
+  if (containing.length === 0) return from
+  const step = 0.001
+  const exits = containing.flatMap((box) => [
+    { x: box.minX - step, z: from.z }, { x: box.maxX + step, z: from.z },
+    { x: from.x, z: box.minZ - step }, { x: from.x, z: box.maxZ + step },
+  ]).filter((p) => p.x >= bounds.minX && p.x <= bounds.maxX && p.z >= bounds.minZ && p.z <= bounds.maxZ
+    && !blockers.some((box) => inside(p, box)))
+  const distance = (p) => Math.hypot(p.x - from.x, p.z - from.z)
+  return exits.reduce((best, p) => (best === null || distance(p) < distance(best) ? p : best), null) ?? from
+}
+
+// 두 번 꺾는 경로로는 못 나오는 자리(스3 골대 뒤, 스4 구석 등)용 최후 검사: 0.25u 격자를 실제로 걸어 퍼뜨려 닿는 칸을 구한다.
+const FLOOD_STEP = 0.25
+export function getWalkableCells(from, blockers, bounds) {
+  const seen = new Map([['0,0', from]])
+  const queue = [[0, 0]]
+  for (let head = 0; head < queue.length; head++) {
+    const [i, k] = queue[head]
+    const at = seen.get(`${i},${k}`)
+    for (const [di, dk] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const key = `${i + di},${k + dk}`
+      const to = { x: from.x + (i + di) * FLOOD_STEP, z: from.z + (k + dk) * FLOOD_STEP }
+      if (seen.has(key) || to.x < bounds.minX || to.x > bounds.maxX || to.z < bounds.minZ || to.z > bounds.maxZ) continue
+      if (!isPortalSegmentClear(at, to, blockers)) continue
+      seen.set(key, to)
+      queue.push([i + di, k + dk])
+    }
+  }
+  return [...seen.values()]
+}
+
 export function pickPortalPosition(stageId, player, random = Math.random) {
   const bounds = getPortalPlacementBounds(stageId)
   const blockers = getPortalBlockers(stageId)
@@ -125,21 +161,24 @@ export function pickPortalPosition(stageId, player, random = Math.random) {
   const obstacles = [...getStageObjectPlacements(stageId), ...getChristmasDecorPortalObstacles(stageId)]
   const breakableBoxes = getPortalBreakableBoxes(stageId)
   const from = { x: player.x, z: player.z }
-  const acceptable = (to) => Math.hypot(to.x - from.x, to.z - from.z) >= MIN_DIST_FROM_PLAYER
+  const start = getPortalApproachStart(from, blockers, getPlayerMovementBounds(stageId))
+  const farAndOpen = (to) => Math.hypot(to.x - from.x, to.z - from.z) >= MIN_DIST_FROM_PLAYER
     && !obstacles.some(({ position: [x, , z] }) => Math.hypot(to.x - x, to.z - z) < MIN_DIST_FROM_OBSTACLE)
     && !breakableBoxes.some((box) => distanceToPortalBox(to.x, to.z, box) < PORTAL_BREAKABLE_CLEARANCE_UNITS)
-    && getPortalApproachPath(from, to, blockers)
+  const acceptable = (to) => farAndOpen(to) && getPortalApproachPath(start, to, blockers)
 
   // 고정 앵커 단계(Stage 5 「중앙 현관 문 앞」, 스펙 §3-6): 앵커 → 왼쪽 → 오른쪽 순서로 같은 acceptable()
   // (플레이어와 ≥5u, 프롭 원점과 ≥2u, 접근 경로 있음)을 검사해 첫 통과 후보를 쓴다. 셋 다 실패하면 아래
   // 기존 무작위 → 격자 → 플레이어 위치 폴백을 그대로 탄다. 앵커가 없는 스테이지는 동작이 바뀌지 않는다.
   const anchor = getStageConfig(stageId).portalAnchor
-  // fixed 앵커(Stage 6 정문): 고정 출구라 플레이어 최소 거리·프롭 간격 규칙 없이 접근 경로만 본다. 경로가 없으면 아래 무작위로.
+  // fixed 앵커(Stage 6 정문): 고정 출구라 플레이어 최소 거리·프롭 간격 규칙 없이 접근 경로만 본다(L자 → 옆 통로 → 격자로 실제 걸어 보기). 닿지 않으면 아래 무작위로.
   if (anchor?.fixed && Number.isFinite(anchor.x) && Number.isFinite(anchor.z)) {
     const gate = { x: anchor.x, z: anchor.z }
     // layout.portalAnchorAlways(스8 남문): 경로 검사 없이 늘 앵커. 노점 줄이 L자·옆 통로 검사를 막아도 실제 지도는 노점 틈으로 이어져 있다.
     if (getStageConfig(stageId).layout?.portalAnchorAlways === true) return [gate.x, 0.05, gate.z]
-    if (getPortalApproachPath(from, gate, blockers) || getPortalSideLaneDetour(from, gate, blockers, bounds)) return [gate.x, 0.05, gate.z]
+    if (getPortalApproachPath(start, gate, blockers) || getPortalSideLaneDetour(start, gate, blockers, bounds)) return [gate.x, 0.05, gate.z]
+    if (getWalkableCells(start, blockers, getPlayerMovementBounds(stageId)).some((cell) => Math.hypot(cell.x - gate.x, cell.z - gate.z) <= FLOOD_STEP
+      && isPortalSegmentClear(cell, gate, blockers))) return [gate.x, 0.05, gate.z]
   } else if (anchor && Number.isFinite(anchor.x) && Number.isFinite(anchor.z)) {
     for (const dx of [0, -ANCHOR_SIDE_OFFSET, ANCHOR_SIDE_OFFSET]) {
       const to = { x: anchor.x + dx, z: anchor.z }
@@ -159,6 +198,13 @@ export function pickPortalPosition(stageId, player, random = Math.random) {
     for (let x = bounds.minX; x <= bounds.maxX; x += 1) {
       if (acceptable({ x, z })) return [x, 0.05, z]
     }
+  }
+  // 여기까지 못 정했으면 L자 경로로는 못 나오는 자리다. 실제로 걸어서 닿는 칸 중에서 같은 거리 규칙으로 고른다.
+  const cells = getWalkableCells(start, blockers, getPlayerMovementBounds(stageId))
+  const spots = cells.filter((cell) => cell.x >= bounds.minX && cell.x <= bounds.maxX && cell.z >= bounds.minZ && cell.z <= bounds.maxZ && farAndOpen(cell))
+  if (spots.length > 0) {
+    const spot = spots[Math.min(spots.length - 1, Math.floor(random() * spots.length))]
+    return [spot.x, 0.05, spot.z]
   }
   // A trapped player has no certified approach. Their current occupied position
   // is the only guaranteed reachable footprint; never fabricate a remote exit.

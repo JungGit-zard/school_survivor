@@ -20,6 +20,8 @@ import { isFirebaseProgressHydrated } from '../lib/firebaseProgress.js'
 import { t as translate, useT } from '../lib/i18n.js'
 import RankingWindowTabs, { RANKING_WINDOWS } from './RankingWindowTabs.jsx'
 import PopupMascotTitle from './PopupMascotTitle.jsx'
+import { useEscapeToClose } from '../lib/useEscapeToClose.js'
+import { isLongUnspaced } from '../lib/unspacedTitle.js'
 
 const ROW_COLUMNS = '56px minmax(0, 1fr) auto'
 
@@ -35,6 +37,7 @@ const panelTone = {
 
 export default function UserRanking({ onBack, entries }) {
   const t = useT()
+  useEscapeToClose(onBack)
   const user = useAuthStore((s) => s.user)
   const authStatus = useAuthStore((s) => s.status)
   const progressStatus = useAuthStore((s) => s.progressStatus)
@@ -130,7 +133,7 @@ export default function UserRanking({ onBack, entries }) {
       <header style={styles.header}>
         <div>
           <div style={styles.eyebrow}>TOP {RANKING_LIMIT}</div>
-          <h1 style={styles.title}><PopupMascotTitle popup="userRanking">{t('ranking.globalTitle')}</PopupMascotTitle></h1>
+          <h1 style={isLongUnspaced(t('ranking.globalTitle')) ? { ...styles.title, fontSize: 17 } : styles.title}><PopupMascotTitle popup="userRanking">{t('ranking.globalTitle')}</PopupMascotTitle></h1>
         </div>
         <div style={styles.playerStats}>
           <span style={styles.playerStatChip}>{t('ranking.myRuns')} <strong>{progressKnown ? totalRuns : unknownProgress}</strong>{progressKnown && t('ranking.myRunsUnit')}</span>
@@ -254,7 +257,8 @@ const styles = {
     display: 'flex',
     flexDirection: 'column',
     gap: 10,
-    padding: '18px 14px calc(14px + env(safe-area-inset-bottom, 0px))',
+    // 2026-12-22 UI 디버깅: 노치·홈 표시줄(safe-area)을 비워 둔다 — 로비·HUD·모달과 같은 규칙. 인셋 0인 기기는 그대로.
+    padding: 'calc(18px + env(safe-area-inset-top, 0px)) 14px calc(14px + env(safe-area-inset-bottom, 0px))',
     boxSizing: 'border-box',
     background: `linear-gradient(180deg, ${panelTone.navy} 0%, #211c2b 54%, #131018 100%)`,
     color: '#f8f7f2',

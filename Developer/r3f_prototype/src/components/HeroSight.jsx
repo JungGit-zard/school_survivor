@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { GRAPHICS_STUDIO_TUNING_EVENT } from '../lib/graphicsStudioConfig.js'
-import { enemyBodies, enemyPool, playerPos } from '../lib/refs.js'
+import { enemyPool, playerPos } from '../lib/refs.js'
 import { HERO_SIGHT_MAX_PARTS, buildHeroSightGeometry, collectHeroParts, createHeroSightMaterials, crowdMayCoverHero, setHeroRim, stepHeroRim, writeHeroPartRows } from '../lib/heroSight.js'
 
 const noRaycast = () => null
@@ -50,11 +50,10 @@ export function HeroSeeThrough({ rootRef, buildKey }) {
       }
     }
     const built = state.fill.geometry !== state.empty
-    // Bosses, Matilda and event actors live outside the pool (enemyBodies): keep the copy on while any of them is alive.
     const crowded = built && crowdMayCoverHero(enemyPool, playerPos.x, playerPos.z)
     state.grow = stepHeroRim(state.grow, crowded, delta); setHeroRim(state.materials, state.grow)
-    const show = !built || state.grow > 0 || enemyBodies.size > 0
-    state.rim.visible = state.edge.visible = state.fill.visible = show
+    // The copy itself stays on: a tall prop (Stage 8 clock tower, south gate) hides her just as well as a zombie or boss,
+    // and the depth test draws only the hidden pixels.
   })
   return <><primitive object={state.rim} /><primitive object={state.edge} /><primitive object={state.fill} /></>
 }

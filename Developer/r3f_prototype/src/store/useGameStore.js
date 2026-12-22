@@ -514,7 +514,10 @@ function matchesQuestCompletionSource(quest, sourceId) {
 }
 
 // 인트로 종료 상태 전이 — advanceIntro 마지막 탭과 skipIntro가 공유한다.
-const STAGE1_INTRO_DONE = Object.freeze({ phase: 'playing', pauseSource: null, introDialogue: null })
+// 인트로를 닫으면 자기가 건 정지(pauseSource 'intro')만 푼다. 그 사이 판이 끝났으면(뒤로가기로 나가는 중) 끝난 판을 되살리지 않는다.
+const finishIntroState = (s) => (s.phase === 'paused' && s.pauseSource === 'intro'
+  ? { phase: 'playing', pauseSource: null, introDialogue: null }
+  : { introDialogue: null })
 
 // 스테이지별 스토리 인트로 내레이션 3줄(Stage 1~8). 화면 탭마다 다음 줄, 마지막 탭에 플레이 시작.
 // 대사 문구는 dialogues/{ko,en,ja}/quests.txt의 intro.stageN.00x.
@@ -1342,6 +1345,7 @@ export const useGameStore = create(
         qaSandboxGoldBase: s.qaSandboxGoldBase ?? s.goldTotal,
         rankingRun: null,
         deferredStageResult: null,
+        gameKey: s.gameKey + 1, // 새 판: 같은 키면 장면이 지난번에 끝난 판을 이어받아 시간이 멈춘다(BusRampageScene runnerForMount)
         currentStageId: BUS_RAMPAGE_STAGE_ID,
         phase: 'cleared',
         pauseSource: null,
@@ -1880,12 +1884,12 @@ export const useGameStore = create(
       if (!s.introDialogue) return {}
       const next = s.introDialogue.index + 1
       const ids = getStageIntroIds(s.introStageId) ?? STAGE1_INTRO_IDS
-      if (next >= ids.length) return STAGE1_INTRO_DONE
+      if (next >= ids.length) return finishIntroState(s)
       return { introDialogue: { index: next } }
     }),
 
-    // 인트로 건너뛰기: 마지막 대사에서 탭한 것과 똑같이 끝낸다(같은 상태 전이 STAGE1_INTRO_DONE).
-    skipIntro: () => set((s) => (s.introDialogue ? STAGE1_INTRO_DONE : {})),
+    // 인트로 건너뛰기: 마지막 대사에서 탭한 것과 똑같이 끝낸다(같은 상태 전이 finishIntroState).
+    skipIntro: () => set((s) => (s.introDialogue ? finishIntroState(s) : {})),
 
     quitPausedRun: () => {
       const s = get()
@@ -1898,6 +1902,8 @@ export const useGameStore = create(
     togglePause: () => set((s) => {
       if (s.phase === 'playing') return { phase: 'paused', pauseSource: 'manual' }
       if (s.phase === 'paused' && s.pauseSource === PAJAMA_HITSTOP_PAUSE_SOURCE) return { pauseSource: 'manual' }
+      // 대사 상자·스테이지 인트로의 정지는 그 상자만 푼다(보상·상자 정리가 거기 있다). 여기서 풀면 상자가 닫히지 않은 채 싸움이 돈다.
+      if (s.phase === 'paused' && (s.pauseSource === 'dialogue' || s.pauseSource === 'intro')) return {}
       if (s.phase === 'paused') return { phase: 'playing', pauseSource: null }
       return {}
     }),
@@ -2163,6 +2169,8 @@ export const useGameStore = create(
       if (!nextStageId) return false
       if (!await get().flushProgressBeforeTransition()) return false
       if (get().progressRunId !== s.progressRunId || get().phase !== 'cleared') return false
+      // 저장을 기다리는 동안 로비로 나갔으면 런은 이미 마감됐다 — 로비 뒤에서 다음 스테이지를 열지 않는다.
+      if (get().rankingRun?.written === 'ended') return false
       return get().resetGame(nextStageId, { preserveQuestJourney: true, preserveContinuousScore: true, unlockedByRunBossDefeat: true })
     },
 

@@ -15,7 +15,8 @@
 // results -> lobby), that track keeps playing as a "bridge" until the next track
 // actually starts sounding ('playing'), so a lazy screen chunk or a slow CDN
 // stream never leaves a silent gap. BRIDGE_MAX_MS caps a bridge into a screen
-// that has no music of its own.
+// that has no music of its own; while some held track is still waiting to sound
+// (CDN slow or unreachable) the bridge keeps going instead (2026-12-22).
 //
 // Self-heal (2026-10-28, phone report "music always stops in dialogue"): the OS
 // may pause the element from outside (iOS audio-session interruption when WebAudio
@@ -79,9 +80,18 @@ function createPlayer(url, volume) {
   let lastTime = 0
   let disposed = false
   let bridgeTimer = null
+  let sounding = false // between 'playing' and the next pause: play() alone clears `paused` before any sound
 
   const wanted = () => !disposed && !suspended && !isHidden() && (Boolean(bridgeTimer) || [...holders].some((h) => h.active))
 
+  const armBridge = () => {
+    bridgeTimer = setTimeout(() => {
+      bridgeTimer = null
+      if (holders.size) { sync(); return }
+      if ([...players.values()].some((other) => other !== player && other.isWaitingToSound())) armBridge()
+      else dispose()
+    }, BRIDGE_MAX_MS)
+  }
   const clearBridge = () => { if (bridgeTimer) { clearTimeout(bridgeTimer); bridgeTimer = null } }
 
   const clearStall = () => { if (stallTimer) { clearTimeout(stallTimer); stallTimer = null } }
@@ -130,6 +140,7 @@ function createPlayer(url, volume) {
 
   const handlers = {
     playing: () => {
+      sounding = true
       clearStall()
       errorDelay = 1000
       // The next track is audible now: end every bridge still covering the gap.
@@ -149,7 +160,7 @@ function createPlayer(url, volume) {
       sync()
     },
     // An OS interruption (call, other media) can pause us while still wanted.
-    pause: () => { if (wanted()) setTimeout(sync, 0) },
+    pause: () => { sounding = false; if (wanted()) setTimeout(sync, 0) },
   }
   for (const [event, handler] of Object.entries(handlers)) audio.addEventListener(event, handler)
   const onVisibility = () => sync()
@@ -181,6 +192,7 @@ function createPlayer(url, volume) {
     holders,
     sync,
     dispose,
+    isWaitingToSound: () => !sounding && [...holders].some((h) => h.active),
     applyVolume() { if (!disposed) applyMusicVolume(audio, baseVolume) },
     hold(handle) {
       if (releaseTimer) { clearTimeout(releaseTimer); releaseTimer = null }
@@ -199,7 +211,7 @@ function createPlayer(url, volume) {
       if (holders.size) { sync(); return }
       // Audible and nobody left: bridge until the next track sounds (or the cap).
       if (!audio.paused && !isHidden() && !bridgeTimer) {
-        bridgeTimer = setTimeout(() => { bridgeTimer = null; if (!holders.size) dispose(); else sync() }, BRIDGE_MAX_MS)
+        armBridge()
         return
       }
       // Defer so a same-track holder mounting in this commit keeps the music going.

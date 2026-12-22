@@ -5,6 +5,9 @@ import WeaponPermanentUpgradeList from './WeaponPermanentUpgradeList.jsx'
 import { schoolButton, schoolPanel, uiBorders, uiPalette, uiType, warningSticker } from '../lib/uiStyle.js'
 import { useT } from '../lib/i18n.js'
 import PopupMascotTitle from './PopupMascotTitle.jsx'
+import { useEscapeToClose } from '../lib/useEscapeToClose.js'
+import { isLongUnspaced } from '../lib/unspacedTitle.js'
+import { useAuthStore } from '../store/useAuthStore.js'
 
 // 가로 폰(높이 ≤500px)에서는 앱이 약 200px 폭의 9:16 세로 컬럼이 된다(Lobby와 같은 조건).
 // 헤더를 한 줄로 줄이고, 상점 카드(주인공·무기 공통)는 가격/버튼 열을 카드 아래 한 줄로 내린다.
@@ -36,7 +39,10 @@ const panelTone = {
 
 export default function CoinShop({ onBack, backLabel, onGoToTitle, onOpenWeaponDetails }) {
   const t = useT()
+  useEscapeToClose(onBack)
   const goldTotal = useGameStore((s) => s.goldTotal)
+  // 게스트는 영구 강화를 살 수 없다(store가 거절). 단추를 잠그고 이유를 한 줄로 알린다.
+  const signInRequired = useAuthStore((s) => !s.user)
   const [activeTab, setActiveTab] = useState('passive')
 
   return (
@@ -45,7 +51,7 @@ export default function CoinShop({ onBack, backLabel, onGoToTitle, onOpenWeaponD
       <div className="coinshop-header" style={styles.header}>
         <div style={styles.headerCopy}>
           <div className="coinshop-eyebrow" style={styles.eyebrow}>{t('shop.eyebrow')}</div>
-          <div className="coinshop-title" style={styles.title}><PopupMascotTitle popup="coinShop">{t('shop.title')}</PopupMascotTitle></div>
+          <div className="coinshop-title" style={isLongUnspaced(t('shop.title')) ? { ...styles.title, fontSize: 20 } : styles.title}><PopupMascotTitle popup="coinShop">{t('shop.title')}</PopupMascotTitle></div>
         </div>
         <div className="coinshop-coin" style={styles.coinBadge}>
           <span style={styles.coinBadgeLabel}>{t('common.ownedCoins')}</span>
@@ -74,9 +80,11 @@ export default function CoinShop({ onBack, backLabel, onGoToTitle, onOpenWeaponD
         </button>
       </div>
 
+      {signInRequired && <p role="note" data-testid="coinshop-login-required" style={styles.loginNotice}>{t('shop.reason.loginRequired')}</p>}
+
       {activeTab === 'passive'
-        ? <PassiveUpgradeList style={styles.list} />
-        : <WeaponPermanentUpgradeList style={styles.list} onOpenUnlockDetails={onOpenWeaponDetails} />}
+        ? <PassiveUpgradeList style={styles.list} signInRequired={signInRequired} />
+        : <WeaponPermanentUpgradeList style={styles.list} onOpenUnlockDetails={onOpenWeaponDetails} signInRequired={signInRequired} />}
 
       <button type="button" className="coinshop-back" data-ui-sfx="close" style={styles.backButton} onClick={onBack}>
         {backLabel ?? t('back.toResult')}
@@ -100,7 +108,8 @@ const styles = {
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'center',
-    padding: '14px 14px 12px',
+    // 2026-12-22 UI 디버깅: 노치·홈 표시줄(safe-area)을 비워 둔다 — 로비·HUD·모달과 같은 규칙. 인셋 0인 기기는 그대로.
+    padding: 'calc(14px + env(safe-area-inset-top, 0px)) 14px calc(12px + env(safe-area-inset-bottom, 0px))',
     boxSizing: 'border-box',
     gap: 10,
     fontFamily: uiType.family,
@@ -164,6 +173,16 @@ const styles = {
   },
   list: {
     width: 'min(100%, 430px)',
+  },
+  loginNotice: {
+    ...warningSticker('warning'),
+    width: 'min(100%, 430px)',
+    boxSizing: 'border-box',
+    margin: 0,
+    padding: '7px 10px',
+    textAlign: 'center',
+    fontSize: 13,
+    fontWeight: uiType.weightHeavy,
   },
   tabs: {
     width: 'min(100%, 430px)',
