@@ -56,10 +56,10 @@ describe('visuals section coverage (P5)', () => {
     }
   })
 
-  it('the 7 VFX scenes match components/VfxPreviewScenes.jsx, plus the critical star burst', () => {
+  it('the 6 VFX scenes match components/VfxPreviewScenes.jsx, plus the critical star burst', () => {
     expect(VFX_SCENE_BUTTONS.map(([id]) => id)).toEqual([...VFX_PREVIEW_SCENE_IDS])
     expect(VFX_SCENE_BUTTONS.map(([, ko]) => ko)).toEqual(VFX_PREVIEW_SCENES.map((s) => s.ko))
-    expect(VFX_PREVIEW_SCENE_IDS).toHaveLength(7)
+    expect(VFX_PREVIEW_SCENE_IDS).toHaveLength(6)
     for (const scene of VFX_PREVIEW_SCENE_IDS) expect(ids.has(`v-vfx:${scene}`), scene).toBe(true)
     expect(ids.has('v-crit')).toBe(true)
   })

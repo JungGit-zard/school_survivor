@@ -594,7 +594,6 @@ export default {
   'hud.shopGoldSpent': '상점에서 쓴 골드 −{gold}',
   'hud.part1Complete.title': '교문 탈출 성공',
   'hud.part1Complete.hint': '1부 완결! 좀비학교를 빠져나왔어요.',
-  'hud.part1Complete.endlessTeaser': '엔드리스 모드 — 준비 중',
   // Stage 5 교무실 프롭 표시명 — 팔레트 밖 3종(스피커·현관·서류)은 데이터 폴백이 없어 여기 둔다
   'prop.staffroomDeskIsland': '교무실 책상',
   'prop.staffroomViceDesk': '교감 책상',

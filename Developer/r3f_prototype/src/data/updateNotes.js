@@ -36,6 +36,20 @@ const n = (tag, ko, en, ja) => ({ tag, ko, en, ja })
 
 export const UPDATE_NOTES = Object.freeze([
   {
+    date: '2026-12-24',
+    title: {
+      ko: '스테이지 6에서 7로 바로 이어서',
+      en: 'Straight on from Stage 6 to Stage 7',
+      ja: 'ステージ6からそのまま7へ',
+    },
+    items: [
+      n('stage',
+        '스테이지 6 보스를 잡고 탈출하면 결과창에서 바로 스테이지 7로 이어 갈 수 있어요.',
+        'Beat the Stage 6 boss and escape, and you can continue straight to Stage 7 from the result screen.',
+        'ステージ6のボスを倒して脱出すると、結果画面からそのままステージ7へ続けられます。'),
+    ],
+  },
+  {
     date: '2026-12-23',
     title: {
       ko: '좀비가 또렷하게 보여요',

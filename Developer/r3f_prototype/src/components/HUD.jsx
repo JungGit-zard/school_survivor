@@ -1019,7 +1019,7 @@ export default function HUD({
   const nextStageId = getNextStageId(currentStageId)
   // 탈출 결과창의 이어 가기는 이번 런 보스 처치가 최소 조건이다. 탈출구로만 나왔으면 로비만 보인다.
   const continuationStageId = getClearContinuationStageId(currentStageId, { bossDefeated })
-  // 1부 마지막 스테이지(Stage 6) 탈출 결과: 이어 가기 없음, 엔드리스 예고 배지(비활성), 엔딩 컷.
+  // 1부 마지막 스테이지(Stage 6) 탈출 결과: 구출 장면·엔딩 컷·제목·완결 한 줄만 다르다. 이어 가기는 다른 스테이지와 같다.
   const isPart1Finale = phase === 'cleared' && currentStageId === PART1_FINAL_STAGE_ID
   // Stage 6 탈출구 클리어: 결승 테이프가 끊기는 동안(~0.7초) 결과창·엔딩 컷을 미룬다(useStage6ClearPanelHold.js).
   const clearPanelHeld = useStage6ClearPanelHold({ stageId: currentStageId, phase, escapePortalActive, gameKey })
@@ -2343,7 +2343,7 @@ export default function HUD({
       )}
 
       {phase === 'cleared' && !clearPanelHeld && !stage6StoryOpen && (
-        <div data-testid="escape-success-screen" style={{ ...styles.overlay, ...styles.escapeOverlay, ...(isNikuoCutStage || busFlowHidesResult || isBikeBeachCut ? { visibility: 'hidden' } : null) }} aria-hidden={part1EndingOpen || isNikuoCutStage || busFlowHidesResult || isBikeBeachCut || resultExitConfirm ? 'true' : undefined}>
+        <div data-testid="escape-success-screen" style={{ ...styles.overlay, ...styles.escapeOverlay, ...(isNikuoCutStage || busFlowHidesResult || isBikeBeachCut || isStage6RideCut ? { visibility: 'hidden' } : null) }} aria-hidden={part1EndingOpen || isNikuoCutStage || busFlowHidesResult || isBikeBeachCut || isStage6RideCut || resultExitConfirm ? 'true' : undefined}>
           <section style={styles.escapePanel} aria-labelledby="escape-success-title">
             <img src={escapeSuccessSrc} alt="" style={styles.escapeImage} />
             <div style={styles.escapeContent}>
@@ -2358,16 +2358,12 @@ export default function HUD({
               {currentStageId === BIKE_BEACH_LEG_STAGE_ID && escapeResult?.racerBonus > 0 && (
                 <p data-testid="escape-bike-bonus" style={styles.escapeStageScore}>{t('hud.bikeBeach.bonus', { bonus: gameNumber(escapeResult.racerBonus) })}</p>
               )}
-              <p data-testid="escape-continue-hint" style={styles.escapeHint}>{t(isPart1Finale ? 'hud.part1Complete.hint' : continuationStageId ? 'hud.continueScoreHint' : nextStageId ? 'hud.bossRequiredForNextStage' : 'hud.continuousRunComplete')}</p>
-              {isPart1Finale && (
-                <div data-testid="part1-endless-teaser" role="note" aria-disabled="true" style={styles.part1EndlessTeaser}>
-                  {t('hud.part1Complete.endlessTeaser')}
-                </div>
-              )}
+              {isPart1Finale && <p data-testid="part1-complete-line" style={styles.escapePart1Line}>{t('hud.part1Complete.hint')}</p>}
+              <p data-testid="escape-continue-hint" style={styles.escapeHint}>{t(continuationStageId ? 'hud.continueScoreHint' : nextStageId ? 'hud.bossRequiredForNextStage' : 'hud.continuousRunComplete')}</p>
               <OutfitUnlockCard outfitIds={newlyUnlockedOutfitIds} onOpenRosariRoom={onOpenRosariRoom} />
               <div data-testid="result-primary-actions" style={styles.escapeActions}>
                 {/* Stage 3은 니쿠오 컷 → 선택 → (레이서) → 로비가 유일한 출구라 이어 가기를 띄우지 않는다(첫 프레임 포함). */}
-                {continuationStageId && !isPart1Finale && !isNikuoCutStage && !busFlowHidesResult && (
+                {continuationStageId && !isNikuoCutStage && !busFlowHidesResult && (
                   <button type="button" data-testid="escape-continue-next-stage" data-ui-sfx="confirm" style={styles.escapeContinueBtn} onClick={continueToNextStage}>
                     {t('hud.continueNextStage')}
                   </button>
@@ -2729,21 +2725,6 @@ const styles = {
   matildaWarning: {
     animation: 'bossPulse 1.0s ease-in-out infinite',
   },
-  // 버튼처럼 보이지 않는 비활성 예고 배지(점선 테두리, 낮은 채도, 탭 무반응).
-  part1EndlessTeaser: {
-    alignSelf: 'center',
-    margin: '2px 0 8px',
-    padding: '5px 10px',
-    border: '1.5px dashed rgba(255,255,255,0.45)',
-    borderRadius: 8,
-    color: 'rgba(255,255,255,0.7)',
-    fontSize: 12,
-    fontWeight: 800,
-    lineHeight: 1.2,
-    textAlign: 'center',
-    pointerEvents: 'none',
-    userSelect: 'none',
-  },
   matildaDialogueBox: {
     position: 'absolute',
     left: '50%',
@@ -2931,7 +2912,8 @@ const styles = {
     textShadow: `0 1px 0 ${uiPalette.ink}, 0 -1px 0 ${uiPalette.ink}, 1px 0 0 ${uiPalette.ink}, -1px 0 0 ${uiPalette.ink}`,
   },
   // 가방 버튼 오른쪽에서 시작한다: [레벨 칸 20px][XP 줄 14px]. 레벨 칸이 줄보다 커서 따로 읽힌다.
-  xpRow: { display: 'flex', alignItems: 'center', height: 24, padding: `0 ${HUD_SAFE_RIGHT} 0 calc(${HUD_SAFE_LEFT} + 54px)`, pointerEvents: 'none' },
+  // isolation: 레벨 칸의 zIndex 1은 이 줄 안에서만 쓴다. 없으면 레벨 칸이 사망·일시정지 창 위로 올라왔다(2026-12-23, 360px).
+  xpRow: { isolation: 'isolate', display: 'flex', alignItems: 'center', height: 24, padding: `0 ${HUD_SAFE_RIGHT} 0 calc(${HUD_SAFE_LEFT} + 54px)`, pointerEvents: 'none' },
   xpTrack: {
     position: 'relative', flex: 1, minWidth: 0, height: 14, boxSizing: 'border-box', marginLeft: -2, overflow: 'hidden', pointerEvents: 'none',
     border: uiBorders.strong, borderRadius: '0 7px 7px 0', background: '#5b8270',
@@ -3030,6 +3012,7 @@ const styles = {
     fontWeight: uiType.weightHeavy,
     lineHeight: 1.35,
     wordBreak: 'keep-all',
+    overflowWrap: 'anywhere', // 띄어쓰기 없는 일본어 사망 문구가 창 밖으로 잘렸다(2026-12-23).
   },
   // "크고 굵게" — 생존 시간/획득 골드(본문 크기)보다 확실히 크되 GAME OVER 제목(26)보다는
   // 작게 둬서 제목과 경쟁하지 않게 한다. 자릿수가 폭발해도 잘라내지 않고 줄바꿈으로 흘린다.
@@ -3372,7 +3355,9 @@ const styles = {
   escapeTitle: { margin: '0 0 8px', color: uiPalette.reward, fontSize: 'clamp(28px, 7vw, 36px)', fontWeight: uiType.weightHeavy },
   escapeScore: { margin: '0 0 4px', color: uiPalette.paperLight, fontSize: 'clamp(22px, 5vw, 28px)', fontWeight: uiType.weightHeavy },
   escapeStageScore: { margin: 0, color: uiPalette.mutedChalk, fontSize: 13 },
-  escapeHint: { margin: '10px 0 14px', color: uiPalette.paperLight, fontSize: 14, lineHeight: 1.45, wordBreak: 'keep-all' },
+  // overflowWrap: 띄어쓰기가 없는 일본어는 keep-all만으로는 꺾이지 않아 결과창 밖으로 잘렸다(2026-12-23, 360px).
+  escapeHint: { margin: '10px 0 14px', color: uiPalette.paperLight, fontSize: 14, lineHeight: 1.45, wordBreak: 'keep-all', overflowWrap: 'anywhere' },
+  escapePart1Line: { margin: '10px 0 -6px', color: uiPalette.reward, fontSize: 14, fontWeight: uiType.weightHeavy, lineHeight: 1.45, wordBreak: 'keep-all', overflowWrap: 'anywhere' },
   escapeActions: { display: 'flex', flexDirection: 'column', gap: 10 },
   escapeContinueBtn: { ...schoolButton('primary'), width: '100%', minHeight: 48, padding: '12px 10px', fontSize: 18 },
   escapeChoiceBtn: { ...schoolButton('paper'), width: '100%', minHeight: 44, padding: '10px', fontSize: 16 },

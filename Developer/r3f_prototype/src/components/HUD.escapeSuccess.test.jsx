@@ -168,9 +168,8 @@ describe('escape success choices', () => {
     expect(useGameStore.getState()).toMatchObject({ phase: 'playing', currentStageId: 'stage5', continuousScoreBase: score })
   })
 
-  // 2026-11-08 Stage 6 공개: 마지막 노출 스테이지는 1부 종착(PART1_FINAL)이다 — 예전 '모든 스테이지를 탈출' 문구 대신 1부 완결 문구.
-  // 2026-12-01 Stage 7 공개 뒤에도 1부 종착은 stage6이다(마지막 노출 스테이지가 아니라 PART1_FINAL_STAGE_ID).
-  it.each(['stage6'])('shows the cumulative final escape at %s without a nonexistent next stage', (stageId) => {
+  // Stage 6 = 1부 완결 문구 한 줄 + 다른 스테이지와 같은 안내. 보스를 못 잡고 나온 판이라 이어 가기는 없고 이유를 알려 준다(2026-12-23).
+  it.each(['stage6'])('shows the cumulative Part 1 escape at %s and why it cannot continue without the boss', (stageId) => {
     _seedHydratedFirebaseProgressForTests({uid:crypto.randomUUID()})
     // 결과창 자체를 본다 — Stage 6 스토리 컷(한 번만)은 이미 본 플레이어로 둔다(컷은 HUD.stage6StoryCut.test.jsx).
     _resetStage6StoryForTests()
@@ -183,7 +182,8 @@ describe('escape success choices', () => {
     expect(container.textContent).not.toContain('다음 스테이지 계속')
     expect(stageId).toBe('stage6')
     expect(container.textContent).not.toContain('모든 스테이지를 탈출했어요!')
-    expect(container.querySelector('[data-testid="escape-continue-hint"]').textContent).toBe('1부 완결! 좀비학교를 빠져나왔어요.')
+    expect(container.querySelector('[data-testid="part1-complete-line"]').textContent).toBe('1부 완결! 좀비학교를 빠져나왔어요.')
+    expect(container.querySelector('[data-testid="escape-continue-hint"]').textContent).toBe('보스를 쓰러뜨려야 다음 스테이지로 이어 갈 수 있어요. 로비로 돌아가세요.')
     expect(container.querySelector('[data-testid="escape-total-score"]').textContent).toContain(getRankingScore({ stageId, survivalSeconds: 100, cleared: true, carriedScore: 500 }).toLocaleString())
     expect(container.querySelector('section').style.overflowY).toBe('auto')
     expect(container.querySelector('section').style.maxHeight).toBe('100%')

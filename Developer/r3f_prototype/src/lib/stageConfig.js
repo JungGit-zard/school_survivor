@@ -210,9 +210,9 @@ const NEXT_STAGE_BY_STAGE = {
   stage5: 'stage6',
 }
 
-// 1부 「좀비학교 탈출」의 마지막 스테이지(운동장 → 정문). 이 스테이지에서는 "다음 스테이지 계속"이 없다 —
-// stage7을 VISIBLE에 넣더라도 1부 엔딩이 깨지지 않게 getNextStageId 첫 줄에서 막는다(스펙 Part C C-2-3).
-// NEXT_STAGE_BY_STAGE의 stage6 → stage7은 해금 증거 경로(stage6BossDefeats)라 그대로 둔다.
+// 1부 「좀비학교 탈출」의 마지막 스테이지(운동장 → 정문): 구출 장면·1부 엔딩 컷·완결 문구가 붙는 자리. 길은 막지 않는다 —
+// 다음 스테이지가 있는지는 아래 getNextStageId(공개 목록)만 정한다. 2026-12-23: 여기서 이어 가기를 막던 줄이
+// Stage 7·8 공개 뒤에도 남아 있어 Stage 6 결과창에 Stage 7로 가는 길이 없었다.
 export const PART1_FINAL_STAGE_ID = 'stage6'
 
 // Stage 4·5는 solid 대형 가구(콜라이더·시야 차단)를 쓰는 스테이지다.
@@ -224,8 +224,9 @@ export function getStageConfig(stageId = DEFAULT_STAGE_ID) {
   return STAGE_CONFIGS[stageId] ?? STAGE_CONFIGS[DEFAULT_STAGE_ID]
 }
 
+// 다음 공개 스테이지. 마지막 공개 스테이지와 비공개 스테이지는 null. 스테이지별 예외를 두지 않는다 —
+// VISIBLE_STAGE_IDS에 넣는 것만으로 앞 스테이지에서 이어진다(HUD.stageChain.test.jsx가 공개 스테이지를 모두 돈다).
 export function getNextStageId(stageId = DEFAULT_STAGE_ID) {
-  if (stageId === PART1_FINAL_STAGE_ID) return null
   if (!isStageVisible(stageId)) return null
   const next = NEXT_STAGE_BY_STAGE[stageId] ?? null
   if (!isStageVisible(next)) return null

@@ -625,7 +625,6 @@ export default {
   'shop.item.cheerSticker': 'おうえんシール',
   'hud.part1Complete.title': '正門脱出成功',
   'hud.part1Complete.hint': '第1部 完結！ゾンビ学校を脱出した。',
-  'hud.part1Complete.endlessTeaser': 'エンドレスモード — 準備中',
   'hud.milestoneGold': '+{gold} ゴールド',
   'hud.pauseAria': 'ゲームを一時停止',
   'hud.resumeAria': 'ゲームを再開',

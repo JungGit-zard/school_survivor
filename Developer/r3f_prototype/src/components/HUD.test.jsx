@@ -1503,6 +1503,9 @@ describe('result action layout', () => {
       expect(container.querySelector('[data-testid="gameover-result-overlay"]')).not.toBeNull()
       expect(container.querySelector('[data-testid="gameover-death-line"]').textContent)
         .toBe('마틸다에게 영혼을 빼앗겨 버렸다!!')
+      // 띄어쓰기 없는 일본어 문구도 창 안에서 꺾이고, 레벨 칸은 결과창 위로 올라오지 않는다.
+      expect(container.querySelector('[data-testid="gameover-death-line"]').style.overflowWrap).toBe('anywhere')
+      expect(container.querySelector('[data-testid="hud-xp-row"]').style.isolation).toBe('isolate')
     } finally {
       act(() => {
         root.unmount()

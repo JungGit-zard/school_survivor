@@ -65,7 +65,7 @@ const BETWEEN_UNITS = [
   },
   {
     key: 'part1-ending', after: PART1_FINAL_STAGE_ID,
-    ko: `스${stageNum(PART1_FINAL_STAGE_ID)} 탈출 → 결승 테이프 · 구출 장면 · 1부 엔딩 → 로비`,
+    ko: `스${stageNum(PART1_FINAL_STAGE_ID)} 탈출 → 결승 테이프 · 구출 장면 · 1부 엔딩 → 스${stageNum(PART1_FINAL_STAGE_ID)} 결과창`,
     buttons: [
       escapeButton('po:part1-ending:escape', PART1_FINAL_STAGE_ID, `스${stageNum(PART1_FINAL_STAGE_ID)} 탈출부터 (결승 · 구출 · 1부 엔딩)`),
     ],

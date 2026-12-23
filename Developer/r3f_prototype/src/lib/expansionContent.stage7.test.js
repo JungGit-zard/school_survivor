@@ -37,12 +37,12 @@ describe('stage7 학교 앞 마을 — 정체·경계·시간표', () => {
     expect(getStageBounds('stage7')).toEqual({ halfX: 9.36, halfZ: 16 })
   })
 
-  // 2026-12-01 Terry 공개: 로비 카드로 보이지만(S6 보스 처치로 열림) 스테이지 6 "다음 스테이지 계속"에는 여전히 나오지 않는다.
-  it('공개: 일반 플레이어 목록에 있고, 스테이지 6 "다음 스테이지 계속"에는 나오지 않는다', () => {
+  // 2026-12-01 Terry 공개(S6 보스 처치로 열림). 2026-12-23부터 스테이지 6 결과창 "다음 스테이지 계속"으로도 이어진다.
+  it('공개: 일반 플레이어 목록에 있고, 스테이지 6 "다음 스테이지 계속"이 여기로 이어진다', () => {
     expect(VISIBLE_STAGE_IDS).toContain('stage7')
     expect(isStageVisible('stage7')).toBe(true)
     expect(PART1_FINAL_STAGE_ID).toBe('stage6')
-    expect(getNextStageId('stage6')).toBeNull()
+    expect(getNextStageId('stage6')).toBe('stage7')
   })
 
   it('산타 좀비·슬테라 질주는 스테이지 7에 없다(시즌 이벤트는 1~6 전용)', () => {

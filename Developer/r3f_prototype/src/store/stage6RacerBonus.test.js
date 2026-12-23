@@ -83,6 +83,35 @@ describe('switch off (players today): Stage 6 escape is unchanged', () => {
     expect(runEndSubmits()).toHaveLength(1)
     expect(rowWrites(db)).toHaveLength(1)
   })
+
+  // 2026-12-23: a boss-kill escape can now go on to Stage 7, so it follows the rule Stages 1, 2, 4, 5 and 7 always had:
+  // the run is written when it really ends (lobby) or goes on. The result row (save) is still written at the escape.
+  it('boss kill, then the lobby: one ranking write with the same score, one result row', async () => {
+    enterStage6()
+    useGameStore.setState({ bossAliveCount: 1 })
+    expect(useGameStore.getState().recordBossDefeat()).toBe(true)
+    const score = escapeStage6()
+    await vi.waitFor(() => expect(rowWrites(db)).toHaveLength(1))
+    expect(runEndSubmits()).toHaveLength(0)
+    useGameStore.getState().finishRankingRun('end')
+    expect(await useGameStore.getState().flushProgressBeforeTransition()).toBe(true)
+    await vi.waitFor(() => expect(runEndSubmits()).toHaveLength(1))
+    expect(stage6Of(runEndSubmits()[0][1])).toMatchObject({ score, cleared: true })
+    expect(rowWrites(db)).toHaveLength(1)
+  })
+
+  it('boss kill, then 「다음 스테이지 계속」: Stage 7 starts with the score, and the final write keeps the Stage 6 result', async () => {
+    enterStage6()
+    useGameStore.setState({ bossAliveCount: 1 })
+    expect(useGameStore.getState().recordBossDefeat()).toBe(true)
+    const score = escapeStage6()
+    expect(await useGameStore.getState().continueToNextStage()).toBe(true)
+    expect(useGameStore.getState()).toMatchObject({ phase: 'playing', currentStageId: 'stage7', continuousScoreBase: score })
+    useGameStore.getState().finishRankingRun('end')
+    await vi.waitFor(() => expect(runEndSubmits().at(-1)?.[1].map(stage => stage.stageId)).toEqual(['stage6', 'stage7']))
+    expect(stage6Of(runEndSubmits().at(-1)[1])).toMatchObject({ score, cleared: true })
+    expect(Math.max(...runEndSubmits().at(-1)[1].map(stage => stage.score))).toBeGreaterThanOrEqual(score)
+  })
 })
 
 describe('switch on: Stage 6 escape defers the ranking write until the Nikuo choice', () => {

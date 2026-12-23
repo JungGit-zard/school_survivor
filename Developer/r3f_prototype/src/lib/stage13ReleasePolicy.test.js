@@ -26,9 +26,8 @@ describe('six-stage release policy (2026-11-08: Stage 5·6 public, 7+ hidden) pr
       // stage4 also opens from stage3Clears (Terry 2026-11-22).
       if (i > 1) expect(isStageUnlocked(`stage${i}`, { ...records, [`stage${i - 1}BossDefeats`]: 0 })).toBe(i === 4)
       if (i === 4) expect(isStageUnlocked('stage4', { ...records, stage3BossDefeats: 0, stage3Clears: 0 })).toBe(false)
-      // Stage 6 = PART1_FINAL: no next stage even though stage7 evidence exists.
-      // 2026-12-09: Stage 7 -> 8 continues (both public); Stage 8 -> hidden 9 does not.
-      expect(getNextStageId(`stage${i}`)).toBe(i < 6 || i === 7 ? `stage${i + 1}` : null)
+      // Next-stage navigation follows the whitelist alone: the last public stage and hidden stages lead nowhere, even with evidence.
+      expect(getNextStageId(`stage${i}`)).toBe(isStageVisible(`stage${i + 1}`) ? `stage${i + 1}` : null)
     }
     expect(records).toEqual(before)
     expect(JSON.stringify(STAGE_CONFIGS)).toBe(definitions)

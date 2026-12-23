@@ -625,7 +625,6 @@ export default {
   'shop.item.cheerSticker': 'Cheer Sticker',
   'hud.part1Complete.title': 'Escaped Through the Gate',
   'hud.part1Complete.hint': 'Part 1 complete! You escaped Zombie School.',
-  'hud.part1Complete.endlessTeaser': 'Endless Mode — coming soon',
   'hud.milestoneGold': '+{gold} gold',
   'hud.pauseAria': 'Pause game',
   'hud.resumeAria': 'Resume game',

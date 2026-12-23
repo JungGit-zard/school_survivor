@@ -39,16 +39,17 @@ describe('Stage1–6 release entry boundary (2026-11-08)', () => {
     expect(buildCloudProgressSnapshot()).toEqual(progress)
   })
 
-  // 2026-12-09 Stage 8 공개: 1부는 Stage6에서 끝나고, 2부 안에서는 7 -> 8만 이어진다(8 -> 비노출 9는 없다).
-  it('retains all ten config definitions and ends the normal next path at Stage6 (Part 1 finale)', () => {
+  // 2026-12-23: 공개된 1~8은 모두 이어지고(6 -> 7 포함) 비노출 9로는 가지 않는다.
+  it('retains all ten config definitions and ends the normal next path at the last public stage', () => {
     expect(Object.keys(STAGE_CONFIGS)).toEqual(Array.from({ length: 10 }, (_, i) => `stage${i + 1}`))
     expect(getNextStageId('stage1')).toBe('stage2')
     expect(getNextStageId('stage2')).toBe('stage3')
     expect(getNextStageId('stage3')).toBe('stage4')
     expect(getNextStageId('stage4')).toBe('stage5')
     expect(getNextStageId('stage5')).toBe('stage6')
+    expect(getNextStageId('stage6')).toBe('stage7')
     expect(getNextStageId('stage7')).toBe('stage8')
-    for (const i of [6, 8, 9, 10]) expect(getNextStageId(`stage${i}`)).toBeNull()
+    for (const i of [8, 9, 10]) expect(getNextStageId(`stage${i}`)).toBeNull()
   })
 
   it.each(['stage6','stage7','stage8','stage9','stage10'])('%s terminal next does not flush, reset, submit, or change the completed run', async (stageId) => {

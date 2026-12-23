@@ -171,14 +171,11 @@ describe('Stage 6 escape = Part 1 complete', () => {
     expect(screen.getAttribute('aria-hidden')).toBeNull()
 
     expect(container.querySelector('#escape-success-title').textContent).toBe('교문 탈출 성공')
-    expect(container.querySelector('[data-testid="escape-continue-hint"]').textContent).toBe('1부 완결! 좀비학교를 빠져나왔어요.')
-    // 보스를 쓰러뜨렸어도 1부 마지막이라 이어 가기는 없다.
-    expect(container.querySelector('[data-testid="escape-continue-next-stage"]')).toBeNull()
-    const teaser = container.querySelector('[data-testid="part1-endless-teaser"]')
-    expect(teaser.textContent).toBe('엔드리스 모드 — 준비 중')
-    expect(teaser.getAttribute('aria-disabled')).toBe('true')
-    expect(teaser.tagName).not.toBe('BUTTON')
-    expect(teaser.style.pointerEvents).toBe('none')
+    expect(container.querySelector('[data-testid="part1-complete-line"]').textContent).toBe('1부 완결! 좀비학교를 빠져나왔어요.')
+    // 1부는 끝났지만 보스를 쓰러뜨린 판은 다른 스테이지처럼 Stage 7로 이어진다(2026-12-23). 실제로 시작되는지는 HUD.stageChain.test.jsx.
+    expect(container.querySelector('[data-testid="escape-continue-hint"]').textContent).toBe('계속하면 지금 점수가 다음 스테이지로 이어져요.')
+    expect(container.querySelector('[data-testid="escape-continue-next-stage"]').textContent).toBe('다음 스테이지 계속')
+    expect(container.textContent).not.toContain('준비 중')
   })
 
   it('always offers a 44px-class skip button that closes the ending at once', () => {
@@ -204,6 +201,6 @@ describe('Stage 6 escape = Part 1 complete', () => {
     })
     expect(container.querySelector('#escape-success-title').textContent).toBe('탈출 성공')
     expect(container.querySelector('[data-testid="part1-ending-catcher"]')).toBeNull()
-    expect(container.querySelector('[data-testid="part1-endless-teaser"]')).toBeNull()
+    expect(container.querySelector('[data-testid="part1-complete-line"]')).toBeNull()
   })
 })

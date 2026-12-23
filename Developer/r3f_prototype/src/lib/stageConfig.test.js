@@ -164,19 +164,17 @@ describe('stage configuration registry', () => {
     expect(isStageUnlocked('stage6', { stage5BossDefeats: 1 })).toBe(true)
   })
 
-  it('maps portal progression stage 1 -> 2 -> 3 -> 4 -> 5 -> 6, then ends at the Part 1 finale', () => {
-    expect(getNextStageId('stage1')).toBe('stage2')
-    expect(getNextStageId('stage2')).toBe('stage3')
-    expect(getNextStageId('stage3')).toBe('stage4')
-    // 2026-11-08 릴리스: Stage 5·6 공개. Stage 6(PART1_FINAL)이 종착이고 비노출 7로는 보내지 않는다.
-    expect(getNextStageId('stage4')).toBe('stage5')
-    expect(getNextStageId('stage5')).toBe('stage6')
-    expect(getNextStageId('stage6')).toBeNull()
-    // 2026-12-09 S8 공개: 2부 안(7 -> 8)은 1~5처럼 이어진다(이번 판 보스 처치 시 "다음 스테이지 계속"). 8 -> 비노출 9는 없다.
-    expect(getNextStageId('stage7')).toBe('stage8')
-    expect(getNextStageId('stage8')).toBeNull()
-    expect(getNextStageId('stage10')).toBeNull()
-    expect(isStageUnlocked('stage5', { stage4BossDefeats: 1 })).toBe(true)
+  // 2026-12-23: Stage 6에만 남아 있던 "1부 마지막이면 다음 없음" 예외를 없앴다. 이어지는 길은 공개 목록 하나가 정한다.
+  it('leads from every public stage to the next public one (boss killed this run), and nowhere after the last', () => {
+    VISIBLE_STAGE_IDS.forEach((id, i) => {
+      const next = VISIBLE_STAGE_IDS[i + 1] ?? null
+      expect(getNextStageId(id), id).toBe(next)
+      expect(getClearContinuationStageId(id, { bossDefeated: true }), id).toBe(next)
+      expect(getClearContinuationStageId(id, { bossDefeated: false }), id).toBeNull()
+      // 그 길은 로비 해금과 같은 증거(그 스테이지 보스 처치)를 쓴다.
+      if (next) expect(isStageUnlocked(next, { [`${id}BossDefeats`]: 1 }), next).toBe(true)
+    })
+    for (const id of Object.keys(STAGE_CONFIGS).filter((id) => !VISIBLE_STAGE_IDS.includes(id))) expect(getNextStageId(id), id).toBeNull()
   })
 
   it('wires Stage 4 cafeteria timing, bounds, and cafeteria-themed milestones', () => {
@@ -245,9 +243,9 @@ describe('stage configuration registry', () => {
     })
   })
 
-  it('Stage 6 운동장: 1부 마지막이라 getNextStageId는 항상 null, 해금 증거는 stage5 보스 처치뿐', () => {
+  it('Stage 6 운동장: 1부 엔딩이 붙는 스테이지이고 다음은 공개된 Stage 7, 해금 증거는 stage5 보스 처치뿐', () => {
     expect(PART1_FINAL_STAGE_ID).toBe('stage6')
-    expect(getNextStageId('stage6')).toBeNull()
+    expect(getNextStageId('stage6')).toBe('stage7')
     expect(isStageUnlocked('stage6', { stage5BossDefeats: 1 })).toBe(true)
     expect(isStageUnlocked('stage6', { stage5Clears: 3 })).toBe(false)
     expect(getStageConfig('stage6')).toMatchObject({
@@ -271,9 +269,8 @@ describe('stage configuration registry', () => {
     expect(isStageUnlocked('stage7', { stage5BossDefeats: 1 })).toBe(false)
     // Unlocked by the existing per-stage boss record — no new save key.
     expect(isStageUnlocked('stage7', { stage6BossDefeats: 1 })).toBe(true)
-    // The S6 boss opens S7 only, and S6 still ends Part 1 (no direct 6 -> 7 continue).
+    // The S6 boss opens S7 only.
     expect(isStageUnlocked('stage8', { stage6BossDefeats: 1 })).toBe(false)
-    expect(getNextStageId('stage6')).toBeNull()
     expect(getStageConfig('stage7')).toMatchObject({ id: 'stage7', bossType: 'B11', clearRecordKey: 'stage7Clears', bestRecordKey: 'stage7BestSurvivalSec' })
   })
 
