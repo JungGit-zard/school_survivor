@@ -307,6 +307,7 @@ export default {
   'account.linked': 'アカウント連携済み',
   'account.master': '最高管理者',
   'account.logout': 'ログアウト',
+  'account.logoutFailed': 'ログアウト失敗\nもう一度お試しを',
   'account.signingIn': 'ログイン中...',
   'account.signInShort': 'ログイン',
   'account.signIn': 'Googleログイン',

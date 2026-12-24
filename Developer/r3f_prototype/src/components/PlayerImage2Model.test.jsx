@@ -36,7 +36,7 @@ describe('Player graphics rollback with comparison-only Image2 GLB', () => {
     const titlePlayer = title.match(/function TitlePlayer\(\{[\s\S]*?<\/group>\s*\)/)?.[0] ?? ''
     const fallback = title.match(/function TitlePlayerFallback[\s\S]*?\n\}/)?.[0] ?? ''
 
-    expect(titlePlayer).toContain('<PlayerV9Model groupRef={meshGroup} movingRef={movingRef} outfit={outfit} />')
+    expect(titlePlayer).toContain('<PlayerV9Model groupRef={meshGroup} movingRef={movingRef} outfit={outfit} shadow={player.blobShadow ?? true} />')
     expect(fallback).toContain('<PlayerMesh groupRef={meshGroup} movingRef={movingRef} outfit={outfit} idleRig={idleRig} />')
     expect(titlePlayer).not.toContain('modelVariant="image2"')
     expect(fallback).not.toContain('modelVariant="image2"')

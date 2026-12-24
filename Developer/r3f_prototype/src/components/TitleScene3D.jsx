@@ -2,7 +2,6 @@ import { Suspense, createContext, useCallback, useContext, useEffect, useMemo, u
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { GRAPHICS_STUDIO_TUNING_EVENT } from '../lib/graphicsStudioConfig.js'
-import { toonMat } from '../lib/toon.js'
 import { DancingDoge } from './DogeMesh.jsx'
 import MatildaMesh from './MatildaMesh.jsx'
 import ZombieMesh from './ZombieMesh.jsx'
@@ -24,7 +23,7 @@ import PlayerV9Model from './PlayerV9Model.jsx'
 import NikuoBike, { nikuoBikeLean, sampleNikuoBikeTailTrail } from './NikuoBike.jsx'
 import SlteraCar, { SLTERA_GLOW_PARTS } from './SlteraCar.jsx'
 import {
-  NIKUO_BIKE_FLIP_PIVOT_Y, NIKUO_BIKE_SIZE_SCALE, SLTERA_JUMP_AIR_SEC, SLTERA_JUMP_HEIGHT, SLTERA_LANDING_SQUASH, SLTERA_ROLL_PIVOT_Y,
+  NIKUO_BIKE_FLIP_PIVOT_Y, NIKUO_BIKE_SIZE_SCALE, SLTERA_JUMP_HEIGHT, SLTERA_LANDING_SQUASH, SLTERA_ROLL_PIVOT_Y,
   SLTERA_SIZE_SCALE, SLTERA_VEHICLE, getSlteraJumpHeight, getSlteraJumpRoll, getSlteraJumpSpinInto, getSlteraLandingSquash,
 } from '../lib/slteraEvent.js'
 import SlteraTailTrail from './SlteraTailTrail.jsx'
@@ -34,10 +33,11 @@ import { useAuthStore } from '../store/useAuthStore.js'
 import MiniHumanLayer from './MiniHumanLayer.jsx'
 import { getMiniHumanPlacements } from '../lib/miniHumanRoster.js'
 import { FROZEN_STUDIO_SNAPSHOT } from '../title/frozenStudio.js'
+import { DEFAULT_TITLE_LOOK, readTitleSeason } from '../title/looks/index.js'
 import { runWithTitleIdleRig } from '../lib/titleIdleRig.js'
 import { loadPlayerOutfit } from '../lib/titleSettings.js'
-import { sunnyPalette } from '../lib/uiStyle.js'
-import { isChristmasNightTitle } from '../lib/christmasSeason.js'
+import { TITLE_ROOT_Y, titleHalfWidthAt } from '../lib/titleCamera.js'
+import { batchTitleStaticMeshes } from '../lib/titleStaticBatch.js'
 import { ChristmasSnowman, ChristmasTree } from './ChristmasDecor.jsx'
 import ErrorBoundary from './ErrorBoundary.jsx'
 import {
@@ -51,30 +51,18 @@ import {
   resetTitleIdleRig,
 } from './titleIdleMotion.js'
 
-const TITLE_CHASE_TARGET = [0.48, 0.08]
-export const TITLE_PLAYER_RUN_BASE_POSITION = [0.48, 0.88, 0.38]
-export const TITLE_PLAYER_RUN_BASE_ROTATION = [-0.08, 0.48, 0.05]
+// 타이틀 3D 장면의 공용 엔진. 누가 나오는지(출연진 전원), 대기 동작, 외곽선, 밝기 층, 로자리, 보스 진열, 니쿠오가 한 벌씩 여기 있고,
+// 카메라·빛·자리·무대는 모습(src/title/looks/*.jsx)이 정한다. 고른 모습의 것만 만든다.
+
 // 2026-12-07 Terry: 정밀 로자리의 가장 좋은 점은 걸음마다 몸이 오르내리는 것 — 타이틀 깡충이 그것을 덮거나 엇박으로 싸우면 안 된다.
 // 예전 깡충은 8.4 rad/s(모델 걸음은 8.0)라 약 7.9초마다 같은 박자(두 배로 겹침)와 엇박(모델이 내려갈 때 깡충은 올라감)을
 // 오갔다. 이제 깡충을 모델 걸음과 같은 시계(performance.now)·같은 박자(8.0)로 묶어 늘 걸음과 함께 오르내리게 하고,
 // 높이는 0.13 → 0.07로 줄여 모델 자체 걸음(다리 흔들기·머리 오르내림)이 묻히지 않게 한다.
 export const TITLE_PLAYER_RUN_BOUNCE_Y = 0.07
-export const TITLE_PLAYER_RUN_SWAY_X = 0.035
 export const TITLE_PLAYER_RUN_SPEED = 8.0
-export const TITLE_BOARD_BACK_LIMIT_Z = -4.62
 export const TITLE_ZOMBIE_GROUND_LIFT_Y = 0.16
-export const TITLE_SCENE_BASE_POSITION = [0, -1.15, 0]
-// 2026-11-22 Terry: 타이틀 출연진 전체(바닥·좀비·보스·로자리·마틸다·도지·오리·소품)를 한 덩어리로 왼쪽으로 민다.
-// 개별 배치는 그대로 두고 바깥 그룹만 옮긴다. 카메라 줌은 그대로라 폰(360x744)에서 오른쪽 도지가 잘리지 않고
-// 두 도지가 화면 양쪽에 비슷한 여백으로 들어온다. PC(세로 450x800 프레임)도 같은 값으로 좌우 균형이 맞는다.
-export const TITLE_CAST_SHIFT_X = -0.27
+export const TITLE_SCENE_BASE_POSITION = [0, TITLE_ROOT_Y, 0]
 const TITLE_CHARACTER_STENCIL_REF = 2
-const TITLE_OUTLINE_SCALE_BOOST = 1.02
-const TITLE_STANDING_STUDENTS = [
-  { position: [-0.9, 0.37, -8.8], rotationY: 0.08 },
-  { position: [-0.35, 0.37, -9.1], rotationY: -0.16 },
-  { position: [1, 0.37, -8.6], rotationY: 0.18 },
-]
 
 export function getTitleSceneRootPosition({ position = [0, 0, 0] } = {}) {
   return [
@@ -83,123 +71,63 @@ export function getTitleSceneRootPosition({ position = [0, 0, 0] } = {}) {
     TITLE_SCENE_BASE_POSITION[2] + position[2],
   ]
 }
-const TITLE_MATERIAL_CACHE_KEY = 'titleCharacterMaterials'
-const TITLE_OUTLINE_STATE_KEY = 'titleCharacterOutline'
 
-// 2026-11-03 맑은 방과후 타이틀: 바닥은 2D 배경(TitleBackdrop)의 운동장과 같은 칠판색 땅 + 분필 점선.
-// 조명을 받지 않는 색 그대로(MeshBasic, toneMapped=false)라 CSS 운동장 색과 이음새 없이 맞고,
-// 가장자리는 알파로 흐려 판처럼 끊기지 않는다. 캐릭터 발밑 접지 그림자는 기존 햇빛 그림자 1장을 받는
-// 투명 ShadowMaterial 한 장으로만 그린다.
-export const TITLE_FLOOR_COLOR = sunnyPalette.chalkboard
-export const TITLE_FLOOR_CHALK_COLOR = sunnyPalette.cream
-export const TITLE_FLOOR_SIZE = [18, 14]
-export const TITLE_FLOOR_POSITION = [0, -0.02, -0.6]
-export const TITLE_FLOOR_SHADOW_OPACITY = 0.28
-export const TITLE_DAYLIGHT = {
-  skyColor: 0xcdeeff,
-  groundColor: 0x8fa678,
-  hemisphereIntensity: 1.15,
-  sunColor: 0xfff1d8,
-  sunIntensity: 2.3,
-  backFillColor: 0xfff6dc,
-  backFillIntensity: 0.65,
+// 고른 모습과 그 무대(빛·밝기 층). 장면 안의 모든 조각이 여기서 자기 자리를 읽는다.
+const TitleLookContext = createContext({ look: DEFAULT_TITLE_LOOK, stage: DEFAULT_TITLE_LOOK.stage({ night: false }) })
+const useTitleLook = () => useContext(TitleLookContext).look
+const useTitleShade = (row) => {
+  const { stage } = useContext(TitleLookContext)
+  return useMemo(() => ({ [TITLE_SHADE_KEY]: stage.shade[row] }), [stage, row])
 }
 
-// 2026-11-29 Terry: "12월 25일 자정까지는 타이틀 배경을 크리스마스의 밤으로" — 기간(현지 2026-12-26 00:00 전)에만
-// 이 밤 조명을 쓴다. 광원 개수·그림자 1장은 낮과 같다: 차가운 달빛 키 라이트(오른쪽 위, 2D 배경의 달 쪽) +
-// 남색 반구광 + 따뜻한 등불색 보조광 + 출구 불빛. 얼굴·외곽선이 읽히도록 너무 어둡게 하지 않는다.
-// floorTint는 칠판색 운동장 바닥에 곱하는 밤 색(2D 배경 운동장 TITLE_NIGHT_GROUND와 같은 결과색).
-export const TITLE_CHRISTMAS_NIGHT = {
-  skyColor: 0x9db0e8,
-  groundColor: 0x3c4670,
-  hemisphereIntensity: 1.0,
-  sunColor: 0xd2deff,
-  sunIntensity: 2.0,
-  sunPosition: [5, 10, 6],
-  backFillColor: 0xffc27a,
-  backFillIntensity: 1.1,
-  exitLightIntensity: 4.2,
-  floorTint: 0x8a9ac4,
+function TitleShadeGroup({ row, children }) {
+  return <group userData={useTitleShade(row)}>{children}</group>
 }
-// 트리·눈사람(타이틀 sceneRoot 좌표). 출연진 뒤 양옆 빈자리 — 캐릭터를 가리지 않는다.
-export const TITLE_CHRISTMAS_TREE = { position: [-2.08, 0, -4.6], scale: 1.08 }
-export const TITLE_CHRISTMAS_SNOWMAN = { position: [2.12, 0, -3.95], rotationY: -0.35, scale: 0.95 }
 
+function useTitleAspect() {
+  const size = useThree((state) => state.size)
+  return size?.height ? size.width / size.height : 0.46
+}
+
+// 크리스마스 기간에만 서는 트리·눈사람. 자리는 고정 position이거나, 화면 가장자리(edge)에서 inset만큼 안쪽이다.
 // 장식이 어떤 이유로 실패해도 타이틀 장면은 그대로 보이도록 장식만 따로 감싼다.
 function TitleChristmasDecor({ reducedEffects }) {
+  const look = useTitleLook()
+  const aspect = useTitleAspect()
+  const spot = ({ position, edge, inset, z }) => position ?? [edge * (titleHalfWidthAt(look.camera, 0, z, aspect) - inset), 0, z]
   return (
     <ErrorBoundary fallback={null}>
       <group name="title-christmas-decor">
-        <ChristmasTree position={TITLE_CHRISTMAS_TREE.position} scale={TITLE_CHRISTMAS_TREE.scale} animate={!reducedEffects} />
-        <ChristmasSnowman position={TITLE_CHRISTMAS_SNOWMAN.position} rotationY={TITLE_CHRISTMAS_SNOWMAN.rotationY} scale={TITLE_CHRISTMAS_SNOWMAN.scale} />
+        <ChristmasTree position={spot(look.tree)} scale={look.tree.scale} animate={!reducedEffects} />
+        <ChristmasSnowman position={spot(look.snowman)} rotationY={look.snowman.yaw} scale={look.snowman.scale} />
       </group>
     </ErrorBoundary>
   )
 }
 
-function createTitlePlayfieldTexture() {
-  if (typeof document === 'undefined') return null
-  const size = 512
-  const canvas = document.createElement('canvas')
-  canvas.width = size
-  canvas.height = size
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return null
+const TITLE_MATERIAL_CACHE_KEY = 'titleCharacterMaterials'
+const TITLE_OUTLINE_STATE_KEY = 'titleCharacterOutline'
 
-  ctx.fillStyle = TITLE_FLOOR_COLOR
-  ctx.fillRect(0, 0, size, size)
+// ── 밝기 층(2026-12-18 타이틀 시안) ─────────────────────────────────────────────
+// 눈이 로자리에게 먼저 가도록 뒤에 선 출연진·소품의 표면색만 밤빛으로 한 단계 낮춘다(값은 모습마다 stage.shade). 모델·색 설계는
+// 그대로이고, 타이틀이 이미 만들어 쓰는 복제 재질에 곱할 뿐이라 게임·Studio 재질은 바뀌지 않는다. 광원·드로콜·셰이더 프로그램도
+// 늘지 않는다. 값이 없는 층(운동장 모습)은 아무것도 바꾸지 않는다. 순백(눈)은 건드리지 않는다 — 교장·교감·좀비의 눈은 늘 순백이다(Terry 12-11).
+const TITLE_SHADE_KEY = 'titleShade'
 
-  // 분필 점선 두 줄 — 캔버스 위쪽이 화면 안쪽(먼 쪽)이다.
-  ctx.strokeStyle = TITLE_FLOOR_CHALK_COLOR
-  ctx.globalAlpha = 0.7
-  ctx.lineWidth = 3.5
-  ctx.lineCap = 'round'
-  ctx.setLineDash([16, 14])
-  ;[[0.5, 0.42], [0.76, 0.66]].forEach(([edgeY, midY]) => {
-    ctx.beginPath()
-    ctx.moveTo(-10, size * edgeY)
-    ctx.quadraticCurveTo(size / 2, size * midY, size + 10, size * edgeY)
-    ctx.stroke()
-  })
-  ctx.setLineDash([])
-  ctx.globalAlpha = 1
-
-  // 먼 쪽과 좌우 가장자리를 투명하게 흐린다(destination-in = 알파 곱).
-  ctx.globalCompositeOperation = 'destination-in'
-  const far = ctx.createLinearGradient(0, 0, 0, size)
-  far.addColorStop(0, 'rgba(0,0,0,0)')
-  far.addColorStop(0.08, 'rgba(0,0,0,1)')
-  far.addColorStop(1, 'rgba(0,0,0,1)')
-  ctx.fillStyle = far
-  ctx.fillRect(0, 0, size, size)
-  const sides = ctx.createLinearGradient(0, 0, size, 0)
-  sides.addColorStop(0, 'rgba(0,0,0,0)')
-  sides.addColorStop(0.12, 'rgba(0,0,0,1)')
-  sides.addColorStop(0.88, 'rgba(0,0,0,1)')
-  sides.addColorStop(1, 'rgba(0,0,0,0)')
-  ctx.fillStyle = sides
-  ctx.fillRect(0, 0, size, size)
-  ctx.globalCompositeOperation = 'source-over'
-
-  const texture = new THREE.CanvasTexture(canvas)
-  texture.colorSpace = THREE.SRGBColorSpace
-  texture.anisotropy = 4
-  return texture
+export function shadeTitleMaterial(material, shade) {
+  // 빛을 받는 툰 재질만. 스스로 빛나는 재질(트리 별·후광)과 순백 눈은 그대로 둔다.
+  if (!shade || !material?.color || !material.emissive) return
+  if (material.color.getHex() === 0xffffff && !material.map && !material.vertexColors) return
+  material.color.r *= shade[0]; material.color.g *= shade[1]; material.color.b *= shade[2]
+  material.emissive.r *= shade[0]; material.emissive.g *= shade[1]; material.emissive.b *= shade[2]
 }
 
-function createTitlePlayfieldMaterial() {
-  const map = createTitlePlayfieldTexture()
-  return new THREE.MeshBasicMaterial({
-    color: map ? 0xffffff : TITLE_FLOOR_COLOR,
-    map,
-    transparent: true,
-    depthWrite: false,
-    toneMapped: false,
-    fog: false,
-  })
-}
-export function clampTitleBackgroundZ(z) {
-  return Math.min(z, TITLE_BOARD_BACK_LIMIT_Z)
+function findTitleShade(node, root) {
+  for (let current = node; current && current !== root.parent; current = current.parent) {
+    const shade = current.userData?.[TITLE_SHADE_KEY]
+    if (shade) return shade
+  }
+  return null
 }
 
 export function disposeTitleCharacterOutlines(root) {
@@ -215,7 +143,7 @@ export function disposeTitleCharacterOutlines(root) {
   })
 
   const materialCache = root.userData?.[TITLE_MATERIAL_CACHE_KEY]
-  materialCache?.forEach((material) => material.dispose())
+  materialCache?.forEach((byShade) => byShade.forEach((material) => material.dispose()))
   materialCache?.clear()
   delete root.userData[TITLE_MATERIAL_CACHE_KEY]
 }
@@ -231,7 +159,7 @@ function getTitleCharacterMaterialKind(material) {
   return null
 }
 
-export function applyTitleCharacterOutline(root) {
+export function applyTitleCharacterOutline(root, outlineBoost = 1) {
   if (!root?.traverse) return
   const materialCache = root.userData[TITLE_MATERIAL_CACHE_KEY] ?? new Map()
   root.userData[TITLE_MATERIAL_CACHE_KEY] = materialCache
@@ -253,10 +181,14 @@ export function applyTitleCharacterOutline(root) {
     if (!kind) return
 
     if (!state) {
-      let titleMaterial = materialCache.get(material)
+      const shade = kind === 'fill' ? findTitleShade(node, root) : null
+      let byShade = materialCache.get(material)
+      if (!byShade) materialCache.set(material, (byShade = new Map()))
+      let titleMaterial = byShade.get(shade)
       if (!titleMaterial) {
         titleMaterial = material.clone()
-        materialCache.set(material, titleMaterial)
+        shadeTitleMaterial(titleMaterial, shade)
+        byShade.set(shade, titleMaterial)
       }
       state = {
         kind,
@@ -283,7 +215,7 @@ export function applyTitleCharacterOutline(root) {
       material.depthWrite = false
       material.blending = THREE.NormalBlending
       material.userData.outlineHull = false
-      node.scale.copy(state.baseScale).multiplyScalar(TITLE_OUTLINE_SCALE_BOOST)
+      node.scale.copy(state.baseScale).multiplyScalar(outlineBoost)
       state.appliedScale ??= new THREE.Vector3()
       state.appliedScale.copy(node.scale)
     }
@@ -291,9 +223,23 @@ export function applyTitleCharacterOutline(root) {
   })
 }
 
+// 늦게 읽히는 모델(보스·책상 GLB)은 나타난 바로 그 프레임에 외곽선·밝기 층을 입힌다 — 뒤늦게 색이 바뀌는 깜빡임이 없다.
+// 모델이 다 오고도 남을 만큼(약 20초)만 살피고 멈춘다.
+const TITLE_LATE_MODEL_FRAMES = 1200
+
+export function hasUntreatedTitleCharacter(root) {
+  let found = false
+  root.traverse((node) => {
+    if (!found && node.isMesh && !node.userData[TITLE_OUTLINE_STATE_KEY] && getTitleCharacterMaterialKind(node.material)) found = true
+  })
+  return found
+}
+
 function TitleCharacterOutlineGroup({ children }) {
+  const { outlineBoost } = useTitleLook()
   const ref = useRef()
   const dirtyRef = useRef(true)
+  const frameRef = useRef(0)
 
   useEffect(() => {
     const group = ref.current
@@ -309,12 +255,74 @@ function TitleCharacterOutlineGroup({ children }) {
   }, [])
 
   useFrame(() => {
-    if (!dirtyRef.current || !ref.current) return
-    applyTitleCharacterOutline(ref.current)
+    if (!ref.current) return
+    if (!dirtyRef.current && frameRef.current < TITLE_LATE_MODEL_FRAMES) {
+      frameRef.current += 1
+      dirtyRef.current = hasUntreatedTitleCharacter(ref.current)
+    }
+    if (!dirtyRef.current) return
+    applyTitleCharacterOutline(ref.current, outlineBoost)
     dirtyRef.current = false
   })
 
   return <group ref={ref}>{children}</group>
+}
+
+// 소품(책상·의자·학생·트리·눈사람)용 밝기 층: 외곽선·스텐실은 그대로 두고 표면 재질만 어두운 복제로 바꿔 끼운다.
+export function applyTitlePropShade(root, shade, clones) {
+  root.traverse((node) => {
+    const material = node.isMesh ? node.material : null
+    if (!material || Array.isArray(material) || material.side === THREE.BackSide || material.transparent || clones.owned.has(material)) return
+    let clone = clones.bySource.get(material)
+    if (!clone) {
+      clone = material.clone()
+      // 복제하면 빠지는 셰이더 손질(onBeforeCompile)과 프로그램 키를 원본과 같게 — 새 프로그램이 생기지 않는다.
+      clone.onBeforeCompile = material.onBeforeCompile
+      clone.customProgramCacheKey = material.customProgramCacheKey
+      shadeTitleMaterial(clone, shade)
+      clones.bySource.set(material, clone)
+      clones.owned.add(clone)
+    }
+    node.userData.titlePropSource = material
+    node.material = clone
+  })
+}
+
+function TitlePropShade({ row = 'back', children }) {
+  const { [TITLE_SHADE_KEY]: shade } = useTitleShade(row)
+  const ref = useRef(null)
+  const clones = useMemo(() => ({ bySource: new Map(), owned: new Set(), frame: 0 }), [])
+  useEffect(() => {
+    const root = ref.current
+    return () => {
+      root?.traverse?.((node) => {
+        if (!node.userData?.titlePropSource) return
+        if (clones.owned.has(node.material)) node.material = node.userData.titlePropSource
+        delete node.userData.titlePropSource
+      })
+      clones.owned.forEach((material) => material.dispose())
+      clones.owned.clear()
+      clones.bySource.clear()
+      clones.frame = 0
+    }
+  }, [clones])
+  useFrame(() => {
+    if (!shade || !ref.current || clones.frame >= TITLE_LATE_MODEL_FRAMES) return
+    applyTitlePropShade(ref.current, shade, clones)
+    clones.frame += 1
+  })
+  return <group ref={ref}>{children}</group>
+}
+
+// 로자리 자신의 빛: 자기 그림 색(emissiveMap = 표면 그림)을 조금 스스로 내게 해 밤빛에 탁해지지 않게 한다.
+// 재질은 이 복제만의 것이라 게임의 로자리는 바뀌지 않는다. 광원을 더하지 않는다.
+export function applyTitlePlayerGlow(root, glow) {
+  root?.traverse?.((node) => {
+    const material = node.isMesh ? node.material : null
+    if (!material?.isMeshToonMaterial || node.userData.studioRenderOutline) return
+    material.emissive.copy(material.color)
+    material.emissiveIntensity = glow
+  })
 }
 
 export const TITLE_SCENE_DIRECTION = {
@@ -352,6 +360,7 @@ function useTitleIdle(id) {
     const index = registry.findIndex((entry) => entry.id === id)
     if (index >= 0) registry.splice(index, 1)
     const actor = TITLE_IDLE_ACTOR_BY_ID[id]
+    if (node) node.name = `title-${id}` // 장면 검사·미리보기에서 누구인지 알아보게
     if (node && actor) registry.push({ id, node, actor, rig })
   }, [registry, id, rig])
   return { ref, rig }
@@ -411,34 +420,35 @@ function TitleIdleDriver({ registry, reducedEffects }) {
 }
 
 function TitleCameraRig() {
+  const { camera: { target } } = useTitleLook()
   const { camera } = useThree()
   useFrame(() => {
-    camera.lookAt(0.1, 0.48, -1.35)
+    camera.lookAt(...target)
   })
   return null
 }
 
-function faceTitleTargetYaw(position) {
-  return Math.atan2(TITLE_CHASE_TARGET[0] - position[0], TITLE_CHASE_TARGET[1] - position[2])
+function faceTitleTargetYaw([toX, toZ], position) {
+  return Math.atan2(toX - position[0], toZ - position[2])
 }
 
-export function applyTitlePlayerRunFrame(node, elapsedTime, reducedEffects = false) {
+export function applyTitlePlayerRunFrame(node, { position, rotation, swayX }, elapsedTime, reducedEffects = false) {
   if (!node) return
   if (reducedEffects) {
-    node.position.set(...TITLE_PLAYER_RUN_BASE_POSITION)
-    node.rotation.set(...TITLE_PLAYER_RUN_BASE_ROTATION)
+    node.position.set(...position)
+    node.rotation.set(...rotation)
     return
   }
 
   const stride = elapsedTime * TITLE_PLAYER_RUN_SPEED
   const hop = Math.abs(Math.sin(stride))
   const lean = Math.sin(stride)
-  node.position.x = TITLE_PLAYER_RUN_BASE_POSITION[0] + Math.sin(stride * 0.55) * TITLE_PLAYER_RUN_SWAY_X
-  node.position.y = TITLE_PLAYER_RUN_BASE_POSITION[1] + hop * TITLE_PLAYER_RUN_BOUNCE_Y
-  node.position.z = TITLE_PLAYER_RUN_BASE_POSITION[2] + Math.cos(stride * 0.55) * 0.025
-  node.rotation.x = TITLE_PLAYER_RUN_BASE_ROTATION[0] - hop * 0.035
-  node.rotation.y = TITLE_PLAYER_RUN_BASE_ROTATION[1] + lean * 0.035
-  node.rotation.z = TITLE_PLAYER_RUN_BASE_ROTATION[2] + lean * 0.07
+  node.position.x = position[0] + Math.sin(stride * 0.55) * swayX
+  node.position.y = position[1] + hop * TITLE_PLAYER_RUN_BOUNCE_Y
+  node.position.z = position[2] + Math.cos(stride * 0.55) * 0.025
+  node.rotation.x = rotation[0] - hop * 0.035
+  node.rotation.y = rotation[1] + lean * 0.035
+  node.rotation.z = rotation[2] + lean * 0.07
 }
 
 // 2026-12-08 Terry: "로자리는 표준으로 가고" — 타이틀 로자리는 게임의 표준 외형과 같은 PlayerV9Model이다.
@@ -455,43 +465,65 @@ const TITLE_V9_HEAD_NODE = 'grp_head'
 // 표준 모델의 걷기 프레임은 grp_head의 position.y(걸음 오르내림)만 쓰고 rotation.z는 쓰지 않으므로 서로 겹치지 않는다.
 // 눈 깜빡임 채널은 표준 모델에 눈 파츠가 없어(얼굴 텍스처) 건너뛴다. 프레임당 할당 없음.
 const noTitleStep = () => {}
-function useTitleV9HeadTilt(idleRig, meshGroup, outfit) {
+function useTitleV9HeadTilt(idleRig, meshGroup, outfit, glow) {
   const parts = useMemo(() => ({ head: null }), [])
   useEffect(() => {
     parts.head = null // 옷이 바뀌면 모델이 새로 복제된다 — 머리를 다시 찾는다.
   }, [parts, outfit])
   useFrame((state, delta) => {
     if (!idleRig) return
-    if (!parts.head) parts.head = meshGroup.current?.getObjectByName?.(TITLE_V9_HEAD_NODE) ?? null
+    if (!parts.head) {
+      parts.head = meshGroup.current?.getObjectByName?.(TITLE_V9_HEAD_NODE) ?? null
+      if (parts.head && glow) applyTitlePlayerGlow(meshGroup.current, glow)
+    }
     if (!parts.head) return
     runWithTitleIdleRig(idleRig, parts, noTitleStep, state, delta)
   })
 }
 
+// 모습마다의 자세(달리기·준비 자세). 모델 바로 뒤 형제라 모델이 이번 프레임의 팔다리 값을 다 쓴 다음에 돈다.
+const TITLE_POSE_PARTS = { head: TITLE_V9_HEAD_NODE, legL: 'grp_legL', legR: 'grp_legR', armL: 'grp_armL', armR: 'grp_armR' }
+function TitlePlayerPose({ pose, groupRef, outfit }) {
+  const found = useMemo(() => ({ parts: null }), [])
+  useEffect(() => {
+    found.parts = null // 옷이 바뀌면 모델이 새로 복제된다 — 다시 찾는다.
+  }, [found, outfit])
+  useFrame(() => {
+    const group = groupRef.current
+    if (!found.parts && group?.getObjectByName?.(TITLE_V9_HEAD_NODE)) {
+      found.parts = Object.fromEntries(Object.entries(TITLE_POSE_PARTS).map(([key, name]) => [key, group.getObjectByName(name) ?? null]))
+    }
+    if (found.parts) pose(found.parts)
+  })
+  return null
+}
+
 function TitlePlayer({ reducedEffects, outfit = 'default' }) {
+  const { player } = useTitleLook()
   const runnerRef = useRef(null)
   const meshGroup = useRef(null)
   const movingRef = useRef(!reducedEffects)
   const { ref: idleRef, rig: idleRig } = useTitleIdle('player')
   const [modelFailed, setModelFailed] = useState(false)
-  useTitleV9HeadTilt(modelFailed ? null : idleRig, meshGroup, outfit)
+  useTitleV9HeadTilt(modelFailed ? null : idleRig, meshGroup, outfit, player.glow)
 
   // STUDIO_OUTER_MOTION_ONLY — 이 useFrame은 StudioTunedGroup의 바깥 그룹만 움직인다.
   // 스튜디오 파츠는 건드리지 않으므로 튜닝을 덮어쓰지 않고 부모 변형으로 곱해질 뿐이다.
   // 깡충 시계는 모델 걸음과 같은 performance.now()라 걸음과 박자가 어긋나지 않는다.
   useFrame(() => {
     movingRef.current = !reducedEffects
-    applyTitlePlayerRunFrame(runnerRef.current, performance.now() * 0.001, reducedEffects)
+    applyTitlePlayerRunFrame(runnerRef.current, player, performance.now() * 0.001, reducedEffects)
   })
 
   // GLB를 읽는 동안 이 로자리 자리만 비고(타이틀 나머지는 그대로), 읽기에 실패하면 단순 모델로 그린다(숨기지 않는다).
   return (
-    <group ref={runnerRef} position={TITLE_PLAYER_RUN_BASE_POSITION} rotation={TITLE_PLAYER_RUN_BASE_ROTATION} scale={2}>
+    <group ref={runnerRef} position={player.position} rotation={player.rotation} scale={player.scale}>
       <group ref={idleRef}>
         <ErrorBoundary fallback={<TitlePlayerFallback onShow={setModelFailed} movingRef={movingRef} outfit={outfit} idleRig={idleRig} meshGroup={meshGroup} />}>
           <Suspense fallback={null}>
             <group position={[0, TITLE_PLAYER_FIT.lift, 0]} scale={TITLE_PLAYER_FIT.scale}>
-              <PlayerV9Model groupRef={meshGroup} movingRef={movingRef} outfit={outfit} />
+              <PlayerV9Model groupRef={meshGroup} movingRef={movingRef} outfit={outfit} shadow={player.blobShadow ?? true} />
+              {player.pose && <TitlePlayerPose pose={player.pose} groupRef={meshGroup} outfit={outfit} />}
             </group>
           </Suspense>
         </ErrorBoundary>
@@ -507,6 +539,7 @@ function TitlePlayerFallback({ onShow, movingRef, outfit, idleRig, meshGroup }) 
 }
 
 function TitleCompanions() {
+  const { duck, chibiko } = useTitleLook().cast
   const chibikoAttackPhaseRef = useRef(0)
   const duckRef = useRef()
   const duckIdleRef = useTitleIdleRef('duck')
@@ -521,12 +554,12 @@ function TitleCompanions() {
 
   return (
     <>
-      <group ref={duckRef} position={[-0.04, 0.2, 0.92]} rotation={[0, 0.28, -0.03]} scale={1.05}>
+      <group ref={duckRef} position={duck.position} rotation={duck.rotation} scale={1.05}>
         <group ref={duckIdleRef}>
           <CompassBladeModel />
         </group>
       </group>
-      <group position={[1.22, 0.27, 0.5]} rotation={[0, -0.38, 0.02]} scale={0.42}>
+      <group position={chibiko.position} rotation={chibiko.rotation} scale={0.42}>
         <group ref={chibikoIdleRef}>
           <ChibikoModel attackPhaseRef={chibikoAttackPhaseRef} />
         </group>
@@ -536,49 +569,51 @@ function TitleCompanions() {
 }
 
 function TitleFarBackgroundStory({ reducedEffects }) {
+  const { satellite, zomlonbisk } = useTitleLook().cast
   const zomlonbiskRef = useRef()
 
   // STUDIO_OUTER_MOTION_ONLY — 이 useFrame은 StudioTunedGroup의 바깥 그룹만 움직인다.
   // 스튜디오 파츠는 건드리지 않으므로 튜닝을 덮어쓰지 않고 부모 변형으로 곱해질 뿐이다.
   useFrame(({ clock }) => {
-    if (!zomlonbiskRef.current) return
-    if (reducedEffects) {
-      zomlonbiskRef.current.position.y = 0.68
-      zomlonbiskRef.current.rotation.y = -0.28
-      zomlonbiskRef.current.rotation.z = 0
-      return
-    }
-
-    const t = clock.elapsedTime
+    const node = zomlonbiskRef.current
+    if (!node) return
+    const t = reducedEffects ? 0 : clock.elapsedTime
     const s = Math.sin(t * 3.2)
-    zomlonbiskRef.current.position.y = 0.68 + Math.abs(s) * 0.05
-    zomlonbiskRef.current.rotation.y = -0.28 + s * 0.5
-    zomlonbiskRef.current.rotation.z = Math.sin(t * 6.4) * 0.09
+    node.position.y = zomlonbisk.position[1] + Math.abs(s) * zomlonbisk.hop
+    node.rotation.y = zomlonbisk.yaw + s * zomlonbisk.turn
+    node.rotation.z = Math.sin(t * 6.4) * 0.09
   })
 
   return (
     <>
-      <group position={[-2.35, 1.12, clampTitleBackgroundZ(-7.0)]} rotation={[0.08, -0.42, -1.2]} scale={1.24}>
+      <group name="title-satellite" position={satellite.position} rotation={satellite.rotation} scale={satellite.scale}>
         <StarlinkSatelliteModel studioItemId="title-crashed-starlink" />
       </group>
-      <group ref={zomlonbiskRef} position={[1.86, 0.68, clampTitleBackgroundZ(-8.0)]} rotation={[0, -0.28, 0]} scale={1.16}>
+      <group name="title-zomlonbisk" ref={zomlonbiskRef} position={zomlonbisk.position} rotation={[0, zomlonbisk.yaw, 0]} scale={zomlonbisk.scale}>
         <ZomlonbiskModel running={false} />
       </group>
     </>
   )
 }
 
-function TitleZombie({ idleId, position, delay = 0, scale = 1, type = 'E01' }) {
+// 거리의 좀비 다섯: [자리 이름(= 대기 동작 배우), 종류, 박자 어긋남]. 모습은 자리와 크기만 준다.
+export const TITLE_ZOMBIES = Object.freeze([
+  ['zombieE03Far', 'E03', 0.4], ['zombieE02Far', 'E02', 1.6], ['zombieE01', 'E01', 0.2], ['zombieE02', 'E02', 1.0], ['zombieE03', 'E03', 2.1],
+])
+
+function TitleZombie({ idleId, delay = 0, type = 'E01' }) {
+  const { cast: { [idleId]: { position, scale } }, chase, sway } = useTitleLook()
+  const shade = useTitleShade('mid')
   const ref = useRef()
   const { ref: idleRef, rig: idleRig } = useTitleIdle(idleId)
-  const yaw = faceTitleTargetYaw(position)
+  const yaw = faceTitleTargetYaw(chase, position)
   const liftedPosition = [position[0], position[1] + TITLE_ZOMBIE_GROUND_LIFT_Y, position[2]]
   // STUDIO_OUTER_MOTION_ONLY — 이 useFrame은 StudioTunedGroup의 바깥 그룹만 움직인다.
   // 스튜디오 파츠는 건드리지 않으므로 튜닝을 덮어쓰지 않고 부모 변형으로 곱해질 뿐이다.
   useFrame((state) => {
     if (!ref.current) return
     const t = state.clock.elapsedTime + delay
-    ref.current.position.x = position[0] + Math.sin(t * 1.2) * 0.07
+    ref.current.position.x = position[0] + Math.sin(t * 1.2) * sway.zombie
     ref.current.position.y = liftedPosition[1] + Math.sin(t * 2.1) * 0.035
     ref.current.rotation.x = 0.14 + Math.sin(t * 1.8) * 0.04
     ref.current.rotation.y = yaw + Math.sin(t * 1.15) * 0.025
@@ -586,7 +621,7 @@ function TitleZombie({ idleId, position, delay = 0, scale = 1, type = 'E01' }) {
   })
 
   return (
-    <group ref={ref} position={liftedPosition} rotation={[0.14, yaw, 0]} scale={scale}>
+    <group ref={ref} position={liftedPosition} rotation={[0.14, yaw, 0]} scale={scale} userData={shade}>
       <group ref={idleRef}>
         <ZombieMesh type={type} animPhase="charge" idleRig={idleRig} calmFace />
       </group>
@@ -594,24 +629,26 @@ function TitleZombie({ idleId, position, delay = 0, scale = 1, type = 'E01' }) {
   )
 }
 
-function TitleMatildaPursuer({ position, delay = 0, scale = 1 }) {
+function TitleMatildaPursuer({ delay = 0 }) {
+  const { cast: { matilda: { position, scale } }, chase, sway } = useTitleLook()
+  const shade = useTitleShade('mid')
   const ref = useRef()
   const idleRef = useTitleIdleRef('matilda')
-  const yaw = faceTitleTargetYaw(position)
+  const yaw = faceTitleTargetYaw(chase, position)
   const liftedPosition = [position[0], position[1] + TITLE_ZOMBIE_GROUND_LIFT_Y, position[2]]
   // STUDIO_OUTER_MOTION_ONLY — 이 useFrame은 StudioTunedGroup의 바깥 그룹만 움직인다.
   // 스튜디오 파츠는 건드리지 않으므로 튜닝을 덮어쓰지 않고 부모 변형으로 곱해질 뿐이다.
   useFrame((state) => {
     if (!ref.current) return
     const t = state.clock.elapsedTime + delay
-    ref.current.position.x = position[0] + Math.sin(t * 1.05) * 0.05
+    ref.current.position.x = position[0] + Math.sin(t * 1.05) * sway.matilda
     ref.current.position.y = liftedPosition[1] + Math.sin(t * 1.9) * 0.035
     ref.current.rotation.y = yaw + Math.sin(t * 1.1) * 0.018
     ref.current.rotation.z = Math.sin(t * 1.35) * 0.045
   })
 
   return (
-    <group ref={ref} position={liftedPosition} rotation={[0, yaw, 0]} scale={scale}>
+    <group ref={ref} position={liftedPosition} rotation={[0, yaw, 0]} scale={scale} userData={shade}>
       <group ref={idleRef}>
         <MatildaMesh />
       </group>
@@ -619,23 +656,25 @@ function TitleMatildaPursuer({ position, delay = 0, scale = 1 }) {
   )
 }
 
-function TitleBossZombie({ type = 'B01', position, scale = 1.25, delay = 0, idleId = 'boss' + type }) {
+function TitleBossZombie({ type = 'B01', position, scale = 1.25, delay = 0, idleId = 'boss' + type, row = 'back' }) {
+  const { chase, sway } = useTitleLook()
+  const shade = useTitleShade(row)
   const ref = useRef()
   const { ref: idleRef, rig: idleRig } = useTitleIdle(idleId)
-  const yaw = faceTitleTargetYaw(position)
+  const yaw = faceTitleTargetYaw(chase, position)
   const liftedPosition = [position[0], position[1] + TITLE_ZOMBIE_GROUND_LIFT_Y, position[2]]
   // STUDIO_OUTER_MOTION_ONLY — 이 useFrame은 StudioTunedGroup의 바깥 그룹만 움직인다.
   // 스튜디오 파츠는 건드리지 않으므로 튜닝을 덮어쓰지 않고 부모 변형으로 곱해질 뿐이다.
   useFrame((state) => {
     if (!ref.current) return
     const t = state.clock.elapsedTime + delay
-    ref.current.position.x = position[0] + Math.sin(t * 0.7) * 0.08
+    ref.current.position.x = position[0] + Math.sin(t * 0.7) * sway.boss
     ref.current.rotation.y = yaw + Math.sin(t * 0.95) * 0.018
     ref.current.rotation.z = Math.sin(t * 0.9) * 0.035
   })
 
   return (
-    <group ref={ref} position={liftedPosition} rotation={[0, yaw, 0]} scale={scale}>
+    <group ref={ref} position={liftedPosition} rotation={[0, yaw, 0]} scale={scale} userData={shade}>
       <group ref={idleRef}>
         {type === 'B03'
           ? <ZombieMesh type={type} animPhase="charge" titleRunPose idleRig={idleRig} calmFace />
@@ -646,16 +685,16 @@ function TitleBossZombie({ type = 'B01', position, scale = 1.25, delay = 0, idle
 }
 
 // ── 배경 보스 진열(2026-12-07 Terry: "배경의 보스들도 유저가 마주친 보스가 진열되도록", "5마리를 넘어가면 가장 최근 만난 보스 5마리") ──
-// 자리 5개. 앞의 셋은 오늘의 B01·B03·B02 자리 그대로(대기 동작 배우도 자리에 붙어 있다), 뒤의 둘은 출연진 사이 빈 바닥.
-// 가장 최근에 만난 보스가 1번(가장 잘 보이는 앞 가운데) 자리에 선다.
+// 자리 5개. 가장 최근에 만난 보스가 1번(가장 잘 보이는) 자리에 선다. 어디인지는 모습의 bossSlots가 정하고, 여기에는 자리마다
+// 붙어 있는 대기 동작 배우와 박자만 있다(앞의 셋은 예전 B01·B03·B02 자리의 배우 그대로).
 export const TITLE_BOSS_SLOTS = Object.freeze([
-  Object.freeze({ x: -0.35, z: -1.01, delay: 0, idleId: 'bossB01' }), // 1: 앞 가운데(오늘 B01)
-  Object.freeze({ x: 0.3, z: -3.3, delay: 1.35, idleId: 'bossB03' }), // 2: 출구 앞 가운데(오늘 B03)
-  Object.freeze({ x: -1.56, z: -2.23, delay: 0.9, idleId: 'bossB02' }), // 3: 왼쪽(오늘 B02)
-  Object.freeze({ x: 1.35, z: -4.2, delay: 0.55, idleId: 'bossSlot4' }), // 4: 오른쪽 뒤 — 마틸다 머리 위로 보이는 자리, 출구 문 오른쪽·눈사람 왼쪽
-  Object.freeze({ x: -1.05, z: -3.65, delay: 1.75, idleId: 'bossSlot5' }), // 5: 왼쪽 뒤 — B02 자리와 트리 사이
+  Object.freeze({ delay: 0, idleId: 'bossB01' }),
+  Object.freeze({ delay: 1.35, idleId: 'bossB03' }),
+  Object.freeze({ delay: 0.9, idleId: 'bossB02' }),
+  Object.freeze({ delay: 0.55, idleId: 'bossSlot4' }),
+  Object.freeze({ delay: 1.75, idleId: 'bossSlot5' }),
 ])
-// 그리는 순서: 오늘 JSX 순서(B02 → B03 → B01)를 지켜 기본 세 보스가 지금과 똑같이 그려지게 한다.
+// 그리는 순서: 예전 JSX 순서(B02 → B03 → B01)를 지킨다.
 const TITLE_BOSS_RENDER_ORDER = Object.freeze([2, 1, 0, 3, 4])
 
 // 타이틀이 그릴 수 있는 보스(각자 ZombieMesh 보스 분기·절차 얼굴·charge 자세 확인)와 타이틀 크기·바닥 높이.
@@ -674,8 +713,9 @@ export const TITLE_DISPLAYABLE_BOSSES = Object.freeze(Object.keys(TITLE_BOSS_LOO
 // 기록이 없는 플레이어: 오늘의 세 보스(최근 순서로 읽으면 B01 → B03 → B02)가 오늘 자리 그대로.
 export const TITLE_DEFAULT_BOSS_LINEUP = Object.freeze(['B01', 'B03', 'B02'])
 
-// 순수 함수: 보스 id 목록(최근 순) → 그릴 보스들(그리기 순서). 빈 목록이면 오늘의 세 보스.
-export function resolveTitleBossCast(lineup) {
+// 순수 함수: 보스 id 목록(최근 순) + 모습 → 그릴 보스들(그리기 순서). 빈 목록이면 오늘의 세 보스.
+// 자리의 y = 발판 높이, k = 그 자리의 크기 배율. 발이 늘 발판에 닿도록 보스마다의 바닥 높이(look.y)도 같은 배율로 줄인다.
+export function resolveTitleBossCast(lineup, { bossSlots } = DEFAULT_TITLE_LOOK) {
   const ids = (Array.isArray(lineup) ? lineup : [])
     .filter((id, i, all) => TITLE_BOSS_LOOKS[id] && all.indexOf(id) === i)
     .slice(0, TITLE_BOSS_SLOTS.length)
@@ -684,9 +724,16 @@ export function resolveTitleBossCast(lineup) {
   for (const slotIndex of TITLE_BOSS_RENDER_ORDER) {
     const type = bosses[slotIndex]
     if (!type) continue
-    const slot = TITLE_BOSS_SLOTS[slotIndex]
-    const look = TITLE_BOSS_LOOKS[type]
-    cast.push({ key: `title-boss-${slotIndex}-${type}`, type, position: [slot.x, look.y, slot.z], scale: look.scale, delay: slot.delay, idleId: slot.idleId })
+    const spot = bossSlots[slotIndex]
+    const boss = TITLE_BOSS_LOOKS[type]
+    cast.push({
+      key: `title-boss-${slotIndex}-${type}`,
+      type,
+      position: [spot.x, spot.y + boss.y * spot.k + TITLE_ZOMBIE_GROUND_LIFT_Y * (spot.k - 1), spot.z],
+      scale: boss.scale * spot.k,
+      row: spot.shade,
+      ...TITLE_BOSS_SLOTS[slotIndex],
+    })
   }
   return cast
 }
@@ -724,40 +771,35 @@ function useTitleBossLineup(enabled, qaBosses) {
 
 // ── 니쿠오 통과(2026-12-07 Terry: "뒤에서 니쿠오가 오토바이를 타고 휙휙 지나가게") ───────────────────────
 // 11-28의 니쿠오+CBR 바이크(NikuoBike — 바이크·니쿠오 외곽선 그대로)를 그대로 쓴다. 뒷자리 로자리 없음, 말풍선·글자·소리 없음.
-// 출연진 뒤(출구 문 z −4.62보다 뒤, 서 있는 학생·위성·좀론비스크보다 앞) 한 줄을 가로지르고, 쉬었다가 반대 방향으로 다시 온다.
-// 살짝 S자로 흔들며 달려 그때마다 코너 기울기(nikuoBikeLean)가 생긴다. 꼬리등 잔상(SlteraTailTrail)은 외곽선이 없는 효과다.
+// 한 줄(모습의 ride — 운동장 끝·지붕)을 가로지르고, 쉬었다가 반대 방향으로 다시 온다. 살짝 S자로 흔들며 달린다.
+// 꼬리등 잔상(SlteraTailTrail)은 외곽선이 없는 효과다.
 // 2026-12-11 Terry: "지나가는 속도 절반으로 줄이고 게임 내에서처럼 공중 1회전 시켜", "오토바이와 슬테라를 번갈아 가면서 등장".
-//   - 속도 절반: 한 번 지나가는 시간 2.0 → 4.0초. 통과 사이 쉬는 시간(2.4초)은 그대로 → 주기 4.4 → 6.4초.
-//   - 탈것: 짝수 번째 통과(첫 통과 포함) = 바이크, 홀수 번째 = 슬테라(게임과 같은 SlteraCar, 운전석 니쿠오). 방향은 예전처럼 번갈아
-//     (바이크는 왼→오, 슬테라는 오→왼).
-//   - 점프: 게임 질주의 등장 점프를 그대로 쓴다(lib/slteraEvent.js) — 체공 SLTERA_JUMP_AIR_SEC, 포물선 getSlteraJumpHeight,
-//     smoothstep 1회전 getSlteraJumpRoll, 회전축 getSlteraJumpSpinInto(바이크 = 좌우축 정면 1회전, 차 = 진행축 옆 1회전),
-//     착지 눌림 getSlteraLandingSquash, 회전축 높이 NIKUO_BIKE_FLIP_PIVOT_Y·SLTERA_ROLL_PIVOT_Y. 체공 중 기울기 0(게임과 같다).
-//     통과 한가운데(u 0.5 = 화면 가운데)가 꼭대기다. 높이만 타이틀 값(jumpHeight) — 게임 높이(차 길이 1.25배)를 그대로 쓰면
-//     세로 화면에서 로고판 뒤로 숨어 1회전이 안 보인다. 니쿠오는 출연진 뒤라 출연진 얼굴을 가리지 않고, 로고·계정 버튼은
-//     캔버스 위 화면 요소라 니쿠오가 가릴 수 없다.
-const TITLE_NIKUO_DURATION = 4.0
-const TITLE_NIKUO_GAP = 2.4
+//   - 한 번 지나가는 시간 4.0초, 통과 사이 쉬는 시간 2.4초. 짝수 번째 통과(첫 통과 포함) = 바이크(왼→오), 홀수 번째 = 슬테라(오→왼).
+//   - 점프: 게임 질주의 함수를 그대로 쓴다(lib/slteraEvent.js) — 포물선 getSlteraJumpHeight, smoothstep 1회전 getSlteraJumpRoll,
+//     회전축 getSlteraJumpSpinInto(바이크 = 좌우축 정면 1회전, 차 = 진행축 옆 1회전), 착지 눌림 getSlteraLandingSquash.
+// 2026-12-23 Terry "자동차 오토바이는 왜 허옇게 떠서 나오는데": 예전에는 x ±12를 4초에 지나 폰 화면(반폭 ≈2.7)에는 0.9초만 —
+// 거의 뒤집힌 채로만 — 보였다. 이제 4초는 화면 끝에서 끝까지다: 똑바로 들어와 가운데에서 한 바퀴 돌고 똑바로 내려 나간다.
 export const TITLE_NIKUO_PASS = Object.freeze({
-  firstDelay: 1.2, // 타이틀이 뜨고 첫 통과까지(초)
-  duration: TITLE_NIKUO_DURATION, // 화면 밖에서 화면 밖까지 한 번 지나가는 시간(초) — 12-11 절반 속도
-  gap: TITLE_NIKUO_GAP, // 통과 사이 쉬는 시간(초)
-  period: TITLE_NIKUO_DURATION + TITLE_NIKUO_GAP, // 한 번 지나가고 다시 올 때까지(초)
-  halfSpan: 12, // x −12 → +12(타이틀 장면 단위). 가로 화면에서도 화면 밖에서 시작해 화면 밖으로 나간다
-  laneZ: -5.7,
+  firstDelay: 2.2, // 타이틀 장면이 다 올라온 뒤(1.9초) 첫 통과가 들어온다
+  duration: 4.0, // 화면 밖에서 화면 밖까지 한 번 지나가는 시간(초)
+  gap: 2.4, // 통과 사이 쉬는 시간(초)
+  period: 6.4,
   weaveAmp: 0.12,
   weaveWave: 12,
-  scale: 1.3, // 바이크(게임 NIKUO_BIKE_SIZE_SCALE 자리)
-  carScale: 1.3 * (SLTERA_SIZE_SCALE / NIKUO_BIKE_SIZE_SCALE), // 슬테라 = 바이크의 1/1.3(게임과 같은 비율)
-  jumpHeight: 1.0, // 점프 꼭대기 바닥 높이(타이틀 장면 단위)
+  leanSpeed: 8, // 코너 기울기를 재는 속도 — 실제 속도로 재면 거의 꼿꼿이 선다
 })
 export const TITLE_NIKUO_VEHICLES = Object.freeze([SLTERA_VEHICLE.BIKE, SLTERA_VEHICLE.CAR])
+const TITLE_NIKUO_CAR_RATIO = SLTERA_SIZE_SCALE / NIKUO_BIKE_SIZE_SCALE // 슬테라 = 바이크의 1/1.3(게임과 같은 비율)
 const TITLE_NIKUO_LEAN_SMOOTH_SEC = 0.12 // 게임 바이크 기울기 거르기와 같은 값
-const TITLE_NIKUO_LEAN_REF_DURATION = 2.0 // 코너 기울기를 재는 예전 통과 시간(아래 getTitleNikuoPass 주석)
+
+// 그 줄 깊이에서 화면 반폭 + 탈것 반 길이: 통과의 시작·끝이 화면 바로 바깥이 된다.
+export function titleRideHalfSpan(look, ride, aspect) {
+  return titleHalfWidthAt(look.camera, ride.y, ride.z, aspect) + Math.abs(look.castShiftX) + ride.scale * 1.45 + 0.05
+}
 
 // 순수 함수: 시각 t(초)의 니쿠오 탈것·위치·방향·기울기·속도·점프를 out에 쓴다(할당 없음). 쉬는 동안 visible=false.
 // out은 게임 질주 상태(pass)와 같은 필드(vehicle·jumpRoll·jumpRollSign·elapsedMs·landedMs)를 가져 게임 점프 함수에 그대로 넘긴다.
-export function getTitleNikuoPass(t, out) {
+export function getTitleNikuoPass(t, ride, halfSpan, out) {
   const P = TITLE_NIKUO_PASS
   const local = t - P.firstDelay
   out.visible = false
@@ -772,31 +814,29 @@ export function getTitleNikuoPass(t, out) {
   out.vehicle = TITLE_NIKUO_VEHICLES[cycle % 2]
   if (u >= 1) return out
   const dir = cycle % 2 === 0 ? 1 : -1
-  const speed = (2 * P.halfSpan) / P.duration
   const k = (Math.PI * 2) / P.weaveWave
-  const x = dir * (-P.halfSpan + 2 * P.halfSpan * u)
-  const vx = dir * speed
-  const vz = P.weaveAmp * k * Math.cos(k * x) * vx
+  const x = dir * halfSpan * (2 * u - 1)
+  const vx = dir * ((2 * halfSpan) / P.duration)
+  const slope = P.weaveAmp * k * Math.cos(k * x)
+  // 등장 점프: 통과 한가운데가 꼭대기. swerve = 공중에서 앞으로 비켜 나가는 거리(시계탑 앞).
+  const sinceTakeoff = u * P.duration - (P.duration - ride.air) * 0.5
+  const p = sinceTakeoff / ride.air
+  const arc = getSlteraJumpHeight(p) / SLTERA_JUMP_HEIGHT
   out.visible = true
-  out.x = x
-  out.z = P.laneZ + P.weaveAmp * Math.sin(k * x)
-  out.heading = Math.atan2(vx, vz) // 탈것 로컬 +Z(앞)가 진행 방향
-  out.speed = Math.hypot(vx, vz)
   out.u = u
-  // 등장 점프: 통과 한가운데를 꼭대기로 SLTERA_JUMP_AIR_SEC 동안 뜬다.
-  const takeoffSec = P.duration * 0.5 - SLTERA_JUMP_AIR_SEC * 0.5
-  const sinceTakeoff = u * P.duration - takeoffSec
-  const p = sinceTakeoff / SLTERA_JUMP_AIR_SEC
+  out.x = x
+  out.y = ride.y + arc * ride.jump
+  out.z = ride.z + P.weaveAmp * Math.sin(k * x) + arc * (ride.swerve ?? 0)
+  out.heading = Math.atan2(vx, slope * vx) // 탈것 로컬 +Z(앞)가 진행 방향
+  out.speed = Math.hypot(vx, slope * vx)
   out.airborne = p > 0 && p < 1
-  out.jumpHeight = (getSlteraJumpHeight(p) / SLTERA_JUMP_HEIGHT) * P.jumpHeight
+  out.jumpHeight = arc * ride.jump
   out.jumpRoll = getSlteraJumpRoll(p) // 0 → 2π, 착지 뒤 2π = 똑바로
   out.jumpRollSign = Math.floor(cycle / 2) % 2 === 0 ? 1 : -1 // 슬테라 옆 1회전 방향은 통과마다 번갈아
   out.landedMs = 0
-  out.elapsedMs = (sinceTakeoff - SLTERA_JUMP_AIR_SEC) * 1000 // 착지 뒤 흐른 시간(음수 = 아직 착지 전)
-  // 코너 기울기는 예전(2.0초 통과) 속도로 잰다 — 같은 S자 길에서 속도만 절반이면 기울기가 0.45 → 0.12 rad로 거의 사라져
-  // 바이크가 꼿꼿이 서 버린다. 12-11 요청은 속도만 절반이므로 지나가는 모습(기울기)은 예전 그대로 둔다.
-  const leanVx = dir * ((2 * P.halfSpan) / TITLE_NIKUO_LEAN_REF_DURATION)
-  const leanVz = P.weaveAmp * k * Math.cos(k * x) * leanVx
+  out.elapsedMs = (sinceTakeoff - ride.air) * 1000 // 착지 뒤 흐른 시간(음수 = 아직 착지 전)
+  const leanVx = dir * P.leanSpeed
+  const leanVz = slope * leanVx
   const leanAz = -P.weaveAmp * k * k * Math.sin(k * x) * leanVx * leanVx
   out.lean = out.airborne ? 0 : nikuoBikeLean(Math.hypot(leanVx, leanVz), (-leanVx * leanAz) / (leanVx * leanVx + leanVz * leanVz))
   return out
@@ -809,8 +849,17 @@ function titleNikuoTimeAt(at) {
 }
 
 const TITLE_SLTERA_TAIL_BAR = SLTERA_GLOW_PARTS.find((part) => part[0] === 'tailBar')
+// 차 모델은 바닥도 은색이라 공중에서 뒤집히면 허연 판으로 보인다(Terry 12-23) — 타이틀에서만 어두운 하부판을 덧댄다.
+const TITLE_SLTERA_UNDERBODY = new THREE.BoxGeometry(1.02, 0.02, 3.1)
+const TITLE_SLTERA_UNDERBODY_MAT = new THREE.MeshBasicMaterial({ color: 0x23283a })
 
 function TitleNikuoPassBy({ frozenAt = null }) {
+  const look = useTitleLook()
+  const aspect = useTitleAspect()
+  const ride = (aspect > 0.7 && look.rideWide) || look.ride
+  const halfSpan = titleRideHalfSpan(look, ride, aspect)
+  const carScale = ride.scale * TITLE_NIKUO_CAR_RATIO
+  const rootRef = useRef(null)
   const bikeRef = useRef(null)
   const bikeFlipRef = useRef(null)
   const carRef = useRef(null)
@@ -819,8 +868,9 @@ function TitleNikuoPassBy({ frozenAt = null }) {
   const carTrailRef = useRef(null)
   const speedRef = useRef(0)
   const leanRef = useRef(0)
+  const warmFrames = useRef(0)
   const pass = useMemo(() => ({
-    visible: false, vehicle: SLTERA_VEHICLE.BIKE, x: 0, z: 0, heading: 0, lean: 0, speed: 0, cycle: 0, u: 0,
+    visible: false, vehicle: SLTERA_VEHICLE.BIKE, x: 0, y: 0, z: 0, heading: 0, lean: 0, speed: 0, cycle: 0, u: 0,
     airborne: false, jumpHeight: 0, jumpRoll: 0, jumpRollSign: 1, elapsedMs: -1, landedMs: 0,
   }), [])
   const spin = useMemo(() => ({ x: 0, z: 0 }), [])
@@ -828,42 +878,42 @@ function TitleNikuoPassBy({ frozenAt = null }) {
     const bike = bikeRef.current
     const car = carRef.current
     if (!bike || !car) return
+    // 두 탈것의 셰이더를 처음 지나갈 때(2·9초)가 아니라 타이틀이 뜨는 순간에 준비한다 — 화면이 뜬 뒤에는 아무것도 준비하지 않는다.
+    if (warmFrames.current < 3 && (warmFrames.current += 1) === 3) state.gl?.compile?.(rootRef.current, state.camera, state.scene)
     const frozen = frozenAt != null
     const t = frozen ? titleNikuoTimeAt(frozenAt) : state.clock.elapsedTime
-    getTitleNikuoPass(t, pass)
+    getTitleNikuoPass(t, ride, halfSpan, pass)
     const isBike = pass.vehicle === SLTERA_VEHICLE.BIKE
     bike.visible = pass.visible && isBike
     car.visible = pass.visible && !isBike
     const squash = getSlteraLandingSquash(pass) * SLTERA_LANDING_SQUASH
     getSlteraJumpSpinInto(pass, spin)
-    const P = TITLE_NIKUO_PASS
     if (bike.visible) {
-      bike.position.set(pass.x, pass.jumpHeight, pass.z)
+      bike.position.set(pass.x, pass.y, pass.z)
       bike.rotation.y = pass.heading
-      bike.scale.set(P.scale * (1 + squash * 0.5), P.scale * (1 - squash), P.scale * (1 + squash * 0.5))
+      bike.scale.set(ride.scale * (1 + squash * 0.5), ride.scale * (1 - squash), ride.scale * (1 + squash * 0.5))
       if (bikeFlipRef.current) bikeFlipRef.current.rotation.x = spin.x
       leanRef.current = frozen ? pass.lean : leanRef.current + (pass.lean - leanRef.current) * (1 - Math.exp(-delta / TITLE_NIKUO_LEAN_SMOOTH_SEC))
-      speedRef.current = frozen ? 0 : pass.speed / P.scale
+      speedRef.current = frozen ? 0 : pass.speed / ride.scale
     }
     if (car.visible) {
-      car.position.set(pass.x, pass.jumpHeight, pass.z)
+      car.position.set(pass.x, pass.y, pass.z)
       car.rotation.y = pass.heading
-      car.scale.set(P.carScale * (1 + squash * 0.5), P.carScale * (1 - squash), P.carScale * (1 + squash * 0.5))
+      car.scale.set(carScale * (1 + squash * 0.5), carScale * (1 - squash), carScale * (1 + squash * 0.5))
       if (carRollRef.current) carRollRef.current.rotation.z = spin.z
     }
     const live = !frozen && pass.visible
-    sampleNikuoBikeTailTrail(trailRef.current, pass.x, pass.jumpHeight, pass.z, pass.heading, leanRef.current, P.scale, live && isBike, state.clock.elapsedTime)
+    sampleNikuoBikeTailTrail(trailRef.current, pass.x, pass.y, pass.z, pass.heading, leanRef.current, ride.scale, live && isBike, state.clock.elapsedTime)
     // 슬테라 꼬리 라이트바 잔상(게임 SlteraEvent와 같은 자리: 차 로컬 tailBar 파츠의 월드 위치).
     const carTrail = carTrailRef.current
     if (carTrail) {
-      const s = P.carScale
-      const back = TITLE_SLTERA_TAIL_BAR[2][2] * s
-      carTrail.sample(pass.x + Math.sin(pass.heading) * back, pass.jumpHeight + TITLE_SLTERA_TAIL_BAR[2][1] * s, pass.z + Math.cos(pass.heading) * back, pass.heading, (TITLE_SLTERA_TAIL_BAR[1][0] / 2) * s, live && !isBike, state.clock.elapsedTime)
+      const back = TITLE_SLTERA_TAIL_BAR[2][2] * carScale
+      carTrail.sample(pass.x + Math.sin(pass.heading) * back, pass.y + TITLE_SLTERA_TAIL_BAR[2][1] * carScale, pass.z + Math.cos(pass.heading) * back, pass.heading, (TITLE_SLTERA_TAIL_BAR[1][0] / 2) * carScale, live && !isBike, state.clock.elapsedTime)
     }
   })
   return (
-    <group name="title-nikuo-pass">
-      <group ref={bikeRef} visible={false} scale={TITLE_NIKUO_PASS.scale}>
+    <group name="title-nikuo-pass" ref={rootRef}>
+      <group ref={bikeRef} visible={false} scale={ride.scale}>
         <group ref={bikeFlipRef} position={[0, NIKUO_BIKE_FLIP_PIVOT_Y, 0]}>
           <group position={[0, -NIKUO_BIKE_FLIP_PIVOT_Y, 0]}>
             <NikuoBike speedRef={speedRef} leanRef={leanRef} />
@@ -871,10 +921,11 @@ function TitleNikuoPassBy({ frozenAt = null }) {
         </group>
       </group>
       <SlteraTailTrail ref={trailRef} />
-      <group ref={carRef} visible={false} scale={TITLE_NIKUO_PASS.carScale}>
+      <group ref={carRef} visible={false} scale={carScale}>
         <group ref={carRollRef} position={[0, SLTERA_ROLL_PIVOT_Y, 0]}>
           <group position={[0, -SLTERA_ROLL_PIVOT_Y, 0]}>
             <SlteraCar />
+            <mesh name="nikuo-car-underbody" geometry={TITLE_SLTERA_UNDERBODY} material={TITLE_SLTERA_UNDERBODY_MAT} position={[0, 0.19, 0]} renderOrder={2} dispose={null} />
           </group>
         </group>
       </group>
@@ -884,61 +935,50 @@ function TitleNikuoPassBy({ frozenAt = null }) {
 }
 
 // 춤추는 도지 위치에 래퍼를 두어 갸웃 동작의 회전 중심이 도지 발밑이 되게 한다. 도지 자체 춤은 그대로다.
-function TitleIdleDoge({ idleId, position, ...dogeProps }) {
+function TitleIdleDoge({ idleId, ...dogeProps }) {
+  const { position, scale, yaw } = useTitleLook().cast[idleId]
   const { ref: idleRef, rig: idleRig } = useTitleIdle(idleId)
   return (
     <group position={position}>
       <group ref={idleRef}>
-        <DancingDoge position={[0, 0, 0]} {...dogeProps} idleRig={idleRig} />
+        <DancingDoge position={[0, 0, 0]} scale={scale} yaw={yaw} {...dogeProps} idleRig={idleRig} />
       </group>
     </group>
   )
 }
 
 // 2026-11-15 Terry: "이미 만든 프랍, 에셋들 절대 지우지 마. 무료 에셋과 혼용해라."
-// 우리 책상 2·의자 2는 원래 자리·회전·크기·변형 그대로 두고, KayKit 의자 1·책상 1을 빈 바닥에 덧붙인다.
-export const TITLE_KAYKIT_EXTRA_PROPS = Object.freeze([
-  // 왼쪽: 우리 엎어진 책상(-2.78, 0.95) 뒤, E03Far(-2.45, -1.38)와 우리 의자(-1.72, 0.12) 사이 빈 자리.
-  Object.freeze({ kind: 'classroomChair', variant: 'tilted', position: [-2.95, 0.02, -0.4], rotation: [0, 0.6, 0], scale: 0.8 }),
-  // 오른쪽 뒤: 우리 버려진 책상(2.62, -1.08) 뒤, E02Far(1.52, -1.9)·B03(0.3, -3.3)과 떨어진 빈 자리.
-  Object.freeze({ kind: 'classroomDesk', variant: 'abandoned', position: [2.4, 0.05, -2.9], rotation: [0, -0.5, 0], scale: 0.72 }),
-])
+// 우리 책상 2·의자 2 + KayKit 의자 1·책상 1. 모습은 자리·회전·크기만 준다(하나라도 빠지면 테스트가 막는다).
+export const TITLE_PROPS = Object.freeze({
+  deskOverturned: <ClassroomDesk variant="overturned" />,
+  chairTilted: <ClassroomChair variant="tilted" />,
+  chairOverturned: <ClassroomChair variant="overturned" />,
+  deskAbandoned: <ClassroomDesk variant="abandoned" />,
+  kaykitChair: <KaykitPropModel kind="classroomChair" variant="tilted" />,
+  kaykitDesk: <KaykitPropModel kind="classroomDesk" variant="abandoned" />,
+})
 
-function TitleClassroomProps() {
+// 움직이지 않는 소품과 서 있는 학생 셋. 모델이 다 온 뒤 재질별로 묶어 그리기 호출을 줄인다(늦게 온 GLB까지 세 번 훑고 멈춘다).
+// Studio 미리보기에서는 묶지 않는다 — 부품 하나하나를 고쳐 볼 수 있어야 한다.
+function TitleClassroomProps({ batch }) {
+  const { props, propsSway, cast: { students } } = useTitleLook()
   const ref = useRef()
-  // STUDIO_OUTER_MOTION_ONLY — 이 useFrame은 StudioTunedGroup의 바깥 그룹만 움직인다.
-  // 스튜디오 파츠는 건드리지 않으므로 튜닝을 덮어쓰지 않고 부모 변형으로 곱해질 뿐이다.
+  const frameRef = useRef(0)
+  const batches = useMemo(() => [], [])
   useFrame((state) => {
-    if (!ref.current) return
-    ref.current.rotation.y = -0.06 + Math.sin(state.clock.elapsedTime * 0.9) * 0.015
+    if (propsSway && ref.current) ref.current.rotation.y = propsSway[0] + Math.sin(state.clock.elapsedTime * 0.9) * propsSway[1]
+    const frame = (frameRef.current += 1)
+    if (batch && ref.current && (frame === 30 || frame === 90 || frame === 240)) batches.push(...batchTitleStaticMeshes(ref.current))
   })
+  useEffect(() => () => batches.forEach((mesh) => mesh.geometry.dispose()), [batches])
 
   return (
     <group ref={ref}>
-      <group position={[-2.78, 0.02, 0.95]} rotation={[0, 0.42, -0.06]} scale={0.72}>
-        <ClassroomDesk variant="overturned" />
-      </group>
-      <group position={[2.42, 0.02, 0.48]} rotation={[0, -0.36, 0.04]} scale={1.02}>
-        <ClassroomChair variant="tilted" />
-      </group>
-      <group position={[-1.72, 0.02, 0.12]} rotation={[0, 0.9, 0]} scale={0.84}>
-        <ClassroomChair variant="overturned" />
-      </group>
-      <group position={[2.62, 0.05, -1.08]} rotation={[0, -0.78, 0]} scale={0.84}>
-        <ClassroomDesk variant="abandoned" />
-      </group>
-      {TITLE_KAYKIT_EXTRA_PROPS.map(({ kind, variant, position, rotation, scale }) => (
-        <group key={`title-kaykit-${kind}`} position={position} rotation={rotation} scale={scale}>
-          <KaykitPropModel kind={kind} variant={variant} />
-        </group>
+      {Object.entries(TITLE_PROPS).map(([id, model]) => (
+        <group key={id} name={`title-prop-${id}`} position={props[id].position} rotation={props[id].rotation} scale={props[id].scale}>{model}</group>
       ))}
-      {TITLE_STANDING_STUDENTS.map(({ position, rotationY }, index) => (
-        <group
-          key={`title-standing-student-${index}`}
-          position={position}
-          rotation={[0, rotationY, 0]}
-          scale={0.4}
-        >
+      {students.map(([x, y, z, yaw]) => (
+        <group key={x} name="title-student" position={[x, y, z]} rotation={[0, yaw, 0]} scale={0.4}>
           <group rotation={[-Math.PI / 2, 0, 0]}>
             <UnconsciousStudent variant="faceUp" />
           </group>
@@ -969,29 +1009,6 @@ function SpeedStreak({ position, scale, delay = 0 }) {
     <mesh ref={ref} position={position} rotation={[-Math.PI / 2, 0, 0]} material={mat} renderOrder={2}>
       <planeGeometry args={scale} />
     </mesh>
-  )
-}
-
-function ExitGlow() {
-  const ref = useRef()
-  const poolRef = useRef()
-  const mat = useMemo(() => new THREE.MeshBasicMaterial({ color: 0xfff3ba, transparent: true, opacity: 0.5, depthWrite: false }), [])
-  const poolMat = useMemo(() => new THREE.MeshBasicMaterial({ color: 0xffe6a8, transparent: true, opacity: 0.22, depthWrite: false }), [])
-  useFrame((state) => {
-    const pulse = Math.sin(state.clock.elapsedTime * 1.6)
-    if (ref.current) ref.current.material.opacity = 0.46 + pulse * 0.1
-    if (poolRef.current) poolRef.current.material.opacity = 0.2 + pulse * 0.06
-  })
-
-  return (
-    <group>
-      <mesh ref={ref} position={[0, 1.35, -4.35]} material={mat}>
-        <boxGeometry args={[1.475, 1.15, 0.08]} />
-      </mesh>
-      <mesh ref={poolRef} position={[0, 0.015, -3.4]} rotation={[-Math.PI / 2, 0, 0]} material={poolMat} renderOrder={1}>
-        <circleGeometry args={[2.6, 36]} />
-      </mesh>
-    </group>
   )
 }
 
@@ -1029,25 +1046,16 @@ export function inspectTitleSceneObject(event) {
 }
 
 export default function TitleScene3D({
+  look = DEFAULT_TITLE_LOOK,
   studioGroupRef = null,
   studioTuning = null,
   reducedEffects = false,
 }) {
-  // 크리스마스 밤 여부는 마운트 때 한 번(타이틀은 화면 전환마다 다시 마운트된다).
-  const [christmasNight] = useState(() => isChristmasNightTitle())
-  const light = christmasNight ? TITLE_CHRISTMAS_NIGHT : TITLE_DAYLIGHT
-  const floorMat = useMemo(() => {
-    const mat = createTitlePlayfieldMaterial()
-    if (christmasNight) mat.color.multiply(new THREE.Color(TITLE_CHRISTMAS_NIGHT.floorTint))
-    return mat
-  }, [christmasNight])
-  const floorShadowMat = useMemo(() => new THREE.ShadowMaterial({ opacity: TITLE_FLOOR_SHADOW_OPACITY, depthWrite: false }), [])
-  useEffect(() => () => {
-    floorMat.map?.dispose()
-    floorMat.dispose()
-    floorShadowMat.dispose()
-  }, [floorMat, floorShadowMat])
-  const doorMat = useMemo(() => toonMat(0x805947, 0.05), [])
+  // 계절은 마운트 때 한 번(타이틀은 화면 전환마다 다시 마운트된다).
+  const [season] = useState(() => readTitleSeason(look))
+  const stage = look.stage(season)
+  const { light } = stage
+  const lookValue = useMemo(() => ({ look, stage }), [look, stage])
   const studioMode = studioTuning != null
   const idleRegistry = useMemo(() => [], [])
   // DEV 전용 미리보기 덮어쓰기(?qaTitleBosses·?qaTitleOutfit·?qaTitleNikuoAt). 프로덕션에서는 null.
@@ -1061,75 +1069,68 @@ export default function TitleScene3D({
   const playerOutfit = useMemo(() => qa?.outfit ?? loadPlayerOutfit(), [qa, authUid, progressStatus])
   // Studio 미리보기는 계정과 무관하게 오늘의 세 보스로 고정한다.
   const bossLineup = useTitleBossLineup(!studioMode, studioMode ? null : (qa?.bosses ?? null))
-  const bossCast = useMemo(() => resolveTitleBossCast(bossLineup), [bossLineup])
+  const bossCast = useMemo(() => resolveTitleBossCast(bossLineup, look), [bossLineup, look])
   const studioTransform = studioMode ? getStudioTransformProps(studioTuning) : getStudioTransformProps()
   const titleSceneRootPosition = getTitleSceneRootPosition(studioTransform)
+  const { Scenery } = look
 
   const sceneRoot = (
     <group
       ref={studioGroupRef}
       onPointerDown={inspectTitleSceneObject}
-      rotation={[studioTransform.rotation[0], -0.09 + studioTransform.rotation[1], studioTransform.rotation[2]]}
+      rotation={[studioTransform.rotation[0], look.rootYaw + studioTransform.rotation[1], studioTransform.rotation[2]]}
       position={titleSceneRootPosition}
       scale={studioTransform.scale}
     >
-      <mesh position={TITLE_FLOOR_POSITION} rotation={[-Math.PI / 2, 0, 0]} material={floorMat} renderOrder={-2}>
-        <planeGeometry args={TITLE_FLOOR_SIZE} />
-      </mesh>
-      <mesh receiveShadow position={[TITLE_FLOOR_POSITION[0], TITLE_FLOOR_POSITION[1] + 0.005, TITLE_FLOOR_POSITION[2]]} rotation={[-Math.PI / 2, 0, 0]} material={floorShadowMat} renderOrder={-1}>
-        <planeGeometry args={TITLE_FLOOR_SIZE} />
-      </mesh>
-      <mesh receiveShadow position={[0, 1.3, -4.62]} material={doorMat}>
-        <boxGeometry args={[1.7, 1.3, 0.32]} />
-      </mesh>
-
-      <ExitGlow />
-      <TitleClassroomProps />
-      {christmasNight && <TitleChristmasDecor reducedEffects={reducedEffects} />}
-      <SpeedStreak position={[-0.98, 0.055, 1.9]} scale={[0.11, 1.8]} delay={0.3} />
-      <SpeedStreak position={[0.02, 0.055, 1.3]} scale={[0.09, 2.25]} delay={1.0} />
-      <SpeedStreak position={[1.06, 0.055, 0.98]} scale={[0.1, 1.75]} delay={1.7} />
+      <Scenery season={season} />
+      <TitlePropShade>
+        <TitleClassroomProps batch={!studioMode} />
+        {season.christmas && <TitleChristmasDecor reducedEffects={reducedEffects} />}
+      </TitlePropShade>
+      {look.streaks.map(([position, scale], i) => <SpeedStreak key={i} position={position} scale={scale} delay={0.3 + i * 0.7} />)}
 
       <TitleCharacterOutlineGroup>
-        <TitleFarBackgroundStory reducedEffects={reducedEffects} />
-        {bossCast.map(({ key, type, position, scale, delay, idleId }) => (
-          <TitleBossZombie key={key} type={type} position={position} scale={scale} delay={delay} idleId={idleId} />
-        ))}
-        <TitleZombie idleId="zombieE03Far" position={[-2.45, 0.22, -1.38]} delay={0.4} scale={0.58} type="E03" />
-        <TitleZombie idleId="zombieE02Far" position={[1.52, 0.2, -1.9]} delay={1.6} scale={0.52} type="E02" />
-        <TitleZombie idleId="zombieE01" position={[-1.5, 0.22, -0.83]} delay={0.2} scale={0.7} type="E01" />
-        <TitleZombie idleId="zombieE02" position={[1.4, 0.2, -1.12]} delay={1.0} scale={0.62} type="E02" />
-        <TitleZombie idleId="zombieE03" position={[-0.5, 0.18, -1.9]} delay={2.1} scale={0.52} type="E03" />
-        <TitleMatildaPursuer position={[1.04, 0.36, -1.89]} delay={1.8} scale={1.44} />
-        <TitleIdleDoge idleId="dogeTwist" position={[-0.9, 0.0, 0.88]} dance="twist" delay={0} scale={0.92} yaw={0.42} paused={reducedEffects} />
-        <TitleIdleDoge idleId="dogeDisco" position={[1.74, 0.0, 1.18]} dance="disco" delay={1.15} scale={0.92} yaw={-0.5} paused={reducedEffects} />
-        <TitleCompanions />
+        <TitleShadeGroup row="back">
+          <TitleFarBackgroundStory reducedEffects={reducedEffects} />
+        </TitleShadeGroup>
+        {bossCast.map(({ key, ...boss }) => <TitleBossZombie key={key} {...boss} />)}
+        {TITLE_ZOMBIES.map(([idleId, type, delay]) => <TitleZombie key={idleId} idleId={idleId} type={type} delay={delay} />)}
+        <TitleMatildaPursuer delay={1.8} />
+        <TitleShadeGroup row="front">
+          <TitleIdleDoge idleId="dogeTwist" dance="twist" delay={0} paused={reducedEffects} />
+          <TitleIdleDoge idleId="dogeDisco" dance="disco" delay={1.15} paused={reducedEffects} />
+          <TitleCompanions />
+        </TitleShadeGroup>
       </TitleCharacterOutlineGroup>
       {/* 니쿠오는 캐릭터 외곽선 그룹 밖: 바이크·니쿠오는 자기 외곽선 헐을 쓰고, 잔상 효과에는 외곽선이 없다. 움직임 줄이기에서는 없다. */}
-      {!reducedEffects && <TitleNikuoPassBy frozenAt={qa?.nikuoAt ?? null} />}
+      <TitlePropShade row="ride">
+        {!reducedEffects && <TitleNikuoPassBy frozenAt={qa?.nikuoAt ?? null} />}
+      </TitlePropShade>
       {/* 감염 안 된 사람 구경꾼(Kenney Mini 원래 색). 목록이 비어 있으면 null — 지금은 구조만 있다(lib/miniHumanRoster.js). */}
       <MiniHumanLayer placements={getMiniHumanPlacements('title')} stencilRef={TITLE_CHARACTER_STENCIL_REF} />
     </group>
   )
 
   return (
+    <TitleLookContext.Provider value={lookValue}>
     <TitleIdleContext.Provider value={idleRegistry}>
       <TitleCameraRig />
       <TitleIdleDriver registry={idleRegistry} reducedEffects={reducedEffects} />
-      {/* 맑은 방과후 낮: 안개 없음, 하늘색 반구광 + 왼쪽 위 따뜻한 햇빛(그림자 1장 그대로) + 약한 뒤쪽 보조광.
-          크리스마스 밤(기간 한정): 같은 광원 4개를 TITLE_CHRISTMAS_NIGHT 값으로 — 달빛 키 + 등불색 보조광. */}
-      <hemisphereLight args={[light.skyColor, light.groundColor, light.hemisphereIntensity]} />
-      <directionalLight position={light.sunPosition ?? [-5, 10, 6]} intensity={light.sunIntensity} color={light.sunColor} castShadow />
-      <directionalLight position={[2, 4, -5]} intensity={light.backFillIntensity} color={light.backFillColor} />
-      <pointLight position={[0, 1.1, -3.7]} intensity={light.exitLightIntensity ?? 3} color={0xffdf9a} distance={8} decay={2} />
+      {/* 광원은 모습마다 값만 다르고 늘 네 개, 그림자 1장: 반구광 + 키 라이트 + 뒤쪽 보조광 + 출구 불빛. 안개 없음. */}
+      <hemisphereLight args={light.sky} />
+      <directionalLight position={light.sun.position} intensity={light.sun.intensity} color={light.sun.color} castShadow>
+        {light.shadowBox && <orthographicCamera attach="shadow-camera" args={light.shadowBox} />}
+      </directionalLight>
+      <directionalLight position={light.back.position} intensity={light.back.intensity} color={light.back.color} />
+      <pointLight position={light.door.position} intensity={light.door.intensity} color={light.door.color} distance={light.door.distance} decay={2} />
 
-      <group position={[TITLE_CAST_SHIFT_X, 0, 0]}>
+      <group position={[look.castShiftX, 0, 0]}>
       {studioMode ? (
         <>
           <StudioTuningPreviewProvider>
             {sceneRoot}
           </StudioTuningPreviewProvider>
-          <group rotation={[0, -0.09, 0]} position={[0, -1.15, 0]}>
+          <group rotation={[0, look.rootYaw, 0]} position={TITLE_SCENE_BASE_POSITION}>
             <StudioTuningRuntimeProvider>
               <TitlePlayer reducedEffects={reducedEffects} />
             </StudioTuningRuntimeProvider>
@@ -1140,7 +1141,7 @@ export default function TitleScene3D({
           <StudioTunedGroup itemId="title-scene">
             {sceneRoot}
           </StudioTunedGroup>
-          <group rotation={[0, -0.09, 0]} position={[0, -1.15, 0]}>
+          <group rotation={[0, look.rootYaw, 0]} position={TITLE_SCENE_BASE_POSITION}>
             <TitlePlayer reducedEffects={reducedEffects} outfit={playerOutfit} />
           </group>
         </StudioTuningSnapshotProvider>
@@ -1148,5 +1149,6 @@ export default function TitleScene3D({
       </group>
       {/* 세팅값은 동결 스냅샷(src/title/studioSnapshot.json)에서 온다 — Firebase 대기 없이 항상 렌더. */}
     </TitleIdleContext.Provider>
+    </TitleLookContext.Provider>
   )
 }

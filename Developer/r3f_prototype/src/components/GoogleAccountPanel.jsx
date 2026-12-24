@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useAuthStore } from '../store/useAuthStore.js'
 import { isProjectMaster } from '../lib/projectAdmin.js'
 import { paperSticker, schoolButton, schoolPanel, sunnyPalette, uiBorders, uiPalette, uiShadows, uiType } from '../lib/uiStyle.js'
@@ -18,7 +18,8 @@ export const TITLE_ACCOUNT_CARD_NARROW_WIDTH = 'min(218px, calc(100% - 188px))'
 // TITLE_INTRO_CSS) 카드가 첫 줄을 좌우 14px 여백만 두고 다 쓴다.
 export const TITLE_ACCOUNT_CARD_LANDSCAPE_WIDTH = 'min(300px, calc(100% - 28px))'
 
-export default function GoogleAccountPanel({ compact = false }) {
+// compactStyle: 타이틀 모습의 화면 옷이 로그인 전 작은 버튼에 덮어쓰는 스타일(src/title/looks/lobbyChrome.jsx).
+export default function GoogleAccountPanel({ compact = false, compactStyle }) {
   const status = useAuthStore((s) => s.status)
   const user = useAuthStore((s) => s.user)
   const error = useAuthStore((s) => s.error)
@@ -31,6 +32,15 @@ export default function GoogleAccountPanel({ compact = false }) {
     initializeAuth()
   }, [initializeAuth])
 
+  // 로그아웃이 실패하면(저장 실패로 멈춤 = false, 네트워크 오류 = status 'error') 계정은 그대로 남아 있다 — 카드 안에 알린다.
+  const [signOutFailedUid, setSignOutFailedUid] = useState(null)
+  const handleSignOut = async () => {
+    setSignOutFailedUid(null)
+    const result = await signOutOfGoogle()
+    const after = useAuthStore.getState()
+    if (after.user && (result === false || after.status === 'error')) setSignOutFailedUid(after.user.uid)
+  }
+
   return (
     <GoogleAccountPanelView
       status={status}
@@ -38,15 +48,17 @@ export default function GoogleAccountPanel({ compact = false }) {
       error={error}
       signingIn={signingIn}
       onSignIn={signInWithGoogle}
-      onSignOut={signOutOfGoogle}
+      onSignOut={handleSignOut}
+      signOutFailed={Boolean(user?.uid) && signOutFailedUid === user.uid}
       compact={compact}
+      compactStyle={compactStyle}
     />
   )
 }
 
-export function GoogleAccountPanelView({ status, user, error, signingIn, onSignIn, onSignOut, compact = false }) {
+export function GoogleAccountPanelView({ status, user, error, signingIn, onSignIn, onSignOut, signOutFailed = false, compact = false, compactStyle }) {
   useT()
-  const signedIn = status === 'signedIn' && user
+  const signedIn = user && (status === 'signedIn' || signOutFailed)
   const disabled = status === 'unconfigured' || status === 'checking' || signingIn
   const label = getPanelLabel(status, signingIn)
 
@@ -57,7 +69,7 @@ export function GoogleAccountPanelView({ status, user, error, signingIn, onSignI
         <button
           type="button"
           className="google-account-action"
-          style={styles.compactButton}
+          style={{ ...styles.compactButton, ...compactStyle }}
           disabled={disabled}
           aria-label={signingIn ? t('account.signingIn') : t('account.signIn')}
           title={status === 'error' ? (error || t('account.detail.error')) : t('account.signIn')}
@@ -84,11 +96,18 @@ export function GoogleAccountPanelView({ status, user, error, signingIn, onSignI
           <span className="google-account-avatar" style={styles.avatarFallback}>G</span>
         )}
         <span className="google-account-copy" style={styles.copy}>
-          <strong style={styles.title}>{signedIn ? (user.displayName || t('account.google')) : label}</strong>
-          <span className="google-account-detail" style={styles.detail}>
-            {signedIn ? (user.email || t('account.linked')) : getPanelDetail(status, error)}
-          </span>
-          {signedIn && isProjectMaster(user) && <span className="google-account-badge" style={styles.masterBadge}>{t('account.master')}</span>}
+          {/* 실패 알림은 이름·이메일 자리에 들어간다 — 카드 높이가 그대로라 아래 로고를 덮지 않는다. */}
+          {signOutFailed ? (
+            <span role="alert" data-account-logout-failed style={styles.logoutFailed}>{t('account.logoutFailed')}</span>
+          ) : (
+            <>
+              <strong style={styles.title}>{signedIn ? (user.displayName || t('account.google')) : label}</strong>
+              <span className="google-account-detail" style={styles.detail}>
+                {signedIn ? (user.email || t('account.linked')) : getPanelDetail(status, error)}
+              </span>
+              {signedIn && isProjectMaster(user) && <span className="google-account-badge" style={styles.masterBadge}>{t('account.master')}</span>}
+            </>
+          )}
         </span>
       </div>
       {signedIn ? (
@@ -294,6 +313,15 @@ const styles = {
     fontSize: 10,
     lineHeight: 1.15,
     fontWeight: 800,
+  },
+  logoutFailed: {
+    display: 'block',
+    whiteSpace: 'pre-line',
+    wordBreak: 'keep-all',
+    color: '#b3141c',
+    fontSize: 11,
+    lineHeight: 1.2,
+    fontWeight: uiType.weightHeavy,
   },
   masterBadge: {
     display: 'inline-block',

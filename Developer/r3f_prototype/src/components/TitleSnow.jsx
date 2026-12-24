@@ -177,6 +177,9 @@ const VERTEX_SHADER = /* glsl */ `
     vec2 p = rotate2(position.xy * sizePx, phase + uTime * aMotion.z);
 
     gl_Position = vec4(x + p.x * toNdc.x, y + p.y * toNdc.y, 0.0, 1.0);
+    #ifdef SNOW_BEHIND
+      gl_Position.z = 0.9999;
+    #endif
 
     float variant = floor(aSeed.w + 0.5);
     vec2 cell = vec2(mod(variant, 2.0), floor(variant / 2.0));
@@ -240,6 +243,7 @@ export function createTitleSnow({
   random = seededRandom(),
   createCanvas = () => (typeof document !== 'undefined' ? document.createElement('canvas') : null),
   gameplay = false,
+  behind = false, // 새 타이틀 모습: 3D 장면(출연진·바닥) 뒤, 하늘에만 내린다 — 큰 결정이 얼굴을 덮지 않는다.
 } = {}) {
   const canvas = createCanvas()
   if (canvas) drawSnowflakeAtlas(canvas)
@@ -280,6 +284,10 @@ export function createTitleSnow({
     depthTest: false,
     depthWrite: false,
   })
+  if (behind) {
+    material.defines = { SNOW_BEHIND: 1 }
+    material.depthTest = true
+  }
   if (gameplay) {
     material.defines = { GAMEPLAY_SNOW: 1 }
     material.stencilWrite = true // three.js: 스텐실 테스트 켜기. 버퍼는 Keep으로 건드리지 않는다.
@@ -319,15 +327,15 @@ export function createTitleSnow({
 
 // count: 정하면 그 개수(게임 화면 눈은 훨씬 적게 — ChristmasGameplayLayer). 생략하면 타이틀 기본 개수.
 // gameplay: 게임 화면 눈(ChristmasGameplayLayer)만 true. 타이틀은 넘기지 않는다.
-export default function TitleSnow({ reducedMotion = false, count = null, gameplay = false }) {
+export default function TitleSnow({ reducedMotion = false, count = null, gameplay = false, behind = false }) {
   const width = useThree((state) => state.size.width)
   const height = useThree((state) => state.size.height)
   const getState = useThree((state) => state.get)
   // 개수는 처음 마운트할 때 정한다(창 크기 바뀔 때마다 다시 만들지 않는다).
   const snow = useMemo(() => {
     const size = getState?.()?.size ?? {}
-    return createTitleSnow({ count: count ?? titleSnowCount({ width: size.width, height: size.height, reducedMotion }), gameplay })
-  }, [getState, reducedMotion, count, gameplay])
+    return createTitleSnow({ count: count ?? titleSnowCount({ width: size.width, height: size.height, reducedMotion }), gameplay, behind })
+  }, [getState, reducedMotion, count, gameplay, behind])
   useEffect(() => () => snow.dispose(), [snow])
   useEffect(() => {
     snow.setViewport(width, height)

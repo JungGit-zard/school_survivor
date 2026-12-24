@@ -302,6 +302,7 @@ export default {
   'account.linked': '계정 연결됨',
   'account.master': '신',
   'account.logout': '로그아웃',
+  'account.logoutFailed': '로그아웃 실패\n다시 눌러 주세요',
   'account.signingIn': '로그인 중...',
   'account.signInShort': '로그인',
   'account.signIn': 'Google 로그인',

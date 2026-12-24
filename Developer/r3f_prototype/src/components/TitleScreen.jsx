@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import GoogleAccountPanel from './GoogleAccountPanel.jsx'
 import { ZOMBIE_BOARD_COPY } from './zombieBoardCopy.js'
 import TitleSceneCanvas from './TitleSceneCanvas.jsx'
@@ -24,6 +24,9 @@ import {
 import { acquireStreamingBgm } from '../lib/streamingBgm.js'
 import { TITLE_BGM_URL as titleBgmUrl } from '../lib/titleBgm.js'
 import { isLatestUpdateNoteFresh } from '../data/updateNotesLatest.js'
+import LobbyIcon from './LobbyIcons.jsx'
+import { pickTitleLook, rememberTitleLook } from '../title/looks/index.js'
+import { readTitleQaOverrides } from '../lib/titleQaOverrides.js'
 
 // 업데이트 노트 시트는 본문이 커서(ko/en/ja 170여 줄) 버튼을 누를 때만 불러온다.
 const loadUpdateNotesModal = () => import('./UpdateNotesModal.jsx')
@@ -167,8 +170,8 @@ function TitleLetter({ config, total }) {
       className="title-intro-letter"
       data-title-char={config.char}
       style={{
-        ...styles.titleLetter,
-        transform: `translateY(${config.lift}px) rotate(${config.rotate}deg)`,
+        ...baseStyles.titleLetter,
+        transform: `translateY(${config.lift}px) rotate(${config.rotate}deg) scaleY(var(--title-letter-stretch, 1))`,
         animationDelay: `${titleLetterDelayMs(config.order, total)}ms`,
       }}
     >
@@ -219,6 +222,14 @@ export default function TitleScreen({
   const t = useT()
   const locale = useLocale()
   const currentLocaleLabel = (LOCALE_OPTIONS.find((option) => option.id === (locale || 'ko')) || LOCALE_OPTIONS[0]).label
+  // 타이틀 모습은 열릴 때마다 하나(Terry 12-23 "랜덤으로 나오게 해"). 배경·3D·로고·버튼이 첫 그림부터 같은 모습을 받는다.
+  const [look] = useState(() => pickTitleLook({ pinned: readTitleQaOverrides()?.look }))
+  useEffect(() => rememberTitleLook(look.id), [look])
+  const { chrome } = look
+  const styles = useMemo(() => dressStyles(chrome), [chrome])
+  const LogoFilter = chrome?.LogoFilter ?? ChalkFilterDefs
+  const onBoard = look.logo === 'board'
+  const letterStretch = chrome?.letterStretch[locale || 'ko']
   const [cheatOpen, setCheatOpen] = useState(false)
   const [languageMenuOpen, setLanguageMenuOpen] = useState(false)
   const [updateNotesOpen, setUpdateNotesOpen] = useState(false)
@@ -390,18 +401,20 @@ export default function TitleScreen({
   }
 
   return (
-    <div style={styles.root} data-title-account={authUser?.uid ? '' : undefined}>
-      <style data-title-intro-css>{TITLE_INTRO_CSS}</style>
-      <ChalkFilterDefs />
-      <TitleBackdrop />
+    <div style={styles.root} data-title-look={look.id} data-title-account={authUser?.uid ? '' : undefined}>
+      <style data-title-intro-css>{chrome ? TITLE_INTRO_CSS + chrome.css : TITLE_INTRO_CSS}</style>
+      <LogoFilter />
+      <TitleBackdrop look={look} />
       <TitleSceneCanvas
+        look={look}
         className="title-intro-scene"
         style={{ ...styles.canvas, animationDelay: '1500ms' }}
       />
 
-      <GoogleAccountPanel compact />
+      <GoogleAccountPanel compact compactStyle={styles.accountButton} />
       <a href={`/landing?lang=${encodeURIComponent(locale || 'ko')}#inquiry`} data-title-contact className="title-main-action title-sticker" style={{
         ...styles.contactLink,
+        ...(locale === 'ja' ? styles.contactLinkJa : {}),
         ...(cheatMenuButtonVisible ? { top: 'max(66px, calc(env(safe-area-inset-top, 0px) + 60px))' } : {}),
       }}>{(ZOMBIE_BOARD_COPY[locale] || ZOMBIE_BOARD_COPY.ko).contact}</a>
       <div
@@ -468,10 +481,19 @@ export default function TitleScreen({
         </button>
       )}
       {slteraToggleRevealed && <SlteraMasterTitleToggle />}
-      <div className={authUser?.uid ? 'title-content title-content--account' : 'title-content'} style={styles.content}>
-        <div aria-hidden="true" data-title-service-name style={styles.serviceName}>{t('title.serviceName')}</div>
-        <div data-title-board style={styles.board}>
-          <h1 aria-label={t('title.serviceName')} style={{ ...styles.title, fontSize: titleHeadingFontSize(t('title.fontSize'), titleWords) }}>
+      {/* 로고: 칠판(board)에 쓰거나, 칠판 없이 밤하늘(sky)에 바로 얹는다 — 모습이 고른다. 글자는 같다. */}
+      <div className={authUser?.uid ? 'title-content title-content--account' : 'title-content'} style={onBoard ? styles.content : { ...styles.content, ...styles.contentSky }}>
+        {/* 이름표 리본은 예전 칠판(운동장)에만 — 같은 글자를 크게 키운 새 로고 위에서는 글자를 덮는다. */}
+        {!chrome && <div aria-hidden="true" data-title-service-name style={styles.serviceName}>{t('title.serviceName')}</div>}
+        <div data-title-board={look.logo} style={onBoard ? styles.board : styles.logoSky}>
+          <h1
+            aria-label={t('title.serviceName')}
+            style={{
+              ...styles.title,
+              fontSize: titleHeadingFontSize(chrome?.fontSize[locale || 'ko'] ?? t('title.fontSize'), titleWords),
+              ...(letterStretch ? { '--title-letter-stretch': `calc(${letterStretch} * var(--title-squash, 1))`, lineHeight: 'var(--title-letter-stretch)' } : {}),
+            }}
+          >
             <span style={{ ...styles.titleAccent, ...styles.titleWord }}>
               {titleWords.accent.map((config) => (
                 <TitleLetter key={`${config.char}-${config.order}`} config={config} total={titleLetterTotal} />
@@ -486,15 +508,17 @@ export default function TitleScreen({
           <svg className="title-chalk-underline" viewBox="0 0 200 10" preserveAspectRatio="none" aria-hidden="true" focusable="false" style={styles.underline}>
             <path d="M3 6 C40 2 78 8 116 4 C146 1 172 7 197 4" pathLength="1" fill="none" stroke={P.orange} strokeWidth="3" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
           </svg>
-          <p className="title-subtitle" style={styles.subtitle}>{t('title.subtitle')}</p>
-          <div aria-hidden="true" style={styles.chalkTray}>
-            <span style={styles.chalkPiece} />
-            <span style={{ ...styles.chalkPiece, ...styles.chalkPieceOrange }} />
-          </div>
+          <p className="title-subtitle" style={onBoard ? styles.subtitle : { ...styles.subtitle, ...styles.subtitleSky }}>{t('title.subtitle')}</p>
+          {onBoard && (
+            <div aria-hidden="true" style={styles.chalkTray}>
+              <span style={styles.chalkPiece} />
+              <span style={{ ...styles.chalkPiece, ...styles.chalkPieceOrange }} />
+            </div>
+          )}
         </div>
       </div>
 
-        <div style={styles.actions}>
+      <div className="title-actions" style={styles.actions}>
         <div className="title-main-stack" style={styles.mainActionStack}>
           <button
             type="button"
@@ -505,7 +529,7 @@ export default function TitleScreen({
             aria-busy={mainActionBusy ? 'true' : undefined}
             onClick={handleStartClick}
           >
-            {mainActionBusy ? t('account.signingIn') : t('title.start')}
+            {mainActionBusy ? t('account.signingIn') : chrome ? <><LobbyIcon name="play" size={30} /><span>{t('title.start')}</span></> : t('title.start')}
           </button>
           {/* 업데이트 노트(Terry 12-04)는 홈페이지로 쪽지 옆 같은 줄 — 칠판 리본·윗줄 스티커를 가리지 않고 높이도 늘리지 않는다. */}
           <div style={styles.secondaryRow}>
@@ -596,7 +620,14 @@ function normalizeRevealCheatKey(key) {
   return lower >= 'a' && lower <= 'z' ? lower : null
 }
 
-const styles = {
+// 모습의 화면 옷(chrome)이 있으면 기본 스타일 위에 달라지는 것만 덮어쓴다.
+function dressStyles(chrome) {
+  if (!chrome) return baseStyles
+  const dressed = Object.entries(chrome.styles).map(([key, over]) => [key, { ...baseStyles[key], ...over }])
+  return { ...baseStyles, ...Object.fromEntries(dressed) }
+}
+
+const baseStyles = {
   // 문의 스티커 왼쪽, 같은 맨 윗줄. 칠판이 위쪽(66px)부터 시작해도 겹치지 않는다(2026-11-03).
   // 높이 480px 이하의 좁은 프레임(가로 화면 219px)은 한 줄에 다 안 들어가 문의 아래 열로 돌아간다(CSS).
   languageAnchor: {
@@ -679,6 +710,8 @@ const styles = {
     textDecoration: 'none',
     zIndex: 3,
   },
+  // 일본어 「お問い合わせ」 여섯 글자가 72px 버튼 한 줄에 들어가게(두 줄로 접히던 문제).
+  contactLinkJa: { padding: '6px 0', fontSize: 11, letterSpacing: '-0.4px', whiteSpace: 'nowrap', overflowWrap: 'normal' },
   root: {
     position: 'relative',
     width: '100%',

@@ -15,6 +15,10 @@ import { TERMS_VERSION, PRIVACY_VERSION } from '../lib/legalDocuments.js'
 import { load as loadPlayerRecords } from '../lib/playerRecords.js'
 import { useAuthStore, _resetAuthStoreForTests } from '../store/useAuthStore.js'
 import { useGameStore } from '../store/useGameStore.js'
+import { TITLE_LOOKS } from '../title/looks/index.js'
+
+// 타이틀 모습은 열릴 때마다 무작위다. 화면 하나를 자세히 보는 검사는 DEV 고정(?qaTitle=)으로 한 모습만 본다.
+const pinLook = (id) => window.history.replaceState(null, '', id ? `/?qaTitle=${id}` : '/')
 
 vi.mock('@react-three/fiber', () => ({
   Canvas: ({ children, className, style }) => (
@@ -24,8 +28,8 @@ vi.mock('@react-three/fiber', () => ({
 
 vi.mock('./TitleSnow.jsx', () => ({ default: () => null }))
 vi.mock('./TitleScene3D.jsx', () => ({
-  default: ({ reducedEffects }) => (
-    <div data-testid="mock-title-scene" data-reduced-effects={String(reducedEffects)} />
+  default: ({ reducedEffects, look }) => (
+    <div data-testid="mock-title-scene" data-reduced-effects={String(reducedEffects)} data-look={look.id} />
   ),
 }))
 
@@ -53,6 +57,7 @@ function seedConsentedUser(user) {
 }
 
 beforeEach(() => {
+  pinLook('classic')
   _seedHydratedFirebaseProgressForTests()
   vi.stubGlobal('Audio', vi.fn(function AudioMock() {
     return {
@@ -64,12 +69,53 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  pinLook(null)
   resetWeaponUnlocks()
   _resetAuthStoreForTests()
   useGameStore.getState().resetPassiveUpgrades()
   delete document.documentElement.dataset.reducedEffects
   vi.unstubAllGlobals()
   window.sessionStorage.clear()
+})
+
+// Terry 12-23 "타이틀은 다나오게해", "랜덤으로 나오게해 다 넣어놓고!"
+describe('TitleScreen looks', () => {
+  it('opens with one look for backdrop, 3D and logo alike, never the same one twice in a row', () => {
+    pinLook(null)
+    let last = null
+    const seen = new Set()
+    for (let i = 0; i < 40; i += 1) {
+      const { container, cleanup } = renderTitleScreen()
+      const id = container.querySelector('[data-title-look]').dataset.titleLook
+      const scenes = container.querySelectorAll('[data-testid="mock-title-scene"]')
+      expect(scenes).toHaveLength(1) // 고른 모습의 3D 하나만 만든다
+      expect(scenes[0].dataset.look).toBe(id)
+      expect(container.querySelectorAll('[data-title-backdrop]')).toHaveLength(1)
+      expect(id).not.toBe(last)
+      last = id
+      seen.add(id)
+      cleanup()
+    }
+    expect([...seen].sort()).toEqual(TITLE_LOOKS.map((look) => look.id).sort())
+  })
+
+  it.each(TITLE_LOOKS.map((look) => [look.id, look]))('keeps every word, button and the title order in %s', (id, look) => {
+    pinLook(id)
+    const { container, cleanup } = renderTitleScreen()
+    expect(container.querySelector('[data-title-look]').dataset.titleLook).toBe(id)
+    const heading = container.querySelector('h1[aria-label="탈출! 좀비학교"]')
+    expect(heading.textContent).toBe('탈출!좀비학교')
+    expect(container.querySelector(`[data-title-board="${look.logo}"]`).contains(heading)).toBe(true)
+    expect(container.querySelector('.title-subtitle').textContent).toBe('3분 30초 후 열리는 탈출구로 탈출하라')
+    expect(Boolean(container.querySelector('[data-title-service-name]'))).toBe(!look.chrome) // 이름표 리본은 운동장 칠판에만
+    expect(container.querySelector('.title-start-tag').textContent).toBe('게임 시작')
+    // 운동장 모습은 예전 이름표 버튼, 새 모습은 화면에서 유일하게 색이 찬 노란 버튼.
+    expect(container.querySelector('.title-start-tag').style.fontSize).toBe(look.chrome ? '27px' : '21px')
+    for (const selector of ['.google-account-compact button', '[data-title-language] button', '[data-title-contact]', '[data-title-update-notes]', '[data-title-homepage]']) {
+      expect(container.querySelector(selector), selector).not.toBeNull()
+    }
+    cleanup()
+  })
 })
 
 describe('TitleScreen lobby entry', () => {

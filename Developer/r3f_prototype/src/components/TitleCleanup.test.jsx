@@ -39,7 +39,7 @@ describe('guest sign-in collapses on the title', () => {
   })
 
   it('uses the compact panel on the title and keeps the homepage as a text link', () => {
-    expect(TitleScreenSource).toContain('<GoogleAccountPanel compact />')
+    expect(TitleScreenSource).toContain('<GoogleAccountPanel compact ')
     expect(TitleScreenSource).toContain('data-title-homepage style={styles.homepageLink}')
     expect(TitleScreenSource).not.toContain('styles.homepageButton')
     // 타이틀의 동의/닉네임 모달은 한 번도 열리지 않던 죽은 코드라 롤백 후에도 되살리지 않는다.

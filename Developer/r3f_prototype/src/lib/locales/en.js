@@ -307,6 +307,7 @@ export default {
   'account.linked': 'Account linked',
   'account.master': 'Owner',
   'account.logout': 'Sign out',
+  'account.logoutFailed': 'Sign-out failed\nTap it again',
   'account.signingIn': 'Signing in...',
   'account.signInShort': 'Sign in',
   'account.signIn': 'Sign in with Google',

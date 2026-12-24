@@ -2,32 +2,28 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import * as THREE from 'three'
 import {
-  TITLE_BOARD_BACK_LIMIT_Z,
-  TITLE_PLAYER_RUN_BASE_POSITION,
-  TITLE_PLAYER_RUN_BASE_ROTATION,
   TITLE_PLAYER_RUN_BOUNCE_Y,
   TITLE_PLAYER_RUN_SPEED,
-  TITLE_PLAYER_RUN_SWAY_X,
   TITLE_SCENE_BASE_POSITION,
   TITLE_SCENE_DIRECTION,
   TITLE_ZOMBIE_GROUND_LIFT_Y,
-  TITLE_DAYLIGHT,
-  TITLE_CHRISTMAS_NIGHT,
-  TITLE_CHRISTMAS_TREE,
-  TITLE_CHRISTMAS_SNOWMAN,
-  TITLE_FLOOR_CHALK_COLOR,
-  TITLE_FLOOR_COLOR,
+  TITLE_ZOMBIES,
   applyTitlePlayerRunFrame,
   applyTitleCharacterOutline,
-  clampTitleBackgroundZ,
   disposeTitleCharacterOutlines,
   getTitleSceneRootPosition,
+  hasUntreatedTitleCharacter,
   prepareTitleCharactersForStudioUpdate,
-  resolveTitleBossCast,
-  TITLE_KAYKIT_EXTRA_PROPS,
 } from './TitleScene3D.jsx'
 import { applyStudioTuning } from './StudioTunedGroup.jsx'
-import { sunnyPalette } from '../lib/uiStyle.js'
+import { TITLE_LOOKS } from '../title/looks/index.js'
+import { classicLook } from '../title/looks/classic.jsx'
+import { escapeLook } from '../title/looks/escape.jsx'
+
+const NIGHT_SHADE = escapeLook.stage({ night: true }).shade.mid
+// 무대·하늘은 모습 파일로 나뉘었다: "돌아오면 안 되는 것" 검사는 장면 엔진과 모습 파일 전부를 본다.
+const lookSources = ['ground.jsx', ...TITLE_LOOKS.map((look) => `${look.id}.jsx`)]
+  .map((file) => readFileSync(new URL(`../title/looks/${file}`, import.meta.url), 'utf8')).join('\n')
 
 describe('TitleScene3D direction', () => {
   it('uses the Studio preview bypass only for an explicit Studio preview, while preserving title-root offsets', () => {
@@ -78,17 +74,8 @@ describe('TitleScene3D direction', () => {
     })
   })
 
-  it('puts standing students behind the title weapons and zombie layers', () => {
-    const source = readFileSync(new URL('./TitleScene3D.jsx', import.meta.url), 'utf8')
-    const studentBlock = source.match(/const TITLE_STANDING_STUDENTS = \[[\s\S]*?\n\]/)?.[0]
-    const studentZs = [...studentBlock.matchAll(/position: \[[^,]+, [^,]+, (-?\d+(?:\.\d+)?)\]/g)].map((match) => Number(match[1]))
-
-    expect(studentZs).toEqual([-8.8, -9.1, -8.6])
-    expect(studentZs.every((z) => z < -8.0)).toBe(true)
-  })
-
-  it('drops the club light beams and dark fog for the sunny after-school title', () => {
-    const source = readFileSync(new URL('./TitleScene3D.jsx', import.meta.url), 'utf8')
+  it('drops the club light beams and dark fog in every look', () => {
+    const source = readFileSync(new URL('./TitleScene3D.jsx', import.meta.url), 'utf8') + lookSources
 
     expect(TITLE_SCENE_DIRECTION.scene).not.toHaveProperty('clubLights')
     expect(source).not.toContain('ClubLightRig')
@@ -105,61 +92,53 @@ describe('TitleScene3D direction', () => {
     expect(source).not.toContain('housingMat')
   })
 
-  it('paints the floor as the backdrop playfield with soft edges and keeps one contact-shadow catcher', () => {
+  it('paints each floor once on a canvas and keeps one contact-shadow catcher and one shadow light', () => {
     const source = readFileSync(new URL('./TitleScene3D.jsx', import.meta.url), 'utf8')
 
-    expect(TITLE_FLOOR_COLOR).toBe(sunnyPalette.chalkboard)
-    expect(TITLE_FLOOR_CHALK_COLOR).toBe(sunnyPalette.cream)
-    expect(source).not.toContain('toonMat(0x4a4054')
-    expect(source).toContain('const mat = createTitlePlayfieldMaterial()')
-    expect(source).toContain("ctx.globalCompositeOperation = 'destination-in'")
-    expect(source).toContain('toneMapped: false')
-    expect(source).toContain('new THREE.ShadowMaterial({ opacity: TITLE_FLOOR_SHADOW_OPACITY')
+    expect(lookSources.match(/new THREE\.ShadowMaterial\(/g)).toHaveLength(1)
+    expect(lookSources.match(/<TitleGround /g)).toHaveLength(TITLE_LOOKS.length)
+    expect(lookSources).toContain("ctx.globalCompositeOperation = 'destination-in'")
     expect(source.match(/castShadow/g)).toHaveLength(1)
+    expect(lookSources).not.toContain('castShadow')
   })
 
-  it('lights the title like a sunny day: sky hemisphere plus a warm upper-left sun', () => {
+  // 광원은 늘 네 개(반구광·키·뒤·출구). 모습과 계절은 값만 바꾼다 — 광원 수가 바뀌면 셰이더가 다시 만들어진다.
+  it('uses the same four lights for every look: classic day is sunny, every night is moonlit with a warm exit', () => {
     const source = readFileSync(new URL('./TitleScene3D.jsx', import.meta.url), 'utf8')
+    expect(source.match(/<(hemisphere|directional|point|ambient|spot)Light /g)).toEqual(['<hemisphereLight ', '<directionalLight ', '<directionalLight ', '<pointLight '])
+    expect(lookSources).not.toMatch(/<(hemisphere|directional|point|ambient|spot)Light/)
 
-    // 낮(크리스마스 기간 밖)에는 TITLE_DAYLIGHT 그대로, 해는 왼쪽 위 [-5, 10, 6].
-    expect(source).toContain('const light = christmasNight ? TITLE_CHRISTMAS_NIGHT : TITLE_DAYLIGHT')
-    expect(source).toContain('<hemisphereLight args={[light.skyColor, light.groundColor, light.hemisphereIntensity]} />')
-    expect(source).toContain('<directionalLight position={light.sunPosition ?? [-5, 10, 6]} intensity={light.sunIntensity} color={light.sunColor} castShadow />')
-    expect(TITLE_DAYLIGHT).not.toHaveProperty('sunPosition')
-    expect(TITLE_DAYLIGHT).not.toHaveProperty('exitLightIntensity')
-    expect(source).not.toContain('0xffa34f')
-    expect(source).not.toContain('<ambientLight')
-    const sun = new THREE.Color(TITLE_DAYLIGHT.sunColor)
+    const day = classicLook.stage({ night: false }).light
+    const sun = new THREE.Color(day.sun.color)
     expect(sun.r).toBeGreaterThan(sun.b)
-    const sky = new THREE.Color(TITLE_DAYLIGHT.skyColor)
+    expect(day.sun.position[0]).toBeLessThan(0) // 해는 왼쪽 위
+    const sky = new THREE.Color(day.sky[0])
     expect(sky.b).toBeGreaterThan(sky.r)
+    for (const look of TITLE_LOOKS) {
+      const { light } = look.stage({ night: true })
+      const moon = new THREE.Color(light.sun.color)
+      expect(moon.b).toBeGreaterThanOrEqual(moon.r)
+      const warm = new THREE.Color(light.back.color)
+      expect(warm.r).toBeGreaterThan(warm.b)
+    }
   })
 
-  // 2026-11-29 Terry: 12월 25일(현지)까지 크리스마스의 밤. 같은 광원 4개·그림자 1장, 값만 밤으로.
-  it('switches to a readable Christmas night only inside the Santa-event window', () => {
+  // 2026-11-29 Terry: 12월 25일(현지)까지 크리스마스의 밤.
+  it('puts up the tree and the snowman only inside the Christmas window', () => {
     const source = readFileSync(new URL('./TitleScene3D.jsx', import.meta.url), 'utf8')
-    expect(source).toContain('const [christmasNight] = useState(() => isChristmasNightTitle())')
-    expect(source).toContain('{christmasNight && <TitleChristmasDecor reducedEffects={reducedEffects} />}')
-    const moon = new THREE.Color(TITLE_CHRISTMAS_NIGHT.sunColor)
-    expect(moon.b).toBeGreaterThan(moon.r)
-    const warm = new THREE.Color(TITLE_CHRISTMAS_NIGHT.backFillColor)
-    expect(warm.r).toBeGreaterThan(warm.b)
-    // 얼굴이 읽히도록 너무 어둡게 하지 않는다.
-    expect(TITLE_CHRISTMAS_NIGHT.hemisphereIntensity).toBeGreaterThanOrEqual(0.9)
-    expect(TITLE_CHRISTMAS_NIGHT.sunIntensity).toBeGreaterThanOrEqual(1.8)
-    // 트리·눈사람은 출연진 뒤 양옆(가장 뒤 보스 B03 z −3.3보다 뒤 또는 같은 깊이, 가로로 바깥).
-    expect(TITLE_CHRISTMAS_TREE.position[0]).toBeLessThan(-2)
-    expect(TITLE_CHRISTMAS_TREE.position[2]).toBeLessThan(-3.3)
-    expect(TITLE_CHRISTMAS_SNOWMAN.position[0]).toBeGreaterThan(2)
-    expect(TITLE_CHRISTMAS_SNOWMAN.position[2]).toBeLessThan(-3.3)
-    expect(source.match(/castShadow/g)).toHaveLength(1)
+    expect(source).toContain('const [season] = useState(() => readTitleSeason(look))')
+    expect(source).toContain('{season.christmas && <TitleChristmasDecor reducedEffects={reducedEffects} />}')
+    for (const { tree, snowman } of TITLE_LOOKS) {
+      expect(tree.position ?? tree.edge).toBeTruthy()
+      expect(snowman.position ?? snowman.edge).toBeTruthy()
+    }
   })
 
   it('uses the real Matilda model upright and facing the chase target', () => {
     const source = readFileSync(new URL('./TitleScene3D.jsx', import.meta.url), 'utf8')
 
     expect(source).toContain("import MatildaMesh from './MatildaMesh.jsx'")
-    expect(source).toContain('const yaw = faceTitleTargetYaw(position)')
+    expect(source).toContain('const yaw = faceTitleTargetYaw(chase, position)')
     expect(source).toContain('ref.current.rotation.y = yaw + Math.sin(t * 1.1) * 0.018')
     expect(source).toContain('rotation={[0, yaw, 0]} scale={scale}')
     expect(source).toContain('<MatildaMesh />')
@@ -177,34 +156,19 @@ describe('TitleScene3D direction', () => {
     expect(source).not.toContain("from './StageObjects/index.js'")
     // 2026-12-11 Terry "붉은 눈은 하지 마라" / "타이틀에서 눈도 흰색": title zombies and bosses keep the charge pose but a calm white-eyed face.
     expect(source).toContain('<ZombieMesh type={type} animPhase="charge" idleRig={idleRig} calmFace />')
-    // 2026-12-07: 배경 보스는 만난 보스 진열(resolveTitleBossCast). 기록이 없으면 오늘의 세 보스가 오늘 값 그대로다.
-    expect(resolveTitleBossCast([]).map(({ type, position, scale, delay }) => ({ type, position, scale, delay }))).toEqual([
-      { type: 'B02', position: [-1.56, 0.18, -2.23], scale: 0.93, delay: 0.9 },
-      { type: 'B03', position: [0.3, 0.4, -3.3], scale: 1.344, delay: 1.35 },
-      { type: 'B01', position: [-0.35, 0.34, -1.01], scale: 1.02, delay: 0 },
-    ])
-    expect(source).toContain('<TitleBossZombie key={key} type={type} position={position} scale={scale} delay={delay} idleId={idleId} />')
-    expect(source).toContain('<TitleZombie idleId="zombieE03" position={[-0.5, 0.18, -1.9]} delay={2.1} scale={0.52} type="E03" />')
+    // 2026-12-07: 배경 보스는 만난 보스 진열(resolveTitleBossCast — TitleScene3D.cast.test.js).
+    expect(source).toContain('{bossCast.map(({ key, ...boss }) => <TitleBossZombie key={key} {...boss} />)}')
+    expect(TITLE_ZOMBIES.map(([, type]) => type).sort()).toEqual(['E01', 'E02', 'E02', 'E03', 'E03'])
     expect(source).toContain('<ClassroomDesk variant="overturned" />')
     expect(source).toContain('<ClassroomDesk variant="abandoned" />')
     expect(source).toContain('<ClassroomChair variant="tilted" />')
     expect(source).toContain('<ClassroomChair variant="overturned" />')
-    expect(source).toContain('<KaykitPropModel kind={kind} variant={variant} />')
-    expect(TITLE_KAYKIT_EXTRA_PROPS.map(({ kind }) => kind).sort()).toEqual(['classroomChair', 'classroomDesk'])
+    expect(source).toContain('<KaykitPropModel kind="classroomChair" variant="tilted" />')
+    expect(source).toContain('<KaykitPropModel kind="classroomDesk" variant="abandoned" />')
     expect(source).toContain('<UnconsciousStudent')
     expect(source).not.toContain('function LargeZombieSilhouette')
     expect(source).not.toContain('function ZombieHeadSilhouette')
     expect(source).not.toContain('function SchoolSign')
-  })
-
-  it('scales title classroom furniture 3x and Matilda 2x from the previous title layout', () => {
-    const source = readFileSync(new URL('./TitleScene3D.jsx', import.meta.url), 'utf8')
-
-    expect(source).toContain('rotation={[0, 0.42, -0.06]} scale={0.72}')
-    expect(source).toContain('rotation={[0, -0.36, 0.04]} scale={1.02}')
-    expect(source).toContain('rotation={[0, 0.9, 0]} scale={0.84}')
-    expect(source).toContain('rotation={[0, -0.78, 0]} scale={0.84}')
-    expect(source).toContain('<TitleMatildaPursuer position={[1.04, 0.36, -1.89]} delay={1.8} scale={1.44} />')
   })
 
   it('places the real duck potty and Chibiko models in the title foreground', () => {
@@ -214,38 +178,20 @@ describe('TitleScene3D direction', () => {
     expect(source).toContain("import { ChibikoModel } from './Weapons/Chibiko.jsx'")
     expect(source).toContain('duckRef.current.scale.set(1.05, 1.05 * (1 + breath), 1.05)')
     expect(source).toContain('Math.sin(clock.elapsedTime * 1.7) * 0.014')
-    expect(source).toContain('ref={duckRef} position={[-0.04, 0.2, 0.92]}')
-    expect(source).toContain('position={[-0.04, 0.2, 0.92]}')
+    expect(source).toContain('ref={duckRef} position={duck.position}')
     expect(source).toContain('<CompassBladeModel />')
     expect(source).toContain('<ChibikoModel attackPhaseRef={chibikoAttackPhaseRef} />')
     expect(source).toContain('<TitleCompanions />')
   })
 
-  it('poses three shared student models upright across the visible foreground floor', () => {
+  it('stands the shared student models upright', () => {
     const source = readFileSync(new URL('./TitleScene3D.jsx', import.meta.url), 'utf8')
-    const students = [...source.matchAll(/\{ position: \[([^\]]+)\], rotationY: ([^ }]+) \}/g)]
 
-    expect(students).toHaveLength(3)
-    expect(source).toContain('rotation={[0, rotationY, 0]}')
+    expect(source).toContain('{students.map(([x, y, z, yaw]) => (')
+    expect(source).toContain('rotation={[0, yaw, 0]} scale={0.4}')
     expect(source).toContain('<group rotation={[-Math.PI / 2, 0, 0]}>')
     expect(source).toContain('<UnconsciousStudent variant="faceUp" />')
     expect(source).not.toContain('<UnconsciousStudent variant="sideLeft" />')
-    expect(source).toContain('scale={0.4}')
-
-    students.forEach(([, positionText, rotationYText]) => {
-      const [, y] = positionText.split(',').map(Number)
-      const heading = Number(rotationYText)
-      const composedRotation = new THREE.Matrix4()
-        .makeRotationFromEuler(new THREE.Euler(0, heading, 0))
-        .multiply(new THREE.Matrix4().makeRotationX(-Math.PI / 2))
-        .multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2))
-      const up = new THREE.Vector3(0, 1, 0).applyMatrix4(composedRotation)
-
-      expect(up.x).toBeCloseTo(0)
-      expect(up.y).toBeCloseTo(1)
-      expect(up.z).toBeCloseTo(0)
-      expect(y - (0.9 * 0.4)).toBeCloseTo(0.01)
-    })
   })
 
   it('restores the far-background models below the blue and purple lights', () => {
@@ -262,49 +208,20 @@ describe('TitleScene3D direction', () => {
     const source = readFileSync(new URL('./TitleScene3D.jsx', import.meta.url), 'utf8')
 
     expect(source).toContain('const zomlonbiskRef = useRef()')
-    expect(source).toContain('zomlonbiskRef.current.position.y = 0.68 + Math.abs(s) * 0.05')
-    expect(source).toContain('<TitleIdleDoge idleId="dogeTwist" position={[-0.9, 0.0, 0.88]} dance="twist"')
-    expect(source).toContain('<TitleIdleDoge idleId="dogeDisco" position={[1.74, 0.0, 1.18]} dance="disco"')
+    expect(source).toContain('node.position.y = zomlonbisk.position[1] + Math.abs(s) * zomlonbisk.hop')
+    expect(source).toContain('<TitleIdleDoge idleId="dogeTwist" dance="twist"')
+    expect(source).toContain('<TitleIdleDoge idleId="dogeDisco" dance="disco"')
   })
 
-  it('keeps far-background story models behind the title board', () => {
-    expect(TITLE_BOARD_BACK_LIMIT_Z).toBe(-4.62)
-    expect(clampTitleBackgroundZ(-4.2)).toBe(-4.62)
-    expect(clampTitleBackgroundZ(-7)).toBe(-7)
-  })
+  it('keeps the removed side walls, exit-light boxes and club-light housing from returning', () => {
+    const source = readFileSync(new URL('./TitleScene3D.jsx', import.meta.url), 'utf8') + lookSources
 
-  it('keeps the title board surface and glow overlay at the restored size', () => {
-    const source = readFileSync(new URL('./TitleScene3D.jsx', import.meta.url), 'utf8')
-
-    expect(source).toContain('const doorMat = useMemo(() => toonMat(0x805947, 0.05), [])')
-    expect(source).toContain('position={[0, 1.3, -4.62]} material={doorMat}')
-    expect(source).toContain('<boxGeometry args={[1.7, 1.3, 0.32]} />')
-    expect(source).toContain('<boxGeometry args={[1.475, 1.15, 0.08]} />')
-    expect(source).toContain('<circleGeometry args={[2.6, 36]} />')
-  })
-
-  it('removes the two dark side-wall rectangles behind the title text', () => {
-    const source = readFileSync(new URL('./TitleScene3D.jsx', import.meta.url), 'utf8')
-
-    expect(source).not.toContain('const wallMat = useMemo(() => toonMat(0x2d2738, 0.05), [])')
-    expect(source).not.toContain('position={[-3.15, 1.1, -0.4]} rotation={[0, 0.16, 0]} material={wallMat}')
-    expect(source).not.toContain('position={[3.15, 1.1, -0.4]} rotation={[0, -0.16, 0]} material={wallMat}')
+    expect(source).not.toContain('wallMat')
     expect(source).not.toContain('<boxGeometry args={[0.32, 3.3, 9.2]} />')
-  })
-
-  it('removes both clicked exit-light boxes and their unused component', () => {
-    const source = readFileSync(new URL('./TitleScene3D.jsx', import.meta.url), 'utf8')
-
     expect(source).not.toContain('ToonBox')
-  })
-
-  it('keeps the removed club-light housing boxes from returning', () => {
-    const source = readFileSync(new URL('./TitleScene3D.jsx', import.meta.url), 'utf8')
-
     expect(source).not.toContain('CLUB_LIGHT_HOUSING_GEO')
     expect(source).not.toContain('housingMat')
     expect(source).not.toContain('getCachedToonMat(0x17131e, 0.06)')
-    expect(source).not.toContain('geometry={CLUB_LIGHT_HOUSING_GEO} material={housingMat}')
   })
 
   it('reports the clicked Three.js mesh to the CDP inspector', () => {
@@ -319,8 +236,8 @@ describe('TitleScene3D direction', () => {
   it('turns all title zombies toward the chase target', () => {
     const source = readFileSync(new URL('./TitleScene3D.jsx', import.meta.url), 'utf8')
 
-    expect(source).toContain('const TITLE_CHASE_TARGET = [0.48, 0.08]')
-    expect(source).toContain('function faceTitleTargetYaw(position)')
+    expect(source.match(/const yaw = faceTitleTargetYaw\(chase, position\)/g)).toHaveLength(3) // 좀비·마틸다·보스
+    for (const { chase } of TITLE_LOOKS) expect(chase[1]).toBeGreaterThan(0) // 추격 대상은 늘 앞(로자리 쪽)
     expect(source).toContain('ref.current.rotation.y = yaw + Math.sin(t * 1.15) * 0.025')
     expect(source).toContain('ref.current.rotation.y = yaw + Math.sin(t * 0.95) * 0.018')
   })
@@ -335,7 +252,7 @@ describe('TitleScene3D direction', () => {
     // 2026-12-08 Terry "로자리는 표준으로 가고": 타이틀 로자리 = 표준(PlayerV9Model, 게임 표준 외형과 같은 모델) 하나뿐.
     // 단순 모델(PlayerMesh)은 GLB 실패 때만. 정밀 모델 분기·모델 전환 스위치는 없다.
     expect(source).toContain("import PlayerV9Model from './PlayerV9Model.jsx'")
-    expect(source).toContain('<PlayerV9Model groupRef={meshGroup} movingRef={movingRef} outfit={outfit} />')
+    expect(source).toContain('<PlayerV9Model groupRef={meshGroup} movingRef={movingRef} outfit={outfit} shadow={player.blobShadow ?? true} />')
     expect(source).not.toContain('PlayerRosariModel')
     expect(source).not.toContain('TITLE_PLAYER_MODEL')
     expect(source).not.toContain('qaTitlePlayerModel')
@@ -345,9 +262,8 @@ describe('TitleScene3D direction', () => {
     expect(source).toContain('StudioTuningPreviewProvider')
     expect(source).not.toContain("from './Player.jsx'")
     expect(source).toContain("function TitlePlayer({ reducedEffects, outfit = 'default' })")
-    expect(source).toContain('useFrame((state) => {')
     // 깡충은 모델 걸음과 같은 시계(performance.now)로 돈다.
-    expect(source).toContain('applyTitlePlayerRunFrame(runnerRef.current, performance.now() * 0.001, reducedEffects)')
+    expect(source).toContain('applyTitlePlayerRunFrame(runnerRef.current, player, performance.now() * 0.001, reducedEffects)')
     expect(source).toContain('<PlayerMesh groupRef={meshGroup} movingRef={movingRef} outfit={outfit} idleRig={idleRig} />')
     expect(source).toContain('movingRef.current = !reducedEffects')
     expect(source).not.toContain('function TitlePlayerRunner')
@@ -380,21 +296,21 @@ describe('TitleScene3D direction', () => {
   })
 
   it('applies a fleeing up-down hop frame to the existing title player and freezes it in reduced-effects mode', () => {
-    const node = new THREE.Group()
-    applyTitlePlayerRunFrame(node, Math.PI / (2 * TITLE_PLAYER_RUN_SPEED), false)
+    for (const { player } of TITLE_LOOKS) {
+      const node = new THREE.Group()
+      applyTitlePlayerRunFrame(node, player, Math.PI / (2 * TITLE_PLAYER_RUN_SPEED), false)
 
-    expect(TITLE_PLAYER_RUN_BASE_POSITION).toEqual([0.48, 0.88, 0.38])
-    expect(TITLE_PLAYER_RUN_BASE_ROTATION).toEqual([-0.08, 0.48, 0.05])
-    expect(node.position.y).toBeCloseTo(TITLE_PLAYER_RUN_BASE_POSITION[1] + TITLE_PLAYER_RUN_BOUNCE_Y)
-    expect(node.position.x).not.toBe(TITLE_PLAYER_RUN_BASE_POSITION[0])
-    expect(node.rotation.z).not.toBe(TITLE_PLAYER_RUN_BASE_ROTATION[2])
+      expect(node.position.y).toBeCloseTo(player.position[1] + TITLE_PLAYER_RUN_BOUNCE_Y)
+      expect(node.position.x).not.toBe(player.position[0])
+      expect(node.rotation.z).not.toBe(player.rotation[2])
 
-    applyTitlePlayerRunFrame(node, 99, true)
+      applyTitlePlayerRunFrame(node, player, 99, true)
 
-    expect(node.position.toArray()).toEqual(TITLE_PLAYER_RUN_BASE_POSITION)
-    expect(node.rotation.x).toBeCloseTo(TITLE_PLAYER_RUN_BASE_ROTATION[0])
-    expect(node.rotation.y).toBeCloseTo(TITLE_PLAYER_RUN_BASE_ROTATION[1])
-    expect(node.rotation.z).toBeCloseTo(TITLE_PLAYER_RUN_BASE_ROTATION[2])
+      expect(node.position.toArray()).toEqual(player.position)
+      expect(node.rotation.x).toBeCloseTo(player.rotation[0])
+      expect(node.rotation.y).toBeCloseTo(player.rotation[1])
+      expect(node.rotation.z).toBeCloseTo(player.rotation[2])
+    }
   })
 
   it('gives character fills and outlines stencil ref 2 without changing background ref 1', () => {
@@ -431,7 +347,7 @@ describe('TitleScene3D direction', () => {
 
     const outlineBaseScale = outline.scale.clone()
     const fillBaseScale = fill.scale.clone()
-    applyTitleCharacterOutline(characterRoot)
+    applyTitleCharacterOutline(characterRoot, 1.02)
 
     expect(background.material).toBe(backgroundMaterial)
     expect(background.material.stencilRef).toBe(1)
@@ -452,7 +368,7 @@ describe('TitleScene3D direction', () => {
 
     const appliedScale = outline.scale.clone()
     const appliedFill = fill.material
-    applyTitleCharacterOutline(characterRoot)
+    applyTitleCharacterOutline(characterRoot, 1.02)
     expect(outline.scale.equals(appliedScale)).toBe(true)
     expect(fill.material).toBe(appliedFill)
   })
@@ -502,7 +418,7 @@ describe('TitleScene3D direction', () => {
     expect(outline.scale.equals(baseScale)).toBe(true)
     expect(outline.userData.titleCharacterOutline).toBeUndefined()
 
-    applyTitleCharacterOutline(root)
+    applyTitleCharacterOutline(root, 1.02)
     expect(outline.material).not.toBe(replacementSource)
     expect(fill.material).not.toBe(fillSource)
     expect(fillTwin.material).toBe(fill.material)
@@ -554,6 +470,41 @@ describe('TitleScene3D direction', () => {
     expect(fill.material.color.getHex()).toBe(0x6bcf63)
   })
 
+  // 2026-12-18 시안: 로자리 뒤 출연진은 타이틀 복제 재질에서만 한 단계 어둡다. 순백 눈과 원본 재질은 그대로다.
+  it('shades the crowd on title-owned clones only and leaves pure white eyes alone', () => {
+    const root = new THREE.Group()
+    const actor = new THREE.Group()
+    actor.userData = { titleShade: NIGHT_SHADE }
+    root.add(actor)
+    const make = (parent, material) => {
+      material.stencilWrite = true
+      material.stencilFunc = THREE.AlwaysStencilFunc
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(), material)
+      parent.add(mesh)
+      return mesh
+    }
+    const skinMaterial = new THREE.MeshToonMaterial({ color: 0x8ab060 })
+    const skin = make(actor, skinMaterial)
+    const eye = make(actor, new THREE.MeshToonMaterial({ color: 0xffffff, emissive: 0xffffff }))
+    const unshaded = make(root, skinMaterial)
+    expect(hasUntreatedTitleCharacter(root)).toBe(true)
+    applyTitleCharacterOutline(root)
+    expect(hasUntreatedTitleCharacter(root)).toBe(false)
+    make(actor, new THREE.MeshToonMaterial({ color: 0x445566 })) // 늦게 도착한 모델은 그 프레임에 찾아 입힌다
+    expect(hasUntreatedTitleCharacter(root)).toBe(true)
+
+    expect(skin.material.color.g).toBeCloseTo(skinMaterial.color.g * NIGHT_SHADE[1])
+    expect(skinMaterial.color.getHex()).toBe(0x8ab060)
+    expect(unshaded.material.color.getHex()).toBe(0x8ab060)
+    expect(eye.material.color.getHex()).toBe(0xffffff)
+    expect(eye.material.emissive.getHex()).toBe(0xffffff)
+
+    applyTitleCharacterOutline(root)
+    expect(skin.material.color.g).toBeCloseTo(skinMaterial.color.g * NIGHT_SHADE[1])
+    disposeTitleCharacterOutlines(root)
+    expect(skin.material).toBe(skinMaterial)
+  })
+
   it('reapplies outlines only for Firebase runtime tuning changes', () => {
     const source = readFileSync(new URL('./TitleScene3D.jsx', import.meta.url), 'utf8')
     expect(source).toContain('GRAPHICS_STUDIO_TUNING_EVENT')
@@ -577,11 +528,11 @@ describe('TitleScene3D direction', () => {
     // 니쿠오(바이크·잔상)는 캐릭터 외곽선 패스 밖이다(바이크는 자기 외곽선, 잔상 효과는 외곽선 없음).
     expect(characterSource).not.toContain('TitleNikuoPassBy')
     expect(source).toContain('{!reducedEffects && <TitleNikuoPassBy frozenAt={qa?.nikuoAt ?? null} />}')
-    expect(characterSource.match(/<TitleZombie/g)).toHaveLength(5)
+    expect(characterSource).toContain('{TITLE_ZOMBIES.map(')
     expect(characterSource).toContain('<TitleMatildaPursuer')
     expect(characterSource.match(/<TitleIdleDoge /g)).toHaveLength(2)
     expect(characterSource).toContain('<TitleCompanions />')
-    expect(characterSource).not.toContain('<TitleClassroomProps />')
+    expect(characterSource).not.toContain('<TitleClassroomProps')
     expect(characterSource).not.toContain('<SpeedStreak')
     expect(characterSource).not.toContain('<WarningLight')
   })

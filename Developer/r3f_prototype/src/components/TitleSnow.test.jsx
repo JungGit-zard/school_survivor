@@ -166,6 +166,20 @@ describe('title snow (2026-11-24, spinning six-armed crystals)', () => {
   })
 })
 
+// 새 타이틀 모습(밤 추격·포스터): 눈은 하늘에만 — 3D 장면보다 멀리 그려 얼굴을 덮지 않는다. 기본(운동장)은 예전 그대로 앞.
+it('falls behind the whole 3D scene only when a look asks for it', () => {
+  const make = (behind) => createTitleSnow({ count: 4, createCanvas: () => null, behind })
+  const front = make(false)
+  const back = make(true)
+  expect(front.material.depthTest).toBe(false)
+  expect(front.material.defines?.SNOW_BEHIND).toBeUndefined()
+  expect(back.material.depthTest).toBe(true)
+  expect(back.material.depthWrite).toBe(false)
+  expect(back.material.defines.SNOW_BEHIND).toBe(1)
+  expect(back.material.vertexShader).toMatch(/#ifdef SNOW_BEHIND\s+gl_Position\.z = 0\.9999;/)
+  front.dispose(); back.dispose()
+})
+
 // 2026-12-05 graphics audit: gameplay snow only — half size, slightly translucent, masked behind every
 // toon-stencil (characters/props) pixel. Since 2026-12-11 both title and gameplay flakes are pure white with no edge.
 describe('gameplay snow variant (2026-12-05 audit)', () => {

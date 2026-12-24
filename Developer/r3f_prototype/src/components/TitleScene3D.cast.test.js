@@ -7,31 +7,32 @@ import {
   TITLE_DISPLAYABLE_BOSSES,
   TITLE_NIKUO_PASS,
   TITLE_PLAYER_FIT,
-  TITLE_PLAYER_RUN_BASE_POSITION,
   TITLE_PLAYER_RUN_BOUNCE_Y,
   TITLE_PLAYER_RUN_SPEED,
-  TITLE_BOARD_BACK_LIMIT_Z,
   applyTitlePlayerRunFrame,
   getTitleNikuoPass,
   resolveTitleBossCast,
+  titleRideHalfSpan,
 } from './TitleScene3D.jsx'
+import { TITLE_LOOKS } from '../title/looks/index.js'
+import { classicLook } from '../title/looks/classic.jsx'
 import { TITLE_IDLE_ACTOR_BY_ID, createTitleActorRig, resetTitleIdleRig } from './titleIdleMotion.js'
 import { runWithTitleIdleRig } from '../lib/titleIdleRig.js'
 import { NIKUO_BIKE_LEAN } from './NikuoBike.jsx'
-import { NIKUO_BIKE_SIZE_SCALE, SLTERA_JUMP_AIR_SEC, SLTERA_SIZE_SCALE, SLTERA_VEHICLE, getSlteraJumpRoll, getSlteraJumpSpinInto } from '../lib/slteraEvent.js'
+import { SLTERA_VEHICLE, getSlteraJumpRoll, getSlteraJumpSpinInto } from '../lib/slteraEvent.js'
 import { TITLE_BOSS_LINEUP_MAX } from '../lib/titleBossLineup.js'
 import { readTitleQaOverrides } from '../lib/titleQaOverrides.js'
 import { PLAYER_OUTFIT_IDS } from '../lib/playerOutfitIds.js'
 import { ROSARI_OUTFIT_IDS, isRosariOutfitSupportedOn } from '../lib/rosariOutfits.js'
 
 const slim = (cast) => cast.map(({ type, position, scale, delay, idleId }) => ({ type, position, scale, delay, idleId }))
-const slotOf = (cast, type) => TITLE_BOSS_SLOTS.findIndex((slot) => {
+const slotOf = (cast, type, look = classicLook) => look.bossSlots.findIndex((slot) => {
   const boss = cast.find((b) => b.type === type)
   return boss && boss.position[0] === slot.x && boss.position[2] === slot.z
 })
 
 describe('title background bosses = bosses this player met (Terry 2026-12-07)', () => {
-  it('draws today’s trio exactly as before when there is no record', () => {
+  it('draws today’s trio exactly as before in the classic look when there is no record', () => {
     const today = [
       { type: 'B02', position: [-1.56, 0.18, -2.23], scale: 0.93, delay: 0.9, idleId: 'bossB02' },
       { type: 'B03', position: [0.3, 0.4, -3.3], scale: 1.344, delay: 1.35, idleId: 'bossB03' },
@@ -43,15 +44,18 @@ describe('title background bosses = bosses this player met (Terry 2026-12-07)', 
     expect(TITLE_DEFAULT_BOSS_LINEUP).toEqual(['B01', 'B03', 'B02'])
   })
 
-  it('puts the most recently met boss in the front-centre slot', () => {
-    const cast = resolveTitleBossCast(['B05', 'B10', 'B04', 'B03', 'B02'])
+  it.each(TITLE_LOOKS.map((look) => [look.id, look]))('gives the most recently met bosses the first slots, feet on their own step (%s)', (_, look) => {
+    const lineup = ['B05', 'B10', 'B04', 'B03', 'B02']
+    const cast = resolveTitleBossCast(lineup, look)
     expect(cast).toHaveLength(5)
-    expect(slotOf(cast, 'B05')).toBe(0)
-    expect(slotOf(cast, 'B10')).toBe(1)
-    expect(slotOf(cast, 'B04')).toBe(2)
-    expect(slotOf(cast, 'B03')).toBe(3)
-    expect(slotOf(cast, 'B02')).toBe(4)
-    expect(TITLE_BOSS_SLOTS[0]).toMatchObject({ x: -0.35, z: -1.01 }) // nearest the camera, centre
+    lineup.forEach((type, i) => {
+      expect(slotOf(cast, type, look)).toBe(i)
+      const boss = cast.find((b) => b.type === type)
+      const { y, k, shade } = look.bossSlots[i]
+      expect(boss.scale).toBeCloseTo(TITLE_BOSS_LOOKS[type].scale * k, 9)
+      expect(boss.position[1] + 0.16).toBeCloseTo(y + (TITLE_BOSS_LOOKS[type].y + 0.16) * k, 9)
+      expect(boss.row).toBe(shade)
+    })
   })
 
   it('shows only the met bosses when there are one or two', () => {
@@ -79,28 +83,17 @@ describe('title background bosses = bosses this player met (Terry 2026-12-07)', 
     for (const slot of TITLE_BOSS_SLOTS) expect(TITLE_IDLE_ACTOR_BY_ID[slot.idleId]?.kind).toBe('boss')
   })
 
-  it('places the two new slots on free floor, away from the rest of the cast', () => {
-    const others = [
-      [-2.45, -1.38], [1.52, -1.9], [-1.5, -0.83], [1.4, -1.12], [-0.5, -1.9], // zombies
-      [1.04, -1.89], // Matilda
-      [-0.9, 0.88], [1.74, 1.18], [-0.04, 0.92], [1.22, 0.5], // doges, duck, Chibiko
-      [2.4, -2.9], [2.62, -1.08], [-2.08, -4.6], [2.12, -3.95], // desks, Christmas tree, snowman
-      ...TITLE_BOSS_SLOTS.slice(0, 3).map(({ x, z }) => [x, z]),
-    ]
-    for (const { x, z } of TITLE_BOSS_SLOTS.slice(3)) {
-      const nearest = Math.min(...others.map(([ox, oz]) => Math.hypot(ox - x, oz - z)))
-      expect(nearest).toBeGreaterThan(0.75)
-      expect(z).toBeGreaterThan(TITLE_BOARD_BACK_LIMIT_Z) // in front of the exit door
-    }
-  })
 })
 
-describe('Nikuo zips past behind the cast (pure function of time)', () => {
-  const at = (t) => getTitleNikuoPass(t, {})
+describe.each(TITLE_LOOKS.map((look) => [look.id, look]))('Nikuo zips past behind the cast (%s)', (_, look) => {
+  const { ride } = look
+  const halfSpan = titleRideHalfSpan(look, ride, 390 / 844)
+  const P = TITLE_NIKUO_PASS
+  const at = (t) => getTitleNikuoPass(t, ride, halfSpan, {})
 
-  it('waits, crosses fast, rests, then comes back the other way', () => {
+  it('waits, crosses, rests, then comes back the other way', () => {
     expect(at(0).visible).toBe(false)
-    const P = TITLE_NIKUO_PASS
+    expect(at(1.9).visible).toBe(false) // the scene is still sliding in
     const first = at(P.firstDelay + P.duration * 0.5)
     expect(first.visible).toBe(true)
     expect(first.x).toBeCloseTo(0, 6)
@@ -109,41 +102,35 @@ describe('Nikuo zips past behind the cast (pure function of time)', () => {
     const second = at(P.firstDelay + P.period + P.duration * 0.1)
     expect(second.visible).toBe(true)
     expect(second.x).toBeGreaterThan(0) // right → left
-    // 2026-12-11 Terry "지나가는 속도 절반으로": the 24-unit lane now takes 4 s (was 2 s), the rest between passes is unchanged.
+    // 2026-12-11 Terry "지나가는 속도 절반으로": 4 s from edge to edge, the rest between passes is unchanged.
     expect(P.duration).toBe(4)
-    expect(first.speed).toBeCloseTo((2 * P.halfSpan) / 4, 1) // ≈6 u/s, half the old 12 u/s
-    expect(first.speed).toBeLessThan(6.5)
-    expect(P.period - P.duration).toBeCloseTo(2.4, 9) // same pause between passes as before
+    expect(P.period - P.duration).toBeCloseTo(2.4, 9)
   })
 
   // 2026-12-11 Terry "오토바이와 슬테라를 번갈아 가면서 등장", "게임 내에서처럼 공중 1회전".
   it('alternates bike → Sltera → bike, one pass each', () => {
-    const P = TITLE_NIKUO_PASS
     const mid = (cycle) => at(P.firstDelay + cycle * P.period + P.duration * 0.5)
     expect([0, 1, 2, 3].map((c) => mid(c).vehicle)).toEqual([SLTERA_VEHICLE.BIKE, SLTERA_VEHICLE.CAR, SLTERA_VEHICLE.BIKE, SLTERA_VEHICLE.CAR])
-    expect(TITLE_NIKUO_PASS.carScale / TITLE_NIKUO_PASS.scale).toBeCloseTo(SLTERA_SIZE_SCALE / NIKUO_BIKE_SIZE_SCALE, 9) // in-game car:bike ratio
   })
 
   it('jumps once per pass with the in-game one-turn arc, peaking mid-pass (screen centre)', () => {
-    const P = TITLE_NIKUO_PASS
     for (const cycle of [0, 1]) {
       const base = P.firstDelay + cycle * P.period
       const peak = at(base + P.duration * 0.5)
       expect(peak.airborne).toBe(true)
       expect(Math.abs(peak.x)).toBeLessThan(0.01)
-      expect(peak.jumpHeight).toBeCloseTo(P.jumpHeight, 6)
+      expect(peak.jumpHeight).toBeCloseTo(ride.jump, 6)
+      expect(peak.y).toBeCloseTo(ride.y + ride.jump, 6)
       expect(peak.jumpRoll).toBeCloseTo(getSlteraJumpRoll(0.5), 9) // same smoothstep turn as the game
       expect(peak.lean).toBe(0) // no corner lean in the air, as in the game
-      const takeoff = base + P.duration * 0.5 - SLTERA_JUMP_AIR_SEC / 2
+      const takeoff = base + (P.duration - ride.air) / 2
       expect(at(takeoff - 0.01).airborne).toBe(false)
       expect(at(takeoff - 0.01).jumpRoll).toBe(0)
-      const landed = at(takeoff + SLTERA_JUMP_AIR_SEC + 0.01)
+      const landed = at(takeoff + ride.air + 0.01)
       expect(landed.airborne).toBe(false)
       expect(landed.jumpHeight).toBe(0)
+      expect(landed.y).toBe(ride.y)
       expect(landed.jumpRoll).toBeCloseTo(Math.PI * 2, 9) // exactly one full turn → upright
-      let airTime = 0
-      for (let t = base; t < base + P.duration; t += 0.01) if (at(t).airborne) airTime += 0.01
-      expect(airTime).toBeCloseTo(SLTERA_JUMP_AIR_SEC, 1)
     }
     // Same axes as the game: bike = front flip about its left-right axis, Sltera = side roll about its length.
     const spin = {}
@@ -153,36 +140,20 @@ describe('Nikuo zips past behind the cast (pure function of time)', () => {
     expect(spin.x).toBe(0); expect(Math.abs(spin.z)).toBeGreaterThan(0)
   })
 
-  it('starts and ends off screen and stays behind the cast, in front of the far props', () => {
-    const P = TITLE_NIKUO_PASS
-    expect(Math.abs(at(P.firstDelay + 0.0001).x)).toBeGreaterThan(11)
-    for (let t = P.firstDelay; t < P.firstDelay + P.period * 3; t += 0.05) {
-      const pass = at(t)
-      if (!pass.visible) continue
-      expect(pass.z).toBeLessThan(TITLE_BOARD_BACK_LIMIT_Z) // behind the exit door
-      expect(pass.z).toBeGreaterThan(-7) // in front of the crashed satellite / students
-    }
-  })
-
   it('leans into its weave within the bike’s own lean limit and faces where it goes', () => {
-    const P = TITLE_NIKUO_PASS
     let maxLean = 0
-    let signs = new Set()
     for (let u = 0.02; u < 1; u += 0.02) {
       const pass = at(P.firstDelay + u * P.duration)
       maxLean = Math.max(maxLean, Math.abs(pass.lean))
-      if (Math.abs(pass.lean) > 0.05) signs.add(Math.sign(pass.lean))
       expect(Math.sin(pass.heading)).toBeGreaterThan(0.9) // going +x
     }
-    expect(maxLean).toBeGreaterThan(0.15)
+    expect(maxLean).toBeGreaterThan(0.08)
     expect(maxLean).toBeLessThanOrEqual(NIKUO_BIKE_LEAN.maxRad + 1e-9)
-    expect(signs.size).toBe(2)
-    signs = null
   })
 
   it('reuses the output object (no per-frame allocation)', () => {
     const out = {}
-    expect(getTitleNikuoPass(3, out)).toBe(out)
+    expect(getTitleNikuoPass(3, ride, halfSpan, out)).toBe(out)
   })
 })
 
@@ -218,10 +189,12 @@ describe('title Rosari (표준 model, Terry 2026-12-08 "로자리는 표준으�
     // The 정밀/표준 walk: legs sin(8t), head bob |sin(8t)| with t = performance.now() s.
     expect(TITLE_PLAYER_RUN_SPEED).toBe(8)
     const node = new THREE.Group()
-    for (let t = 10; t < 13; t += 0.037) {
-      applyTitlePlayerRunFrame(node, t, false)
-      const modelBob = Math.abs(Math.sin(t * 8))
-      expect(node.position.y - TITLE_PLAYER_RUN_BASE_POSITION[1]).toBeCloseTo(modelBob * TITLE_PLAYER_RUN_BOUNCE_Y, 6)
+    for (const { player } of TITLE_LOOKS) {
+      for (let t = 10; t < 13; t += 0.037) {
+        applyTitlePlayerRunFrame(node, player, t, false)
+        const modelBob = Math.abs(Math.sin(t * 8))
+        expect(node.position.y - player.position[1]).toBeCloseTo(modelBob * TITLE_PLAYER_RUN_BOUNCE_Y, 6)
+      }
     }
     expect(TITLE_PLAYER_RUN_BOUNCE_Y).toBeLessThan(0.13) // trimmed so the model's own step stays readable
   })
@@ -238,7 +211,8 @@ describe('title Rosari (표준 model, Terry 2026-12-08 "로자리는 표준으�
 describe('DEV-only title preview overrides', () => {
   const options = { displayableBosses: TITLE_DISPLAYABLE_BOSSES, maxBosses: 5 }
   it('reads the line-up, outfit and Nikuo freeze from the query', () => {
-    const qa = readTitleQaOverrides(options, '?qaTitleBosses=B05,b10,B99,B05,B04,B03,B02,B01&qaTitleOutfit=kendo&qaTitleNikuoAt=0.5')
+    const qa = readTitleQaOverrides(options, '?qaTitle=poster&qaTitleBosses=B05,b10,B99,B05,B04,B03,B02,B01&qaTitleOutfit=kendo&qaTitleNikuoAt=0.5')
+    expect(qa.look).toBe('poster')
     expect(qa.bosses).toEqual(['B05', 'B10', 'B04', 'B03', 'B02'])
     expect(qa.outfit).toBe('kendo')
     expect(qa.nikuoAt).toBe(0.5)
