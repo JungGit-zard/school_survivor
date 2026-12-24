@@ -303,7 +303,7 @@ export const UPGRADES = [
   { key: 'acquireChibiko', icon: 'chibiko', label: '치비코 해금', desc: '연필 투척 · 보유 무기 능력 10% 강화' },
   { key: 'acquireHanako', icon: 'hanako', label: '하나코 해금', desc: '치비코 조합 · 20초마다 잃은 체력의 15% 회복 · 치명타 피해 +10%' },
   { key: 'hanakoUpgrade', icon: 'hanako', label: '하나코 강화', desc: '20초 회복 비율 +1% (잃은 체력 기준) · 치명타 피해 +5%' },
-  { key: 'acquireInucon', icon: 'inucon', label: '이누콘 해금', desc: '대신 맞아 주고 좀비를 밀어냄 · 2초마다 최대 체력의 2% 회복' },
+  { key: 'acquireInucon', icon: 'inucon', label: '이누콘 해금', desc: '로자리 체력의 20%만큼 대신 맞음 · 좀비 밀어냄 · 2초마다 체력 2% 회복' },
   { key: 'inuconHeal', icon: 'inucon', label: '이누콘 회복 +0.4%', desc: '2초마다 회복하는 최대 체력 비율 증가' },
   { key: 'inuconPushRadius', icon: 'inucon', label: '이누콘 밀어내기 반경 +', desc: '붙은 좀비를 밀어내는 판정 반경 증가' },
   { key: 'inuconKnockback', icon: 'inucon', label: '이누콘 밀치기 강화', desc: '좀비를 더 멀리, 더 오래 밀어냄' },
@@ -2999,6 +2999,8 @@ const styles = {
   },
   modalTitle: {
     color: uiPalette.paperLight,
+    wordBreak: 'keep-all',
+    overflowWrap: 'anywhere',
     margin: '0 0 24px',
     fontSize: 26,
     fontWeight: uiType.weightHeavy,

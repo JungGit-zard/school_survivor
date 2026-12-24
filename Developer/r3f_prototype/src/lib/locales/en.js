@@ -520,7 +520,7 @@ export default {
   'stage5Guide.bossDefeated': 'Next stage unlocked · Exit still closed',
   'stage5Guide.escape': 'Stage unlocked · Now head for the main entrance',
   'stage3Telegraph.ring60': 'Zombies on every side',
-  'stage3Telegraph.ring120': 'Arc Steppers circle around you',
+  'stage3Telegraph.ring120': 'Marching zombies circle you',
   'stage3Telegraph.pincer150': 'They squeeze in from both sides',
   'stage3Telegraph.pincer184': 'Giants block the front and back',
   'stage4Telegraph.ring60': 'The lunch line surrounds you',

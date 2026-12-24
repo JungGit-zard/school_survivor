@@ -231,7 +231,7 @@ describe('상점 카드(기획 §5-5 2~6)', () => {
     expect(q('stage-shop-effect-fishcakeBroth').textContent).toBe(formatShopEffect(ITEM.fishcakeBroth.effect))
     expect(q('stage-shop-effect-fishcakeBroth').textContent).toMatch(/^초당 HP \+[\d.]+ · \d+초$/)
     expect(q('stage-shop-price-spicyTteokbokki').textContent).toBe(String(tteok.priceGold))
-    expect(q('stage-shop-left-spicyTteokbokki').textContent).toBe(`남은 ${tteok.limitPerRun}/${tteok.limitPerRun}`)
+    expect(q('stage-shop-left-spicyTteokbokki').textContent).toBe(`남음 ${tteok.limitPerRun}/${tteok.limitPerRun}`)
     expect(q('stage-shop-buy-spicyTteokbokki').textContent).toBe('사기')
     // 버튼은 카드 동안 숨는다.
     expect(q('stage-shop-open')).toBeNull()
@@ -254,7 +254,7 @@ describe('상점 카드(기획 §5-5 2~6)', () => {
     expect(live().goldTotal).toBe(after)
     expect(sfx.calls).toEqual(['buy'])
     expect(q('stage-shop-reason-spicyTteokbokki').textContent).toBe('매운 떡볶이 샀어요!')
-    expect(q('stage-shop-left-spicyTteokbokki').textContent).toBe(`남은 ${tteok.limitPerRun - 1}/${tteok.limitPerRun}`)
+    expect(q('stage-shop-left-spicyTteokbokki').textContent).toBe(`남음 ${tteok.limitPerRun - 1}/${tteok.limitPerRun}`)
     expect(q('stage-shop-gold').textContent).toContain(String(after))
     expect(getShopRunSpend(live().gameKey)).toBe(tteok.priceGold)
     // 두 번 누름(300ms 안)은 스토어가 조용히 거절 — 오류 문구 없음(소리는 cueShopPurchaseResult가 무음 처리).
@@ -348,7 +348,7 @@ describe('상점 카드(기획 §5-5 2~6)', () => {
     expect(row.price).toBeLessThan(row.listPrice)
     expect(q('stage-shop-list-price-spicyTteokbokki').textContent).toBe(String(ITEM.spicyTteokbokki.priceGold))
     expect(q('stage-shop-price-spicyTteokbokki').textContent).toBe(`${row.listPrice}${row.price}세일`)
-    expect(q('stage-shop-left-spicyTteokbokki').textContent).toBe(`남은 ${row.remaining}/${row.limit}`)
+    expect(q('stage-shop-left-spicyTteokbokki').textContent).toBe(`남음 ${row.remaining}/${row.limit}`)
     expect(row.limit).toBe(ITEM.spicyTteokbokki.limitPerRun + SALE_EXTRA)
     tick(320)
     click(q('stage-shop-buy-spicyTteokbokki'))
