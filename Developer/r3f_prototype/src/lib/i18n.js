@@ -152,7 +152,6 @@ const PERMANENT_SUMMARY_PHRASES = [
 
 export function permanentSummary(summary) {
   if (typeof summary !== 'string') return ''
-  if (getLocale() === 'ko') return summary
   for (const phrase of PERMANENT_SUMMARY_PHRASES) {
     if (!summary.startsWith(phrase)) continue
     return `${t(`perm.${phrase}`, null, phrase)}${summary.slice(phrase.length)}`

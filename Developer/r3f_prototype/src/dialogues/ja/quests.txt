@@ -13,8 +13,8 @@ quest.stage3-scoreboard-fuse.start	北側の電光掲示板をつければ非常
 quest.stage3-scoreboard-fuse.completion	電光掲示板がつき、非常口へ向かう矢印が現れた。
 quest.stage4-allergy-list.start	残った食べ物を配りたいけど、アレルギーのある子の名簿がない。東側の調理台にあるはずだ。
 quest.stage4-allergy-list.completion	これで安全に配れる。もう誰も具合を悪くさせない。
-quest.stage4-gas-valve.start	クックラインのガスが漏れてる！赤いバルブのハンドルがシンクの方へ転がっていった。
-quest.stage4-gas-valve.completion	バルブを閉めた。クックラインの炎とガスの音が収まっていく。
+quest.stage4-gas-valve.start	コンロからガスが漏れてる！赤いバルブのハンドルがシンクの方へ転がっていった。
+quest.stage4-gas-valve.completion	バルブを閉めた。コンロの炎とガスの音が収まっていく。
 quest.stage5-late-slip.start	遅刻届をコピー機に置いてきちゃった…あれがないとここから出られない！
 quest.stage5-late-slip.completion	あった！これで堂々と遅刻者として脱出できる。
 quest.stage5-pa-key.start	あの呼び出し放送は教頭先生の鍵でしか止められない。机の引き出しにあるはず！
@@ -34,14 +34,14 @@ quest.stage8-lost-basket.completion	私の買い物かご！ネギもたい焼�
 matilda.entry	オホホホ！お餅を一つくれたら食べないよ！
 matilda.death	オホホホ！！！！！おいしくいただくわ！！！！
 matilda.gameover	マチルダに魂を奪われてしまった！！
-intro.stage1.001	勉強したくない生徒たちの心は、彼らをゾンビに変えてしまった…
+intro.stage1.001	勉強したくない生徒たちの心が、彼らをゾンビに変えてしまった…
 intro.stage1.002	働きたくない教師たちも同じようにゾンビ化した。
-intro.stage1.003	ここから出なきゃ。ここは… ゾンビ学校だ！
+intro.stage1.003	ここから出なきゃ。ここは…ゾンビ学校だ！
 intro.stage2.001	教室は抜け出せたけど、廊下はもっと長くて狭かった…
 intro.stage2.002	四方から飛んでくる飛び道具、そして廊下の奥で線を引く先生ゾンビ。
 intro.stage2.003	線の外へよけながら走ろう。出口はこの廊下の先にある！
 intro.stage3.001	廊下の先のドアを開けると、体育館はゾンビでいっぱいだった。
-intro.stage3.002	ホイッスルの音… ムキムキの体育教師までゾンビになったのか。
+intro.stage3.002	ホイッスルの音…ムキムキの体育教師までゾンビになったのか。
 intro.stage3.003	シャトルランなら自信がある。最後まで耐えて抜け出す！
 intro.stage4.001	体育館の裏口は給食室につながっていた。大釜がぐつぐつ煮えている…
 intro.stage4.002	釜が爆発する前に円の外へ！料理長ゾンビが待ち構えている。
@@ -65,7 +65,7 @@ ending.stage3.nikuo.001	乗りたきゃ乗れ。
 ending.stage3.nikuo.002	だ、誰ですか？ この車…まさかスルテラ？！
 ending.stage3.nikuo.fail.001	ニクオの運転はめちゃくちゃだったけど、その日、なんとか食堂にたどり着いた。
 transition.stage7.nikuo.001	乗りたきゃ乗れ。
-transition.beach.nikuo.001	今から。村の浜辺のほうを片付けるつもりだ。乗りたきゃ乗れ。
+transition.beach.nikuo.001	今から。町の浜辺のほうを片付けるつもりだ。乗りたきゃ乗れ。
 story.stage6.stranger.001	危ない！早く逃げて！
 story.stage6.rosari.001	（あの生徒は誰だろう？）
 story.stage6.rosari.scream	きゃああっ！！！

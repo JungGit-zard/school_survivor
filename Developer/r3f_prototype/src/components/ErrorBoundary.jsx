@@ -1,4 +1,5 @@
 import { Component } from 'react'
+import { t } from '../lib/i18n.js'
 
 export default class ErrorBoundary extends Component {
   state = { error: null }
@@ -27,11 +28,11 @@ export default class ErrorBoundary extends Component {
 
     return (
       <main role="alert" style={styles.screen}>
-        <h1 style={styles.title}>화면을 불러오지 못했습니다</h1>
-        <p style={styles.message}>일시적인 오류입니다. 다시 시도하거나 새로고침해 주세요.</p>
+        <h1 style={styles.title}>{t('errorScreen.title', null, '화면을 불러오지 못했습니다')}</h1>
+        <p style={styles.message}>{t('errorScreen.body', null, '일시적인 오류입니다. 다시 시도하거나 새로고침해 주세요.')}</p>
         <div style={styles.actions}>
-          <button type="button" onClick={this.retry} style={styles.button}>다시 시도</button>
-          <button type="button" onClick={this.reload} style={styles.button}>새로고침</button>
+          <button type="button" onClick={this.retry} style={styles.button}>{t('common.retry')}</button>
+          <button type="button" onClick={this.reload} style={styles.button}>{t('common.reload', null, '새로고침')}</button>
         </div>
       </main>
     )

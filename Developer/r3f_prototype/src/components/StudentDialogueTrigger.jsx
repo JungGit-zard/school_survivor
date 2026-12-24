@@ -6,6 +6,7 @@ import { getRuntimeElapsedMs } from '../lib/gameRuntimeTime.js'
 import { getInvestigationTargets, findInvestigationTargetInRange } from '../lib/studentProximity.js'
 import { rollInvestigationReward } from '../lib/studentSearchRewards.js'
 import { getStageQuestDefinitions } from '../lib/quests.js'
+import { t } from '../lib/i18n.js'
 import { getStageObjectPlacements } from './StageObjects/stageObjectPlacements.js'
 import { getQuestTargetPosition, getQuestWorldInteraction } from './QuestWorldLayer.jsx'
 
@@ -142,7 +143,7 @@ export default function StudentDialogueTrigger() {
         talkedRef.current.add(target.id)
         openStudentDialogue(quest.startDialogueId, null, {
           subjectType: 'quest',
-          subjectName: quest.giver.name,
+          subjectName: t(`quest.${quest.id}.giver`, null, quest.giver.name),
         })
         store.recordMissionEventOnce?.(
           `interaction:${gameKey}:${currentStageId}:quest-giver:${target.id}`,

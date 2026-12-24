@@ -76,7 +76,7 @@ describe('guest result 「다시시작」 after a continuation', () => {
       act(() => root.render(<HUD onOpenCoinShop={() => {}} onGoToTitle={() => {}} />))
       act(() => { vi.advanceTimersByTime(1000) })
       const restart = [...container.querySelector('[data-testid="result-primary-actions"]').querySelectorAll('button')]
-        .find((button) => button.textContent.trim() === '다시시작')
+        .find((button) => button.textContent.trim() === '다시 시작')
       act(() => restart.dispatchEvent(new MouseEvent('click', { bubbles: true })))
 
       expect(useGameStore.getState()).toMatchObject({ phase: 'playing', currentStageId: 'stage2', elapsedMs: 0 })

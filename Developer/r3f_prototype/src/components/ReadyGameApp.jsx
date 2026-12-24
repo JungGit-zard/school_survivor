@@ -487,8 +487,8 @@ export default function ReadyGameApp({
         {/* 로자리의 방은 로비(스테이지 선택) 좌상단에서 들어온다 → 나갈 때도 로비로 돌아간다.
             타이틀로 보내면 스테이지 선택으로 되돌아갈 길이 없어진다(2026-10-29 Terry 지시). */}
         {screen === 'rosariRoom' && (
-          <ErrorBoundary fallback={({ error, retry, reload }) => <ScreenFailure label="로자리의 방" error={error} retry={retry} reload={reload} onBack={() => setScreen('lobby')} />}>
-            <Suspense fallback={<ScreenLoading label="로자리의 방" />}>
+          <ErrorBoundary fallback={({ error, retry, reload }) => <ScreenFailure label={t('rosariRoom.title')} error={error} retry={retry} reload={reload} onBack={() => setScreen('lobby')} />}>
+            <Suspense fallback={<ScreenLoading label={t('rosariRoom.title')} />}>
               <RosariRoom onBack={() => setScreen('lobby')} />
             </Suspense>
           </ErrorBoundary>
@@ -597,12 +597,12 @@ function ScreenFailure({ label, error = null, retry = null, reload = () => windo
   return (
     <main role="alert" data-testid="deferred-screen-failure" style={styles.screenFailure}>
       <h1 style={styles.screenFailureTitle}>{label}</h1>
-      <p style={styles.screenFailureMessage}>{isStaleChunkError(error) ? t('screenFailure.newVersion') : '이 화면을 불러오지 못했습니다.'}</p>
+      <p style={styles.screenFailureMessage}>{isStaleChunkError(error) ? t('screenFailure.newVersion') : t('screenFailure.body', null, '이 화면을 불러오지 못했습니다.')}</p>
       {detail && <pre data-testid="screen-failure-detail" style={styles.screenFailureDetail}>{detail}</pre>}
       <div style={styles.screenFailureActions}>
-        {retry && <button type="button" style={styles.screenFailureButton} onClick={retry}>다시 시도</button>}
-        {onBack && <button type="button" style={styles.screenFailureButton} onClick={onBack}>이전 화면</button>}
-        <button type="button" style={styles.screenFailureButton} onClick={reload}>새로고침</button>
+        {retry && <button type="button" style={styles.screenFailureButton} onClick={retry}>{t('common.retry')}</button>}
+        {onBack && <button type="button" style={styles.screenFailureButton} onClick={onBack}>{t('screenFailure.back', null, '이전 화면')}</button>}
+        <button type="button" style={styles.screenFailureButton} onClick={reload}>{t('common.reload', null, '새로고침')}</button>
       </div>
     </main>
   )

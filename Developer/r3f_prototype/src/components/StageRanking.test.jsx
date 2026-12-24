@@ -98,7 +98,7 @@ describe('StageRanking', () => {
     await view.clickTab('주간 랭킹')
 
     expect(view.container.textContent).toContain('이번 주 1위')
-    expect(view.container.textContent).toContain('한국시간 월요일 00:00:01 - 일요일 23:59:59')
+    expect(view.container.textContent).toContain('한국시간 월요일 0시~일요일 24시')
     // 리셋 주기를 못 읽으면 플레이어는 기록이 사라졌다고 오해한다.
     expect(view.container.textContent).toContain('매주 월요일 초기화')
     // 360px 폭에서 KST 문구가 두 줄로 갈리지 않게 한 줄 고정.

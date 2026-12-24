@@ -381,7 +381,7 @@ export default function App() {
 
   if (getInspectionPhase(inspectionState, inspectionNowMs) === 'active') {
     return (
-      <Suspense fallback={<div style={styles.routeLoading}>점검 화면을 불러오는 중입니다.</div>}>
+      <Suspense fallback={<div style={styles.routeLoading}>{t('inspection.loading', null, '점검 화면을 불러오는 중입니다.')}</div>}>
         <InspectionModeScreen state={inspectionState} />
       </Suspense>
     )

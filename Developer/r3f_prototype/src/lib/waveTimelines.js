@@ -301,10 +301,10 @@ export const STAGE2_SPAWN_TELEGRAPHS = []
 // 2026-08-17: 총체력 사다리 재설계로 탱커 협공(pincer)이 110 → 150초로 옮겨갔다.
 // 배열 순서까지 STAGE3_BURST_EVENTS의 formation 항목 순서와 일치해야 한다(waveTimelines.test.js).
 export const STAGE3_SPAWN_TELEGRAPHS = [
-  { sec:  60, leadSec: 2.5, label: '사방에서 포위된다' },      // ring   E03×6
-  { sec: 120, leadSec: 2.5, label: '곡선 발맞춤이 에워싼다' }, // ring   E42×3 (Track B 대체)
-  { sec: 150, leadSec: 2.5, label: '양쪽에서 조여온다' },      // pincer E02×3 (보스 구간)
-  { sec: 184, leadSec: 2.5, label: '거대들이 앞뒤를 막는다' }, // pincer E06×2
+  { sec:  60, leadSec: 2.5, label: '사방에서 포위된다', labelKey: 'stage3Telegraph.ring60' },      // ring   E03×6
+  { sec: 120, leadSec: 2.5, label: '발맞춘 좀비들이 에워싼다', labelKey: 'stage3Telegraph.ring120' }, // ring   E42×3 (Track B 대체)
+  { sec: 150, leadSec: 2.5, label: '양쪽에서 조여온다', labelKey: 'stage3Telegraph.pincer150' },      // pincer E02×3 (보스 구간)
+  { sec: 184, leadSec: 2.5, label: '거대 좀비가 앞뒤를 막는다', labelKey: 'stage3Telegraph.pincer184' }, // pincer E06×2
 ]
 
 // 스테이지4 형태 버스트 예고 배너 정본. stage3처럼 형태 버스트가 런타임에 실제 발화하므로 허위 배너가 아니다.
@@ -315,11 +315,11 @@ export const STAGE3_SPAWN_TELEGRAPHS = [
 // 포화 사수 수가 4.13기라, 9기는 5기분이 사선을 못 얻고 근접도 안 하는 순수 HP 낭비였다.
 // 예고 라벨·시각은 그대로다 — 화면에 보이는 "사방에서 날아온다"는 4기로도 동일하게 성립한다.
 export const STAGE4_SPAWN_TELEGRAPHS = [
-  { sec:  60, leadSec: 2.5, label: '배식 줄이 사방을 에워싼다' },   // ring   E03×6
-  { sec: 108, leadSec: 2.5, label: '양쪽 배식구에서 조여온다' },   // pincer E02×4
-  { sec: 120, leadSec: 2.5, label: '돌진 무리가 식탁을 넘는다' },   // ring   E05×4 (피크 정점)
-  { sec: 168, leadSec: 2.5, label: '사방에서 급식판이 날아온다' }, // ring   E04×2 (원거리 포위 = 안전지대 소멸, 2026-12-12: 4 → 2)
-  { sec: 184, leadSec: 2.5, label: '덩치들이 배식대를 막는다' },   // pincer E02×2 (보스 구간) — 2026-12-12 재조정: 거대 E06×2 → 탱커 E02×2
+  { sec:  60, leadSec: 2.5, label: '배식 줄이 사방을 에워싼다', labelKey: 'stage4Telegraph.ring60' },   // ring   E03×6
+  { sec: 108, leadSec: 2.5, label: '양쪽 배식구에서 조여온다', labelKey: 'stage4Telegraph.pincer108' },   // pincer E02×4
+  { sec: 120, leadSec: 2.5, label: '돌진 무리가 식탁을 넘는다', labelKey: 'stage4Telegraph.ring120' },   // ring   E05×4 (피크 정점)
+  { sec: 168, leadSec: 2.5, label: '사방에서 급식판이 날아온다', labelKey: 'stage4Telegraph.ring168' }, // ring   E04×2 (원거리 포위 = 안전지대 소멸, 2026-12-12: 4 → 2)
+  { sec: 184, leadSec: 2.5, label: '덩치들이 배식대를 막는다', labelKey: 'stage4Telegraph.pincer184' },   // pincer E02×2 (보스 구간) — 2026-12-12 재조정: 거대 E06×2 → 탱커 E02×2
 ]
 
 // 스테이지6 형태 배너 정본(스펙 Part C C-10-2). 배열 순서 = 이벤트 표의 줄·트랙 formation 행 순서

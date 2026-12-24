@@ -178,7 +178,7 @@ describe('Music room modal', () => {
     await act(async () => setLocale('en'))
     expect(trackRow('opening').textContent).toContain('Opening Theme')
     expect(trackRow('opening').textContent).toContain('Title screen')
-    expect(trackRow('stageOdd').textContent).toContain('Stages 1 · 3 · 5')
+    expect(trackRow('stageOdd').textContent).toContain('Stage 1 · 3 · 5')
 
     await act(async () => setLocale('ja'))
     expect(trackRow('lobby').textContent).toContain('ロビーテーマ')

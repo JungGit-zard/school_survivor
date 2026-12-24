@@ -74,7 +74,7 @@ describe('ChiefSpawnBanner', () => {
     act(() => root.render(<ChiefSpawnBanner phase="playing" />))
     expect(banner()?.textContent).toBe('Mid-boss incoming!')
     act(() => setLocale('ja'))
-    expect(banner()?.textContent).toBe('中ボス出現!')
+    expect(banner()?.textContent).toBe('中ボス出現！')
     setLocale('ko')
   })
 })

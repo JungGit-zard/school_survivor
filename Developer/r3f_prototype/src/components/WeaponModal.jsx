@@ -83,7 +83,7 @@ function WeaponIconFrame({ entry, visible, style = null, imageStyle = null }) {
 const CONDITION_META = {
   totalRuns: { label: '누적 플레이', unitKey: 'cond.unit.times', unit: '회', cumulative: true },
   totalKills: { label: '누적 처치', unit: '', cumulative: true },
-  totalGold: { label: '누적 코인', unit: '', cumulative: true },
+  totalGold: { label: '누적 골드', unit: '', cumulative: true },
   totalSurvivalSeconds: { label: '누적 생존', unitKey: 'cond.unit.seconds', unit: '초', cumulative: true },
   stage1Clears: { label: 'Stage 1 클리어', unitKey: 'cond.unit.times', unit: '회', cumulative: true },
   stage2Clears: { label: 'Stage 2 클리어', unitKey: 'cond.unit.times', unit: '회', cumulative: true },
@@ -92,7 +92,7 @@ const CONDITION_META = {
   stage1Survival180Runs: { label: 'Stage 1 3분 생존', unitKey: 'cond.unit.times', unit: '회', cumulative: true },
   runKills: { label: '한 판 처치', unit: '', cumulative: false },
   runSurvivalSeconds: { label: '한 판 생존', unitKey: 'cond.unit.seconds', unit: '초', cumulative: false },
-  runGold: { label: '한 판 코인', unit: '', cumulative: false },
+  runGold: { label: '한 판 골드', unit: '', cumulative: false },
 }
 
 const FILTERS = [
@@ -103,9 +103,9 @@ const FILTERS = [
 ]
 
 const COMBINATION_META = {
-  hanako: { key: 'weaponModal.combinationHanako', fallback: '치비코 보유 후 런 중 조합 발견' },
-  bikittyCutter: { key: 'weaponModal.combinationBikittyCutter', fallback: '커터칼 보유 + 레벨 6 후 런 중 조합 발견' },
-  lineDraw: { key: 'weaponModal.combinationLineDraw', fallback: '30cm 자 + 커터칼 보유 + 레벨 8 후 런 중 조합 발견' },
+  hanako: { key: 'weaponModal.combinationHanako', fallback: '치비코를 가지고 있으면 카드로 등장' },
+  bikittyCutter: { key: 'weaponModal.combinationBikittyCutter', fallback: '커터칼을 가지고 레벨 6 이상이면 카드로 등장' },
+  lineDraw: { key: 'weaponModal.combinationLineDraw', fallback: '30cm 자와 커터칼을 가지고 레벨 8 이상이면 카드로 등장' },
 }
 
 function describeCondition(cond, records) {
@@ -259,7 +259,7 @@ function WeaponRow({ entry, unlocked, combination, records, isNew, onOpen }) {
           <span style={styles.rowTop}>
             <span style={styles.weaponName}>{weaponLabel(entry.id, entry.label)}</span>
             <span data-testid={`weapon-status-${entry.id}`} data-panel-state={combination ? 'special' : unlocked ? 'completed' : 'locked'} style={combination ? styles.tagCombination : unlocked ? styles.tagUnlocked : styles.tagLocked}>
-              {combination ? translate('weaponModal.runtimeCombination', null, '런 중 조합') : unlocked ? translate('common.unlocked') : translate('common.locked')}
+              {combination ? translate('weaponModal.runtimeCombination', null, '조합 카드') : unlocked ? translate('common.unlocked') : translate('common.locked')}
             </span>
           </span>
           {isNew && <span data-panel-state="new" style={styles.newBadge}>{translate('weaponModal.newBadge', null, 'NEW')}</span>}
@@ -296,13 +296,13 @@ function WeaponDetail({ entry, unlocked, combination, records, isNew, onBack }) 
         <div style={styles.detailTitleWrap}>
           <div style={styles.detailName}>{weaponLabel(entry.id, entry.label)}</div>
           <span data-panel-state={combination ? 'special' : unlocked ? 'completed' : 'locked'} style={combination ? styles.tagCombination : unlocked ? styles.tagUnlocked : styles.tagLocked}>
-            {combination ? translate('weaponModal.runtimeCombination', null, '런 중 조합') : unlocked ? translate('common.unlocked') : translate('common.locked')}
+            {combination ? translate('weaponModal.runtimeCombination', null, '조합 카드') : unlocked ? translate('common.unlocked') : translate('common.locked')}
           </span>
           {isNew && <span data-panel-state="new" style={styles.newBadge}>{translate('weaponModal.newBadge', null, 'NEW')}</span>}
         </div>
       </div>
       <div style={styles.detailSection}>
-        <strong style={styles.detailHeading}>{combination ? translate('weaponModal.runtimeCombination', null, '런 중 조합') : translate('weaponModal.accountUnlock', null, '계정 해금')}</strong>
+        <strong style={styles.detailHeading}>{combination ? translate('weaponModal.runtimeCombination', null, '조합 카드') : translate('weaponModal.accountUnlock', null, '계정 해금')}</strong>
         {combination ? (
           <div style={styles.detailText}>{translate(COMBINATION_META[entry.id]?.key, null, COMBINATION_META[entry.id]?.fallback)}</div>
         ) : starter ? (
@@ -362,7 +362,7 @@ const styles = {
   weaponIconImage: { width: 38, height: 38, objectFit: 'contain', display: 'block', filter: 'drop-shadow(0 1px 1px rgba(0,0,0,0.45))' },
   rowCopy: { minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: 4 },
   rowTop: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  weaponName: { minWidth: 0, overflow: 'hidden', fontSize: 15, lineHeight: 1.15, fontWeight: uiType.weightHeavy, textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  weaponName: { minWidth: 0, fontSize: 15, lineHeight: 1.15, fontWeight: uiType.weightHeavy },
   tagUnlocked: { flex: '0 0 auto', padding: '3px 8px', border: uiBorders.strong, borderRadius: 999, background: panelTone.green, color: uiPalette.ink, fontSize: 11, lineHeight: 1, fontWeight: uiType.weightHeavy },
   tagLocked: { flex: '0 0 auto', padding: '3px 8px', border: uiBorders.strong, borderRadius: 999, background: panelTone.violet, color: uiPalette.ink, fontSize: 11, lineHeight: 1, fontWeight: uiType.weightHeavy },
   tagCombination: { flex: '0 0 auto', padding: '3px 8px', border: uiBorders.strong, borderRadius: 999, background: panelTone.amber, color: uiPalette.ink, fontSize: 11, lineHeight: 1, fontWeight: uiType.weightHeavy },

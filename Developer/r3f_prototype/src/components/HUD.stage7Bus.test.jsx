@@ -143,7 +143,7 @@ describe('Stage 7 bus HUD', () => {
 
     act(() => setLocale('en'))
     renderAt('stage7', 48_600, clock)
-    expect(q('stage7-bus-banner').textContent).toContain('Academy bus coming!')
+    expect(q('stage7-bus-banner').textContent).toContain('Cram school bus coming!')
     expect(q('stage7-bus-banner').dataset.lane).toBe('B')
   })
 

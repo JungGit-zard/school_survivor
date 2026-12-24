@@ -26,6 +26,7 @@ import { WEAPON_PERMANENT_UPGRADE_PLANS } from './weaponPermanentUpgrades.js'
 import { permanentSummary, setLocale } from './i18n.js'
 import { DIALOGUE_POOL_TARGETS, getDialogueText, getPoolIds } from '../dialogues/dialogueStore.js'
 import { STAGE_SHOP_ITEMS, getStageShopSellers } from './stageShops.js'
+import * as waveTimelines from './waveTimelines.js'
 
 const DICTS = { en, ja }
 const HANGUL = /[가-힣]/
@@ -89,6 +90,14 @@ describe('로케일 사전이 게임 데이터를 전부 덮는가', () => {
     expect(uiKeys.length).toBeGreaterThan(0)
     expect(dataKeys.length).toBeGreaterThan(14)
     expect(missingKeys([...uiKeys, ...dataKeys])).toEqual([])
+  })
+
+  it('무리 등장 예고 문구가 모든 스테이지에서 en·ja에 있다', () => {
+    // 스3·스4는 labelKey가 없어 영어·일본어 화면에도 한국어 예고가 떴다(2026-12-23). 새 스테이지 예고도 여기서 걸린다.
+    const rows = Object.entries(waveTimelines).filter(([name]) => name.endsWith('_SPAWN_TELEGRAPHS')).flatMap(([, list]) => list)
+    expect(rows.length).toBeGreaterThan(0)
+    expect(rows.filter((row) => !row.labelKey).map((row) => row.label)).toEqual([])
+    expect(missingKeys(rows.map((row) => row.labelKey))).toEqual([])
   })
 
   it('퀘스트 정적 필드가 en·ja에 있다', () => {

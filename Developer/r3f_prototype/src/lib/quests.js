@@ -142,7 +142,7 @@ export const QUEST_DEFINITIONS = Object.freeze([
     stageId: 'stage4',
     title: '멈추지 않는 가스 밸브',
     startDialogueId: 'quest.stage4-gas-valve.start',
-    objective: '싱크대 근처에서 밸브 손잡이를 찾아 북쪽 쿡라인에 설치하자.',
+    objective: '싱크대 근처에서 밸브 손잡이를 찾아 북쪽 가스레인지에 설치하자.',
     item: {
       id: 'gas-valve-handle',
       name: '가스 밸브 손잡이',
@@ -151,7 +151,7 @@ export const QUEST_DEFINITIONS = Object.freeze([
     },
     giver: { placementId: 'stage4-student-kitchen-northeast', name: '조리부 학생' },
     itemTarget: { placementId: 'stage4-sink-north-east', type: 'kitchenSinkCounter', fallbackTypes: ['kitchenClutter'] },
-    completion: { kind: 'install', placementId: 'stage4-cookline-north-center', name: '북쪽 쿡라인' },
+    completion: { kind: 'install', placementId: 'stage4-cookline-north-center', name: '북쪽 가스레인지' },
     completionDialogueId: 'quest.stage4-gas-valve.completion',
     rewardGold: 2,
   },

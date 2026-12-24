@@ -442,7 +442,7 @@ function BoardSession({ open, onClose, language = 'ko', copy, api = null, initia
                   <article key={post.id} className="zombie-board__post-card">
                     <button type="button" data-post-id={post.id} onClick={() => openDetail(post.id)}>
                       <strong>{post.title}</strong>
-                      <span>{post.nickname || boardCopy.anonymous} · {formatBoardDate(post.createdAt)}</span>
+                      <span>{displayBoardNickname(post.nickname, boardCopy)} · {formatBoardDate(post.createdAt)}</span>
                       <span>{excerpt(post.body)}</span>
                     </button>
                   </article>
@@ -484,7 +484,7 @@ function BoardSession({ open, onClose, language = 'ko', copy, api = null, initia
                     <div className="zombie-board__detail-head">
                       <div>
                         <h3>{selectedPost.title}</h3>
-                        <p>{selectedPost.nickname || boardCopy.anonymous} · <span aria-label={boardCopy.createdAt}>{formatBoardDate(selectedPost.createdAt)}</span></p>
+                        <p>{displayBoardNickname(selectedPost.nickname, boardCopy)} · <span aria-label={boardCopy.createdAt}>{formatBoardDate(selectedPost.createdAt)}</span></p>
                       </div>
                       {admin ? <button type="button" data-testid={`delete-post-${selectedPost.id}`} onClick={() => deletePost(selectedPost.id)}>{boardCopy.deletePost}</button> : null}
                     </div>
@@ -497,7 +497,7 @@ function BoardSession({ open, onClose, language = 'ko', copy, api = null, initia
                     {comments.map((comment) => (
                       <article key={comment.id} className="zombie-board__comment">
                         <p>{comment.body}</p>
-                        <span>{comment.nickname || boardCopy.anonymous} · {formatBoardDate(comment.createdAt)}</span>
+                        <span>{displayBoardNickname(comment.nickname, boardCopy)} · {formatBoardDate(comment.createdAt)}</span>
                         {admin ? <button type="button" data-testid={`delete-comment-${comment.id}`} onClick={() => deleteComment(comment.id)}>{boardCopy.deleteComment}</button> : null}
                       </article>
                     ))}
@@ -582,6 +582,11 @@ function excerpt(value) {
   const text = String(value || '').replace(/\s+/g, ' ').trim()
   if (text.length <= 96) return text
   return `${text.slice(0, 96)}…`
+}
+
+// 닉네임 없이 쓴 글은 서버에 한국어 '익명'으로 저장된다(firebaseBoard) — 저장값은 두고 표시만 현재 언어로 바꾼다.
+function displayBoardNickname(value, boardCopy) {
+  return !value || value === '익명' ? boardCopy.anonymous : value
 }
 
 function formatBoardDate(value) {

@@ -50,7 +50,7 @@ describe('escape result outfit unlock card', () => {
     expect(card.querySelector('[data-outfit-icon="winter"]')).not.toBeNull()
     expect(card.textContent).toContain('받는 피해 -8%')
     expect(card.textContent).toContain('이동속도 -4%')
-    expect(card.textContent).toContain('로자리 방 옷장에서 갈아입을 수 있어요')
+    expect(card.textContent).toContain('로자리의 방 옷장에서 갈아입을 수 있어요')
   })
 
   it('renders in English and Japanese too', () => {
@@ -78,7 +78,7 @@ describe('escape result "방에서 입어보기" button', () => {
     const onOpenRosariRoom = vi.fn()
     act(() => root.render(<HUD onGoToTitle={() => {}} onOpenCoinShop={() => {}} onOpenRosariRoom={onOpenRosariRoom} />))
     const button = container.querySelector('[data-testid="outfit-unlock-try-on"]')
-    expect(button.textContent).toBe('방에서 입어보기')
+    expect(button.textContent).toBe('방에서 입어 보기')
     expect(parseInt(button.style.minHeight, 10)).toBeGreaterThanOrEqual(44)
     act(() => button.dispatchEvent(new MouseEvent('click', { bubbles: true })))
     expect(onOpenRosariRoom).toHaveBeenCalledTimes(1)

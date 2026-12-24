@@ -1832,7 +1832,7 @@ export const useGameStore = create(
           dialogueId: typeof dialogueId === 'string' && dialogueId ? dialogueId : 'dialogue.unavailable',
           reward,
           subjectType: subject.subjectType ?? 'student',
-          subjectName: subject.subjectName ?? t('hud.tiredStudent', null, '지친학생'),
+          subjectName: subject.subjectName ?? t('hud.tiredStudent', null, '지친 학생'),
         },
       }
     }),

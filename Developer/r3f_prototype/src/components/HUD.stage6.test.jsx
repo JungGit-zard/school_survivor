@@ -123,7 +123,7 @@ describe('Stage 6 in-run HUD', () => {
   it('adds the Matilda flavor line to the stage6 Matilda countdown only', () => {
     const matildaSec = getStageConfig('stage6').matildaSec ?? 210
     renderStage6((matildaSec - 2) * 1000)
-    expect(container.querySelector('[data-testid="matilda-warning-flavor"]').textContent).toBe('교문 밖에서 마틸다가 들어온다!')
+    expect(container.querySelector('[data-testid="matilda-warning-flavor"]').textContent).toBe('정문 밖에서 마틸다가 들어온다!')
     act(() => useGameStore.setState({ currentStageId: 'stage1', elapsedMs: (getStageConfig('stage1').matildaSec - 2) * 1000 }))
     expect(container.querySelector('[data-testid="matilda-warning-flavor"]')).toBeNull()
   })
@@ -170,7 +170,7 @@ describe('Stage 6 escape = Part 1 complete', () => {
     expect(container.querySelector('[data-testid="part1-ending-catcher"]')).toBeNull()
     expect(screen.getAttribute('aria-hidden')).toBeNull()
 
-    expect(container.querySelector('#escape-success-title').textContent).toBe('교문 탈출 성공')
+    expect(container.querySelector('#escape-success-title').textContent).toBe('정문 탈출 성공')
     expect(container.querySelector('[data-testid="part1-complete-line"]').textContent).toBe('1부 완결! 좀비학교를 빠져나왔어요.')
     // 1부는 끝났지만 보스를 쓰러뜨린 판은 다른 스테이지처럼 Stage 7로 이어진다(2026-12-23). 실제로 시작되는지는 HUD.stageChain.test.jsx.
     expect(container.querySelector('[data-testid="escape-continue-hint"]').textContent).toBe('계속하면 지금 점수가 다음 스테이지로 이어져요.')

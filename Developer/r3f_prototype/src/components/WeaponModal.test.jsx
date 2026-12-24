@@ -17,7 +17,7 @@ describe('WeaponModal encyclopedia', () => {
 
   it.each(['loading', 'error'])('keeps absent records distinct from real zero: %s', (recordsStatus) => {
     const html = renderToStaticMarkup(<WeaponModal playerRecords={null} recordsStatus={recordsStatus} initialWeaponId="guidedMissile" onRetryRecords={() => {}} />)
-    expect(html).toContain('기록 미수신')
+    expect(html).toContain('기록 확인 안 됨')
     expect(html).toContain(recordsStatus === 'error' ? '기록 불러오기 실패' : '불러오는 중')
     expect(html).not.toMatch(/0\/\d+/)
     if (recordsStatus === 'error') expect(html).toContain('다시 시도')
@@ -54,7 +54,7 @@ describe('WeaponModal encyclopedia', () => {
         root.render(<WeaponModal onClose={() => {}} />)
       })
       expect(container.querySelector('[data-testid="weapon-account-unlock-count"]').textContent).toMatch(/\/19$/)
-      expect(container.querySelector('[data-testid="weapon-status-bikittyCutter"]').textContent).toContain('런 중 조합')
+      expect(container.querySelector('[data-testid="weapon-status-bikittyCutter"]').textContent).toContain('조합 카드')
       act(() => {
         container.querySelector('[data-testid="weapon-filter-locked"]').dispatchEvent(new MouseEvent('click', { bubbles: true }))
       })

@@ -12,8 +12,8 @@ quest.stage3-scoreboard-fuse.start	북쪽 전광판을 켜면 비상구 방향�
 quest.stage3-scoreboard-fuse.completion	전광판이 켜지고 비상구 방향 화살표가 나타났다.
 quest.stage4-allergy-list.start	남은 음식을 나눠 주고 싶은데, 알레르기 있는 애들 명단이 없어. 동쪽 조리대에 있을 거야.
 quest.stage4-allergy-list.completion	이제 안전하게 나눠 줄 수 있어. 한 명도 더 아프게 하지 않을게.
-quest.stage4-gas-valve.start	쿡라인 가스가 새! 빨간 밸브 손잡이가 싱크대 쪽으로 굴러갔어.
-quest.stage4-gas-valve.completion	밸브를 잠갔다. 쿡라인의 불꽃과 가스 소리가 잦아든다.
+quest.stage4-gas-valve.start	가스레인지에서 가스가 새! 빨간 밸브 손잡이가 싱크대 쪽으로 굴러갔어.
+quest.stage4-gas-valve.completion	밸브를 잠갔다. 가스레인지의 불꽃과 가스 소리가 잦아든다.
 quest.stage5-late-slip.start	지각 확인서를 복사기에 두고 왔어… 그거 없으면 나 여기서 못 나가!
 quest.stage5-late-slip.completion	찾았다! 이제 당당하게 지각생으로 탈출할 수 있어.
 quest.stage5-pa-key.start	저 호출 방송, 교감 선생님 열쇠로만 끌 수 있어. 책상 서랍에 있을 거야!

@@ -15,7 +15,7 @@ export const RANKING_WINDOWS = [
 export default function RankingWindowTabs({ ariaLabel, value, onChange }) {
   // 부모가 아니라 여기서 로케일을 구독해야 언어를 바꿨을 때 라벨이 확실히 따라온다.
   const t = useT()
-  // 일본어 「ウィークリー」·「無期限累積」는 344~360px에서 마지막 한 글자가 다음 줄로 꺾였다 → 세 탭 모두 같이 줄인다.
+  // 일본어 「ウィークリー」는 344~360px에서 마지막 한 글자가 다음 줄로 꺾였다 → 세 탭 모두 같이 줄인다.
   const compact = RANKING_WINDOWS.some((window) => isLongUnspaced(t(window.labelKey), 5)) ? styles.compact : null
   return (
     <div role="group" aria-label={ariaLabel} style={styles.tabs}>

@@ -51,7 +51,7 @@ describe('Stage 5 HUD', () => {
     expect(container.textContent).toContain('지각생들이 사방에서 몰려온다')
     act(() => setLocale('en'))
     act(() => useGameStore.setState({ elapsedMs: 58_100 }))
-    expect(container.textContent).toContain('Late students rush in from every side')
+    expect(container.textContent).toContain('Latecomers from every side')
     act(() => setLocale('ko'))
     for (const telegraph of STAGE5_SPAWN_TELEGRAPHS) {
       act(() => useGameStore.setState({ elapsedMs: (telegraph.sec - 1) * 1000 }))

@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react'
+import { getLocale, t, useT } from '../lib/i18n.js'
+
+// 관리자 화면(AdminPage)이 저장하는 기본 문구. 이 문구면 플레이어 언어로 바꿔 보여주고, 직접 쓴 안내는 그대로 둔다.
+const DEFAULT_MESSAGE = '서비스 점검 중입니다.'
 
 function formatDateTime(value) {
   const date = new Date(value)
   return Number.isFinite(date.getTime())
-    ? new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short' }).format(date)
-    : '미정'
+    ? new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(date)
+    : t('inspection.unknown', null, '미정')
 }
 
 function formatRemaining(endsAt, nowMs) {
@@ -14,11 +18,12 @@ function formatRemaining(endsAt, nowMs) {
   const minutes = Math.floor((totalSeconds % 3600) / 60)
   const seconds = totalSeconds % 60
   return hours > 0
-    ? `${hours}시간 ${minutes}분 ${seconds}초`
-    : `${minutes}분 ${seconds}초`
+    ? t('inspection.timeHms', { h: hours, m: minutes, s: seconds }, '{h}시간 {m}분 {s}초')
+    : t('inspection.timeMs', { m: minutes, s: seconds }, '{m}분 {s}초')
 }
 
 export default function InspectionModeScreen({ state }) {
+  useT()
   const [nowMs, setNowMs] = useState(() => Date.now())
   const endsAt = Number(state?.endsAt)
 
@@ -31,20 +36,20 @@ export default function InspectionModeScreen({ state }) {
     <main data-testid="inspection-mode-screen" style={styles.page}>
       <section style={styles.card} aria-live="polite">
         <p style={styles.kicker}>Escape! zombie school</p>
-        <h1 style={styles.title}>서비스 점검 중</h1>
-        <p style={styles.message}>{state?.message || '서비스 점검 중입니다.'}</p>
+        <h1 style={styles.title}>{t('inspection.title', null, '서비스 점검 중')}</h1>
+        <p style={styles.message}>{!state?.message || state.message === DEFAULT_MESSAGE ? t('inspection.message', null, DEFAULT_MESSAGE) : state.message}</p>
         <dl style={styles.details}>
           <div>
-            <dt>종료 예정</dt>
+            <dt>{t('inspection.endsAt', null, '종료 예정')}</dt>
             <dd>{formatDateTime(endsAt)}</dd>
           </div>
           <div>
-            <dt>남은 시간</dt>
+            <dt>{t('inspection.remaining', null, '남은 시간')}</dt>
             <dd data-testid="inspection-remaining-time">{formatRemaining(endsAt, nowMs)}</dd>
           </div>
         </dl>
         <button type="button" style={styles.reloadButton} onClick={() => window.location.reload()}>
-          새로고침
+          {t('common.reload', null, '새로고침')}
         </button>
       </section>
     </main>

@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { useGameStore } from '../store/useGameStore.js'
 import { getStageBounds } from '../lib/stageConfig.js'
 import { getStageQuestDefinitions } from '../lib/quests.js'
+import { t } from '../lib/i18n.js'
 import { usePlayingFrame } from '../lib/usePlayingFrame.js'
 import { playerPos } from '../lib/refs.js'
 import { VFX_BURST, spawnVfxBurst } from '../lib/vfxBursts.js'
@@ -583,7 +584,7 @@ export default function QuestWorldLayer({ stageId }) {
     if (useGameStore.getState().questProgress?.[quest.id]?.status === 'completed') {
       store.openStudentDialogue?.(quest.completionDialogueId, null, {
         subjectType: 'quest',
-        subjectName: quest.completion.name,
+        subjectName: t(`quest.${quest.id}.target`, null, quest.completion.name),
       })
     }
   })

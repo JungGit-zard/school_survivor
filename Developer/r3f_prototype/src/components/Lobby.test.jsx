@@ -337,7 +337,7 @@ describe('Lobby', () => {
     expect(view.container.querySelectorAll('[data-testid="stage-lock-preview"]')).toHaveLength(7)
     expect(view.container.querySelectorAll('[data-testid="stage-boss-preview"]')).toHaveLength(1)
     expect(view.container.textContent).toContain('Stage 1 보스 처치 시 열림')
-    expect(view.container.textContent).toContain('Stage 3 탈출 시 열림')
+    expect(view.container.textContent).toContain('Stage 3 보스 처치나 탈출 시 열림')
 
     seedPlayerRecords({
       stage1Clears: 1,
@@ -536,12 +536,12 @@ describe('Lobby', () => {
     const view = renderLobby({ onStartStage, onOpenCoinShop: () => {}, onOpenRanking })
     const stage4Card = findStageCard(view.container, 'Stage 4 급식실 대탈출')
     const lockPreview = stage4Card.querySelector('[data-testid="stage-lock-preview"]')
-    const disabledEntry = findButtonByText(stage4Card, 'Stage 3 탈출 시 열림')
+    const disabledEntry = findButtonByText(stage4Card, 'Stage 3 보스 처치나 탈출 시 열림')
 
     expect(lockPreview).toBeTruthy()
     expect(lockPreview.getAttribute('aria-label')).toBe('stage4 잠김 3D 자물쇠')
     expect(stage4Card.querySelector('[data-testid="stage-boss-preview"]')).toBeFalsy()
-    expect(stage4Card.textContent).not.toContain('🔒 Stage 3 탈출 시 열림')
+    expect(stage4Card.textContent).not.toContain('🔒 Stage 3 보스 처치나 탈출 시 열림')
     expect(disabledEntry.disabled).toBe(true)
     // 잠긴 카드(2026-12-18): 눌러도 안 되는 회색 '점수 기록'·'기록 없음'을 없애고 여는 조건만 아래 띠에 보인다.
     expect(findButtonByText(stage4Card, '점수 기록')).toBeFalsy()
@@ -657,7 +657,7 @@ describe('Lobby', () => {
     const stage4Card = findStageCard(view.container, 'Stage 4 급식실 대탈출')
 
     expect(stage4Card.querySelector('[data-testid="stage-lock-preview"]')).toBeTruthy()
-    expect(findButtonByText(stage4Card, 'Stage 3 탈출 시 열림').disabled).toBe(true)
+    expect(findButtonByText(stage4Card, 'Stage 3 보스 처치나 탈출 시 열림').disabled).toBe(true)
     expect(onStartStage).not.toHaveBeenCalled()
 
     view.unmount()

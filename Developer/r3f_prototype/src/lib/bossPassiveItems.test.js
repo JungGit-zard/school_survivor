@@ -63,7 +63,7 @@ describe('B01 boss passive item catalog', () => {
 
   it.each([
     ['b10ApprovalStamp', 'B10', '교감 결재 도장', '연필·오리요강·하나코 공격력 +5%', ['pencilThrow', 'compassBlade', 'hanako']],
-    ['b05PrincipalMic', 'B05', '교장 훈화 마이크', '전기·고장난 스타링크·우산 방어막 공격력 +5%', ['stunGun', 'starlink', 'umbrellaGuard']],
+    ['b05PrincipalMic', 'B05', '교장 훈화 마이크', '전기충격기·고장 난 스타링크·우산 방어막 공격력 +5%', ['stunGun', 'starlink', 'umbrellaGuard']],
   ])('Stage 5·6 boss passive %s (%s) is +5%% on its three weapons only', (id, bossId, name, description, weaponIds) => {
     const unlocks = { [id]: true }
     expect(BOSS_PASSIVE_ITEMS[id]).toMatchObject({ id, bossId, name, description, weaponIds, damageMultiplier: 1.05 })

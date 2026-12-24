@@ -34,7 +34,7 @@ describe('CoinShop', () => {
 
     expect(html).toContain('코인상점')
     expect(html).toContain('생존 강화 신청서')
-    expect(html).toContain('보유 코인')
+    expect(html).toContain('보유 골드')
     expect(html).toContain('진행도')
     expect(html).toContain('회수 반경 아이콘')
     expect(html).toContain('이동속도 아이콘')
@@ -187,7 +187,7 @@ describe('CoinShop', () => {
       expect(html).toContain('Lv.7 / 10')
       expect(html).toContain('Lv.10 / 10')
       expect(html).toContain('Lv.0 / 10')
-      expect(html).toContain('1000 코인')
+      expect(html).toContain('1000 골드')
       expect(html).toContain('magnet +35% → +40%')
       expect(html).toContain('방어력 아이콘')
       expect(html).toContain('저금통 아이콘')

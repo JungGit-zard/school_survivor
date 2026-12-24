@@ -383,15 +383,15 @@ describe('LobbySettingsModal', () => {
     })
     const view = renderSettings()
 
-    expect(view.container.textContent).toContain('피격 카메라 흔들림')
+    expect(view.container.textContent).toContain('타격 카메라 흔들림')
     expect(loadTitleSettings().hitCameraShake).toBe(true)
 
-    await clickButtonByLabel(view.container, '피격 카메라 흔들림 끄기')
+    await clickButtonByLabel(view.container, '타격 카메라 흔들림 끄기')
 
     expect(loadTitleSettings().hitCameraShake).toBe(false)
     expect(document.documentElement.dataset.hitCameraShake).toBe('false')
 
-    await clickButtonByLabel(view.container, '피격 카메라 흔들림 켜기')
+    await clickButtonByLabel(view.container, '타격 카메라 흔들림 켜기')
 
     expect(loadTitleSettings().hitCameraShake).toBe(true)
     expect(document.documentElement.dataset.hitCameraShake).toBeUndefined()

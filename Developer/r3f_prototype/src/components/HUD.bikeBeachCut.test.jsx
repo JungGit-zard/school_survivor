@@ -2,7 +2,7 @@
 // 마을 해변 바이크 컷(Terry 2026-12-12): 구간 스테이지 탈출 → 니쿠오 한 줄 → 탑니다(레이서 village-beach) / 타지 않습니다 →
 // finalizeDeferredStageResult({ racerKills }) → 컷이 내려가고 그 스테이지의 일반 결과창(로비로 가지 않는다).
 // Terry 2026-12-12 「오토바이레이스 열어」로 플레이어에게 열렸다 — DEV 오버라이드 없이도 컷이 뜬다.
-// 결과창의 「오토바이 보너스」 줄(escape-bike-bonus)은 Stage 5에서 racerBonus > 0일 때만 보인다.
+// 결과창의 「바이크 보너스」 줄(escape-bike-bonus)은 Stage 5에서 racerBonus > 0일 때만 보인다.
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -165,10 +165,10 @@ describe('result screen bike bonus line', () => {
     act(() => vi.advanceTimersByTime(NIKUO_WHITEOUT_MS))
   }
 
-  it('Stage 5 with racerBonus > 0: shows 「오토바이 보너스 +N」 on the visible result screen', () => {
+  it('Stage 5 with racerBonus > 0: shows 「바이크 보너스 +N」 on the visible result screen', () => {
     showResult(BIKE_BEACH_LEG_STAGE_ID, 41)
     expect(q('escape-success-screen').style.visibility).not.toBe('hidden')
-    expect(q('escape-bike-bonus').textContent).toBe('오토바이 보너스 +41')
+    expect(q('escape-bike-bonus').textContent).toBe('바이크 보너스 +41')
     expect(q('escape-bus-bonus')).toBeNull()
   })
 

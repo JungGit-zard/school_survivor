@@ -65,10 +65,10 @@ describe('HUD Stage4 guide integration priority', () => {
   })
   it('uses bossDefeated, not boss time or an open portal, for unlock/escape guidance', () => {
     at(160000); expect(guide()).toBe(null)
-    update({ bossDefeated: true }); expect(guide().textContent).toContain('닫혔어요')
+    update({ bossDefeated: true }); expect(guide().textContent).toContain('안 열렸어요')
     at(210000); update({ escapePortalActive: true })
     expect(guide()).toBe(null) // the existing portal-appearance banner has priority
-    at(214000); expect(guide().textContent).toContain('해금과 탈출은 별개')
+    at(214000); expect(guide().textContent).toContain('탈출만 남았어요')
   })
   it('hides on other stages, invalid player state, pause and gameover', () => {
     update({ currentStageId: 'stage1' }); expect(guide()).toBe(null)

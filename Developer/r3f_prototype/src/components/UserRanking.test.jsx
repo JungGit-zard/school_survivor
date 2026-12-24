@@ -220,7 +220,7 @@ describe('UserRanking', () => {
     })
 
     expect(container.textContent).toContain('주간왕')
-    expect(container.textContent).toContain('한국시간 월요일 00:00:01 - 일요일 23:59:59')
+    expect(container.textContent).toContain('한국시간 월요일 0시~일요일 24시')
 
     act(() => {
       root.unmount()

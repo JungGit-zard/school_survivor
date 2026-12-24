@@ -391,11 +391,11 @@ describe('upgrade choice filtering', () => {
 
     setLocale('en')
     expect(getUpgradeChoiceLabel(option)).toBe('Acquire Hanako')
-    expect(getUpgradeChoiceDesc(option)).toBe('Appears after Chibiko is acquired; restores 5% of the hero’s max HP every 20 seconds')
+    expect(getUpgradeChoiceDesc(option)).toBe('Needs Chibiko · every 20s heals 15% of lost HP · crit damage +10%')
 
     setLocale('ja')
     expect(getUpgradeChoiceLabel(option)).toBe('ハナコ 獲得')
-    expect(getUpgradeChoiceDesc(option)).toBe('チビコを獲得すると登場。20秒ごとに主人公の最大HPの5%を回復')
+    expect(getUpgradeChoiceDesc(option)).toBe('20秒ごとに失った体力の15%回復・クリティカル威力 +10%')
   })
 
   it('shows the box cutter crit card as +4% in every shipped locale', () => {
@@ -407,9 +407,9 @@ describe('upgrade choice filtering', () => {
 
     expect(getUpgradeChoiceDesc(option)).toBe('치명타 확률 +4% (치명타 피해는 150% 고정)')
     setLocale('en')
-    expect(getUpgradeChoiceDesc(option)).toBe('Crit chance +4% (critical damage is fixed at 150%)')
+    expect(getUpgradeChoiceDesc(option)).toBe('Crit chance +4% (crits deal 150%)')
     setLocale('ja')
-    expect(getUpgradeChoiceDesc(option)).toBe('クリティカル率 +4%（クリティカルダメージは150%固定）')
+    expect(getUpgradeChoiceDesc(option)).toBe('クリティカル率 +4%（威力は基本150%）')
   })
 
   it('limits pencil upgrade options to one card', () => {
@@ -766,7 +766,7 @@ describe('level-up upgrade layout', () => {
       expect(ownedWeaponCard.getAttribute('aria-label')).not.toContain('획득')
       expect(newWeaponCard.querySelector('[data-testid="levelup-owned-badge"]')).toBeNull()
       const badge = ownedWeaponCard.querySelector('[data-testid="levelup-owned-badge"]')
-      expect(badge?.textContent).toBe('보유중')
+      expect(badge?.textContent).toBe('보유 중')
       expect(badge.style.position).toBe('absolute')
       expect(badge.style.fontSize).toBe('9px')
     } finally {
@@ -902,7 +902,7 @@ describe('level-up upgrade layout', () => {
 
       const firstLabels = [...container.querySelectorAll('[data-testid="levelup-upgrade-choice"]')]
         .map((button) => button.getAttribute('aria-label').split(':')[0])
-      expect(firstLabels).toEqual(['연필 데미지 +1.2 (Lv2)', '커터칼 획득', '30cm 자 획득', '텀블러 획득'])
+      expect(firstLabels).toEqual(['연필 피해 +1.2 (Lv2)', '커터칼 획득', '30cm 자 획득', '텀블러 획득'])
       expect(useGameStore.getState().levelUpAcquireExposureKeys).toEqual([
         'acquireBoxCutter', 'acquireBag', 'acquireTumbler',
       ])
@@ -1171,7 +1171,7 @@ describe('level-up upgrade layout', () => {
       })
 
       let choices = [...container.querySelectorAll('[data-testid="levelup-upgrade-choice"]')]
-      const starlinkChoice = choices.find((choice) => choice.textContent.includes('고장난 스타링크 획득'))
+      const starlinkChoice = choices.find((choice) => choice.textContent.includes('고장 난 스타링크 획득'))
       expect(starlinkChoice).not.toBeUndefined()
       act(() => choices[choices.length - 1].dispatchEvent(animationEnd('levelupCardPop')))
       act(() => starlinkChoice.click())
@@ -1179,7 +1179,7 @@ describe('level-up upgrade layout', () => {
       let prompt = container.querySelector('[data-testid="weapon-replacement-prompt"]')
       expect(prompt).not.toBeNull()
       expect(prompt.textContent).toContain('무기 10/10')
-      expect(prompt.textContent).toContain('고장난 스타링크')
+      expect(prompt.textContent).toContain('고장 난 스타링크')
       expect(prompt.querySelectorAll('[data-replacement-choice="true"]')).toHaveLength(10)
 
       clickButtonByText(prompt, '취소')
@@ -1188,7 +1188,7 @@ describe('level-up upgrade layout', () => {
       expect(useGameStore.getState().phase).toBe('levelup')
 
       choices = [...container.querySelectorAll('[data-testid="levelup-upgrade-choice"]')]
-      act(() => choices.find((choice) => choice.textContent.includes('고장난 스타링크 획득')).click())
+      act(() => choices.find((choice) => choice.textContent.includes('고장 난 스타링크 획득')).click())
       prompt = container.querySelector('[data-testid="weapon-replacement-prompt"]')
       clickButtonByText(prompt, '새 무기 버리기')
       expect(useGameStore.getState().weapons.starlink.active).toBe(false)
@@ -1205,7 +1205,7 @@ describe('level-up upgrade layout', () => {
       })
       choices = [...container.querySelectorAll('[data-testid="levelup-upgrade-choice"]')]
       act(() => choices[choices.length - 1].dispatchEvent(animationEnd('levelupCardPop')))
-      act(() => choices.find((choice) => choice.textContent.includes('고장난 스타링크 획득')).click())
+      act(() => choices.find((choice) => choice.textContent.includes('고장 난 스타링크 획득')).click())
       prompt = container.querySelector('[data-testid="weapon-replacement-prompt"]')
       clickButtonByText(prompt, '30cm 자')
       expect(useGameStore.getState().weapons.schoolBag.active).toBe(false)
@@ -1444,7 +1444,7 @@ describe('result action layout', () => {
       const primaryActions = container.querySelector('[data-testid="result-primary-actions"]')
       const modal = container.querySelector('[data-testid="gameover-result-overlay"] > div')
 
-      expect(labels).toEqual(['다시시작', '로비로', '코인상점', '랭킹'])
+      expect(labels).toEqual(['다시 시작', '로비로', '코인상점', '랭킹'])
       expect(container.textContent).not.toContain('다음에 만날 무기')
       expect(primaryActions.style.flexDirection).toBe('column')
       expect(modal.style.maxWidth).toBe('220px')
@@ -1780,7 +1780,7 @@ describe('pause lobby return', () => {
       })
       const actions = container.querySelector('[data-testid="gameover-result-overlay"] [data-testid="result-primary-actions"]')
       const labels = [...actions.querySelectorAll('button')].map((button) => button.textContent.trim())
-      expect(labels.slice(0, 3)).toEqual(['다시시작', '로비로', '타이틀로'])
+      expect(labels.slice(0, 3)).toEqual(['다시 시작', '로비로', '타이틀로'])
       // 2026-12-09 Terry: 결과창의 타이틀/로비 출구는 한 번 더 확인받는다.
       act(() => actions.querySelector('[data-testid="result-to-title"]').click())
       expect(onGoToTitle).not.toHaveBeenCalled()
@@ -2006,12 +2006,12 @@ describe('stage4 HUD telegraphs', () => {
     expect(introSec).toBe(18)
     const { container, root } = renderPlayingStage('stage4', (introSec - 1) * 1000)
     try {
-      expect(container.textContent).toContain('복도 탄환 주의')
+      expect(container.textContent).toContain('날아오는 탄환 주의')
       // 게이트(18s) 도달 이후에는 사라진다.
       act(() => {
         useGameStore.setState({ elapsedMs: introSec * 1000 })
       })
-      expect(container.textContent).not.toContain('복도 탄환 주의')
+      expect(container.textContent).not.toContain('날아오는 탄환 주의')
     } finally {
       act(() => { root.unmount() })
     }
@@ -2021,7 +2021,7 @@ describe('stage4 HUD telegraphs', () => {
     const introSec = getStageConfig('stage3').e04IntroSec
     const { container, root } = renderPlayingStage('stage3', (introSec - 1) * 1000)
     try {
-      expect(container.textContent).not.toContain('복도 탄환 주의')
+      expect(container.textContent).not.toContain('날아오는 탄환 주의')
     } finally {
       act(() => { root.unmount() })
     }

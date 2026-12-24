@@ -66,7 +66,7 @@ describe('i18n', () => {
     expect(permanentSummary('공격력 +2%')).toBe('공격력 +2%')
     setLocale('en')
     expect(permanentSummary('공격력 +2%')).toBe('Attack +2%')
-    expect(permanentSummary('화학 웅덩이 지속시간 +3%')).toBe('Chemical pool duration +3%')
+    expect(permanentSummary('화학 웅덩이 지속시간 +3%')).toBe('Puddle duration +3%')
     setLocale('ja')
     expect(permanentSummary('치명타 확률 +4%')).toBe('クリティカル率 +4%')
     // 알 수 없는 지표는 원문 그대로 통과시킨다(로직 문자열 매칭을 깨지 않는다).

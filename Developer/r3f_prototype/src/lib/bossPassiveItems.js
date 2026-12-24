@@ -54,7 +54,7 @@ export const BOSS_PASSIVE_ITEMS = Object.freeze({
     id: 'b05PrincipalMic',
     bossId: 'B05',
     name: '교장 훈화 마이크',
-    description: '전기·고장난 스타링크·우산 방어막 공격력 +5%',
+    description: '전기충격기·고장 난 스타링크·우산 방어막 공격력 +5%',
     weaponIds: Object.freeze(['stunGun', 'starlink', 'umbrellaGuard']),
     damageMultiplier: 1.05,
   }),

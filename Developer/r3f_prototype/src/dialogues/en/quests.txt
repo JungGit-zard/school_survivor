@@ -13,8 +13,8 @@ quest.stage3-scoreboard-fuse.start	If we power the north scoreboard we can displ
 quest.stage3-scoreboard-fuse.completion	The scoreboard flickers on, and an arrow points to the exit.
 quest.stage4-allergy-list.start	I want to hand out the leftover food, but I have no allergy list. It should be on the east prep table.
 quest.stage4-allergy-list.completion	Now I can hand it out safely. I won't let anyone else get sick.
-quest.stage4-gas-valve.start	The cook line is leaking gas! The red valve handle rolled toward the sink.
-quest.stage4-gas-valve.completion	Valve's shut. The flames and the hissing on the cook line die down.
+quest.stage4-gas-valve.start	The stove is leaking gas! The red valve handle rolled toward the sink.
+quest.stage4-gas-valve.completion	Valve's shut. The stove's flames and hissing die down.
 quest.stage5-late-slip.start	I left my late slip at the copier… I can't leave without it!
 quest.stage5-late-slip.completion	Got it! Now I can escape as an official latecomer.
 quest.stage5-pa-key.start	Only the Vice Principal's key can cut that PA call. It's in the desk drawer!
@@ -41,7 +41,7 @@ intro.stage2.001	I made it out of the classroom, but the hallway is longer… an
 intro.stage2.002	Things are flying at me from every side, and a teacher zombie is drawing lines at the far end.
 intro.stage2.003	Stay outside the lines and keep running. The exit is at the end of this hall!
 intro.stage3.001	I opened the door at the end of the hall, and the gym was packed with zombies.
-intro.stage3.002	That whistle… even the buff P.E. teacher has turned.
+intro.stage3.002	That whistle… even the buff PE teacher has turned.
 intro.stage3.003	I'm good at shuttle runs. I'll hold out to the end and get out!
 intro.stage4.001	The gym's back door led into the cafeteria. A giant cauldron is bubbling away…
 intro.stage4.002	Get out of the circle before it blows! The chef zombie is waiting for me.
@@ -53,7 +53,7 @@ intro.stage6.001	I pushed through the front doors and sunlight poured in. Outsid
 intro.stage6.002	The podium speaker crackled on. The Principal Zombie's speech… never ends.
 intro.stage6.003	Inside the ring or outside it—just stay off the line. When the gate opens, I run!
 intro.stage7.001	Asphalt past the gate. I thought it'd be quiet out here… but the streets in front of school are crawling with zombies.
-intro.stage7.002	Yellow academy buses tear down the roads. Zombie or me, they don't care… when a bus comes, get off the road!
+intro.stage7.002	Yellow cram school buses tear down the roads. Zombie or me, they don't care… when a bus comes, get off the road!
 intro.stage7.003	Nikuo's bike is parked at the end of the village. Ride or not… I'll decide when I get there!
 intro.stage8.001	Past the village, through the north gate: JY Market Street. It's market day… and half the shoppers and sellers are zombies.
 intro.stage8.002	The shops here take gold. When the "Flash Sale!" bell rings, it's half price! But zombie shoppers come rushing in too.
@@ -61,7 +61,7 @@ intro.stage8.003	Nikuo's bike is parked outside the south gate. Don't smash the 
 ending.part1.001	Past the gate, the sand under my feet turned to asphalt.
 ending.part1.002	The bell rang behind me. My friends and teachers in there… someday I'll wake them all.
 ending.part1.003	Escape from Zombie School: Part 1 complete. But school isn't over yet!
-ending.stage3.nikuo.001	Get on if you want.
+ending.stage3.nikuo.001	Get in if you want.
 ending.stage3.nikuo.002	W-who are you? Wait… is that a Sltera?!
 ending.stage3.nikuo.fail.001	Nikuo's driving was a total mess, but somehow we made it to the cafeteria that day.
 transition.stage7.nikuo.001	Get on if you want.

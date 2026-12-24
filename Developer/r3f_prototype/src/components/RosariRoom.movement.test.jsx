@@ -104,7 +104,7 @@ describe('Rosari room input wiring', () => {
   })
 
   it('drives the shared joystick from a canvas drag and stops on release; unmount resets it', () => {
-    const stage = container.querySelector('[aria-label="로자리 방 3D 장면"]')
+    const stage = container.querySelector('[aria-label="로자리의 방 3D 장면"]')
     stage.getBoundingClientRect = () => ({ left: 0, top: 0, right: 390, bottom: 600, width: 390, height: 600 })
     const canvas = container.querySelector('[data-testid="room-canvas"]')
     const touch = (type, x, y, target = canvas) => act(() => {

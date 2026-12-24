@@ -6,6 +6,7 @@ import { playerPos } from '../../lib/refs.js'
 import { createChibikoTrail, getChibikoTrailTarget, recordChibikoTrailPoint } from '../../lib/chibiko.js'
 import { applyRadialDamage } from '../../lib/weaponTargeting.js'
 import { emitSfx } from '../../lib/sfxEvents.js'
+import { getLocale } from '../../lib/i18n.js'
 import { usePlayingFrame } from '../../lib/usePlayingFrame.js'
 import { outlineMat, toonMat, inflateScale } from '../../lib/toon.js'
 import MiniHealthBar from '../MiniHealthBar.jsx'
@@ -432,6 +433,7 @@ function InuconPushEffect({ token = 0, radius = 0 }) {
 export const INUCON_GUARD_RING_DURATION_MS = 600
 export const INUCON_GUARD_TEXT_DURATION_MS = 650
 export const INUCON_GUARD_BARK_TEXT = '멍!멍!'
+const GUARD_BARK_TEXT = { ko: INUCON_GUARD_BARK_TEXT, en: 'Woof!', ja: 'ワンワン！' }
 export const INUCON_GUARD_SHELL_RADIUS = 0.62
 const GUARD_TEXT_CANVAS_W = 192
 const GUARD_TEXT_CANVAS_H = 72
@@ -445,6 +447,7 @@ function createGuardTextTexture() {
   canvas.width = GUARD_TEXT_CANVAS_W
   canvas.height = GUARD_TEXT_CANVAS_H
   const ctx = canvas.getContext('2d')
+  const bark = GUARD_BARK_TEXT[getLocale()] ?? INUCON_GUARD_BARK_TEXT
   const fontPx = 40
   ctx.font = `900 ${fontPx}px "Arial Black", Arial, sans-serif`
   ctx.textAlign = 'center'
@@ -452,9 +455,9 @@ function createGuardTextTexture() {
   ctx.lineJoin = 'round'
   ctx.strokeStyle = '#3aa0ff'
   ctx.lineWidth = fontPx * 0.3
-  ctx.strokeText(INUCON_GUARD_BARK_TEXT, GUARD_TEXT_CANVAS_W / 2, GUARD_TEXT_CANVAS_H / 2 + 1)
+  ctx.strokeText(bark, GUARD_TEXT_CANVAS_W / 2, GUARD_TEXT_CANVAS_H / 2 + 1)
   ctx.fillStyle = '#ffffff'
-  ctx.fillText(INUCON_GUARD_BARK_TEXT, GUARD_TEXT_CANVAS_W / 2, GUARD_TEXT_CANVAS_H / 2 + 1)
+  ctx.fillText(bark, GUARD_TEXT_CANVAS_W / 2, GUARD_TEXT_CANVAS_H / 2 + 1)
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
   return texture

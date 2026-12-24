@@ -97,7 +97,7 @@ export const WEAPON_CATALOG = {
   },
   stunGun: {
     id: 'stunGun',
-    label: '전기',
+    label: '전기충격기',
     base: { damage: 18, cooldown: 3000, lastFired: 0, chainCount: 2, critChance: 0.06, critMultiplier: 1.5 },
     unlockConditions: [{ type: 'stage2Clears', value: 1 }],
     minLevelToAppear: 6,
@@ -223,7 +223,7 @@ export const WEAPON_CATALOG = {
   },
   starlink: {
     id: 'starlink',
-    label: '고장난 스타링크',
+    label: '고장 난 스타링크',
     // balanceqa 2026-10-31: 카드 회전 수정 뒤 8.36 DPS → 5000으로 중앙값 근처
     base: { damage: 28, cooldown: 5000, lastFired: 0, strikeCenter: 5, strikeRadius: 1.2, strikeCount: 1, strikeSpacingMs: 450, critChance: 0.07, critMultiplier: 1.5 },
     unlockConditions: [{ type: 'totalKills', value: 2500 }],

@@ -57,33 +57,33 @@ student.stage1.056	I'm more scared of losing zombie survival points than grades.
 student.stage1.057	Study break: zombies are charging the school gate.
 student.stage1.058	Forget English words. Zombie defense spells stick better.
 student.stage1.059	Lunch menu's the same. The zombies just line up first.
-student.stage1.060	I get in the lunch line, and a zombie grabs a plate before me.
+student.stage1.060	I get in the lunch line, and a zombie grabs a tray before me.
 student.stage1.061	Before lunch or homework, check the evacuation route.
 student.stage1.062	Club meeting's postponed, but the zombie lockdown meeting is packed.
 student.stage1.063	PE today: zombie escape drills instead of push-ups.
 student.stage1.064	The zombies close in tighter than my gym shirt buttons.
 student.stage1.065	When cleaning, wipe the zombie footprints before the board.
-student.stage1.066	Reading quietly in the library, then a sudden zombie swirl.
+student.stage1.066	I was reading quietly in the library, then zombies came swarming in.
 student.stage1.067	Teacher said be quiet, but the zombie check comes first.
 student.stage1.068	Late mark on the roll book. One more square on my escape route.
 student.stage1.069	Lost a button? Looking neat is still a survival weapon.
 student.stage1.070	The zombie notice got written before any staff room work.
-student.stage1.071	A teacher who sniffs out homework? Now does infection checks too.
+student.stage1.071	The teacher who hunted down missing homework does infection checks now too.
 student.stage1.072	Parent texts went from "Are you home?" to "Any zombies?"
 student.stage1.073	Parents want the evacuation drill video before my grades.
 student.stage1.074	After-school class or not? Zombies are already at the gate.
 student.stage1.075	Test tomorrow, but the PA just repeats evacuation orders.
 student.stage1.076	The gym's slippery, but zombie chases are just exit practice.
-student.stage1.077	Like a club fair, the zombie front moves room to room.
-student.stage1.078	Zombie infection practice beats any science experiment.
-student.stage1.079	The librarian said shush, but also showed us the zombie exit.
+student.stage1.077	It's like a club fair. Zombies keep wandering from room to room.
+student.stage1.078	Zombie infection practice feels more real than any science lab.
+student.stage1.079	The librarian said shush, but also showed us the emergency exit.
 student.stage1.080	Extra homework's cancelled. I'll just memorize the escape route.
 student.stage1.081	The survival line is longer and slower than the lunch line.
 student.stage1.082	Zombie smell spreads faster than lunch smell.
 student.stage1.083	The zombie alert tone is way more real than broadcast practice.
 student.stage1.084	The PA cuts out, but the zombie alarm keeps coming back.
-student.stage1.085	Mopping the hall, wiping zombie tracks, roll-call cap on.
-student.stage1.086	Field tape? Blocking the walkways matters more than posters.
+student.stage1.085	Mopped the hall and wiped up the zombie footprints too.
+student.stage1.086	Save the field tape for blocking the walkways, not for posters.
 student.stage1.087	Club activity's paused. Off to join the zombie tracking squad.
 student.stage1.088	Midterm range? The zombies widened it themselves.
 student.stage1.089	Parent meeting's on video, and the screen is all evacuation orders.
@@ -91,67 +91,67 @@ student.stage1.090	Waiting outside the staff room means blocking zombie meetups 
 student.stage1.091	The zombie survival checklist shows up before the scores.
 student.stage1.092	Lunch line at the gate taught us safe distance first.
 student.stage1.093	In PE, dodging zombies beats jump rope.
-student.stage1.094	Fold up the homework notebook and tie your bag straps first.
-student.stage1.095	A zombie breeze brushes past before the uniform breeze.
+student.stage1.094	Close the homework notebook and tighten your bag straps first.
+student.stage1.095	A zombie brushed past before my uniform even fluttered.
 student.stage1.096	Broadcast rehearsal's cancelled. Just reread the alert.
-student.stage1.097	We're not occupying the hall. Today's lesson is the escape route.
+student.stage1.097	We're not blocking the hall. Today's lesson is the escape route.
 student.stage1.098	Push back the group presentation! Zombie survival talk first.
 student.stage1.099	Focus in class? The zombie noticed me before the teacher did.
 student.stage1.100	Counseling can wait. First, check for infection suspects.
-student.stage1.101	Empty out the lab gear. Just borrow the tracking kit.
+student.stage1.101	Leave the lab gear. Let's just borrow the tracking kit.
 student.stage1.102	Korean assignment's on hold. Reading a zombie survival story.
-student.stage1.103	Today's joke: no homework, just a walk with zombies.
+student.stage1.103	No homework today, they say. A walk with zombies instead.
 student.stage1.104	Evacuation maps get handed out before class handouts.
 student.stage1.105	First-period exam cancelled. Time to memorize zombie routes.
 student.stage1.106	Hide notes in the homework box, and zombies steal them fastest.
 student.stage1.107	No report card. One survival stamp and you pass.
 student.stage1.108	The class president yells "Quiet!" with a zombie running right behind.
-student.stage1.109	The snack corner sells escape snacks before tteokbokki.
-student.stage1.110	Securing the aisle is tougher than getting a library seat.
-student.stage1.111	The librarian recommends a zombie evacuation guide, not a novel.
+student.stage1.109	At the school store, emergency rations sell faster than tteokbokki.
+student.stage1.110	Clearing a path is tougher than getting a library seat.
+student.stage1.111	The librarian recommended a zombie evacuation guide, not a novel.
 student.stage1.112	Tidying the hall is easy. Checking it for zombies isn't.
 student.stage1.113	Thought we'd get out early. The zombies are keeping us late.
 student.stage1.114	Checking zombie alerts matters more than the written test.
 student.stage1.115	Short line at the nurse's office, long wait for infection tests.
-student.stage1.116	The school nurse hands out alarms before medicine or tissues.
+student.stage1.116	The school nurse handed me an alarm before any medicine.
 student.stage1.117	Door tape instead of medicine. Another survival class.
 student.stage1.118	Zombie tracking records are more precise than PE records.
 student.stage1.119	Soccer passes today follow zombie-dodging patterns.
 student.stage1.120	Every party menu turned into zombie-safe food.
 student.stage1.121	Don't just wipe the board. The footprints too.
-student.stage1.122	The zombie lockdown announcement is louder than the cleaning alert.
+student.stage1.122	The zombie lockdown announcement is louder than the cleaning bell.
 student.stage1.123	Tidying can wait till tomorrow. Right now we lie low.
 student.stage1.124	Reading seats are full because of the infection zone tape.
 student.stage1.125	Exams are over, but no going home. School's a shelter now.
-student.stage1.126	Before the school trip form, we draw a survival map.
+student.stage1.126	I drew a survival map before I filled in the school trip form.
 student.stage1.127	Field trip cancelled. The class map is now an escape map.
 student.stage1.128	Club room's locked, so we find a way in through the window.
 student.stage1.129	Skip roll call. Right now we spread out and wait.
 student.stage1.130	Teacher training paused. Even the teachers jumped at the alarm.
-student.stage1.131	Lockdown comes before "Bring your homework."
+student.stage1.131	"Don't go outside" came before "Bring your homework."
 student.stage1.132	The teacher's tired, but says "Zombies take tests too."
 student.stage1.133	The zombie notice goes on way longer than the principal's speech.
 student.stage1.134	Gas masks, not awards. The staff room's handing them out.
 student.stage1.135	The PA cuts out, but the zombie alarm keeps going right on time.
 student.stage1.136	The school store has more zombie gloves than snacks.
-student.stage1.137	The store part-timer sells more whistles than bread.
+student.stage1.137	The school store sells more whistles than bread.
 student.stage1.138	Uniform buttons and shoelaces both count as survival gear.
 student.stage1.139	Never mind the skirt. Hide any pocket that's easy to bite.
-student.stage1.140	Whistle goes in the gym clothes before the pencil case.
+student.stage1.140	A whistle goes in the gym clothes pocket before the pencil case.
 student.stage1.141	Field trip maps: check escape routes, not romance.
 student.stage1.142	The field trip bus became an escape bus. We dodged the bad stretch.
 student.stage1.143	Sports day rehearsal's off. Zombie schedule first.
-student.stage1.144	Today's PE score is the zombie chase log, not fitness.
+student.stage1.144	Today's PE score is how long the zombies don't catch you.
 student.stage1.145	Hear the emergency PA while studying? Get up right away.
 student.stage1.146	Even the broadcast club rehearsed a 3-second alarm line.
 student.stage1.147	The zombie notice was done before the broadcast script.
 student.stage1.148	The alarm beat the school bell. Departure time changed.
 student.stage1.149	Wash your hands and check the hallway before the bathroom.
 student.stage1.150	Today the survival route runs past the bathroom door.
-student.stage1.151	No keys, but the zombies block the safety door first.
+student.stage1.151	No key, and the zombies had already blocked the emergency door.
 student.stage1.152	The line's long, but right now it's zombie turn-taking practice.
-student.stage1.153	Class ended, but the alarm on the board rang first.
-student.stage1.154	The zombie drill came before the homework deadline.
+student.stage1.153	The alarm by the board rang before class even ended.
+student.stage1.154	The zombie drill started before I could hand in my homework.
 student.stage1.155	Mock exam day: zombies took attendance before I opened my notes.
 student.stage1.156	I'm more scared my zombie survival score drops than my grades.
 student.stage1.157	Ditch the books and run. The zombies already are.
@@ -164,10 +164,10 @@ student.stage1.163	PE is zombie dodging now, not push-ups.
 student.stage1.164	Zombies are closer than the creases in my gym clothes.
 student.stage1.165	Wash off the footprints before wiping the board.
 student.stage1.166	The library was quiet, then zombie chaos.
-student.stage1.167	Teacher says quiet, but the zombie check comes first.
+student.stage1.167	"Check for zombies" came before "Be quiet."
 student.stage1.168	Late on the roll book. One more step toward escape.
 student.stage1.169	Buttons undone, but staying neat is a survival shield.
-student.stage1.170	Paperwork's done, and the zombies get the first briefing.
+student.stage1.170	The office work's done, and a zombie got the first report.
 student.stage1.171	It sniffed my homework, then did an infection check.
 student.stage1.172	Mom's texts went from "Are you home?" to "Zombies?"
 student.stage1.173	Gotta watch the evacuation video before my grades.
@@ -175,7 +175,7 @@ student.stage1.174	While I dithered about after-school class, zombies waited at 
 student.stage1.175	Test tomorrow, and the PA only repeats evacuation orders.
 student.stage1.176	The field's slippery, but every chase is escape practice.
 student.stage1.177	The zombie front moves room to room like a club war.
-student.stage1.178	Infection practice is more real than any science lab.
+student.stage1.178	Science labs are practice. Infection is the real thing.
 student.stage1.179	The library's quiet. The exit's an escape route.
 student.stage1.180	Homework later. Memorize the evacuation route.
 student.stage1.181	The lunch line's short. The survival line is long.
@@ -188,13 +188,13 @@ student.stage1.187	Club activities stopped. Tracking team, go.
 student.stage1.188	The zombie range is bigger than the midterm range.
 student.stage1.189	Parent meeting's online, and the monitor shows alarms.
 student.stage1.190	Waiting outside the staff room doubles as a zombie rally.
-student.stage1.191	The checklist updates before the report card.
+student.stage1.191	The survival checklist came out before the report card.
 student.stage1.192	The one teaching social distancing at the gate is a zombie.
 student.stage1.193	Jump rope's easy. Is zombie tracking even easier?
-student.stage1.194	Fold up the homework notebook and knot your bag strap.
-student.stage1.195	A zombie breeze, not a uniform breeze, brushes past.
+student.stage1.194	Put the homework notebook away and tie your bag straps first.
+student.stage1.195	That wasn't the wind on my collar. It was a zombie.
 student.stage1.196	Rehearsal cancelled. The alarm line just repeats.
-student.stage1.197	The real lesson isn't sit-ins, it's escape routes.
+student.stage1.197	Today's real lesson is memorizing the escape route.
 student.stage1.198	Group project later. Emergency briefing first.
 student.stage1.199	A zombie saw me before the teacher did.
 student.stage1.200	Counseling can wait. Infection checks come first.
@@ -206,7 +206,7 @@ student.stage1.205	First period's cancelled. Route memorization class instead.
 student.stage1.206	Hide your homework, and a zombie steals it first.
 student.stage1.207	One pass stamp instead of a report card.
 student.stage1.208	The class president yells, and a zombie runs right behind.
-student.stage1.209	Escape snacks sell better than tteokbokki.
+student.stage1.209	Emergency snacks sell better than tteokbokki.
 student.stage1.210	Booking a seat's easy. Sealing the aisle is brutal.
 student.stage1.211	Even the librarian picks survival guides over novels.
 student.stage1.212	Mopping the hall's easy. Checking it is a pain.
@@ -238,66 +238,66 @@ student.stage1.237	Sold one more whistle than bread today.
 student.stage1.238	Buttons and laces count as survival gear.
 student.stage1.239	Hide the flimsy bag and dodge the zombies.
 student.stage1.240	Whistle before pens in the gym clothes.
-student.stage1.241	The field map checks escape routes, not date spots.
+student.stage1.241	I drew escape routes on the field trip map, not date spots.
 student.stage1.242	The field trip bus is on zombie-skip mode.
 student.stage1.243	Event rehearsal got pushed back.
-student.stage1.244	Today's fitness score is chase survival rate.
+student.stage1.244	Today's fitness score is how long you last without getting caught.
 student.stage1.245	One alarm while studying and I'm up instantly.
 student.stage1.246	The broadcast club rehearses a 3-second alarm.
 student.stage1.247	Notice draft done before the broadcast script.
 student.stage1.248	The alarm, not the school bell, changes departure time.
-student.stage1.249	Wash hands and check the hall before the bathroom.
+student.stage1.249	Check the hall for zombies before you go to the bathroom.
 student.stage1.250	The trash line's gone. The door is the walkway now.
 student.stage1.251	No key, and zombies have sealed the safety door.
 student.stage1.252	The bathroom line is an accidental mini drill.
-student.stage1.253	The intercom is loud about evacuation, not quiet time.
-student.stage1.254	The PE booth is a zombie broadcast station now.
-student.stage1.255	The narration won't stop. Evacuation lines on repeat.
+student.stage1.253	The PA yells "Evacuate" louder than "Be quiet."
+student.stage1.254	The gym booth is a zombie broadcast station now.
+student.stage1.255	The announcements won't stop. Just "Evacuate" on repeat.
 student.stage1.256	The beep's short, but the zombie alert is long.
 student.stage1.257	Broadcast later. Zombies start now.
-student.stage1.258	Zombie response budget before lunch accounts.
-student.stage1.259	The snack bar's small, but the line's longer.
+student.stage1.258	They're collecting zombie defense money before lunch money.
+student.stage1.259	The snack bar's tiny, but the line is huge.
 student.stage1.260	Check zombie contact before allergies.
 student.stage1.261	The lunchbox line's gone. Now it's an entry checkpoint.
 student.stage1.262	Write a contact log before seeing the nurse.
 student.stage1.263	Pencils don't sell. Defense kits do.
 student.stage1.264	Light bag, heavy gear.
-student.stage1.265	Barely any stationery, just one whistle.
+student.stage1.265	No pens in my pencil case, just one whistle.
 student.stage1.266	Receipts get complaints. Defense gear gets restocked.
 student.stage1.267	Waiting at the bus stop turned into dodge practice.
 student.stage1.268	Hall check before laundry.
-student.stage1.269	More signs on the walls than chalkboards.
+student.stage1.269	More evacuation signs on the walls than chalkboards.
 student.stage1.270	Got zombie orders before my mentor's.
 student.stage1.271	After book returns, I'm the lookout captain.
 student.stage1.272	Alerts repeat. Zombie warnings repeat more.
-student.stage1.273	Roll call is names. Zombies are footsteps.
+student.stage1.273	I know friends by name and zombies by footsteps.
 student.stage1.274	Knocking at the back door beats any class notice.
 student.stage1.275	The night before a test should be quiet? Zombies are louder.
 student.stage1.276	One line of quarantine info added to the call log.
 student.stage1.277	Mom asks how I'm doing before my grades.
-student.stage1.278	Lunch homework only after passing the checkpoint.
+student.stage1.278	No lunch and no homework till you pass the checkpoint.
 student.stage1.279	Exams over, home's far, and zombies are at the door.
 student.stage1.280	Field trip's gone. Evacuation map first.
 student.stage1.281	Meeting postponed. Hall patrol begins.
 student.stage1.282	Council meeting pushed back. Zombie patrol.
 student.stage1.283	Emergency guide instead of club notes.
 student.stage1.284	New category: zombie prep, 100 points.
-student.stage1.285	Cleaning later. Route lines first.
-student.stage1.286	Even the hall cleaner is an observer measuring angles.
+student.stage1.285	Cleaning later. Draw the escape line on the floor first.
+student.stage1.286	Even the hall cleaner is working out which way zombies come from.
 student.stage1.287	Check hiding spots before shelving books.
 student.stage1.288	Exams are tough. The library door is for escaping.
 student.stage1.289	When the exam hall closes, switch to dodge mode.
 student.stage1.290	The exam starts with a sigh and ends with zombie company.
 student.stage1.291	Check the route before the front of the lunch line.
 student.stage1.292	Fitness test: distance first, answers later.
-student.stage1.293	Year-end book later. Infection notice first.
-student.stage1.294	New menu, new safety snacks.
-student.stage1.295	PE? More zombie speed drills tomorrow too.
+student.stage1.293	The yearbook's delayed. Infection notices come first.
+student.stage1.294	New lunch menu, new emergency snacks.
+student.stage1.295	PE? Tomorrow's more practice at outrunning zombies.
 student.stage1.296	Wipe a doorframe, seal another door.
-student.stage1.297	Station guide says seatbelts? More like evacuation belts.
-student.stage1.298	Zombies have to open the emergency door first.
+student.stage1.297	Not a seatbelt, an evacuation belt, they said. A what?
+student.stage1.298	You can't get out till a zombie opens the emergency door.
 student.stage1.299	Even in a bathroom emergency, passing zombies go first.
-student.stage1.300	The exam's a sigh, and I leave with zombie company.
+student.stage1.300	I sighed through the exam and walked out with a zombie.
 investigation.student.stage1.001	The notebook says "homework: not done". Even today, homework follows you.
 investigation.student.stage1.002	The ribbon is crooked. Too scared to get close, so I fixed it in my heart.
 investigation.student.stage2.001	That timetable is packed solid. Nobody should be this busy, even as a zombie.
@@ -312,9 +312,9 @@ investigation.student.stage5.003	A sticky note on the forehead: "Wake me when th
 investigation.student.stage6.001	Collapsed on the track in a gym uniform, still frozen in a starting crouch.
 investigation.student.stage6.002	A heat rash on the forehead. That speech must have gone on forever.
 investigation.student.stage6.003	Looks like they fell asleep mid "arms forward, line up."
-investigation.student.stage7.001	Collapsed with an academy bag still on, a cup of tteokbokki held tight.
+investigation.student.stage7.001	Collapsed with a cram school bag still on, a cup of tteokbokki held tight.
 investigation.student.stage7.002	Fell asleep clutching a gacha capsule. Must have been a dud.
-investigation.student.stage7.003	Mumbling "What time is the academy bus?" in their sleep.
+investigation.student.stage7.003	Mumbling "What time is the cram school bus?" in their sleep.
 investigation.student.stage8.001	Collapsed hugging a shopping basket. The bag of fish bread is still warm.
 investigation.student.stage8.002	The rice popper went "BOOM!" and they fainted right there. Hands still over both ears.
 investigation.student.stage8.003	Mumbling "Meet you at the clock tower…" in their sleep.
@@ -327,21 +327,21 @@ investigation.classroomChair.001	The chair creaks like it's scolding me. I didn'
 investigation.classroomChair.002	Eraser dust looks like a fuzz monster. Sorry, I looked away first.
 investigation.classroomChair.003	The chair legs stand like guards, sizing up my toes.
 investigation.classroomChair.004	The seat grades my confidence before I even sit.
-investigation.classroomChair.005	The backrest forces my posture straight.
+investigation.classroomChair.005	The backrest forces me to sit up straight. Is this chair a teacher?
 investigation.corridorLockerBank.001	A gym shirt sleeve looked like it was waving. I almost waved back.
 investigation.corridorLockerBank.002	The schedule says fitness test. I'm already running plenty. So mean.
 investigation.corridorLockerBank.003	The locker handles line up like soldiers on a dawn march.
 investigation.corridorLockerBank.004	Open one door and the whole hallway seems to applaud.
-investigation.corridorLockerBank.005	The metal smell locks away my little secrets.
+investigation.corridorLockerBank.005	It smells like metal. My secrets would be safe in here.
 investigation.corridorJanitorCart.001	The mop gave me a little bow. I bowed back without thinking.
 investigation.corridorJanitorCart.002	My face in the bucket is stretched like a noodle. Longer than my hair today.
-investigation.corridorJanitorCart.003	The cart wheels leave a clear cleaning trail on the floor.
+investigation.corridorJanitorCart.003	Only the strip where the cart rolled past is sparkling.
 investigation.corridorJanitorCart.004	The mop handle bowed first, so I bowed too.
-investigation.corridorJanitorCart.005	The dented bucket rim is a quiet sneeze.
+investigation.corridorJanitorCart.005	The dented bucket looks like it's about to sneeze.
 investigation.corridorLostFoundBoard.001	A note about a sock that lost its pair. Now I feel lonely too.
 investigation.corridorLostFoundBoard.002	A sheet of paper flapped at me. Nothing fakes scary better than paper.
 investigation.corridorLostFoundBoard.003	The lost-and-found notes read like a roll call of missing things.
-investigation.corridorLostFoundBoard.004	Every scrap of paper seems to whisper my name.
+investigation.corridorLostFoundBoard.004	Every scrap of paper seems to whisper my name. Did I lose something?
 investigation.corridorLostFoundBoard.005	The board's corner reflects me like another lost item.
 investigation.basketballHoop.001	The net seems to wink at me. Why is it so relaxed?
 investigation.basketballHoop.002	Standing under the hoop reminded me of PE grading. PE's scarier than zombies.
@@ -352,7 +352,7 @@ investigation.basketballBallCart.001	The basketballs stare at me in a circle. Fe
 investigation.basketballBallCart.002	A wheel squeaked. My secret agent walk was busted instantly.
 investigation.basketballBallCart.003	The ball cart feels like a panel of judges staring at me.
 investigation.basketballBallCart.004	One wheel squeaks like a VIP bell.
-investigation.basketballBallCart.005	A secret hides along the cart's rim.
+investigation.basketballBallCart.005	Someone hid a line of secret scribble on the cart's rim.
 investigation.basketballCluster.001	A ball tapped my toe. I said "huh?" like it had spoken to me.
 investigation.basketballCluster.002	The basketballs look like they're napping. I tiptoed so I wouldn't wake them.
 investigation.basketballCluster.003	The tangled balls feel like they're voting on me.
@@ -360,54 +360,54 @@ investigation.basketballCluster.004	Just my footsteps, and the balls answer.
 investigation.basketballCluster.005	One little captain of a ball winks at me first.
 investigation.gymBench.001	Dust sits here like an audience. Feels like my own opening ceremony.
 investigation.gymBench.002	I bumped my forehead picking up a name tag. I got found before the tag did.
-investigation.gymBench.003	The bench edge looks like the line for my own private parade.
+investigation.gymBench.003	I lined up at the bench. Looks like I'm the whole team.
 investigation.gymBench.004	The bench wobbles a little, like it's grading me.
 investigation.gymBench.005	No backrest means this bench is a strict coach.
 investigation.gymTrainingCones.001	The cones stand like hall monitors. I straightened my feet for no reason.
 investigation.gymTrainingCones.002	I stood a cone up and it looks even more crooked. Did I ruin its style?
 investigation.gymTrainingCones.003	The cones line up like class presidents.
-investigation.gymTrainingCones.004	Stand one up and it looks even more crooked.
-investigation.gymTrainingCones.005	The rubber floor sounds like a sneaky laugh.
+investigation.gymTrainingCones.004	Stand one up and the one next to it looks even more crooked.
+investigation.gymTrainingCones.005	I squeezed the rubber cone, and it let out a sneaky giggle.
 investigation.gymMats.001	This mat is far too soft. I want to lie down for a second — dangerous.
 investigation.gymMats.002	The rolled mat looks like gimbap. My stomach really shouldn't react now.
 investigation.gymMats.003	The rolled mat is so soft I want to lie down for a sec.
 investigation.gymMats.004	The foam edge gently calls to my feet.
-investigation.gymMats.005	This obstacle is a black-belt mat.
+investigation.gymMats.005	It's right in my way and won't budge. This mat must be a black belt.
 investigation.gymScoreboard.001	The score froze at an awkward number. Even at the end of the world, records nag.
 investigation.gymScoreboard.002	The scoreboard looks like it's quizzing me. No idea, but I nodded anyway.
 investigation.gymScoreboard.003	I'm suspicious the score stopped there on purpose.
-investigation.gymScoreboard.004	Every blink changes which fear I'm supposed to read.
-investigation.gymScoreboard.005	My reflection fixes the score for a moment.
+investigation.gymScoreboard.004	Every blink shows a different scary number.
+investigation.gymScoreboard.005	My reflection made the score look different for a second.
 investigation.gymBanner.001	The banner shouts "To the end!" So peppy I said "Yes…"
 investigation.gymBanner.002	The letters look like they're dancing. The banner's more hyped than the cheer squad.
 investigation.gymBanner.003	The more I blink, the more the banner letters dance.
-investigation.gymBanner.004	The cloth keeps dragging me around like a coach.
-investigation.gymBanner.005	The chants keep going, carrying me to the finish.
+investigation.gymBanner.004	The flapping cloth orders me around like a coach.
+investigation.gymBanner.005	Reading the chants out loud, I feel like I could make the finals.
 investigation.gymExitDoor.001	The handle is ice cold. I think it pranked me first.
 investigation.gymExitDoor.002	The green sign looks confident. Open up and I'll believe you instantly.
 investigation.gymExitDoor.003	The green sign smiles a little at my hesitation.
 investigation.gymExitDoor.004	The trembling handle mimics my heartbeat.
-investigation.gymExitDoor.005	Every time the frame shakes, it leaves a secret path.
+investigation.gymExitDoor.005	Every time the frame shakes, I think I glimpse a secret path.
 investigation.gymEquipmentSpill.001	A jump rope wriggles like a snake. At least it's only a rope.
 investigation.gymEquipmentSpill.002	One ball is peeking out of hiding. I almost shouted "found you".
-investigation.gymEquipmentSpill.003	Ropes and balls pile up like a snake mask.
+investigation.gymEquipmentSpill.003	The tangled ropes and balls look just like a snake's face.
 investigation.gymEquipmentSpill.004	A hidden ball pokes up like a warning light.
-investigation.gymEquipmentSpill.005	This corner swallows my shouts.
+investigation.gymEquipmentSpill.005	If I yelled here, I bet nobody would hear me.
 investigation.kitchenPrepTable.001	These carrot slices are too neat. The top student in this school is a carrot.
 investigation.kitchenPrepTable.002	The knife marks look like a map. Probably an onion’s adventure route.
 investigation.kitchenPrepTable.003	Carrot slices stand in neat rows.
 investigation.kitchenPrepTable.004	The knife marks make a perfect mini route map.
 investigation.kitchenPrepTable.005	The table edge feels like a warning note.
 investigation.kitchenCookLine.001	A pot lid rattled. I think it's playing its own entrance music.
-investigation.kitchenCookLine.002	At the cook line I feel like I'm on lunch duty. "More soup, please" popped into my head.
-investigation.kitchenCookLine.003	The closer I get, the louder the lid's drumroll.
-investigation.kitchenCookLine.004	Steam rises and judges my appetite for me.
-investigation.kitchenCookLine.005	The cook line panics faster than I can move.
+investigation.kitchenCookLine.002	Standing at the stove, I feel like I'm on lunch duty. "More soup, please" popped into my head.
+investigation.kitchenCookLine.003	The closer I get, the louder the pot lid drums.
+investigation.kitchenCookLine.004	Steam keeps rising. Did it notice I'm hungry?
+investigation.kitchenCookLine.005	The stove got scared before I did. It won't stop rattling.
 investigation.kitchenSinkCounter.001	Water drips right on the beat. Feels like a music exam.
 investigation.kitchenSinkCounter.002	The scrubber is flattened. It carries all the world’s exhaustion alone.
 investigation.kitchenSinkCounter.003	Water drips like a metronome.
-investigation.kitchenSinkCounter.004	The scrubber is reading an exhausted report.
-investigation.kitchenSinkCounter.005	The wet rim is a moat I shouldn’t cross.
+investigation.kitchenSinkCounter.004	The scrubber has the face of a teacher who worked all night.
+investigation.kitchenSinkCounter.005	The sink's brimming, like a river I shouldn't cross.
 investigation.kitchenRefrigerator.001	The fridge seems to sigh. I ended up sighing along with it.
 investigation.kitchenRefrigerator.002	The side-dish tubs are lined up perfectly. Calmer than me — I lost a little.
 investigation.kitchenRefrigerator.003	The fridge's sigh is contagious.
@@ -417,17 +417,17 @@ investigation.kitchenTrayRack.001	Several of me reflect in the trays. A meeting 
 investigation.kitchenTrayRack.002	The tray looks ready to announce the menu. Fear-flavored is new to me.
 investigation.kitchenTrayRack.003	My face reflects in the trays, over and over.
 investigation.kitchenTrayRack.004	Lift one tray and the others clap in steel.
-investigation.kitchenTrayRack.005	The ringing trays sound like a menu bell.
+investigation.kitchenTrayRack.005	The ringing trays sound like a lunch bell.
 investigation.kitchenShelfCart.001	The dishes clatter in chorus. I held back from clapping in case it got louder.
 investigation.kitchenShelfCart.002	I tried to help the cart and it creaked more. Good deeds have loud sound effects.
 investigation.kitchenShelfCart.003	The dishes ring out like an accidental choir.
-investigation.kitchenShelfCart.004	Give the cart a little push and it teaches you its own rules.
-investigation.kitchenShelfCart.005	The handle pops out like a warning cat.
+investigation.kitchenShelfCart.004	Give the cart a little push and it rolls wherever it likes.
+investigation.kitchenShelfCart.005	The handle sticks out like a startled cat.
 investigation.kitchenTrashBins.001	The bin looks like a very talkative face. Sorry, counseling later.
 investigation.kitchenTrashBins.002	Reading the lunch menu made my stomach growl. Stomach, we're in a meeting.
 investigation.kitchenTrashBins.003	One bin has a chatty face, the other nods.
 investigation.kitchenTrashBins.004	The lid only opens when the lunch bell rings.
-investigation.kitchenTrashBins.005	The food smell and my stomach speak as one.
+investigation.kitchenTrashBins.005	One whiff of food and my stomach answered right away. Grumble.
 investigation.kitchenCrateStack.001	The crates look ready to collapse if I even breathe. So I breathed quietly.
 investigation.kitchenCrateStack.002	The word "careful" nags at me. I'm already being super careful.
 investigation.kitchenCrateStack.003	The box stack trembles if I so much as breathe.
@@ -437,7 +437,7 @@ investigation.kitchenClutter.001	Ladles and pots sound like an orchestra. No con
 investigation.kitchenClutter.002	That spoon is too well behaved. Suspicious — I looked away first.
 investigation.kitchenClutter.003	Pots and ladles are holding a meeting in code.
 investigation.kitchenClutter.004	The quiet spoon scares me the most.
-investigation.kitchenClutter.005	The steam herds my shadow toward a complaint form.
+investigation.kitchenClutter.005	The steam keeps pushing my shadow around.
 investigation.pressureCauldron.001	I stopped in my tracks at that bubbling sound.
 investigation.pressureCauldron.002	I can feel the heat on my face. I'm not getting any closer.
 investigation.pressureCauldron.003	The white steam blocks my view. I should step aside.
