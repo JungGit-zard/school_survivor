@@ -18,19 +18,34 @@
 //      not flip between "media" and "WebAudio" while both are sounding.
 //      'playback' (not 'ambient'): 'ambient' obeys the iPhone silent switch and would
 //      mute the music players already hear today. It is one constant to flip.
+//   4. One wake-up for every sound path (2026-12-23). A call, an alarm or a lost audio
+//      device stops the context from outside: state 'interrupted', or 'suspended' when iOS
+//      ends the interruption without "should resume" and on a Chrome audio device error.
+//      Howler 2.2.4 never undoes that: its own state still says 'running' and its unlock
+//      listeners are gone after the first tap, so effects stayed silent whatever the player
+//      tapped. Every tap and every return to the page resumes the context and lets the
+//      music re-assert itself. Importing this file is enough to be covered.
 import { Howler } from 'howler'
 
 export const AUDIO_SESSION_TYPE = 'playback'
+export const AUDIO_WAKE_RETRY_MS = 2000
+// Capture phase on window: nothing inside the page can swallow them. On a touch screen a finger going
+// down is not yet a permission to play, lifting it is, so both ends of a tap are here.
+const WAKE_EVENTS = ['pointerdown', 'touchstart', 'pointerup', 'touchend', 'click', 'keydown', 'visibilitychange', 'pageshow', 'focus']
 
 let fallbackContext = null
 const resumeListeners = new Set()
 const watchedContexts = new WeakSet()
 
-// Called whenever the shared context returns to 'running' (after an iOS
-// 'interrupted' or a suspend), so the BGM can re-assert itself.
+// Called on every tap, on every return to the page and whenever the shared context is
+// back to 'running', so the BGM can re-assert itself.
 export function onSharedAudioResume(listener) {
   resumeListeners.add(listener)
   return () => resumeListeners.delete(listener)
+}
+
+function notifyResume() {
+  for (const listener of [...resumeListeners]) { try { listener() } catch { /* ignore */ } }
 }
 
 function watchContext(context) {
@@ -38,8 +53,9 @@ function watchContext(context) {
   watchedContexts.add(context)
   try {
     context.addEventListener('statechange', () => {
-      if (context.state !== 'running') return
-      for (const listener of [...resumeListeners]) { try { listener() } catch { /* ignore */ } }
+      if (context.state === 'running') notifyResume()
+      // A finger held on the joystick makes no new tap: ask once more by ourselves.
+      else setTimeout(wakeSharedAudio, AUDIO_WAKE_RETRY_MS)
     })
   } catch { /* ignore */ }
   return context
@@ -50,6 +66,20 @@ function watchContext(context) {
 function howlerGlobal() {
   try { return Howler ?? null } catch { return null }
 }
+
+function wakeSharedAudio() {
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+  for (const context of [howlerGlobal()?.ctx, fallbackContext]) {
+    if (!context) continue
+    watchContext(context)
+    if (context.state === 'running' || context.state === 'closed') continue
+    // While a call holds the sound, iOS leaves this promise pending and Chrome rejects it:
+    // never wait for it, the next tap asks again.
+    try { context.resume()?.catch?.(() => {}) } catch { /* ignore */ }
+  }
+  notifyResume()
+}
+for (const event of WAKE_EVENTS) globalThis.window?.addEventListener?.(event, wakeSharedAudio, { capture: true, passive: true })
 
 export function configureAudioSession() {
   try {

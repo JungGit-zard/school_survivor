@@ -3,6 +3,7 @@
 // 에셋 준비 전에도 코드는 정상 동작한다.
 
 import { Howl, Howler } from 'howler'
+import './sharedAudioContext.js' // 폰이 멈춘 소리 엔진을 탭·화면 복귀 때 다시 깨운다(공용 한 곳)
 import { getSfxVolumeScale, onAudioVolumesChange } from './audioSettings.js'
 import {
   getFirebaseStudioRuntimeDataset,
@@ -665,6 +666,9 @@ export function saveSfxTunings(tunings) {
 
 export function playSfx(id, volume = 1, options = {}) {
   if (!SOUND_MAP[id]) return
+  // 통화·알람이 폰 소리를 잡은 동안('interrupted')에는 버린다. Howler에 넘기면 resume 뒤로 미뤄지는데, 아이폰은 통화가 끝나는
+  // 순간 밀린 소리가 한꺼번에 터지고, 크롬은 그 resume을 거절해 전투 보이스 자리가 안 돌아와서 이후 전투음이 계속 무음이었다.
+  try { if (Howler.ctx?.state === 'interrupted') return } catch { /* Howler 없이 흉내 낸 테스트 */ }
   if (_failed.has(id)) {
     if (performance.now() < _failed.get(id)) return
     _failed.delete(id)

@@ -22,9 +22,9 @@
 // may pause the element from outside (iOS audio-session interruption when WebAudio
 // starts, a call, another app). While the track is still wanted and the tab is
 // visible we put it back: on the 'pause' event, on a slow watchdog (covers engines
-// that pause without an event or refuse play() for a moment), when the shared
-// AudioContext comes back to 'running', and on the next user gesture if autoplay
-// is refused. A hidden tab is never fought: wanted() is false there.
+// that pause without an event or refuse play() for a moment), and on the one shared
+// wake-up (sharedAudioContext.js: any tap, return to the page, AudioContext back to
+// 'running'). A hidden tab is never fought: wanted() is false there.
 //
 // Player music volume (2026-10-28): the settings slider only rewrites `volume` and
 // `muted` on the element. It never pauses, reloads or seeks, so the track keeps its
@@ -36,7 +36,6 @@
 import { configureAudioSession, onSharedAudioResume } from './sharedAudioContext.js'
 import { getMusicVolumeScale, onAudioVolumesChange } from './audioSettings.js'
 
-const GESTURE_EVENTS = ['pointerdown', 'touchstart', 'keydown']
 export const STALL_RECOVERY_MS = 6000
 const MAX_ERROR_RETRY_MS = 30000
 export const BRIDGE_MAX_MS = 15000
@@ -163,12 +162,7 @@ function createPlayer(url, volume) {
     pause: () => { sounding = false; if (wanted()) setTimeout(sync, 0) },
   }
   for (const [event, handler] of Object.entries(handlers)) audio.addEventListener(event, handler)
-  const onVisibility = () => sync()
-  const onGesture = () => tryPlay()
-  document.addEventListener('visibilitychange', onVisibility)
-  window.addEventListener('pageshow', onVisibility)
-  window.addEventListener('focus', onVisibility)
-  for (const event of GESTURE_EVENTS) window.addEventListener(event, onGesture)
+  document.addEventListener('visibilitychange', sync) // hidden: pause
   const watchdog = setInterval(() => { if (wanted() && audio.paused) tryPlay() }, BGM_WATCHDOG_MS)
 
   const dispose = () => {
@@ -177,10 +171,7 @@ function createPlayer(url, volume) {
     clearStall()
     clearBridge()
     if (errorTimer) clearTimeout(errorTimer)
-    document.removeEventListener('visibilitychange', onVisibility)
-    window.removeEventListener('pageshow', onVisibility)
-    window.removeEventListener('focus', onVisibility)
-    for (const event of GESTURE_EVENTS) window.removeEventListener(event, onGesture)
+    document.removeEventListener('visibilitychange', sync)
     for (const [event, handler] of Object.entries(handlers)) audio.removeEventListener(event, handler)
     try { audio.pause() } catch { /* ignore */ }
     try { audio.removeAttribute('src'); audio.load() } catch { /* ignore */ }
@@ -258,7 +249,7 @@ export function isStreamingBgmPlaying(url) {
   return Boolean(player && !player.audio.paused)
 }
 
-// Re-assert every wanted track now (e.g. right after another audio source started).
+// Re-assert every wanted track now (every tap and page return, or right after another audio source started).
 // Never starts an unwanted or hidden-tab track.
 export function resumeStreamingBgm() {
   for (const player of [...players.values()]) player.sync()
