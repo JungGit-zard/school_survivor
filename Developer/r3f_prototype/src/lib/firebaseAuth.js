@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core'
+import { assertEmulatorIsLocal, connectAuthToEmulator, createTestGoogleCredential } from './firebaseEmulator.js'
 import { getAuthProviderIds, isProjectMaster } from './projectAdmin.js'
 import { isQaAppBuild } from './testSession.js'
 
@@ -39,6 +40,7 @@ export function isFirebaseAuthConfigured(env = getDefaultEnv()) {
 export function getFirebaseConfig(env = getDefaultEnv(), globalScope = getDefaultGlobalScope()) {
   // 모든 initializeApp 경로가 이 설정을 먼저 읽는다 — QA 빌드에서는 앱이 만들어지기 전에 여기서 끊긴다.
   if (isFirebaseDisabledInThisBuild(env)) throw new FirebaseDisabledInQaBuildError()
+  if (import.meta.env.DEV) assertEmulatorIsLocal(env)
   const config = {
     apiKey: readEnv(env, 'VITE_FIREBASE_API_KEY'),
     authDomain: readEnv(env, 'VITE_FIREBASE_AUTH_DOMAIN'),
@@ -180,6 +182,7 @@ export async function createFirebaseAuthClient(env = getDefaultEnv(), globalScop
     persistence: isStudioRoute ? authModule.inMemoryPersistence : getGameAuthPersistence(authModule),
     popupRedirectResolver: authModule.browserPopupRedirectResolver,
   })
+  if (import.meta.env.DEV) connectAuthToEmulator(authModule, auth, env)
   const useNativeGoogle = shouldUseNativeGoogleSignIn(globalScope)
   const useWebRedirectGoogle = !isStudioRoute && shouldUseWebRedirectGoogleSignIn(globalScope)
   if (isStudioRoute) await setFirebaseAuthInMemoryPersistence(authModule, auth)
@@ -210,6 +213,9 @@ export async function createFirebaseAuthClient(env = getDefaultEnv(), globalScop
       return unsubscribe
     },
     signInWithGoogle: async () => {
+      if (import.meta.env.DEV && env.VITE_FIREBASE_EMULATOR) {
+        return signInWithGoogleCredential(authModule, auth, createTestGoogleCredential(authModule, globalScope), isStudioRoute ? null : await peekPersistedGuest())
+      }
       if (useNativeGoogle) {
         return signInWithNativeGoogle(authModule, auth, isStudioRoute ? null : await peekPersistedGuest())
       }
@@ -259,6 +265,9 @@ export async function createFirebaseAuthClient(env = getDefaultEnv(), globalScop
     reauthenticateWithGoogle: async () => {
       const current = auth.currentUser
       if (!current) throw new Error('재인증할 로그인 세션이 없습니다. 다시 로그인한 뒤 시도해 주세요.')
+      if (import.meta.env.DEV && env.VITE_FIREBASE_EMULATOR) {
+        return authModule.reauthenticateWithCredential(current, createTestGoogleCredential(authModule, globalScope))
+      }
       if (useNativeGoogle) {
         throw new Error('모바일 앱에서는 로그아웃 후 다시 로그인한 다음 계정 삭제를 진행해 주세요.')
       }
@@ -375,7 +384,10 @@ async function signInWithNativeGoogle(authModule, auth, guest = null) {
     throw new Error('Google native login did not return a Firebase credential.')
   }
 
-  const googleCredential = authModule.GoogleAuthProvider.credential(idToken, accessToken)
+  return signInWithGoogleCredential(authModule, auth, authModule.GoogleAuthProvider.credential(idToken, accessToken), guest)
+}
+
+async function signInWithGoogleCredential(authModule, auth, googleCredential, guest) {
   if (guest) {
     // 앱(Capacitor)도 웹 팝업과 같다: 처음 쓰는 계정은 게스트 uid에 연결, 이미 있는 계정은 merge.
     let credential = googleCredential

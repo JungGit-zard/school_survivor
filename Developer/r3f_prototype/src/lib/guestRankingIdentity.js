@@ -1,4 +1,5 @@
 import { getFirebaseConfig, isFirebaseAuthConfigured } from './firebaseAuth.js'
+import { connectAuthToEmulator } from './firebaseEmulator.js'
 import { GUEST_AUTO_NICKNAME_PREFIX, validateNickname } from './userNickname.js'
 import { isTestSession } from './testSession.js'
 
@@ -39,6 +40,7 @@ async function createClient() {
   // quirks). The storage key is scoped to the 'guest-ranking' app name, so Google sign-in on
   // the [DEFAULT] app never reads or overwrites it.
   const auth = authModule.initializeAuth(app, { persistence })
+  if (import.meta.env.DEV) connectAuthToEmulator(authModule, auth, env)
   // Restore the persisted guest before anyone checks currentUser; otherwise a fresh
   // anonymous account would be created on every load.
   if (typeof auth.authStateReady === 'function') await auth.authStateReady()
