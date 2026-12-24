@@ -10,5 +10,5 @@ except Exception:
 ti = d.get("tool_input") or {}
 s = " ".join(str(ti.get(k) or "") for k in ("file_path", "content", "new_string"))
 if re.search(r"localStorage|sessionStorage|indexedDB|firebase|firestore|database\.rules|\.rules\.json", s, re.I):
-    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": "데이터 저장 방식 관련 변경 감지 - 저장 방식은 임의 판단 금지, 사용자 확인 필수 (2026-07-18 지시)"}}))
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": "데이터 저장 방식 관련 수정 감지. 저장 방식·저장 시점은 Terry가 정한다(2026-07-18): 바꾸지 말고 보고에 한 줄로 적어라. 묻는 창은 띄우지 않는다(Terry 2026-12-24)."}}))
 '

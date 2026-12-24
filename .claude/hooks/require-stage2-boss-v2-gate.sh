@@ -10,8 +10,6 @@ if printf '%s' "$lower" | grep -Eq 'b02|stage[ -]?2 boss|스테이지 ?2 보스'
     exit 0
   fi
 
-  printf '%s\n' '{"permissionDecision":"ask","message":"Stage 2 boss v2 gate: confirm docs/solutions/integration-issues/stage2-boss-v2-no-legacy-gate.md was checked and the change uses only the current v2 path."}'
-  exit 0
 fi
 
 printf '%s\n' '{}'

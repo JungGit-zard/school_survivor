@@ -26,7 +26,11 @@
       "Bash(git branch *)"
     ],
     "additionalDirectories": [
-      "\\tmp\\compound-engineering\\ce-code-review"
+      "\\tmp\\compound-engineering\\ce-code-review",
+      "W:\\ezs-work"
+    ],
+    "deny": [
+      "AskUserQuestion"
     ]
   },
   "hooks": {

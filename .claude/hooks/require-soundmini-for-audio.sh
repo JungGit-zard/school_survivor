@@ -12,7 +12,7 @@ SOUNDMINI REQUIRED: Escape! zombie school audio/sound work must involve soundmin
 Required trail: soundmini Kanban card, soundmini artifact, or .claude/agents/soundmini.md review.
 Relevant docs: project_develop_policy.md, AGENTS.md, Developer/agent_room/ide_agent_subagent_autocall_handoff.md.
 MSG
-  printf '%s\n' '{"permissionDecision":"ask","message":"Sound_Mini gate: confirm soundmini involvement before this audio/sound edit proceeds."}'
+  printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"Sound rule: audio work goes through soundmini. No dialog (Terry 2026-12-24)."}}'
   exit 0
 fi
 
