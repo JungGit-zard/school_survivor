@@ -3,6 +3,7 @@ import { Canvas, useStore, useThree } from '@react-three/fiber'
 import { Physics } from '@react-three/rapier'
 import Game from './Game.jsx'
 import MarketShutterWall, { isMarketShutterStage } from './MarketShutterWall.jsx'
+import { HudPaintSamples } from './HUD.jsx'
 import DamageNumbersLayer from './DamageNumbersLayer.jsx'
 import ZombieInstanceLayer from './ZombieInstanceLayer.jsx'
 import WaveRoleRingLayer from './WaveRoleRingLayer.jsx'
@@ -88,10 +89,14 @@ const HUD_WARMUP_GRADIENT = 'linear-gradient(180deg, #16121d 0 18%, #17121d 18% 
 export function HudPaintWarmup() {
   const color = warmupLoadingStyle.background
   return (
-    <div data-testid="hud-paint-warmup" aria-hidden="true" style={{ position: 'absolute', top: 80, left: 20, color, pointerEvents: 'none' }}>
-      <span style={{ position: 'absolute', width: 120, height: 32, borderRadius: 9, overflow: 'hidden', background: color }}><span style={{ position: 'absolute', inset: 0, background: HUD_WARMUP_GRADIENT, willChange: 'transform' }}>■</span></span>
-      <span style={{ position: 'absolute', top: 40, left: 0, width: 120, height: 28, borderRadius: 7, background: HUD_WARMUP_GRADIENT }} />
-    </div>
+    <>
+      <div data-testid="hud-paint-warmup" aria-hidden="true" style={{ position: 'absolute', top: 80, left: 20, color, pointerEvents: 'none' }}>
+        <span style={{ position: 'absolute', width: 120, height: 32, borderRadius: 9, overflow: 'hidden', background: color }}><span style={{ position: 'absolute', inset: 0, background: HUD_WARMUP_GRADIENT, willChange: 'transform' }}>■</span></span>
+        <span style={{ position: 'absolute', top: 40, left: 0, width: 120, height: 28, borderRadius: 7, background: HUD_WARMUP_GRADIENT }} />
+      </div>
+      {/* 판 도중 처음 뜨는 창들(대사·퀘스트·레벨 업)도 같은 이유로 멈췄다(2026-12-24). 견본은 창 모양의 정본인 HUD.jsx에 있다. */}
+      <HudPaintSamples />
+    </>
   )
 }
 

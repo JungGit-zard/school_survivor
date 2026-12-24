@@ -126,6 +126,98 @@ export function patchRacerHtml(html) {
   return preloadModules(out)
 }
 
+// 레이서는 게임과 같은 스레드에서 돈다: 장면 만들기(0.3~0.4초)와 첫 프레임의 셰이더 대기(0.5~1.2초)가 한 덩어리라 결과 컷이 그만큼 멈췄다(2026-12-23).
+// 부팅을 8ms 남짓한 조각으로 나누고(최상위 await), 셰이더·텍스처·버퍼도 조각으로 올린 뒤에 첫 프레임을 그린다. 원본에 이미 있으면 그대로 둔다.
+const BOOT_HEAVY = /^(?:\{|for \(|[A-Za-z_$][\w$]*\(|const [\w$]+ = (?!\(|[\w$]+ =>)[^;]*?(?:canvasTex|signAtlas|colorMerge|[Gg]eometry|InstancedMesh|propRow|create\w*)\()/
+const BOOT_STEP_GAP_LINES = 12
+const BOOT_STEP = `// The page shares its thread with the game that embeds it. The boot works in slices of about 8 ms and lets the game draw in between.
+let sliceEnd = performance.now() + 8;
+const step = () => (performance.now() < sliceEnd ? undefined : new Promise((r) => { setTimeout(() => { sliceEnd = performance.now() + 8; r(); }); }));
+`
+const BOOT_WARM_UP = `
+// Shaders, textures and buffers go to the GPU in the same small steps, so the first frame has nothing left to wait for.
+async function warmUp() {
+  await seated;
+  const gl = renderer.getContext(), wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
+  renderer.capabilities.getMaxAnisotropy(); // asks the GPU and waits for the answer: ask while it has nothing queued
+  const off = []; car.traverse((o) => { if (!o.visible) { off.push(o); o.visible = true; } }); // e.g. the exhaust flame, hidden until the first upshift
+  const draws = []; scene.traverseVisible((o) => { if (o.isMesh || o.isSprite) draws.push(o); });
+  const { programs } = renderer.info, parallel = renderer.extensions.has('KHR_parallel_shader_compile');
+  const settle = async (p) => { while (!p.isReady()) await wait(8); p.getUniforms(); p.getAttributes(); await step(); };
+  for (const o of draws) {
+    const n = programs.length; renderer.compile(o, camera, scene); await step();
+    if (!parallel) for (const p of programs.slice(n)) await settle(p);
+  }
+  for (const p of programs.slice()) await settle(p);
+  // draw the scene piece by piece (a program's first draw gets its own piece) and let the GPU finish each piece before the next
+  const culled = draws.map((o) => o.frustumCulled), used = new Set();
+  for (const o of draws) { o.visible = false; o.frustumCulled = false; }
+  for (let i = 0; i < draws.length;) {
+    for (let n = 0; n < 8 && i < draws.length; n++) {
+      const o = draws[i++], p = renderer.properties.get(o.material).currentProgram; o.visible = true;
+      if (!used.has(p)) { used.add(p); break; }
+    }
+    renderer.render(scene, camera);
+    const done = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+    do await wait(0); while (gl.getSyncParameter(done, gl.SYNC_STATUS) === gl.UNSIGNALED);
+    gl.deleteSync(done); await step();
+  }
+  draws.forEach((o, i) => { o.frustumCulled = culled[i]; });
+  for (const o of off) o.visible = false;
+}
+await warmUp();
+booted = true;
+renderer.setAnimationLoop(frame);
+`
+export function patchRacerBootSteps(html) {
+  if (html.includes('await warmUp();')) return html
+  let out = replaceOnce(html, /^const canvas = \$\('c'\);\n/m, (line) => BOOT_STEP + line, 'canvas')
+  // 1) 모듈 본문: 무거운 최상위 문장 앞에서 쉰다. 입력·상태를 만드는 뒷부분은 나누지 않는다 — 그 사이에 온 키·터치가 아직 없는 이름을 건드리면 레이서가 실패로 끝난다.
+  const lines = out.split('\n')
+  const from = lines.findIndex((line) => /^\/\/ ─+ toon helpers/.test(line))
+  const to = lines.findIndex((line) => /^\/\/ ─+ audio/.test(line))
+  if (from < 0 || to < from) throw new Error('sync-sltera-run: racer sections not found')
+  let inTemplate = false
+  let last = from
+  out = lines.flatMap((line, i) => {
+    const pause = i > from && i < to && !inTemplate && i - last >= BOOT_STEP_GAP_LINES && BOOT_HEAVY.test(line)
+    if (pause) last = i
+    if (((line.match(/`/g) ?? []).length) % 2) inTemplate = !inTemplate
+    return pause ? ['await step();', line] : [line]
+  }).join('\n')
+  // 2) 오래 걸리는 만들기 함수(차·바이크·간판 한 장)는 반복문 안에서도 쉰다.
+  for (const name of ['buildSlteraGeometries', 'buildGeometries']) {
+    const start = out.indexOf(`function ${name}() {`)
+    if (start < 0) throw new Error(`sync-sltera-run: ${name} not found`)
+    const end = out.indexOf('return {', start)
+    const body = out.slice(start, end)
+      .replace(/^( +for \(const [^\n]*? of [\w$]+\)) (?!\{)(.*)$/gm, '$1 { await step(); $2 }')
+      .replace(/^( +for \(const [^\n]*? of [\w$]+\) \{)$/gm, '$1 await step();')
+    out = replaceOnce(`${out.slice(0, start)}async ${body}${out.slice(end)}`, new RegExp(`const geo = ${name}\\(\\);`), `const geo = await ${name}();`, name)
+  }
+  out = replaceOnce(out, /^function createSltera\(\) \{/m, 'async function createSltera() {', 'createSltera')
+  out = replaceOnce(out, /^ {2}function create\(scale = 1\) \{/m, '  async function create(scale = 1) {', 'bike create')
+  out = replaceOnce(out, /^const car = (RIDE_BIKE \? [^;]*?);/m, (_, make) => `const car = await (${make});`, 'car')
+  out = replaceOnce(out, /^function signAtlas\(/m, 'async function signAtlas(', 'signAtlas')
+  out = replaceOnce(out, /^ {2}const tex = canvasTex\(W, H, \(g\) => \{\n( {4}for \(const \[key, w, h, draw\] of [^\n]*\{)\n/m, (_, loop) => `  const tex = canvasTex(W, H, () => {}), g = tex.image.getContext('2d');\n  {\n${loop} await step();\n`, 'sign atlas loop')
+  out = replaceOnce(out, /(rowH = Math\.max\(rowH, h\);\n {4}\}\n {2}\})\);\n/, (_, end) => `${end}\n`, 'sign atlas end')
+  out = replaceOnce(out, /^const VA = signAtlas\(/m, 'const VA = await signAtlas(', 'village signs')
+  // 3) 그린 텍스처는 CPU에서: GPU 캔버스는 처음 올릴 때 브라우저가 종류마다 복사 셰이더를 만든다(하나에 0.1초, 게임 화면까지 멈춘다).
+  out = out.replace(/(document\.createElement\('canvas'\)[^\n]*?)\.getContext\('2d'\)/g, "$1.getContext('2d', { willReadFrequently: true })")
+  // 4) 로자리 모델은 따로 풀린다 — 다 앉은 뒤에 셰이더를 준비한다. 글자마다 함수를 부르던 풀기도 보통 반복문으로.
+  out = replaceOnce(out, /^function seatRosari\(\) \{\n/m, (line) => `let seatedDone; const seated = new Promise((r) => { seatedDone = r; });\n${line}`, 'seatRosari')
+  out = replaceOnce(out, /const bin = Uint8Array\.from\(atob\(ROSARI_GLB_B64\), \(c\) => c\.charCodeAt\(0\)\);/, 'const text = atob(ROSARI_GLB_B64), bin = new Uint8Array(text.length); for (let i = 0; i < text.length; i++) bin[i] = text.charCodeAt(i);', 'Rosari decode')
+  out = replaceOnce(out, /\(car\.userData\.lean \|\| car\)\.add\(root\);\n/, '(car.userData.lean || car).add(root); seatedDone();\n', 'Rosari seated')
+  out = replaceOnce(out, /\(err\) => console\.warn\('Rosari model failed to load', err\)\);/, "(err) => { console.warn('Rosari model failed to load', err); seatedDone(); });", 'Rosari parse error')
+  out = replaceOnce(out, /catch \(err\) \{ console\.warn\('Rosari model failed to load', err\); \}/, "catch (err) { console.warn('Rosari model failed to load', err); seatedDone(); }", 'Rosari error')
+  // 5) 첫 프레임은 준비가 끝난 뒤에. 그 전에는 탭을 갔다 와도 그리기를 시작하지 않는다.
+  out = replaceOnce(out, /^let readySent = false;\n/m, 'let readySent = false, booted = false;\n', 'readySent')
+  out = replaceOnce(out, /clock\.getDelta\(\); renderer\.setAnimationLoop\(frame\); if/, 'clock.getDelta(); if (booted) renderer.setAnimationLoop(frame); if', 'visible again')
+  out = replaceOnce(out, /^applyStage\(selStage\);\nresetGame\(\);\nrenderer\.setAnimationLoop\(frame\);\n/m, 'await step();\napplyStage(selStage);\nawait step();\nresetGame();\n', 'first run')
+  const close = out.lastIndexOf('</script>')
+  return out.slice(0, close) + BOOT_WARM_UP + out.slice(close)
+}
+
 // 게임 설정의 효과음 볼륨(0~1)을 레이서가 따르게 한다: 본게임(SlteraRunOverlay)이 SlteraAudio.setVolume을 부른다. 원본에 이미 있으면 그대로 둔다.
 export function patchRacerAudio(audio) {
   if (audio.includes('setVolume:')) return audio
@@ -141,7 +233,7 @@ function main() {
   const audio = readFileSync(path.join(SOURCE_DIR, 'audio.js'), 'utf8')
   if (/localStorage|sessionStorage|indexedDB|document\.cookie/.test(audio)) throw new Error('sync-sltera-run: audio.js touches browser storage')
   mkdirSync(OUT_DIR, { recursive: true })
-  writeFileSync(path.join(OUT_DIR, 'index.html'), patchRacerHtml(patchRacerJumpChip(html)).replace(/\r\n/g, '\n'))
+  writeFileSync(path.join(OUT_DIR, 'index.html'), patchRacerBootSteps(patchRacerHtml(patchRacerJumpChip(html)).replace(/\r\n/g, '\n')))
   writeFileSync(path.join(OUT_DIR, 'audio.js'), patchRacerAudio(audio).replace(/\r\n/g, '\n'))
   mkdirSync(path.join(OUT_DIR, 'vendor'), { recursive: true })
   copyFileSync(path.join(THREE_DIR, 'build', 'three.module.js'), path.join(OUT_DIR, 'vendor', 'three.module.js'))

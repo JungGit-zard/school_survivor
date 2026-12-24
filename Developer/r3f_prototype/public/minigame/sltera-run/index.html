@@ -230,6 +230,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // ───────────────────────────── basics ─────────────────────────────
 const $ = (id) => document.getElementById(id);
+// The page shares its thread with the game that embeds it. The boot works in slices of about 8 ms and lets the game draw in between.
+let sliceEnd = performance.now() + 8;
+const step = () => (performance.now() < sliceEnd ? undefined : new Promise((r) => { setTimeout(() => { sliceEnd = performance.now() + 8; r(); }); }));
 const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -455,7 +458,7 @@ function insideOut(geometry) {
   const n = geometry.attributes.normal; for (let i = 0; i < n.array.length; i++) n.array[i] = -n.array[i];
   return geometry;
 }
-function buildSlteraGeometries() {
+async function buildSlteraGeometries() {
   const body = buildBodyGeometry();
   const fenders = FENDERS.map(([c, r]) => buildFender(c, r));
   const silverParts = [body, ...fenders].map((g) => positionsOnly(g));
@@ -464,10 +467,10 @@ function buildSlteraGeometries() {
   body.dispose(); fenders.forEach((f) => f.dispose());
   const darkPieces = [], darkHull = [];
   const pushDark = (g, ck, outlined, t = OUT_T) => { if (outlined) darkHull.push(buildHull(g, t)); darkPieces.push(withColor(g, SC[ck])); };
-  for (const [, s, size, pos, rot, ck, o] of DARK_PARTS) pushDark(placed(partGeometry(s, size), pos, rot), ck, o);
-  for (const [, s, size, pos, rot, ck, o] of DRIVER_PARTS) pushDark(placed(partGeometry(s, size), pos, rot), ck, o, DRIVER_OUT_T);
-  for (const [c, r] of FENDERS) pushDark(insideOut(buildFender(c, r.map((v) => v * 0.97))), 'cockpit', false);
-  for (const [x, y, z, d, w] of WHEELS) {
+  for (const [, s, size, pos, rot, ck, o] of DARK_PARTS) { await step(); pushDark(placed(partGeometry(s, size), pos, rot), ck, o); }
+  for (const [, s, size, pos, rot, ck, o] of DRIVER_PARTS) { await step(); pushDark(placed(partGeometry(s, size), pos, rot), ck, o, DRIVER_OUT_T); }
+  for (const [c, r] of FENDERS) { await step(); pushDark(insideOut(buildFender(c, r.map((v) => v * 0.97))), 'cockpit', false); }
+  for (const [x, y, z, d, w] of WHEELS) { await step();
     pushDark(placed(new THREE.CylinderGeometry(d / 2, d / 2, w, 14), [x, y, z], [0, 0, Math.PI / 2]), 'tire', true);
     pushDark(placed(new THREE.CylinderGeometry(d * 0.33, d * 0.33, w + 0.03, 10), [x, y, z], [0, 0, Math.PI / 2]), 'rim', false);
   }
@@ -478,9 +481,10 @@ function buildSlteraGeometries() {
   return { silver, silverHull, dark, darkHull: darkH, head, tail, tailHull: buildHull(tail, OUT_T) };
 }
 function canvasTex(w, h, draw, opts = {}) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d', { willReadFrequently: true }), w, h);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; Object.assign(t, opts); return t;
 }
+await step();
 const HALO_TEX = canvasTex(64, 64, (g) => {
   const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.75)'); gr.addColorStop(0.6, 'rgba(255,255,255,0.18)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
@@ -502,8 +506,8 @@ function beamGeometry(z0, dir, length, near, far, y) {
 }
 const additive = (map, color, opacity) => new THREE.MeshBasicMaterial({ map, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, fog: false });
 
-function createSltera() {
-  const geo = buildSlteraGeometries();
+async function createSltera() {
+  const geo = await buildSlteraGeometries();
   const mk = (colorKey, vertexColors = false) => {
     const color = SC[colorKey]; const glow = colorKey === 'headlight' || colorKey === 'tailBar';
     const m = stencilWrite(new THREE.MeshToonMaterial({
@@ -682,20 +686,20 @@ const NIKUO_BIKE = (() => {
     for (let i = n; i >= 0; i--) { const a = lerp(from, to, i / n); pts.push([FW.z + Math.cos(a) * radiusIn, FW.radius + Math.sin(a) * radiusIn]); }
     return profileSolid(pts, hw, 0.008);
   }
-  function buildGeometries() {
+  async function buildGeometries() {
     const pieces = [], hulls = [];
     const push = (geometry, colorKey, outlined, t = OUT_T) => { if (outlined) hulls.push(buildHull(geometry, t)); pieces.push(withColor(geometry, C[colorKey])); };
     push(profileSolid(PROFILE, halfWidth), 'white', true);
-    for (const [colorKey, poly] of LIVERY) push(inflate(profileSolid(poly, halfWidth), LIVERY_LIFT), colorKey, false);
+    for (const [colorKey, poly] of LIVERY) { await step(); push(inflate(profileSolid(poly, halfWidth), LIVERY_LIFT), colorKey, false); }
     push(buildMudguard(), 'red', true);
-    for (const [, shape, size, position, rotation, colorKey, outlined] of PARTS) push(placed(partGeometry(shape, size), position, rotation), colorKey, outlined);
+    for (const [, shape, size, position, rotation, colorKey, outlined] of PARTS) { await step(); push(placed(partGeometry(shape, size), position, rotation), colorKey, outlined); }
     const hm = headMatrix();
-    for (const [key, shape, size, position, rotation, colorKey, outlined] of DRIVER_BASE_PARTS) {
+    for (const [key, shape, size, position, rotation, colorKey, outlined] of DRIVER_BASE_PARTS) { await step();
       if (RIDER_POSE_ONLY_KEYS.has(key)) continue;
       const g = placed(partGeometry(shape, size), position, rotation).applyMatrix4(hm);
       if (outlined) hulls.push(buildHull(g, DRIVER_OUT_T)); pieces.push(withColor(g, SC[colorKey]));
     }
-    for (const [, shape, size, position, rotation, colorKey, outlined] of RIDER_BODY) push(placed(partGeometry(shape, size), position, rotation), colorKey, outlined, DRIVER_OUT_T);
+    for (const [, shape, size, position, rotation, colorKey, outlined] of RIDER_BODY) { await step(); push(placed(partGeometry(shape, size), position, rotation), colorKey, outlined, DRIVER_OUT_T); }
     const front = buildWheel(FW, [0.075, -0.075], 0.205, 0.155), rear = buildWheel(RW, [-0.098], 0.165, 0.125);
     const glowGeo = (list) => { const g = mergeAndDispose(list.map(([, , size, position, rotation]) => positionsOnly(placed(new THREE.BoxGeometry(...size), position, rotation)))); g.computeVertexNormals(); return g; };
     return { body: mergeAndDispose(pieces), bodyHull: mergeAndDispose(hulls), front, rear, head: glowGeo(GLOW.filter((p) => p[6] === 'head')), tail: glowGeo(GLOW.filter((p) => p[6] === 'tail')) };
@@ -736,8 +740,8 @@ const NIKUO_BIKE = (() => {
   }
 
   // outer group (matrix driven by the game loop, like the Sltera) → lean group (rotation.z about the tyre contact line, uniform scale)
-  function create(scale = 1) {
-    const geo = buildGeometries();
+  async function create(scale = 1) {
+    const geo = await buildGeometries();
     const mats = { body: toonMat({ color: 0xffffff, emissive: 0x08080a, emissiveIntensity: 0.06, vertexColors: true }), head: glowMat(C.headlight, 0.6), tail: glowMat(C.tailLight, 0.3) };
     const g = new THREE.Group(); g.matrixAutoUpdate = false;
     const leanG = new THREE.Group(); leanG.name = 'nikuoBikeLean'; leanG.scale.setScalar(scale); leanG.updateMatrix(); g.add(leanG);
@@ -829,6 +833,7 @@ function createTrail() {
 
 // ───────────────────────────── sky, sea, lights ─────────────────────────────
 const SUN_DIR = new THREE.Vector3(0.42, 0.055, -0.9).normalize();
+await step();
 const sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 16), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
   uniforms: { sunDir: { value: SUN_DIR }, cTop: { value: new THREE.Vector3(.17, .10, .36) }, cMid: { value: new THREE.Vector3(.80, .30, .50) },
@@ -844,6 +849,7 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 16), new THREE.Sha
       gl_FragColor = vec4(c, 1.0); }`,
 }));
 sky.renderOrder = -10; scene.add(sky);
+await step();
 const sea = new THREE.Mesh(new THREE.PlaneGeometry(3200, 3200).rotateX(-Math.PI / 2),
   new THREE.MeshPhongMaterial({ color: 0x2c6f9e, specular: 0xffb070, shininess: 40 }));
 scene.add(sea);
@@ -950,6 +956,7 @@ function groundHeight(off, y) {
   return colH(off < 0 ? cols[0] : cols[cols.length - 1], y);
 }
 
+await step();
 const ROAD_TEX = canvasTex(128, 256, (g, w, h) => {
   g.fillStyle = '#4b4459'; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 1400; i++) { const v = Math.random(); g.fillStyle = v < 0.5 ? 'rgba(0,0,0,.08)' : 'rgba(255,255,255,.05)'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
@@ -964,6 +971,7 @@ const ROAD_TEX_CITY = canvasTex(128, 256, (g, w, h) => {
   g.fillStyle = '#f2ede4'; g.fillRect(w - 8, 0, 3, h);
   g.fillRect(w / 3 - 1.5, 0, 3, h * 0.45); g.fillRect(2 * w / 3 - 1.5, 0, 3, h * 0.45);
 }, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 4 });
+await step();
 const ROAD_TEX_CAMPUS = canvasTex(128, 256, (g, w, h) => {
   g.fillStyle = '#5a5662'; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 1400; i++) { const v = Math.random(); g.fillStyle = v < 0.5 ? 'rgba(0,0,0,.08)' : 'rgba(255,255,255,.05)'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
@@ -980,6 +988,7 @@ const ROAD_TEX_VILLAGE = canvasTex(128, 256, (g, w, h) => {
   g.fillRect(w / 3 - 1.5, 0, 3, h * 0.4); g.fillRect(2 * w / 3 - 1.5, 0, 3, h * 0.4);
 }, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 4 });
 // stage 4 ground detail (multiplied with the vertex colours of the ground strips): speckle + blotches, so no flat single-colour floor
+await step();
 const GROUND_DETAIL_TEX = canvasTex(128, 128, (g, w, h) => {
   g.fillStyle = '#e8e8e8'; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 14; i++) { const x = Math.random() * w, y = Math.random() * h, r = 8 + Math.random() * 18, gr = g.createRadialGradient(x, y, 0, x, y, r);
@@ -1091,6 +1100,7 @@ function lampGeometry() {
     [new THREE.BoxGeometry(0.9, 0.22, 0.42).translate(-4.0, 7.86, 0), 0x3b3d4a],
   ]);
 }
+await step();
 const lampGlowGeo = new THREE.BoxGeometry(0.75, 0.06, 0.32).translate(-4.0, 7.73, 0);
 const bushGeo = colorMerge([[new THREE.IcosahedronGeometry(1, 0).scale(1.3, 0.8, 1.2).translate(0, 0.5, 0), 0x4e8a3c], [new THREE.IcosahedronGeometry(0.7, 0).translate(0.8, 0.6, 0.3), 0x5f9a45]]);
 const rockGeo = colorMerge([[new THREE.DodecahedronGeometry(1, 0).scale(1.4, 0.8, 1.1).translate(0, 0.3, 0), 0x8a7a6e]]);
@@ -1140,6 +1150,7 @@ function updateProps(d, force = false) {
     if (row.colorDirty) { row.mesh.instanceColor.needsUpdate = true; row.colorDirty = false; }
   }
 }
+await step();
 const palmGeo = palmGeometry();
 propRow(palmGeo, propMat, 26, 34, (k) => (hash(k, 1) < 0.12 ? null : { lat: -(HW + 6.5 + hash(k, 2) * 12), yaw: hash(k, 3) * 6.28, s: 0.85 + hash(k, 4) * 0.4, dOff: hash(k, 5) * 10 }));
 propRow(palmGeo, propMat, 48, 18, (k) => (hash(k, 6) < 0.35 ? null : { lat: HW + 6 + hash(k, 7) * 10, yaw: hash(k, 8) * 6.28, s: 0.8 + hash(k, 9) * 0.35, dOff: hash(k, 10) * 20 }));
@@ -1161,7 +1172,7 @@ function cwNear(d, w) { const m = (((d - 90) % 180) + 180) % 180; return m < w |
 const SIGN_WORDS = ['수학학원', '영어학원', '독서실', '편의점', '카페', '치킨', '약국', 'PC방', '태권도', '피아노', '분식', '논술', '미술학원', '코딩학원', '안경', '소아과'];
 const SIGN_BG = ['#1f5fd0', '#d03a3a', '#238a52', '#f2a12a', '#7a3ac8', '#e0447a', '#14a0a8', '#333a68', '#c85a1a', '#2f7a3a', '#b8327a', '#4a5ac8', '#c8a020', '#2a8ad8', '#585a6a', '#d04848'];
 const SIGN_ATLAS = (() => {
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 384; const g = c.getContext('2d');
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 384; const g = c.getContext('2d', { willReadFrequently: true });
   g.textAlign = 'center'; g.textBaseline = 'middle';
   SIGN_WORDS.forEach((w, i) => {
     const x = (i % 4) * 256, y = Math.floor(i / 4) * 64;
@@ -1279,6 +1290,7 @@ function buildingMat(kind) {
   });
   m.uniforms.atlas.value = SIGN_ATLAS; return m;
 }
+await step();
 const unitBox = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
 const MIX_COLS = [0xb8ad9e, 0x9a9488, 0xc8beb0, 0x8a7c74, 0xa6a8b0, 0xd0c6b4, 0x7e8490, 0xb49a88, 0xc0b8c8];
 const TOWER_COLS = [0x4a7090, 0x5a8aa0, 0x3c5a78, 0x6a8090, 0x4a6a7a];
@@ -1291,6 +1303,7 @@ propRow(unitBox, buildingMat(0), 22, 38, (k) => {
   const w = 13 + hash(k, 31) * 8, depth = 14 + hash(k, 32) * 8, h = 4 + (3 + Math.floor(hash(k, 33) * 6)) * 3.4;
   return { lat: HW + 6.9 + depth / 2, sv: [depth, h + BURY, w], dy: -BURY, color: pick(MIX_COLS, k, 34) };
 }, { stage: 2, colored: true });
+await step();
 propRow(unitBox, buildingMat(0), 22, 38, (k) => {
   const d = k * 22 + 11; if (cwNear(d, 12) || landmarkSkip(d, -1)) return null;
   const w = 13 + hash(k, 41) * 8, depth = 14 + hash(k, 42) * 8, h = 4 + (3 + Math.floor(hash(k, 43) * 6)) * 3.4;
@@ -1303,6 +1316,7 @@ propRow(unitBox, buildingMat(1), 48, 18, (k) => {
   return { lat: HW + 44 + depth / 2, dOff: 20, sv: [depth, h + BURY, w], dy: -BURY, color: pick(TOWER_COLS, k, 54) };
 }, { stage: 2, colored: true });
 // 아파트 단지 slabs behind both sides
+await step();
 propRow(unitBox, buildingMat(2), 36, 24, (k) => {
   if (hash(k, 60) < 0.12) return null;
   const w = 28 + hash(k, 61) * 6, h = (15 + Math.floor(hash(k, 62) * 10)) * 2.8;
@@ -1335,6 +1349,7 @@ BLADE_WORDS.forEach(([word, bg], i) => {
 });
 
 // street lights: sidewalk (arm over the road) + median
+await step();
 const lampR2 = propRow(lampGeometry(), propMat, 34, 24, () => ({ lat: HW + 4.4, yaw: Math.PI }), C2);
 rowExtra(lampR2, lampGlowGeo, new THREE.MeshBasicMaterial({ color: 0xfff0c8 }));
 const lampM2 = propRow(lampGeometry(), propMat, 34, 24, () => ({ lat: -(HW + 2.2), dOff: 17, yaw: 0 }), C2);
@@ -1348,6 +1363,7 @@ const fenceGeo = colorMerge([
 ]);
 propRow(fenceGeo, propMat, 4, 200, (k) => (cwNear(k * 4, 5) ? null : { lat: -(HW + 2.2), sloped: true }), C2);
 // ginkgo street trees (autumn yellow) on both pavements
+await step();
 const ginkgoGeo = colorMerge([
   [new THREE.CylinderGeometry(0.12, 0.16, 2.8, 6).translate(0, 1.4, 0), 0x6e4a32],
   [new THREE.IcosahedronGeometry(1, 0).scale(1.3, 2.1, 1.3).translate(0, 4.0, 0), 0xe2b83a],
@@ -1360,6 +1376,7 @@ const zebraParts = [[new THREE.BoxGeometry(ROAD_W, 0.02, 0.45).translate(0, 0.03
 for (let x = -HW + 0.6; x <= HW - 0.5; x += 0.9) zebraParts.push([new THREE.BoxGeometry(0.45, 0.02, 4).translate(x, 0.03, 0), 0xf4f1ea]);
 for (let x = HW + 3.8; x <= HW + 16.9; x += 0.9) zebraParts.push([new THREE.BoxGeometry(0.45, 0.02, 4).translate(x, 0.05, 0), 0xf4f1ea]);
 const paintMat = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+await step();
 propRow(colorMerge(zebraParts), paintMat, 180, 5, () => ({ lat: 0, dOff: 90, sloped: true }), C2);
 // traffic lights before each crosswalk (horizontal Korean signal head)
 const tlRow = propRow(colorMerge([
@@ -1380,6 +1397,7 @@ propRow(colorMerge([
   [new THREE.BoxGeometry(0.55, 0.7, 0.06).translate(-0.3, 2.75, 3.3), 0x2f6fd0],
 ]), propMat, 330, 3, (k) => { const d = k * 330 + 150; return cwNear(d, 14) || inSchoolZone(d) || gasSkip(d) ? null : { lat: HW + 4.2, dOff: 150, yaw: Math.PI }; }, { stage: 2, hullT: 0.03 });
 // subway entrance stairs (generic green disc sign)
+await step();
 propRow(colorMerge([
   [new THREE.BoxGeometry(0.3, 1.0, 5.5).translate(0, 0.5, 0), 0x8a8f9a], [new THREE.BoxGeometry(0.3, 1.0, 5.5).translate(2.4, 0.5, 0), 0x8a8f9a],
   [new THREE.BoxGeometry(2.7, 1.0, 0.3).translate(1.2, 0.5, -2.75), 0x8a8f9a],
@@ -1398,6 +1416,7 @@ const opRow = propRow(colorMerge([
   ...[-(HW + 5), HW + 2.2, HW + 18.5].map((x) => [new THREE.BoxGeometry(0.7, 6.3, 0.7).translate(x, 3.15, 0), 0x8a8696]),
   [new THREE.BoxGeometry(3, 7.8, 3.4).translate(-(HW + 7.6), 3.9, 0), 0x7f8a9a], [new THREE.BoxGeometry(3, 7.8, 3.4).translate(HW + 20.6, 3.9, 0), 0x7f8a9a],
 ]), propMat, 760, 2, () => ({ lat: 0, dOff: 400 }), { stage: 2, hullT: 0.05 });
+await step();
 const opBanner = canvasTex(1024, 96, (g, w, h) => {
   g.fillStyle = '#1f4f9a'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = 'bold 56px system-ui, "Malgun Gothic", sans-serif';
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('안전운전 · 학교 앞 서행', w / 2, h / 2 + 2);
@@ -1480,6 +1499,7 @@ function schoolPart(mesh, dOff, lat, dy, yaw, sloped = false) { mesh.matrixAutoU
   }
 }
 // road-following painted strips (red school zone with text, speed-bump stripes, school crosswalk)
+await step();
 const redZoneTex = canvasTex(256, 512, (g, w, h) => {
   g.fillStyle = '#a8303a'; g.fillRect(0, 0, w, h);
   g.fillStyle = '#f4ece6'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 40px system-ui, "Malgun Gothic", sans-serif';
@@ -1509,6 +1529,7 @@ function roadStrip(d0, d1, la, lb, yOff, vLen) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   g.setIndex(idx); g.computeVertexNormals(); return g;
 }
+await step();
 for (const def of STRIP_DEFS) { const m = new THREE.Mesh(new THREE.BufferGeometry(), def.mat); m.visible = false; m.frustumCulled = false; scene.add(m); schoolStrips.push({ mesh: m, def }); }
 const school = { n: 0, s: SCHOOL_FIRST };
 function placeSchool() {
@@ -1537,6 +1558,7 @@ const LM_GLASS = [ // three dark-blue glass slabs on podiums (building shader, k
   [-45, -(HW + 43), [20, 118, 30], 0x1d3766], [0, -(HW + 43), [20, 136, 30], 0x22406e], [45, -(HW + 43), [20, 152, 30], 0x1b335e],
   [-45, -(HW + 39), [28, 9, 40], 0x3a4458], [0, -(HW + 39), [28, 9, 40], 0x3a4458], [45, -(HW + 39), [28, 9, 40], 0x3a4458],
 ];
+await step();
 const lmGlass = new THREE.InstancedMesh(unitBox, buildingMat(1), LM_GLASS.length); lmGlass.frustumCulled = false; lmGlass.visible = false; scene.add(lmGlass);
 LM_GLASS.forEach((g, i) => lmGlass.setColorAt(i, tmpC.setHex(g[3])));
 // wavy tower: 30 slightly shifted glass floor slabs + white floor plates
@@ -1551,6 +1573,7 @@ const brickTex = canvasTex(128, 512, (g, w, h) => {
   for (let y = 6; y < h; y += 9) for (let x = 6; x < w; x += 16) { g.fillStyle = Math.random() < 0.25 ? '#e8c890' : '#3a2018'; g.fillRect(x, y, 3, 5); }
 });
 const kyoboH = 112;
+await step();
 const brickGeo = new THREE.BoxGeometry(16, kyoboH + BURY, 15).translate(0, (kyoboH + BURY) / 2 - BURY, 0);
 const brickMat = toonMat({ map: brickTex });
 for (const dOff of [50, 82]) { lmMesh(new THREE.Mesh(brickGeo, brickMat), dOff, HW + 22); lmMesh(new THREE.Mesh(buildHull(brickGeo, 0.12), OUTLINE), dOff, HW + 22, 1); }
@@ -1563,6 +1586,7 @@ const monacoTex = canvasTex(256, 1024, (g, w, h) => {
   for (let i = 0; i < 26; i++) { const cx = Math.floor(Math.random() * 13) * cw, cy = Math.floor(Math.random() * 48) * chh; g.fillStyle = Math.random() < 0.6 ? '#3f6a46' : '#1c2230'; g.fillRect(cx, cy, cw * (2 + Math.floor(Math.random() * 3)), chh * (2 + Math.floor(Math.random() * 2))); }
 });
 const monacoGeo = new THREE.BoxGeometry(22, 108 + BURY, 26).translate(0, (108 + BURY) / 2 - BURY, 0);
+await step();
 lmMesh(new THREE.Mesh(monacoGeo, new THREE.MeshLambertMaterial({ map: monacoTex, emissive: 0x262626 })), LM_M, HW + 25);
 lmMesh(new THREE.Mesh(buildHull(monacoGeo, 0.12), OUTLINE), LM_M, HW + 25, 1);
 // white cylinder covered in round holes
@@ -1599,6 +1623,7 @@ const GAS_FIRST = 820, GAS_GAP = 1400, GAS_LEN = 40;
 function gasSkip(d) { const n = Math.round((d - GAS_FIRST - 20) / GAS_GAP); if (n < 0) return false; const g = GAS_FIRST + n * GAS_GAP; return d > g - 16 && d < g + 58; }
 const gasParts = [];
 function gasPart(mesh, dOff, lat, sloped = false, yaw = 0, order = 2) { mesh.matrixAutoUpdate = false; mesh.visible = false; mesh.renderOrder = order; scene.add(mesh); gasParts.push({ mesh, dOff, lat, sloped, yaw }); return mesh; }
+await step();
 {
   const canopy = colorMerge([
     [new THREE.BoxGeometry(14, 0.9, 24).translate(0, 5.8, 0), 0xf4f2ee],
@@ -1618,6 +1643,7 @@ function gasPart(mesh, dOff, lat, sloped = false, yaw = 0, order = 2) { mesh.mat
   gasPart(new THREE.Mesh(colorMerge([[new THREE.CylinderGeometry(0.15, 0.15, 8, 8).translate(0, 4, 0), 0x6a6e78]]), toonMat({ vertexColors: true })), -8, HW + 4.6, false, Math.PI);
   gasPart(new THREE.Mesh(new THREE.PlaneGeometry(2.4, 3.6).translate(0, 7.2, 0.18), new THREE.MeshBasicMaterial({ map: signTex, toneMapped: false })), -8, HW + 4.6, false, Math.PI);
 }
+await step();
 const gasLaneTex = canvasTex(128, 256, (g, w, h) => {
   g.fillStyle = 'rgba(47,154,106,0.75)'; g.fillRect(0, 0, w, h); g.fillStyle = '#f4f1ea'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.font = 'bold 34px system-ui, "Malgun Gothic", sans-serif'; g.save(); g.translate(w / 2, h * 0.35); g.scale(1, 2); g.fillText('주유', 0, 0); g.restore();
@@ -1637,6 +1663,7 @@ function placeGas() {
 function setGasVisible(on) { for (const p of gasParts) p.mesh.visible = on; gasLane.visible = on; }
 
 // ───────────────────────────── shared blob shadows ─────────────────────────────
+await step();
 const BLOB_TEX = canvasTex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 4, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
 const blobMat = new THREE.MeshBasicMaterial({ map: BLOB_TEX, transparent: true, depthWrite: false, color: 0x3a1a40 });
 const blobGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -1675,6 +1702,7 @@ const VTYPES = [
     ...wheels(0.9, [1.6, -1.6], 0.38, 0.3),
   ] },
 ];
+await step();
 for (const T of VTYPES) {
   const geo = colorMerge(T.parts); const n = T.count;
   T.mesh = new THREE.InstancedMesh(geo, toonMat({ vertexColors: true }), n);
@@ -1695,6 +1723,7 @@ const traffic = VTYPES.flatMap((T) => T.items);
 const Z_MAX = 64, Z_SCALE = 1.05;
 const SKINS = [0x7fae5a, 0x8fa680, 0x6b9a58, 0x93b86a];
 const UNIFORMS = [0x2c3a66, 0x7a2a3a, 0x2f5a44, 0x5a5f6e, 0xe6e6dc, 0x27345a];
+await step();
 const zHeadGeo = colorMerge([
   [new THREE.BoxGeometry(0.52, 0.48, 0.46), 0xffffff],
   [new THREE.BoxGeometry(0.11, 0.1, 0.05).translate(-0.12, 0.015, 0.25), 0xd8353a],
@@ -1708,6 +1737,7 @@ const zTorsoGeo = colorMerge([
   [new THREE.BoxGeometry(0.2, 0.3, 0.02).translate(0, 0.1, 0.205), 0xf0f0ea],
   [new THREE.BoxGeometry(0.07, 0.24, 0.025).translate(0, 0.08, 0.22), 0xb02a30],
 ]);
+await step();
 const zArmGeo = colorMerge([[new THREE.BoxGeometry(0.2, 0.47, 0.2).translate(0, -0.24, 0), 0xdedad0], [new THREE.BoxGeometry(0.18, 0.16, 0.18).translate(0, -0.55, 0), 0x7fae5a]]);
 const zLegGeo = colorMerge([[new THREE.BoxGeometry(0.22, 0.48, 0.24).translate(0, -0.24, 0), 0x2a2a36], [new THREE.BoxGeometry(0.24, 0.1, 0.3).translate(0, -0.5, 0.03), 0x1a1a20]]);
 function instancedPart(geo, count, hullT) {
@@ -1720,6 +1750,7 @@ function instancedPart(geo, count, hullT) {
 const zHead = instancedPart(zHeadGeo, Z_MAX, 0.035), zTorso = instancedPart(zTorsoGeo, Z_MAX, 0.035);
 const zArm = instancedPart(zArmGeo, Z_MAX * 2, 0.03), zLeg = instancedPart(zLegGeo, Z_MAX * 2, 0.03);
 const zBlob = new THREE.InstancedMesh(blobGeo, blobMat, Z_MAX); zBlob.frustumCulled = false; scene.add(zBlob);
+await step();
 for (let i = 0; i < Z_MAX; i++) { zHead.setColorAt(i, tmpC.setHex(0xffffff)); zTorso.setColorAt(i, tmpC.setHex(0xffffff)); zBlob.setMatrixAt(i, ZERO_M); }
 const zombies = Array.from({ length: Z_MAX }, () => ({ active: false, flying: false, d: 0, x: 0, vx: 0, vd: 0, yaw: 0, phase: 0, t: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), rot: new THREE.Vector3(), w: new THREE.Vector3() }));
 
@@ -1743,6 +1774,7 @@ function puffBurst(p, cols = PUFF_COLS, n = 8) {
 
 // checkpoint arch -------------------------------------------------------------
 const arch = new THREE.Group(); arch.matrixAutoUpdate = false;
+await step();
 {
   const pillarMat = toonMat({ color: 0xf2efe6 });
   for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.8, 7, 0.8).translate(s * (HW + 1.6), 3.5, 0), pillarMat); arch.add(p); arch.add(new THREE.Mesh(buildHull(p.geometry, 0.05), OUTLINE)); }
@@ -1768,6 +1800,7 @@ const flatMat = (map, f = -2, transparent = false) => new THREE.MeshLambertMater
 const KFONT = (px) => `bold ${px}px system-ui, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif`;
 
 // gym: a hollow hall around the start line (L-frame: X = left, Z = forward), big doors flung open ahead
+await step();
 {
   const L = 64, W = 36, H = 14, D = 18;
   const parts = [
@@ -1796,6 +1829,7 @@ const KFONT = (px) => `bold ${px}px system-ui, "Malgun Gothic", "Apple SD Gothic
   cPart(new THREE.Mesh(new THREE.PlaneGeometry(10, 2.5).rotateY(Math.PI).translate(0, 11.2, L / 2 - 0.35), new THREE.MeshBasicMaterial({ map: gymSign, toneMapped: false })), D, 0);
 }
 // 운동장: dirt field on the right with running-track lanes, goals, 구령대 stand and a flagpole
+await step();
 {
   const dirt = canvasTex(256, 384, (g, w, h) => {
     g.fillStyle = '#9a7a58'; g.fillRect(0, 0, w, h);
@@ -1839,6 +1873,7 @@ function drawSchoolFacade(W, BH) {
     g.fillText('좀비고등학교', w / 2 - 22 * sx, Y(18.7), 380); g.fillText('본관', w / 2 + 22 * sx, Y(18.7), 380);
   });
 }
+await step();
 {
   const W = 110, BH = 23, geo = new THREE.BoxGeometry(16, BH, W).translate(0, BH / 2 - BURY, 0);
   const side = toonMat({ color: 0xc4baa8 });
@@ -1853,6 +1888,7 @@ const CAMPUS_BOX = [ // d, lat, [X depth, height, Z length], dy, colour
   [720, 0, [2 * HW + 12, 5, 14], 6.5, 0xcfc2aa, 'bridge'],
   [CAMPUS_FINISH + 78, 0, [70, 12, 30], 0, 0xe8dcc6],
 ];
+await step();
 const campusBox = new THREE.InstancedMesh(unitBox, buildingMat(3), CAMPUS_BOX.length); campusBox.frustumCulled = false; campusBox.visible = false; scene.add(campusBox);
 CAMPUS_BOX.forEach((b, i) => campusBox.setColorAt(i, tmpC.setHex(b[4])));
 { // cafeteria: big 「급식실」 sign, lit doors, stacks of trays outside, finish banner + checker line
@@ -1867,6 +1903,7 @@ CAMPUS_BOX.forEach((b, i) => campusBox.setColorAt(i, tmpC.setHex(b[4])));
   cOutlined(gantry, vcMat, F, 0);
   cPart(new THREE.Mesh(new THREE.BoxGeometry(ROAD_W + 4, 1.4, 0.3).translate(0, 6.8, 0), [0, 1, 2, 3].map(() => toonMat({ color: 0x222222 })).concat([toonMat({ map: banner }), toonMat({ map: banner })])), F, 0);
 }
+await step();
 const finishStrip = new THREE.Mesh(new THREE.BufferGeometry(), flatMat(canvasTex(256, 32, (g, w, h) => { for (let x = 0; x < 16; x++) for (let y = 0; y < 2; y++) { g.fillStyle = (x + y) % 2 ? '#222' : '#f4f4f4'; g.fillRect(x * 16, y * 16, 16, 16); } }), -3));
 finishStrip.visible = false; finishStrip.frustumCulled = false; scene.add(finishStrip);
 
@@ -1888,6 +1925,7 @@ function setCampusVisible(on) { for (const p of campusParts) p.mesh.visible = on
 const campusFree = (d, side) => !(d < (side < 0 ? 600 : 420) || (d > 680 && d < 760) || d > CAMPUS_FINISH - 70);
 const C3 = { stage: 3 };
 const CAMPUS_COLS = [0xe6dcc8, 0xd8cdb8, 0xcfc4b0, 0xe2d2bc, 0xd4d8d0];
+await step();
 propRow(unitBox, buildingMat(3), 62, 14, (k) => {
   const d = k * 62 + 30; if (!campusFree(d, -1)) return null;
   const w = 40 + hash(k, 91) * 16, depth = 14 + hash(k, 92) * 4, h = (3 + Math.floor(hash(k, 93) * 3)) * 3.6;
@@ -1900,6 +1938,7 @@ propRow(unitBox, buildingMat(3), 62, 14, (k) => {
 }, { stage: 3, colored: true });
 const lampC1 = propRow(lampGeometry(), propMat, 34, 24, (k) => (k * 34 < 70 ? null : { lat: HW + 4.2, yaw: Math.PI }), C3); rowExtra(lampC1, lampGlowGeo, new THREE.MeshBasicMaterial({ color: 0xfff0c8 }));
 const lampC2 = propRow(lampGeometry(), propMat, 34, 24, (k) => (k * 34 + 17 < 70 ? null : { lat: -(HW + 4.2), dOff: 17 }), C3); rowExtra(lampC2, lampGlowGeo, new THREE.MeshBasicMaterial({ color: 0xfff0c8 }));
+await step();
 const treeGeo = colorMerge([
   [new THREE.CylinderGeometry(0.14, 0.18, 2.6, 6).translate(0, 1.3, 0), 0x6e4a32],
   [new THREE.IcosahedronGeometry(1, 0).scale(1.9, 1.7, 1.9).translate(0, 3.6, 0), 0x4f8f3c], [new THREE.IcosahedronGeometry(1, 0).scale(1.2, 1.1, 1.2).translate(0.5, 4.8, 0.3), 0x5fa048],
@@ -1915,6 +1954,7 @@ const bedGeo = colorMerge([
   [new THREE.BoxGeometry(1.6, 0.5, 6).translate(0, 0.25, 0), 0x9a5a3a], [new THREE.BoxGeometry(1.4, 0.06, 5.8).translate(0, 0.5, 0), 0x5a3a28],
   ...Array.from({ length: 12 }, (_, i) => [new THREE.BoxGeometry(0.22, 0.22, 0.22).translate(((i * 37) % 10) / 10 - 0.5, 0.62, -2.6 + i * 0.47), [0xff7ab0, 0xffe36a, 0xffffff, 0xff5a5a][i % 4]]),
 ]);
+await step();
 propRow(bedGeo, propMat, 46, 18, (k) => (campusFree(k * 46 + 20, 1) ? { lat: HW + 3.6, dOff: 20 } : null), C3);
 const campusFence = colorMerge([[new THREE.BoxGeometry(0.25, 0.4, 8.05).translate(0, 0.2, 0), 0xb4aca0], ...[-4, 0, 4].map((z) => [new THREE.BoxGeometry(0.08, 1.1, 0.08).translate(0, 0.55, z * 0.99), 0x2f6a46]), [new THREE.BoxGeometry(0.06, 0.06, 8.05).translate(0, 1.08, 0), 0x2f6a46], [new THREE.BoxGeometry(0.05, 0.05, 8.05).translate(0, 0.7, 0), 0x2f6a46]]); // low rail: the field stays visible
 propRow(campusFence, propMat, 8, 60, (k) => (k * 8 > 72 && k * 8 < 388 ? { lat: HW + 4.8, sloped: true } : null), C3);
@@ -1941,6 +1981,7 @@ const CAMPUS_TYPES = [
     ...[0, 1, 2, 3].map((i) => [new THREE.BoxGeometry(1.3 - i * 0.1, 0.28, 1.0 - i * 0.04).translate(0, 0.14 + i * 0.29, 0), i % 2 ? 0xd8a050 : 0xc88a40]),
     [new THREE.BoxGeometry(1.0, 0.18, 0.9).translate(0, 1.25, 0), 0xf4f0e6], [new THREE.BoxGeometry(1.02, 0.06, 0.92).translate(0, 1.18, 0), 0xd8323a]] },
 ];
+await step();
 for (const T of CAMPUS_TYPES) {
   const geo = colorMerge(T.parts); const n = T.count; T.stages = [3]; T.static = true;
   T.mesh = new THREE.InstancedMesh(geo, toonMat({ vertexColors: true }), n);
@@ -1956,6 +1997,7 @@ for (const T of CAMPUS_TYPES) {
   T.items = Array.from({ length: n }, (_, slot) => ({ active: false, d: 0, x: 0, tx: 0, v: 0, laneT: 1e9, type: T, slot }));
   VTYPES.push(T); for (const it of T.items) traffic.push(it);
 }
+await step();
 for (const T of VTYPES) if (!T.stages) T.stages = T.key === 'sedan' ? [1, 2] : [2];
 const BARRICADES = [1300, 2650]; // desk piles across every lane: jump them or brake
 
@@ -1971,16 +2013,17 @@ const VG = { gate: 600, zone0: 640, zone1: 1380, cross: 1000, alley0: 1450, side
 const villageParts = [];
 function vPart(mesh, d, lat, order = 2) { mesh.matrixAutoUpdate = false; mesh.visible = false; mesh.renderOrder = order; scene.add(mesh); villageParts.push({ mesh, d, lat }); return mesh; }
 // shelf-packed sign atlas: cells [key, w, h, draw(g, w, h)] → planes (facing +Z) carrying that cell's uvs
-function signAtlas(W, H, cells) {
+async function signAtlas(W, H, cells) {
   const rects = {}; let x = 0, y = 0, rowH = 0;
-  const tex = canvasTex(W, H, (g) => {
-    for (const [key, w, h, draw] of [...cells].sort((a, b) => b[2] - a[2])) {
+  const tex = canvasTex(W, H, () => {}), g = tex.image.getContext('2d');
+  {
+    for (const [key, w, h, draw] of [...cells].sort((a, b) => b[2] - a[2])) { await step();
       if (x + w > W) { x = 0; y += rowH + 4; rowH = 0; }
       if (y + h > H) console.warn('signAtlas overflow', key);
       g.save(); g.translate(x, y); g.beginPath(); g.rect(0, 0, w, h); g.clip(); draw(g, w, h); g.restore();
       rects[key] = [x / W, 1 - (y + h) / H, (x + w) / W, 1 - y / H]; x += w + 4; rowH = Math.max(rowH, h);
     }
-  });
+  }
   tex.anisotropy = 8;
   const geo = (key, wM, hM) => {
     const [u0, v0, u1, v1] = rects[key], g = new THREE.PlaneGeometry(wM, hM), uv = g.attributes.uv;
@@ -2003,7 +2046,8 @@ function vertText(g, w, h, bg, fg, word, border = '#ffffff') {
   chars.forEach((ch, j) => g.fillText(ch, w / 2, h / 2 + (j - (chars.length - 1) / 2) * px * 1.12));
 }
 const BLADES4 = [['bladeEng', '영어', '#1f5fd0'], ['bladePiano', '피아노', '#c85a1a'], ['bladeTtk', '떡볶이', '#e0447a']];
-const VA = signAtlas(2048, 1024, [
+await step();
+const VA = await signAtlas(2048, 1024, [
   ['gate', 768, 96, (g, w, h) => signText(g, w, h, '#1f2a48', '#f4d77a', [['좀비고등학교', 64]], '#d8b860')],
   ['plate', 80, 320, (g, w, h) => vertText(g, w, h, '#2f2f34', '#f0e2b0', '좀비고등학교', '#c8b070')],
   ['guard', 256, 64, (g, w, h) => signText(g, w, h, '#2f5f8f', '#ffffff', [['경비실', 38]])],
@@ -2103,6 +2147,7 @@ function shopShell(s, len, h, wall, trim, awnA, awnB, depth = 12) {
 }
 
 // ── 운동장 + 정문: one merged frame at d = 0 (the first 640 m are dead straight and flat), local x = -lat ──
+await step();
 {
   const G = VG.gate, at = (geo, lat, z, y = 0) => geo.translate(-lat, y, z);
   const B = (w, h, dz, lat, z, y, col) => [at(new THREE.BoxGeometry(w, h, dz), lat, z, y + h / 2), col];
@@ -2150,6 +2195,7 @@ function shopShell(s, len, h, wall, trim, awnA, awnB, depth = 12) {
   vPart(new THREE.Mesh(mergeAndDispose([o, colorMerge(F)]), vcMat), 0, 0); vPart(new THREE.Mesh(hull, OUTLINE), 0, 0, 1);
   vPart(new THREE.Mesh(mergeAndDispose(S), vSignMat), 0, 0, 3);
 }
+await step();
 { // main school building on the left of the schoolyard (classroom facade texture, like the campus 본관)
   const W = 130, BH = 23, geo = new THREE.BoxGeometry(16, BH, W).translate(0, BH / 2 - BURY, 0), side = toonMat({ color: 0xc4baa8 });
   vPart(new THREE.Mesh(geo, [side, new THREE.MeshBasicMaterial({ map: drawSchoolFacade(W, BH) }), toonMat({ color: 0x6c6760 }), side, side, side]), 300, -(HW + 46));
@@ -2177,6 +2223,7 @@ landmark(668, 0, [
 }
 
 // ── 학교 앞 골목 landmarks ──
+await step();
 { // 꿈나라 문구 (right): striped awning, a row of 뽑기 machines, a giant pencil on the roof
   const s = 1, fx = 6, h = 6;
   const pencil = [[new THREE.CylinderGeometry(0.85, 0.85, 0.9, 6).translate(0, 0.45, 0), 0xf29ab0], [new THREE.CylinderGeometry(0.88, 0.88, 0.5, 6).translate(0, 1.15, 0), 0xc8ccd4],
@@ -2196,6 +2243,7 @@ landmark(668, 0, [
   landmark(1900, -(HW + 13), [...shopShell(s, 16, h, 0xf4e8d8, 0x8a3a2a, 0xf28a1a, 0xfff2d8), ...top, bx(1.3, 1.0, 3.0, fx - 1.3, 0.5, -2, 0xb8bcc4), cy(0.45, 0.4, 0.4, 10, fx - 1.3, 1.2, -2.6, 0xd8402a), bx(1.9, 0.1, 0.1, fx - 0.95, 6.6, -8.3, 0x6a6e78)], {
     signs: [sg('bunsik', 9, 1.95, V_ROT.road(s), fx - 0.07, 4.4, 0), sg('bunsikBlade', 1.1, 4.0, V_ROT.back, fx - 1.9, 4.5, -8.36)] });
 }
+await step();
 { // 학원 빌딩 (right): 7 floors of stacked 학원 signs, rooftop water tank, a tall corner blade sign
   const fx = 7, H = 26;
   landmark(2200, HW + 14, [
@@ -2231,6 +2279,7 @@ landmark(668, 0, [
   RUB.repeat.set(4, 5);
   vPart(new THREE.Mesh(new THREE.PlaneGeometry(24, 30).rotateX(-Math.PI / 2).translate(0, 0.08, 0), flatMat(RUB, -2)), 2550, -(HW + 17), 0);
 }
+await step();
 { // 우리동네 편의점 (right): white box, stripe band, lit glass front, parasol tables, pylon sign
   const s = 1, fx = 6, h = 5;
   const tables = [[0x2fa84f, -5], [0xf28a2a, 0], [0x2f6fd0, 5]].flatMap(([c, z]) => [cy(0.05, 0.05, 2.4, 6, fx + 2.0, 1.2, z, 0xd8d8d8),
@@ -2246,6 +2295,7 @@ landmark(668, 0, [
     cy(0.06, 0.06, 3.2, 6, 0.6, 1.6, -3.4, 0x4a505c),
   ], { signs: [sg('bus', 0.9, 0.9, V_ROT.back, 0.6, 2.85, -3.46), sg('busRoute', 2.2, 0.82, V_ROT.road(1), -1.25, 1.75, 1.2)], lit: [bx(0.08, 1.7, 1.1, -1.24, 1.35, -1.4, 0xffe8b0)], t: 0.03 });
 }
+await step();
 { // 행복 목욕탕 (left): low tiled bathhouse + a tall brick chimney with the hot-spring mark and vertical name
   const s = -1, fx = -6, h = 7, ch = [4, 0, 2]; // chimney at local (x, ?, z): away from the road
   landmark(3500, -(HW + 14), [...shopShell(s, 16, h, 0xd8ccb8, 0x6a5a4a, null),
@@ -2306,6 +2356,7 @@ VILLAGE_BOX.forEach((b, i) => villageBox.setColorAt(i, tmpC.setHex(b[3])));
 // ── road paint (merged strips, rebuilt per run because the road is re-rolled): track, start, dirt fields, sidewalks, school zone, crossings ──
 const vStrips = [];
 function vStrip(map, f, transparent, defs) { const m = new THREE.Mesh(new THREE.BufferGeometry(), stripMat(map, f, transparent)); m.visible = false; m.frustumCulled = false; scene.add(m); vStrips.push({ mesh: m, defs }); }
+await step();
 const TRACK_TEX = canvasTex(256, 128, (g, w, h) => {
   g.fillStyle = '#b5523c'; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 1500; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,.08)' : 'rgba(255,255,255,.06)'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
@@ -2323,6 +2374,7 @@ const DIRT_TEX = canvasTex(256, 256, (g, w, h) => {
   for (let i = 0; i < 60; i++) { g.fillStyle = ['#8a8478', '#c8beb0', '#6a5a4a'][i % 3]; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 1.5 + Math.random() * 2, 0, 7); g.fill(); }
 }, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 4 });
 DIRT_TEX.repeat.set(4, 1);
+await step();
 const PAVER_TEX = canvasTex(128, 128, (g, w, h) => {
   g.fillStyle = '#8a847c'; g.fillRect(0, 0, w, h);
   for (let r = 0; r < 8; r++) for (let c = -1; c < 4; c++) {
@@ -2355,6 +2407,7 @@ function setVillageVisible(on) { for (const p of villageParts) p.mesh.visible = 
 // ═════════════════════════════ STAGE 5 — 마을 해변 finish (coast look, finite leg) ═════════════════════════════
 // Cheap beach-road goal: one checker gantry (posts + banner, existing CHECKER_TEX) + the shared checker strip on the road. No new textures.
 const beachGoal = new THREE.Group(); beachGoal.matrixAutoUpdate = false; beachGoal.visible = false;
+await step();
 {
   const posts = mergeGeometries([-1, 1].map((s) => new THREE.BoxGeometry(0.6, 7.4, 0.6).translate(s * (HW + 1.6), 3.7, 0)));
   const bar = new THREE.BoxGeometry(ROAD_W + 4, 1.2, 0.3).translate(0, 6.8, 0);
@@ -2376,6 +2429,7 @@ const VLM = [[1, 1650, 10], [-1, 1900, 10], [1, 2200, 11], [-1, 2550, 17], [1, 2
 const vSideFree = (d, side) => !VLM.some(([s, c, h]) => s === side && d > c - h - 30 && d < c + h + 9) && !VG.side.some((c) => Math.abs(d - c) < 9) && Math.abs(d - VX) > 40;
 const inAlley = (d) => d > VG.alley0 && d < VF + 400;
 const VILLA_COLS = [0xe8dccb, 0xd8e0d0, 0xe6d6c8, 0xd0d8e0, 0xf0e4d0];
+await step();
 for (const side of [1, -1]) {
   const so = side > 0 ? 0 : 11, sd = side > 0 ? 141 : 151;
   propRow(unitBox, buildingMat(0), 22, 32, (k) => {
@@ -2399,6 +2453,7 @@ for (const side of [1, -1]) {
     ...[-1, 1].map((s) => [new THREE.BoxGeometry(0.04, 0.6, 1.8).translate(0, 0.68, s * 0.95), s < 0 ? 0x2f9a5a : 0xf6f2e8]),
   ]), propMat, 4, 120, (k) => { const d = k * 4; return d < VG.zone0 || d > VG.zone1 || Math.abs(d - VG.cross - 2) < 7 ? null : { lat: side * (HW + 2.6), sloped: true }; }, C4);
 }
+await step();
 const vPoleRow = propRow(colorMerge([
   [new THREE.CylinderGeometry(0.14, 0.2, 9.4, 7).translate(0, 4.7, 0), 0xa8a49c], [new THREE.BoxGeometry(2.4, 0.14, 0.14).translate(0, 8.6, 0), 0x6a6e78],
   ...[-1.0, 0, 1.0].map((x) => [new THREE.CylinderGeometry(0.06, 0.06, 0.22, 6).translate(x, 8.78, 0), 0xe8e4dc]),
@@ -2447,6 +2502,7 @@ const VILLAGE_TYPES = [
     ...[-0.45, 0.55].map((z) => [new THREE.CylinderGeometry(0.22, 0.22, 0.1, 10).rotateZ(Math.PI / 2).translate(0, 0.22, z), 0x1c1c22]),
   ] },
 ];
+await step();
 for (const T of VILLAGE_TYPES) { // static, no tail lights → 3 draw calls per type, visible on stage 4 only
   const geo = colorMerge(T.parts); const n = T.count; T.stages = [4]; T.static = true;
   T.mesh = new THREE.InstancedMesh(geo, toonMat({ vertexColors: true }), n);
@@ -2467,6 +2523,7 @@ const BARS = { 3: { list: BARRICADES, T: () => CAMPUS_TYPES[3], msg: '바리케�
 
 // ───────────────────────────── fuel cans (instanced, both stages) ─────────────────────────────
 const CAN_MAX = 10;
+await step();
 const canGeo = colorMerge([
   [new THREE.BoxGeometry(0.56, 0.72, 0.3).translate(0, 0.36, 0), 0xd8202a],
   [new THREE.BoxGeometry(0.58, 0.08, 0.32).translate(0, 0.5, 0), 0xf2e2c0],
@@ -2486,7 +2543,8 @@ function spawnCan(d, x) { const c = cans.find((q) => !q.active); if (!c) return;
 // The schoolyard → village leg (Terry 11-29) is bike only; ?ride=bike forces the bike elsewhere.
 const RIDE_BIKE = new URLSearchParams(location.search).get('ride') === 'bike' || new URLSearchParams(location.search).get('course') === 'schoolyard-to-village' || new URLSearchParams(location.search).get('course') === 'village-beach';
 const BIKE_SCALE = 1.15; // uniform: same shapes/proportions as NikuoBike.jsx, a touch bigger so it reads in the chase cam
-const car = RIDE_BIKE ? NIKUO_BIKE.create(BIKE_SCALE) : createSltera(); scene.add(car);
+await step();
+const car = await (RIDE_BIKE ? NIKUO_BIKE.create(BIKE_SCALE) : createSltera()); scene.add(car);
 // per-ride visual hooks (gameplay numbers never come from here)
 const RIDE = RIDE_BIKE
   ? { tail: NIKUO_BIKE.TAIL, trailHW: NIKUO_BIKE.TRAIL_HW * BIKE_SCALE, blob: [0.9 * BIKE_SCALE, 2.5 * BIKE_SCALE], roll: 0,
@@ -2552,9 +2610,10 @@ function solvePillion(rig) {
   }
   rig.seated = Object.fromEntries(PILLION_JOINTS.filter((n) => rig.p[n]).map((n) => [n, rig.p[n].quaternion.clone()]));
 }
+let seatedDone; const seated = new Promise((r) => { seatedDone = r; });
 function seatRosari() {
   try {
-    const bin = Uint8Array.from(atob(ROSARI_GLB_B64), (c) => c.charCodeAt(0));
+    const text = atob(ROSARI_GLB_B64), bin = new Uint8Array(text.length); for (let i = 0; i < text.length; i++) bin[i] = text.charCodeAt(i);
     new GLTFLoader().parse(bin.buffer, '', (gltf) => {
       const root = gltf.scene;
       const rig = { root, p: {}, base: {} };
@@ -2570,9 +2629,9 @@ function seatRosari() {
         if (o.geometry.index) { const h = new THREE.Mesh(buildHull(o.geometry, ROSARI.outline), OUTLINE); h.renderOrder = 1; h.frustumCulled = false; o.add(h); }
       }
       root.scale.setScalar(ROSARI.scale); root.position.set(...ROSARI.pos); root.rotation.set(ROSARI.pitch, 0, 0); root.name = 'rosariPassenger';
-      (car.userData.lean || car).add(root);
-    }, (err) => console.warn('Rosari model failed to load', err));
-  } catch (err) { console.warn('Rosari model failed to load', err); }
+      (car.userData.lean || car).add(root); seatedDone();
+    }, (err) => { console.warn('Rosari model failed to load', err); seatedDone(); });
+  } catch (err) { console.warn('Rosari model failed to load', err); seatedDone(); }
 }
 let rosariRig = null;
 const ROSARI_JOINTS = ['left_hip_pivot', 'right_hip_pivot', 'left_knee_pivot', 'right_knee_pivot', 'left_shoulder_pivot', 'right_shoulder_pivot', 'head_neck_pivot',
@@ -2592,6 +2651,7 @@ function poseRosari(seat, walk = 0, wave = 0, time = 0) {
   if (r.seated && seat > 0) for (const n in r.seated) r.p[n].quaternion.slerp(r.seated[n], seat); // bike: blend toward the solved pillion pose
 }
 function resetRosari() { if (!rosariRig) return; rosariRig.root.position.set(...ROSARI.pos); rosariRig.root.rotation.set(ROSARI.pitch, 0, 0); poseRosari(1); }
+await step();
 seatRosari();
 const carBlob = new THREE.Mesh(blobGeo, blobMat); carBlob.matrixAutoUpdate = false; scene.add(carBlob);
 const trail = createTrail(); scene.add(trail);
@@ -3281,7 +3341,7 @@ function resumeGame() {
 }
 function togglePause() { if (paused) resumeGame(); else pauseGame(); }
 const clock = new THREE.Clock();
-let readySent = false;
+let readySent = false, booted = false;
 function frame() {
   const dt = Math.min(0.05, clock.getDelta());
   if (!paused) update(dt);
@@ -3293,7 +3353,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     renderer.setAnimationLoop(null); pauseGame(); SA()?.pause();
   } else {
-    clock.getDelta(); renderer.setAnimationLoop(frame); if (!paused) SA()?.resume();
+    clock.getDelta(); if (booted) renderer.setAnimationLoop(frame); if (!paused) SA()?.resume();
   }
 });
 
@@ -3319,9 +3379,10 @@ if (selStage === 5) $('introText').textContent = '니쿠오의 비씨알로 해�
   $('gestureHint').innerHTML = '누르고 있으면 가속 · 좌우로 밀어 조향<br>위로 튕겨 필살 · 아래로 당겨 브레이크';
   document.body.classList.add('bikeRide'); // the whole play area takes the throttle finger
 }
+await step();
 applyStage(selStage);
+await step();
 resetGame();
-renderer.setAnimationLoop(frame);
 // Terry 12-14: 본게임에서 슬테라·바이크 레이스가 열리면 「목적지까지 달려보자!」 한 줄 + 확인 버튼만 띄우고, 누르면 바로 출발한다.
 // 설명·조작법·소리 버튼은 숨긴다(요소는 남겨 둔다 — 다른 코드가 id로 읽는다).
 if (EMBED) {
@@ -3333,6 +3394,40 @@ if (EMBED) {
 
 // test hooks (read-only state + a fast-forward for QA)
 if (PARAMS.get('debug') === '1') {} // (테스트 도우미 블록은 게임 배포본에서 제거됨)
+
+// Shaders, textures and buffers go to the GPU in the same small steps, so the first frame has nothing left to wait for.
+async function warmUp() {
+  await seated;
+  const gl = renderer.getContext(), wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
+  renderer.capabilities.getMaxAnisotropy(); // asks the GPU and waits for the answer: ask while it has nothing queued
+  const off = []; car.traverse((o) => { if (!o.visible) { off.push(o); o.visible = true; } }); // e.g. the exhaust flame, hidden until the first upshift
+  const draws = []; scene.traverseVisible((o) => { if (o.isMesh || o.isSprite) draws.push(o); });
+  const { programs } = renderer.info, parallel = renderer.extensions.has('KHR_parallel_shader_compile');
+  const settle = async (p) => { while (!p.isReady()) await wait(8); p.getUniforms(); p.getAttributes(); await step(); };
+  for (const o of draws) {
+    const n = programs.length; renderer.compile(o, camera, scene); await step();
+    if (!parallel) for (const p of programs.slice(n)) await settle(p);
+  }
+  for (const p of programs.slice()) await settle(p);
+  // draw the scene piece by piece (a program's first draw gets its own piece) and let the GPU finish each piece before the next
+  const culled = draws.map((o) => o.frustumCulled), used = new Set();
+  for (const o of draws) { o.visible = false; o.frustumCulled = false; }
+  for (let i = 0; i < draws.length;) {
+    for (let n = 0; n < 8 && i < draws.length; n++) {
+      const o = draws[i++], p = renderer.properties.get(o.material).currentProgram; o.visible = true;
+      if (!used.has(p)) { used.add(p); break; }
+    }
+    renderer.render(scene, camera);
+    const done = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+    do await wait(0); while (gl.getSyncParameter(done, gl.SYNC_STATUS) === gl.UNSIGNALED);
+    gl.deleteSync(done); await step();
+  }
+  draws.forEach((o, i) => { o.frustumCulled = culled[i]; });
+  for (const o of off) o.visible = false;
+}
+await warmUp();
+booted = true;
+renderer.setAnimationLoop(frame);
 </script>
 </body>
 </html>

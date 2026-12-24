@@ -2672,6 +2672,48 @@ function MissionResultSummary({ summary, onOpenMissionCenter }) {
 // 결과창 단추 아이콘 크기: 기존 14px의 3배.
 const RESULT_BUTTON_ICON_SIZE = 42
 
+// 판 도중 뜨는 창의 견본 한 벌(진짜 styles 그대로): 조사 대사, 퀘스트 대사, 퀘스트 아이템, 레벨 업 카드 + 무기 교체, 마틸다 대사.
+// 번진 그림자·둥글게 잘린 그림·그라데이션을 화면에 처음 올릴 때 브라우저가 GPU 준비를 새로 만들어, 창마다 처음 열릴 때 판이 0.07~0.37초 멈췄다
+// (2026-12-24 실측, 두 번째부터는 0.03초). 진입 로딩 화면(GameCanvas HudPaintWarmup)이 이 견본을 깔아 그때 만들게 한다 — 스테이지와 무관하다.
+// 1%로만 비쳐 보이지 않는다(0이면 브라우저가 그리지 않아 효과가 없다). 카드의 will-change는 튀어나오는 움직임 대신이다(자기 층 + 둥근 창에 잘림).
+// 판 도중 뜨는 창을 새 모양으로 만들면 여기에도 하나 넣는다.
+export function HudPaintSamples() {
+  const questPopup = { ...styles.questToast, ...styles.questPopupCenter }
+  const windows = (
+    <>
+      <div style={styles.dialogueCatcher}>
+        <div style={styles.dialogueBox}>
+          <div style={styles.dialoguePortraitFrame}><img src={laidManPortraitSrc} alt="" style={styles.dialoguePortrait} /></div>
+          <div style={styles.dialogueTextCol}><div style={styles.dialogueName}>■</div><div style={styles.dialogueLine}>■</div><div style={styles.dialogueHint}>■</div></div>
+        </div>
+      </div>
+      <div style={{ ...questPopup, ...styles.questDialoguePopup }}>
+        <img src={laidManPortraitSrc} alt="" style={styles.questDialogueGiverProfile} />
+        <div style={styles.questDialogueContent}><div style={styles.questDialogueLine}>■</div><strong style={{ ...styles.questDialogueNotice, ...styles.questAcceptanceNotice }}>■</strong></div>
+      </div>
+      <div style={{ ...questPopup, ...styles.questTransientTopPopup, ...styles.questItemPopup }}><QuestItemPictureIcon size={96} />■</div>
+      <div style={styles.levelupOverlay}>
+        <div style={styles.levelupPanel}>
+          <div style={styles.levelupTitle}><PopupMascotTitle popup="levelUp">■</PopupMascotTitle></div>
+          <div style={{ ...styles.levelupChoiceBtn, willChange: 'transform' }}><UpgradeIcon type="pencil" ownedBadge="■" /><div style={styles.choiceLabel}>■</div></div>
+          <div style={styles.levelupReplacementDialog}><div style={styles.levelupReplacementOption}>■</div><div style={styles.levelupReplacementCancel}>■</div></div>
+        </div>
+      </div>
+      <div style={styles.matildaDialogueBox}>
+        <div style={styles.matildaDialoguePortraitFrame}><img src={matildaConversationPortraitSrc} alt="" style={styles.matildaDialoguePortrait} /></div>
+        <div style={styles.matildaDialogueTextCol}><div style={styles.matildaDialogueName}>■</div><div style={styles.matildaDialogueLine}>■</div></div>
+      </div>
+    </>
+  )
+  // 두 벌: 픽셀에 딱 맞은 것과 반 픽셀 어긋나 살짝 비치는 것. 가운데 정렬 창은 높이에 따라 반 픽셀에 놓이고, 튀어나오는 동안은 비친다 — 둘 다 그리는 방법이 다르다.
+  return (
+    <div data-testid="hud-paint-samples" aria-hidden="true" inert="" style={{ position: 'absolute', inset: 0, overflow: 'hidden', opacity: 0.01, pointerEvents: 'none' }}>
+      <div style={{ position: 'absolute', inset: 0 }}>{windows}</div>
+      <div style={{ position: 'absolute', inset: 0, opacity: 0.9, transform: 'translate(0.5px, 0.5px)' }}>{windows}</div>
+    </div>
+  )
+}
+
 const styles = {
   root: {
     position: 'absolute', inset: 0, pointerEvents: 'none',

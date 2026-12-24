@@ -2,7 +2,7 @@
 // 그리고 종료 메시지가 처치 수를 실어 보내야 랭킹 보너스가 붙는다(빠지면 늘 0점).
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { patchRacerAudio, patchRacerHtml, patchRacerJumpChip } from '../../scripts/sync-sltera-run.mjs'
+import { patchRacerAudio, patchRacerBootSteps, patchRacerHtml, patchRacerJumpChip } from '../../scripts/sync-sltera-run.mjs'
 
 const html = readFileSync(new URL('../../public/minigame/sltera-run/index.html', import.meta.url), 'utf8')
 
@@ -110,5 +110,31 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 </script></body></html>`))
+  })
+
+  // 레이서는 결과 컷과 같은 스레드에서 준비한다. 한 덩어리였을 때 Stage 3·5를 깬 화면이 0.3초 + 0.5~0.75초씩 멈췄다(2026-12-23 실측).
+  it('2026-12-24: gets ready in small steps and draws its first frame only when nothing is left to wait for', () => {
+    const js = html.slice(html.lastIndexOf('<script type="module">'))
+    // 장면을 만드는 부분: 무거운 문장 앞마다, 차·바이크·간판을 만드는 반복문 안에서도 쉰다.
+    const build = js.slice(js.search(/^\/\/ ─+ toon helpers/m), js.search(/^\/\/ ─+ audio/m))
+    expect(build.match(/await step\(\)/g).length).toBeGreaterThan(50)
+    for (const name of ['buildSlteraGeometries', 'buildGeometries', 'signAtlas']) {
+      const body = build.slice(build.indexOf(`async function ${name}(`))
+      expect(body.slice(0, body.search(/\n *return /)), name).toMatch(/for \([^\n]*await step\(\);/)
+    }
+    // 입력·상태를 만드는 동안은 쉬지 않는다 — 그 사이에 온 키·화면 돌리기가 아직 없는 이름을 건드리면 레이서가 실패로 끝난다.
+    const wire = js.slice(js.search(/^\/\/ ─+ audio/m), js.indexOf('await step();\napplyStage(selStage);'))
+    expect(wire.length).toBeGreaterThan(20000)
+    expect(wire).not.toMatch(/^await /m)
+    // 셰이더·텍스처도 조각으로 올린 뒤에야 첫 프레임(= ready)을 그린다.
+    const tail = js.slice(js.indexOf('async function warmUp()'))
+    expect(tail).toMatch(/await seated;[^]*isReady\(\)[^]*renderer\.compile\(o, camera, scene\); await step\(\);[^]*gl\.fenceSync/)
+    expect(tail).toMatch(/\}\nawait warmUp\(\);\nbooted = true;\nrenderer\.setAnimationLoop\(frame\);\n<\/script>/)
+    expect(js.match(/renderer\.setAnimationLoop\(frame\)/g)).toHaveLength(2)
+    expect(js).toContain('if (booted) renderer.setAnimationLoop(frame);')
+    // 새로 들여온 원본에도 sync 스크립트가 같은 것을 넣고, 두 번 넣지 않는다.
+    expect(patchRacerBootSteps(html)).toBe(html)
+    const sync = readFileSync(new URL('../../scripts/sync-sltera-run.mjs', import.meta.url), 'utf8')
+    expect(sync).toMatch(/writeFileSync\(path\.join\(OUT_DIR, 'index\.html'\), patchRacerBootSteps\(/)
   })
 })
