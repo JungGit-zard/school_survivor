@@ -4,7 +4,7 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { createEnemyEntityPool } from './enemyEntityPool.js'
-import { createEnemySimulationRuntime, enemyCollisionRadius, isObstacleSteerStage } from './enemySimulation.js'
+import { createEnemySimulationRuntime, enemyCollisionRadius, isObstacleSteerStage, OBSTACLE_STEER_COMMIT_MS } from './enemySimulation.js'
 import { getStageObjectSightObstacles } from '../components/StageObjects/stageObjectColliders.js'
 
 const S8 = getStageObjectSightObstacles('stage8')
@@ -130,5 +130,24 @@ describe('Stage 8 zombies steer around the stall rows', () => {
       runOne('stage8', x, z, playerX, playerZ, 4800, (ex, ez) => { if (Math.hypot(ex - playerX, ez - playerZ) < contact) reached = true })
       expect(reached, `${x},${z} -> ${playerX},${playerZ}`).toBe(true)
     }
+  })
+
+  // 2026-12-23: 꿀단지 호떡(eb1)을 서로 반대쪽으로 돌던 둘이 모서리에서 마주치면 무리 밀어내기가 서로의 걸음을 지워 둘 다 40초 넘게 서 있었다.
+  it('two zombies going round the same stall in opposite directions pass each other at the corner', () => {
+    const pool = createEnemyEntityPool()
+    const runtime = createEnemySimulationRuntime()
+    const [playerX, playerZ] = [3.24, -0.4]
+    const bodies = [[0.05, 7.71, -1], [-0.33, 7.21, 1]].map(([x, z, side]) => {
+      const { index } = pool.spawn({ type: 'E113', x, y: 0, z, hp: 100, maxHp: 100, visualScale: 1, spawnTimer: 0 })
+      pool.steerSign[index] = side
+      pool.steerMs[index] = OBSTACLE_STEER_COMMIT_MS
+      return index
+    })
+    const reached = new Set()
+    for (let frame = 0; frame < 30 * 60; frame += 1) {
+      runtime.step(pool, context('stage8', frame, playerX, playerZ))
+      for (const index of bodies) if (Math.hypot(pool.posX[index] - playerX, pool.posZ[index] - playerZ) < contact) reached.add(index)
+    }
+    expect(reached.size).toBe(2)
   })
 })

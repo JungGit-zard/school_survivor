@@ -182,7 +182,7 @@ describe('Music room modal', () => {
 
     await act(async () => setLocale('ja'))
     expect(trackRow('lobby').textContent).toContain('ロビーテーマ')
-    expect(trackRow('stageEven').textContent).toContain('ステージ 2 · 4 · 6')
+    expect(trackRow('stageEven').textContent).toContain('Stage 2 · 4 · 6')
   })
 
   it('marks the audible lobby song as playing until a row is tapped, then plays and marks the tapped row', async () => {

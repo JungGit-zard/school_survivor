@@ -1638,6 +1638,20 @@ export function buildExpansionBurstBatch(cache,evt,counts,random=Math.random) {
   }
   return batch
 }
+// 확장 보스 소환 한 번의 몸들(summon = EXPANSION_BOSSES[보스].summon). 게임과 실측 프로브(lib/stageRuntimeProbe.js)가 함께 쓴다 —
+// 따로 두었을 때 프로브만 손님 표식을 빠뜨려, 노점 뒤에 선 소환 좀비를 실측이 보지 못했다(2026-12-23).
+// 좌표는 소환 전체 크기(트랙 6지점)에서 고른 뒤 이번에 낼 수만큼 자른다 — 재시도가 앞 N지점만 쓰면
+// 플레이어 근처 지점에 걸려 몫이 빠진다. 천장(150)은 build 안의 clamp와 이 slice가 함께 지킨다.
+// summon.saleTag(Stage 8 B12 '떨이 손님 호출'): 떨이 표시 + 호출 순간 로사리 자리로 몰려가기(lib/expansionSpawns.js bossSummonSaleTag).
+export function buildBossSummonBatch(cache, summon, requested, counts) {
+  const batch = buildExpansionBurstBatch(cache, { type: summon.type, count: summon.count, formation: summon.formation }, counts)
+    .slice(0, clampZombieSpawnRequest(requested, counts))
+  const tag = summon.saleTag
+    ? bossSummonSaleTag(cache.id, playerPos.x, playerPos.z, cache.rosterRotationClock ? cache.rosterRotationClock() : rosterRotationNowSec())
+    : null
+  if (tag) for (const entry of batch) entry.saleCrowd = tag
+  return batch
+}
 function countPooledType(type) {
   const code = enemyTypeToCode(type)
   let count = 0
@@ -2245,16 +2259,7 @@ export default function Enemies() {
       // 보스가 이미 죽었으면 미룬 몫은 폐기한다(처치 뒤에는 아무것도 나오지 않는다).
       if (retry && !(store.bossAliveCount > 0)) { queue.summonDeferredCount = 0; return }
       const requested = retry ? Math.trunc(b) : summon.count
-      const counts = totalZombieCounts()
-      // 좌표는 소환 전체 크기(트랙 6지점)에서 고른 뒤 이번에 낼 수만큼 자른다 — 재시도가 앞 N지점만 쓰면
-      // 플레이어 근처 지점에 걸려 몫이 빠진다. 천장(150)은 build 안의 clamp와 이 slice가 함께 지킨다.
-      const batch = buildExpansionBurstBatch(cache, { type: summon.type, count: summon.count, formation: summon.formation }, counts)
-        .slice(0, clampZombieSpawnRequest(requested, counts))
-      // Stage 8 B12 '떨이 손님 호출'(summon.saleTag): 떨이 표시 + 호출 순간 로사리 자리로 몰려가기(lib/expansionSpawns.js bossSummonSaleTag).
-      if (summon.saleTag) {
-        const tag = bossSummonSaleTag(cache.id, playerPos.x, playerPos.z, cache?.rosterRotationClock ? cache.rosterRotationClock() : rosterRotationNowSec())
-        if (tag) for (const entry of batch) entry.saleCrowd = tag
-      }
+      const batch = buildBossSummonBatch(cache, summon, requested, totalZombieCounts())
       // 이번에 못 낸 몫(천장 또는 좌표 실패)은 미룬다. 합계 도착 수 = 요청 수.
       const shortfall = requested - batch.length
       if (shortfall > 0) {

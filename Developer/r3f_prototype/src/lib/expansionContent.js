@@ -2793,7 +2793,7 @@ const DATA = {
       ],
       // 「떨이 손님 호출」: 확성기 「떨이요!」(b12MegaphoneCall) 1.0초 예고 동안 보스가 확성기 자세(b12_summon)로 서 있다가 E113 6마리.
       // maxCount 4 = 판당 상한(사다리 'E113 6 × 28 × 3~4회'). saleTag = 떨이 표시(빨간 머리띠·전단) — 호출 순간 로사리 자리로 ×1.5 몰려가다
-      // 로사리 2.5u 안이거나 15초가 지나면 보통 추격(세일 손님과 같은 규칙, 노점은 깎지 않는다 — Enemies.jsx bossSummonSaleTag).
+      // 로사리나 그 자리 2.5u 안이거나 15초가 지나면 보통 추격(노점은 깎지 않고 돌아간다 — lib/expansionSpawns.js bossSummonSaleTag).
       "summon": {
         "id": "b12_summon",
         "nameKo": "떨이 손님 호출",

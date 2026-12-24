@@ -124,8 +124,8 @@ describe('sale_crowd — 표식(세일 창)', () => {
     expect(saleCrowdTagFor('stage8', 'redPocha', 'redPocha', 25.3)).toEqual({
       shopId: 'redPocha', shopIndex: 1, goalX: 0.3, goalZ: -13.31, untilSec: 40.3, speedMultiplier: 1.5, chaseWithinUnits: 2.5,
     })
-    expect(getSaleCrowdWalkParams('stage8')).toEqual({ speedMultiplier: S8.flashSale.crowdSpeedMultiplier, chaseWithinUnits: S8.flashSale.crowdChasePlayerWithinUnits })
-    expect(getSaleCrowdWalkParams('stage7')).toEqual({ speedMultiplier: 1, chaseWithinUnits: 0 })
+    expect(getSaleCrowdWalkParams('stage8')).toEqual({ speedMultiplier: S8.flashSale.crowdSpeedMultiplier, chaseWithinUnits: S8.flashSale.crowdChasePlayerWithinUnits, shopCount: 6 })
+    expect(getSaleCrowdWalkParams('stage7')).toEqual({ speedMultiplier: 1, chaseWithinUnits: 0, shopCount: 0 })
   })
 
   it("셔터 뒤(205초~)와 'nearest' 줄은 세일이 없다 — 문에서 나오기만 하고 처음부터 보통 좀비", () => {

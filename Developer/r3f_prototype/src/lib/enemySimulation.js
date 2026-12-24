@@ -69,6 +69,7 @@ export const ENEMY_STUCK_MOVE_EPSILON_SQ = 1e-6
 // size and raise HP"에서 이미 140/1.76으로 올랐는데 이 복사본만 옛 28/0.88로 남아 있었다.
 // 프로브가 경비추격 탱커 리더를 1/5 체력으로 계산해 "고쳤는데 프로브는 옛 값으로 합격"이 나던 자리다.
 import { EXPANSION_ENEMIES, getExpansionStage } from './expansionContent.js'
+import { getSaleCrowdShops } from './expansionSpawns.js'
 import { stepExpansionPooledAttack, cleanupExpansionPoolAttacks, resetExpansionPoolAttacks } from './expansionAttackRuntime.js'
 import {
   ENEMY_STATE_NOVEL_RECOVER,
@@ -713,10 +714,12 @@ export function isObstacleSteerStage(stageId) {
 }
 
 // Stage 8 반짝 세일 「떨이 손님」(lib/expansionSpawns.js 'sale_crowd', 기획 §6-1): 풀 슬롯 saleUntilSec이 남아 있는 몸은 세일 창 동안
-// 판매처 점(saleGoalX/Z)으로 ×speedMultiplier로 걷는다(노점이면 그 콜라이더 면에 붙어 민다 — 장애물 가장자리 돌기도 끈다).
-// 로사리가 chaseWithinUnits 안에 오거나 창이 끝나면 표식을 지우고 그때부터 보통 추격이다(다시 세일로 돌아가지 않는다).
+// 목표 점(saleGoalX/Z)으로 ×speedMultiplier로 걷는다. 제 노점(목표 점을 품은 장애물)에 막히면 면에 붙어 밀고, 그 밖의 장애물은
+// 보통 좀비와 같은 가장자리 돌기로 돌아간다. 로사리가 chaseWithinUnits 안에 오거나 창이 끝나면 표식을 지우고 그때부터 보통 추격이다
+// (다시 세일로 돌아가지 않는다). 보스가 부른 손님(판매처 없음 = 번호가 shopCount 이상, lib/expansionSpawns.js bossSummonSaleTag)의 목표는
+// 부른 순간 로사리 자리라, 그 자리 chaseWithinUnits 안에 닿아도 보통 추격이다(빈 자리에 서 있지 않는다).
 // 값은 스테이지 flashSale 데이터(crowdSpeedMultiplier · crowdChasePlayerWithinUnits). 표식이 없는 슬롯·스테이지는 이 경로를 타지 않는다.
-const SALE_CROWD_DEFAULTS = Object.freeze({ speedMultiplier: 1, chaseWithinUnits: 0 })
+const SALE_CROWD_DEFAULTS = Object.freeze({ speedMultiplier: 1, chaseWithinUnits: 0, shopCount: 0 })
 let saleCrowdParamCacheId = null
 let saleCrowdParamCache = SALE_CROWD_DEFAULTS
 export function getSaleCrowdWalkParams(stageId) {
@@ -726,25 +729,30 @@ export function getSaleCrowdWalkParams(stageId) {
     saleCrowdParamCache = sale ? Object.freeze({
       speedMultiplier: Number.isFinite(sale.crowdSpeedMultiplier) ? sale.crowdSpeedMultiplier : 1,
       chaseWithinUnits: Number.isFinite(sale.crowdChasePlayerWithinUnits) ? sale.crowdChasePlayerWithinUnits : 0,
+      shopCount: getSaleCrowdShops(stageId).length,
     }) : SALE_CROWD_DEFAULTS
   }
   return saleCrowdParamCache
 }
 
-// (x, z) 반지름 radius 원이 겹치는 첫 장애물의 번호, 없으면 -1(collidesEnemyObstacle과 같은 판정).
+// (x, z) 반지름 radius 원이 이 장애물에 겹치는가(collidesEnemyObstacle과 같은 판정).
+function touchesEnemyObstacle(obstacle, x, z, radius) {
+  if (!obstacle || !isFiniteNumber(obstacle.x) || !isFiniteNumber(obstacle.z)
+    || !isFiniteNumber(obstacle.halfX) || !isFiniteNumber(obstacle.halfZ)) return false
+  const deltaX = x - obstacle.x
+  const deltaZ = z - obstacle.z
+  const sin = obstacleSin(obstacle)
+  const cos = sin === 0 ? 1 : obstacleCos(obstacle)
+  const localX = deltaX * cos - deltaZ * sin
+  const localZ = deltaX * sin + deltaZ * cos
+  return localX >= -obstacle.halfX - radius && localX <= obstacle.halfX + radius
+    && localZ >= -obstacle.halfZ - radius && localZ <= obstacle.halfZ + radius
+}
+
+// (x, z) 반지름 radius 원이 겹치는 첫 장애물의 번호, 없으면 -1.
 function findEnemyObstacleIndex(x, z, radius, obstacles, obstacleCount) {
   for (let obstacleIndex = 0; obstacleIndex < obstacleCount; obstacleIndex += 1) {
-    const obstacle = obstacles[obstacleIndex]
-    if (!obstacle || !isFiniteNumber(obstacle.x) || !isFiniteNumber(obstacle.z)
-      || !isFiniteNumber(obstacle.halfX) || !isFiniteNumber(obstacle.halfZ)) continue
-    const deltaX = x - obstacle.x
-    const deltaZ = z - obstacle.z
-    const sin = obstacleSin(obstacle)
-    const cos = sin === 0 ? 1 : obstacleCos(obstacle)
-    const localX = deltaX * cos - deltaZ * sin
-    const localZ = deltaX * sin + deltaZ * cos
-    if (localX >= -obstacle.halfX - radius && localX <= obstacle.halfX + radius
-      && localZ >= -obstacle.halfZ - radius && localZ <= obstacle.halfZ + radius) return obstacleIndex
+    if (touchesEnemyObstacle(obstacles[obstacleIndex], x, z, radius)) return obstacleIndex
   }
   return -1
 }
@@ -1046,8 +1054,12 @@ export class EnemySimulationRuntime {
       let preserveFacing = false
       // 예고된 공격 이동(돌진·런지 등) 중 preserveFacing으로 표시되지 않는 경로. 지금은 E05 돌진뿐이다.
       let scriptedMove = false
-      // Stage 8 세일 손님이 판매처로 걷는 중(장애물 가장자리 돌기를 끈다 — 노점 면에 붙어 미는 것이 목적).
+      // Stage 8 세일 손님이 목표 점으로 걷는 중(위 getSaleCrowdWalkParams 주석). saleHasShop = 제 노점이 있다(보스가 부른 손님은 없다).
+      // aimX/Z = 지금 가는 점(보통은 로사리).
       let saleCrowdWalk = false
+      let saleHasShop = false
+      let aimX = playerX
+      let aimZ = playerZ
       let expansionAttack = null
       novel2NoContact = false
       if (groanDue && distance < groanBestDistance && !isCoinFleeType(type) && !isScreenRunner(type)) {
@@ -1263,13 +1275,17 @@ export class EnemySimulationRuntime {
       } else {
         if (pool.saleUntilSec[index] > 0) {
           const saleParams = getSaleCrowdWalkParams(context.stageId)
-          if (elapsedSec >= pool.saleUntilSec[index] || distance <= saleParams.chaseWithinUnits) {
+          const gx = pool.saleGoalX[index] - posX
+          const gz = pool.saleGoalZ[index] - posZ
+          const goalDistance = Math.hypot(gx, gz)
+          saleHasShop = pool.saleShop[index] < saleParams.shopCount
+          if (elapsedSec >= pool.saleUntilSec[index] || distance <= saleParams.chaseWithinUnits
+            || !saleHasShop && goalDistance <= saleParams.chaseWithinUnits) {
             pool.saleShop[index] = -1
             pool.saleUntilSec[index] = 0
           } else {
-            const gx = pool.saleGoalX[index] - posX
-            const gz = pool.saleGoalZ[index] - posZ
-            const goalDistance = Math.hypot(gx, gz)
+            aimX = pool.saleGoalX[index]
+            aimZ = pool.saleGoalZ[index]
             if (goalDistance > 1e-6) {
               const walk = ENEMY_RUNTIME_SPEED[type] * saleParams.speedMultiplier / goalDistance
               velocityX = gx * walk
@@ -1353,7 +1369,9 @@ export class EnemySimulationRuntime {
                 const distSq = dx * dx + dz * dz
                 this.grid.comparisonCount += 1
                 neighbors += 1
-                if (distSq < 0.64) {
+                // 장애물을 서로 반대쪽으로 돌던 둘은 밀지 않는다 — 모서리에서 마주치면 서로의 걸음을 지워 둘 다 1분 가까이 서 있었다(2026-12-23).
+                // 가장자리 돌기가 없는 스테이지는 steerSign이 늘 0이라 예전 그대로다.
+                if (distSq < 0.64 && pool.steerSign[index] * pool.steerSign[other] >= 0) {
                   if (distSq <= 1e-8) {
                     const side = index < other ? -1 : 1
                     velocityX += side * 0.68
@@ -1392,7 +1410,7 @@ export class EnemySimulationRuntime {
             if (pool.steerMs[index] === 0) pool.steerSign[index] = 0
           }
           const speedSq = velocityX * velocityX + velocityZ * velocityZ
-          if (this._positionScratch.blocked === 1 && moving && !preserveFacing && !scriptedMove && !trainCharge && !saleCrowdWalk && speedSq > 1e-8) {
+          if (this._positionScratch.blocked === 1 && moving && !preserveFacing && !scriptedMove && !trainCharge && speedSq > 1e-8) {
             // 곧은 이동(미끄러짐 포함)이 추격 방향으로 얼마나 나아갔나(1 = 막힘 없음).
             const progress = ((nextX - posX) * velocityX + (nextZ - posZ) * velocityZ) / (speedSq * delta)
             const committed = pool.steerSign[index] !== 0
@@ -1403,10 +1421,12 @@ export class EnemySimulationRuntime {
             if (undoesSteer || progress < (committed ? OBSTACLE_STEER_RELEASE_PROGRESS : OBSTACLE_STEER_TRIGGER_PROGRESS)) {
               const speed = Math.sqrt(speedSq)
               const blockerIndex = findEnemyObstacleIndex(posX + velocityX * delta, posZ + velocityZ * delta, radius, obstacles, obstacleCount)
-              if (blockerIndex >= 0) {
+              // 제 노점(목표 점을 품은 장애물)에 닿은 세일 손님은 돌지 않고 민다.
+              const stallIndex = saleCrowdWalk && saleHasShop ? findEnemyObstacleIndex(aimX, aimZ, 0, obstacles, obstacleCount) : -1
+              if (blockerIndex >= 0 && !(stallIndex >= 0 && touchesEnemyObstacle(obstacles[stallIndex], posX + velocityX * delta, posZ + velocityZ * delta, radius))) {
                 const steerDir = this._steerScratch
                 const paritySign = ((index + generation) & 1) === 0 ? 1 : -1
-                let side = resolveObstacleSteerDirectionInto(steerDir, posX, posZ, velocityX / speed, velocityZ / speed, playerX, playerZ, radius,
+                let side = resolveObstacleSteerDirectionInto(steerDir, posX, posZ, velocityX / speed, velocityZ / speed, aimX, aimZ, radius,
                   obstacles[blockerIndex], obstacles, obstacleCount, halfX, halfZ, allowOuterBounds, pool.steerSign[index], paritySign)
                 const steerScratch = this._steerMoveScratch
                 let steerClear = moveEnemyWithObstacleSlideInto(steerScratch, posX, posZ, steerDir.x * speed, steerDir.z * speed, delta, radius,
@@ -1418,7 +1438,7 @@ export class EnemySimulationRuntime {
                   // 면을 따라가다 옆 장애물에 막혔다(살짝 돌아간 노점이 맞닿은 모서리) → 이번엔 그 장애물의 면을 같은 쪽으로 따라간다.
                   const nextBlocker = findEnemyObstacleIndex(posX + steerDir.x * speed * delta, posZ + steerDir.z * speed * delta, radius, obstacles, obstacleCount)
                   if (nextBlocker >= 0 && nextBlocker !== blockerIndex) {
-                    resolveObstacleSteerDirectionInto(steerDir, posX, posZ, velocityX / speed, velocityZ / speed, playerX, playerZ, radius,
+                    resolveObstacleSteerDirectionInto(steerDir, posX, posZ, velocityX / speed, velocityZ / speed, aimX, aimZ, radius,
                       obstacles[nextBlocker], obstacles, obstacleCount, halfX, halfZ, allowOuterBounds, side, paritySign)
                     steerClear = moveEnemyWithObstacleSlideInto(steerScratch, posX, posZ, steerDir.x * speed, steerDir.z * speed, delta, radius,
                       obstacles, obstacleCount, halfX, halfZ, allowOuterBounds, side)

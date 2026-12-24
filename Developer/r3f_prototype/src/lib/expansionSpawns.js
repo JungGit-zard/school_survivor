@@ -266,8 +266,8 @@ export function saleCrowdTagFor(stageId, shopId, saleTarget, nowSec) {
 }
 
 // Stage 8 보스 B12 '떨이 손님 호출'(summon.saleTag, 2026-12-06) 손님 표식. 떨이 표시(빨간 머리띠·전단 — 풀 saleShop ≥ 0)를 쓰고,
-// 호출 순간 로사리 자리(goalX/Z)로 세일 손님과 같은 속도(×crowdSpeedMultiplier)로 몰려가다 로사리가 chaseWithin 안에 오거나 창(windowMs)이 끝나면
-// 보통 추격이 된다. 판매처 번호는 판매처 목록 바깥(= 개수)이라 노점을 깎지 않고(breakableStallRuntime) 노점 미는 수에도 안 든다.
+// 호출 순간 로사리 자리(goalX/Z)로 세일 손님과 같은 속도(×crowdSpeedMultiplier)로 몰려가다 로사리나 그 자리가 chaseWithin 안에 오거나 창(windowMs)이
+// 끝나면 보통 추격이 된다(길을 막는 노점은 보통 좀비처럼 돌아간다 — lib/enemySimulation.js getSaleCrowdWalkParams). 판매처 번호는 판매처 목록 바깥(= 개수)이라 노점을 깎지 않고(breakableStallRuntime) 노점 미는 수에도 안 든다.
 // 셔터(shutterSec) 뒤에도 붙는다(보스 호출은 세일과 별개). flashSale이 없는 스테이지·잘못된 값이면 null(표식 없음 = 예전과 같다).
 export function bossSummonSaleTag(stageId, goalX, goalZ, nowSec) {
  const sale=EXPANSION_STAGES[stageId]?.flashSale

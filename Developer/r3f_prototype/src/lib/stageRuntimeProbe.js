@@ -160,6 +160,7 @@ import { isRangedPropBlockStage } from './stageRangedBlockers.js'
 import { EXPANSION_BOSSES, getExpansionStageHazards, isExpansionBoss, isExpansionStage, getStageContactDamageMultiplier } from './expansionContent.js'
 import { getPooledEnemyRenderTier, shouldRefreshEnemySight } from '../components/PooledEnemyVisuals.js'
 import {
+  buildBossSummonBatch,
   buildExpansionBurstBatch,
   buildScreenFillBatch,
   moveLeftBehindZombies,
@@ -803,10 +804,7 @@ export function runStageRuntimeProbe({
       const retry = request.retryCount > 0
       if (retry && !isBossAlive(request.expansionType)) { deferredSummon.count = 0; return }
       const requested = retry ? request.retryCount : summon.count
-      const counts = totalZombieCounts()
-      // 좌표는 소환 전체 크기(트랙 6지점)에서 고른 뒤 이번에 낼 수만큼 자른다(Enemies.jsx와 같다).
-      const batch = buildExpansionBurstBatch(cache, { type: summon.type, count: summon.count, formation: summon.formation }, counts)
-        .slice(0, clampZombieSpawnRequest(requested, counts))
+      const batch = buildBossSummonBatch(cache, summon, requested, totalZombieCounts())
       // 이번에 못 낸 몫(천장 또는 좌표 실패)은 미룬다. 합계 도착 수 = 요청 수.
       const shortfall = requested - batch.length
       if (shortfall > 0) {
