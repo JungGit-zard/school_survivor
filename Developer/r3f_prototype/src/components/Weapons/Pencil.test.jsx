@@ -62,7 +62,7 @@ describe('Pencil pierce homing release', () => {
     expect(specialTarget).toEqual({ index: -1, generation: null, special: null })
   })
 
-  it('releases homing immediately after applyEnemyHit succeeds and never resolves a cleared target for steering', () => {
+  it('releases homing right after the hit, also when a wall refuses it, and never resolves a cleared target for steering', () => {
     const source = readFileSync(new URL('./Pencil.jsx', import.meta.url), 'utf8')
     const tryHitStart = source.indexOf('function tryPencilHit(')
     const frameStart = source.indexOf('function stepPencil(', tryHitStart)
@@ -72,7 +72,8 @@ describe('Pencil pierce homing release', () => {
     const steeringSource = source.slice(steeringStart, steeringEnd)
 
     expect(source).toContain('export function releasePencilHomingTargetAfterHit(target, index, generation, special)')
-    expect(tryHitSource).toContain('if (!applyEnemyHit(rb, generation, damage, impact)) return false')
+    expect(tryHitSource).toContain('const hit = applyEnemyHit(rb, generation, damage, impact)')
+    expect(tryHitSource.indexOf('if (!hit) return false')).toBeGreaterThan(tryHitSource.indexOf('releasePencilHomingTargetAfterHit'))
     expect(tryHitSource).toContain('releasePencilHomingTargetAfterHit(entry.target, index, generation, special)')
     expect(tryHitSource.indexOf('applyEnemyHit')).toBeLessThan(tryHitSource.indexOf('releasePencilHomingTargetAfterHit'))
     expect(steeringSource).toContain('if (tgt.index >= 0 || tgt.special)')

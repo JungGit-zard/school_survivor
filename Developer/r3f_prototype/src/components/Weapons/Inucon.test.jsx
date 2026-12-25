@@ -7,7 +7,6 @@ import {
   INUCON_GUARD_RING_DURATION_MS,
   INUCON_GUARD_TEXT_DURATION_MS,
   INUCON_PUSH_VFX_DURATION_MS,
-  INUCON_PUSH_VFX_RING_RADIUS_MULTIPLIER,
   computeInuconGuardFrame,
   getInuconVisualState,
   selectInuconFainted,
@@ -33,8 +32,10 @@ describe('Inucon companion scale', () => {
 })
 
 describe('Inucon push VFX', () => {
-  it('keeps the push ring radius locked to the actual player-centered push radius', () => {
-    expect(INUCON_PUSH_VFX_RING_RADIUS_MULTIPLIER).toBe(1)
+  it('marks the actual push radius with four cones and draws no ring around Rosari', () => {
+    const effect = readFileSync(new URL('./Inucon.jsx', import.meta.url), 'utf8').match(/function InuconPushEffect[\s\S]*?\n}\n/)[0]
+    expect(effect).toContain('position={[Math.sin(angle) * radius, 0.02, Math.cos(angle) * radius]}')
+    expect(effect).not.toMatch(/torusGeometry|ringGeometry/)
     expect(INUCON_PUSH_VFX_DURATION_MS).toBeGreaterThanOrEqual(360)
   })
 

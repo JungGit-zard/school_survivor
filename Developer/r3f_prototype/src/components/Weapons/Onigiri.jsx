@@ -216,6 +216,7 @@ export function OnigiiriWeapon() {
     const now = clock.elapsedTime * 1000
     nowRef.current = now
     const swarm = swarmRef.current
+    swarm.speed = w.flightSpeed ?? SPEED
 
     const bursts = burstsRef.current
     if (bursts.length > 0) {

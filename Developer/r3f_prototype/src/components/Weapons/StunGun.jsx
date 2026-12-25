@@ -259,6 +259,7 @@ export function createStunBoltEntry(spec, bornFrame) {
   }
 }
 
+const STUN_STAGGER_MS = 600
 const STUN_BOLT_RUNTIME = Object.freeze({ isEnemyHitLive, applyEnemyHit, emitSfx })
 
 // 예전 StunBoltProjectile의 usePlayingFrame 본문(한 고정 스텝). ctx = { damage, critChance, critMultiplier, onHit, onExpire }
@@ -281,7 +282,9 @@ export function stepStunBolt(entry, delta, ctx) {
 
   if (dist < 0.4) {
     entry.done = true
-    const hit = applyEnemyHit(targetRb, targetGeneration, ctx.damage, { knockback: 2.2, knockbackMs: 80, critChance: ctx.critChance, critMultiplier: ctx.critMultiplier, vfxKey: 'stunGun' })
+    // 영구 강화 Lv10 「짧은 경직」: 밀지 않고 제자리에 세운다(넉백 시간 = 멈춤 시간). 보스·마틸다는 넉백 0이면 그대로 움직인다.
+    const stagger = Math.random() < (ctx.staggerChance ?? 0)
+    const hit = applyEnemyHit(targetRb, targetGeneration, ctx.damage, { knockback: stagger ? 0 : 2.2, knockbackMs: stagger ? STUN_STAGGER_MS : 80, critChance: ctx.critChance, critMultiplier: ctx.critMultiplier, vfxKey: 'stunGun' })
     if (hit) {
       emitSfx({
         id: 'stunGunHit',
@@ -331,6 +334,7 @@ export function StunGunWeapon() {
   const damage     = useGameStore(s => s.weapons.stunGun.damage)
   const critChance = useGameStore(s => s.weapons.stunGun.critChance)
   const critMultiplier = useGameStore(s => s.weapons.stunGun.critMultiplier)
+  const staggerChance = useGameStore(s => s.weapons.stunGun.permanentStunChance ?? 0)
   const chainCount = useGameStore(s => s.weapons.stunGun.chainCount)
   const phase      = useGameStore(s => s.phase)
 
@@ -344,10 +348,11 @@ export function StunGunWeapon() {
   // 끝난 볼트·호의 그림(다음 프레임에 숨긴다).
   const pendingHidesRef = useRef([])
   // 볼트 스텝이 읽는 값(예전 StunBoltProjectile props: 렌더마다 최신 값).
-  const boltCtx = useMemo(() => ({ damage: 0, critChance: 0, critMultiplier: 1, onHit: null, onExpire: null }), [])
+  const boltCtx = useMemo(() => ({ damage: 0, critChance: 0, critMultiplier: 1, staggerChance: 0, onHit: null, onExpire: null }), [])
   boltCtx.damage = damage
   boltCtx.critChance = critChance
   boltCtx.critMultiplier = critMultiplier
+  boltCtx.staggerChance = staggerChance
 
   // A replacement card can drop the weapon while a shot is in the air. Rendering null unmounts it
   // without its onExplode/onExpire, so the entry stayed in the list and re-acquiring the weapon

@@ -167,6 +167,13 @@ describe('weaponPermanentUpgrades storage layer', () => {
     expect(applyWeaponPermanentUpgradesToBaseWeapon('guidedMissile', WEAPON_CATALOG.guidedMissile.base).critChance).toBeUndefined()
   })
 
+  it('반올림이 산 강화를 지우지 않는다: 연필·치비코 피해, 이누콘 회복 (2026-12-25)', () => {
+    const at = (id, stat, levels) => levels.map((level) => applyWeaponPermanentUpgradesToBaseWeapon(id, WEAPON_CATALOG[id].base, level)[stat])
+    expect(at('pencilThrow', 'damage', [1, 2, 3, 4])).toEqual([2.45, 2.5, 2.54, 2.59])
+    expect(at('chibiko', 'damage', [2, 3, 5])).toEqual([1.25, 1.3, 1.38])
+    expect(at('inucon', 'healPercent', [4, 5, 6, 7, 8, 9, 10])).toEqual([0.02, 0.0204, 0.0208, 0.0212, 0.0216, 0.022, 0.022])
+  })
+
   it('applies every deterministic Lv.5 and Lv.10 numeric perk to runtime weapon fields', () => {
     const setLevel = (id, level) => {
       updateFirebasePlayerProgress((progress) => {
@@ -191,7 +198,7 @@ describe('weaponPermanentUpgrades storage layer', () => {
     expect(upgraded('onigiri')).toMatchObject({ damage: 230, bounces: 5, critChance: 0.16 })
     // 꼬마 로자리는 '투사체 속도'(죽은 스탯) 대신 실제 피해 +8%를 받는다: 170 × 1.08 = 183.6(2026-11-22 저녁 base 170).
     expect(upgraded('miniRosari')).toMatchObject({ damage: 183.6, bounces: 5, critChance: 0.2 })
-    expect(upgraded('chibiko')).toMatchObject({ damage: 1.4, cooldown: 1012, projectileCount: 2, critChance: 0.09 })
+    expect(upgraded('chibiko')).toMatchObject({ damage: 1.38, cooldown: 1012, projectileCount: 2, critChance: 0.09 })
     // Lv.10 "일정 확률로 추가 절단 1회" — 라벨만 있고 런타임 효과가 없던 구멍을 막는다.
     expect(upgraded('boxCutter')).toMatchObject({ permanentExtraSlashChance: 0.1 })
     expect(upgraded('boxCutter', 9).permanentExtraSlashChance).toBeUndefined()
@@ -201,7 +208,7 @@ describe('weaponPermanentUpgrades storage layer', () => {
     expect(upgraded('compassBlade')).toMatchObject({ damage: 5.4, orbitSpeed: 3.74, permanentExplosionRadiusMultiplier: 1.1, critChance: 0.13 })
     expect(upgraded('umbrellaGuard')).toMatchObject({ cooldown: 3240, radius: 1.375, knockbackMs: 273 })
     expect(upgraded('eraserBomb')).toMatchObject({ damage: 28.6, radius: 1.566, permanentSlowDust: true })
-    expect(upgraded('studentLantern')).toMatchObject({ damage: 0.1, lightLength: 2.246, lightWidth: 3.888, permanentSlowChance: 0.1, critChance: 0.11 })
+    expect(upgraded('studentLantern')).toMatchObject({ damage: 0.1, lightLength: 2.246, lightWidth: 4.176, permanentSlowChance: 0.1, critChance: 0.11 })
     expect(upgraded('inucon')).toMatchObject({ damage: 0, healPercent: 0.022, pushRadius: 0.935, knockback: 3.14 })
   })
 })

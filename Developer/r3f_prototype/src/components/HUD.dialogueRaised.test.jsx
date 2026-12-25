@@ -70,3 +70,26 @@ it.each(['stage2', 'stage3', 'stage4', 'stage5'])('%s: bottom dialogue boxes mov
   act(() => vi.advanceTimersByTime(250))
   expect(matildaRaised()).toBe(true)
 })
+
+// 위쪽 끝에서는 상단 띠가, 아래쪽 끝에서는 HP 줄이 로자리를 덮었다(2026-12-23). 그 자리만 비쳐 보이게 한다 — 카메라는 그대로.
+it.each(['stage2', 'stage3', 'stage4', 'stage5'])('%s: the bars at the screen edge go see-through while Rosari stands there', (stageId) => {
+  act(() => {
+    useGameStore.setState({ currentStageId: stageId, phase: 'playing', pauseSource: null })
+    root.render(<HUD onGoToLobby={() => {}} onGoToTitle={() => {}} onOpenCoinShop={() => {}} />)
+  })
+  const edge = () => q('hud-header').parentElement.dataset.playerEdge
+  for (const [side, expected] of [[0, undefined], [-1, 'top'], [0, undefined], [1, 'bottom'], [0, undefined]]) {
+    stand(stageId, side)
+    act(() => vi.advanceTimersByTime(200))
+    expect(edge()).toBe(expected)
+  }
+  // 경계에서 조금 움직여도 깜빡이지 않는다.
+  for (const [feetY, expected] of [[0.23, 'top'], [0.26, 'top'], [0.29, undefined], [0.26, undefined], [0.86, 'bottom'], [0.83, 'bottom'], [0.8, undefined], [0.83, undefined]]) {
+    playerScreen.feetY = feetY
+    act(() => vi.advanceTimersByTime(200))
+    expect(edge()).toBe(expected)
+  }
+  const css = document.getElementById('hud-keyframes').textContent
+  expect(css).toMatch(/\[data-player-edge="top"\] \[data-testid="hud-header"\] \{\s*background:transparent !important/)
+  expect(css).toMatch(/\[data-player-edge="bottom"\] \[data-testid="hud-hp-row"\][\s\S]*?opacity:0\.45/)
+})

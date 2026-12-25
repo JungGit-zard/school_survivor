@@ -99,6 +99,8 @@ describe('B01 삼각자 보스 패시브 런타임', () => {
     for (const [id, weapon] of Object.entries(state.weapons)) {
       if (!targetIds.includes(id)) expect(weapon.damage).toBe(before[id])
     }
+    // 하나코는 피해가 0이라 이 표시로 회복량을 곱한다(Hanako.jsx).
+    expect(state.weapons.hanako.bossPassiveDamageMultiplier).toBe(itemId === 'b10ApprovalStamp' ? 1.05 : undefined)
     expect(state.player.speed).toBe(playerBefore.speed)
     expect(state.player.maxHp).toBe(playerBefore.maxHp)
 

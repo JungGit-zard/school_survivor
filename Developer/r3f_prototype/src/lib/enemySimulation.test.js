@@ -68,6 +68,32 @@ describe('EnemySimulation spatial revision', () => {
     expect(runtime.grid.isCurrentFor(pool)).toBe(true)
   })
 
+  // 무기 검열 2026-12-25: 학생용 랜턴은 0.15초마다 때린다 — 쉼이 없으면 좀비가 내내 하얗다.
+  it('rests between white hit flashes, and a weapon slow halves the walk until it runs out', () => {
+    const pool = createEnemyEntityPool()
+    const runtime = createEnemySimulationRuntime()
+    const lit = spawn(pool, 'E01', 8, 8, { spawnTimer: 300, hp: 1e6, maxHp: 1e6 })
+    let white = 0
+    for (let frame = 0; frame < 180; frame += 1) {
+      if (frame % 9 === 0) runtime.applyHitIndex(pool, lit.index, lit.generation, 0.1)
+      runtime.step(pool, context({ elapsedSec: 100 + frame / 60 }))
+      if (pool.hitFlashTimer[lit.index] > 0) white += 1
+    }
+    expect(white).toBeGreaterThan(0)
+    expect(white / 180).toBeLessThan(0.4)
+
+    const walk = (slowMs) => {
+      const onePool = createEnemyEntityPool()
+      const oneRuntime = createEnemySimulationRuntime()
+      const one = spawn(onePool, 'E01', 8, 0, { spawnTimer: 300 })
+      onePool.slowTimer[one.index] = slowMs
+      for (let frame = 0; frame < 60; frame += 1) oneRuntime.step(onePool, context({ elapsedSec: 100 + frame / 60 }))
+      return 8 - onePool.posX[one.index]
+    }
+    expect(walk(2000) / walk(0)).toBeCloseTo(0.5, 1)
+    expect(walk(500) / walk(0)).toBeCloseTo(0.75, 1)
+  })
+
   it('rebuilds when the grid belongs to another pool or another bounds size', () => {
     const firstPool = createEnemyEntityPool()
     const secondPool = createEnemyEntityPool()

@@ -331,6 +331,13 @@ export default function Lobby({ onStartStage, onOpenCoinShop, onOpenRanking, onO
       }
       /* 좁은 폰: 닉네임이 먼저 보이도록 얼굴 그림을 뺀다. */
       @media (max-width: 379px){ .lobby-rosari-btn img{ display: none } }
+      /* 세로로 든 폰: 이름이 자기 줄을 갖는다. 버튼 줄에 끼면 344~412px 폰에서 15~88px만 남아 거의 다 잘렸다(2026-12-23).
+         기준은 창이 아니라 상태바의 폭이다(PC의 세로 틀 포함). 가로로 든 폰(219px 칸)은 위 규칙 그대로. */
+      @container lobby-status (min-width: 240px) and (max-width: 519px){
+        .lobby-profile-row{ flex-wrap: wrap; row-gap: 6px }
+        .lobby-profile-block{ flex: 1 0 100% !important; flex-direction: row !important; align-items: baseline; gap: 6px !important }
+        .lobby-coin{ margin-right: auto }
+      }
     `
     // StrictMode 이중 마운트 안전: 항상 교체(remove → append).
     document.getElementById('lobby-keyframes')?.remove()
@@ -389,7 +396,7 @@ export default function Lobby({ onStartStage, onOpenCoinShop, onOpenRanking, onO
             <span style={styles.profileEyebrow}>{t('lobby.player')}</span>
             <strong style={styles.profileName}>{displayNickname(nickname) || authUser?.displayName?.trim() || authUser?.email?.trim() || ''}</strong>
           </div>
-          <div style={styles.coinBadge}>
+          <div className="lobby-coin" style={styles.coinBadge}>
             <span style={styles.coinDot} />
             <strong style={styles.coinValue}>{goldTotal}</strong>
           </div>
@@ -781,6 +788,7 @@ const styles = {
     pointerEvents: 'none',
   },
   statusBar: {
+    containerType: 'inline-size', containerName: 'lobby-status',
     position: 'sticky',
     top: 0,
     zIndex: 5,

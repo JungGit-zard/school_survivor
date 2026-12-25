@@ -219,7 +219,8 @@ function applySafeNumericPermanentEffects(id, level, out) {
     summary.includes('투사체 속도') || summary.includes('회전 속도') || summary.includes('귀소 속도')
   ))
   if (speedPercent > 0) {
-    scaleExistingProps(out, ['speed', 'orbitSpeed'], 1 + speedPercent, 2)
+    // flightSpeed = 오니기리 비행 속도. 이름을 speed로 하면 치비코 응원까지 얹혀 따로 둔다.
+    scaleExistingProps(out, ['speed', 'orbitSpeed', 'flightSpeed'], 1 + speedPercent, 2)
   }
 
   const knockbackPercent = getBestPercentForSummary(id, level, (summary) => summary.includes('넉백'))
@@ -235,8 +236,9 @@ export function applyWeaponPermanentUpgradesToBaseWeapon(id, weapon, levelOverri
   const level = Number.isInteger(levelOverride) ? levelOverride : getWeaponPermanentUpgradeLevel(id)
   if (level <= 0) return weapon
   const out = { ...weapon, permanentUpgradeLevel: level }
-  const damageMultiplier = getDamageMultiplier(id, level)
-  if (typeof out.damage === 'number') out.damage = Math.round(out.damage * damageMultiplier * 10) / 10
+  // 한 방이 약한 연필·치비코는 소수 한 자리로 깎으면 금화로 산 +2%가 사라졌다(2.4 → 2.4). 랜턴은 그 반올림이 이득이라 그대로 둔다(2026-12-25).
+  const damageDecimals = id === 'pencilThrow' || id === 'chibiko' ? 2 : 1
+  if (typeof out.damage === 'number') out.damage = scaleNumber(out.damage, getDamageMultiplier(id, level), damageDecimals)
 
   const critChanceBonus = getBestPercentForSummary(id, level, (summary) => summary.includes('치명타 확률'))
   if (critChanceBonus > 0 && typeof weapon.critChance === 'number') {
@@ -264,9 +266,10 @@ export function applyWeaponPermanentUpgradesToBaseWeapon(id, weapon, levelOverri
   if (id === 'eraserBomb' && level >= 10) out.permanentSlowDust = true
   if (id === 'studentLantern' && level >= 10) out.permanentSlowChance = 0.1
   if (id === 'inucon') {
-    const healPercent = getBestPercentForSummary(id, level, (summary) => summary.includes('회복량'))
+    // Lv5의 +2%는 Lv6~9(+2~8%)에 더한다. 큰 쪽만 쓰면 Lv6에서 산 +2%가 사라진다. 최종 2.2%는 예전과 같다(2026-12-25).
+    const healPercent = getBestPercentForSummary(id, level, (summary) => summary.includes('회복량')) + (level >= 6 ? 0.02 : 0)
     if (healPercent > 0 && typeof weapon.healPercent === 'number') {
-      out.healPercent = scaleNumber(weapon.healPercent, 1 + healPercent, 3)
+      out.healPercent = scaleNumber(weapon.healPercent, 1 + healPercent, 4)
     }
     if (level >= 10 && typeof weapon.pushRadius === 'number') {
       out.pushRadius = scaleNumber(weapon.pushRadius, 1.1, 3)
@@ -284,6 +287,10 @@ export function applyWeaponPermanentUpgradesToBaseWeapon(id, weapon, levelOverri
     if (level >= 10 && typeof weapon.zoneDurationMs === 'number') {
       out.zoneDurationMs = scaleNumber(weapon.zoneDurationMs, 1.22, 0)
     }
+  }
+  // 길이 +8%(Lv4)가 폭도 8% 넓혀 둔 상태라, 각도 +8%를 더하지 않으면 Lv5에서 달라지는 것이 없었다.
+  if (id === 'studentLantern' && level >= 5 && typeof weapon.lightWidth === 'number') {
+    out.lightWidth = scaleNumber(weapon.lightWidth, 1.16, 3)
   }
   if (id === 'bell' && level >= 10 && typeof weapon.radius === 'number') {
     out.radius = scaleNumber(weapon.radius, 1.2, 3)

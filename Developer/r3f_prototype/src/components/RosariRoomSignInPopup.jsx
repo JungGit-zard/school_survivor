@@ -43,7 +43,7 @@ export default function RosariRoomSignInPopup({ onClose, manageHistory = true })
 
   return (
     <div style={styles.overlay}>
-      <button type="button" tabIndex={-1} aria-hidden="true" data-ui-sfx="close" style={styles.scrim} onClick={onClose} />
+      <button type="button" tabIndex={-1} aria-label={t('lobby.rosariRoomGate.close')} data-ui-sfx="close" style={styles.scrim} onClick={onClose} />
       <section
         role="dialog"
         aria-modal="true"

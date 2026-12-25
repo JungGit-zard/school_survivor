@@ -14,7 +14,8 @@ beforeAll(async () => {
 }, 120_000)
 
 // Headless frame/RAF 하네스(Enemies.stage5.test.jsx와 같은 방식): 실제 Enemies 스케줄러와 풀 드레인을 돌린다.
-async function runBossCapScenario(stageId, bossType) {
+// afterBoss: 보스가 나온 뒤(156초) 같은 판에서 이어서 볼 것이 있으면 넘긴다. 돌려준 값은 result.afterBoss.
+async function runBossCapScenario(stageId, bossType, afterBoss = null) {
   const React = await import('react')
   vi.resetModules()
   const refs = [], effects = [], cleanups = [], rafs = []
@@ -36,6 +37,7 @@ async function runBossCapScenario(stageId, bossType) {
   vi.stubGlobal('cancelAnimationFrame', vi.fn())
   let pool
   const clearPool = () => { if (pool) for (let i = pool.highestActive; i >= 0; i--) if (pool.active[i]) pool.despawnIndex(i, pool.generation[i]) }
+  const fillPool = () => { for (let i = 0; i < 150; i += 1) pool.spawn({ type: 'E01', x: -7.7 + (i % 15) * 1.1, z: -13 + Math.floor(i / 15) * 1.1, hp: 20, maxHp: 20, spawnTimer: 300 }) }
   const flush = () => { let count = 0; while (rafs.length) { expect(++count).toBeLessThan(200); rafs.shift()() } }
   // setSpecialEnemies는 매번 배열 전체를 넘기므로 id로 센다.
   const bossIds = () => new Set(specialUpdates.flatMap(update => Array.isArray(update) ? update : [])
@@ -56,7 +58,7 @@ async function runBossCapScenario(stageId, bossType) {
       clearPool()
     }
     // 150초: 동시 천장 150을 채운다 → 보스는 자리를 못 받는다.
-    for (let i = 0; i < 150; i += 1) pool.spawn({ type: 'E01', x: -7.7 + (i % 15) * 1.1, z: -13 + Math.floor(i / 15) * 1.1, hp: 20, maxHp: 20, spawnTimer: 300 })
+    fillPool()
     state.elapsedMs = 150_000; frame(0.016); flush()
     state.elapsedMs = 150_500; frame(0.016); flush()
     result.spawnBossWhileFull = state.spawnBoss.mock.calls.length
@@ -71,6 +73,7 @@ async function runBossCapScenario(stageId, bossType) {
     for (let sec = 153; sec <= 156; sec += 1) { state.elapsedMs = sec * 1000; frame(0.016); flush() }
     result.spawnBossLater = state.spawnBoss.mock.calls.length
     result.bossesLater = bossIds().size
+    if (afterBoss) result.afterBoss = await afterBoss({ state, pool, fillPool, clearPool, step: () => { frame(0.016); flush() } })
   } finally {
     for (const cleanup of cleanups.reverse()) cleanup()
     clearPool()
@@ -88,5 +91,36 @@ describe('스테이지 1~5 보스는 동시 천장(150)에서 사라지지 않�
       spawnBossAfterFree: 1, bossesAfterFree: 1,
       spawnBossLater: 1, bossesLater: 1,
     })
+  }, 120_000)
+})
+
+// 2026-12-25: 교감 좀비가 부르는 순간(HP 85·50·25%) 천장이 차 있으면 셋이 영영 오지 않았다. 스6~8 소환은 이미 자리가 날 때까지 기다린다.
+describe('스테이지 5 교무회의 소집은 동시 천장(150)에서 사라지지 않고 자리가 날 때까지 기다린다', () => {
+  it('셋이 설 자리가 나면 셋이 한 번 오고, 그 전에 보스가 죽으면 아무도 안 온다', async () => {
+    const { afterBoss } = await runBossCapScenario('stage5', 'B10', async ({ state, pool, fillPool, clearPool, step }) => {
+      const { pushBossSummon } = await import('../lib/bossSummonQueue.js')
+      const spy = vi.spyOn(pool, 'spawnInto')
+      const born = () => spy.mock.calls.splice(0).map(([, entry]) => entry.type)
+      const free = (count) => { for (let i = 0; i < 150 && count > 0; i += 1) if (pool.active[i]) { pool.despawnIndex(i, pool.generation[i]); count -= 1 } }
+      const seen = {}
+      const call = () => { clearPool(); fillPool(); born(); pushBossSummon(state.gameKey, 0, -4); step(); step() }
+      state.bossAliveCount = 1
+      call()
+      seen.full = born()
+      free(2); step(); step()
+      seen.twoFree = born()
+      // 보스도 한 자리를 차지한다(특수 적) — 그래서 넷을 비워야 셋이 선다.
+      free(2); step(); step()
+      seen.threeFree = born()
+      step(); step()
+      seen.later = born()
+      call()
+      state.bossAliveCount = 0
+      clearPool(); step(); step()
+      seen.bossDead = born()
+      spy.mockRestore()
+      return seen
+    })
+    expect(afterBoss).toEqual({ full: [], twoFree: [], threeFree: ['E54', 'E86', 'E103'], later: [], bossDead: [] })
   }, 120_000)
 })

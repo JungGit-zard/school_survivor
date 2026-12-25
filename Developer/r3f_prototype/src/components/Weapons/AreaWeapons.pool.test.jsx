@@ -24,7 +24,7 @@ import { playerPos } from '../../lib/refs.js'
 import { FLASK_ZONE_SLOTS, ScienceFlaskSplash } from './Flask.jsx'
 import { EraserBombWeapon } from './EraserBomb.jsx'
 import { BELL_KNOCKBACK, BellShockwave } from './Bell.jsx'
-import { UmbrellaGuardWeapon } from './UmbrellaGuard.jsx'
+import { UMBRELLA_PULSE_SLOTS, UmbrellaGuardWeapon } from './UmbrellaGuard.jsx'
 
 extend(THREE)
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -157,6 +157,26 @@ describe('area weapons draw through fixed slot pools', () => {
       expect(a).toEqual({ x: 0, z: 0, radius: base.radius, damage: base.damage, knockback: base.knockback, knockbackMs: base.knockbackMs,
         canCrit: false, damageType: 'explosive', attackTags: ['radial', 'explosive', 'guard'] })
     }
+  }, 60000)
+
+  it('umbrella guard: Rosari shows through the open canopy, only rim and ribs stay solid, and the see-through cloth is warmed up', async () => {
+    const stub = getRegisteredPrewarm('weapon-fx:UmbrellaGuard.jsx').create()
+    const warmed = new Set()
+    stub.object.traverse((o) => { if (o.isMesh) warmed.add(o.material) })
+    const { scene } = await runPooled({ prewarmKey: 'weapon-fx:UmbrellaGuard.jsx', id: 'umbrellaGuard', Weapon: UmbrellaGuardWeapon, overrides: {}, seconds: 1 })
+    // 머리 위를 덮을 만큼 큰 파츠 = 천 8장과 테두리·살(자루·터짐 고리는 반지름 0.5 미만, 꽃·물방울·터짐 조각은 아주 작게 줄인 공과 상자).
+    const wide = []
+    scene.traverse((o) => { if (o.isMesh && o.scale.x > 0.1 && o.geometry.type !== 'BoxGeometry') { o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius > 0.5) wide.push(o.material) } })
+    const cloth = wide.filter((m) => m.transparent)
+    expect(cloth).toHaveLength(8 * UMBRELLA_PULSE_SLOTS)
+    for (const m of cloth) {
+      expect(m.opacity).toBeLessThanOrEqual(0.35)
+      expect(warmed.has(m)).toBe(true)
+    }
+    const solid = wide.filter((m) => !m.transparent)
+    expect(solid).toHaveLength(UMBRELLA_PULSE_SLOTS)
+    for (const m of solid) expect(m.side).toBe(THREE.FrontSide) // 검은 외곽선 껍데기(BackSide)가 천 뒤를 채우지 않는다
+    stub.dispose()
   }, 60000)
 
   it('umbrella guard: a new umbrella still replaces one that has not burst yet (no burst, as before)', async () => {

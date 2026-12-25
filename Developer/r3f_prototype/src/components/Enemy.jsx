@@ -1450,9 +1450,9 @@ function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverride, isMatilda = 
     if (!rb.current) return
     enemyBodies.set(id, rb.current)
     rb.current._enemyHit = (dmg, impact = {}) => {
-      if (dead.current) return
+      if (dead.current) return false
       const hitPos = rb.current.translation()
-      if (!impact.ignoreSightBlock && isPlayerWeaponSightBlocked(hitPos, useGameStore.getState().currentStageId)) return
+      if (!impact.ignoreSightBlock && isPlayerWeaponSightBlocked(hitPos, useGameStore.getState().currentStageId)) return false // 막힌 타격 — 맞은 것으로 세지 않는다
       const criticalHit = resolveCriticalHit({
         baseDamage: dmg,
         canCrit: impact.canCrit,
@@ -2459,17 +2459,19 @@ function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverride, isMatilda = 
           const swingYaw = groupRef.current
             ? groupRef.current.rotation.y
             : Math.atan2(chargeDir.current.x, chargeDir.current.z)
+          // 때리는 자리는 바닥에 그려진 부채꼴 그대로다 — 윈드업 중 무기에 맞아 몸이 밀려도 판정이 따라 움직이지 않는다(2026-12-25).
+          const fan = mathSwingFanRef.current
           const swingArgs = mathSwingArgsRef.current
           swingArgs.bossId = id
-          swingArgs.origin.x = t.x
-          swingArgs.origin.z = t.z
+          swingArgs.origin.x = fan.x
+          swingArgs.origin.z = fan.z
           swingArgs.yaw = swingYaw
           const pushedZombies = applyMathTeacherSwing(swingArgs)
           let playerDamage = 0
           const arcArgs = mathSwingArcArgsRef.current
           arcArgs.yaw = swingYaw
-          arcArgs.originX = t.x
-          arcArgs.originZ = t.z
+          arcArgs.originX = fan.x
+          arcArgs.originZ = fan.z
           arcArgs.targetX = playerPos.x
           arcArgs.targetZ = playerPos.z
           arcArgs.radius = MATH_TEACHER_SWING_RADIUS
@@ -2486,7 +2488,6 @@ function Enemy({ id, type = 'E01', spawnPos, onDeath, statOverride, isMatilda = 
           log.playerHpAfter = useGameStore.getState().player.hp
           logPlaytestEvent('b01-math-special-impact', log)
           // 바닥 부채꼴을 실제 판정 yaw에 맞춰 두고 타격 번쩍임을 시작한다.
-          const fan = mathSwingFanRef.current
           fan.yaw = swingYaw
           fan.progress = 1
           fan.impactAgeMs = 0

@@ -255,7 +255,8 @@ export function CompassBladeWeapon() {
   const explosionPool = useMemo(() => createEffectSlotPool(COMPASS_BLADE_EXPLOSION_SLOTS, 'compass-blade-explosion'), [])
   const explosionsRef = useRef([])
   const visualRefs = useRef([])
-  const lastHitRef = useRef({ times: new Float64Array(200), generations: new Uint16Array(200), special: new Array(3), specialTimes: new Float64Array(3) })
+  // special: 풀 밖의 몸(보스·마틸다·도지) → 마지막 타격 시각. 칸 수를 정해 두면 그보다 많이 만난 판에서 넘친 몸이 매 프레임 맞는다.
+  const lastHitRef = useRef({ times: new Float64Array(200), generations: new Uint16Array(200), special: new WeakMap() })
   const targetScratchRef = useRef(createWeaponTargetScratch())
   const impactRef = useRef({ critChance: 0, critMultiplier: 1, vfxKey: 'compassBlade' })
   const orbitXRef = useRef(new Float32Array(3))
@@ -382,17 +383,8 @@ export function CompassBladeWeapon() {
       if (blade < 0) break
 
       let lastHit = 0
-      let specialSlot = -1
-      if (special) {
-        for (let slot = 0; slot < 3; slot += 1) {
-          if (lastHitRef.current.special[slot] === special || lastHitRef.current.special[slot] === undefined) {
-            if (lastHitRef.current.special[slot] === undefined) lastHitRef.current.special[slot] = special
-            specialSlot = slot
-            lastHit = lastHitRef.current.specialTimes[slot]
-            break
-          }
-        }
-      } else {
+      if (special) lastHit = lastHitRef.current.special.get(special) ?? 0
+      else {
         if (lastHitRef.current.generations[index] !== generation) {
           lastHitRef.current.generations[index] = generation
           lastHitRef.current.times[index] = 0
@@ -404,7 +396,7 @@ export function CompassBladeWeapon() {
       impact.critChance = w.critChance; impact.critMultiplier = w.critMultiplier
       if (!applyEnemyHit(rb, generation, w.damage, impact)) continue
       if (special) {
-        if (specialSlot >= 0) lastHitRef.current.specialTimes[specialSlot] = nowMs
+        lastHitRef.current.special.set(special, nowMs)
       } else lastHitRef.current.times[index] = nowMs
       emitSfx({ id: 'compassQuack', volume: 0.5 })
 

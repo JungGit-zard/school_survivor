@@ -18,6 +18,8 @@ import {
   getStageFloorOcclusion,
 } from './ClassroomFloor.jsx'
 import { getStageBounds } from '../lib/stageConfig.js'
+import { getPlayerMovementBounds } from '../lib/playerMovementBounds.js'
+import { GAME_CAMERA_BACK, GAME_CAMERA_HEIGHT } from '../lib/gameCameraFraming.js'
 import { STAGE_FLOOR_OCCLUSION, stageFloorOcclusionAt } from '../lib/stageFloorLightBake.js'
 import { getStageObjectPlacements } from './StageObjects/stageObjectPlacements.js'
 
@@ -71,6 +73,11 @@ describe('ClassroomFloor tiling', () => {
     expect(FLOOR_TILE.floorDepth).toBe(28.8)
     expect(STAGE_FLOOR_TILES.stage2.repeat).toBe(70)
     expect(STAGE3_ARENA.woodRepeat).toBe(25)
+  })
+
+  it('keeps the gym wall on the camera side too low to hide Rosari at the bottom edge', () => {
+    const gap = getStageBounds('stage3').halfZ - STAGE3_ARENA.wallThickness / 2 - getPlayerMovementBounds('stage3').maxZ
+    expect(STAGE3_ARENA.frontWallHeight - gap * (GAME_CAMERA_HEIGHT / GAME_CAMERA_BACK)).toBeLessThanOrEqual(0.05)
   })
 
   it('limits Stage 1 visual floor to its exact combat bounds with the existing tile density', () => {

@@ -29,7 +29,7 @@ const PASSIVE_ICON_FALLBACK = {
 
 // signInRequired: 게스트는 store.purchasePassive가 진행도 미로드(progressUnavailable)로 언제나 거절한다.
 // 2026-12-22 UI 디버깅: 그런데도 「구매」가 파랗게 눌려서 아무 일 없이 거절음만 났다 → 게스트에게는 「로그인 필요」로 잠가 보인다.
-export default function PassiveUpgradeList({ style, signInRequired = false }) {
+export default function PassiveUpgradeList({ style, signInRequired = false, progressMissing = false }) {
   useT()
   const goldTotal = useGameStore((s) => s.goldTotal)
   const passiveVersion = useGameStore((s) => s.passiveVersion)
@@ -59,6 +59,7 @@ export default function PassiveUpgradeList({ style, signInRequired = false }) {
             price={price}
             canAfford={canAfford}
             signInRequired={signInRequired}
+            progressMissing={progressMissing}
             onBuy={() => emitUiSfx(purchasePassive(id)?.ok ? 'purchase' : 'denied')}
           />
         )
@@ -67,7 +68,7 @@ export default function PassiveUpgradeList({ style, signInRequired = false }) {
   )
 }
 
-function PassiveCard({ index, entry, currentLevel, isMax, price, canAfford, signInRequired = false, onBuy }) {
+function PassiveCard({ index, entry, currentLevel, isMax, price, canAfford, signInRequired = false, progressMissing = false, onBuy }) {
   const levelText = `Lv.${currentLevel} / ${entry.maxLevel}`
   const progressPct = Math.min(100, Math.round((currentLevel / Math.max(1, entry.maxLevel)) * 100))
   const effectText = formatEffectLabel(entry.id, currentLevel)
@@ -81,8 +82,8 @@ function PassiveCard({ index, entry, currentLevel, isMax, price, canAfford, sign
     buttonLabel = translate('common.max')
     buttonStyle = styles.maxButton
     disabled = true
-  } else if (signInRequired) {
-    buttonLabel = translate('shop.short.loginRequired')
+  } else if (signInRequired || progressMissing) {
+    buttonLabel = translate(signInRequired ? 'shop.short.loginRequired' : 'shop.short.blocked')
     buttonStyle = styles.insufficientButton
     disabled = true
   } else if (!canAfford) {
@@ -234,26 +235,22 @@ const styles = {
     alignItems: 'baseline',
     gap: 8,
   },
+  // 이름·효과는 길면 줄을 바꾼다(「…」로 끊지 않는다, 2026-12-23).
   cardLabel: {
     minWidth: 0,
-    overflow: 'hidden',
     color: uiPalette.ink,
     fontSize: 16,
     lineHeight: 1.08,
     fontWeight: uiType.weightHeavy,
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
+    wordBreak: 'keep-all',
+    overflowWrap: 'anywhere',
   },
   cardLine2: {
     minWidth: 0,
-    overflow: 'hidden',
     color: '#493f4d',
     fontSize: 11,
     lineHeight: 1.25,
     fontWeight: 800,
-    display: '-webkit-box',
-    WebkitBoxOrient: 'vertical',
-    WebkitLineClamp: 2,
     wordBreak: 'keep-all',
     overflowWrap: 'anywhere',
   },

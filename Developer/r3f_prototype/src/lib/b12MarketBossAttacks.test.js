@@ -466,6 +466,30 @@ describe('그림 = 판정(바닥 예고·알·셔터 빗금)', () => {
     expect(bead.visible).toBe(false)
     disposeExpansionTelegraphVisual(root)
   })
+  it('노점에 막혀 알이 사라진 직선에서는 더 맞지 않는다(보이는 알이 없으면 피해도 없다)', () => {
+    // 보스 (0,0) → 로사리 (0,5). 노점 하나가 맨 바깥 직선(+25°)을 약 1.45u에서 막는다 → 알은 1,300 + 약 120ms에 사라진다.
+    const at = (d) => ({ playerX: d * Math.sin(25 * DEG), playerZ: d * Math.cos(25 * DEG) })
+    const stall = { ...OBSTACLES[0], x: at(2).playerX, z: at(2).playerZ, halfX: 0.35, halfZ: 0.35, cosY: 1, sinY: 0 }
+    const hitsWhenThereFrom = (fromMs) => {
+      const state = createExpansionAttackState('B12', `t:B12:stall:${fromMs}`, 0)
+      const a = { playing: true, alive: true, gameKey: 0, hpRatio: 1, x: 0, z: 0, playerX: 0, playerZ: 5, playerHp: 100, nowMs: 0, obstacles: [stall], deltaMs: 2500 }
+      stepExpansionAttack(state, a)
+      const s = state.snapshot
+      expect(s.special).toBe('abacus_volley')
+      expect(s.rayLengthsUnits[6]).toBeGreaterThan(1.2)
+      expect(s.rayLengthsUnits[6]).toBeLessThan(1.6)
+      const hits = []
+      a.deltaMs = 1000 / 60
+      while (s.elapsedMs < 1900) {
+        if (s.elapsedMs >= fromMs) Object.assign(a, at(1.2))
+        if (stepExpansionAttack(state, a).damage > 0) hits.push(s.elapsedMs)
+      }
+      return hits
+    }
+    expect(hitsWhenThereFrom(1300).length).toBeGreaterThan(0) // 알이 지나갈 때 그 자리에 있으면 맞는다
+    expect(hitsWhenThereFrom(1500)).toEqual([])
+  })
+
   it('셔터: 내려올 조각마다 노랑/검정 빗금 띠 하나, 예고 동안 보이고 내려친 뒤 0.25초에 사라진다', () => {
     const { snapshot } = run({ playerX: 0, playerZ: -9, patternIndex: 2, ms: 0 })
     const root = createExpansionTelegraphVisual(snapshot)

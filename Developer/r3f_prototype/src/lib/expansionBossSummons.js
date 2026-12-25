@@ -63,3 +63,8 @@ export function publishBossSummonWarning(gameKey, bossType) {
 export function getBossSummonWarning() {
   return warning
 }
+// 판이 끝나거나 바뀌면 지난 경고를 지운다(expansionAttackRuntime.clearExpansionAttacks가 부른다). HUD는 다시 시작해도 마운트가 유지돼
+// 지난 판의 경고 시각을 기억한다 — 새 버전을 내지 않으면 새 판이 같은 시각에 닿을 때 부르지도 않은 소환 줄이 뜬다.
+export function clearBossSummonWarning() {
+  if (warning.gameKey !== -1) publishBossSummonWarning(-1, null)
+}

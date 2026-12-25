@@ -5,11 +5,11 @@ import { emitSfx } from '../../lib/sfxEvents.js'
 import { VFX_BURST, spawnVfxBurst } from '../../lib/vfxBursts.js'
 import * as THREE from 'three'
 import { createMaterialStubs, registerPrewarm } from '../../lib/runtimePrewarm.js'
-import { playerPos } from '../../lib/refs.js'
+import { enemyPool, playerPos } from '../../lib/refs.js'
 import { useGameStore } from '../../store/useGameStore.js'
 import { outlineMat, toonMat, inflateScale } from '../../lib/toon.js'
 import { getWeaponGeo, lazyWeaponAssets } from '../../lib/weaponModelCache.js'
-import { findBestSplashTarget } from '../../lib/weaponTargeting.js'
+import { createWeaponTargetScratch, findBestSplashTarget, scanRadiusEnemiesInto } from '../../lib/weaponTargeting.js'
 import { applyEraserBombImpact } from '../../lib/eraserBombImpact.js'
 import { scaleEffectVisual } from '../../lib/effectVisualScale.js'
 import StudioTunedGroup from '../StudioTunedGroup.jsx'
@@ -114,20 +114,40 @@ function stepEraser(entry, delta, onExplode) {
 
   if (t >= 1) {
     entry.exploded = true
-    onExplode(entry, { x: target.x, z: target.z, damage, radius })
+    onExplode(entry, { x: target.x, z: target.z, damage, radius, slowField: entry.slowField })
   }
+}
+
+// 영구 강화 Lv10 「짧은 둔화 장판」: 터진 뒤 같은 원판이 실제 폭발 반경으로 바닥에 깔려 SLOW_FIELD_SECS 동안 밟은 풀 좀비를 늦춘다.
+const SLOW_FIELD_SECS = 2
+const SLOW_FIELD_HOLD_MS = 250 // 장판을 벗어나면 이만큼 뒤 풀린다. 렌더 프레임마다 다시 채워 프레임 수와 무관하다.
+const _slowScratch = createWeaponTargetScratch()
+function stepSlowField(entry) {
+  const t = (entry.age - 0.5) / SLOW_FIELD_SECS
+  const mesh = entry.visual?.refs.mesh
+  if (mesh) {
+    mesh.position.y = 0.03
+    mesh.scale.setScalar(entry.radius * 2)
+    mesh.material.opacity = 0.3 * Math.min(1, (1 - t) * 4)
+  }
+  const count = scanRadiusEnemiesInto(_slowScratch, entry.x, entry.z, entry.radius)
+  for (let i = 0; i < count; i += 1) {
+    if (!_slowScratch.special[i]) enemyPool.slowTimer[_slowScratch.indices[i]] = SLOW_FIELD_HOLD_MS
+  }
+  if (t >= 1) entry.done = true
 }
 
 // 예전 DustExplosion의 usePlayingVisualFrame 본문(화면 연출만).
 function stepDust(entry, delta) {
   entry.age += delta
+  if (entry.slowField && entry.age >= 0.5) { stepSlowField(entry); return }
   const t = Math.min(1, entry.age / 0.5)
   const mesh = entry.visual?.refs.mesh
   if (mesh) {
     mesh.scale.setScalar(getEraserExplosionVisualScale(entry.radius, t))
     mesh.material.opacity = 0.5 * (1 - t)
   }
-  if (t >= 1) entry.done = true
+  if (t >= 1 && !entry.slowField) entry.done = true
 }
 
 // 슬롯 초기 상태 = 예전 새 마운트(그룹 위치 start, 회전 0).
@@ -202,7 +222,7 @@ export function EraserBombWeapon() {
     applyEraserBombImpact({ x: blast.x, z: blast.z, radius: blast.radius, damage: blast.damage })
 
     // 예전 setExplosions(useState) 커밋 다음 프레임에 마운트됐다 → startDelayFrames 1.
-    const explosion = { id: entry.id, x: blast.x, z: blast.z, radius: blast.radius, age: 0, done: false, bornFrame: frameRef.current, startDelayFrames: 1, clock: null, visual: null }
+    const explosion = { id: entry.id, x: blast.x, z: blast.z, radius: blast.radius, slowField: blast.slowField, age: 0, done: false, bornFrame: frameRef.current, startDelayFrames: 1, clock: null, visual: null }
     resetDustSlot(dustPool.acquire(explosion), explosion)
     explosionsRef.current.push(explosion)
     // Terry 2026-11-15 pick: AD_FX hand-drawn hearts burst out on top of the existing dust explosion.
@@ -236,6 +256,7 @@ export function EraserBombWeapon() {
       target: landTarget,
       damage: w.damage,
       radius: w.radius ?? 1.35,
+      slowField: w.permanentSlowDust === true,
       // 예전 setErasers(useState) 커밋 다음 프레임에 마운트됐다.
       bornFrame: frameRef.current, startDelayFrames: 1, clock: null, visual: null,
       age: 0, exploded: false,

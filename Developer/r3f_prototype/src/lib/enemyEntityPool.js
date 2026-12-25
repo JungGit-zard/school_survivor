@@ -245,6 +245,7 @@ export class EnemyEntityPool {
     this.knockbackY = new Float32Array(MAX_ENEMIES)
     this.knockbackZ = new Float32Array(MAX_ENEMIES)
     this.knockbackTimer = new Float32Array(MAX_ENEMIES)
+    this.slowTimer = new Float32Array(MAX_ENEMIES) // 무기 둔화 남은 시간(ms) — enemySimulation이 걸음에 곱한다
     this.hitFlashTimer = new Float32Array(MAX_ENEMIES)
     this.runDirX = new Float32Array(MAX_ENEMIES)
     this.runDirZ = new Float32Array(MAX_ENEMIES)
@@ -356,10 +357,10 @@ export class EnemyEntityPool {
     if (!this.active[index] || !isStorableFloat(damage) || !Number.isInteger(expectedGeneration)
       || expectedGeneration !== this.generation[index]) return false
     const handler = this._hitHandlers[index]
-    if (handler) handler(damage, impact)
-    else if (this._globalHitDispatcher) this._globalHitDispatcher(index, expectedGeneration, damage, impact)
-    else return false
-    return true
+    // 처리기가 false를 돌려주면 막힌 타격이다(벽 뒤) — 무기가 맞힌 것으로 세지 않는다.
+    if (handler) return handler(damage, impact) !== false
+    if (this._globalHitDispatcher) return this._globalHitDispatcher(index, expectedGeneration, damage, impact) !== false
+    return false
   }
 
   spawn(source) {
@@ -456,6 +457,7 @@ export class EnemyEntityPool {
     this.knockbackY[index] = knockbackY
     this.knockbackZ[index] = knockbackZ
     this.knockbackTimer[index] = knockbackTimer
+    this.slowTimer[index] = 0
     this.hitFlashTimer[index] = hitFlashTimer
     this.runDirX[index] = runLength > 1e-8 ? runDirX / runLength : 1
     this.runDirZ[index] = runLength > 1e-8 ? runDirZ / runLength : 0

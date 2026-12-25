@@ -6,6 +6,7 @@ import {
 import { WEAPON_CATALOG } from './weaponCatalog.js'
 import { enemyBodies as globalEnemyBodies, enemyPool, enemySimulationRuntime } from './refs.js'
 import { applyEnemyHit, captureEnemyGeneration, isEnemyHitLive } from './weaponCollision.js'
+import { isPlayerWeaponSightBlocked } from './weaponTargeting.js'
 
 function rb(x, z, alive = true) {
   return {
@@ -262,6 +263,7 @@ describe.each(['onigiri', 'miniRosari'])('%s confirmed flight rules (2026-11-02)
 
 // 2026-11-13 성능 완화: 다음 표적 찾기가 풀 150칸 전체 대신 적 시뮬레이션의 공간 격자(사거리 상자 안 셀)만
 // 본다. 고르는 적은 예전 전체 순회와 **완전히 같아야** 한다 — 아래는 예전 구현을 그대로 옮긴 기준 함수다.
+// 2026-12-25: 벽 뒤(맞아도 피해가 없는) 좀비는 둘 다 건너뛴다.
 function referenceFindNearestUnhitEnemy(enemyBodies, fromX, fromZ, hitSet, range) {
   let poolIndex = -1
   let minDSq = range * range
@@ -271,7 +273,7 @@ function referenceFindNearestUnhitEnemy(enemyBodies, fromX, fromZ, hitSet, range
     const dx = enemyPool.posX[index] - fromX
     const dz = enemyPool.posZ[index] - fromZ
     const dSq = dx * dx + dz * dz
-    if (dSq < minDSq) { minDSq = dSq; poolIndex = index }
+    if (dSq < minDSq && !isPlayerWeaponSightBlocked(enemyPool.proxies[index].translation())) { minDSq = dSq; poolIndex = index }
   }
   let special = null
   enemyBodies.forEach((rb, enemyId) => {
@@ -281,7 +283,7 @@ function referenceFindNearestUnhitEnemy(enemyBodies, fromX, fromZ, hitSet, range
     const dx = t.x - fromX
     const dz = t.z - fromZ
     const dSq = dx * dx + dz * dz
-    if (dSq < minDSq) { minDSq = dSq; special = { rb, enemyId } }
+    if (dSq < minDSq && !isPlayerWeaponSightBlocked(t)) { minDSq = dSq; special = { rb, enemyId } }
   })
   if (special) return { ...special, generation: captureEnemyGeneration(special.rb) }
   if (poolIndex < 0) return null

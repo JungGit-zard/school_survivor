@@ -197,7 +197,11 @@ function hitChibikoEnemy(entry, rb, generation, onExpire) {
   const impact = entry.impact
   impact.critChance = critChance
   impact.critMultiplier = critMultiplier
-  if (!applyEnemyHit(rb, generation, damage, impact)) return false
+  if (!applyEnemyHit(rb, generation, damage, impact)) {
+    // 벽에 막혔다 — 노리던 좀비면 소리 없이 사라지고, 지나가던 좀비면 그냥 지나간다.
+    if (rb === resolveWeaponTarget(entry.target.index, entry.target.generation, entry.target.special)) onExpire(entry)
+    return false
+  }
   entry.hit = true
   emitSfx({ id: 'chibikoHit', volume: 0.42 })
   onExpire(entry)

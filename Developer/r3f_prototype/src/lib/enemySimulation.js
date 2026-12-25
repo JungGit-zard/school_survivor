@@ -653,6 +653,24 @@ export function findNearestFreeEnemyPositionInto(out, x, z, radius, obstacles, o
   return false
 }
 
+// 사방이 막힌 틈에 갇혔나: 맞닿은 소품 어느 면을 따라서도 0.1u를 못 간다. 맵 끝도 막힌 것으로 본다(스3 기구 더미와 왼쪽 벽 사이). 순간이동 회복은 이때만 쓴다.
+// 방향은 월드 축이 아니라 소품의 면에 맞춘다 — 몸 폭만 한 비스듬한 틈(스3 기구 더미, 여유 1.3mm)은 면과 나란히만 빠져나온다.
+function isEnclosedByObstacles(x, z, radius, obstacles, obstacleCount, halfX, halfZ, allowOuterBounds) {
+  const blocked = (px, pz) => (!allowOuterBounds && (Math.abs(px) > halfX - radius || Math.abs(pz) > halfZ - radius))
+    || collidesEnemyObstacle(px, pz, radius, obstacles, obstacleCount)
+  let touched = false
+  for (let index = 0; index < obstacleCount; index += 1) {
+    const obstacle = obstacles[index]
+    if (!touchesEnemyObstacle(obstacle, x, z, radius + 0.1)) continue
+    touched = true
+    const alongX = obstacleCos(obstacle) * 0.1
+    const alongZ = obstacleSin(obstacle) * 0.1
+    if (!blocked(x + alongX, z - alongZ) || !blocked(x - alongX, z + alongZ)
+      || !blocked(x + alongZ, z + alongX) || !blocked(x - alongZ, z - alongX)) return false
+  }
+  return touched
+}
+
 export function moveEnemyWithObstacleSlideInto(out, x, z, velocityX, velocityZ, delta, radius, obstacles, obstacleCount, halfX, halfZ, allowOuterBounds = false, tangentSign = 1) {
   const fullX = x + velocityX * delta
   const fullZ = z + velocityZ * delta
@@ -701,7 +719,7 @@ export function moveEnemyWithObstacleSlideInto(out, x, z, velocityX, velocityZ, 
 // 곧은 이동이 장애물에 막혀 추격 방향 진척이 거의 없을 때 막은 면의 접선을 따라 로사리로 가는 가까운 끝(이어 붙은
 // 노점 줄이면 줄 끝 = 골목 틈)으로 돌아가고, 틈을 지나 곧은 이동이 다시 풀리면 직선 추격으로 돌아간다.
 // 고른 쪽은 OBSTACLE_STEER_COMMIT_MS 동안 유지하고(모서리 떨림 방지), 유지 중에는 풀림 기준을 더 높게 본다(히스테리시스).
-// 프레임 할당 없음, 길 찾기 격자 없음: 막힌 좀비 하나당 장애물 목록 한 바퀴 + 산술 몇 개다. 스1~7은 이 경로를 타지 않는다.
+// 프레임 할당 없음, 길 찾기 격자 없음: 막힌 좀비 하나당 장애물 목록 한 바퀴 + 산술 몇 개다. 스1~7은 1.2초 넘게 꼼짝 못 한 몸만 이 경로를 잠깐 탄다.
 export const OBSTACLE_STEER_TRIGGER_PROGRESS = 0.3
 export const OBSTACLE_STEER_RELEASE_PROGRESS = 0.85
 export const OBSTACLE_STEER_COMMIT_MS = 700
@@ -719,6 +737,9 @@ export function isObstacleSteerStage(stageId) {
 // (다시 세일로 돌아가지 않는다). 보스가 부른 손님(판매처 없음 = 번호가 shopCount 이상, lib/expansionSpawns.js bossSummonSaleTag)의 목표는
 // 부른 순간 로사리 자리라, 그 자리 chaseWithinUnits 안에 닿아도 보통 추격이다(빈 자리에 서 있지 않는다).
 // 값은 스테이지 flashSale 데이터(crowdSpeedMultiplier · crowdChasePlayerWithinUnits). 표식이 없는 슬롯·스테이지는 이 경로를 타지 않는다.
+const HIT_FLASH_GAP_MS = 140 // 피격 번쩍임(90ms) 뒤 쉬는 시간. 보스는 Enemy.jsx에 같은 값.
+// 무기 둔화(pool.slowTimer) 동안의 걸음 배율.
+export const WEAPON_SLOW_MULTIPLIER = 0.5
 const SALE_CROWD_DEFAULTS = Object.freeze({ speedMultiplier: 1, chaseWithinUnits: 0, shopCount: 0 })
 let saleCrowdParamCacheId = null
 let saleCrowdParamCache = SALE_CROWD_DEFAULTS
@@ -996,7 +1017,11 @@ export class EnemySimulationRuntime {
       // 풀 스폰 직후 첫 step(spawnTimer 0)에서 등장음. 타입별 등장음이 없으면 작은 공용 '펑'.
       if (pool.spawnTimer[index] === 0) cueEnemySpawnSfx(type, pool.posX[index], pool.posZ[index], playerX, playerZ)
       pool.spawnTimer[index] += deltaMs
-      pool.hitFlashTimer[index] = Math.max(0, pool.hitFlashTimer[index] - deltaMs)
+      // >0 번쩍이는 중, <0 쉬는 중, 0 = 다시 번쩍일 수 있음. 쉼이 없으면 0.15초마다 맞는 좀비(학생용 랜턴)가 내내 하얗다 — 보스(Enemy.jsx)와 같은 규칙.
+      if (pool.hitFlashTimer[index] !== 0) {
+        const flashLeft = pool.hitFlashTimer[index] - deltaMs
+        pool.hitFlashTimer[index] = flashLeft > -HIT_FLASH_GAP_MS ? flashLeft : 0
+      }
       pool.hitCooldown[index] = Math.max(0, pool.hitCooldown[index] - deltaMs)
       pool.attackCooldown[index] = Math.max(0, pool.attackCooldown[index] - deltaMs)
       if (pool.stateTimer[index] > 0) pool.stateTimer[index] = Math.max(0, pool.stateTimer[index] - deltaMs)
@@ -1071,7 +1096,9 @@ export class EnemySimulationRuntime {
       // 잠든 E91 미믹(바닥 책)과 예고·돌진 중인 E92 머리는 넉백으로 날아가지 않는다 — 자리가 고정이다.
       // 미믹은 맞으면 이번 걸음에서 깨어난다(그 뒤로는 넉백을 다시 받는다). 머리의 예고선은 시작 순간 자리·방향으로 그려져 있다.
       // 2026-11-17: E102 의자(예고·활주·표류)와 E100 떡(웅크림·도약·매달림)도 같은 이유로 넉백을 받지 않는다(isLineLocked).
-      if (pool.knockbackTimer[index] > 0 && (type === E91_CODE && novel2.isDormant(index) || novel2.isLineLocked(pool, index))) {
+      // 2026-12-25: E89 지휘(동결·돌진)와 E98 흡입 중에는 이동을 그쪽이 정한다 — 넉백을 남겨 두면 끝난 뒤 맞지도 않았는데 뒤로 튕긴다.
+      if (pool.knockbackTimer[index] > 0 && (type === E91_CODE && novel2.isDormant(index) || novel2.isLineLocked(pool, index)
+        || novel2.isCommanded(index) || novel2.isBeingEaten(pool, index))) {
         pool.knockbackTimer[index] = 0
       }
       if (isScreenRunner(type)) {
@@ -1250,7 +1277,7 @@ export class EnemySimulationRuntime {
           state = ENEMY_STATE_CHARGE
           pool.state[index] = state
           pool.stateTimer[index] = E05_CHARGE_MS
-          pool.runDirX[index] = nx || 1
+          pool.runDirX[index] = nx || nz ? nx : 1 // 기본 방향은 완전히 겹쳤을 때만(nx만 0 = 정확히 위·아래)
           pool.runDirZ[index] = nz
         }
         if (state === ENEMY_STATE_CHARGE && (distance <= contactDistance(type) || pool.stateTimer[index] <= 0)) {
@@ -1323,6 +1350,14 @@ export class EnemySimulationRuntime {
       if (novel2SpeedMul !== 1 && !preserveFacing && !scriptedMove) {
         velocityX *= novel2SpeedMul
         velocityZ *= novel2SpeedMul
+      }
+      // 무기 둔화(학생용 랜턴·지우개 폭탄 영구 Lv10). 위와 같은 이유로 일반 걸음에만 곱한다. 보스·마틸다는 풀 밖이라 느려지지 않는다.
+      if (pool.slowTimer[index] > 0) {
+        pool.slowTimer[index] = Math.max(0, pool.slowTimer[index] - deltaMs)
+        if (!preserveFacing && !scriptedMove) {
+          velocityX *= WEAPON_SLOW_MULTIPLIER
+          velocityZ *= WEAPON_SLOW_MULTIPLIER
+        }
       }
       if (sightBlocked && sightBlocked[index] && !isScreenRunner(type) && !preserveFacing) {
         const side = ((index + generation) & 1) === 0 ? 1 : -1
@@ -1404,7 +1439,7 @@ export class EnemySimulationRuntime {
           obstacles, obstacleCount, halfX, halfZ, allowOuterBounds, tangentSign)
         nextX = this._positionScratch.x
         nextZ = this._positionScratch.z
-        if (obstacleSteer) {
+        if (obstacleSteer || pool.steerMs[index] > 0) {
           if (pool.steerMs[index] > 0) {
             pool.steerMs[index] = Math.max(0, pool.steerMs[index] - deltaMs)
             if (pool.steerMs[index] === 0) pool.steerSign[index] = 0
@@ -1499,13 +1534,21 @@ export class EnemySimulationRuntime {
           pool.detourSign[index] = ((index + generation) & 1) === 0 ? 1 : -1
           pool.detourMs[index] = 420
         }
-        if (pool.stuckMs[index] >= ENEMY_STUCK_RECOVERY_MS
-          && findNearestFreeEnemyPositionInto(this._positionScratch, posX, posZ, radius,
-            obstacles, obstacleCount, halfX, halfZ, allowOuterBounds, radius * 2 + 0.18, true)) {
-          nextX = this._positionScratch.x
-          nextZ = this._positionScratch.z
-          pool.stuckMs[index] = 0
-          pool.detourMs[index] = 0
+        if (pool.stuckMs[index] >= ENEMY_STUCK_RECOVERY_MS) {
+          const enclosed = isEnclosedByObstacles(posX, posZ, radius, obstacles, obstacleCount, halfX, halfZ, allowOuterBounds)
+          if (!enclosed && pool.stuckMs[index] < ENEMY_STUCK_RECOVERY_MS * 3) {
+            // 소품 모서리나 무리에 몰려 선 몸: 위 가장자리 돌기를 이 몸에만 잠깐 켜서 걸어 나오게 한다(모든 스테이지).
+            // 예전엔 바로 아래 순간이동이 로사리 눈앞의 좀비를 맵 왼쪽 위 구석으로 보냈다(2026-12-25, 스4 한 판에 15마리).
+            pool.steerMs[index] = OBSTACLE_STEER_COMMIT_MS
+            pool.detourMs[index] = 0
+            // 그래도 3.6초를 못 나오면(맵 구석, 소품과 무리 사이) 바로 옆 빈 곳으로 한 걸음 옮긴다. 영영 낀 채로 두지 않는다.
+          } else if (findNearestFreeEnemyPositionInto(this._positionScratch, posX, posZ, radius,
+            obstacles, obstacleCount, halfX, halfZ, allowOuterBounds, radius * 2 + 0.18, enclosed)) {
+            nextX = this._positionScratch.x
+            nextZ = this._positionScratch.z
+            pool.stuckMs[index] = 0
+            pool.detourMs[index] = 0
+          }
         }
       } else if (!overlapAfterMove) {
         pool.stuckMs[index] = 0
@@ -1556,7 +1599,7 @@ export class EnemySimulationRuntime {
     pool.hp[index] = Math.max(0, pool.hp[index] - damage)
     // E101 복사기 "용지 걸림"(4초 안 최대 HP 20% → 2.5초 경직). 피해 배율은 없다(보상 판정과 어긋나지 않게).
     if (pool.type[index] === E101_CODE) this._novel2.noteCopierDamage(pool, index, damage)
-    pool.hitFlashTimer[index] = 90
+    if (pool.hitFlashTimer[index] === 0) pool.hitFlashTimer[index] = 90
     pool.knockbackX[index] = knockbackX
     pool.knockbackZ[index] = knockbackZ
     pool.knockbackTimer[index] = knockbackMs

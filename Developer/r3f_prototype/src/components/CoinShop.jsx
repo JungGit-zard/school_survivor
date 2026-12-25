@@ -5,6 +5,7 @@ import WeaponPermanentUpgradeList from './WeaponPermanentUpgradeList.jsx'
 import { schoolButton, schoolPanel, uiBorders, uiPalette, uiType, warningSticker } from '../lib/uiStyle.js'
 import { useT } from '../lib/i18n.js'
 import PopupMascotTitle from './PopupMascotTitle.jsx'
+import ProgressMissingNotice, { useProgressMissing } from './ProgressMissingNotice.jsx'
 import { useEscapeToClose } from '../lib/useEscapeToClose.js'
 import { isLongUnspaced } from '../lib/unspacedTitle.js'
 import { useAuthStore } from '../store/useAuthStore.js'
@@ -43,6 +44,8 @@ export default function CoinShop({ onBack, backLabel, onGoToTitle, onOpenWeaponD
   const goldTotal = useGameStore((s) => s.goldTotal)
   // 게스트는 영구 강화를 살 수 없다(store가 거절). 단추를 잠그고 이유를 한 줄로 알린다.
   const signInRequired = useAuthStore((s) => !s.user)
+  // 로그인했어도 진행도를 불러오기 전에는 store가 거절한다 — 같은 방식으로 잠그고 이유를 알린다.
+  const progressMissing = useProgressMissing()
   const [activeTab, setActiveTab] = useState('passive')
 
   return (
@@ -81,10 +84,11 @@ export default function CoinShop({ onBack, backLabel, onGoToTitle, onOpenWeaponD
       </div>
 
       {signInRequired && <p role="note" data-testid="coinshop-login-required" style={styles.loginNotice}>{t('shop.reason.loginRequired')}</p>}
+      <ProgressMissingNotice status={progressMissing} style={styles.loginNotice} />
 
       {activeTab === 'passive'
-        ? <PassiveUpgradeList style={styles.list} signInRequired={signInRequired} />
-        : <WeaponPermanentUpgradeList style={styles.list} onOpenUnlockDetails={onOpenWeaponDetails} signInRequired={signInRequired} />}
+        ? <PassiveUpgradeList style={styles.list} signInRequired={signInRequired} progressMissing={!!progressMissing} />
+        : <WeaponPermanentUpgradeList style={styles.list} onOpenUnlockDetails={onOpenWeaponDetails} signInRequired={signInRequired} progressMissing={!!progressMissing} />}
 
       <button type="button" className="coinshop-back" data-ui-sfx="close" style={styles.backButton} onClick={onBack}>
         {backLabel ?? t('back.toResult')}

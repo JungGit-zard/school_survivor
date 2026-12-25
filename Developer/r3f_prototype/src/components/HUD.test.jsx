@@ -36,7 +36,8 @@ import { setScientificNotation } from '../lib/numberFormat.js'
 import { getRankingScore } from '../lib/rankingScorePolicy.js'
 import { subscribeSfx } from '../lib/sfxEvents.js'
 import { resetCriticalScreenShakeForTest, subscribeWholeScreenCriticalShake } from '../lib/criticalScreenShake.js'
-import { UPGRADE_EFFECTS } from '../lib/upgrades.js'
+import { UPGRADE_EFFECTS, applyChibikoAllWeaponBoost, applyUpgradeToWeapon, isUpgradeAvailable } from '../lib/upgrades.js'
+import { applyWeaponPermanentUpgradesToBaseWeapon, getChibikoAllWeaponBoost } from '../lib/weaponPermanentUpgrades.js'
 import { installProgressTransactionTestClient } from '../../test/progressTransactionClient.js'
 
 const TEST_STUDIO_USER = { uid: 'hud-test-user' }
@@ -382,6 +383,36 @@ describe('upgrade choice filtering', () => {
     expect(getUpgradeChoiceDesc({ key: 'acquireBell', desc: '벨 스킬 해금' })).toBe('벨 스킬 획득')
   })
 
+  it('카드에 적힌 최대치는 한 판에서 실제로 닿는 값이다 (ko·en·ja)', () => {
+    // 카드는 무기 레벨마다 정해진 한 장씩만 뜬다. 영구 강화 Lv10과 치비코 응원까지 다 모은 판의 마지막 값과 견준다.
+    const finished = (id) => {
+      const cards = UPGRADES.filter(({ key }) => UPGRADE_EFFECTS[key].weapon === id && UPGRADE_EFFECTS[key].kind !== 'acquire')
+      let weapon = { ...applyWeaponPermanentUpgradesToBaseWeapon(id, WEAPON_CATALOG[id].base, 10), active: true, level: 1 }
+      while (weapon.level < 5) {
+        const owned = { [id]: weapon }
+        const [card] = limitDuplicateWeaponUpgradeOptions(cards.filter(({ key }) => isUpgradeAvailable(UPGRADE_EFFECTS[key], 50, owned)), owned)
+        weapon = applyUpgradeToWeapon(weapon, UPGRADE_EFFECTS[card.key])
+      }
+      return applyChibikoAllWeaponBoost(weapon, getChibikoAllWeaponBoost(10))
+    }
+    const wrong = []
+    let checked = 0
+    for (const locale of ['ko', 'en', 'ja']) {
+      setLocale(locale)
+      for (const option of UPGRADES) {
+        const effect = UPGRADE_EFFECTS[option.key]
+        const max = getUpgradeChoiceDesc(option)?.match(/(?:최대|max|最大) ?(\d+(?:\.\d+)?)/)?.[1]
+        if (!max || !effect.weapon || effect.kind === 'acquire') continue
+        checked += 1
+        const stat = effect.weapon === 'onigiri' ? 'bounces' : effect.stat
+        const reached = finished(effect.weapon)[stat] / (stat.endsWith('Ms') ? 1000 : 1)
+        if (Number(max) !== Math.round(reached * 10) / 10) wrong.push(`${locale} ${option.key}: 글 ${max}, 실제 ${reached}`)
+      }
+    }
+    expect(wrong).toEqual([])
+    expect(checked).toBe(12 * 3)
+  })
+
   it('translates Hanako upgrade copy through the locale dictionaries', () => {
     const option = {
       key: 'acquireHanako',
@@ -395,7 +426,7 @@ describe('upgrade choice filtering', () => {
 
     setLocale('ja')
     expect(getUpgradeChoiceLabel(option)).toBe('ハナコ 獲得')
-    expect(getUpgradeChoiceDesc(option)).toBe('20秒ごとに失った体力の15%回復・クリティカル威力 +10%')
+    expect(getUpgradeChoiceDesc(option)).toBe('チビコが必要・20秒ごとに失った体力の15%回復・クリティカル威力 +10%')
   })
 
   it('shows the box cutter crit card as +4% in every shipped locale', () => {

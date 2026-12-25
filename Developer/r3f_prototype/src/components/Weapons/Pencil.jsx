@@ -136,8 +136,10 @@ function tryPencilHit(entry, rb, generation, index, special, onExpire) {
   const impact = entry.impact
   impact.critChance = critChance
   impact.critMultiplier = critMultiplier
-  if (!applyEnemyHit(rb, generation, damage, impact)) return false
+  // 벽 뒤라 막힌 표적도 놓아준다 — 놓지 않으면 연필이 그 좀비를 맴돈다.
+  const hit = applyEnemyHit(rb, generation, damage, impact)
   releasePencilHomingTargetAfterHit(entry.target, index, generation, special)
+  if (!hit) return false
   const slot = entry.hitCount
   if (slot < entry.hitIndices.length) {
     entry.hitIndices[slot] = index

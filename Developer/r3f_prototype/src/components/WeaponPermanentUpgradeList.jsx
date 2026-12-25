@@ -52,7 +52,7 @@ const WEAPON_PERMANENT_ICON_SRC = {
 }
 
 // signInRequired: PassiveUpgradeList와 같은 이유(게스트 구매는 store가 언제나 거절) — 게스트에게는 「로그인 필요」로 잠가 보인다.
-export default function WeaponPermanentUpgradeList({ style, onOpenUnlockDetails, signInRequired = false }) {
+export default function WeaponPermanentUpgradeList({ style, onOpenUnlockDetails, signInRequired = false, progressMissing = false }) {
   const t = useT()
   const goldTotal = useGameStore((s) => s.goldTotal)
   const passiveVersion = useGameStore((s) => s.passiveVersion)
@@ -88,6 +88,7 @@ export default function WeaponPermanentUpgradeList({ style, onOpenUnlockDetails,
             price={price}
             canAfford={canAfford}
             signInRequired={signInRequired}
+            progressMissing={progressMissing}
             onBuy={() => emitUiSfx(purchaseWeaponPermanentUpgrade(id)?.ok ? 'purchase' : 'denied')}
             onOpenUnlockDetails={onOpenUnlockDetails}
           />
@@ -97,7 +98,7 @@ export default function WeaponPermanentUpgradeList({ style, onOpenUnlockDetails,
   )
 }
 
-function WeaponPermanentCard({ plan, unlocked, currentLevel, isMax, price, canAfford, signInRequired = false, onBuy, onOpenUnlockDetails }) {
+function WeaponPermanentCard({ plan, unlocked, currentLevel, isMax, price, canAfford, signInRequired = false, progressMissing = false, onBuy, onOpenUnlockDetails }) {
   const next = plan.levels[Math.min(currentLevel + 1, plan.maxLevel)]
   const current = currentLevel > 0 ? plan.levels[currentLevel] : null
   const iconSrc = WEAPON_PERMANENT_ICON_SRC[plan.id]
@@ -112,8 +113,8 @@ function WeaponPermanentCard({ plan, unlocked, currentLevel, isMax, price, canAf
     buttonLabel = translate('common.max')
     disabled = true
     buttonStyle = styles.maxButton
-  } else if (signInRequired) {
-    buttonLabel = translate('shop.short.loginRequired')
+  } else if (signInRequired || progressMissing) {
+    buttonLabel = translate(signInRequired ? 'shop.short.loginRequired' : 'shop.short.blocked')
     disabled = true
     buttonStyle = styles.insufficientButton
   } else if (!canAfford) {

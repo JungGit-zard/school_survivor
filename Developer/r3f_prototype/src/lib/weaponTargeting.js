@@ -139,6 +139,8 @@ const sharedForwardConeImpact = {
   critChance: undefined,
   critMultiplier: undefined,
   vfxKey: undefined,
+  slowChance: undefined,
+  slowMs: undefined,
 }
 
 // 정렬 삽입도 고정 버퍼에서만 수행한다. 이 함수는 프레임 루프에서 새 배열/객체를 만들지 않는다.
@@ -610,6 +612,8 @@ export function applyForwardConeDamage({
   critChance,
   critMultiplier,
   vfxKey,
+  slowChance,
+  slowMs,
 }) {
   if (!Number.isFinite(damage) || !Number.isFinite(length) || length <= 0) return 0
   let hits = 0
@@ -628,6 +632,8 @@ export function applyForwardConeDamage({
     impact.critChance = critChance
     impact.critMultiplier = critMultiplier
     impact.vfxKey = vfxKey
+    impact.slowChance = slowChance
+    impact.slowMs = slowMs
     if (applyEnemyHit(rb, generation, damage, impact)) hits += 1
   }
   return hits

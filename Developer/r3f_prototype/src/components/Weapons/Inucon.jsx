@@ -361,7 +361,6 @@ export const INUCON_COMPANION_SCALE = 0.36
 export const INUCON_FOOT_MODEL_Y = -0.51
 export const INUCON_GROUND_Y = 0.225
 export const INUCON_PUSH_VFX_DURATION_MS = 420
-export const INUCON_PUSH_VFX_RING_RADIUS_MULTIPLIER = 1
 
 function setInuconPushEffectOpacity(object, opacity) {
   if (!object) return
@@ -369,10 +368,10 @@ function setInuconPushEffectOpacity(object, opacity) {
   for (const child of object.children ?? []) setInuconPushEffectOpacity(child, opacity)
 }
 
+// 밀어낸 순간 네 방향에 뜨는 작은 뿔. 뿔이 선 거리 = 실제로 미는 반경. 예전에는 로자리 둘레에 고리 두 개도 그렸는데,
+// 무리 속에서는 0.25초마다 다시 시작해 발밑에 고리가 내내 떠 있었다(로자리 발밑 고리 금지 — 2026-12-25 뺐다).
 function InuconPushEffect({ token = 0, radius = 0 }) {
   const groupRef = useRef(null)
-  const ringRef = useRef(null)
-  const flashRef = useRef(null)
   const lastTokenRef = useRef(token)
   const elapsedMsRef = useRef(INUCON_PUSH_VFX_DURATION_MS)
 
@@ -393,28 +392,12 @@ function InuconPushEffect({ token = 0, radius = 0 }) {
     }
 
     group.position.set(playerPos.x, 0.17, playerPos.z)
-    const pulse = Math.sin(t * Math.PI)
     const opacity = Math.max(0, 1 - t) * 0.82
     setInuconPushEffectOpacity(group, opacity)
-    if (ringRef.current) {
-      const ringScale = INUCON_PUSH_VFX_RING_RADIUS_MULTIPLIER * (0.22 + t * 0.78)
-      ringRef.current.scale.setScalar(Math.max(0.01, radius * ringScale))
-    }
-    if (flashRef.current) {
-      flashRef.current.scale.setScalar(Math.max(0.01, radius * (0.16 + pulse * 0.18)))
-    }
   })
 
   return (
     <group ref={groupRef} visible={false} position={[0, 0.17, 0]} userData={{ studioNonFocusable: true, studioNonTunable: true }}>
-      <mesh ref={ringRef} rotation={[-Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[1, 0.035, 10, 64]} />
-        <meshBasicMaterial color="#fff4a8" transparent opacity={0} depthWrite={false} toneMapped={false} />
-      </mesh>
-      <mesh ref={flashRef} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.58, 1, 48]} />
-        <meshBasicMaterial color="#ffcf5a" transparent opacity={0} depthWrite={false} toneMapped={false} />
-      </mesh>
       {[0, Math.PI / 2, Math.PI, Math.PI * 1.5].map((angle) => (
         <mesh key={angle} position={[Math.sin(angle) * radius, 0.02, Math.cos(angle) * radius]} rotation={[0, angle, 0]}>
           <coneGeometry args={[0.085, 0.28, 4]} />

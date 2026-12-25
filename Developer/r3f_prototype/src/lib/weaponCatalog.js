@@ -9,7 +9,7 @@
 // Sentinel for weapons that are always unlocked.
 import { PENCIL_FIRE_RANGE_WORLD_UNITS } from './gameplayUnits.js'
 import { TUMBLER_SUSTAINED_MULTIPLIER } from './tumblerFalloff.js'
-import { SINGLE_PROJECTILE_COOLDOWN_START_MS } from './singleProjectileCycle.js'
+import { SINGLE_PROJECTILE_COOLDOWN_START_MS, SINGLE_PROJECTILE_SPEED } from './singleProjectileCycle.js'
 
 export const STARTER = 'starter'
 
@@ -113,7 +113,7 @@ export const WEAPON_CATALOG = {
     // 한 사이클(수명 + 대기)이 예전 5초 투척 간격보다 훨씬 길어져 한 방을 75→230으로 올렸다 — 레벨별 유효 DPS를
     // 94452e62(화면 3개, 5초)와 ±9% 안으로 맞춘 값이다(levelmini 2026-11-22 저녁, 표는 upgrades.js).
     // singleProjectile: 마틸다 HP 추정기(playerDpsEstimate.js)가 사이클(수명 + 대기) 기준으로 센다.
-    base: { damage: 230, cooldown: SINGLE_PROJECTILE_COOLDOWN_START_MS, bounces: 3, bounceRange: 4.5, range: 18, critChance: 0.08, critMultiplier: 1.5, singleProjectile: true },
+    base: { damage: 230, cooldown: SINGLE_PROJECTILE_COOLDOWN_START_MS, bounces: 3, bounceRange: 4.5, range: 18, flightSpeed: SINGLE_PROJECTILE_SPEED, critChance: 0.08, critMultiplier: 1.5, singleProjectile: true },
     unlockConditions: [{ type: 'totalKills', value: 700 }],
     minLevelToAppear: 6,
   },

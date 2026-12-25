@@ -152,6 +152,7 @@ export const STAGE3_ARENA = {
   wallColor: '#e3e7ee',
   wallStripeColor: '#4f8a79',
   wallHeight: 2.6,
+  frontWallHeight: 0.6, // 카메라 쪽(+z) 벽. 2.6이면 맵 아래 끝에 선 로자리를 통째로 가린다(2026-12-25).
   wallThickness: 0.4,
   wallStripeHeight: 0.55,
 }
@@ -746,7 +747,7 @@ function Stage3Arena({ stageId = 'stage3' }) {
 
   const walls = [
     // 앞/뒤 벽 (z = ±halfZ)
-    { pos: [0, A.wallHeight / 2, halfZ], size: [halfX * 2 + A.wallThickness, A.wallHeight, A.wallThickness] },
+    { pos: [0, A.frontWallHeight / 2, halfZ], size: [halfX * 2 + A.wallThickness, A.frontWallHeight, A.wallThickness] },
     { pos: [0, A.wallHeight / 2, -halfZ], size: [halfX * 2 + A.wallThickness, A.wallHeight, A.wallThickness] },
     // 좌/우 벽 (x = ±halfX)
     { pos: [halfX, A.wallHeight / 2, 0], size: [A.wallThickness, A.wallHeight, halfZ * 2 + A.wallThickness] },

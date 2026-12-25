@@ -243,6 +243,7 @@ export function abacusBeadAlongHit(s, h, t, x, z, pad = BOSS_SPECIAL_PLAYER_RADI
   const along = (x - s.originXZ[0]) * Math.sin(angle) + (z - s.originXZ[1]) * Math.cos(angle)
   const head = abacusBeadAlong(s, h, t)
   const tail = abacusBeadAlong(s, h, t - ABACUS_HIT_LOOKBACK_MS)
+  if (tail >= (s.rayLengthsUnits?.[h.index] ?? s.rangeUnits)) return false // 노점에 막힌 직선: 알은 그 면에 닿는 순간 사라졌다
   const r = s.beadRadiusUnits + pad
   return along >= tail - r && along <= head + r
 }

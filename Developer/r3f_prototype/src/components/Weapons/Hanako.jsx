@@ -164,7 +164,8 @@ export function HanakoWeapon() {
 
     if (now - lastHealAtRef.current >= HANAKO_HEAL_INTERVAL_MS) {
       const player = useGameStore.getState().player
-      const healAmount = computeHanakoHealAmount(player.hp, player.maxHp, weapons.hanako?.level)
+      // 교감 결재 도장(+5%)은 하나코에게 피해가 없으니 회복량에 곱한다. 배수는 스토어가 무기에 남긴다(applyBossPassiveDamageToBaseWeapon).
+      const healAmount = computeHanakoHealAmount(player.hp, player.maxHp, weapons.hanako?.level) * (weapons.hanako?.bossPassiveDamageMultiplier ?? 1)
       lastHealAtRef.current = now
       if (healAmount > 0) {
         healPlayer(healAmount)

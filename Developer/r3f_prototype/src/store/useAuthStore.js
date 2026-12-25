@@ -156,8 +156,9 @@ function startGuestAccountTransfer(user) {
   })
 }
 
+// 실패한 불러오기는 기억하지 않는다. 예전에는 한 번 실패하면 새로고침 전까지 로그인을 눌러도 늘 실패했다(2026-12-23).
 function getAuthClient() {
-  if (!authClientPromise) authClientPromise = createFirebaseAuthClient()
+  if (!authClientPromise) authClientPromise = createFirebaseAuthClient().catch((error) => { authClientPromise = null; throw error })
   return authClientPromise
 }
 

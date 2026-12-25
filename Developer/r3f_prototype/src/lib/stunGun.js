@@ -2,7 +2,7 @@
 // findClosestEnemy(범용, pool+Map 대응, 테스트 완비)를 그대로 재사용하고, 이 파일은
 // stunGun에만 있는 "착탄 지점 기준 체인" 로직만 담당한다.
 import { isEnemyHitLive } from './weaponCollision.js'
-import { createWeaponTargetScratch, resolveWeaponTarget, scanRadiusEnemiesInto } from './weaponTargeting.js'
+import { createWeaponTargetScratch, isPlayerWeaponSightBlocked, resolveWeaponTarget, scanRadiusEnemiesInto } from './weaponTargeting.js'
 
 // stunGun 카탈로그에는 range 스탯이 없다. scanClosestEnemiesInto/findClosestEnemy는
 // Number.isFinite(maxRange)를 요구하므로(Infinity를 넘기면 0 반환) 충분히 큰 유한값을 쓴다.
@@ -41,6 +41,7 @@ export function pickStunGunChainTarget(hitX, hitZ, hitSet, chainRange) {
     const rb = special ?? resolveWeaponTarget(poolIndex, generation, null)
     if (!isEnemyHitLive(rb, generation)) continue
     if (hasStunGunHit(hitSet, rb, generation)) continue
+    if (isPlayerWeaponSightBlocked(rb.translation())) continue // 벽 뒤로는 번져도 피해가 없다
     return { rb, generation }
   }
   return null

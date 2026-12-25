@@ -113,8 +113,7 @@ function createTumblerHarness({ weapon, hitSucceeds = () => true } = {}) {
       current: {
         times: new Float64Array(200),
         generations: new Uint16Array(200),
-        special: new Array(3),
-        specialTimes: new Float64Array(3),
+        special: new WeakMap(),
       },
     },
     hitSeqRef: { current: 0 },

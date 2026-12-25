@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { subscribeWithSelector } from 'zustand/middleware'
-import { MAX_OWNED_WEAPONS, UPGRADE_EFFECTS, applyChibikoAllWeaponBoost, applyUpgradeWithChibikoBoost, isUpgradeAvailable } from '../lib/upgrades.js'
+import { MAX_OWNED_WEAPONS, UPGRADE_EFFECTS, applyChibikoAllWeaponBoost, applyUpgradeWithChibikoBoost, canDiscardForUpgrade, isUpgradeAvailable, removeChibikoAllWeaponBoost } from '../lib/upgrades.js'
 import { resetRuntimeRefs, playerPos } from '../lib/refs.js'
 import { getPlayerStartPosition } from '../lib/playerStartPosition.js'
 import { t } from '../lib/i18n.js'
@@ -2065,9 +2065,8 @@ export const useGameStore = create(
       const effect = UPGRADE_EFFECTS[pendingWeaponReplacement?.upgradeKey]
       const activeCount = Object.values(weapons).filter((weapon) => weapon.active).length
       if (effect?.kind !== 'acquire'
-        || !weapons[discardWeaponId]?.active
         || activeCount !== MAX_OWNED_WEAPONS
-        || !isUpgradeAvailable(effect, player.level, weapons, player)) return false
+        || !canDiscardForUpgrade(effect, discardWeaponId, player.level, weapons, player)) return false
 
       const levels = loadRuntimePassiveLevels()
       const resetWeapon = buildInitialWeapons(levels, {
@@ -2076,7 +2075,10 @@ export const useGameStore = create(
       })[discardWeaponId]
       set((s) => ({
         weapons: {
-          ...s.weapons,
+          // 치비코를 버리면 다른 무기에 얹어 둔 응원(+10~13%)도 같이 끝난다.
+          ...(discardWeaponId === 'chibiko'
+            ? Object.fromEntries(Object.entries(s.weapons).map(([id, weapon]) => [id, removeChibikoAllWeaponBoost(weapon)]))
+            : s.weapons),
           [discardWeaponId]: { ...resetWeapon, active: false, level: 0 },
         },
         pendingWeaponReplacement: null,

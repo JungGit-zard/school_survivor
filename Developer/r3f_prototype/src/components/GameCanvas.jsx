@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Canvas, useStore, useThree } from '@react-three/fiber'
 import { Physics } from '@react-three/rapier'
 import Game from './Game.jsx'
@@ -33,6 +33,7 @@ import { isRacerOverlayOpen, subscribeRacerOverlay } from '../lib/racerOverlaySt
 import { EXPANSION_STAGE_VISUALS } from '../lib/expansionVisuals.js'
 import { t } from '../lib/i18n.js'
 import MatildaKissDeathFx from './MatildaKissDeathFx.jsx'
+import GraphicsLossGuard from './GraphicsLossGuard.jsx'
 import { BONUS_ROUND_SCENES } from './storyCutScenes.jsx'
 import { BUS_RAMPAGE_BOARD_ID, RAMPAGE_SPECIALS } from '../lib/busRampage.js'
 import { getStageClearBonusRound } from '../lib/stageConfig.js'
@@ -124,10 +125,14 @@ export default function GameCanvas({ gameKey, phase }) {
   // 슬테라 레이서 iframe(자체 WebGL)이 떠 있는 동안 게임 렌더를 멈춘다 — 폰에서 WebGL 두 개가 동시에 돌지 않게.
   const racerOverlayOpen = useSyncExternalStore(subscribeRacerOverlay, isRacerOverlayOpen)
   const stage6StoryActive = useStage6StoryActive()
+  // 그림이 끊기면 GraphicsLossGuard가 판을 멈추고 일시정지 창이 말한다. 버스 판에는 일시정지가 없어 여기서 말하고 프레임 루프를 멈춘다.
+  const [graphicsLost, setGraphicsLost] = useState(false)
+  const busGraphicsLost = graphicsLost && busRampageOn
 
   return (
     <>
     {warmupPending && <div data-testid="stage-entry-warmup-loading" style={warmupLoadingStyle}><HudPaintWarmup />{t('loading.game')}</div>}
+    {busGraphicsLost && <div role="status" style={warmupLoadingStyle}>{t('hud.graphicsLostTitle')}</div>}
     <Canvas
       // 살짝 원근(perspective) — 좁은 화각(fov)으로 직교에 가깝되,
       // 상단(먼 쪽)으로 갈수록 아주 미세하게 멀어지는 3D 깊이감을 준다.
@@ -140,11 +145,12 @@ export default function GameCanvas({ gameKey, phase }) {
       shadows
       gl={{ stencil: true }}
       onCreated={onProductCanvasCreated}
-      frameloop={isMatildaContactDeath || warmupPending || racerOverlayOpen ? 'never' : 'always'}
+      frameloop={isMatildaContactDeath || warmupPending || racerOverlayOpen || busGraphicsLost ? 'never' : 'always'}
       style={{ width: '100%', height: '100%', background: canvasBackground, display: 'block', filter: matildaGrayscale ? 'grayscale(1)' : isMatildaContactDeath ? 'grayscale(0)' : 'none', transition: isMatildaContactDeath ? `filter ${MATILDA_KISS_GRAYSCALE_FADE_MS}ms ease` : 'none' }}
     >
       {import.meta.env.DEV && <DevQaHandle />}
       <RedrawFrozenOnResize active={isMatildaContactDeath} />
+      <GraphicsLossGuard onChange={setGraphicsLost} />
       <Physics key={gameKey} gravity={[0, 0, 0]} timeStep={1 / 60} paused={phase !== 'playing'}>
         {/* 버스 판 동안 본편 그림(바닥·로사리·조명·포털 …)을 숨긴다. 숨긴 묶음 안의 조명은 비추지 않으므로 버스 판 장면이 자기 조명을 둔다. */}
         <group visible={!busRampageOn} userData={MAIN_VIEW}>

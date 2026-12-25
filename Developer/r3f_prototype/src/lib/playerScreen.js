@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import * as THREE from 'three'
 import { playerPos } from './refs.js'
 
@@ -29,4 +29,19 @@ export function useDialogueRaised(open, { live = false } = {}) {
     return () => clearInterval(timer)
   }, [open, live])
   return open && raised
+}
+
+// 카메라가 맵 끝에서 멈춰 로자리가 화면 맨 위(상단 띠 자리)나 맨 아래(HP 줄 자리)에 서 있는가: 'top' | 'bottom' | undefined.
+// 들어가는 선과 나오는 선이 달라 경계에서 깜빡이지 않는다. HUD가 이 값으로 그 자리를 비쳐 보이게 한다(카메라는 그대로).
+export function usePlayerEdge() {
+  const [edge, setEdge] = useState()
+  useEffect(() => {
+    const timer = setInterval(() => setEdge((now) => {
+      const { feetY } = playerScreen
+      if (feetY < (now === 'top' ? 0.28 : 0.24)) return 'top'
+      return feetY > (now === 'bottom' ? 0.81 : 0.85) ? 'bottom' : undefined
+    }), 150)
+    return () => clearInterval(timer)
+  }, [])
+  return edge
 }

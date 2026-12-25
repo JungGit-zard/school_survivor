@@ -9,7 +9,7 @@ import * as THREE from 'three'
 import { createMaterialStubs, registerPrewarm } from '../../lib/runtimePrewarm.js'
 import { enemyBodies, enemyPool, playerPos, screenBounds } from '../../lib/refs.js'
 import { useGameStore } from '../../store/useGameStore.js'
-import { applyRadialDamage } from '../../lib/weaponTargeting.js'
+import { applyRadialDamage, isPlayerWeaponSightBlocked } from '../../lib/weaponTargeting.js'
 import { isEnemyHitLive } from '../../lib/weaponCollision.js'
 import { applyEraserBombImpact } from '../../lib/eraserBombImpact.js'
 import { scaleEffectVisual } from '../../lib/effectVisualScale.js'
@@ -93,7 +93,7 @@ export function pickStrikeTargets(strikeCenter, strikeCount) {
     const z = enemyPool.posZ[index]
     const dx = x - playerPos.x
     const dz = z - playerPos.z
-    if (dx * dx + dz * dz > strikeCenterSq) continue
+    if (dx * dx + dz * dz > strikeCenterSq || isPlayerWeaponSightBlocked(enemyPool.proxies[index].translation())) continue // 벽 뒤 낙뢰는 피해가 없다
     candidates.push({ x, z })
   }
   enemyBodies.forEach((rb) => {
@@ -102,7 +102,7 @@ export function pickStrikeTargets(strikeCenter, strikeCount) {
     const t = rb.translation()
     const dx = t.x - playerPos.x
     const dz = t.z - playerPos.z
-    if (dx * dx + dz * dz > strikeCenterSq) return
+    if (dx * dx + dz * dz > strikeCenterSq || isPlayerWeaponSightBlocked(t)) return
     candidates.push({ x: t.x, z: t.z })
   })
   if (candidates.length === 0) return []
@@ -115,12 +115,15 @@ export function pickStrikeTargets(strikeCenter, strikeCount) {
   return candidates.slice(0, Math.max(1, Math.floor(strikeCount)))
 }
 
+// 영구 강화 Lv10 「추가 소형 낙하 타격」: 발사마다 permanentBonusStrikeChance로 작은 낙뢰 하나 더(피해 절반, 반경 60%).
+const STARLINK_SMALL_STRIKE = Object.freeze({ damage: 0.5, radius: 0.6 })
+
 export function createStarlinkStrikeQueue(targets, weapon) {
   const spacingMs = Math.max(0, Number(weapon?.strikeSpacingMs ?? 450))
   return targets.map((target, index) => ({
     ...target,
-    damage: weapon?.damage,
-    radius: weapon?.strikeRadius ?? 1.2,
+    damage: weapon?.damage * (target.small ? STARLINK_SMALL_STRIKE.damage : 1),
+    radius: (weapon?.strikeRadius ?? 1.2) * (target.small ? STARLINK_SMALL_STRIKE.radius : 1),
     critChance: weapon?.critChance,
     critMultiplier: weapon?.critMultiplier,
     delayMs: index * spacingMs,
@@ -383,6 +386,7 @@ export function StarlinkWeapon() {
 
     const targets = pickStrikeTargets(w.strikeCenter ?? 5, w.strikeCount ?? 1)
     if (targets.length === 0) return
+    if (Math.random() < (w.permanentBonusStrikeChance ?? 0)) targets.push({ ...pickStrikeTargets(w.strikeCenter ?? 5, 1)[0], small: true })
 
     lastFireRef.current = now
     emitSfx({ id: 'starlinkFire' })

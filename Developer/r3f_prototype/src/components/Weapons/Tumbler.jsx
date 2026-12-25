@@ -73,7 +73,8 @@ export function TumblerModel({ bodyMeshRef } = {}) {
 
 export function TumblerOrbit() {
   const visualRefs = useRef([])
-  const lastHitRef = useRef({ times: new Float64Array(200), generations: new Uint16Array(200), special: new Array(3), specialTimes: new Float64Array(3) })
+  // special: 풀 밖의 몸(보스·마틸다·도지) → 마지막 타격 시각. 칸 수를 정해 두면 그보다 많이 만난 판에서 넘친 몸이 매 프레임 맞는다.
+  const lastHitRef = useRef({ times: new Float64Array(200), generations: new Uint16Array(200), special: new WeakMap() })
   const targetScratchRef = useRef(createWeaponTargetScratch())
   // 텀블러 전역 타격 순번. 적별이 아니라 "때린 순서"라서 ref 하나면 된다.
   // 실제로 피해가 들어간 타격만 센다(applyEnemyHit이 true를 준 경우).
@@ -166,17 +167,8 @@ export function TumblerOrbit() {
       }
       if (cup < 0) break
       let lastHit = 0
-      let specialSlot = -1
-      if (special) {
-        for (let slot = 0; slot < 3; slot += 1) {
-          if (lastHitRef.current.special[slot] === special || lastHitRef.current.special[slot] === undefined) {
-            if (lastHitRef.current.special[slot] === undefined) lastHitRef.current.special[slot] = special
-            specialSlot = slot
-            lastHit = lastHitRef.current.specialTimes[slot]
-            break
-          }
-        }
-      } else {
+      if (special) lastHit = lastHitRef.current.special.get(special) ?? 0
+      else {
         if (lastHitRef.current.generations[index] !== generation) {
           lastHitRef.current.generations[index] = generation
           lastHitRef.current.times[index] = 0
@@ -193,7 +185,7 @@ export function TumblerOrbit() {
       hitSeqRef.current += 1
       useGameStore.getState().recordMissionEvent({ type: 'weapon_hit', weaponKey: 'tumbler' })
       if (special) {
-        if (specialSlot >= 0) lastHitRef.current.specialTimes[specialSlot] = nowMs
+        lastHitRef.current.special.set(special, nowMs)
       } else lastHitRef.current.times[index] = nowMs
       // 플레이어를 source로 줘서 오로지 바깥쪽(반경 방향)으로만 밀려나게 하고,
       // 우산 폭발과 동일한 세기(knockback 3.0, knockbackMs 220)로 뒤로 밀어낸다.

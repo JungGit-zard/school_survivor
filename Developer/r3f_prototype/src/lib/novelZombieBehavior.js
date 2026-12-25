@@ -334,7 +334,7 @@ export function stepNovelZombieBehavior(pool, index, a, out) {
       pool.state[index] = state
       pool.stateTimer[index] = p.telegraphMs
       if (p.lockDirAtTelegraphStart) {
-        pool.runDirX[index] = nx || 1
+        pool.runDirX[index] = nx || nz ? nx : 1 // 기본 방향은 완전히 겹쳤을 때만(nx만 0 = 정확히 위·아래)
         pool.runDirZ[index] = nz
       }
     }
@@ -346,7 +346,7 @@ export function stepNovelZombieBehavior(pool, index, a, out) {
         pool.state[index] = state
         pool.stateTimer[index] = p.telegraphMs
         if (p.lockDirAtTelegraphStart) {
-          pool.runDirX[index] = nx || 1
+          pool.runDirX[index] = nx || nz ? nx : 1
           pool.runDirZ[index] = nz
         }
       } else {
@@ -364,7 +364,7 @@ export function stepNovelZombieBehavior(pool, index, a, out) {
     pool.stateTimer[index] = p.attackMs
     if (!p.lockDirAtTelegraphStart) {
       // 예고가 끝나는 이 1프레임에 방향을 확정하고, 공격 중에는 다시 추적하지 않는다.
-      pool.runDirX[index] = nx || 1
+      pool.runDirX[index] = nx || nz ? nx : 1
       pool.runDirZ[index] = nz
     }
   }

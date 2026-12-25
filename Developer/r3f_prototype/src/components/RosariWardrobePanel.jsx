@@ -11,6 +11,7 @@ import OutfitIcon from './OutfitIcon.jsx'
 import ButtonCurrencyIcon from './ButtonCurrencyIcon.jsx'
 import { getButtonBalance, getOutfitButtonPrice, isButtonShopOutfitId, purchaseOutfitWithButtons } from '../lib/buttonCurrency.js'
 import PopupMascotTitle from './PopupMascotTitle.jsx'
+import ProgressMissingNotice, { useProgressMissing } from './ProgressMissingNotice.jsx'
 
 const PRO_COLOR = '#16703a'
 const CON_COLOR = '#b3261e'
@@ -108,7 +109,7 @@ function useButtonShop(onBought) {
   return { shop, start, cancel, confirm }
 }
 
-function ButtonShopControls({ outfitId, shop, onStart, onCancel, onConfirm }) {
+function ButtonShopControls({ outfitId, shop, blocked, onStart, onCancel, onConfirm }) {
   const t = useT()
   const price = getOutfitButtonPrice(outfitId)
   const mine = shop?.id === outfitId ? shop : null
@@ -130,9 +131,9 @@ function ButtonShopControls({ outfitId, shop, onStart, onCancel, onConfirm }) {
           type="button"
           data-outfit-buy={outfitId}
           data-ui-sfx="open"
-          disabled={Boolean(shop && shop.step === 'pending')}
+          disabled={blocked || Boolean(shop && shop.step === 'pending')}
           aria-label={t('outfit.shop.buyAria', { name: outfitName(outfitId), price })}
-          style={styles.shopBuy}
+          style={blocked ? styles.shopBuyPending : styles.shopBuy}
           onClick={() => onStart(outfitId)}
         >
           <ButtonCurrencyIcon size={13} />{t('outfit.shop.buy')}
@@ -185,6 +186,7 @@ export default function RosariWardrobeBody({ currentOutfitId, onSelect, saveFail
   const focusedOwned = owned.has(focusedId)
   const focusedWorn = focusedId === currentOutfitId
   const { shop, start, cancel, confirm } = useButtonShop((id) => { setPreviewId(id); onPurchased?.(id) })
+  const progressMissing = useProgressMissing()
   const [wornToast, setWornToast] = useState(null)
   useEffect(() => {
     if (!wornToast) return undefined
@@ -201,6 +203,7 @@ export default function RosariWardrobeBody({ currentOutfitId, onSelect, saveFail
   return (
     <>
       {!dense && !headerBalance && <ButtonBalance />}
+      <ProgressMissingNotice status={progressMissing} style={styles.note} />
       <div role="group" aria-label={t('outfit.wardrobe.listAria')} style={styles.outfitList}>
         {outfits.map((outfit) => {
           const isOwned = owned.has(outfit.id)
@@ -222,7 +225,7 @@ export default function RosariWardrobeBody({ currentOutfitId, onSelect, saveFail
                   <span style={styles.lockedName}><LockIcon />{outfitName(outfit.id)}</span>
                   <span data-outfit-price={price} data-outfit-condition style={styles.priceChip}><ButtonCurrencyIcon size={12} />{outfitUnlockText(outfit.id)}</span>
                 </button>
-                <ButtonShopControls outfitId={outfit.id} shop={shop} onStart={start} onCancel={cancel} onConfirm={confirm} />
+                <ButtonShopControls outfitId={outfit.id} shop={shop} blocked={!!progressMissing} onStart={start} onCancel={cancel} onConfirm={confirm} />
               </div>
             )
           }

@@ -185,4 +185,19 @@ describe('Matilda is never displaced by any Rosari attack (Terry 2026-11-22)', (
     const moved = Math.hypot(hit.track[last][0] - untouched.track[last][0], hit.track[last][1] - untouched.track[last][1])
     expect(moved).toBeGreaterThan(0.5)
   })
+
+  // 무기 검열 2026-12-24: 벽 뒤 보스에 막힌 타격은 false(맞은 것으로 세지 않는다). 스7 화단(−3.5, −3) 뒤.
+  it('a hit on a body behind a wall answers false and does no damage; in the open it answers true', async () => {
+    useGameStore.setState({ currentStageId: 'stage7' })
+    playerPos.set(-3.5, 0, 0)
+    const { state } = await mount(<Enemy id="wall-fixture" type="B01" spawnPos={[-3.5, 0, -6]} onDeath={vi.fn()} statOverride={{ hp: 1e6, scale: ENEMY_STATS.B01.scale, xp: 0 }} />)
+    await frame(state, 1000, 0.31)
+    const body = enemyBodies.get('wall-fixture')
+    const hit = () => act(async () => applyEnemyHit(body, null, 10, { canCrit: false }))
+    expect(await hit()).toBe(false)
+    expect(damageNumbers).toEqual([])
+    playerPos.set(0, 0, -6)
+    expect(await hit()).toBe(true)
+    expect(damageNumbers).toEqual([10])
+  })
 })

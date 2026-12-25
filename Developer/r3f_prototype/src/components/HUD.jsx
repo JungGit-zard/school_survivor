@@ -6,8 +6,8 @@ import { useAuthStore } from '../store/useAuthStore.js'
 import { enemyHandleScratch, enemyPool, joystickDir, playerPos, portalTarget } from '../lib/refs.js'
 import { ENEMY_SIZE_MULTIPLIER, ENEMY_STATS } from './Enemy.jsx'
 import { getPortalObjective } from '../lib/portalObjective.js'
-import { useDialogueRaised } from '../lib/playerScreen.js'
-import { MAX_OWNED_WEAPONS, UPGRADE_EFFECTS, isUpgradeAvailable, selectSequentialLevelupChoices } from '../lib/upgrades.js'
+import { useDialogueRaised, usePlayerEdge } from '../lib/playerScreen.js'
+import { canDiscardForUpgrade, MAX_OWNED_WEAPONS, UPGRADE_EFFECTS, isUpgradeAvailable, selectSequentialLevelupChoices } from '../lib/upgrades.js'
 import { getAccountUnlockableWeaponIds, WEAPON_CATALOG } from '../lib/weaponCatalog.js'
 import { isUnlocked as isWeaponUnlocked } from '../lib/weaponUnlocks.js'
 import { buildPlaytestSummary, sendPlaytestSummaryToAssistant } from '../lib/playtestLogger.js'
@@ -133,6 +133,7 @@ import { BIKE_BEACH_LINES, BIKE_BEACH_QUESTION_KEY, BIKE_BEACH_RACER_SRC } from 
 import PopupMascotTitle from './PopupMascotTitle.jsx'
 
 const GAMEOVER_TRANSITION_MS = 1000
+const NEXT_STAGE_ANSWER_MS = 4000
 const QUEST_TRANSIENT_BASE_MS = 2000
 const QUEST_TRANSIENT_HALF_MS = QUEST_TRANSIENT_BASE_MS / 2
 const MATILDA_COUNTDOWN_SECONDS = 5
@@ -234,9 +235,9 @@ export const UPGRADES = [
   { key: 'boxCutterCrit', icon: 'boxCutter', label: '커터칼 치명타 강화', desc: '치명타 확률 +4% (치명타 피해는 기본 150%)' },
   { key: 'pencilDamage', icon: 'pencil', labelFn: damageLabel('연필 피해', 'pencilThrow', 'pencilDamage'), desc: '투척 연필의 공격력 증가' },
   // Terry 2026-11-01: 연필 카드 Damage→Count→Power→Pierce (S1 초반 군중 대응), 미도달 pencilCrit 삭제
-  { key: 'pencilCount', icon: 'pencil', label: '연필 발사 수 +1', desc: '동시에 날리는 연필 수 증가 (최대 4)' },
+  { key: 'pencilCount', icon: 'pencil', label: '연필 발사 수 +1', desc: '동시에 날리는 연필 수 증가 (영구 강화 포함 최대 3)' },
   { key: 'pencilPower', icon: 'pencil', labelFn: damageLabel('연필 위력', 'pencilThrow', 'pencilPower'), desc: '심을 뾰족하게 깎아 위력 증가' },
-  { key: 'pencilPierce', icon: 'pencil', label: '연필 관통 +1', desc: '연필이 적을 관통 (최대 3회)' },
+  { key: 'pencilPierce', icon: 'pencil', label: '연필 관통 +1', desc: '연필이 적을 뚫고 지나가 맞힘 (최대 2마리)' },
   { key: 'acquireBag', icon: 'ruler', label: '30cm 자 해금', desc: '가까운 적을 자 휘두르기로 방어' },
   { key: 'bagDamage', icon: 'ruler', labelFn: damageLabel('30cm 자 피해', 'schoolBag', 'bagDamage'), desc: '자 휘두르기 타격 피해 증가' },
   { key: 'bagPower', icon: 'ruler', labelFn: damageLabel('30cm 자 위력', 'schoolBag', 'bagPower'), desc: '더 세게 휘둘러 타격 위력 증가' },
@@ -244,7 +245,7 @@ export const UPGRADES = [
   { key: 'bagCrit', icon: 'ruler', label: '30cm 자 치명타 강화', desc: '치명타 확률 +2% (치명타 피해는 기본 150%)' },
   { key: 'acquireTumbler', icon: 'tumbler', label: '텀블러 해금', desc: '로자리 주변을 도는 방어 무기 · 내구력 40, 깨지면 2초 뒤 재생' },
   { key: 'tumblerDamage', icon: 'tumbler', labelFn: damageLabel('텀블러 피해', 'tumbler', 'tumblerDamage'), desc: '회전 텀블러 접촉 피해 증가, 내구력 +10' },
-  { key: 'tumblerCount', icon: 'tumbler', label: '텀블러 개수 +1', desc: '회전 텀블러 개수 증가 (최대 3개), 내구력 +10' },
+  { key: 'tumblerCount', icon: 'tumbler', label: '텀블러 개수 +1', desc: '회전 텀블러 개수 증가 (영구 강화 포함 최대 3개), 내구력 +10' },
   { key: 'tumblerPower', icon: 'tumbler', labelFn: damageLabel('텀블러 위력', 'tumbler', 'tumblerPower'), desc: '텀블러를 가득 채워 접촉 위력 증가, 내구력 +10' },
   { key: 'tumblerCrit', icon: 'tumbler', label: '텀블러 치명타 강화', desc: '치명타 확률 +2% (치명타 피해는 기본 150%), 내구력 +10' },
   { key: 'acquireFlask', icon: 'flask', label: '플라스크 해금', desc: '밀집한 적에게 광역 폭발 투척' },
@@ -252,14 +253,14 @@ export const UPGRADES = [
   { key: 'flaskPower', icon: 'flask', labelFn: damageLabel('플라스크 위력', 'scienceFlask', 'flaskPower'), desc: '약품 농도를 올려 폭발 위력 증가, 웅덩이 지속 +1초' },
   { key: 'flaskRadius', icon: 'flask', label: '플라스크 범위 +', desc: '폭발 반경 증가, 웅덩이 지속 +1초' },
   { key: 'flaskCrit', icon: 'flask', label: '플라스크 치명타 강화', desc: '치명타 확률 +2% (치명타 피해는 기본 150%), 웅덩이 지속 +1초' },
-  { key: 'acquireBell', icon: 'bell', label: '벨 해금', desc: '8방향 충격파 스킬 해금' },
+  { key: 'acquireBell', icon: 'bell', label: '벨 해금', desc: '종을 울려 둥근 충격파로 주위의 적을 모두 때린다' },
   { key: 'bellDamage', icon: 'bell', labelFn: damageLabel('벨 피해', 'bell', 'bellDamage'), desc: '충격파 피해 증가' },
   { key: 'bellPower', icon: 'bell', labelFn: damageLabel('벨 위력', 'bell', 'bellPower'), desc: '더 크게 울려 충격파 위력 증가' },
   { key: 'bellCrit', icon: 'bell', label: '벨 치명타 강화', desc: '치명타 확률 +2% (치명타 피해는 기본 150%)' },
   { key: 'acquireStun', icon: 'stun', label: '전기충격기 해금', desc: '가까운 적을 감전시키고 옆의 적에게 번짐' },
   { key: 'stunDamage', icon: 'stun', labelFn: damageLabel('전기충격기 피해', 'stunGun', 'stunDamage'), desc: '감전 피해 증가' },
   { key: 'stunPower', icon: 'stun', labelFn: damageLabel('전기충격기 위력', 'stunGun', 'stunPower'), desc: '전압을 올려 방전 위력 증가' },
-  { key: 'stunChain', icon: 'stun', label: '전기충격기 연쇄 +1', desc: '연쇄 대상 수 증가 (최대 4)' },
+  { key: 'stunChain', icon: 'stun', label: '전기충격기 연쇄 +1', desc: '연쇄 대상 수 증가 (영구 강화 포함 최대 4)' },
   { key: 'stunCrit', icon: 'stun', label: '전기충격기 치명타 강화', desc: '치명타 확률 +2% (치명타 피해는 기본 150%)' },
   { key: 'acquireOnigiri', icon: 'onigiri', label: '오니기리 해금', desc: '적 사이를 튕기며 공격하는 주먹밥 (화면에 1개 · 사라진 뒤 10초 대기)' },
   { key: 'onigiiriDamage', icon: 'onigiri', labelFn: damageLabel('오니기리 피해', 'onigiri', 'onigiiriDamage'), desc: '충돌 피해 증가 · 바운스 +1 (최대 5회) · 대기시간 -1.75초 (최소 3초)' },
@@ -281,17 +282,17 @@ export const UPGRADES = [
   { key: 'acquireStarlink', icon: 'starlink', label: '고장 난 스타링크 해금', desc: '주변에 무작위 낙뢰 발생' },
   { key: 'starlinkDamage', icon: 'starlink', labelFn: damageLabel('낙뢰 피해', 'starlink', 'starlinkDamage'), desc: '낙뢰 한 발 피해 증가' },
   { key: 'starlinkPower', icon: 'starlink', labelFn: damageLabel('낙뢰 위력', 'starlink', 'starlinkPower'), desc: '출력을 끌어올려 낙뢰 위력 증가' },
-  { key: 'starlinkCount', icon: 'starlink', label: '낙뢰 개수 +1', desc: '동시 낙뢰 수 증가 (최대 3)' },
+  { key: 'starlinkCount', icon: 'starlink', label: '낙뢰 개수 +1', desc: '이어서 떨어지는 낙뢰 수 증가 (최대 2)' },
   { key: 'starlinkCrit', icon: 'starlink', label: '낙뢰 치명타 강화', desc: '치명타 확률 +2% (치명타 피해는 기본 150%)' },
   { key: 'acquireCompassBlade', icon: 'compassBlade', label: '오리요강 해금', desc: '로자리 주변을 도는 오리요강' },
   { key: 'compassBladeDamage', icon: 'compassBlade', labelFn: damageLabel('오리요강 피해', 'compassBlade', 'compassBladeDamage'), desc: '회전 오리요강 피해 증가' },
   { key: 'compassBladePower', icon: 'compassBlade', labelFn: damageLabel('오리요강 위력', 'compassBlade', 'compassBladePower'), desc: '더 묵직하게 돌려 접촉 위력 증가' },
-  { key: 'compassBladeCount', icon: 'compassBlade', label: '오리요강 개수 +1', desc: '회전 오리요강 수 증가 (최대 3)' },
+  { key: 'compassBladeCount', icon: 'compassBlade', label: '오리요강 개수 +1', desc: '회전 오리요강 수 증가 (최대 2)' },
   { key: 'compassBladeCrit', icon: 'compassBlade', label: '오리요강 치명타 강화', desc: '치명타 확률 +2% (치명타 피해는 기본 150%)' },
-  { key: 'acquireUmbrellaGuard', icon: 'umbrella', label: '우산 방어막 해금', desc: '주기적 펄스로 근접 적 밀어냄' },
-  { key: 'umbrellaDamage', icon: 'umbrella', labelFn: damageLabel('방어막 피해', 'umbrellaGuard', 'umbrellaDamage'), desc: '펄스 한 회 피해 증가' },
+  { key: 'acquireUmbrellaGuard', icon: 'umbrella', label: '우산 방어막 해금', desc: '펼친 우산이 돌다가 폭발해 적을 밀어낸다' },
+  { key: 'umbrellaDamage', icon: 'umbrella', labelFn: damageLabel('방어막 피해', 'umbrellaGuard', 'umbrellaDamage'), desc: '마지막 폭발 피해 증가' },
   { key: 'umbrellaPower', icon: 'umbrella', labelFn: damageLabel('우산 폭발 위력', 'umbrellaGuard', 'umbrellaPower'), desc: '살대를 보강해 폭발 위력 증가' },
-  { key: 'umbrellaRadius', icon: 'umbrella', label: '방어막 반경 +', desc: '펄스 반경 증가' },
+  { key: 'umbrellaRadius', icon: 'umbrella', label: '방어막 반경 +', desc: '폭발 반경 증가' },
   { key: 'acquireEraserBomb', icon: 'eraser', label: '지우개 폭탄 해금', desc: '느린 한 방 광역 폭발' },
   { key: 'eraserDamage', icon: 'eraser', labelFn: damageLabel('폭탄 피해', 'eraserBomb', 'eraserDamage'), desc: '폭발 피해 증가' },
   { key: 'eraserPower', icon: 'eraser', labelFn: damageLabel('폭탄 위력', 'eraserBomb', 'eraserPower'), desc: '장약을 더 채워 폭발 위력 증가' },
@@ -317,7 +318,7 @@ export const UPGRADES = [
   { key: 'acquireLineDraw', icon: 'lineDraw', label: '선긋기 해금', desc: '30cm 자·커터칼 조합 · 긴 선을 긋고, 2초 동안 그 선을 지나는 적을 벤다' },
   { key: 'lineDrawDamage', icon: 'lineDraw', labelFn: damageLabel('선긋기 피해', 'lineDraw', 'lineDrawDamage'), desc: '긋는 순간의 직격 피해와 절단선 피해 증가' },
   { key: 'lineDrawPower', icon: 'lineDraw', labelFn: damageLabel('선긋기 위력', 'lineDraw', 'lineDrawPower'), desc: '깊게 그어 직격 피해와 절단선 피해 증가' },
-  { key: 'lineDrawDuration', icon: 'lineDraw', label: '선긋기 절단선 지속 +', desc: '그은 절단선이 바닥에 남는 시간 +0.4초 (최대 4초)' },
+  { key: 'lineDrawDuration', icon: 'lineDraw', label: '선긋기 절단선 지속 +', desc: '그은 절단선이 바닥에 남는 시간 +0.4초 (최대 2.4초)' },
   { key: 'lineDrawCrit', icon: 'lineDraw', label: '선긋기 치명타 강화', desc: '치명타 확률 +2% (치명타 피해는 기본 150%)' },
   { key: 'acquireSharkMissile', icon: 'sharkMissile', label: '상어미사일 해금', desc: '가장 빽빽한 좀비 무리를 쫓아가 폭발' },
   { key: 'sharkMissileDamage', icon: 'sharkMissile', labelFn: damageLabel('상어미사일 피해', 'sharkMissile', 'sharkMissileDamage'), desc: '폭발 피해 증가' },
@@ -1525,6 +1526,18 @@ export default function HUD({
   // 카메라가 맵 끝에서 멈춰 로자리가 화면 아래에 서 있으면 아래쪽 대사 상자를 위로 비켜 띄운다(전 스테이지 공통).
   const matildaDialogueRaised = useDialogueRaised(showMatildaDialogue, { live: true })
   const studentDialogueRaised = useDialogueRaised(!!studentDialogue)
+  const playerEdge = usePlayerEdge()
+
+  // 「다음 스테이지로」는 저장이 끝나야 넘어간다. 저장이 안 되면 아무 말 없이 그대로였다(2026-12-23) → 다른 저장 실패와 같은 문구를
+  // 버튼 밑에 띄운다. 저장하는 내용·시점은 그대로이고, 버튼은 계속 눌린다. 문구는 그 판(gameKey)의 결과창에만 보인다.
+  const [nextStageFailedKey, setNextStageFailedKey] = useState(null)
+  const goToNextStage = async () => {
+    setNextStageFailedKey(null)
+    const timer = setTimeout(() => setNextStageFailedKey(gameKey), NEXT_STAGE_ANSWER_MS) // 연결이 끊겨 있으면 저장은 답이 오지 않는다
+    const moved = await continueToNextStage()
+    clearTimeout(timer)
+    if (!moved && useGameStore.getState().progressSaveWarning) setNextStageFailedKey(gameKey)
+  }
   const matildaDialogueLine = getDialogueText(isMatildaGameover ? 'matilda.death' : 'matilda.entry')
 
   useEffect(() => {
@@ -1621,6 +1634,18 @@ export default function HUD({
       @media (max-width:600px) {
         .quest-inventory-panel { top:auto !important; bottom:12px; left:12px !important; width:calc(100% - 24px) !important; max-height:72dvh !important; }
       }
+      /* 스2~5처럼 카메라가 맵 끝에서 멈춰 로자리가 화면 맨 위·맨 아래에 서면, 그 자리의 띠를 비쳐 보이게 한다(2026-12-23).
+         글자는 테두리를 둘러 그대로 읽힌다. 안내 칸은 위쪽 끝에서 로자리 발밑으로 내려간다. */
+      [data-testid="hud-xp-row"], [data-testid="hud-hp-row"], [data-testid="weapon-icon-bar"], .hud-quest-bag-button { transition:opacity 0.2s; }
+      [data-player-edge="top"] [data-testid="hud-header"] {
+        background:transparent !important; border-color:transparent !important; box-shadow:none !important;
+        text-shadow:0 1px 0 ${uiPalette.ink}, 0 -1px 0 ${uiPalette.ink}, 1px 0 0 ${uiPalette.ink}, -1px 0 0 ${uiPalette.ink};
+      }
+      [data-player-edge="top"] .hud-count-pill { background:rgba(5, 2, 9, 0.4) !important; }
+      [data-player-edge="top"] .hud-notices { top:22cqh !important; }
+      [data-player-edge="top"] [data-testid="hud-xp-row"], [data-player-edge="top"] .hud-quest-bag-button,
+      [data-player-edge="bottom"] [data-testid="hud-hp-row"], [data-player-edge="bottom"] [data-testid="weapon-icon-bar"],
+      [data-player-edge="bottom"] [data-testid="portal-objective"] { opacity:0.45; }
     `
     // StrictMode에서 cleanup이 먼저 실행돼 style이 제거될 수 있으므로
     // 항상 교체(remove → append) 방식으로 주입한다.
@@ -1757,7 +1782,7 @@ export default function HUD({
   )
 
   return (
-    <div style={styles.root}>
+    <div style={styles.root} data-player-edge={playerEdge}>
       {/* Stage 5 B10 결재 도장 타격 순간 화면 도장 자국. 첫 자식 = 맨 아래 층: 뒤의 상단 HUD 띠·버튼·조이스틱이 항상 위에 그려진다. */}
       {currentStageId === 'stage5' && <B10StampImpactOverlay gameKey={gameKey} phase={phase} />}
       {/* 저체력 비네트 */}
@@ -2079,7 +2104,7 @@ export default function HUD({
                   })}
                 </p>
                 <div style={styles.levelupReplacementOptions}>
-                  {activeWeapons.map(([id, weapon]) => (
+                  {activeWeapons.filter(([id]) => canDiscardForUpgrade(UPGRADE_EFFECTS[pendingWeaponReplacement.upgradeKey], id, player.level, weapons, player)).map(([id, weapon]) => (
                     <button
                       key={id}
                       type="button"
@@ -2305,7 +2330,7 @@ export default function HUD({
             ) : (
               <>
                 <h2 style={styles.modalTitle}>
-                  <PopupMascotTitle popup="pause">{pauseSource === 'auto' ? t('hud.awayTitle') : t('hud.pausedTitle')}</PopupMascotTitle>
+                  <PopupMascotTitle popup="pause">{pauseSource === 'graphics' ? t('hud.graphicsLostTitle') : pauseSource === 'auto' ? t('hud.awayTitle') : t('hud.pausedTitle')}</PopupMascotTitle>
                 </h2>
                 {pauseSource === 'auto' && (
                   <p style={styles.pauseMessage}>{t('hud.awayBody')}</p>
@@ -2314,9 +2339,12 @@ export default function HUD({
                   {t('outfit.pauseLine', { name: outfitName(runOutfitId), effects: outfitEffectSummary(runOutfitId) })}
                 </p>
                 <div style={styles.pauseActions}>
-                  <button data-ui-sfx="confirm" style={styles.restartBtn} onClick={resumeGame}>
-                    {pauseSource === 'auto' ? t('hud.resumeAway') : t('hud.resume')}
-                  </button>
+                  {/* 'graphics' = 그림이 끊긴 동안(GraphicsLossGuard). 돌아오면 'manual'이 되어 계속하기가 나온다. */}
+                  {pauseSource !== 'graphics' && (
+                    <button data-ui-sfx="confirm" style={styles.restartBtn} onClick={resumeGame}>
+                      {pauseSource === 'auto' ? t('hud.resumeAway') : t('hud.resume')}
+                    </button>
+                  )}
                   <button type="button" data-ui-sfx="open" style={styles.titleBtn} onClick={() => setIsPauseSettingsOpen(true)}>
                     {t('hud.settings')}
                   </button>
@@ -2364,10 +2392,11 @@ export default function HUD({
               <div data-testid="result-primary-actions" style={styles.escapeActions}>
                 {/* Stage 3은 니쿠오 컷 → 선택 → (레이서) → 로비가 유일한 출구라 이어 가기를 띄우지 않는다(첫 프레임 포함). */}
                 {continuationStageId && !isNikuoCutStage && !busFlowHidesResult && (
-                  <button type="button" data-testid="escape-continue-next-stage" data-ui-sfx="confirm" style={styles.escapeContinueBtn} onClick={continueToNextStage}>
+                  <button type="button" data-testid="escape-continue-next-stage" data-ui-sfx="confirm" style={styles.escapeContinueBtn} onClick={goToNextStage}>
                     {t('hud.continueNextStage')}
                   </button>
                 )}
+                {nextStageFailedKey === gameKey && <p role="alert" style={styles.nextStageFailed}>{t('persistence.saveFailed')}</p>}
                 <button type="button" data-testid="escape-choose-other-stage" style={styles.escapeChoiceBtn} onClick={() => openResultExitConfirm('lobby')}>{t('hud.chooseOtherStage')}</button>
                 <button type="button" data-testid="escape-rest-in-lobby" style={styles.escapeChoiceBtn} onClick={() => openResultExitConfirm('lobby')}>{t('hud.restInLobby')}</button>
                 {titleExitAvailable && <button type="button" data-testid="escape-to-title" style={{ ...styles.escapeChoiceBtn, ...styles.escapeToTitleBtn }} onClick={() => openResultExitConfirm('title')}>{t('back.toTitle')}</button>}
@@ -2657,13 +2686,15 @@ export default function HUD({
 
 function MissionResultSummary({ summary, onOpenMissionCenter }) {
   const t = useT()
+  // 게스트가 판에서 채운 미션은 남지 않고 미션 센터도 잠겨 있다 → 「완료 1개」 대신 미션 센터와 같은 말을 한다(2026-12-23).
+  const signedIn = useAuthStore((s) => !!s.user?.uid)
   const representative = summary.completed[0] ?? summary.progressed[0]
   if (!representative && !onOpenMissionCenter) return null
   return (
     <section style={styles.missionResultSummary} aria-label={t('missions.summaryAria')}>
       <strong>{t('missions.summaryTitle')}</strong>
-      <span>{representative ? `${missionTitle(representative.mission)} ${representative.counter}/${representative.target}` : t('missions.summaryEmpty', { count: Object.keys(MISSION_BY_ID).length })}</span>
-      {summary.completed.length > 0 && <span>{t('missions.summaryCompleted', { count: summary.completed.length })}</span>}
+      <span>{!signedIn ? t('missions.guest.lockTitle') : representative ? `${missionTitle(representative.mission)} ${representative.counter}/${representative.target}` : t('missions.summaryEmpty', { count: Object.keys(MISSION_BY_ID).length })}</span>
+      {signedIn && summary.completed.length > 0 && <span>{t('missions.summaryCompleted', { count: summary.completed.length })}</span>}
       {onOpenMissionCenter && <button type="button" data-ui-sfx="open" style={styles.missionCenterBtn} onClick={onOpenMissionCenter}>{t('missions.title')}</button>}
     </section>
   )
@@ -3404,6 +3435,7 @@ const styles = {
   escapePart1Line: { margin: '10px 0 -6px', color: uiPalette.reward, fontSize: 14, fontWeight: uiType.weightHeavy, lineHeight: 1.45, wordBreak: 'keep-all', overflowWrap: 'anywhere' },
   escapeActions: { display: 'flex', flexDirection: 'column', gap: 10 },
   escapeContinueBtn: { ...schoolButton('primary'), width: '100%', minHeight: 48, padding: '12px 10px', fontSize: 18 },
+  nextStageFailed: { margin: 0, color: '#ffb38a', fontSize: 14, fontWeight: 800, lineHeight: 1.35, wordBreak: 'keep-all' },
   escapeChoiceBtn: { ...schoolButton('paper'), width: '100%', minHeight: 44, padding: '10px', fontSize: 16 },
   escapeToTitleBtn: { ...schoolButton('chalk'), width: '100%', minHeight: 44, padding: '9px 10px', fontSize: 15 },
   escapeRankingBtn: { ...schoolButton('chalk'), marginTop: 12, minHeight: 40, padding: '8px 14px', fontSize: 14 },

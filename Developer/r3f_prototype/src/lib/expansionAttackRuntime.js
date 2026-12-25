@@ -8,12 +8,14 @@ import { applyBossSpecial, armMoveHpBudget, bossSpecialHitContains, certifyWaveR
 import { canCallBossVan, isVillageBusQuietFor, villageBusLive } from './villageBus.js'
 import { lowerMarketShutter, marketShutterHazard, marketShutterLive, planMarketShutter, raiseMarketShutter, stepMarketShutter } from './marketShutter.js'
 import { getRuntimeElapsedMs } from './gameRuntimeTime.js'
+import { clearBossSummonWarning } from './expansionBossSummons.js'
 import { expansionAuthoredPolygons, expansionPolygonContains, expansionSafetyContext, buildExpansionSafetyGeometry, certifyExpansionEscape, EXPANSION_PLAYER_RADIUS, EXPANSION_SAFETY_LIMITS, EXPANSION_SAFE_WIDTH } from './expansionAttackSafety.js'
 // Gameplay-owned snapshots; visuals consume the identical locked geometry used by damage.
 export const expansionAttackSnapshots = new Map()
 const poolStates = new WeakMap()
 // Stage 8 B12 셔터 벽(lib/marketShutter.js)도 판이 끝나거나 바뀌면 걷는다(Game.jsx가 gameKey·스테이지·게임오버마다 부른다).
-export function clearExpansionAttacks() { expansionAttackSnapshots.clear(); lowerMarketShutter() }
+// 보스 소환 경고(HUD 줄)도 함께 지운다.
+export function clearExpansionAttacks() { expansionAttackSnapshots.clear(); lowerMarketShutter(); clearBossSummonWarning() }
 // 2차 신규 좀비(E94 대걸레 rootline · E97 뜀틀 hop)는 확장 DATA.enemies 밖(typeCode 94~111)이지만 같은 행동 표를 탄다.
 // 확장 표에 행을 넣으면 typeCode 37~75가 밀리므로 합성 조회로만 붙인다(B10 보스 배선과 같은 방식).
 export function expansionNormalEnemy(type) { return EXPANSION_ENEMIES[type]??NOVEL2_EXPANSION_ENEMIES[type] }

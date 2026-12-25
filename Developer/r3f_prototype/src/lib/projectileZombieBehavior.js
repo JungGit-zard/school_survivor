@@ -823,10 +823,16 @@ export function stepProjectileZombieBehavior(pool, index, a, out) {
       if (p.aim === 'lockStart') out.telegraph = 1
     }
   } else if (state === PZ_STATE.TELEGRAPH) {
-    if (p.aim === 'lockLate' && pool.stateTimer[index] > p.lockLeftMs) {
-      // 확정 전 추적 구간. 남은 시간이 lockLeftMs가 되는 프레임에 마지막으로 갱신하고 고정한다.
+    if (p.aim === 'lockLate' && pool.knockbackY[index] === 0) {
+      // 확정 전 추적 구간. 남은 시간이 lockLeftMs가 되는 프레임에 마지막으로 갱신하고 고정한다(knockbackY 1 = 예고선을 냈다).
+      // 맞아 밀리는 동안에는 이 함수가 안 불린다 → 그 프레임을 놓쳤으면 풀린 첫 프레임에 확정하고 lockLeftMs를 다시 준다.
+      // 예전엔 선 없이 공이 날아왔다(2026-12-25).
       lockAim(pool, index, p, a)
-      if (pool.stateTimer[index] - a.deltaMs <= p.lockLeftMs) out.telegraph = 1
+      if (pool.stateTimer[index] - a.deltaMs <= p.lockLeftMs) {
+        out.telegraph = 1
+        pool.knockbackY[index] = 1
+        pool.stateTimer[index] = Math.max(pool.stateTimer[index], p.lockLeftMs)
+      }
     }
     if (pool.stateTimer[index] <= 0) {
       state = PZ_STATE.FIRE

@@ -188,7 +188,7 @@ export const UPGRADE_EFFECTS = {
   acquireHanako:        { weapon: 'hanako',        kind: 'acquire', requiresActiveWeapon: 'chibiko', skipAccountUnlock: true },
   // Terry 2026-10-31: 카드 1종 × 4장 = Lv5. 회복 %(잃은 HP 기준) +1%, 치명타 피해 +5%.
   // 실제 비율은 hanako.js getHanakoHealRatio/getHanakoCritRatio(level)가 정본이고 healPercent는 회복 비율을 따라간다.
-  hanakoUpgrade:        { weapon: 'hanako',        kind: 'stat',   stat: 'healPercent', step: 0.01, cap: 0.19 },
+  hanakoUpgrade:        { weapon: 'hanako',        kind: 'stat',   stat: 'healPercent', step: 0.01, cap: 0.19, requiresActiveWeapon: 'chibiko' }, // 하나코는 치비코가 있어야 움직인다
   acquireInucon:        { weapon: 'inucon',        kind: 'acquire', minLevel: 8 },
   inuconHeal:           { weapon: 'inucon',        kind: 'stat',   stat: 'healPercent', step: 0.004, cap: 0.036 },
   inuconPushRadius:     { weapon: 'inucon',        kind: 'stat',   stat: 'pushRadius',  step: 0.1,  cap: 1.25 },
@@ -399,6 +399,13 @@ export function applyUpgradeToWeapon(wpn, effect) {
   return wpn
 }
 
+// 무기 10칸이 찼을 때 새 무기를 받으려고 버릴 수 있는 무기인가. 새 무기가 요구하는 짝(하나코–치비코, 바이키티–커터칼,
+// 선긋기–자·커터칼)을 버리면 새 무기를 받을 수 없다 — 예전에는 버린 무기만 사라지고 아무것도 받지 못했다.
+export function canDiscardForUpgrade(effect, discardId, level, weapons, player = null) {
+  return !!weapons[discardId]?.active
+    && isUpgradeAvailable(effect, level, { ...weapons, [discardId]: { ...weapons[discardId], active: false } }, player)
+}
+
 export function isUpgradeAvailable(effect, level, weapons, player = null) {
   if (!effect) return true
   if (effect.kind === 'player') {
@@ -408,9 +415,9 @@ export function isUpgradeAvailable(effect, level, weapons, player = null) {
     return true
   }
   const wpn = weapons[effect.weapon]
+  if (effect.requiresActiveWeapon && !weapons[effect.requiresActiveWeapon]?.active) return false
   if (effect.kind === 'acquire') {
     if (wpn?.active) return false
-    if (effect.requiresActiveWeapon && !weapons[effect.requiresActiveWeapon]?.active) return false
     // 복수형: 나열된 무기를 런 중 "전부" 보유해야 한다. 단수형 requiresActiveWeapon과 독립이며
     // 둘 다 있으면 둘 다 만족해야 한다. 선긋기(자 + 커터칼)가 첫 사용처다.
     if (effect.requiresActiveWeapons

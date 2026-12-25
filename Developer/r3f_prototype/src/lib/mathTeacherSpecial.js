@@ -1,4 +1,5 @@
 import { isEnemyHitLive } from './weaponCollision.js'
+import { enemyPool, enemySimulationRuntime } from './refs.js'
 
 export const MATH_TEACHER_PLAYER_DAMAGE_RATIO = 0.2 // ×1.5 contact → 30% of current HP (Terry 12-06)
 // B01 삼각자 공격 판정 반경: 기존 1.05 world units의 정확히 1.5배.
@@ -86,6 +87,21 @@ export function applyMathTeacherSwing({
     })
     pushed += 1
   })
+
+  // 일반 좀비는 enemyBodies가 아니라 enemyPool에 산다(2026-07-25 이후). 같은 부채꼴·속도·시간으로 피해 없이 밀기만 한다.
+  for (let index = 0; index <= enemyPool.highestActive; index += 1) {
+    if (!enemyPool.active[index]) continue
+    const targetX = enemyPool.posX[index]
+    const targetZ = enemyPool.posZ[index]
+    if (!isInMathTeacherSwingArc({ yaw, originX: origin.x, originZ: origin.z, targetX, targetZ, radius, halfAngleRad })) continue
+    const dx = targetX - origin.x
+    const dz = targetZ - origin.z
+    const length = Math.hypot(dx, dz)
+    const speed = MATH_TEACHER_SWING_KNOCKBACK_SPEED
+    const overlap = length <= 0.001
+    if (enemySimulationRuntime.applyHitIndex(enemyPool, index, enemyPool.generation[index], 0,
+      overlap ? speed : dx / length * speed, overlap ? 0 : dz / length * speed, MATH_TEACHER_SWING_KNOCKBACK_MS)) pushed += 1
+  }
 
   return pushed
 }

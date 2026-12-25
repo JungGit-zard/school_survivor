@@ -126,6 +126,8 @@ export default function VillageBus({ stageId, gameKey }) {
     const bus = st.bus
     const nowMs = getRuntimeElapsedMs()
     const live = useGameStore.getState()
+    // 보스가 죽으면 부른 승합차도 예고째 사라진다(다른 보스 기술과 같다). 도로 버스는 그대로 다닌다.
+    if (live.bossDefeated && bus.plan?.kind === VILLAGE_BUS_KIND.BOSS) bus.phase = VILLAGE_BUS_PHASE.IDLE
     // 보스 승합차 호출: B11 패턴 스냅샷이 windup이면 그 길·방향으로 예고를 시작하고, 예고가 끝나는 순간(스냅샷 windup 끝) 출발한다.
     if (cfg.bossCall && bus.phase === VILLAGE_BUS_PHASE.IDLE) {
       const snap = findBossVanSnapshot(cfg.bossCall.bossId)

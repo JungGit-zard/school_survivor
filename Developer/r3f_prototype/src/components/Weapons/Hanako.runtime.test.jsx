@@ -27,6 +27,7 @@ vi.mock('../../lib/toon.js', async (importOriginal) => ({
 
 import { HanakoWeapon } from './Hanako.jsx'
 import { HANAKO_HEAL_INTERVAL_MS, HANAKO_HEAL_RATIO } from '../../lib/hanako.js'
+import { applyBossPassiveDamageToBaseWeapon } from '../../lib/bossPassiveItems.js'
 import { useGameStore } from '../../store/useGameStore.js'
 import { emitSfx } from '../../lib/sfxEvents.js'
 
@@ -102,6 +103,17 @@ describe('Hanako heal runtime', () => {
     expect(afterHp).toBeCloseTo(startHp + (maxHp - startHp) * HANAKO_HEAL_RATIO, 5)
     expect(vi.mocked(emitSfx).mock.calls.filter(([e]) => e?.id === 'playerHeal')).toHaveLength(1)
     expect(recordMissionEvent).toHaveBeenCalledWith({ type: 'companion_heal', companionId: 'hanako' })
+  })
+
+  it('교감 결재 도장이 있으면 회복량이 5% 많다(하나코는 공격하지 않아 공격력 +5%는 뜻이 없었다, 2026-12-25)', () => {
+    useGameStore.setState((s) => ({
+      player: { ...s.player, hp: 10 },
+      weapons: { ...s.weapons, hanako: applyBossPassiveDamageToBaseWeapon('hanako', s.weapons.hanako, { b10ApprovalStamp: true }) },
+    }))
+    const maxHp = useGameStore.getState().player.maxHp
+    mountHanako()
+    runFrames((HANAKO_HEAL_INTERVAL_MS / 1000) * 60 + 3)
+    expect(useGameStore.getState().player.hp).toBeCloseTo(10 + (maxHp - 10) * HANAKO_HEAL_RATIO * 1.05, 5)
   })
 
   it('치비코가 없으면 하나코는 힐하지 않는다', () => {

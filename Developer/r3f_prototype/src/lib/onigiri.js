@@ -1,6 +1,7 @@
 import { enemyBodies as globalEnemyBodies, enemyPool, enemySimulationRuntime } from './refs.js'
 import { captureEnemyGeneration, isEnemyHitLive } from './weaponCollision.js'
 import { effectiveSingleProjectileCooldownMs } from './singleProjectileCycle.js'
+import { isPlayerWeaponSightBlocked } from './weaponTargeting.js'
 
 function isPoolProxy(rb) {
   return Number.isInteger(rb?.index) && rb.index >= 0 && rb.index < enemyPool.proxies.length
@@ -21,7 +22,7 @@ function scanSpecialEnemy(rb, enemyId) {
   const dx = et.x - _scan.fromX
   const dz = et.z - _scan.fromZ
   const dSq = dx * dx + dz * dz
-  if (dSq < _scan.minDSq) {
+  if (dSq < _scan.minDSq && !isPlayerWeaponSightBlocked(et)) {
     _scan.minDSq = dSq
     _scan.rb = rb
     _scan.enemyId = enemyId
@@ -42,6 +43,8 @@ function considerPoolEnemy(index) {
   const dz = enemyPool.posZ[index] - _pool.fromZ
   const dSq = dx * dx + dz * dz
   if (dSq < _pool.minDSq || (_pool.index >= 0 && dSq === _pool.minDSq && index < _pool.index)) {
+    // 로자리에게서 벽에 가린 좀비는 맞아도 피해가 없다 — 튕김을 버리지 않게 고르지 않는다(첫 투척 표적과 같은 규칙).
+    if (isPlayerWeaponSightBlocked(enemyPool.proxies[index].translation())) return
     _pool.minDSq = dSq
     _pool.index = index
   }

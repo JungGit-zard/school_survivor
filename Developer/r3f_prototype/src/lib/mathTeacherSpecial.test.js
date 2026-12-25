@@ -12,6 +12,7 @@ import {
   getMathTeacherPlayerDamage,
   isInMathTeacherSwingArc,
 } from './mathTeacherSpecial.js'
+import { enemyPool } from './refs.js'
 
 // yaw = 0 → 정면은 +Z. 거리 r, 정면에서 시계/반시계 deg만큼 벌어진 지점.
 function atAngle(deg, r = 1) {
@@ -101,6 +102,23 @@ describe('stage 1 math teacher special', () => {
     expect(outsideHit).not.toHaveBeenCalled()
     expect(deadHit).not.toHaveBeenCalled()
     expect(behindHit).not.toHaveBeenCalled()
+  })
+
+  // 일반 좀비는 2026-07-25부터 enemyBodies가 아니라 enemyPool에 산다 — 밀치기도 풀을 훑어야 한다.
+  it('pushes pooled zombies in the arc outward without damage, not those behind or outside', () => {
+    enemyPool.reset()
+    const zombie = (x, z) => enemyPool.spawn({ type: 'E01', x, z, hp: 20, maxHp: 20 }).index
+    const near = zombie(0, 1.2)
+    const behind = zombie(0, -1)
+    const outside = zombie(0, 1.7)
+
+    expect(applyMathTeacherSwing({ bodies: new Map(), bossId: 'boss', origin: { x: 0, z: 0 }, yaw: 0 })).toBe(1)
+    expect(enemyPool.knockbackX[near]).toBeCloseTo(0, 6)
+    expect(enemyPool.knockbackZ[near]).toBeCloseTo(MATH_TEACHER_SWING_KNOCKBACK_SPEED, 5)
+    expect(enemyPool.knockbackTimer[near]).toBe(MATH_TEACHER_SWING_KNOCKBACK_MS)
+    expect(enemyPool.hp[near]).toBe(20)
+    for (const index of [behind, outside]) expect(enemyPool.knockbackTimer[index]).toBe(0)
+    enemyPool.reset()
   })
 })
 

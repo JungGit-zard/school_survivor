@@ -795,9 +795,9 @@ const styles = {
     boxSizing: 'border-box',
     boxShadow: uiShadows.pressSmall,
   },
-  volumeControl: { display: 'flex', alignItems: 'center', gap: 10, minHeight: 36 },
-  // 모바일 손가락 기준: 트랙 영역 높이 36px, 가로는 남은 폭 전부.
-  volumeSlider: { flex: '1 1 auto', minWidth: 0, height: 36, margin: 0, accentColor: panelTone.sky, cursor: 'pointer' },
+  volumeControl: { display: 'flex', alignItems: 'center', gap: 10, minHeight: 44 },
+  // 모바일 손가락 기준: 트랙 영역 높이 44px, 가로는 남은 폭 전부.
+  volumeSlider: { flex: '1 1 auto', minWidth: 0, height: 44, margin: 0, accentColor: panelTone.sky, cursor: 'pointer' },
   volumeValue: (off) => ({
     flex: '0 0 auto',
     minWidth: 40,

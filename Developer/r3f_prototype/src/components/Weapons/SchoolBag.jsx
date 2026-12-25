@@ -1,4 +1,4 @@
-import { useRef, useMemo } from 'react'
+import { useEffect, useRef, useMemo } from 'react'
 import * as THREE from 'three'
 import { createMaterialStubs, registerPrewarm } from '../../lib/runtimePrewarm.js'
 import { usePlayingFrame } from '../../lib/usePlayingFrame.js'
@@ -57,12 +57,21 @@ export function SchoolBagSwing() {
   const visualRef = useRef(null)
   const bagArcRef = useRef(null)
   const trailRef = useRef(null)
-  const hitTargetsRef = useRef({ generations: new Uint16Array(200), special: new Array(3) })
+  const hitTargetsRef = useRef({ generations: new Uint16Array(200), special: new Set() })
   const nearbyScratchRef = useRef(createWeaponTargetScratch(1))
   const swingScratchRef = useRef(createWeaponTargetScratch())
   const impactRef = useRef({ source: { x: 0, z: 0 }, knockback: 3.8, knockbackMs: 120, critChance: 0, critMultiplier: 1, weaponKey: 'schoolBag' })
   const lifestealRef = useRef(null)
   if (lifestealRef.current === null) lifestealRef.current = createLifestealState()
+
+  // 휘두르는 도중 교체 카드로 버리면 아래 루프가 더 돌지 않는다 — 로자리 팔이 휘두르는 자세로 굳지 않게 여기서 푼다.
+  const active = !!weapons.schoolBag?.active
+  useEffect(() => {
+    if (active) return
+    swingRef.current.active = false
+    bagSwingState.active = false
+    bagSwingState.progress = 0
+  }, [active])
 
   usePlayingFrame(({ clock }) => {
     const w = weapons.schoolBag
@@ -78,7 +87,7 @@ export function SchoolBagSwing() {
       emitSfx({ id: 'rulerFire' })
       bagSwingState.cooldown  = w.cooldown
       hitTargetsRef.current.generations.fill(0)
-      hitTargetsRef.current.special.fill(undefined)
+      hitTargetsRef.current.special.clear()
       bagSwingState.active = true
       bagSwingState.progress = 0
       swing.active = true
@@ -146,25 +155,13 @@ export function SchoolBagSwing() {
       const generation = special ? (scratch.generations[targetIndex] || null) : scratch.generations[targetIndex]
       const rb = special ?? resolveWeaponTarget(index, generation, null)
       if (!isEnemyHitLive(rb, generation)) continue
-      let alreadyHit = false
-      if (special) {
-        for (let slot = 0; slot < 3; slot += 1) {
-          if (hitTargetsRef.current.special[slot] === special) { alreadyHit = true; break }
-        }
-      } else alreadyHit = hitTargetsRef.current.generations[index] === generation
-      if (alreadyHit) continue
+      if (special ? hitTargetsRef.current.special.has(special) : hitTargetsRef.current.generations[index] === generation) continue
       const impact = impactRef.current
       impact.source.x = playerPos.x; impact.source.z = playerPos.z
       impact.critChance = w.critChance; impact.critMultiplier = w.critMultiplier
       if (!applyEnemyHit(rb, generation, w.damage, impact)) continue
-      if (special) {
-        for (let slot = 0; slot < 3; slot += 1) {
-          if (hitTargetsRef.current.special[slot] === undefined) {
-            hitTargetsRef.current.special[slot] = special
-            break
-          }
-        }
-      } else hitTargetsRef.current.generations[index] = generation
+      if (special) hitTargetsRef.current.special.add(special)
+      else hitTargetsRef.current.generations[index] = generation
       emitSfx({ id: 'rulerHit', volume: 0.58 })
       // 흡혈: 한 휘두름에서 첫 타격 때 1번만(lib/weaponLifesteal.js, 이펙트 스로틀).
       if (!swing.healed) {

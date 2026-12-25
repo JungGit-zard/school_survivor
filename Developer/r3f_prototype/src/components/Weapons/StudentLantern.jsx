@@ -228,6 +228,9 @@ export function StudentLanternWeapon() {
         critChance: w.critChance,
         critMultiplier: w.critMultiplier,
         vfxKey: 'studentLantern',
+        // 영구 강화 Lv10: 빛에 맞을 때마다 이 확률로 1초 둔화.
+        slowChance: w.permanentSlowChance ?? 0,
+        slowMs: 1000,
       })
       if (hits > 0) {
         const store = useGameStore.getState()

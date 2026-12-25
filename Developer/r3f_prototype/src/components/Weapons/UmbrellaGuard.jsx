@@ -3,6 +3,7 @@ import { usePlayingFrame } from '../../lib/usePlayingFrame.js'
 import { createEffectSlotPool, createSlotMaterials, runEntryFixedSteps, runEntryVisualFrame, usePlayingRawFrame, useRenderFrameCounter } from '../../lib/effectSlotPool.js'
 import { emitSfx } from '../../lib/sfxEvents.js'
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { createMaterialStubs, registerPrewarm } from '../../lib/runtimePrewarm.js'
 import { playerPos } from '../../lib/refs.js'
 import { useGameStore } from '../../store/useGameStore.js'
@@ -36,23 +37,39 @@ let _umbrellaId = 0
 // 패널 재질은 예전처럼 패널마다 따로 둔다(파츠 구성 유지).
 const UMBRELLA_PANEL_COUNT = 8
 const UMBRELLA_PANEL_ARC = (Math.PI * 2) / UMBRELLA_PANEL_COUNT
+// 우산은 로자리 머리 위에 펼쳐져 얼굴을 가렸다. 천은 1/3만 칠해 비치게 하고, 테두리와 살만 또렷하게 남긴다(2026-12-25).
+// 천이 비치면 뒤집힌 외곽선 껍데기가 검은 원으로 보이므로, 그 자리(같은 파츠 순서)를 테두리·살 한 덩이가 대신한다.
+const UMBRELLA_CANOPY_OPACITY = 1 / 3
+function canopyMat(color, emissive) {
+  const material = toonMat(color, emissive)
+  material.transparent = true
+  material.opacity = UMBRELLA_CANOPY_OPACITY
+  material.depthWrite = false
+  material.stencilWrite = false
+  return material
+}
+function createFrameGeometry() {
+  const rim = new THREE.TorusGeometry(0.782, 0.03, 6, 48).rotateX(Math.PI / 2)
+  const ribs = Array.from({ length: UMBRELLA_PANEL_COUNT / 2 }, (_, index) => new THREE.TorusGeometry(0.782, 0.018, 5, 24, Math.PI).rotateY(index * UMBRELLA_PANEL_ARC))
+  return mergeGeometries([rim, ...ribs])
+}
 const getUmbrellaAssets = lazyWeaponAssets(() => ({
   panelMats: [
-    toonMat(UMBRELLA_COLORS.rosyPink, 0.16),
-    toonMat(UMBRELLA_COLORS.lilac, 0.14),
-    toonMat(UMBRELLA_COLORS.violet, 0.16),
-    toonMat(UMBRELLA_COLORS.rosyPink, 0.16),
-    toonMat(UMBRELLA_COLORS.lilac, 0.14),
-    toonMat(UMBRELLA_COLORS.violet, 0.16),
-    toonMat(UMBRELLA_COLORS.rosyPink, 0.16),
-    toonMat(UMBRELLA_COLORS.lilac, 0.14),
+    canopyMat(UMBRELLA_COLORS.rosyPink, 0.16),
+    canopyMat(UMBRELLA_COLORS.lilac, 0.14),
+    canopyMat(UMBRELLA_COLORS.violet, 0.16),
+    canopyMat(UMBRELLA_COLORS.rosyPink, 0.16),
+    canopyMat(UMBRELLA_COLORS.lilac, 0.14),
+    canopyMat(UMBRELLA_COLORS.violet, 0.16),
+    canopyMat(UMBRELLA_COLORS.rosyPink, 0.16),
+    canopyMat(UMBRELLA_COLORS.lilac, 0.14),
   ],
   shaftMat: toonMat(0xc8d0d0, 0.08),
   gripMat: toonMat(UMBRELLA_COLORS.deepMagenta, 0.20),
   blossomMat: toonMat(UMBRELLA_COLORS.petalWhite, 0.08),
   dropMat: toonMat(UMBRELLA_COLORS.blueDrop, 0.18),
   outMat: outlineMat(0.94),
-  canopyOutlineGeo: getWeaponGeo('sphere', 0.78, 24, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+  frameGeo: createFrameGeometry(),
   panelGeos: Array.from({ length: UMBRELLA_PANEL_COUNT }, (_, index) => (
     getWeaponGeo('sphere', 0.782, 8, 5, index * UMBRELLA_PANEL_ARC, UMBRELLA_PANEL_ARC + 0.018, 0, Math.PI / 2)
   )),
@@ -73,7 +90,6 @@ export function getUmbrellaPose(openProgress, spin = 0) {
   return {
     rotation: [0.12, spin, -0.08],
     canopyScale,
-    outlineScale: inflateScale(canopyScale),
     blossoms: UMBRELLA_BLOSSOM_INDICES.map((index) => {
       const angle = index * panelArc + panelArc * 0.48
       const radial = 0.48 * open
@@ -91,7 +107,7 @@ export function getUmbrellaPose(openProgress, spin = 0) {
 export function UmbrellaModel({ openProgress, spin = 0, partRefs = null }) {
   const {
     panelMats, shaftMat, gripMat, blossomMat, dropMat, outMat,
-    canopyOutlineGeo, panelGeos, shaftGeo, gripGeo, blossomGeo, dropGeo,
+    frameGeo, panelGeos, shaftGeo, gripGeo, blossomGeo, dropGeo,
   } = getUmbrellaAssets()
 
   const pose = getUmbrellaPose(openProgress, spin)
@@ -101,7 +117,7 @@ export function UmbrellaModel({ openProgress, spin = 0, partRefs = null }) {
   return (
     <StudioTunedGroup itemId="weapon-umbrella">
       <group ref={partRef((node) => { partRefs.inner = node })} scale={[0.52, 0.52, 0.52]} rotation={pose.rotation}>
-      <mesh ref={partRef((node) => { partRefs.outline = node })} material={outMat} position={[0, 0.24, 0]} scale={pose.outlineScale} geometry={canopyOutlineGeo} />
+      <mesh ref={partRef((node) => { partRefs.frame = node })} material={gripMat} position={[0, 0.245, 0]} scale={canopyScale} geometry={frameGeo} />
       {panelMats.map((mat, index) => (
         <mesh key={index} ref={partRef((node) => { partRefs.panels[index] = node })} material={mat} position={[0, 0.245, 0]} scale={canopyScale} geometry={panelGeos[index]} />
       ))}
@@ -149,7 +165,7 @@ const umbrellaExplosionMaterials = createSlotMaterials(UMBRELLA_EXPLOSION_SLOTS,
 // 슬롯 = 예전 UmbrellaPulse의 그림 트리 그대로(같은 Studio 아이템·같은 파츠 순서, 펼침 0·회전 0으로 마운트).
 function UmbrellaPulseSlot({ slot }) {
   const refs = slot.refs
-  if (!refs.parts) refs.parts = { inner: null, outline: null, panels: [], blossoms: [], drops: [] }
+  if (!refs.parts) refs.parts = { inner: null, frame: null, panels: [], blossoms: [], drops: [] }
   return (
     <group ref={(node) => { refs.group = node }} visible={false}>
       <UmbrellaModel openProgress={0} spin={0} partRefs={refs.parts} />
@@ -196,7 +212,7 @@ function resetUmbrellaSlot(slot, entry) {
     AXES.forEach((axis, i) => { object[target][axis] = compose(object, axis, values[i]) })
   }
   composeEach(parts.inner, composeStudioPartRotation, p0.rotation, 'rotation')
-  composeEach(parts.outline, composeStudioPartScale, p0.outlineScale, 'scale')
+  composeEach(parts.frame, composeStudioPartScale, p0.canopyScale, 'scale')
   parts.panels.forEach((panel) => composeEach(panel, composeStudioPartScale, p0.canopyScale, 'scale'))
   parts.blossoms.forEach((blossom, i) => composeEach(blossom, composeStudioPartPosition, p0.blossoms[i].position, 'position'))
   parts.drops.forEach((drop, i) => composeEach(drop, composeStudioPartPosition, p0.drops[i].position, 'position'))
@@ -215,8 +231,7 @@ function applyUmbrellaPose(slot, look) {
   const a = next.pose
   const b = prev.pose
   if (parts.inner && !sameTriple(a.rotation, b.rotation)) parts.inner.rotation.set(...a.rotation)
-  if (parts.outline && !sameTriple(a.outlineScale, b.outlineScale)) parts.outline.scale.set(...a.outlineScale)
-  if (!sameTriple(a.canopyScale, b.canopyScale)) parts.panels.forEach((panel) => { if (panel) panel.scale.set(...a.canopyScale) })
+  if (!sameTriple(a.canopyScale, b.canopyScale)) [parts.frame, ...parts.panels].forEach((part) => { if (part) part.scale.set(...a.canopyScale) })
   parts.blossoms.forEach((blossom, i) => { if (blossom && !sameTriple(a.blossoms[i].position, b.blossoms[i].position)) blossom.position.set(...a.blossoms[i].position) })
   parts.drops.forEach((drop, i) => { if (drop && !sameTriple(a.drops[i].position, b.drops[i].position)) drop.position.set(...a.drops[i].position) })
   look.rendered = next
@@ -400,12 +415,12 @@ export function UmbrellaGuardWeapon() {
   )
 }
 
-// 진입 예열(lib/runtimePrewarm.js, 2026-12-20 일반성 규칙): 우산 터짐 조각(투명 앞면)·고리(투명 양면)의 슬롯 재질.
+// 진입 예열(lib/runtimePrewarm.js, 2026-12-20 일반성 규칙): 비치는 우산 천(투명 툰)과 터짐 조각(투명 앞면)·고리(투명 양면)의 슬롯 재질.
 // 무기 풀(stageRunProfile.weaponIds)에 이 무기가 있는 스테이지면 게임이 쓰는 바로 그 객체를 숨긴 스텁에 붙여 진입 때 컴파일한다
 // (공유 재질이라 스텁이 버리지 않는다). 이후 판 도중 재질을 새로 만들지 않는다.
 registerPrewarm({
   key: 'weapon-fx:UmbrellaGuard.jsx',
   when: { weapons: ['umbrellaGuard'] },
-  create: () => createMaterialStubs('umbrella-fx', [], { shared: umbrellaExplosionMaterials.all() }),
+  create: () => createMaterialStubs('umbrella-fx', [], { shared: [...getUmbrellaAssets().panelMats, ...umbrellaExplosionMaterials.all()] }),
   source: 'components/Weapons/UmbrellaGuard.jsx',
 })

@@ -5,7 +5,7 @@ import { usePlayingFrame } from '../lib/usePlayingFrame.js'
 import { playerPos, playerFacing, screenBounds, enemyBodies, enemyPool, enemySimulationRuntime, enemyProjectilePool, enemySightBlocked, enemyHandleScratch, projectileZombieShotPool, playerSlow, playerImpulse } from '../lib/refs.js'
 import Enemy, { ENEMY_SIZE_MULTIPLIER, ENEMY_STATS } from './Enemy.jsx'
 import { EXPANSION_STAGES, EXPANSION_ENEMIES, EXPANSION_BOSSES, isExpansionStage, isExpansionEnemy, isExpansionBoss, getStageContactDamageMultiplier } from '../lib/expansionContent.js'
-import { SALE_CROWD_DOOR_MARKER_RADIUS, SALE_CROWD_DOOR_WARNING_MS, SALE_CROWD_FORMATION, bossSummonSaleTag, buildSaleCrowdSpawns, scheduleSaleCrowdDoorWarning, expansionEdgeSpawnPosition, isInsideExpandedScreenRect, leftBehindMovePosition, expansionSpawnPosition, expansionRowPositions, expansionShopDoorPositions, expansionTrackLanePositions, refreshQueuedExpansionSpawn, shouldStaggerExpansionBurst, scheduleStaggeredBurst, takeDueStaggered } from '../lib/expansionSpawns.js'
+import { QUEUED_SPAWN_MIN_PLAYER_DISTANCE, SALE_CROWD_DOOR_MARKER_RADIUS, SALE_CROWD_DOOR_WARNING_MS, SALE_CROWD_FORMATION, bossSummonSaleTag, buildSaleCrowdSpawns, scheduleSaleCrowdDoorWarning, expansionEdgeSpawnPosition, isInsideExpandedScreenRect, leftBehindMovePosition, expansionSpawnPosition, expansionRowPositions, expansionShopDoorPositions, expansionTrackLanePositions, refreshQueuedExpansionSpawn, shouldStaggerExpansionBurst, scheduleStaggeredBurst, takeDueStaggered } from '../lib/expansionSpawns.js'
 import EnemyDeathCollapse from './EnemyDeathCollapse.jsx'
 import EnemyDeathCollapseLayer, { spawnPooledDeathCollapse } from './EnemyDeathCollapseLayer.jsx'
 import { ZOMBIE_PALETTE } from './ZombieMesh.jsx'
@@ -23,7 +23,7 @@ import { getE04IntroSec } from '../lib/stage2ProjectileRules.js'
 import { getStageBounds, getStageConfig } from '../lib/stageConfig.js'
 import { STAGE5_CALL_STAGE_ID, addStage5CallLanePulse, clearStage5CallLanePulseBuffer, createStage5CallLanePulseBuffer, createStage5CallLanePulses, getStage5CallLaneVisual, laneIndexForX, stage5CallLanePulseOffset } from '../lib/stage5CallLane.js'
 import { getStage5CallLaneState, publishStage5CallLaneState, resetStage5CallLaneState } from '../lib/stage5CallLaneRuntime.js'
-import { drainBossSummonInto, resetBossSummonQueue } from '../lib/bossSummonQueue.js'
+import { drainBossSummonInto, pushBossSummon, resetBossSummonQueue } from '../lib/bossSummonQueue.js'
 import { b10SummonRingPositions } from '../lib/stage5ViceBoss.js'
 import { setExpansionPlayerHpReader } from '../lib/bossSpecials.js'
 import { marketShutterObstacles } from '../lib/marketShutter.js'
@@ -311,19 +311,35 @@ function formsSpawnLine(pos, taken) {
   return false
 }
 
-function findNearestFreeSpawnPosition(pos, type, bounds, taken, obstacles, scaleOverride) {
-  if (isValidSpawnPosition(pos, type, bounds, taken, obstacles, scaleOverride)) return pos
-  for (let ring = 1; ring <= 4; ring += 1) {
-    for (const [dx, dz] of SPAWN_FALLBACK_OFFSETS) {
-      const candidate = [pos[0] + dx * ring, pos[1], pos[2] + dz * ring]
-      if (isValidSpawnPosition(candidate, type, bounds, taken, obstacles, scaleOverride)) return candidate
-    }
-  }
-  return null
+// 맵 안으로 당기거나 소품을 피해 옮긴 자리도 로사리 3u(0.75블록) 밖이어야 한다 — 확장 스테이지와 같은 거리(lib/expansionSpawns.js).
+// 이 검사가 없어서 로사리가 맵 가장자리에 서 있으면 링·협공·일반 좀비가 로사리 바로 위에서 나왔다(2026-12-25 실측 한 판 2마리, 가장 가까운 것 0.08u).
+function isClearOfPlayer(pos, player) {
+  return Math.hypot(pos[0] - player.x, pos[2] - player.z) >= QUEUED_SPAWN_MIN_PLAYER_DISTANCE
 }
 
-function isFreeFormationCandidate(pos, type, bounds, obstacles, taken) {
-  if (!isInsideSpawnBounds(pos[0], pos[2], bounds) || spawnOverlapsObstacle(pos[0], pos[2], type, obstacles)) return false
+// pos에서 시작해 1.2u 8방향 × 4링으로 옮겨 가며 valid한 첫 자리. 3u 밖을 먼저 찾고, 없을 때만 가까운 자리를 쓴다(마릿수는 줄지 않는다).
+function findNearestSpotAwayFromPlayer(pos, player, valid) {
+  let close = null
+  for (let ring = 0; ring <= 4; ring += 1) {
+    for (const [dx, dz] of ring === 0 ? [[0, 0]] : SPAWN_FALLBACK_OFFSETS) {
+      const candidate = [pos[0] + dx * ring, pos[1], pos[2] + dz * ring]
+      if (!valid(candidate)) continue
+      if (isClearOfPlayer(candidate, player)) return candidate
+      close ??= candidate
+    }
+  }
+  return close
+}
+
+function findNearestFreeSpawnPosition(pos, type, bounds, taken, obstacles, scaleOverride) {
+  const spot = findNearestSpotAwayFromPlayer(pos, playerPos, (candidate) => isValidSpawnPosition(candidate, type, bounds, taken, obstacles, scaleOverride))
+  if (!spot || isClearOfPlayer(spot, playerPos)) return spot
+  // 셋이 한 줄로 서지 않기·서로 간격 두기보다 로사리 발밑에서 나오지 않기가 먼저다.
+  return findNearestSpotAwayFromPlayer(pos, playerPos, (candidate) => isFreeFormationCandidate(candidate, type, bounds, obstacles, taken, scaleOverride)) ?? spot
+}
+
+function isFreeFormationCandidate(pos, type, bounds, obstacles, taken, scaleOverride) {
+  if (!isInsideSpawnBounds(pos[0], pos[2], bounds) || spawnOverlapsObstacle(pos[0], pos[2], type, obstacles, scaleOverride)) return false
   for (let index = 0; index < taken.length; index += 1) {
     const dx = pos[0] - taken[index][0]
     const dz = pos[2] - taken[index][2]
@@ -332,14 +348,9 @@ function isFreeFormationCandidate(pos, type, bounds, obstacles, taken) {
   return true
 }
 
-function findNearestFreeFormationPosition(pos, type, bounds, obstacles, taken) {
-  if (isFreeFormationCandidate(pos, type, bounds, obstacles, taken)) return pos
-  for (let ring = 1; ring <= 4; ring += 1) {
-    for (const [dx, dz] of SPAWN_FALLBACK_OFFSETS) {
-      const candidate = [pos[0] + dx * ring, pos[1], pos[2] + dz * ring]
-      if (isFreeFormationCandidate(candidate, type, bounds, obstacles, taken)) return candidate
-    }
-  }
+function findNearestFreeFormationPosition(pos, type, bounds, obstacles, taken, player) {
+  const near = findNearestSpotAwayFromPlayer(pos, player, (candidate) => isFreeFormationCandidate(candidate, type, bounds, obstacles, taken))
+  if (near) return near
   const limX = bounds.halfX - SPAWN_INSET
   const limZ = bounds.halfZ - SPAWN_INSET
   for (let row = 0; row < 33; row += 1) {
@@ -361,7 +372,7 @@ function fixedSpawnPos(type, x, z, bounds, obstacles, taken) {
     px = clamped[0]
     pz = clamped[1]
   }
-  return findNearestFreeFormationPosition([px, FORMATION_Y, pz], type, bounds, obstacles, taken)
+  return findNearestFreeFormationPosition([px, FORMATION_Y, pz], type, bounds, obstacles, taken, playerPos)
 }
 
 function randomPointOnSpawnRing(minRadius, maxRadius, random = Math.random) {
@@ -586,7 +597,7 @@ export function formationSpawnPositions(formation, count, bounds, player, random
       px = clamped[0]
       pz = clamped[1]
     }
-    const safe = findNearestFreeFormationPosition([px, FORMATION_Y, pz], type, bounds, obstacles, positions)
+    const safe = findNearestFreeFormationPosition([px, FORMATION_Y, pz], type, bounds, obstacles, positions, player)
     if (safe) positions.push(safe)
   }
 
@@ -877,7 +888,17 @@ export function midWaveSizeForStage(phase, stageId = 'stage1') {
 // Stage 2 chase crew deliberately does not use obstacle-safe placement: both
 // roles are screen-crossing runners and the simulation lets these two types
 // pass through classroom props. Injected random keeps every edge case testable.
-export function createStage2GuardChaseEntries(bounds, random = Math.random, visibleBounds = null) {
+// player를 주면 한 몸이라도 로사리 3u 안에서 나오는 자리는 버리고 다른 가장자리를 다시 고른다(폰 화면은 좁아서 일곱이 화면 안에
+// 들어오도록 밀면 15 %는 로사리 2u 안이었다, 2026-12-25).
+export function createStage2GuardChaseEntries(bounds, random = Math.random, visibleBounds = null, player = null) {
+  let entries = rollStage2GuardChaseEntries(bounds, random, visibleBounds)
+  for (let retry = 0; player && retry < 12 && !entries.every((entry) => isClearOfPlayer(entry.pos, player)); retry += 1) {
+    entries = rollStage2GuardChaseEntries(bounds, random, visibleBounds)
+  }
+  return entries
+}
+
+function rollStage2GuardChaseEntries(bounds, random, visibleBounds) {
   const edge = Math.floor(random() * 4) % 4
   const startAlong = (random() * 2 - 1) * 0.72
   const endAlong = (random() * 2 - 1) * 0.72
@@ -1903,9 +1924,9 @@ export default function Enemies() {
     setTextbooks((prev) => [...prev, ...drops.map((drop) => ({ id: ++_textbookId, pos: [drop.x, 0, drop.z], value: drop.value }))])
   }), [])
 
+  // 스폰만이 아니라 무엇이든 남았을 수 있다: 레벨업이 열리는 바로 그 프레임에 잡은 좀비의 시체·코인·교과서, 보스 제거(2026-12-25).
   useEffect(() => {
-    const queue = runtimeQueueRef.current
-    if (gamePhase === 'playing' && (queue.scheduleCount > 0 || queue.spawnDrain.count > 0)) scheduleRuntimeFlush()
+    if (gamePhase === 'playing') scheduleRuntimeFlush()
   }, [gamePhase, scheduleRuntimeFlush])
 
   const enqueueScheduled = useCallback((kind, a = 0, b = 0) => {
@@ -1955,10 +1976,10 @@ export default function Enemies() {
   })
   const pooledCriticalScratchRef = useRef({ damage: 0, isCritical: false })
   pooledHitBridgeRef.current = (index, generation, damage, impact) => {
-    if (!enemyPool.isIndexGenerationAlive(index, generation)) return
+    if (!enemyPool.isIndexGenerationAlive(index, generation)) return false
     const safeImpact = impact || EMPTY_IMPACT
     const x = enemyPool.posX[index]; const y = enemyPool.posY[index]; const z = enemyPool.posZ[index]
-    if (!safeImpact.ignoreSightBlock && isPlayerWeaponSightBlocked(enemyPool.proxies[index].translation(), useGameStore.getState().currentStageId)) return
+    if (!safeImpact.ignoreSightBlock && isPlayerWeaponSightBlocked(enemyPool.proxies[index].translation(), useGameStore.getState().currentStageId)) return false
     const type = enemyTypeFromCode(enemyPool.type[index])
     const stats = ENEMY_STATS[type] ?? ENEMY_STATS.E01
     const critical = resolveCriticalHitInto(pooledCriticalScratchRef.current, damage, safeImpact.canCrit, safeImpact.damageType, safeImpact.attackTags, safeImpact.critChance, safeImpact.critMultiplier)
@@ -1997,6 +2018,7 @@ export default function Enemies() {
       enqueuePooledDeath(enemyPool.type[index], x, y, z, deathXp, enemyPool.visualScale[index] * 0.333, critical.damage, enemyPool.maxHp[index], safeImpact.knockback ?? 0, safeImpact.deathStyleOverride, dx / length, dz / length)
     }
     enemySimulationRuntime.applyHitIndex(enemyPool, index, generation, critical.damage, dx / length * knockbackSpeed, dz / length * knockbackSpeed, knockbackMs)
+    if (!killed && safeImpact.slowMs > 0 && Math.random() < (safeImpact.slowChance ?? 1)) enemyPool.slowTimer[index] = Math.max(enemyPool.slowTimer[index], safeImpact.slowMs)
   }
 
   useEffect(() => {
@@ -2280,11 +2302,12 @@ export default function Enemies() {
       for (const item of due) addEnemies([item.entry], true, item.token)
     } else if (kind === SCHEDULE_BOSS_SUMMON) {
       // B10 교무회의 소집: 보스 중심 2.5u 링에 E54·E86·E103. 첫 자리는 플레이어 반대쪽.
+      if (store.bossAliveCount === 0) return // 처치 뒤에는 아무것도 나오지 않는다
       const ring = b10SummonRingPositions(a, b, playerPos.x, playerPos.z)
-      const count = clampZombieSpawnRequest(ring.length, totalZombieCounts())
+      // 동시 천장(150)에 셋이 설 자리가 없으면 버리지 않고 요청을 되돌려 다음 프레임에 다시 본다(스6~8 summonDeferred와 같은 약속).
+      if (clampZombieSpawnRequest(ring.length, totalZombieCounts()) < ring.length) { pushBossSummon(cache.gameKey, a, b); return }
       const batch = []
-      for (let index = 0; index < count; index += 1) {
-        const slot = ring[index]
+      for (const slot of ring) {
         const pos = fixedSpawnPos(slot.type, slot.x, slot.z, cache.bounds, cache.obstacles, batch.map((enemy) => enemy.pos))
         if (pos) batch.push({ id: ++_uid, type: slot.type, pos, statOverride: stageHpOverride(slot.type, cache.id) })
       }
@@ -2413,7 +2436,7 @@ export default function Enemies() {
       }
       if (evt.formation === STAGE2_GUARD_CHASE_FORMATION) {
         emitSfx({ id: 'stage2GuardWhistle', volume: 0.62 })
-        const batch = createStage2GuardChaseEntries(cache.bounds, Math.random, screenBounds)
+        const batch = createStage2GuardChaseEntries(cache.bounds, Math.random, screenBounds, playerPos)
           .map((entry) => ({ id: ++_uid, ...entry, statOverride: stageHpOverride(entry.type, cache.id) }))
         recordMissionBurstSpawns(store, batch, cache.id, b)
         addEnemies(batch, true, cache.spawnToken)
@@ -2574,7 +2597,7 @@ export default function Enemies() {
         entries = createRunZombieCrewEntries(cache.bounds, Math.random, cache.obstacles, player, screenBounds)
       } else if (name === STAGE2_GUARD_CHASE_FORMATION) {
         emitSfx({ id: 'stage2GuardWhistle', volume: 0.62 })
-        entries = createStage2GuardChaseEntries(cache.bounds, Math.random, screenBounds)
+        entries = createStage2GuardChaseEntries(cache.bounds, Math.random, screenBounds, playerPos)
       } else {
         // 썰매 방울 소리는 자연 등장 행 한 곳에서만 낸다(방울 소리 경로 1개 규칙) — 시험 썰매는 소리 없이 나온다.
         entries = [createSantaSleighEntry(cache.bounds, Math.random, player, screenBounds)]
