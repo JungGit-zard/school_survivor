@@ -3,6 +3,8 @@ import { EXPANSION_STAGES, getExpansionStageConfig } from './expansionContent.js
 import stage2EndWallUrl from '../assets/background_floor/stage02_corridor_end_wall.webp'
 import stage4TileUrl from '../assets/background_floor/tile_stage04_white_ceramic_mint.webp'
 import indoorFloorAtlasUrl from '../assets/background_floor/indoor_floor_atlas.webp'
+// 타일 도서관(lib/floorTileLibrary.js) 아틀라스: 바닥 배치에 tiles/mix/border 구역이 있는 스테이지는 entryAssets.textures에 넣는다.
+import floorTileAtlasUrl from '../assets/background_floor/floor_tile_library.webp'
 
 export const DEFAULT_STAGE_ID = 'stage1'
 

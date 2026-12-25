@@ -5,6 +5,7 @@
 import * as THREE from 'three'
 import { getStageBounds } from './stageConfig.js'
 import { flat, inlay, paper, sheen, tray, windowLight } from './indoorFloorRelief.js'
+import { FLOOR_TILE_PRINT_LIFT, isFloorTileZone, layoutFloorTiles } from './floorTileLibrary.js'
 
 export const FLOOR_PATTERN = Object.freeze({ tile: 0, parquet: 1, carpet: 2, plain: 3, stripe: 4, hazard: 5, plate: 6, boards: 7 })
 export const FLOOR_DECAL = Object.freeze({
@@ -96,6 +97,15 @@ function pushArc(buffer, floor, { center: [cx, cz], inner, outer, from = 0, to =
     const b = from + ((to - from) * (i + 1)) / segments
     const at = (angle, r) => [cx + Math.cos(angle) * r, cz + Math.sin(angle) * r]
     pushQuad(buffer, floor, [at(a, inner), at(a, outer), at(b, outer), at(b, inner)], [uv, uv, uv, uv], y, rgb)
+  }
+}
+
+// 타일 도서관 구역: 몸통은 불투명 타일 메시, 무늬는 그 바로 위 인쇄 메시로 간다.
+function pushTiles(tiles, prints, floor, zone) {
+  const y = FLOOR_ART_LAYER_Y[zone.layer ?? 0]
+  for (const { points, body, tint, print, ink, alpha } of layoutFloorTiles(zone)) {
+    pushQuad(tiles, floor, points, body, y, tint)
+    if (print) pushQuad(prints, floor, points, print, y + FLOOR_TILE_PRINT_LIFT, ink, alpha)
   }
 }
 
@@ -374,16 +384,23 @@ function toGeometry(buffer, colorSize) {
 }
 
 // floor = { width, depth }: FloorPlane 크기(lightMap UV 기준). Stage 1~5 밖이면 null.
-export function buildIndoorFloorArt(stageId, floor) {
-  const layout = getIndoorFloorLayout(stageId)
+// layout을 주면 그 스테이지 배치 대신 그것을 그린다(미리보기 도구·검사용).
+export function buildIndoorFloorArt(stageId, floor, layout = getIndoorFloorLayout(stageId)) {
   if (!layout) return null
   const zones = createBuffer()
   const decals = createBuffer()
+  const tiles = createBuffer()
+  const prints = createBuffer()
   for (const item of layout.zones) {
-    if (item.arc) pushArc(zones, floor, item)
+    if (isFloorTileZone(item)) pushTiles(tiles, prints, floor, item)
+    else if (item.arc) pushArc(zones, floor, item)
     else if (item.frame) pushFrame(zones, floor, item)
     else pushZone(zones, floor, item)
   }
   for (const item of layout.decals) (Array.isArray(item) ? pushDecal : pushPolygon)(decals, floor, item)
-  return { zones: toGeometry(zones, 3), decals: toGeometry(decals, 4) }
+  // tiles·prints = 타일 도서관 구역(lib/floorTileLibrary.js). 쓰지 않는 스테이지는 null이고 그 아틀라스도 읽지 않는다.
+  return {
+    zones: toGeometry(zones, 3), decals: toGeometry(decals, 4),
+    tiles: tiles.index.length ? toGeometry(tiles, 3) : null, prints: prints.index.length ? toGeometry(prints, 4) : null,
+  }
 }

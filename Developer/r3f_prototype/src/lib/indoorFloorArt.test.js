@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
 import { buildIndoorFloorArt, FLOOR_ART_DECAL_Y, FLOOR_ART_LAYER_Y, getIndoorFloorLayout } from './indoorFloorArt.js'
+import { FLOOR_TILE_ATLAS_URL, floorTileZoneColors, isFloorTileZone } from './floorTileLibrary.js'
 import { FLAT_RISE_MAX, RELIEF_SHADOW, rack, solid } from './indoorFloorRelief.js'
-import { getStageBounds } from './stageConfig.js'
+import { STAGE_CONFIGS, getStageBounds } from './stageConfig.js'
 import { getPlayerMovementBounds } from './playerMovementBounds.js'
 import { moveEnemyWithObstacleSlideInto } from './enemySimulation.js'
 import { createFloorDecalMaterial, createFloorZoneMaterial } from '../components/IndoorFloorArt.jsx'
@@ -27,8 +28,10 @@ describe('indoor floor art (Stages 1 to 5)', () => {
   it('stays two small flat meshes that face up, under the flask puddle and the boss warnings', () => {
     for (const stageId of STAGES) {
       const art = buildIndoorFloorArt(stageId, floorOf(stageId))
-      expect((art.zones.index.count + art.decals.index.count) / 3).toBeLessThan(2900) // Stage 2 신발장 줄까지 포함. 드로우콜은 그대로 2개
-      for (const geometry of [art.zones, art.decals]) {
+      const meshes = [art.zones, art.decals, art.tiles, art.prints].filter(Boolean)
+      // 타일 도서관(2026-12-23)을 쓰는 스테이지는 타일마다 몸통+무늬 4삼각형. 드로우콜은 2개, 타일이 있으면 4개다.
+      expect(meshes.reduce((sum, g) => sum + g.index.count / 3, 0)).toBeLessThan(6500)
+      for (const geometry of meshes) {
         const p = geometry.attributes.position
         const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]
         for (let i = 0; i < geometry.index.count; i += 3) {
@@ -62,7 +65,7 @@ describe('indoor floor art (Stages 1 to 5)', () => {
     for (const stageId of STAGES) {
       const bounds = getStageBounds(stageId)
       const art = buildIndoorFloorArt(stageId, floorOf(stageId))
-      for (const geometry of [art.zones, art.decals]) {
+      for (const geometry of [art.zones, art.decals, art.tiles, art.prints].filter(Boolean)) {
         const p = geometry.attributes.position
         for (let i = 0; i < p.count; i += 1) {
           if (p.getY(i) > FLAT_RISE_MAX) expect(reachesWalkable(bounds, [p.getX(i)], [p.getZ(i)]), `${stageId} vertex ${i}`).toBe(false)
@@ -88,11 +91,18 @@ describe('indoor floor art (Stages 1 to 5)', () => {
     const hsl = {}
     for (const stageId of STAGES) {
       const { zones, decals } = getIndoorFloorLayout(stageId)
-      const tints = [...zones.flatMap((z) => [z.tint, z.tint2]), ...decals.map((d) => (Array.isArray(d) ? d[4] : d.tint))].filter(Boolean)
+      const tints = [...zones.flatMap((z) => [z.tint, z.tint2, ...floorTileZoneColors(z)]), ...decals.map((d) => (Array.isArray(d) ? d[4] : d.tint))].filter(Boolean)
       for (const tint of tints) {
         new THREE.Color(tint).getHSL(hsl, THREE.SRGBColorSpace)
         expect(hsl.s > 0.12 && hsl.h > 0.5 && hsl.h < 0.75, `${stageId} ${tint}`).toBe(false)
       }
+    }
+  })
+
+  it('lists the tile atlas in the entry files of exactly the stages whose floor uses it', () => {
+    for (const stageId of STAGES) {
+      const uses = getIndoorFloorLayout(stageId).zones.some(isFloorTileZone)
+      expect(STAGE_CONFIGS[stageId].entryAssets.textures.includes(FLOOR_TILE_ATLAS_URL), stageId).toBe(uses)
     }
   })
 
